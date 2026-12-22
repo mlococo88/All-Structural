@@ -12621,3 +12621,6 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   inputs, the df fields, the worked steps and the cards. Provisions and check case: fixlog/shared-lldf.md SHLL-D.
 - **How verified:** old and new compute on 40,000 random inputs: every number bit-identical. Tests: `tests/engine/harness.mjs` loads
   shared/lldf.js before these two files, as the page does. Saved data: none.
+
+## 2026-12-21 — SHLL-IJ — The PS35-D4 rule (I or J out of range) from the shared engine (no result changes)
+- `engine/lldf-fg.js` compute: `IJout`, `gV` from `SharedLLDF.boxShear` (was written here). Bit-identical on 40,000 random inputs. fixlog/shared-lldf.md SHLL-IJ.

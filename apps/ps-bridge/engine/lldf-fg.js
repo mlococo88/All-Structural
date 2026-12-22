@@ -96,8 +96,7 @@
     const { eM1, eM2, eV1, eV2, inV: qV, capV: f48 } = SL.boxE(de, b);
     const gM = ext ? Math.max(eM1 * m1, eM2 * m2) : Math.max(m1, m2);
     const gVeq = ext ? Math.max(eV1 * v1, eV2 * v2 * f48) : Math.max(v1, v2);
-    const IJout = I < LIM.I[0] || I > LIM.I[1] || J < LIM.J[0] || J > LIM.J[1];
-    const gV = IJout ? Math.max(gVeq, gM) : gVeq;
+    const { out: IJout, gV } = SL.boxShear(I, J, gVeq, gM);   // PS35-D4, now the shared engine's (SHLL-IJ, 2026-12-21)
     // skew: the moment reduction with the smaller skew of the span (none when they differ by > 10°), the shear correction with the larger
     const thV = clampTh(ld.skew), lo = ld.skewLo != null && isFinite(+ld.skewLo) ? clampTh(ld.skewLo) : thV, thM = thV - lo > 10 + 1e-9 ? 0 : lo;
     const { scfM: rM, scfV: cV } = SL.boxSkew(L, d, Math.tan(thM * RAD), Math.tan(thV * RAD));

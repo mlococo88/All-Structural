@@ -815,6 +815,7 @@ const LLASM={
       it.push(["d<sub>e</sub>:","below 0 it is taken as 0; above 4.5 ft the actual d<sub>e</sub> is used (the e-factors are extrapolated, Tables 4.6.2.2.2d-1 and 4.6.2.2.3b-1; a note is shown)."]);
     } else if(BOX.has(t)){
       it.push(["d<sub>e</sub>:","the actual d<sub>e</sub> is used; above 2.0 ft the e-factors are extrapolated (Tables 4.6.2.2.2d-1 and 4.6.2.2.3b-1; a note is shown)."]);
+      it.push(["I or J outside Table 4.6.2.2.3a-1:","the shear factor is the larger of the shear equation and the moment factor (Art. 4.6.2.2.3a allows the moment factor for shear there), both before skew, times the shear skew correction. The fatigue shear factor keeps the one-lane shear equation."]);   // SHLL-IJ
     } else if(t==="d"){
       it.push(["Exterior web, moment:","g = W<sub>e</sub>/14 with the skew reduction, for one and for two or more lanes (Table 4.6.2.2.2d-1)."]);
       it.push(["d<sub>e</sub> (exterior web shear):","below −2.0 ft it is taken as −2.0 ft; above 5.0 ft the actual d<sub>e</sub> is used (Table 4.6.2.2.3b-1; a note is shown)."]);
@@ -880,7 +881,7 @@ function bridgeWarnings(p,geo,Kg){
     if(p.skew>0) warn(`Skew θ=${f0(p.skew)}° applied to all factors (moment reduced only if θ≥30°; shear increased).`,"info");
   } else if(BOX.has(p.type)){
     const chk=(key,val)=>{const r=BOXR[key]; if(val<r.min||val>r.max){
-      warn(`${r.name} (${r.label}=${commas(Math.round(val))} ${r.unit}) is outside the applicable range ${r.min}–${commas(r.max)} ${r.unit}. Box-beam equations may not apply.`);}};
+      warn(`${r.name} (${r.label}=${commas(Math.round(val))} ${r.unit}) is outside the applicable range ${r.min}–${commas(r.max)} ${r.unit}. Box-beam equations may not apply.${key==="I"||key==="J"?" The shear factor is taken as the larger of the shear equation and the moment factor (Art. 4.6.2.2.3a).":""}`);}};
     chk("b",p.boxB);chk("L",p.L);chk("Nb",p.Nb);chk("J",p.boxJ);chk("I",p.boxI);
     warn(`Type (${p.type}): adjacent precast box beams in multibeam decks (AASHTO Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1). ${p.type==="f"?"With composite structural deck.":"Integral (no structural deck)."} Interior factors depend on b, I, J, L, N_b (not spacing); exterior girders use e-factors (not the lever rule or rigid method).`,"info",
       [`Type (${p.type}): adjacent precast box beams in multibeam decks`,[["Tables:","AASHTO Tables 4.6.2.2.2b-1 / 4.6.2.2.3a-1."],["Deck:",p.type==="f"?"with composite structural deck.":"integral (no structural deck)."],
@@ -1108,6 +1109,13 @@ function memberSteps(p,geo,Kg,skew,md){
     }
   };
 
+  const ijStep=()=>{   // SHLL-IJ (2026-12-21): I or J outside Table 4.6.2.2.3a-1 (types f, g)
+    const q=md.ijOut; if(!q) return;
+    add("Shear with I or J outside the table limits",
+      `g_V=\\max(g^{V},\\ g^{M}f_{\\theta,V})=\\max(${f3(q.gVeq)},\\ ${f3(q.gM)}\\times ${f3(skew.scfV)})=\\boxed{${f3(md.gV)}}`,
+      "Art. 4.6.2.2.3a","I or J is outside 40,000 ≤ I ≤ 610,000 in⁴, 25,000 ≤ J ≤ 610,000 in⁴ (Table 4.6.2.2.3a-1): the moment factor may be used for shear; the larger of the two is taken. The "+(q.gov?"moment factor":"shear equation")+" governs.",
+      [V("g^{V}","shear equation, with skew",f3(q.gVeq),""),V("g^{M}","moment factor before skew",f3(q.gM),""),V("I","moment of inertia",commas(p.boxI),"in⁴"),V("J","torsional constant",commas(p.boxJ),"in⁴")]);
+  };
   const fatStep=()=>{
     if(md.fatM==null&&md.fatV==null) return;
     const oneM=md.fatOneM!=null?md.fatOneM:(md.r&&(md.r.mom1!=null?md.r.mom1:md.r.momExt1)), oneV=md.fatOneV!=null?md.fatOneV:(md.r&&(md.r.shr1!=null?md.r.shr1:md.r.shrExt1));
@@ -1251,7 +1259,7 @@ function memberSteps(p,geo,Kg,skew,md){
       add("Interior shear — two or more lanes loaded",
         `g^{V}_{2+}=\\left(\\frac{b}{156}\\right)^{0.4}\\left(\\frac{b}{12L}\\right)^{0.1}\\left(\\frac{I}{J}\\right)^{0.05}\\left(\\frac{b}{48}\\right)=\\boxed{${f3(bx.shr2)}}`,
         "Table 4.6.2.2.3a-1","The (b/48) factor is taken not less than 1.0.",vB);
-      n3Step(); skewSteps(); fatStep(); govStep(); return S;
+      n3Step(); skewSteps(); ijStep(); fatStep(); govStep(); return S;
     }
     // exterior box
     add("Interior distribution factors (baselines for e-factors)",
@@ -1273,7 +1281,7 @@ function memberSteps(p,geo,Kg,skew,md){
       `e=1+\\left(\\frac{d_e+\\tfrac{b}{12}-2.0}{40}\\right)^{0.5}\\ge 1.0=\\boxed{${f3(md.eV2)}}`,"Table 4.6.2.2.3b-1","",[V("d_e","ext. web → railing",f2(md.de),"ft"),V("b","beam width",f2(b),"in")]);
     add("Exterior shear — two or more lanes",
       `g^{V}_{ext,2+}=\\frac{48}{b}\\,e\\,g^{V}_{int,2+}=${f3(md.capV)}\\times ${f3(md.eV2)}\\times ${f3(bx.shr2)}=\\boxed{${f3(md.r.shrExt2/(skew.scfV||1))}}`,"Table 4.6.2.2.3b-1","(48/b) is taken not greater than 1.0.",[V("48/b","width factor ≤ 1.0",f3(md.capV),""),V("e","2+ correction",f3(md.eV2),"")]);
-    skewSteps(); fatStep(); govStep(); return S;
+    skewSteps(); ijStep(); fatStep(); govStep(); return S;
   }
 
   // ================= SPREAD BOX (b/c) =================

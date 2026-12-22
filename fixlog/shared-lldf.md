@@ -305,11 +305,28 @@ Engineer's decision 2026-12-18 (d), pending/steel-bridge.md "SHLL". Second of th
   per stem, moved line for line from `apps/ps-bridge/engine/lldf-next.js` compute (NX-1, NX-O1, NL1-FG); input and output in its comment.
 - **PS Bridge** calls them: fixlog/ps-bridge.md, same ID. `lldf.html`, `apps/steel-bridge/`: results unchanged (they do not call `nextDF`).
 - **Not moved, PS Bridge's own rules:** the I / J range rule for shear (PS35-D4: outside Table 4.6.2.2.3a-1 the larger of the shear and moment
-  factors), the smaller-skew rule for the moment (PS35-D5), J of the outline, the worked steps. The LLDF app's f / g members do not have
-  PS35-D4: noted in pending/lldf.md for the engineer.
+  factors), the smaller-skew rule for the moment (PS35-D5), J of the outline, the worked steps. The LLDF app got
+  PS35-D4 the same day (SHLL-IJ, below).
 - **Check case** (`tests/engine/lldf-shll-d.test.mjs`): NEXT, S_b = 10 ft, L = 70 ft, t_s = 8 in, N_b = 4, stems 60 in apart, stem K_g = 430,080 in⁴ =
   12 L t_s³ (stiffness term 1.0), no skew. Stem S = 5 ft: g_M2 = 0.075 + (5/9.5)^0.6 (5/70)^0.2 = 0.4763, g_V2 = 0.2 + 5/12 − (5/35)² = 0.5963;
   interior beam g_M = 0.9527, g_V = 1.1925. Exterior, d_e = 4.5 ft: d_e,st = 2.0 ft, lever 1.2(0.5)(5/5) = 0.600, e g_M2 = 0.9898(0.4763) = 0.4715,
   rigid (2 lanes) 2/8 + 17.5(17)/1050 = 0.5333: g_M = 0.600 + 0.4763 = 1.0763 (lever rule). The same before and after.
 - **How verified:** old and new PS Bridge functions on 40,000 random inputs (20,000 each): every number bit-identical; the hash test of
   `lldf.test.mjs` unchanged. Saved data: none.
+
+## 2026-12-21 — SHLL-IJ — Box beams (types f, g) with I or J outside Table 4.6.2.2.3a-1: shear not less than the moment factor [CALC]
+Engineer, 2026-12-21: "make the LLDF app match PS Bridge" (PS Bridge: PS35-D4, since 2026-11-14).
+- **Provision:** AASHTO LRFD 10th Ed. Art. 4.6.2.2.3a: with I or J outside the limits of Table 4.6.2.2.3a-1 (40,000 ≤ I ≤ 610,000 in⁴, 25,000 ≤ J ≤
+  610,000 in⁴) the moment factor may be used for shear. Both apps take the larger of the two (conservative).
+- **Before** (`memberDF0`, types f, g): g_V = max(g_V,1, g_V,2) r_V, whatever I and J. **After:** new `boxShear(I, J, gV, gM)` (exported): out of the
+  limits g_V = max(shear equation, moment factor) r_V, both before skew; interior and exterior (with their e-factors); one design lane: the
+  one-lane values. The member gets `ijOut: { gVeq, gM, gov }`. Within the limits: unchanged. The fatigue shear factor keeps the one-lane
+  shear equation (PS Bridge has no fatigue shear factor to match).
+- Steps: `otherFinal` writes the rule, the substitution and what governs.
+- **Check case** (`tests/engine/lldf-shll-ij.test.mjs`): L = 20 ft, b = 48 in, N_b = 5, I = 7,000, J = 2,333 in⁴ (I/J = 3), 18 ft roadway (one lane), no
+  skew, interior beam: k = 2.5(5)^−0.2 = 1.8119; g_M1 = 1.8119(48/666)^0.5(3)^0.25 = 0.6402; g_V1 = (48/2600)^0.15(3)^0.05 = 0.5805.
+  g_V before 0.5805, after 0.6402.
+- **How often it governs:** on a grid of out-of-range beams (L 20 to 120 ft, b 36 to 60 in, I/J 0.3 to 3) only with I/J ≥ 2 on short spans; the
+  largest rise was 10 % (the check case). For most slabs and boxes the shear equation still governs and g_V does not change.
+- **Who loads it (§3):** `lldf.html`: changes as above. `apps/ps-bridge/`: `engine/lldf-fg.js` calls `boxShear`; every number bit-identical on 40,000
+  random inputs. `apps/steel-bridge/`: type a only, unchanged. Saved data: none.

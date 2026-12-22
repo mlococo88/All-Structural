@@ -111,7 +111,8 @@ export const ADDED = ['ecc', 'sk', 'nl1'];
 export const CHANGED = [/^slab /, /^d sk/];
 //   SHLL-A (engineer 2026-12-18): c_1 of the moment skew reduction with each girder's own S: beam-slab types, theta >= 30 deg, unequal bays.
 //   SHLL-C (engineer 2026-12-18): one design lane (N_L = 1): the one-lane factors only.   (tests/engine/lldf-shll.test.mjs checks both)
-export const shllCase = (p, NL) => (['a', 'e', 'k'].includes(p.type) && Math.abs(+p.skew || 0) >= 30 && Math.max(...p.spacings) - Math.min(...p.spacings) > 1e-9) || NL === 1;
+export const shllCase = (p, NL) => (['a', 'e', 'k'].includes(p.type) && Math.abs(+p.skew || 0) >= 30 && Math.max(...p.spacings) - Math.min(...p.spacings) > 1e-9) || NL === 1
+  || (['f', 'g'].includes(p.type) && (p.boxI < 40000 || p.boxI > 610000 || p.boxJ < 25000 || p.boxJ > 610000));   // SHLL-IJ (engineer 2026-12-21): I or J outside Table 4.6.2.2.3a-1
 // Text-only edits made on purpose after the move (engineer's decisions); the old text is mapped to the new in the "before" outputs, so
 // every number and every other string is still compared bit for bit:
 //   LLRIG (2026-11-10): the rigid cross-section step note (memberSteps, Eq. C4.6.2.2.2d-1) states what the tool does, the rigid floor

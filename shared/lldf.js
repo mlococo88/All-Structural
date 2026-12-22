@@ -213,6 +213,14 @@ function boxE(de,b){
 }
 function boxSkew(L,d,tanM,tanV){ return {scfM:Math.min(1.0,1.05-0.25*tanM),scfV:1.0+(12.0*L/(90.0*d))*Math.sqrt(Math.max(0,tanV))}; }
 
+/* SHLL-IJ (engineer 2026-12-21: "make the LLDF app match PS Bridge"; PS Bridge PS35-D4 since 2026-11-14; CLAUDE.md §4): Art. 4.6.2.2.3a: with I
+   or J of a type f / g beam outside the limits of Table 4.6.2.2.3a-1 the moment factor may be used for shear: the LARGER of the shear equation
+   and the moment factor is taken (both before skew, interior and exterior). boxShear(I, J, gV, gM) -> { out, gV }. */
+function boxShear(I,J,gV,gM){
+  const out=I<BOXR.I.min||I>BOXR.I.max||J<BOXR.J.min||J>BOXR.J.max;
+  return {out,gV:out?Math.max(gV,gM):gV};
+}
+
 /* ---------- NEXT F beams per stem (SHLL-D, 2026-12-21; moved line for line from apps/ps-bridge/engine/lldf-next.js, NX-1) ----------
    Each stem a type (k) stringer (precast tee with a cast-in-place deck, Table 4.6.2.2.1-1); the beam's factor is the sum of its two stems'
    (MassDOT LRFD Bridge Manual 3.5.4.3). The equations and provisions: the header of engine/lldf-next.js.
@@ -409,9 +417,11 @@ function memberDF0(p,geo,Kg,skewB,j){
 
   if(BOX.has(p.type)){
     const bx=boxDF(p,geo), b=p.boxB;
+    // SHLL-IJ: ij(gV, gM): { gV } the shear factor with skew, from gV (with skew) and the moment factor gM before skew
+    const ij=(gV,gM)=>{ const q=boxShear(p.boxI,p.boxJ,gV,gM*skew.scfV); return q.out?{gV:q.gV,ijOut:{gVeq:gV,gM,gov:q.gV>gV}}:{gV}; };
     if(type==="int"){
       const mom1=bx.mom1*skew.scfM, mom2=bx.mom2*skew.scfM, shr1=bx.shr1*skew.scfV, shr2=bx.shr2*skew.scfV;
-      return {j,label,type,S,...N1,bx,r:{mom1,mom2,shr1,shr2},gM:big(mom1,mom2),gV:big(shr1,shr2),
+      return {j,label,type,S,...N1,bx,r:{mom1,mom2,shr1,shr2},gM:big(mom1,mom2),...ij(big(shr1,shr2),big(bx.mom1,bx.mom2)),
         fatM:fat(mom1),fatV:fat(shr1),method:"box eqn (f/g)"};
     }
     // d_e above the 2.0 ft range limit is NOT clamped (the clamp lowered e: unconservative); the
@@ -422,7 +432,7 @@ function memberDF0(p,geo,Kg,skewB,j){
     const vExt1=eV1*bx.shr1*skew.scfV, vExt2=capV*eV2*bx.shr2*skew.scfV;
     return {j,label,type,S,...N1,de,side,bx,eM1,eM2,eV1,eV2,capV,inV,
       r:{momExt1:mExt1,momExt2:mExt2,shrExt1:vExt1,shrExt2:vExt2},
-      gM:big(mExt1,mExt2),gV:big(vExt1,vExt2),
+      gM:big(mExt1,mExt2),...ij(big(vExt1,vExt2),big(eM1*bx.mom1,eM2*bx.mom2)),
       fatM:fat(mExt1),fatV:fat(vExt1),method:"e-factor (f/g)"};
   }
 
@@ -728,14 +738,17 @@ const STEPS=(function(){
       eq: md.type === 'ext' ? '1 + \\left(0.25 + \\frac{12L}{70d}\\right)\\tan\\theta' : '1 + \\left(0.042 + \\frac{12L}{420d}\\right)\\tan\\theta',
       sub: md.type === 'ext' ? `1 + \\left(0.25 + \\frac{12(${n2(q.L)})}{70(${n2(q.depth)})}\\right)${tv}` : `1 + \\left(0.042 + \\frac{12(${n2(q.L)})}{420(${n2(q.depth)})}\\right)${tv}`, value: md.fV, unit: '', d: 4, ref: TV, note: nV });
   }
-  function otherFinal(w, md, m1, m2, v1, v2) {   // m1 … v2: [eq, sub] of the four factors with skew
+  function otherFinal(w, md, m1, m2, v1, v2, rVb) {   // m1 … v2: [eq, sub] of the four factors with skew
     const r = md.r, ext = md.type === 'ext', M1 = ext ? r.momExt1 : r.mom1, M2 = ext ? r.momExt2 : r.mom2, V1 = ext ? r.shrExt1 : r.shr1, V2 = ext ? r.shrExt2 : r.shr2;
     w.add({ id: 'gM1', label: 'Moment, one lane loaded, with the skew reduction', sym: 'g_{M,1}', eq: m1[0], sub: m1[1], value: M1, unit: '', d: 4, ref: m1[2] || '' });
     w.add({ id: 'gM2', label: 'Moment, two or more lanes loaded, with the skew reduction', sym: 'g_{M,2}', eq: m2[0], sub: m2[1], value: M2, unit: '', d: 4, ref: m2[2] || '' });
     w.add({ id: 'gV1', label: 'Shear, one lane loaded, with the skew correction', sym: 'g_{V,1}', eq: v1[0], sub: v1[1], value: V1, unit: '', d: 4, ref: v1[2] || '' });
     w.add({ id: 'gV2', label: 'Shear, two or more lanes loaded, with the skew correction', sym: 'g_{V,2}', eq: v2[0], sub: v2[1], value: V2, unit: '', d: 4, ref: v2[2] || '' });
     w.add({ id: 'gM', label: `${md.label}: live-load distribution factor for moment (${md.method})`, sym: 'g_{M}', eq: md.nl1 ? 'g_{M,1}' : '\\max(g_{M,1}, g_{M,2})', sub: md.nl1 ? n4(M1) : `\\max(${n4(M1)}, ${n4(M2)})`, value: md.gM, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.2`, ...(md.nl1 ? { note: NL1T } : {}) });
-    w.add({ id: 'gV', label: `${md.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: md.nl1 ? 'g_{V,1}' : '\\max(g_{V,1}, g_{V,2})', sub: md.nl1 ? n4(V1) : `\\max(${n4(V1)}, ${n4(V2)})`, value: md.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3`, ...(md.nl1 ? { note: NL1T } : {}) });
+    if (md.ijOut) { const q = md.ijOut;   // SHLL-IJ
+      w.add({ id: 'gV', label: `${md.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: md.nl1 ? '\\max(g_{V,1},\\ g_{M,0}\\,r_{V})' : '\\max(g_{V,1},\\ g_{V,2},\\ g_{M,0}\\,r_{V})', sub: `\\max(${md.nl1 ? n4(V1) : `${n4(V1)},\\ ${n4(V2)}`},\\ ${n4(q.gM)}(${n4(rVb)}))`, value: md.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3a, Table 4.6.2.2.3a-1`,
+        note: `I or J is outside the limits of Table 4.6.2.2.3a-1 (40,000 ≤ I ≤ 610,000 in⁴, 25,000 ≤ J ≤ 610,000 in⁴): the moment factor may be used for shear; the larger of the shear equation and the moment factor is taken, g_M,0 the moment factor before the skew reduction. The ${q.gov ? 'moment factor' : 'shear equation'} governs.${md.nl1 ? ' ' + NL1T : ''}` }); }
+    else w.add({ id: 'gV', label: `${md.label}: live-load distribution factor for shear`, sym: 'g_{V}', eq: md.nl1 ? 'g_{V,1}' : '\\max(g_{V,1}, g_{V,2})', sub: md.nl1 ? n4(V1) : `\\max(${n4(V1)}, ${n4(V2)})`, value: md.gV, unit: '', d: 4, ref: `${ED} Art. 4.6.2.2.3`, ...(md.nl1 ? { note: NL1T } : {}) });
     const FR = `${ED} Art. 3.6.1.4.3b, C3.6.1.1.2`;
     w.add({ id: 'fatM', label: `${md.label}: fatigue factor for moment (one lane, multiple presence 1.2 removed)`, sym: 'g_{fat,M}', eq: '\\frac{g_{M,1}}{1.2}', sub: `\\frac{${n4(M1)}}{1.2}`, value: md.fatM, unit: '', d: 4, ref: FR });
     w.add({ id: 'fatV', label: `${md.label}: fatigue factor for shear`, sym: 'g_{fat,V}', eq: '\\frac{g_{V,1}}{1.2}', sub: `\\frac{${n4(V1)}}{1.2}`, value: md.fatV, unit: '', d: 4, ref: FR });
@@ -755,7 +768,7 @@ const STEPS=(function(){
       w.add({ id: 'shr1', label: 'Interior shear equation, one lane loaded', sym: 'g_{V,1}', eq: '\\left(\\frac{b}{130L}\\right)^{0.15}\\left(\\frac{I}{J}\\right)^{0.05}', sub: `\\left(\\frac{${n2(b)}}{130(${n2(L)})}\\right)^{0.15}(${n4(bx.IJ)})^{0.05}`, value: bx.shr1, unit: '', d: 4, ref: T3a });
       w.add({ id: 'shr2', label: 'Interior shear equation, two or more lanes loaded', sym: 'g_{V,2}', eq: '\\left(\\frac{b}{156}\\right)^{0.4}\\left(\\frac{b}{12L}\\right)^{0.1}\\left(\\frac{I}{J}\\right)^{0.05}\\left(\\frac{b}{48}\\right)', sub: `\\left(\\frac{${n2(b)}}{156}\\right)^{0.4}\\left(\\frac{${n2(b)}}{12(${n2(L)})}\\right)^{0.1}(${n4(bx.IJ)})^{0.05}(${n4(Math.max(b / 48, 1))})`, value: bx.shr2, unit: '', d: 4, ref: T3a, note: 'b/48 is taken not less than 1.0.' });
       skewOther(w, q, sk, md); const rV = n4(sk.scfV);
-      if (!ext) { otherFinal(w, md, ['g_{M,1}r_{M}', `${n4(bx.mom1)}(${rM})`], ['g_{M,2}r_{M}', `${n4(bx.mom2)}(${rM})`], ['g_{V,1}r_{V}', `${n4(bx.shr1)}(${rV})`], ['g_{V,2}r_{V}', `${n4(bx.shr2)}(${rV})`]); return md; }
+      if (!ext) { otherFinal(w, md, ['g_{M,1}r_{M}', `${n4(bx.mom1)}(${rM})`], ['g_{M,2}r_{M}', `${n4(bx.mom2)}(${rM})`], ['g_{V,1}r_{V}', `${n4(bx.shr1)}(${rV})`], ['g_{V,2}r_{V}', `${n4(bx.shr2)}(${rV})`], sk.scfV); return md; }
       deStep(null, md.de > 2 + 1e-9 ? 'd_e > 2.0 ft: outside the range of applicability; the e-equations are extrapolated (not limited).' : '');
       w.add({ id: 'eM1', label: 'Correction factor e for moment, one lane', sym: 'e', eq: '1.125 + \\frac{d_{e}}{30} \\ge 1.0', sub: `\\max(1.125 + \\frac{${n2(md.de)}}{30}, 1.0)`, value: md.eM1, unit: '', d: 4, ref: T2d });
       w.add({ id: 'eM2', label: 'Correction factor e for moment, two or more lanes', sym: 'e', eq: '1.04 + \\frac{d_{e}}{25} \\ge 1.0', sub: `\\max(1.04 + \\frac{${n2(md.de)}}{25}, 1.0)`, value: md.eM2, unit: '', d: 4, ref: T2d });
@@ -763,7 +776,7 @@ const STEPS=(function(){
       w.add({ id: 'eV2', label: 'Correction factor e for shear, two or more lanes', sym: 'e', eq: '1 + \\left(\\frac{d_{e} + \\frac{b}{12} - 2.0}{40}\\right)^{0.5} \\ge 1.0', sub: `1 + \\left(\\frac{${n2(md.de)} + \\frac{${n2(b)}}{12} - 2.0}{40}\\right)^{0.5}`, value: md.eV2, unit: '', d: 4, ref: T3b, note: md.inV > 0 ? '' : 'The term under the root is not positive: e = 1.0.' });
       w.add({ id: 'capV', label: 'Width factor for exterior shear, two or more lanes', sym: '\\frac{48}{b}', eq: '\\le 1.0', sub: `\\min(\\frac{48}{${n2(b)}}, 1.0)`, value: md.capV, unit: '', d: 4, ref: T3b });
       otherFinal(w, md, ['e\\,g_{M,1}r_{M}', `${n4(md.eM1)}(${n4(bx.mom1)})(${rM})`, T2d], ['e\\,g_{M,2}r_{M}', `${n4(md.eM2)}(${n4(bx.mom2)})(${rM})`, T2d],
-        ['e\\,g_{V,1}r_{V}', `${n4(md.eV1)}(${n4(bx.shr1)})(${rV})`, T3b], ['\\frac{48}{b}e\\,g_{V,2}r_{V}', `${n4(md.capV)}(${n4(md.eV2)})(${n4(bx.shr2)})(${rV})`, T3b]);
+        ['e\\,g_{V,1}r_{V}', `${n4(md.eV1)}(${n4(bx.shr1)})(${rV})`, T3b], ['\\frac{48}{b}e\\,g_{V,2}r_{V}', `${n4(md.capV)}(${n4(md.eV2)})(${n4(bx.shr2)})(${rV})`, T3b], sk.scfV);
       return md;
     }
     if (q.type === 'bc') {
@@ -852,6 +865,6 @@ const STEPS=(function(){
 })();
 
 window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
-  memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,boxE,boxSkew,nextStems,nextDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
+  memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,boxE,boxSkew,boxShear,nextStems,nextDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
   rigidMethod,memberSkew,memberDF,stripE,sdbDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();
