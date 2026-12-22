@@ -28,7 +28,7 @@ const tab = async (p, t) => { await p.evaluate(t => document.querySelector(`#tab
 async function results(p) {
   await ready(p);
   const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov;   // THM / TWR fields
+  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.M.truss) delete r.M.truss.fb;   // THM / TWR fields
   await tab(p, 'hng'); r.hangers = await p.evaluate(() => { const t = document.querySelector('#out .tscroll table'); return t ? t.innerText : ''; });
   return r;
 }

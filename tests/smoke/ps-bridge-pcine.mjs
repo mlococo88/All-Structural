@@ -2,7 +2,7 @@
 // PS Bridge (apps/ps-bridge/index.html), PCINE-SDB (2026-12-10, engineer's request): the PCI Northeast solid deck beams (PCINER-25-DB
 // sheet DB 03) in the girder picker and on the tabs. Headless Chromium, file://. Made-up bridge: 5 PCINE SDB48-15 beams at 5'-1" (13½ in
 // closure joints, PCINE-SDB-2), one 35 ft span, no topping, 10 straight strands at 2½ in:
-//   1. the girder picker has the group "PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)" with the 16 beams, before Custom;
+//   1. the girder picker has the group "PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)" with the 16 beams, before the box deck beams (PCINE-BOX);
 //   2. Girders & strands: the note #secPcineNote (grinding allowance, DB 06 distribution, Auto design) with its tab links;
 //   3. Section properties: the source line and the note (sheet DB 03, interior beam, the rectangle drawn); A 700 in², I 13,292 in⁴ shown;
 //   4. Loads & LLDF (PCINE-SDB-2): the DB 06 card #pciDfCard (notes #pciDfNote, #pcineDfNote) and the closure-joint card #pcjCard (DC1, the
@@ -35,12 +35,13 @@ try {
     return { label: og && og.label, opts: og ? [...og.querySelectorAll('option')].map(o => o.value) : [], next: gl[gl.indexOf(og && og.label) + 1] || '', prev: gl[gl.indexOf(og && og.label) - 1] || '' }; });
   assert.equal(pk.label, 'PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)');
   assert.deepEqual(pk.opts, ['48', '44', '40', '36'].flatMap(s => [12, 15, 18, 21].map(h => `PCINE SDB${s}-${h}`)));
-  assert.equal(pk.next, 'Custom'); assert.match(pk.prev, /^MassDOT — deck beams/);
-  ok(`the girder picker: "${pk.label}", ${pk.opts.length} beams, after the MassDOT deck beams, before Custom`);
+  assert.equal(pk.next, 'PCI Northeast — box deck beams (PCINER-25-DB sheet DB 04)');   // PCINE-BOX
+  assert.match(pk.prev, /^MassDOT — deck beams/);
+  ok(`the girder picker: "${pk.label}", ${pk.opts.length} beams, after the MassDOT deck beams, before the box deck beams`);
   // 2. Girders & strands: the note
   await until(() => p.evaluate(() => !!document.getElementById('secPcineNote')), 60000, 'the PCINE note on the Girders & strands tab');
   const gn = await p.evaluate(() => { const e = document.getElementById('secPcineNote'); return { t: e.textContent, links: [...e.querySelectorAll('a[data-gotab]')].map(a => a.dataset.gotab) }; });
-  assert.match(gn.t, /Grinding allowance/); assert.match(gn.t, /sheet DB 06/); assert.match(gn.t, /Auto design does not search the PCI Northeast sections/); assert.deepEqual(gn.links, ['lds', 'sec']);
+  assert.match(gn.t, /Grinding allowance/); assert.match(gn.t, /sheet DB 06/); assert.match(gn.t, /Auto design searches the PCI Northeast beams of the same kind only/); assert.deepEqual(gn.links, ['lds', 'sec']);
   await shot('girders');
   ok('Girders & strands: the PCINE note (grinding allowance, the guide\'s distribution, Auto design), linked to Loads & LLDF and Section properties');
   // 3. Section properties

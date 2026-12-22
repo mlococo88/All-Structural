@@ -43,7 +43,7 @@
     const sides = [], N = fe.nodes;
     const side = (sd, k, L1, L2, idx) => {
       if (!idx.length) return;
-      const Lavg = (L1 + L2) / 2, dP = Math.abs(Lavg - (+inp.L)) < 1e-9 ? dS : W.distFactors(Object.assign({}, inp, { L: Lavg }), g, cp), dfmP = dP && dP.dfm;
+      const Lavg = W.SharedLLDF.useL([L1, L2], 'M-', 1), dP = Math.abs(Lavg - (+inp.L)) < 1e-9 ? dS : W.distFactors(Object.assign({}, inp, { L: Lavg }), g, cp), dfmP = dP && dP.dfm;
       if (!isNum(dfmP) || dfmP <= 0) return;
       const r = dfmP / dfm;
       idx.forEach(i => { const nd = N[i]; nd.Mn0 = nd.Mn; nd.rP = r; nd.Mn = nd.Mn * r; nd.pierSide = sd; });
@@ -52,7 +52,8 @@
         dfv: dS.dfv, dfvP: dP.dfv, skV: dP.skV, dfvRaw: dP.dfvRaw });   // LLSH-PIER2: the shear factor at L_pier, for the interior-support reaction (engine/bearing.js)
     };
     // the region: the nodes from the support inward while M_w (uniform load on all spans) < 0
-    const run = from => { const out = []; if (from === 'L') { for (let i = 0; i < N.length && N[i].Mw < 0; i++) out.push(i); } else { for (let i = N.length - 1; i >= 0 && N[i].Mw < 0; i--) out.push(i); } return out; };
+    // SHLL-E (2026-12-21): the shared engine's rule (shared/lldf.js pierRun, useL), one copy with the Steel Bridge app
+    const Mw = N.map(q => q.Mw), run = from => W.SharedLLDF.pierRun(Mw, from === 'L' ? 0 : N.length - 1, from === 'L' ? 1 : -1);
     const L = +inp.L, Ls = spans.map((v, i) => (i === s - 1 ? L : +v));   // the design's L for its own span (pbd-compute.js contUnit)
     if (fe.pierL) side('left', s - 1, Ls[s - 2], Ls[s - 1], run('L'));
     if (fe.pierR) { const iL = new Set(sides.length ? run('L') : []); side('right', s, Ls[s - 1], Ls[s], run('R').filter(i => !iL.has(i))); }

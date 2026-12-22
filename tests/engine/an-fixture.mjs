@@ -60,6 +60,10 @@ export function projectFromPayload(p, o = {}) {
 // skip: node indices left out of the LL moments (where the pier regions differ, see analysis.test.mjs). The pedestrian load
 // (M_PL, V_PL: in LL+IM in the payloads of bridges with sidewalks) is taken out of LL+IM, since R.ll is HL-93 only, and compared on
 // its own with R.pl (added 2026-10-30, sb-ped-owner PR: before, the engine had no pedestrian load).
+// negSkip (SHLL-E, LLTW, 2026-12-22, engineer): M_LLneg also left out at the stations between the two pier regions: GirderDetail takes the pier
+// factor and the 90 % two-truck case where the permanent-load moment is negative (R.region), the app between the contraflexure points of a
+// uniform load on all spans (R.dfRegion). Everywhere else the two must still agree. tests/engine/sb-pier-lldf.test.mjs checks those stations.
+const negSkip = (R, skip) => { const o = new Set(skip || []); if (R.dfRegion) R.region.forEach((r, i) => { if (r !== R.dfRegion[i]) o.add(i); }); return o; };
 export function pairsPayload(R, p, G, skip) {
   const A = G.at, N = G.N, L = k => A.map(a => a.L[k] || 0), Rr = k => A.map((a, i) => (i === N - 1 ? a.L : a.R)[k] || 0), sub = (a, b) => a.map((v, i) => v - b[i]);
   const out = [
@@ -72,7 +76,7 @@ export function pairsPayload(R, p, G, skip) {
   if (R.seq) out.push(['M_DCc', R.seq.MDCc, L('M_DCc')]);
   if (R.ll) {
     const ll = R.ll, ft = R.fat;
-    out.push(['M_LLpos', ll.Mpos, sub(L('M_LLpos'), L('M_PLpos')), skip], ['M_LLneg', ll.Mneg, sub(L('M_LLneg'), L('M_PLneg')), skip], ['M_FATpos', ft.Mpos, L('M_FATpos')], ['M_FATneg', ft.Mneg, L('M_FATneg')]);
+    out.push(['M_LLpos', ll.Mpos, sub(L('M_LLpos'), L('M_PLpos')), skip], ['M_LLneg', ll.Mneg, sub(L('M_LLneg'), L('M_PLneg')), negSkip(R, skip)], ['M_FATpos', ft.Mpos, L('M_FATpos')], ['M_FATneg', ft.Mneg, L('M_FATneg')]);
     const v = (o, s) => R.x.map((_, i) => i === N - 1 ? o['VL' + s][i] : o['VR' + s][i]);
     out.push(['V_LL max', v(ll, 'pos'), sub(Rr('V_LLneg'), Rr('V_PLneg')).map(x => -x)], ['V_LL min', v(ll, 'neg'), sub(Rr('V_LLpos'), Rr('V_PLpos')).map(x => -x)],
       ['V_FAT max', v(ft, 'pos'), Rr('V_FATneg').map(x => -x)], ['V_FAT min', v(ft, 'neg'), Rr('V_FATpos').map(x => -x)],
@@ -94,7 +98,7 @@ export function pairsGD(R, D, skip) {
   if (R.ll) {
     const vs = R.x.map((_, i) => i === N - 1 ? D.vSec(N - 2, false) : D.vSec(i, true)), ll = R.ll, ft = R.fat;
     const v = (o, s) => R.x.map((_, i) => i === N - 1 ? o['VL' + s][i] : o['VR' + s][i]);
-    out.push(['M_LLpos', ll.Mpos, D.LLp, skip], ['M_LLneg', ll.Mneg, D.LLn, skip], ['M_FATpos', ft.Mpos, D.FMp], ['M_FATneg', ft.Mneg, D.FMn],
+    out.push(['M_LLpos', ll.Mpos, D.LLp, skip], ['M_LLneg', ll.Mneg, D.LLn, negSkip(R, skip)], ['M_FATpos', ft.Mpos, D.FMp], ['M_FATneg', ft.Mneg, D.FMn],
       ['V_LL max', v(ll, 'pos'), vs.map(q => q.Lp)], ['V_LL min', v(ll, 'neg'), vs.map(q => q.Ln)], ['V_FAT max', v(ft, 'pos'), vs.map(q => q.Fp)], ['V_FAT min', v(ft, 'neg'), vs.map(q => q.Fn)],
       ['R_LL max', R.llR.map(r => r.max), D.reac.map(r => r.llMax)], ['R_LL min', R.llR.map(r => r.min), D.reac.map(r => r.llMin)],
       ['LL deflection per span', R.lld.map(q => q.d), D.lld.map(q => q.d)]);

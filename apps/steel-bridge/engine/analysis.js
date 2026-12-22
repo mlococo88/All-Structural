@@ -20,7 +20,7 @@
      (UT) and future (UF) utilities on I_s (OWN16).
    - LL: HL-93 per lane with IM on truck and tandem (3.6.1.2, 3.6.2.1), 90 % of two trucks + lane for negative moment and
      interior reactions (3.6.1.3.1); fatigue truck with IM_f (3.6.1.4.1). The distribution factor per station: the pier
-     factor g_M for the negative moment in the region of negative permanent-load moment around each interior support, the span
+     factor g_M for the negative moment between the points of contraflexure under a uniform load on all spans around each interior support (SHLL-E), the span
      factor elsewhere and for the positive moment everywhere (SHLL-1, 2026-12-17); g_V of the span of the element; reactions: an end
      support the end span's g_V, an interior support the pier region's g_V (L = ½(L₁ + L₂); SHLL-1; before: the larger g_V of the adjacent spans); fatigue g's of the span. N3 (2026-11-23): with
      xs.lldf.skewVx 'taper' the skew correction in g_V and g_fat,V decreases linearly to 1.0 at mid-span (4.6.2.2.3c); absent: as before.
@@ -309,8 +309,8 @@
   /* gVsup(DFx, k, ns): SHLL-1 (2026-12-17; AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1, engineer 2026-12-17): the shear factor of the LL+IM reaction at
      support k. An end support: its span's g_V. An interior support of a continuous unit: the pier region's g_V (L = ½(L₁ + L₂)), when the
      factors have one; else (entered or explicit factors with no pier g_V) the larger g_V of the two adjacent spans, as before. */
-  function gVsup(DFx, k, ns) { const adj = [k - 1, k].filter(i => i >= 0 && i < ns), p = adj.length === 2 && DFx.piers ? DFx.piers[k - 1] : null;
-    return p && isNum(p.gV) && p.gV > 0 ? p.gV : Math.max(...adj.map(i => DFx.spans[i].gV)); }
+  // SHLL-E (2026-12-21): the rule is the shared engine's (shared/lldf.js supportG)
+  function gVsup(DFx, k, ns) { return window.SharedLLDF.supportG(k, DFx.spans.slice(0, ns).map(q => q.gV), DFx.piers ? DFx.piers.map(q => (q ? q.gV : null)) : null); }
   function dfOverride(g, modOk) { if (typeof g.dfOverride === 'boolean') return g.dfOverride; const B = g.dfManual || {}; return !modOk && DF_K.some(k => isNum(B[k])); }
   /* dfOf(project, g, ns, mod): distribution factors per span and pier (precedence in the header).
      { spans: [{ gM, gV, fatM, fatV, gDef }], piers: [{ gM }], src, manual } */
@@ -420,7 +420,7 @@
   /* skewTaper(c, x, a, L): N3 (2026-11-23), AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c: the ratio of the shear skew correction at station x of the
      span from a to a + L (ft) to the correction c at its supports, the correction decreasing linearly from c at each support to 1.0 at
      mid-span: r_V(x)/r_V = [1 + (c − 1)(1 − x′/(L/2))]/c, x′ = the distance from the nearer support. 1 for c ≤ 1 or c not known. */
-  function skewTaper(c, x, a, L) { if (!(c > 1) || !(L > 0)) return 1; const t = Math.min(1, Math.max(0, Math.min(x - a, a + L - x) / (L / 2))); return (1 + (c - 1) * (1 - t)) / c; }
+  const skewTaper = (c, x, a, L) => window.SharedLLDF.skewTaper(c, x, a, L);   // SHLL-E (2026-12-21): shared/lldf.js
 
   /* analyzeGirder(project, gi, opt): the analysis of girder gi. opt.stations overrides the station grid (tests);
      opt.ll = false skips the live loads (dead loads, camber and the pour sequence only); opt.steelPlf (tests only): the steel
@@ -560,6 +560,13 @@
     // pier region (GM.sa.compute 'region'): contiguous negative permanent-load moment around each interior support
     const region = new Int16Array(N).fill(-1);
     for (let k = 1; k < ns && cont; k++) { let l = supIdx[k], r = supIdx[k]; while (l > 0 && Mperm[l - 1] < 0) l--; while (r < N - 1 && Mperm[r + 1] < 0) r++; for (let i = l; i <= r; i++) region[i] = k; }
+    // SHLL-E (2026-12-21, engineer's rule 2026-12-17; CLAUDE.md §4): the pier region of the negative-moment distribution factor: between the points
+    // of contraflexure under a UNIFORM load on all spans (AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1; shared/lldf.js pierRun, as PS Bridge). Was:
+    // region above (permanent-load moments), which stays for the lane-type rating rules. Stiffness: the live load's.
+    const dfRegion = new Int16Array(N).fill(-1), cflex = [];
+    if (cont && ns > 1) { const Mu = SA(sbN, { w: 1 }).M, PR = window.SharedLLDF.pierRun, x0 = (i, j) => xs[i] + (xs[j] - xs[i]) * Mu[i] / (Mu[i] - Mu[j]);
+      for (let k = 1; k < ns; k++) { const c = supIdx[k], L_ = PR(Mu, c - 1, -1), R_ = PR(Mu, c + 1, 1), l = c - L_.length, r = c + R_.length; for (let i = l; i <= r; i++) dfRegion[i] = k;
+        cflex.push({ k, xl: l > 0 ? x0(l - 1, l) : xs[0], xr: r < N - 1 ? x0(r, r + 1) : xs[N - 1] }); } }
 
     // camber (dead-load deflection per stage): steel + cross-frames, wet deck (both on I_s), DC2 + DW (I_3n, cracked zones), existing utilities
     const camberStages = [{ spans, E, sb: sbSD, simple: !cont, loads: { dist: distSteel, P: xfP } }, { spans, E, sb: sbSD, simple: !cont, loads: wetL },   // UWS: sb*D = the net stiffness when on, else sbS, sb3
@@ -600,13 +607,13 @@
     let ll = null, fat = null, lld = null, llR = null, ped = null, skV = null, bEI = null, vehRun = null, cII = null;   // MDSW2: cII
     if (opt.ll !== false) {
       // mesh keys: the stations, plus the midpoint of each station interval that ends at a support, so that the section just right of
-      // the station before a support has its own element (GirderDetail VLLr); negX: the pier regions also take the 90 % two-truck case for
-      // negative moment (GirderDetail LL5: tw2 = the negative permanent-load region united with the negative influence-line region)
+      // the station before a support has its own element (GirderDetail VLLr); LLTW (2026-12-22, engineer; CLAUDE.md §4): the
+      // 90 % two-truck case for negative moment only between the points of contraflexure under a uniform load on all spans (3.6.1.3.1): the shared
+      // engine's own rule (moving-load.js: the influence line's net area is negative). Was: also over the negative permanent-load region (m.negX)
       const preSup = []; for (let i = 0; i < N - 1; i++) if (supIdx.includes(i + 1)) preSup.push((xs[i] + xs[i + 1]) / 2);
-      const negX = []; for (let k = 1; k < ns && cont; k++) { const idx = []; region.forEach((r, i) => { if (r === k) idx.push(i); }); if (idx.length) negX.push([xs[idx[0]], xs[idx[idx.length - 1]]]); }
       const segsN = segsOf(sbN), Vt = VEH().build(), pre = Vt.presets, H = pre['HL93-Truck'], F = Vt.fatigue;
       const base = { spans, E, segs: segsN, stdLane: null, dirs: [1, -1], llf: 1, dfM: spans.map(() => 1), dfV: spans.map(() => 1), dfNeg: 0, step: 1, hStep: 2, simple: !cont, ilStatics: !cont,
-        scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true, negX };
+        scanKeys: [...xs, ...preSup], scanM: [...xs], scanV: true };
       const mH = { ...base, axles: H.axles.map(a => [...a]), short: 'HL93-Truck', udl: { ...H.udl }, vK: H.vary.k, vMin: H.vary.min, vMax: H.vary.max, neglect: H.neglect,
         secondary: H.secondary, multi: H.multi.on, mScale: H.multi.scale, mHmin: H.multi.hmin, mFixed: H.multi.fixed, imp: { method: 'const', val: 1 + S.im / 100, S: 6.5, bal: false, onUdl: false } };
       const mF = { ...base, axles: F.axles.map(a => [...a]), short: 'Fatigue', udl: { ...F.udl }, vK: 0, vMin: 0, vMax: 0, neglect: F.neglect, secondary: '', multi: false, mScale: 1, mHmin: 50, mFixed: 0,
@@ -634,7 +641,7 @@
       // SHLL-1 (2026-12-17, engineer: only the negative moment and the interior reaction take the average span; AASHTO LRFD 10th Ed. Table
       // C4.6.2.2.1-1): gM, the positive-moment factor: the span's g_M at every station (also inside the pier region); gMn, the negative-moment
       // factor: the pier's g_M (L = ½(L₁ + L₂)) in the pier region, the span's elsewhere. Before: the pier g_M for both in the pier region.
-      const llWith = DFx => { const gSp = i => DFx.spans[spanOfX(sup, xs[i])].gM, gMat = i => region[i] >= 1 ? DFx.piers[region[i] - 1].gM : gSp(i), tp = tpOf(DFx);
+      const llWith = DFx => { const gSp = i => DFx.spans[spanOfX(sup, xs[i])].gM, gMat = i => dfRegion[i] >= 1 ? DFx.piers[dfRegion[i] - 1].gM : gSp(i), tp = tpOf(DFx);
       const ll_ = { perLane: h, gM: xs.map((_, i) => gSp(i)), gMn: xs.map((_, i) => gMat(i)), gVR: xs.map((_, i) => DFx.spans[spR(i)].gV * tp(spR(i), i, 'rV')), gVL: xs.map((_, i) => DFx.spans[spL(i)].gV * tp(spL(i), i, 'rV')) };
       ll_.Mpos = h.Mmax.map((v, i) => ll_.gM[i] * v); ll_.Mneg = h.Mmin.map((v, i) => ll_.gMn[i] * v);
       ll_.VRpos = h.VRmax.map((v, i) => ll_.gVR[i] * v); ll_.VRneg = h.VRmin.map((v, i) => ll_.gVR[i] * v);
@@ -775,7 +782,7 @@
         MDCc: Array.from(MD).map((v, i) => v >= 0 ? Math.max(v, eP[i]) : Math.min(v, eN[i])) };
     }
 
-    const R = { errors: [], warnings, settings: S, fc: m.concrete.fc, h0, line: mod && mod.j != null ? mod.j : null, girder: g, gi, spans, sup, supIdx, cont, Lt, x: xs, n, nr, segs, plf, wSteel, loads: CS ? { ...LD, PL: CS.PL2, src: { ...LD.src, PL: CS.srcPL2 } } : LD, df: DF, crack, sb: { s: sbS, c3: sb3, cn: sbN }, region,
+    const R = { errors: [], warnings, settings: S, fc: m.concrete.fc, h0, line: mod && mod.j != null ? mod.j : null, girder: g, gi, spans, sup, supIdx, cont, Lt, x: xs, n, nr, segs, plf, wSteel, loads: CS ? { ...LD, PL: CS.PL2, src: { ...LD.src, PL: CS.srcPL2 } } : LD, df: DF, crack, sb: { s: sbS, c3: sb3, cn: sbN }, region, dfRegion, cflex,
       st, camber, ll, fat, llR, lld, seq, pl: ped, ...(cII ? { caseII: cII } : {}), fm, wetCorr, wetTot, skV, cases: CS && CS.c ? casesOut(CS, DF, xs) : null, bEI: bEI ? { nb: bEI.nb, same: bEI.same, sb: bEI.sb, types: bEI.types.map(t => ({ gi: t.gi, label: t.label, lines: t.lines })) } : null,
       ...(DP && lld ? { dpair: { cite: DP.info.cite, two: DP.two, NL: DP.info.NL, w: DP.info.w, sides: DP.info.sides, steps: DP.two ? null : DP.info.steps } } : {}) };   // DPAIR (2026-12-07)
     R.steps = steps(R);
@@ -868,9 +875,12 @@
     }
     for (let k = 1; k < R.spans.length; k++) { const i = R.supIdx[k];
       w.add({ id: `M.perm.p${k}`, label: `Permanent-load moments at pier ${k} (x = ${n2(x[i])} ft)`, sym: 'M_{DC1} + M_{DC2} + M_{DW}', eq: '', sub: `${n1(R.st.DC1.M[i])} + ${n1(R.st.DC2.M[i])} + ${n1(R.st.DW.M[i])}`, value: R.st.DC1.M[i] + R.st.DC2.M[i] + R.st.DW.M[i], unit: kft, d: 1, ref: `${ED} Art. 4.6.2` });
+      const cf = (R.cflex || [])[k - 1];   // SHLL-E
+      if (cf && R.ll) w.add({ id: `M.cf.p${k}`, label: `Pier ${k}: points of contraflexure under a uniform load on all spans (x, ft)`, sym: 'x_{cf}', eq: 'M_{w}(x) = 0', sub: '', value: `${n2(cf.xl)}, ${n2(cf.xr)}`, unit: 'ft', d: 2, ref: `${ED} Table C4.6.2.2.1-1`,
+        note: 'Between them the negative LL+IM moment takes the pier distribution factor, L = ½(L₁ + L₂); outside them the span\'s. From the static analysis of 1 klf on every span with the live-load stiffness.' });
       cs(`M.p${k}`, 'Mneg', i, `negative moment at pier ${k}`);   // RCURB
       if (R.ll) w.add({ id: `M.LL.p${k}`, label: `Negative LL+IM moment at pier ${k}`, sym: 'M_{LL+IM}^{-}', eq: 'g_{M}\\,M_{HL93}^{-}', sub: `${n3((R.ll.gMn || R.ll.gM)[i])}(${n1(R.ll.perLane.Mmin[i])})`, value: R.ll.Mneg[i], unit: kft, d: 1,
-        ref: `${ED} Art. 3.6.1.3.1, 4.6.2.2`, note: (R.ll.perLane.twoM[i] ? 'Includes 90 % of two design trucks (headway ≥ 50 ft) + 90 % of the lane load (negative-moment influence line). ' : '') + 'g_M: the pier factor, L = ½(L₁ + L₂), used for the negative moment between the points of contraflexure under the permanent loads (Table C4.6.2.2.1-1); the positive moment there keeps the span\'s g_M.' });
+        ref: `${ED} Art. 3.6.1.3.1, 4.6.2.2`, note: (R.ll.perLane.twoM[i] ? 'Includes 90 % of two design trucks (headway ≥ 50 ft) + 90 % of the lane load (negative-moment influence line). ' : '') + 'g_M: the pier factor, L = ½(L₁ + L₂), used for the negative moment between the points of contraflexure under a uniform load on all spans (Table C4.6.2.2.1-1; step M.cf); the positive moment there keeps the span\'s g_M.' });
       if (R.pl) w.add({ id: `M.PL.p${k}`, label: `Negative pedestrian load moment at pier ${k}`, sym: 'M_{PL}^{-}', eq: 'w_{PL}\\,A^{-}', sub: `${St().n(R.pl.w, 4)}(${n1(R.pl.Mneg[i] / R.pl.w)})`, value: R.pl.Mneg[i], unit: kft, d: 1,
         ref: `${ED} Art. 3.6.1.6`, note: 'A⁻: the negative area of the moment influence line (ft²; live-load stiffness): the sidewalk loaded where it adds to the negative moment.' });
       if (R.pl && R.ll) w.add({ id: `M.LLPL.p${k}`, label: `Negative LL+IM + PL moment at pier ${k} (used by the modules)`, sym: 'M_{LL+IM+PL}^{-}', eq: 'M_{LL+IM}^{-} + M_{PL}^{-}', sub: `${n1(R.ll.Mneg[i])} + (${n1(R.pl.Mneg[i])})`, value: R.ll.Mneg[i] + R.pl.Mneg[i], unit: kft, d: 1,

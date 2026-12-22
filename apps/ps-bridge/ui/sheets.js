@@ -105,7 +105,7 @@
     if (!FL() || !D.fillMode || D.fillMode === 'off') return;
     FL().region(D, lK, 'conc', rectPts(0, m.yD, m.Wd, m.yTop));
     m.haunch.forEach(q => FL().region(D, lK, 'conc', rectPts(q.x0, q.y0, q.x1, q.y1)));
-    m.app.forEach(a => FL().region(D, lA, 'app', a.kind === 'bar' && a.geo ? a.poly : a.kind === 'bar' ? barPts(a) : rectPts(a.x0, a.y0, a.x1, a.y1)));
+    m.app.filter(a => a.kind !== 'rail' && a.kind !== 'fence').forEach(a => FL().region(D, lA, 'app', a.kind === 'bar' && a.geo ? a.poly : a.kind === 'bar' ? barPts(a) : rectPts(a.x0, a.y0, a.x1, a.y1)));
     m.girders.forEach(q => FL().region(D, lG, 'girder', q.poly, q.voids.map(v => voidPts(v, 0))));
   }
   /* typical section of span C.s (PSBXsFig.model) */
@@ -119,6 +119,7 @@
     m.app.forEach(a => {
       if (a.kind === 'bar' && a.geo) D.pline(lA, a.poly, true);   // GEOM (2026-11-24): a Geometry-mode barrier, its own outline (ui/xsfig.js)
       else if (a.kind === 'bar') { const e = a.edge, i = a.inner, d = i - e, H = a.y1 - a.y0, y0 = a.y0; D.pline(lA, [[e, y0], [i, y0], [i - 0.25 * d, y0 + 0.25 * H], [e + 0.45 * d, y0 + H], [e, y0 + H]], true); }
+      else if (a.kind === 'rail' || a.kind === 'fence') window.PSBXsFig.railParts(a).forEach(q => (q.r ? D.rect(lA, q.r[0], q.r[1], q.r[2], q.r[3]) : D.pline(lA, q.p, false)));   // FENCE-PS (2026-12-22): was a 3 in post
       else D.rect(lA, a.x0, a.y0, a.x1, a.y1);
     });
     const yLow = Math.min(...m.girders.map(q => q.yBot), m.yD);
@@ -154,8 +155,8 @@
       ...(full ? [] : [...new Map(m.girders.map(q => [`${q.label}: ${q.girder}`, m.girders.filter(z => z.label === q.label && z.girder === q.girder).map(z => 'G' + z.g).join(', ')]))].map(([t, g]) => `${g}: ${t.toUpperCase()}`))];
     // the notes under the section
     const notes = [`TYPICAL SECTION${C.ns > 1 ? `, SPAN ${C.s}` : ''} (LOOKING AHEAD). GIRDER OUTLINES AND VOIDS FROM THE GIRDER LIBRARY; DECK FROM EDGE TO EDGE${m.tsT > m.ts ? `, DRAWN AT ITS TOTAL THICKNESS ${f2(m.tsT, 2)} IN (THE DEAD-LOAD THICKNESS, E.G. AN INTEGRAL WEARING SURFACE; THE SECTION PROPERTIES AND CAPACITY USE T_S = ${f2(m.ts, 2)} IN)` : ''}.`,
-      m.app.some(a => a.kind === 'bar' && a.geo) ? 'BARRIER ENTERED BY ITS GEOMETRY: DRAWN TO ITS OUTLINE (CROSS-SECTION TAB). OTHER BARRIER HEIGHT AND PROFILE, RAILING AND FENCE POST HEIGHTS: SCHEMATIC.'   // GEOM
-        : 'BARRIER HEIGHT AND PROFILE, RAILING AND FENCE POST HEIGHTS: SCHEMATIC (THE WIDTHS, POSITIONS AND THICKNESSES ARE THE CROSS-SECTION TAB\'S INPUTS).',
+      m.app.some(a => a.kind === 'bar' && a.geo) ? 'BARRIER ENTERED BY ITS GEOMETRY: DRAWN TO ITS OUTLINE (CROSS-SECTION TAB). OTHER BARRIER HEIGHT AND PROFILE, RAILING AND FENCE SHAPE AND HEIGHT: SCHEMATIC.'   // GEOM
+        : 'BARRIER HEIGHT AND PROFILE, RAILING AND FENCE SHAPE AND HEIGHT: SCHEMATIC (THE WIDTHS, POSITIONS AND THICKNESSES ARE THE CROSS-SECTION TAB\'S INPUTS).',
       `DE: EXTERIOR GIRDER CL TO THE TRAFFIC FACE, AS THE LIVE LOAD DISTRIBUTION USES IT (${m.faces.map(f => `G${f.g} ${f2(f.de, 3)} FT, ${f.src.toUpperCase()}`).join('; ')}). WORKED: LOADS & LLDF TAB.`];
     const yTi = vtitle(D, lT, m.Wd / 2, D.bbox(i0)[1], `TYPICAL SECTION${C.ns > 1 ? `, SPAN ${C.s}` : ''}`);   // MDSTY phase 5: the title and scale under the section, the notes under them (were 7 h under the dimensions)
     const xN = Math.min(0, D.bbox(i0)[0]); wrap([...thick, ...notes], C.wrap).forEach((t, i) => D.text(lT, xN, yTi - h - 1.8 * i * h, h, t, 0));

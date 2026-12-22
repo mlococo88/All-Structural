@@ -107,6 +107,7 @@
     'engine/worked-end.js',  // PR 2d-1: the worked steps of the End zone & hold-down and Camber & deflection tabs (values = the engine's)
     'engine/rating-along.js', // E1 (2026-11-15): the HL-93 rating at every station of the girder (MBE 4th Ed. (2026); the engine's demands and capacities, the RF formed app-side)
     'engine/worked-hdr.js',  // PR 2d-2: the worked steps of the Handling, Deck and Rating tabs (values = the engine's)
+    '../../shared/subtabs.js', // SUBT-PS (2026-12-22): the sub-tabs of the long output tabs (shared; display only)
     '../../shared/steps.js', // the worked-step format and renderer (shared; also used by the steel app)
     '../../shared/report.js', // PR 2e: the calculation report viewer (shared; also used by the steel app)
     '../../shared/report-review.js', // 2026-11-23: the Report review tools (contents sidebar, markup comments, reviewed copy; shared with the steel app)
@@ -573,13 +574,14 @@
       costs: window.PSBCostsUI.inputs(P)   // SBEST (2026-12-10): the unit prices (P.autodesign.cost, ui/costs.js)
     };
   }
-  /* LL-O (2026-11-23): the Cross-section tab's card "Live-load distribution options": the Steel Bridge app's two selects (its Loads tab,
-     Distribution: xs.lldf.skewV, xs.lldf.extMin), the same labels and values; both off by default (P.xs.lldf absent). Input only. */
+  /* LL-O (2026-11-23): the Cross-section tab's card "Live-load distribution options": the Steel Bridge app's three selects (its Loads tab,
+     Distribution: xs.lldf.skewV, xs.lldf.skewVx, xs.lldf.extMin), the same labels and values; all off by default (P.xs.lldf absent). Input only. */
   function lldfOptCard() {
     const LO = window.PSBLldfOpt; if (!LO) return '';
     const o = LO.ofProject(P), T = LO.TXT, opt = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(t)}</option>`;
     return `<section class="sec" id="card-lldfopt"><div class="secHead">Live-load distribution options <span class="secRef">AASHTO LRFD 10th Ed. 4.6.2.2.3c; owner / engineer policy</span></div><div class="secBody">
       <div class="fRow"><label for="i_xs.lldf.skewV">${esc(T.skewV)}</label><select id="i_xs.lldf.skewV" data-path="xs.lldf.skewV" data-lo="skewV">${opt('all', T.all, !o.skewExt)}${opt('ext', T.ext, o.skewExt)}</select></div>
+      <div class="fRow" style="flex-wrap:wrap"><label for="i_xs.lldf.skewVx">${esc(T.skewVx)}</label><select id="i_xs.lldf.skewVx" data-path="xs.lldf.skewVx" data-lo="skewVx" style="flex:1 1 100%;max-width:100%">${opt('whole', T.whole, !o.taper)}${opt('taper', T.taper, o.taper)}</select></div>
       <div class="fRow"><label for="i_xs.lldf.extMin">${esc(T.extMin)}</label><select id="i_xs.lldf.extMin" data-path="xs.lldf.extMin" data-lo="extMin">${opt('false', 'No', !o.extMin)}${opt('true', 'Yes', o.extMin)}</select></div>
       <p class="note" id="lldfOptNote">${LO.noteHTML(P)}</p></div></section>`;
   }
@@ -703,7 +705,7 @@
     if (el.dataset.ty) { typesDone(TY.onChange(el, P, ui)); return; }   // PR 3a-1
     if (el.dataset.dl && DLUI.onChange(el, P)) { changed(); return; }   // PR 3a-3
     if (el.dataset.lo) { const q = P.xs.lldf = Object.assign({ skewV: 'all', extMin: false }, P.xs.lldf && typeof P.xs.lldf === 'object' ? P.xs.lldf : null);   // LL-O: the distribution options (the Steel Bridge app's xs.lldf fields)
-      if (el.dataset.lo === 'skewV') q.skewV = el.value === 'ext' ? 'ext' : 'all'; else q.extMin = el.value === 'true'; changed(); return; }
+      if (el.dataset.lo === 'skewV') q.skewV = el.value === 'ext' ? 'ext' : 'all'; else if (el.dataset.lo === 'skewVx') q.skewVx = el.value === 'taper' ? 'taper' : 'whole'; else q.extMin = el.value === 'true'; changed(); return; }
     if (el.dataset.lt) { const [s, g] = el.dataset.lt.split('|').map(Number), k = +el.value; if (el.value !== '' && P.types[k] && P.types[k].span === s) { BR.assignLine(P, k, g); changed(); } return; }   // 2026-11-14: girder type of each line
     const path = el.dataset.path, k = el.dataset.kind; if (!path) return;
     // PR 3a-1: in a girder type's scope the edit goes to the type's own inputs (its overrides of the base design)
@@ -876,7 +878,8 @@
   new ResizeObserver(kvApply).observe($('out'));
   const CE_OPEN = new Set();   // SBEST: the Cost estimate's worked-step topics opened (this page only)
   const outTop0 = () => { KV.on = false; $('outputPanel').scrollTop = 0; };
-  function drawOut() { kvKeep(); drawOut0(); kvApply(); }
+  let SUBT = null;   // SUBT-PS (2026-12-22): the output tabs' sub-tabs (set below; shared/subtabs.js)
+  function drawOut() { kvKeep(); drawOut0(); if (SUBT) SUBT.apply(); kvApply(); }
   function drawOut0() {
     $('tabBar').innerHTML = OTABS.map(([k, t]) => `<button type="button" role="tab" data-otab="${k}" aria-selected="${ui.otab === k}">${t}</button>${POP ? '' : `<button type="button" class="otPop" data-otpop="${k}" title="Open ${esc(t)} in a new window (results only; it follows the project open here, and can be moved to another screen)" aria-label="Open ${esc(t)} in a new window">\u2197</button>`}`).join('');   // OPOP: the arrow
     let h = '';
@@ -1167,6 +1170,7 @@
      the card; the folded cards are kept per output tab and card title in the page's own key psb2.secCollapsed ({ "<tab>|<title, numbers as #>": 1 },
      so a card keeps its fold when a location changes; display only, no project data) and folded again after each redraw (a MutationObserver on
      #out). The Report's own sections (.rp-host) are not cards and are left alone. Printing shows every card open. */
+  let C_OPEN = () => {};   // opens a folded card (SUBT-PS: a link into it)
   { const SK = 'psb2.secCollapsed'; let C = {}; try { C = JSON.parse(store && store.getItem(SK) || '{}') || {}; } catch (e) { C = {}; }
     const key = h => `${ui.otab || ''}|${(h.textContent || '').trim().replace(/\s+/g, ' ').replace(/-?\d[\d.,]*/g, '#').slice(0, 120)}`;
     const head = s => s && s.querySelector(':scope > .secHead');
@@ -1176,7 +1180,29 @@
       const s = h.parentElement, k = key(h), on = !s.classList.contains('secCol'); s.classList.toggle('secCol', on); if (on) C[k] = 1; else delete C[k];
       try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } });
     let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; apply(); }); }).observe($('out'), { childList: true, subtree: true });
-    apply(); }
+    apply(); C_OPEN = s => { const h = head(s); if (!h || !s.classList.contains('secCol')) return; s.classList.remove('secCol'); delete C[key(h)]; try { if (store) store.setItem(SK, JSON.stringify(C)); } catch (er) { /* not kept */ } }; }
+  /* SUBT-PS (2026-12-22; the Steel Bridge app's SUBT, engineer 2026-12-10: "split up most or all of the output tabs … otherwise it's just a really
+     long scrolling tab"): the sub-tabs of the output tabs (shared/subtabs.js; display only: the results, the Report and the print as before). A
+     card no sub-tab lists shows in every one. The sub-tab last used on each tab is kept in the page's own key psb2.subTab ({ tab: label }).
+     Not on Drawings, Report, 3D view, Deck, Auto design, Compare or Nomenclature. */
+  { const WS = ['Worked steps', [/^Worked steps/]];
+    SUBT = window.SharedSubtabs.init({ out: $('out'), tab: () => ui.otab, key: 'psb2.subTab', store, open: s => C_OPEN(s), fail: '.ngt, tr.ng, b[style*="--fail"], details.sg-ng, tr.og-red, .sum-badge.fail',
+      SUB: {
+        sum: [['Verdict', ['#sum-verdict', '#sum-table', '#sum-checks']], ['Bridge', ['#sum-gfx', '#sum-project', '#sum-grid']], ['Girders', ['#sum-elev', /^Design girder/]], ['Open items', ['#sum-waive', '#sum-notes']]],
+        sec: [['Section', [/^Section graphic/, '#card-gross', '#card-comp']], ['Strands', ['#card-str', /^Eccentricity/]], WS],
+        lds: [['Loads', [/^Owner load rules/, /^Dead loads on the design/, /^DC2 and DW distributed/, /^HL-93 per lane/, /^PCI Northeast closure joints/, '#card-ut', '#card-pl']],
+          ['Distribution factors', ['#card-ap', /^Loads graphic/, /^Live load distribution factors/, /^Shear skew correction along/, /^Negative moment near the piers/, '#card-sw', /^Live load from the imported/]], ['Every girder line', [/^Dead loads and distribution factors of every/]], WS],
+        an: [['Diagrams', [/^Analysis graphic/]], ['Stations', [/^Force effects/, /^At the selected station/, /^Imported demands/]], ['Loads and reactions', [/^Loads and factors/, /^Continuity/, /^Reactions/]], WS],
+        loss: [['Losses', [/^Losses graphic/, '#card-loss', '#card-gain']], ['Strand rows', ['#card-rows', /^Strand pattern/]], ['Estimates', ['#card-ref', '#card-apx']], WS],
+        str: [['Governing', ['#card-stgov', '#card-stlim']], ['Along the girder', [/^Stresses graphic/, '#card-stsel', '#card-sttab']], ['Pier, fatigue and cracking', ['#card-stpier', '#card-stfat', '#card-stcrk']], WS],
+        flex: [['Results', ['#card-fxmid', '#card-fxmin', '#card-fxtab']], ['Graphics', [/^Flexure graphic/]], ['At the pier', ['#card-fxpier', '#card-fxmd', '#card-fxpcr', '#card-fxconn']], WS],
+        shear: [['Results', ['#card-shgov', '#card-shtab']], ['Graphics', [/^Shear graphic/]], ['Tie and development', ['#card-shtie', '#card-shdev']], ['Interface shear', ['#card-shif']], WS],
+        end: [['Splitting and confinement', [/^End zone graphic/, '#card-ezsplit', '#card-ezconf', '#card-ezrel']], ['Draped and debonded strands', ['#card-ezhd', '#card-ezdb']], WS],
+        camb: [['Midspan', [/^Camber graphic: at midspan/, '#card-cbnet', '#card-cbcomp']], ['Live-load deflection', ['#card-cbll', /^Live-load deflection/]], ['Along the girder', [/^Camber graphic: along/, '#card-cbhaunch', '#card-cbtol']], WS],
+        hand: [['Lifting and hauling', [/^Handling graphic: checks/, '#card-hnlift', '#card-hnhaul']], ['Lateral stability', ['#card-hnstab', /^Handling graphic: girder/]], WS],
+        rt: [['Governing', [/^Load rating: rating factors/, '#card-rtcs', '#card-rtal', '#card-rtgov', '#card-rtflex', '#card-rtshear', '#card-rts3']], ['Along the girder', [/^Load rating: RF along/, /^Load rating: rated sections/, '#card-rtall']], ['Legal and permit vehicles', ['#card-rtveh']], WS],
+        cost: [['Summary', ['#ce-sum']], ['Line items', ['#ce-items', '#ce-other']], ['Unit prices', ['#ce-prices']], ['Worked steps', ['#ce-steps']]],
+      } }); }
   if (window.PSBDashUI && !POP) window.PSBDashUI.init({ el: $('sbDashCol'), store, getP: () => P, errors: () => errs, result: () => { if (errs.length) return null; const rc = result(); return rc.R.error ? null : rc.R; }, all: allResults, run: runState, runCtl, pick, goto: gotoStep, fix: gotoErr, goin: t => goIn(t, panelTop) });
 })();
 </script>

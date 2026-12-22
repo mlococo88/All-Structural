@@ -37,6 +37,10 @@
    Steel Bridge app: m (LL+IM) + PL; before: m multiplied PL too). MEDITS below. The engine's R.MLL / R.VLL (midspan / support HL-93 values) stay HL-93
    only: the live-load deflection and the Loads tab's HL-93 values are unchanged.
 
+   SHLL taper (2026-12-22; engine/lldf-opt.js (c), inputs.lldf.skewVx 'taper'): channels() first multiplies the engine's three live-load shear
+   functions by DF_V(x)/DF_V (Art. 4.6.2.2.3c), so the pedestrian part added after them has no correction; R.skVx = { cV, L, na }. The copy is
+   used for that option also without a pedestrian load; option off: nothing changes.
+
    run(inp, inner) -> R with R.pl = { w, mode: 'simple' | 'cont' | 'ext', L, x: L/2, Mmid, Mhl (HL-93 + IM per girder at L/2, kip-ft),
      Vsup, Vhl (at the support), [AMp, AVp (cont: the areas)], [pier: { side, A, M }] } when inputs.pl.w > 0; else inner(inp) unchanged.
    steps(add, inp, R): the worked steps (ids ld.pl.*, Loads & LLDF tab and Report). */
@@ -75,7 +79,7 @@
     ['1.75*(mLL*MLLn)+MrnPier', '1.75*(mLL*MLLn-(mLL-1)*(pier?PL_.pierPL(pier):0))+MrnPier', 1],
     ['+mLL*mll}', '+mLL*mll-(mLL-1)*(mll>0?PL_.p.Mpos(x)/12:0)}', 1]
   ];
-  const COPIES = new Map(); let LAST = null, LASTSW = null;
+  const COPIES = new Map(); let LAST = null, LASTSW = null, LASTTP = null;
   /* engine(f): the copy of f (the engine's computeAll, or engine/ut.js's copy of it when the girder also has utilities: PLM, the UT copy is
      made first so that its whole-line anchors are found) with the edits; made once per source function (the engine's own text, so the
      same arithmetic everywhere else) */
@@ -103,6 +107,9 @@
   }
   /* channels(c, ch): the six live-load functions of the copy (kip-in, kip), = the engine's (ch) + the pedestrian part; w = 0: ch itself */
   function channels(c, ch) {
+    // SHLL taper: the engine's shears (kip, with DF_V) × DF_V(x)/DF_V; the pedestrian part is added below, not tapered
+    const tp = W.PSBLldfOpt && W.PSBLldfOpt.taper ? W.PSBLldfOpt.taper(c) : null; LASTTP = tp;
+    if (tp && tp.f) { const e = ch, by = f => x => f(x) * tp.f(x); ch = Object.assign({}, e, { VLLx: by(e.VLLx), VLLpos: by(e.VLLpos), VLLneg: by(e.VLLneg) }); }
     const Z = () => 0, P0 = { Mpos: Z, Mneg: Z, Vpos: Z, Vneg: Z, Vx: Z };   // PLM: the pedestrian parts (none)
     const w = wOf(c.inp), L = c.L, none = { MLLx: ch.MLLx, VLLx: ch.VLLx, MLLpos: ch.MLLpos, MLLneg: ch.MLLneg, VLLpos: ch.VLLpos, VLLneg: ch.VLLneg, pierNeg: () => 0, pierMll: (q, b) => b, p: P0, pierPL: Z };
     LASTSW = null;
@@ -144,6 +151,10 @@
      LASTSW (R.swCases): case 2's factors (PSBRidotSW.cases), m, the pier picks; at(kind, x) (not enumerable) both cases at x. */
   function envChannels(c, ch, w) {
     const Z = () => 0, L = c.L, mL = c.mLL > 0 ? c.mLL : 1, K = W.PSBRidotSW.cases(c, c.inp.swEnv), rM = K.rM, rV = K.rV;
+    // SHLL taper: case 2's shear with its own c_V along the span: ch holds case 1's DF_V,1(x), so the ratio at x is r_V (T_2(x)/T_1(x)); the same c_V in
+    // both cases (nearly always: only "Exterior not less than interior" can take another girder's) or no taper: r_V itself
+    const cV1 = LASTTP && LASTTP.f ? LASTTP.cV : null, sT = W.SharedLLDF && W.SharedLLDF.skewTaper;
+    const rVx = cV1 != null && K.cV2 !== cV1 ? x => rV * sT(K.cV2, x, 0, L) / sT(cV1, x, 0, L) : () => rV;
     let pp, N = null, out = null;
     if (w > 0) {
       out = { w, mode: c.useFE ? 'cont' : 'simple', L, x: L / 2, case2: true };
@@ -163,14 +174,14 @@
     const pk = (c1, r, p, sg) => { const f1 = mL * c1, f2 = mL * r * c1 + p; return sg * (f2 - f1) > 1e-12 ? { case: 2, v: r * c1 + p, p, c1, r, f1, f2, pl: p } : { case: 1, v: c1, p: 0, c1, r, f1, f2, pl: p }; };
     const P = {
       MLLpos: x => pk(ch.MLLpos(x), rM, pp.Mpos(x), 1), MLLneg: x => pk(ch.MLLneg(x), rNeg(x), pp.Mneg(x), -1),
-      VLLpos: x => pk(ch.VLLpos(x), rV, pp.Vpos(x), 1), VLLneg: x => pk(ch.VLLneg(x), rV, pp.Vneg(x), -1) };
+      VLLpos: x => pk(ch.VLLpos(x), rVx(x), pp.Vpos(x), 1), VLLneg: x => pk(ch.VLLneg(x), rVx(x), pp.Vneg(x), -1) };
     const neg = q => ({ case: q.case, v: -q.v, p: -q.p, c1: -q.c1, r: q.r, f1: -q.f1, f2: -q.f2, pl: -q.pl });
     if (c.useFE) {
       P.MLLx = x => { const a = P.MLLpos(x), b = P.MLLneg(x); return Math.abs(a.v) >= Math.abs(b.v) ? a : b; };   // the engine's feM rule on the values taken
       P.VLLx = x => { const a = P.VLLpos(x), b = P.VLLneg(x); return Math.abs(a.v) >= Math.abs(b.v) ? a : neg(b); };
     } else {
       P.MLLx = x => pk(ch.MLLx(x), rM, pp.Mpos(x), 1);
-      P.VLLx = x => pk(ch.VLLx(x), rV, pp.Vpos(Math.min(x, L - x)), 1);
+      P.VLLx = x => pk(ch.VLLx(x), rVx(x), pp.Vpos(Math.min(x, L - x)), 1);
     }
     const SW = Object.assign(K, { mL, w, pier: [], ...(pierR2.length ? { pierR2 } : {}) });
     // the pier's mll is a magnitude (−DF_M M_n with M_n < 0, + M_PL,n = −w A⁻ > 0): the larger factored value governs
@@ -197,13 +208,14 @@
   /* run(inp, inner): inner(inp) (the app's engine call) with the global computeAll replaced by the copy for that call when the girder has a
      pedestrian load (restored after); R.pl = the pedestrian part. No pedestrian load: inner(inp), nothing else. */
   function run(inp, inner) {
-    if (!(wOf(inp) > 0) && !(inp && inp.swEnv)) return inner(inp);   // RSW: the two-case run (inputs.swEnv) also with w_PL = 0
+    if (!(wOf(inp) > 0) && !(inp && inp.swEnv) && !(W.PSBLldfOpt && W.PSBLldfOpt.taperOn && W.PSBLldfOpt.taperOn(inp))) return inner(inp);   // RSW: the two-case run (inputs.swEnv) also with w_PL = 0
     const orig = W.computeAll, f = engine(orig); let R;
-    LAST = null; LASTSW = null; W.computeAll = f;
+    LAST = null; LASTSW = null; LASTTP = null; W.computeAll = f;
     try { R = inner(inp); } finally { W.computeAll = orig; }
     if (R && !R.error && LAST) { R.pl = LAST; if (LAST.mode === 'ext' && Array.isArray(R.warns)) R.warns.push(WARN_EXT); }
     if (R && !R.error && LASTSW) R.swCases = LASTSW;   // RSW (engine/ridotsw.js)
-    LAST = null; LASTSW = null; return R;
+    if (R && !R.error && LASTTP) { R.skVx = LASTTP; if (LASTTP.na && Array.isArray(R.warns)) R.warns.push(W.PSBLldfOpt.taperTxt(R)); }   // SHLL taper
+    LAST = null; LASTSW = null; LASTTP = null; return R;
   }
   /* steps(add, inp, R, h): the worked steps of the pedestrian part (kit 'ld': ids ld.pl.*); h = { n, g, par } of engine/worked.js */
   function steps(add, inp, R, h) {
@@ -250,7 +262,7 @@
   /* VplAt(R, x): the pedestrian part of the engine's shear envelope at x of a simple span (kip), 0 without PL (engine/worked-strength.js) */
   /* VllAt(R, x) (RSW): the engine's simple-span LL+IM (+ PL) shear envelope at x (kip): R.VLL (L − x_m)/L + the pedestrian part, or with the two
      cases of RIDOT BDM 3.4.1.1.1 (R.swCases) the value of the case taken at x (engine/worked-strength.js) */
-  function VllAt(R, x) { const C = R && R.swCases, L = R.L, xm = Math.min(x, L - x); if (C && C.at) { const q = C.at('Vx', x); if (q) return q.v; } return R.VLL * (L - xm) / L + VplAt(R, x); }
+  function VllAt(R, x) { const C = R && R.swCases, L = R.L, xm = Math.min(x, L - x); if (C && C.at) { const q = C.at('Vx', x); if (q) return q.v; } return R.VLL * (L - xm) / L * (R.skVx ? W.PSBLldfOpt.taperAt(R, x) : 1) + VplAt(R, x); }   // SHLL taper: DF_V(x)/DF_V on the HL-93 part
   function VplAt(R, x) { const q = R && R.pl; if (!q || q.mode !== 'simple') return 0; const xm = Math.min(x, q.L - x); return q.w * (q.L - xm) * (q.L - xm) / (2 * q.L); }
   W.PSBPL = { NOTE, note, EDITS, MEDITS, mPart, LANE, WARN_EXT, engine, channels, run, steps, areas, at, wOf, VplAt, VllAt };
 })();
