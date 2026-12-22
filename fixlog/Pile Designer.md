@@ -22249,3 +22249,82 @@ function hpGroupUplift({ layers, zTop, zToe, X, Y, nPiles, ga, phiRup, phiFac, T
 - `computeAll` main against branch on 400 random H-pile, micropile and integral-abutment inputs, through the defaults and through `mergeSavedInputs` (800 runs): 0 results differ.
 - `node tests/check-syntax.mjs`.
 - **Other copies:** none.
+
+## 2026-12-22 — PR: claude/pile-neutral-plane (PDNP) — H-pile neutral plane and drag load, AASHTO LRFD 3.11.8, 10.7.3.7   [new optional calculation, §4; off by default: no saved or new project's result changes]
+### What
+- Optional block "Neutral plane and drag load" in the Pile Section panel, after the typed drag load DR. It finds the neutral plane and the drag load from the Module 01 unit side resistances. Three choices:
+  - **Off** (default): as before; DR is the one typed.
+  - **Compute and show only.**
+  - **Compute and use:** the computed DR replaces the typed one in the structural check φ_c·P_o ≥ STL + γ_DR·DR. Under the CTDOT owner rule the side resistance above the neutral plane replaces the typed "downdrag side resistance" in R_ndr.
+- **Inputs (new optional fields):** `hpNP`; `hpNPQd`, nominal permanent load at the head; `hpNPTip`, tip mobilized, % (100); `hpNPzS`, bottom of the settling soil (0 = toe); `hpNPBias`, bias on q_s (1.0); `hpNPRigid`, toe that cannot move.
+### Governing provisions
+- AASHTO LRFD 10th Ed. Art. 3.11.8 with C3.11.8 (neutral plane method; group: the greater of the single-pile drag and the group perimeter shear).
+- Art. 10.7.1.6.2 (static analysis side resistance; DR = 0 at the geotechnical strength limit state). C10.7.2.3.1 (load = resistance at the neutral plane). Art. 10.7.3.7 (toe that cannot move: resist DR structurally).
+- Table 3.4.1-1 note: γ_DR = 1.10 for structural strength, 0.00 for geotechnical strength.
+- CTDOT BDM (02/24), Ultimate Pile Capacity = factored load/φ + scour + downdrag, with downdrag = the side resistance above the neutral point.
+### Method and limits
+- S(z) = bias·Σq_s·p·h from the top of the soil contact, all soil present (scour not removed, C10.7.3.7).
+- Neutral plane: Q_d + S(z) = [R_s − S(z)] + t·R_p, so S(z_NP) = (R_s + t·R_p − Q_d)/2. DR = S(z_NP).
+- It isn't deeper than the settling soil. With a toe that cannot move, it is at the bottom of the settling soil, or at the toe.
+- **This is the simplified method** (side resistance fully mobilized above and below). C3.11.8 calls it less accurate and recommends t-z / q-z; the procedure's reference (Hannigan et al. 2016, GEC 12) isn't in the local library. The tool says so.
+- **Defaults give the largest DR:** Q_d = 0, 100 % of the tip, all soil settling.
+- **Not computed:** settlement at the service limit state (10.7.2.5), liquefaction drag load (Extreme Event I).
+- **Driving resistance:** the AASHTO rule has no drag term, so R_ndr doesn't change. With scour under the CTDOT rule, the part of the side resistance above the scour depth is counted once, in the scour term.
+### Check case (`tests/engine/pile-neutral-plane.test.mjs`)
+HP14×117 (p = 4.85 ft, A_p = 1.4693 ft²), toe 60 ft. Clay to 30 ft, S_u 0.5 ksf, α 0.8 (q_s 0.40 ksf); sand below, N1,60 = 30 (q_s 0.60 ksf). STL 250 kip, Q_d 120 kip, 30 % of the tip.
+- R_s = 4.85 × (0.40 × 30 + 0.60 × 30) = 145.5 kip. R_p = 8 × 30 × 1.4693 = 352.6 kip; mobilized 0.30 × 352.6 = 105.8 kip.
+- S = (145.5 + 105.8 − 120)/2 = 65.6 kip. z_NP = 30 + (65.6 − 58.2)/(4.85 × 0.60) = 32.56 ft. DR = 65.6 kip.
+- Structural demand: 250.0 → 250 + 1.10 × 65.6 = 322.2 kip. φR_n geotechnical unchanged.
+- R_ndr (φ_dyn 0.65): AASHTO rule 384.6 kip before and after; CTDOT rule 384.6 → 450.3 kip.
+- 3 × 3 group at 48 in: perimeter shear 36.97 × (0.5 × 30 + 0.6 × 2.56)/9 = 67.9 kip per pile, greater than 65.6, used.
+### Where and code
+- Before `/* PDA-IAB (2026-10-21): the H-pile static axial resistance (Module 01)`:
+```js
+/* PDNP (2026-12-22): neutral plane and drag load of a driven H-pile, AASHTO LRFD 10th Ed. Arts. 3.11.8, 10.7.1.6.2 and 10.7.3.7,
+   optional (I.hpNP: "off" | "show" | "use"; missing = off). Simplified form of the neutral plane method: force equilibrium with the side
+   resistance fully mobilized above and below (C3.11.8 notes that this is less accurate than a t-z / q-z analysis, which this tool does
+   not run). With S(z) = bias x sum of q_s p dz from the top of the soil contact to z (Module 01 unit side resistances, 10.7.1.6.2; all
+   layers, no scour removed):
+     load      Q(z) = Q_d + S(z)               Q_d = nominal (unfactored) permanent load at the head
+     resistance R(z) = [S(toe) - S(z)] + t R_p  t = part of the tip resistance mobilized (1.0 = the toe does not yield: deepest neutral plane)
+     neutral plane: Q = R (C10.7.2.3.1) -> S(z) = [S(toe) + t R_p - Q_d]/2, kept between the top and the toe.
+   zSettle > 0: no drag below the settling soil, the neutral plane is not deeper than it. rigid: the toe cannot move (rock, very dense soil;
+   10.7.3.7): the neutral plane is at the bottom of the settling soil (or the toe). DR = S(neutral plane). */
+function hpNeutralPlane({ rows, top, toe, perim, Rp, Qd, t, zSettle, bias, rigid, clayTau }) {
+  const b = bias > 0 ? bias : 1, tm = Math.min(Math.max(t, 0), 1), R0 = rows.filter(r => r.h > 0);
+  const S = z => R0.reduce((q, r) => q + b * r.qs * perim * Math.max(Math.min(z, r.zBot) - r.zTop, 0), 0);
+  const Rs = S(toe), Rt = tm * Rp, Q0 = Math.max(Qd || 0, 0), Sreq = (Rs + Rt - Q0) / 2;
+  const zLim = zSettle > 0 ? Math.min(Math.max(zSettle, top), toe) : toe;
+  let zEq;
+  if (Sreq <= 0) zEq = top; else if (Sreq >= Rs) zEq = toe;
+  else { zEq = toe; let acc = 0; for (const r of R0) { const q = b * r.qs * perim, dS = q * r.h; if (acc + dS >= Sreq && q > 0) { zEq = r.zTop + (Sreq - acc) / q; break; } acc += dS; } }
+  const z = rigid ? zLim : Math.min(zEq, zLim), DR = S(z), lay = R0.findIndex(r => z <= r.zBot + 1e-9);
+  const pts = [...new Set([top, ...R0.map(r => r.zBot), z, toe])].sort((x, y) => x - y).map(q => ({ z: q, Q: Q0 + S(q), R: Rs - S(q) + Rt, np: Math.abs(q - z) < 1e-9 }));
+  return { z, zEq, zLim, limited: !rigid && zEq > zLim + 1e-9, rigid: !!rigid, zSettle: zSettle > 0 ? zSettle : 0, top, toe, Qd: Q0, t: tm, Rp, Rt, Rs, Sreq, bias: b, perim, DR, Q: Q0 + DR, Rbelow: Rs - DR + Rt,
+    over: Q0 >= Rs + Rt, layer: lay >= 0 ? R0[lay].i + 1 : null, layerType: lay >= 0 ? R0[lay].type : "", zero: R0.filter(r => !(r.qs > 0)).map(r => r.i + 1), pts,
+    parts: R0.map(r => ({ i: r.i + 1, type: r.type, qs: r.qs, h: Math.max(Math.min(z, r.zBot) - r.zTop, 0) })).filter(r => r.h > 0),
+    tau: R0.reduce((q, r) => q + b * (clayTau && clayTau[r.i] != null ? clayTau[r.i] : r.qs) * Math.max(Math.min(z, r.zBot) - r.zTop, 0), 0), S };
+}
+```
+- `hpGeoAxial`, before the resistance determination method (`drv`):
+```js
+  // PDNP (2026-12-22): neutral plane and drag load (optional, H-pile mode only; hpNeutralPlane). Side resistance with all soil present (no scour).
+  const np = (I.pileType === "hpile" && (I.hpNP === "show" || I.hpNP === "use")) ? (() => {
+    const lays = Array.isArray(I.soilLayers) ? I.soilLayers : [], srt = lays.slice().sort((a, b) => a.topDepth - b.topDepth);
+    const g0 = (scour || 0) > 0 ? hpileGeoCapacity({ layers: lays, d, bf, embedTop: embedTop_ft, embedLen: embedLen_ft, smallGroup: !!I.hpSmallGroup, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis }) : geo;
+    const n = hpNeutralPlane({ rows: g0.rows, top: embedTop_ft, toe: toe_ft, perim: g0.boxPerim_ft, Rp: g0.Rp, Qd: I.hpNPQd, t: (I.hpNPTip != null && isFinite(I.hpNPTip) ? I.hpNPTip : 100) / 100, zSettle: I.hpNPzS, bias: I.hpNPBias, rigid: !!I.hpNPRigid,
+      clayTau: srt.map(l => hpStaticIsClay(l) ? (l.Su != null ? l.Su : 0) : null) });
+    n.scourCut = Math.min(Math.max(scour || 0, 0), n.z) > embedTop_ft ? n.S(Math.min(scour, n.z)) : 0;
+    n.Rdd = Math.max(n.DR - n.scourCut, 0); n.DRp = n.DR; n.use = I.hpNP === "use"; delete n.S;
+    return n;
+  })() : null;
+```
+- `hpGeoAxial`, `drv`. Before: `const Rdd = own === "ctdot" ? Math.max(I.hpRsDD || 0, 0) : 0;` After: `const Rdd = own === "ctdot" ? (np && np.use ? np.Rdd : Math.max(I.hpRsDD || 0, 0)) : 0;`
+- `computeAll`, H-pile: `np.grp` / `np.DRp` after the `hpGeoAxial` call; `DRin = npU ? npU.DRp : <the typed DR as before>` in the drag load check.
+- Display: `hpNPLines`, `hpNPNotes`, `hpNPBlock` (inputs), `hpNPModule` (Module 01, `data-pdnp`), the steps `np*` and the table in `pdrGeoSub`, the printed report section 01.
+### Saved data
+- Six new optional fields, written only when set; an untouched project saves the same data as before.
+### How verified
+- The engine test above, with a bisection on 0.001 ft strips that shares no code with the tool; smoke `tests/smoke/pile-neutral-plane.mjs` (5 checks).
+- `computeAll` main against branch, 800 runs on random H-pile, micropile and integral-abutment inputs: 0 results differ.
+- **Other copies:** none.
