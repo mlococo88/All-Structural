@@ -35,9 +35,19 @@ try {
   // 1. the card, both off
   await itab('xsec'); await p.waitForSelector('#card-lldfopt');
   const c0 = await p.evaluate(() => ({ sk: document.querySelector('[data-lo="skewV"]').value, em: document.querySelector('[data-lo="extMin"]').value, labels: [...document.querySelectorAll('#card-lldfopt label')].map(l => l.textContent), opts: [...document.querySelectorAll('#card-lldfopt option')].map(o => o.textContent) }));
-  assert.deepEqual(c0, { sk: 'all', em: 'false', labels: ['Shear skew correction', 'Exterior not less than interior'], opts: ['All girders', 'Exterior girders only', 'No', 'Yes'] });
+  assert.deepEqual(c0, { sk: 'all', em: 'false', labels: ['Shear skew correction', 'Shear skew correction along the girder', 'Exterior not less than interior'], opts: ['All girders', 'Exterior girders only', 'Whole length', 'Tapered: full at the support, 1.0 at mid-span', 'No', 'Yes'] });
   assert.equal((await stored()).xs.lldf, undefined); const r0 = await calc(); assert.equal(r0.lldf, null); assert.equal(r0.pos, 'interior'); near(r0.dfv, 0.95711, 1e-5, 'DF_V before');
   ok(`Cross-section tab: "Live-load distribution options", both off (the Steel Bridge app's labels); nothing stored; G2 DF_V ${r0.dfv.toFixed(4)}`);
+  // 1b. SHLL-B (2026-12-22): the correction tapered along the girder: saved, DF_V and V_LL at the support unchanged, V_u inside the span smaller, the row,
+  // the steps and the Report's assumption; back to whole length: not stored, the results of the start
+  const vu = () => p.evaluate(() => { const P = PSBModel.importJSON(localStorage.getItem('psb2.project.current')).project, R = PSBHoldDown.compute(JSON.parse(JSON.stringify(PSBDesign.inputs(P)))); return R.shear.map(s => s.Vu); }), v0 = await vu();
+  await setLo('skewVx', 'taper'); await p.waitForTimeout(400); assert.deepEqual((await stored()).xs.lldf, { skewV: 'all', extMin: false, skewVx: 'taper' });
+  const rt = await calc(), vt = await vu(); assert.equal(rt.dfv, r0.dfv); assert.equal(rt.VLL, r0.VLL); assert.ok(vt.every((v, i) => v <= v0[i]) && vt[3] < v0[3] - 1, 'V_u tapered');
+  await itab('xsec'); await p.waitForSelector('#lldfOptNote'); assert.match(await p.evaluate(() => document.querySelector('#lldfOptNote').textContent), /On now: Shear skew correction along the girder: tapered/); await shot('#card-lldfopt', 'ps-taper-inputs.png');
+  await otab('lds'); await until(() => p.evaluate(() => !!document.querySelector('#loTaper')), 60000, 'the taper row');
+  const lt = await p.evaluate(() => ({ a: document.querySelector('#loTaper').textContent, c: document.getElementById('st-ld.lo.tpc').textContent, v: document.getElementById('st-ld.lo.tpv').textContent })); assert.match(lt.a, /1\.0829/); assert.match(lt.c, /1\.0414/); assert.match(lt.v, /0\.9205/);
+  ok('"Tapered": saved (xs.lldf.skewVx); support DF_V and V_LL unchanged, V_u smaller inside the span; row and steps ld.lo.tpc, ld.lo.tpv');
+  await setLo('skewVx', 'whole'); await p.waitForTimeout(400); assert.deepEqual((await stored()).xs.lldf, { skewV: 'all', extMin: false }); assert.deepEqual(await vu(), v0);
   // 2. the shear skew correction on the exterior girders only
   await setLo('skewV', 'ext'); await p.waitForTimeout(500);
   assert.deepEqual((await stored()).xs.lldf, { skewV: 'ext', extMin: false });

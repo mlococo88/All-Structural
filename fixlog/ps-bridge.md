@@ -12718,3 +12718,23 @@ None changed (`psb2.ui` `dwg.sheet` read as before).
 - **How verified:** new `tests/engine/psbridge-llshopt.test.mjs` (the hand check; interior girders the same with and without an option; exterior girders the larger of the two factors at L_pier; the reactions; a simple span unchanged). `psbridge-lldfopt`, `-llshpier`, `-llshpier2`, `-mixed`, `-psmix` pass unchanged.
 - **Assumption stated in the tool:** none new: the pier note (Loads & LLDF and Analysis tabs, report) now also shows with an option on.
 - **Other copies:** none. A continuous design with one of the two options on should be recomputed.
+
+## 2026-12-22 — SHLL-B — Option: the shear skew correction tapered along the girder [CALC, only with the option on]
+Engineer's decision 2026-12-18 (b), pending/steel-bridge.md "SHLL": the Steel Bridge app's option in PS Bridge too, default whole length.
+- **Input:** Settings, Live-load distribution (and the Cross-section tab's card): "Shear skew correction along the girder": Whole length (default) /
+  Tapered. Saved as `P.xs.lldf.skewVx: 'taper'` (the Steel Bridge app's name); whole length: not stored. An optional field within project version 1:
+  every project saved before reads and computes as before.
+- **Provision:** AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c: the correction c_V of Table 4.6.2.2.3c-1 in full at each support, decreasing linearly to 1.0 at mid-span.
+- **Before / with whole length:** V_LL+IM(x) = DF_V V(x), c_V in DF_V at every station. **Tapered:** V_LL+IM(x) = DF_V V(x) c_V(x)/c_V,
+  c_V(x) = 1 + (c_V − 1)(1 − x/(L/2)), x from the nearer support (`SharedLLDF.skewTaper`, as the Steel Bridge app).
+- **Where:** `engine/design.js`: `inputs.vTaper`. `engine/pl.js` `channels`: the engine's V_LLx, V_LL+, V_LL− multiplied before the pedestrian load and
+  RIDOT's cases are added, so the shear design, the longitudinal tie, the interface shear, the diagrams and the shear rating all take them;
+  `cVof(df)`: the correction contained in the factor used (1 on an interior girder with "exterior girders only"; the interior girder's where the
+  exterior DF_V was raised to it); RIDOT's case 2 with its own c_V. `R.vTaper`. `engine/holddown.js` compute2p, `engine/ridotsw.js` cases.
+- **Not tapered:** the support shear, DF_V and the reactions (bearing loads); the pedestrian load (no factor); an entered factor, an entered V_LL or imported
+  live load (c_V not known; a warning says so).
+- **Shown (§6):** steps `ld.lo.tpc`, `ld.lo.tpv` (quarter point), the V_u step's note, the row on the Loads & LLDF tab, the option's note, the Report's assumptions.
+- **Check case** (`tests/engine/psbridge-vtaper.test.mjs`): a new project, L = 120 ft, 5 BT-72 at 9 ft, 30° skew, line G2: g_V 0.8839, c_V 1.0829, DF_V 0.9571,
+  V_LL+IM at the support 121.28 kip (both). At x = 30 ft: before 121.28(90/120) = 90.96; c_V(x) = 1 + 0.0829(1 − 30/60) = 1.0414; after
+  90.96(1.0414/1.0829) = 87.48 kip (−3.8 %). At mid-span 60.64 → 60.64/1.0829 = 56.00 kip (−7.7 %). V_u at x = 18 ft: 299.4 → 295.3 kip.
+- Tests: the new engine test; `tests/smoke/ps-bridge-lldfopt.mjs` (the third select, step 1b).

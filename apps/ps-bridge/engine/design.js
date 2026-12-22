@@ -227,6 +227,8 @@
     // LL-O (§4, only with a distribution option of the Cross-section tab on: P.xs.lldf.skewV 'ext' or extMin true, engine/lldf-opt.js): the
     // options and, for an exterior line, the largest interior girder spacing; both off (every project saved before): no inputs.lldf
     const lo = window.PSBLldfOpt ? window.PSBLldfOpt.forInputs(P, d.g, lineS) : null; if (lo) o.lldf = lo;
+    // SHLL-B (§4, 2026-12-22): the shear skew correction tapered along the span (P.xs.lldf.skewVx 'taper'; engine/pl.js); 'whole' or absent: nothing added
+    if (P.xs && P.xs.lldf && P.xs.lldf.skewVx === 'taper') o.vTaper = true;
     // NL1 (§4, 2026-12-01): a roadway that gives one design lane (engine/rigid.js nl1Of): inputs.nl1; any other bridge: nothing added
     const n1 = window.PSBRigid && window.PSBRigid.nl1Of ? window.PSBRigid.nl1Of(P, d.g, o, deOf) : null; if (n1) o.nl1 = n1;
     // LLSH-K (§4, 2026-12-11): a complete cross-section: the design lanes N_L from its clear roadway (Art. 3.6.1.1.1, engine/rigid.js roadOf),

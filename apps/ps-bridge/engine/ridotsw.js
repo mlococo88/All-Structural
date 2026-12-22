@@ -120,6 +120,7 @@
     const d2u = W.distFactors(i2, c.g, c.cp), d2p = i2p === i2 ? d2u : W.distFactors(i2p, c.g, c.cp), d2 = sw.ped ? pedAdjust(d2p, i2p) : d2u;
     const pick = d => ({ dfm: d.dfm, dfv: d.dfv, dfmRaw: d.dfmRaw, dfvRaw: d.dfvRaw, skM: d.skM, skV: d.skV, ext: !!d.ext, isNext: !!d.isNext, fg: !!d.fg, lever: d.lever, rigid: d.rigid, rigidNL: d.rigidNL, rigid1: d.rigid1, eM: d.eM, eV: d.eV, m2: d.m2, v2: d.v2, ...(d.ped ? { ped: d.ped } : {}), ...(d.opt && d.opt.int ? { int: { dfm: d.opt.int.dfm, dfv: d.opt.int.dfv } } : {}), ...(d.lv ? { lv: { rule: d.lv.rule, tM: d.lv.tM, tV: d.lv.tV, ext: d.lv.ext } } : {}), ...(d.nl1 ? { nl1: true, m1: d.m1, v1: d.v1 } : {}) });   // NL1: case 2 of one lane
     return { de2: sw.de2, NL2: sw.NL2, ped: !!sw.ped, dfm1: c.dfm, dfv1: c.dfv, d2: pick(d2), dfm2: d2.dfm, dfv2: d2.dfv, rM: c.dfm > 0 ? d2.dfm / c.dfm : 1, rV: c.dfv > 0 ? d2.dfv / c.dfv : 1,
+      ...(c.inp.vTaper ? { df2: d2 } : {}),   // SHLL-B: engine/pl.js reads case 2's c_V from it and removes it
       fat1: fatOf(c.df), fat2u: fatOf(d2u), dfm2u: d2u.dfm, fatM: +c.inp.loads.fatM > 0 ? +c.inp.loads.fatM : 0 };
   }
 

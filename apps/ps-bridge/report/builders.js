@@ -364,9 +364,10 @@
      one assumption naming it, with the Loads & LLDF reference (its worked steps ld.lo.*). Both off: nothing (the report as before). */
   function loNotes(P) {
     const LO = window.PSBLldfOpt; if (!LO) return [];
-    const o = LO.ofProject(P), T = LO.TXT; if (!o.skewExt && !o.extMin) return [];
+    const o = LO.ofProject(P), T = LO.TXT; if (!o.skewExt && !o.extMin && !o.taper) return [];
     const t = [];
     if (o.skewExt) t.push(`${T.skewV}: ${T.ext} (AASHTO LRFD 10th Ed. 4.6.2.2.3c: an interior I-girder, bulb tee or NEXT beam takes no shear skew correction; adjacent box beams and deck slabs keep it on every beam)`);
+    if (o.taper) t.push(`${T.skewVx}: tapered (4.6.2.2.3c: the correction in full at each support of a span, decreasing linearly to 1.0 at mid-span; the support shear and the reactions keep it in full)`);
     if (o.extMin) t.push(`${T.extMin} (owner / engineer policy: an exterior girder's moment and shear distribution factors are not taken less than the interior girder's by the equations of 4.6.2.2.2b and 4.6.2.2.3a; the fatigue factor is not raised)`);
     return [note(`• Live-load distribution options (Cross-section tab), applied to the factors this app computes (not to entered factors or imported live load): ${t.join('; ')}. Worked in the Loads & LLDF steps "Distribution factors used" (see [[rs.lds]]).`)];
   }

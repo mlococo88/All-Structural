@@ -175,8 +175,10 @@
      only when one is on and applies): the shear skew correction applied, the interior girder's factors and whether a factor was raised,
      each with the § of its worked step. No option: no row (the card as before). Display only. */
   function optRows(R) {
-    const q = R.df && R.df.opt, k = K(), wk = k.wk, T = window.PSBLldfOpt ? window.PSBLldfOpt.TXT : null; if (!q || !T) return [];
+    const q = R.df && R.df.opt, k = K(), wk = k.wk, T = window.PSBLldfOpt ? window.PSBLldfOpt.TXT : null; if (!T) return [];
     const rows = [];
+    if (R.vTaper) rows.push([`${T.skewVx} (4.6.2.2.3c)`, `<span id="loTaper">tapered: DF<sub>V</sub> at the supports, × 1/${k.fx(R.vTaper.cV, 4)} at mid-span</span> ${wk('ld.lo.tpc')}`]);   // SHLL-B
+    if (!q) return rows;
     if (q.skewV === 'ext') rows.push([`Shear skew correction applied (option "${T.ext}")`, `<span id="loCV">${k.fx(q.cV, 4)}</span> ${wk('ld.lo.cV')}${q.skewOff ? ` (not applied to this interior girder; all girders: DF<sub>V</sub> ${k.fx(q.dfv0, 4)})` : q.fgKeep ? ' (adjacent beams keep it)' : ''}`]);
     if (q.extMin && q.int) rows.push([`Interior girder DF<sub>M</sub> / DF<sub>V</sub> (option "${T.extMin}", S<sub>int</sub> = ${k.fx(q.int.S, 3)} ft)`, `<span id="loInt">${k.fx(q.int.dfm, 4)} / ${k.fx(q.int.dfv, 4)}</span> ${wk('ld.lo.dfmI')}`],
       ['Exterior DF<sub>M</sub> / DF<sub>V</sub> before the option', `${k.fx(q.dfm0, 4)} / ${k.fx(q.dfv0, 4)} ${wk('ld.lo.dfmE')}: ${q.policyM || q.policyV ? `<b id="loPol">${q.policyM && q.policyV ? 'both' : q.policyM ? 'DF<sub>M</sub>' : 'DF<sub>V</sub>'} raised to interior (policy)</b>` : '<span id="loPol">the exterior factors govern, no change</span>'}`]);

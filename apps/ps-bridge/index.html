@@ -580,6 +580,7 @@
     const o = LO.ofProject(P), T = LO.TXT, opt = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(t)}</option>`;
     return `<section class="sec" id="card-lldfopt"><div class="secHead">Live-load distribution options <span class="secRef">AASHTO LRFD 10th Ed. 4.6.2.2.3c; owner / engineer policy</span></div><div class="secBody">
       <div class="fRow"><label for="i_xs.lldf.skewV">${esc(T.skewV)}</label><select id="i_xs.lldf.skewV" data-path="xs.lldf.skewV" data-lo="skewV">${opt('all', T.all, !o.skewExt)}${opt('ext', T.ext, o.skewExt)}</select></div>
+      <div class="fRow"><label for="i_xs.lldf.skewVx">${esc(T.skewVx)}</label><select id="i_xs.lldf.skewVx" data-path="xs.lldf.skewVx" data-lo="skewVx">${opt('whole', T.whole, !o.taper)}${opt('taper', T.taper, o.taper)}</select></div>
       <div class="fRow"><label for="i_xs.lldf.extMin">${esc(T.extMin)}</label><select id="i_xs.lldf.extMin" data-path="xs.lldf.extMin" data-lo="extMin">${opt('false', 'No', !o.extMin)}${opt('true', 'Yes', o.extMin)}</select></div>
       <p class="note" id="lldfOptNote">${LO.noteHTML(P)}</p></div></section>`;
   }
@@ -703,7 +704,9 @@
     if (el.dataset.ty) { typesDone(TY.onChange(el, P, ui)); return; }   // PR 3a-1
     if (el.dataset.dl && DLUI.onChange(el, P)) { changed(); return; }   // PR 3a-3
     if (el.dataset.lo) { const q = P.xs.lldf = Object.assign({ skewV: 'all', extMin: false }, P.xs.lldf && typeof P.xs.lldf === 'object' ? P.xs.lldf : null);   // LL-O: the distribution options (the Steel Bridge app's xs.lldf fields)
-      if (el.dataset.lo === 'skewV') q.skewV = el.value === 'ext' ? 'ext' : 'all'; else q.extMin = el.value === 'true'; changed(); return; }
+      if (el.dataset.lo === 'skewV') q.skewV = el.value === 'ext' ? 'ext' : 'all';
+      else if (el.dataset.lo === 'skewVx') { if (el.value === 'taper') q.skewVx = 'taper'; else delete q.skewVx; }   // SHLL-B: 'whole' = absent, as every project saved before
+      else q.extMin = el.value === 'true'; changed(); return; }
     if (el.dataset.lt) { const [s, g] = el.dataset.lt.split('|').map(Number), k = +el.value; if (el.value !== '' && P.types[k] && P.types[k].span === s) { BR.assignLine(P, k, g); changed(); } return; }   // 2026-11-14: girder type of each line
     const path = el.dataset.path, k = el.dataset.kind; if (!path) return;
     // PR 3a-1: in a girder type's scope the edit goes to the type's own inputs (its overrides of the base design)

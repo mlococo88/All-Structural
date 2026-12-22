@@ -90,6 +90,8 @@
                       names and values (its xs.lldf.skewV, xs.lldf.extMin): the shear skew correction on all girders or the exterior
                       girders only, and "exterior not less than interior" (engine/lldf-opt.js). Absent, or 'all' and false (every
                       project saved before; a new project has no xs.lldf) = both off: those projects compute exactly as before.
+                      skewVx: 'whole' | 'taper' (SHLL-B, 2026-12-22; the Steel Bridge app's name): the shear skew correction along the
+                      girder; absent = 'whole', as before.
      handoffs: { sent: { <id>: { sig, at, cell? } }, loaded: { <id>: { sig, at, cell?, via? } } }  added 2026-11-21 (engineer decision
                       HO-D2), optional within version 1: what this project last sent / loaded on each bridgeSuite.v1 hand-off channel
                       (engine/hostale.js header), written only by a click of Send / Load (ui/handoffs.js). Read by the stale banners only:
@@ -188,6 +190,7 @@
     if (x.lldf != null) { const q = x.lldf;
       if (typeof q !== 'object' || Array.isArray(q)) E('xs.lldf', 'Live-load distribution options: not readable (expected skewV and extMin).');
       else { if (q.skewV != null && !['all', 'ext'].includes(q.skewV)) E('xs.lldf.skewV', 'Shear skew correction: choose All girders or Exterior girders only.');
+        if (q.skewVx != null && !['whole', 'taper'].includes(q.skewVx)) E('xs.lldf.skewVx', 'Shear skew correction along the girder: choose Whole length or Tapered.');
         if (q.extMin != null && typeof q.extMin !== 'boolean') E('xs.lldf.extMin', 'Exterior not less than interior: choose Yes or No.'); } }
     if (p.base !== undefined && (!p.base || typeof p.base !== 'object' || Array.isArray(p.base))) E('base', 'The base girder design is not an inputs object.');
     const BR = typeof window !== 'undefined' && window.PSBBridge;   // PR 3a-1: the girder types (engine/bridge.js), when present

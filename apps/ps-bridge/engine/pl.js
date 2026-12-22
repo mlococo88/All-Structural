@@ -101,12 +101,28 @@
     for (let j = 1; j < nodes.length; j++) if (x <= nodes[j].x + 1e-12) { const p = nodes[j - 1], q = nodes[j], t = (x - p.x) / Math.max(q.x - p.x, 1e-12); return p[key] + (q[key] - p[key]) * t; }
     return nodes[nodes.length - 1][key];
   }
+  /* SHLL-B (2026-12-22, engineer 2026-12-18; CLAUDE.md §4): the shear skew correction tapered along the span (inputs.vTaper, from
+     P.xs.lldf.skewVx 'taper'; AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c), as the Steel Bridge app: the live-load shears of the engine (V_LL+IM = DF_V V)
+     are multiplied by SharedLLDF.skewTaper(c_V, x): 1 at each support, falling linearly to 1 / c_V at mid-span. cVof(df): the correction contained
+     in the factor used (engine/lldf-opt.js: 1 on an interior girder with "exterior girders only"; the interior girder's where DF_V was raised to
+     it). Not for entered factors, an entered V_LL or imported live load (c_V not known); the pedestrian load has no factor. The support values
+     (R.VLL, R.dfv, the reactions) keep the full correction. No inputs.vTaper: nothing here runs. */
+  const cVof = df => { const q = df && df.opt, v = q ? (q.policyV && q.int ? q.int.skV : q.cV) : df && df.skV; return v > 1 ? +v : 1; };
+  const taperOn = c => !!(c.inp && c.inp.vTaper && c.inp.loads && c.inp.loads.dfAuto && !c.useExt && (c.useFE || c.inp.loads.llAuto));
+  let LASTTP = null;
+  function channels(c, ch0) {
+    if (!taperOn(c)) { LASTTP = null; return channels0(c, ch0, null); }
+    const cV = cVof(c.df), L = c.L, T = W.SharedLLDF.skewTaper, t = x => T(cV, x, 0, L), tp = { cV, L };
+    Object.defineProperty(tp, 'at', { value: t, enumerable: false });
+    const o = channels0(c, Object.assign({}, ch0, { VLLx: x => ch0.VLLx(x) * t(x), VLLpos: x => ch0.VLLpos(x) * t(x), VLLneg: x => ch0.VLLneg(x) * t(x) }), tp);
+    LASTTP = tp; return o;
+  }
   /* channels(c, ch): the six live-load functions of the copy (kip-in, kip), = the engine's (ch) + the pedestrian part; w = 0: ch itself */
-  function channels(c, ch) {
+  function channels0(c, ch, tp) {   // tp: SHLL-B, the taper of case 1 (ch already has it), or null
     const Z = () => 0, P0 = { Mpos: Z, Mneg: Z, Vpos: Z, Vneg: Z, Vx: Z };   // PLM: the pedestrian parts (none)
     const w = wOf(c.inp), L = c.L, none = { MLLx: ch.MLLx, VLLx: ch.VLLx, MLLpos: ch.MLLpos, MLLneg: ch.MLLneg, VLLpos: ch.VLLpos, VLLneg: ch.VLLneg, pierNeg: () => 0, pierMll: (q, b) => b, p: P0, pierPL: Z };
     LASTSW = null;
-    if (c.inp && c.inp.swEnv && !c.useExt && W.PSBRidotSW) return envChannels(c, ch, w);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1
+    if (c.inp && c.inp.swEnv && !c.useExt && W.PSBRidotSW) return envChannels(c, ch, w, tp);   // RSW: the two live-load cases of RIDOT BDM 3.4.1.1.1
     if (!(w > 0)) { LAST = null; return none; }
     if (c.useExt) { LAST = { w, mode: 'ext', L }; return none; }
     const out = { w, mode: c.useFE ? 'cont' : 'simple', L, x: L / 2 };
@@ -142,8 +158,10 @@
      above, 0 when w_PL = 0). Per channel and x: the case with the larger factored m X_LL+IM + X_PL (negative channels: the more negative; a
      tie keeps case 1, whose value is the engine's own, bit for bit). p (PLM): the pedestrian part of the value taken (0 in case 1).
      LASTSW (R.swCases): case 2's factors (PSBRidotSW.cases), m, the pier picks; at(kind, x) (not enumerable) both cases at x. */
-  function envChannels(c, ch, w) {
+  function envChannels(c, ch, w, tp) {
     const Z = () => 0, L = c.L, mL = c.mLL > 0 ? c.mLL : 1, K = W.PSBRidotSW.cases(c, c.inp.swEnv), rM = K.rM, rV = K.rV;
+    // SHLL-B: case 2 tapers with its own c_V: its ratio to case 1 at x is r_V t_2(x) / t_1(x) (1 at the supports)
+    const cV2 = tp ? (tp.cV2 = cVof(K.df2)) : 1, rVx = tp && cV2 !== tp.cV ? x => rV * W.SharedLLDF.skewTaper(cV2, x, 0, L) / tp.at(x) : () => rV; delete K.df2;
     let pp, N = null, out = null;
     if (w > 0) {
       out = { w, mode: c.useFE ? 'cont' : 'simple', L, x: L / 2, case2: true };
@@ -163,14 +181,14 @@
     const pk = (c1, r, p, sg) => { const f1 = mL * c1, f2 = mL * r * c1 + p; return sg * (f2 - f1) > 1e-12 ? { case: 2, v: r * c1 + p, p, c1, r, f1, f2, pl: p } : { case: 1, v: c1, p: 0, c1, r, f1, f2, pl: p }; };
     const P = {
       MLLpos: x => pk(ch.MLLpos(x), rM, pp.Mpos(x), 1), MLLneg: x => pk(ch.MLLneg(x), rNeg(x), pp.Mneg(x), -1),
-      VLLpos: x => pk(ch.VLLpos(x), rV, pp.Vpos(x), 1), VLLneg: x => pk(ch.VLLneg(x), rV, pp.Vneg(x), -1) };
+      VLLpos: x => pk(ch.VLLpos(x), rVx(x), pp.Vpos(x), 1), VLLneg: x => pk(ch.VLLneg(x), rVx(x), pp.Vneg(x), -1) };
     const neg = q => ({ case: q.case, v: -q.v, p: -q.p, c1: -q.c1, r: q.r, f1: -q.f1, f2: -q.f2, pl: -q.pl });
     if (c.useFE) {
       P.MLLx = x => { const a = P.MLLpos(x), b = P.MLLneg(x); return Math.abs(a.v) >= Math.abs(b.v) ? a : b; };   // the engine's feM rule on the values taken
       P.VLLx = x => { const a = P.VLLpos(x), b = P.VLLneg(x); return Math.abs(a.v) >= Math.abs(b.v) ? a : neg(b); };
     } else {
       P.MLLx = x => pk(ch.MLLx(x), rM, pp.Mpos(x), 1);
-      P.VLLx = x => pk(ch.VLLx(x), rV, pp.Vpos(Math.min(x, L - x)), 1);
+      P.VLLx = x => pk(ch.VLLx(x), rVx(x), pp.Vpos(Math.min(x, L - x)), 1);
     }
     const SW = Object.assign(K, { mL, w, pier: [], ...(pierR2.length ? { pierR2 } : {}) });
     // the pier's mll is a magnitude (−DF_M M_n with M_n < 0, + M_PL,n = −w A⁻ > 0): the larger factored value governs
@@ -197,11 +215,13 @@
   /* run(inp, inner): inner(inp) (the app's engine call) with the global computeAll replaced by the copy for that call when the girder has a
      pedestrian load (restored after); R.pl = the pedestrian part. No pedestrian load: inner(inp), nothing else. */
   function run(inp, inner) {
-    if (!(wOf(inp) > 0) && !(inp && inp.swEnv)) return inner(inp);   // RSW: the two-case run (inputs.swEnv) also with w_PL = 0
+    if (!(wOf(inp) > 0) && !(inp && (inp.swEnv || inp.vTaper))) return inner(inp);   // RSW: the two-case run (inputs.swEnv) also with w_PL = 0
     const orig = W.computeAll, f = engine(orig); let R;
-    LAST = null; LASTSW = null; W.computeAll = f;
+    LAST = null; LASTSW = null; LASTTP = null; W.computeAll = f;
     try { R = inner(inp); } finally { W.computeAll = orig; }
     if (R && !R.error && LAST) { R.pl = LAST; if (LAST.mode === 'ext' && Array.isArray(R.warns)) R.warns.push(WARN_EXT); }
+    if (R && !R.error && LASTTP) R.vTaper = LASTTP;   // SHLL-B
+    else if (R && !R.error && inp.vTaper && !R.useExt && Array.isArray(R.warns)) R.warns.push('Shear skew correction along the girder: "tapered" is chosen, but the shear distribution factor or the live-load shear of this girder is entered, so its skew correction is not known: it is used over the whole span (not tapered).');
     if (R && !R.error && LASTSW) R.swCases = LASTSW;   // RSW (engine/ridotsw.js)
     LAST = null; LASTSW = null; return R;
   }
@@ -250,7 +270,7 @@
   /* VplAt(R, x): the pedestrian part of the engine's shear envelope at x of a simple span (kip), 0 without PL (engine/worked-strength.js) */
   /* VllAt(R, x) (RSW): the engine's simple-span LL+IM (+ PL) shear envelope at x (kip): R.VLL (L − x_m)/L + the pedestrian part, or with the two
      cases of RIDOT BDM 3.4.1.1.1 (R.swCases) the value of the case taken at x (engine/worked-strength.js) */
-  function VllAt(R, x) { const C = R && R.swCases, L = R.L, xm = Math.min(x, L - x); if (C && C.at) { const q = C.at('Vx', x); if (q) return q.v; } return R.VLL * (L - xm) / L + VplAt(R, x); }
+  function VllAt(R, x) { const C = R && R.swCases, L = R.L, xm = Math.min(x, L - x); if (C && C.at) { const q = C.at('Vx', x); if (q) return q.v; } return R.VLL * (L - xm) / L * (R.vTaper ? R.vTaper.at(x) : 1) + VplAt(R, x); }
   function VplAt(R, x) { const q = R && R.pl; if (!q || q.mode !== 'simple') return 0; const xm = Math.min(x, q.L - x); return q.w * (q.L - xm) * (q.L - xm) / (2 * q.L); }
-  W.PSBPL = { NOTE, note, EDITS, MEDITS, mPart, LANE, WARN_EXT, engine, channels, run, steps, areas, at, wOf, VplAt, VllAt };
+  W.PSBPL = { NOTE, note, EDITS, MEDITS, mPart, LANE, WARN_EXT, engine, channels, cVof, run, steps, areas, at, wOf, VplAt, VllAt };
 })();
