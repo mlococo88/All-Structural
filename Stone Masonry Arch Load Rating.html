@@ -10657,8 +10657,8 @@ function readP(){
   if(!(n("emod")>0))throw new Error(
     `The masonry modulus E is ${nfx(n("emod"),1)} ksi. A zero or negative modulus gives the frame no `+
     `stiffness, and the rating that comes back is an artifact of the search bounds rather than a property `+
-    `of the arch. MBE 6B.5.2.6 commentary and the AASHTO masonry literature put stone masonry in the `+
-    `hundreds-to-thousands of ksi; enter a positive value.`);
+    `of the arch. The MBE gives no modulus for masonry (Art. 6B.5.2.6 covers allowable stresses only); stone `+
+    `masonry is normally hundreds to thousands of ksi. Enter a positive value and state its basis.`);   /* ARMOD (2026-12-22): MBE C6B.5.2.6 (4th Ed., p. 6-176) does not discuss the modulus */
   if(!(n("fallow")>0))throw new Error(
     `The allowable compressive stress f_a is ${nfx(n("fallow"),0)} psi. With no allowable every section `+
     `fails at zero load and every vehicle rates at exactly zero — a statement about the input, not the `+
