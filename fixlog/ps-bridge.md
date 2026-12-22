@@ -12614,3 +12614,10 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - (1) PCI BT-72, 5 girders at 9 ft, overhangs 3 ft, 80-110-80 ft continuous, skew 30°, interior G3. Type (k) interior g_V = 0.2 + S/12 − (S/35)² = 0.2 + 0.75 − 0.06612 = 0.88388 (no L in it); the skew correction c_V = 1 + 0.20 (12 L t_s³ / K_g)^0.3 tanθ does contain L: span 2 DF_V (L 110) = 0.9552 → DF_V,pier (L 95) = 0.9522. Span 2 left end (pier 1), LL+IM per lane 127.43 kip: reaction 121.73 → 121.33 kip. Span 1: abutment end 0.9487 unchanged, pier end 0.9487 → 0.9522. Without skew the type (k) reaction does not change (g_V has no L).
   - (3) RIDOT, 10 girders at 3.889 ft, overhangs 2.5 ft, barriers and 6.5 ft mountable sidewalks (8 in), 50-70 ft continuous, exterior G1, span 2: L_pier = 60 ft. DF_M,2 (L 70) = 0.3049, DF_M,pier,1 (L 60) = 0.4457, DF_M,pier,2 (L 60) = 0.3170: r_M = 0.6842 → r_M,pier = 0.3170 / 0.4457 = 0.7113; case 2 at the pier, factored m M + M_PL: 496.9 → 512.1 kip-ft. The interior G2: both cases' factors equal (r = 1), no change.
 - **How verified:** new `tests/engine/psbridge-llshpier2.test.mjs` (DF_V,pier = DF_V of a 95 ft span through the same chain, the bearing ends from the engine's shear rows; case 2's pier factor = case 2's DF_M of a 60 ft span, the ratio at the pier, at the support and r_M at midspan and on the positive moment; the steps). Full psbridge engine suite.
+
+## 2026-12-21 — SHLL-D — Types f / g and NEXT F factors from the shared engine (no result changes)
+- `engine/lldf-fg.js` compute: k, g_M1 … g_V2 from `SharedLLDF.boxDF`, the e-factors from `boxE`, r_M and c_V from `boxSkew` (were written here).
+  `engine/lldf-next.js` compute, stems: from `SharedLLDF.nextDF`, `nextStems` (the code moved there line for line); this file keeps the
+  inputs, the df fields, the worked steps and the cards. Provisions and check case: fixlog/shared-lldf.md SHLL-D.
+- **How verified:** old and new compute on 40,000 random inputs: every number bit-identical. Tests: `tests/engine/harness.mjs` loads
+  shared/lldf.js before these two files, as the page does. Saved data: none.

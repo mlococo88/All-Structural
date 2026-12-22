@@ -52,7 +52,7 @@
 (function () {
   'use strict';
   const W = () => (typeof window !== 'undefined' ? window : globalThis);
-  const A10 = 'AASHTO LRFD 10th Ed. ', MPF = [1.2, 1.0, 0.85, 0.65], RAD = Math.PI / 180;
+  const A10 = 'AASHTO LRFD 10th Ed. ', MPF = [1.2, 1.0, 0.85, 0.65];
   const cl = (v, a, b) => Math.min(Math.max(v, a), b), isNum = v => typeof v === 'number' && isFinite(v);
   /* kind(g): 'F' (a NEXT F, or the old library's NEXT xxF, or a custom NEXT), 'D' (a MassDOT NEXT D), null (not a NEXT) */
   function kind(g) {
@@ -68,57 +68,25 @@
      at S_b) ± c; the exterior stem the outer stem of the exterior line (equal bays: G1's) */
   function stems(inp, Nb, Sb, c) {
     const q = inp.rigidX, X = q && Array.isArray(q.x) && q.x.length === Nb ? q.x.slice() : Array.from({ length: Nb }, (_, i) => i * Sb);
-    const gi = q && Number.isInteger(q.g) && q.g === Nb ? Nb - 1 : 0, xs = [];
-    X.forEach(x => { xs.push(x - c, x + c); });
-    return { X, xs, ext: gi === 0 ? 0 : xs.length - 1, beam: gi };
+    const gi = q && Number.isInteger(q.g) && q.g === Nb ? Nb - 1 : 0, P = W().SharedLLDF.nextStems(X, gi, c);
+    return { X, xs: P.xs, ext: P.ext, beam: gi };
   }
   /* compute(inp, g, cp, df0): the per-stem result in the engine's distFactors shape (df0: the engine's own, kept in nx.engine) */
   function compute(inp, g, cp, df0) {
-    const ld = inp.loads || {}, Sb = +inp.S, L = +inp.L, ts = +inp.ts, Nb = Math.max(2, Math.round(+inp.nGirders || 2)), Nst = 2 * Nb;
-    const S = Sb / 2, cIn = (g.next && +g.next.stemCC > 0 ? +g.next.stemCC : 60) / 2, c = cIn / 12;
-    const th = cl(+ld.skew || 0, 0, 60), tanT = Math.tan(th * RAD);
-    const nE = cp.Ecg / Math.max(cp.Ecd, 1e-6), eg = (g.h + (+inp.th || 0) + ts / 2) - g.yb, KgB = nE * (g.I + g.A * eg * eg), Kg = KgB / 2;
-    const kr = Kg / (12 * L * ts * ts * ts), kgt = Math.pow(kr, 0.1);
-    const m1 = 0.06 + Math.pow(S / 14, 0.4) * Math.pow(S / L, 0.3) * kgt, m2 = 0.075 + Math.pow(S / 9.5, 0.6) * Math.pow(S / L, 0.2) * kgt;
-    const v1 = 0.36 + S / 25, v2 = 0.2 + S / 12 - Math.pow(S / 35, 2), gMi = Math.max(m1, m2), gVi = Math.max(v1, v2);
-    const c1 = th < 30 ? 0 : 0.25 * Math.pow(kr, 0.25) * Math.pow(S / L, 0.5), skM = 1 - c1 * Math.pow(tanT, 1.5), skV = 1 + 0.20 * Math.pow(1 / kr, 0.3) * tanT;
-    const ext = ld.pos === 'exterior';
-    const nx = { kind: 'F', Sb, S, Nb, Nst, L, ts, c, cIn, th, tanT, n: nE, h: g.h, thH: +inp.th || 0, yb: g.yb, A: g.A, I: g.I, eg, KgB, Kg, kr, kgt,
-      m1, m2, v1, v2, gMi, gVi, c1, skM, skV, ext, NL: cl(Math.round(+ld.NL || 1), 1, 4),
-      engine: { dfm: df0.dfm, dfv: df0.dfv, m1: df0.m1, m2: df0.m2, v1: df0.v1, v2: df0.v2, Kg: df0.Kg, Sf: df0.Sf, skM: df0.skM, skV: df0.skV } };
-    let gM, gV, lever1, rigid1 = 0;
-    if (ext) {
-      const de = +ld.de || 0, deSt = de - c, Slev = 2 * c;
-      const terms = [deSt - 2, deSt - 8].map(x => ({ x, on: x > -Slev, ord: (Slev + x) / Slev }));
-      const R0 = terms.reduce((a, t) => a + (t.on ? 0.5 * t.ord : 0), 0), lever = 1.2 * R0;
-      // NX-O1 (engineer 2026-11-26; 4.6.2.2.2d): a negative d_e outside the range is limited to −1.0 ft in the correction factor e (moment and
-      // shear); the lever rule and the rigid section keep the actual d_e,st; engine/applicability.js shows a warning, not a FAIL
-      const DE_MIN = -1.0, deLim = deSt < DE_MIN, deE = deLim ? DE_MIN : deSt;
-      const eM = 0.77 + deE / 9.1, eV = 0.6 + deE / 10, eMg = eM * m2, eVg = eV * v2;
-      const P = stems(inp, Nb, Sb, c), xbar = P.xs.reduce((a, v) => a + v, 0) / Nst, Xext = Math.abs(P.xs[P.ext] - xbar);
-      const sumX2 = P.xs.reduce((a, v) => a + (v - xbar) * (v - xbar), 0), trials = [];
-      let rigid = 0, rigidNL = 0;
-      for (let NL = 1; NL <= nx.NL; NL++) {
-        let sumE = 0; for (let j = 0; j < NL; j++) sumE += Xext + deSt - 5 - 12 * j;
-        const r = MPF[NL - 1] * (NL / Nst + Xext * sumE / sumX2); trials.push({ NL, sumE, m: MPF[NL - 1], r });
-        if (NL === 1) rigid1 = r;
-        if (r > rigid) { rigid = r; rigidNL = NL; }
-      }
-      const gMe = Math.max(eMg, lever, rigid), gVe = Math.max(eVg, lever, rigid);
-      const govM = gMe === eMg ? 'e' : gMe === lever ? 'lever' : 'rigid', govV = gVe === eVg ? 'e' : gVe === lever ? 'lever' : 'rigid';
-      Object.assign(nx, { de, deSt, deE, deLim, Slev, terms, R0, lever, eM, eV, eMg, eVg, X: P.X, xs: P.xs, extIdx: P.ext, xbar, Xext, sumX2, trials, rigid, rigidNL, rigid1, gMe, gVe, govM, govV });
-      gM = gMe + gMi; gV = gVe + gVi; lever1 = lever + m1;
-    } else { gM = 2 * gMi; gV = 2 * gVi; lever1 = 0; }
-    nx.gM = gM; nx.gV = gV;
+    const ld = inp.loads || {}, Sb = +inp.S, L = +inp.L, ts = +inp.ts, Nb = Math.max(2, Math.round(+inp.nGirders || 2)), RG = W().PSBRigid;
+    const cIn = (g.next && +g.next.stemCC > 0 ? +g.next.stemCC : 60) / 2, th = cl(+ld.skew || 0, 0, 60), ext = ld.pos === 'exterior';
+    const nE = cp.Ecg / Math.max(cp.Ecd, 1e-6), eg = (g.h + (+inp.th || 0) + ts / 2) - g.yb, KgB = nE * (g.I + g.A * eg * eg);
+    const one = !!(RG && RG.oneLaneOn && RG.nl1Rec && RG.oneLaneOn(inp));   // NL1-FG (2026-12-03, §4): one design lane: each stem's one-lane factors
+    // SHLL-D (2026-12-21): the per-stem factors from the suite's shared engine (shared/lldf.js nextDF; moved there line for line)
+    const P = stems(inp, Nb, Sb, cIn / 12), q = W().SharedLLDF.nextDF({ Sb, L, ts, Nb, cIn, KgB, th, ext, de: +ld.de || 0, NL: ld.NL, X: P.X, g: P.beam, one });
+    const { gM, gV, skM, skV } = q, nx = Object.assign(q.nx, { n: nE, h: g.h, thH: +inp.th || 0, yb: g.yb, A: g.A, I: g.I, eg,
+      engine: { dfm: df0.dfm, dfv: df0.dfv, m1: df0.m1, m2: df0.m2, v1: df0.v1, v2: df0.v2, Kg: df0.Kg, Sf: df0.Sf, skM: df0.skM, skV: df0.skV } });
+    const { Kg, kgt, m1, m2, v1, v2 } = nx;
     const df = { Kg, eg, kgt, kgOmitted: false, m1: 2 * m1, m2: 2 * m2, v1: 2 * v1, v2: 2 * v2, skM, skV, th, ext,
-      lever: ext ? lever1 : 0, eM: ext ? nx.eM : 0, eV: ext ? nx.eV : 0, rigid: ext ? nx.rigid : 0, rigidNL: ext ? nx.rigidNL : 0, rigid1: ext ? rigid1 + m1 : 0,
+      lever: q.lever1, eM: ext ? nx.eM : 0, eV: ext ? nx.eV : 0, rigid: ext ? nx.rigid : 0, rigidNL: ext ? nx.rigidNL : 0, rigid1: ext ? q.rigid1 + m1 : 0,
       dfmRaw: gM, dfvRaw: gV, dfm: gM * skM, dfv: gV * skV, isNext: true, Sf: Sb, nx };
-    // NL1-FG (2026-12-03, §4): one design lane: each stem's one-lane factors (see the header); any other roadway: df as before
-    const RG = W().PSBRigid;
-    if (!(RG && RG.oneLaneOn && RG.nl1Rec && RG.oneLaneOn(inp))) return df;
-    const e1 = ext ? Math.max(nx.lever, nx.rigid1) : 0, gM1 = ext ? e1 + m1 : 2 * m1, gV1 = ext ? e1 + v1 : 2 * v1;
-    nx.one = { e1, gM: gM1, gV: gV1 };
-    return Object.assign(df, { dfmRaw: gM1, dfvRaw: gV1, dfm: gM1 * skM, dfv: gV1 * skV, nl1: RG.nl1Rec(inp, df) });
+    if (!one) return df;
+    return Object.assign(df, { dfmRaw: nx.one.gM, dfvRaw: nx.one.gV, dfm: nx.one.gM * skM, dfv: nx.one.gV * skV, nl1: RG.nl1Rec(inp, df) });
   }
   /* warnText(inp, g): the design warning of a NEXT that keeps the engine's whole-beam factors ('' otherwise) */
   function warnText(inp, g) {

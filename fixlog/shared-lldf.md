@@ -297,3 +297,19 @@ Engineer's decisions 2026-12-18 (a) and (c), pending/steel-bridge.md "SHLL": the
 ### Who loads it (CLAUDE.md §3)
 `lldf.html`, `apps/steel-bridge/`: results change as above. `apps/ps-bridge/`: unchanged (it passes no skew to the engine and applies its own
 one-lane rule, engine/rigid.js, to the same values). Saved data: none. Tests changed: `lldf-hash.mjs` / `lldf.test.mjs` (SHLL cases set apart).
+
+## 2026-12-21 — SHLL-D — Types f / g and NEXT F per stem in the shared engine (one copy; no result changes)
+Engineer's decision 2026-12-18 (d), pending/steel-bridge.md "SHLL". Second of the SHLL PRs.
+- **New, exported:** `boxE(de, b)` (exterior e-factors of types f, g: Tables 4.6.2.2.2d-1, 4.6.2.2.3b-1), `boxSkew(L, d, tanM, tanV)` (Tables
+  4.6.2.2.2e-1, 4.6.2.2.3c-1): the expressions `memberDF0` and `skewFactors` had, now called by them; `nextStems(X, g, c)`, `nextDF(o)`: NEXT F
+  per stem, moved line for line from `apps/ps-bridge/engine/lldf-next.js` compute (NX-1, NX-O1, NL1-FG); input and output in its comment.
+- **PS Bridge** calls them: fixlog/ps-bridge.md, same ID. `lldf.html`, `apps/steel-bridge/`: results unchanged (they do not call `nextDF`).
+- **Not moved, PS Bridge's own rules:** the I / J range rule for shear (PS35-D4: outside Table 4.6.2.2.3a-1 the larger of the shear and moment
+  factors), the smaller-skew rule for the moment (PS35-D5), J of the outline, the worked steps. The LLDF app's f / g members do not have
+  PS35-D4: noted in pending/lldf.md for the engineer.
+- **Check case** (`tests/engine/lldf-shll-d.test.mjs`): NEXT, S_b = 10 ft, L = 70 ft, t_s = 8 in, N_b = 4, stems 60 in apart, stem K_g = 430,080 in⁴ =
+  12 L t_s³ (stiffness term 1.0), no skew. Stem S = 5 ft: g_M2 = 0.075 + (5/9.5)^0.6 (5/70)^0.2 = 0.4763, g_V2 = 0.2 + 5/12 − (5/35)² = 0.5963;
+  interior beam g_M = 0.9527, g_V = 1.1925. Exterior, d_e = 4.5 ft: d_e,st = 2.0 ft, lever 1.2(0.5)(5/5) = 0.600, e g_M2 = 0.9898(0.4763) = 0.4715,
+  rigid (2 lanes) 2/8 + 17.5(17)/1050 = 0.5333: g_M = 0.600 + 0.4763 = 1.0763 (lever rule). The same before and after.
+- **How verified:** old and new PS Bridge functions on 40,000 random inputs (20,000 each): every number bit-identical; the hash test of
+  `lldf.test.mjs` unchanged. Saved data: none.
