@@ -58,6 +58,7 @@
       const d = hc - l.y, e1 = fpe / Ep, e2 = Pe / Ecg * (1 / g.A + e * (g.yb - l.y) / g.I);
       return Object.assign(l, { d, e1, e2 });
     });
+    const HF = W().PSBHollowFlex, zv = HF ? HF.zv(g, cp) : null;   // HOLF: the depth to the top of the voids (null: none)
     const at = c => {
       let T = 0, Td = 0, Tu = 0, dev = false;
       const rows = Ls.map(l => {
@@ -68,14 +69,21 @@
         return Object.assign({}, l, { e3, eps, fc, f, T: l.A * f });
       });
       const a = b1 * c, k = 0.85 * fcd;
-      const C = a <= hf ? k * b * a : k * ((b - bw) * hf + bw * a);
-      const MC = a <= hf ? k * b * a * a / 2 : k * ((b - bw) * hf * hf / 2 + bw * a * a / 2);   // moment of C about the top
-      return { c, a, T, Td, Tu, C, MC, dev, rows, rect: a <= hf };
+      let C = a <= hf ? k * b * a : k * ((b - bw) * hf + bw * a);
+      let MC = a <= hf ? k * b * a * a / 2 : k * ((b - bw) * hf * hf / 2 + bw * a * a / 2);   // moment of C about the top
+      const v = zv != null && a > zv + 1e-9 ? HF.voidOf(g, cp, a) : null;   // HOLF (2026-12-22): the void inside the block taken out
+      if (v) { C -= k * v.A; MC -= k * v.S; }
+      return { c, a, T, Td, Tu, C, MC, dev, rows, rect: a <= hf && !v, v };
     };
     let lo = 1e-4, hi = hc;
     for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2, s = at(m); if (s.C > s.T) hi = m; else lo = m; if (hi - lo < 1e-9) break; }
     const s = at((lo + hi) / 2), Asum = Ls.reduce((t, l) => t + l.A, 0);
-    return { s, b1, hf, b, bw, fcd, Ep, Pe, e, Ecg, Asum, aX };
+    return { s, b1, hf, b, bw, fcd, Ep, Pe, e, Ecg, Asum, aX, zv };
+  }
+  /* hol(q, s, g): HOLF: the record of engine/hollowflex.js for the worked steps (no comparison values: the block is solved with the void out) */
+  function hol(q, s, g) {
+    const vs = W().sectionVoids(g), r1 = vs.length === 1 && vs[0].type === 'rect' && s.a <= q.zv + vs[0].h + 1e-9 && s.a > q.hf ? { w: vs[0].w, h: vs[0].h } : null, k = 0.85 * q.fcd;
+    return { zv: q.zv, Av: s.v.A, Sv: s.v.S, Ac: s.C / k, Sc: s.MC / k, b: q.b, bw: q.bw, hf: q.hf, fcd: q.fcd, rect1: r1 };
   }
   function makeFlexure(orig) {
     return function (inp, g, cp, ss, x, fpe) {
@@ -85,7 +93,7 @@
       const Mn = Math.max(s.Td - s.MC, 0), fps = q.Asum > 0 ? s.T / q.Asum : 0, dp = s.T > 0 ? s.Td / s.T : cp.hc - a_.cgs;
       const dt = cp.hc - ss.yLow, et = 0.003 * (dt / Math.max(s.c, 1e-6) - 1), phi = cl(0.75 + 0.25 * (et - 0.002) / 0.003, 0.75, 1.0);
       return { c: s.c, a: s.a, fps, fpsFull: q.Asum > 0 ? s.Tu / q.Asum : 0, devGov: s.dev, dp, dpFull: cp.hc - a_.cgs, dt, et, phi, rect: s.rect,
-        Mn, phiMn: phi * Mn, b1: q.b1,
+        Mn, phiMn: phi * Mn, b1: q.b1, ...(s.v ? { hol: hol(q, s, g) } : {}),
         sc: { layers: s.rows, T: s.T, C: s.C, MC: s.MC, Td: s.Td, Asum: q.Asum, Ep: q.Ep, Pe: q.Pe, e: q.e, Ecg: q.Ecg, hf: q.hf, b: q.b, bw: q.bw, fcd: q.fcd, fpe: fpeU, x } };
     };
   }
@@ -103,7 +111,7 @@
       R.flexMethod = 'strain';
       // the layer values of the midspan solution, for the worked steps (the engine keeps the result fields only): the same call as its flexFull
       const f = R.fMid, ss = R.ss;
-      if (f && ss && R.g && R.cp) { const L = R.L, xe = cl(Math.min(f.x, L - f.x), ss.lt / 12, L / 2), q = makeFlexure(nested ? w.__psbFlexOrig : orig)(inp, R.g, R.cp, ss, xe, R.fpe); if (q.sc) f.sc = q.sc; }
+      if (f && ss && R.g && R.cp) { const L = R.L, xe = cl(Math.min(f.x, L - f.x), ss.lt / 12, L / 2), q = makeFlexure(nested ? w.__psbFlexOrig : orig)(inp, R.g, R.cp, ss, xe, R.fpe); if (q.sc) f.sc = q.sc; if (q.hol) f.hol = q.hol; }
     }
     return R;
   }
@@ -127,17 +135,21 @@
     });
     add({ id: 'sc.T', label: 'Total strand tension', sym: 'T', eq: '\\sum A_{i}\\,f_{ps,i}', sub: q.layers.map(l => `${n(l.A, 3)}(${n(l.f, 2)})`).join(' + '), value: q.T, unit: 'kip', d: 1 },
       q.layers.reduce((t, l) => t + l.A * l.f, 0), 'fMid.sc.T');
-    add({ id: 'sc.C', label: `Concrete compression at that c (${f.rect ? 'block in the flange' : 'flange, then web'})`, sym: 'C', eq: f.rect ? '0.85\\,f^{\\prime}_{c}\\,b\\,\\beta_{1}c' : '0.85\\,f^{\\prime}_{c}[(b - b_{w})h_{f} + b_{w}\\beta_{1}c]',
+    const addC = () => add({ id: 'c', label: 'Neutral axis depth (strain compatibility: the c at which C = T)', sym: 'c', value: f.c, unit: 'in', d: 3, ref: A10 + '5.6.3.2.5',
+      note: 'Found by trial (bisection): each trial c gives the strains ε_3,i, the layer stresses and T above, and C; c is where they balance.' }, undefined, 'fMid.c');
+    const addA = () => add({ id: 'a', label: 'Depth of the stress block', sym: 'a', eq: '\\beta_{1}\\,c', sub: `${n(f.b1, 3)}(${n(f.c, 4)})`, value: f.a, unit: 'in', d: 2 }, f.b1 * f.c, 'fMid.a');
+    const HF = W().PSBHollowFlex, hq = f.hol && HF ? f.hol : null;   // HOLF: the block reaches into a void
+    if (hq) { HF.zSteps(add, R, { n, g }); addC(); addA(); HF.aSteps(add, R, { n, g });
+      add({ id: 'sc.C', label: 'Concrete compression at that c (the void taken out)', sym: 'C', eq: '0.85\\,f^{\\prime}_{c}\\,A_{c}', sub: `0.85(${n(q.fcd, 2)})(${n(hq.Ac, 2)})`, value: q.C, unit: 'kip', d: 1, ref: A10 + '5.6.2.2', note: 'C = T: equilibrium.' }, 0.85 * q.fcd * hq.Ac, 'fMid.sc.C'); }
+    else add({ id: 'sc.C', label: `Concrete compression at that c (${f.rect ? 'block in the flange' : 'flange, then web'})`, sym: 'C', eq: f.rect ? '0.85\\,f^{\\prime}_{c}\\,b\\,\\beta_{1}c' : '0.85\\,f^{\\prime}_{c}[(b - b_{w})h_{f} + b_{w}\\beta_{1}c]',
       sub: f.rect ? `0.85(${n(q.fcd, 2)})(${n(q.b, 2)})(${n(f.b1, 3)})(${n(f.c, 4)})` : `0.85(${n(q.fcd, 2)})[(${n(q.b, 2)} - ${n(q.bw, 2)})(${n(q.hf, 2)}) + ${n(q.bw, 2)}(${n(f.b1, 3)})(${n(f.c, 4)})]`,
       value: q.C, unit: 'kip', d: 1, ref: A10 + '5.6.2.2', note: `b = b_eff, h_f = ${n(q.hf, 2)} in${f.rect ? '' : `, b_w = ${n(q.bw, 2)} in`} (as the approximate method). C = T: equilibrium.` },
       f.rect ? 0.85 * q.fcd * q.b * f.b1 * f.c : 0.85 * q.fcd * ((q.b - q.bw) * q.hf + q.bw * f.b1 * f.c), 'fMid.sc.C');
-    add({ id: 'c', label: 'Neutral axis depth (strain compatibility: the c at which C = T)', sym: 'c', value: f.c, unit: 'in', d: 3, ref: A10 + '5.6.3.2.5',
-      note: 'Found by trial (bisection): each trial c gives the strains ε_3,i, the layer stresses and T above, and C; c is where they balance.' }, undefined, 'fMid.c');
-    add({ id: 'a', label: 'Depth of the stress block', sym: 'a', eq: '\\beta_{1}\\,c', sub: `${n(f.b1, 3)}(${n(f.c, 4)})`, value: f.a, unit: 'in', d: 2 }, f.b1 * f.c, 'fMid.a');
+    if (!hq) { addC(); addA(); }
     add({ id: 'fps', label: 'Average strand stress at nominal resistance', sym: 'f_{ps}', eq: '\\frac{T}{\\sum A_{i}}', sub: `\\frac{${n(q.T, 1)}}{${n(q.Asum, 3)}}`, value: f.fps, unit: 'ksi', d: 1 }, q.T / q.Asum, 'fMid.fps');
     add({ id: 'dp', label: 'Depth to the strand tension centroid', sym: 'd_{p}', eq: '\\frac{\\sum A_{i}f_{ps,i}\\,d_{i}}{T}', sub: `\\frac{${g(q.Td, 0)}}{${n(q.T, 1)}}`, value: f.dp, unit: 'in', d: 2 }, q.Td / q.T, 'fMid.dp');
     add({ id: 'Mn', label: 'Nominal flexural resistance (strain compatibility)', sym: 'M_{n}', eq: '\\sum A_{i}f_{ps,i}\\,d_{i} - C\\,\\bar{y}_{C}', sub: `${g(q.Td, 0)} - ${g(q.MC, 0)}`, value: f.Mn, unit: 'kip-in', d: 0,
-      ref: A10 + '5.6.3.2.5', note: `= ${n(f.Mn / 12, 1)} kip-ft. C ȳ_C: the moment of the compression about the top of the deck${f.rect ? ' (C a/2)' : ' (flange C at h_f/2, web C at a/2)'}.` }, q.Td - q.MC, 'fMid.Mn');
+      ref: A10 + '5.6.3.2.5', note: `= ${n(f.Mn / 12, 1)} kip-ft. C ȳ_C: the moment of the compression about the top of the deck${hq ? ' (0.85 f′c S_c)' : f.rect ? ' (C a/2)' : ' (flange C at h_f/2, web C at a/2)'}.` }, q.Td - q.MC, 'fMid.Mn');
     return true;
   }
   const note = R => (R && R.flexMethod === 'strain'

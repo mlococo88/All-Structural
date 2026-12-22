@@ -154,6 +154,7 @@
     h += k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} girder${df.isNext ? ' (NEXT)' : ''}`, k.kv(dfr)
       + (nt ? `<div class="alert" id="nedbtNoTop"><b>NEDBT without a topping: the distribution factor is likely very conservative</b> ${nt} The moment factors g<sub>M1</sub> ${wk('ld.m1')} and g<sub>M2</sub> ${wk('ld.m2')} are worked in the Loads &amp; LLDF steps.</div>` : '')
       + `<p class="note">${inp.loads.dfAuto ? `AASHTO equations, cross-section type ${df.isNext ? '(i)/(j)' : '(k)'}; S = ${k.fx(df.isNext ? df.Sf : inp.S, 3)} ft, L = ${k.fx(R.L, 2)} ft, N<sub>b</sub> = ${inp.nGirders}.` : 'Distribution factors entered on the Loads tab.'} Position and skew from the bridge (<a href="#" data-goin="gird@card-design">Design girder card</a>).</p>`
+      + (df.ns && inp.loads.dfAuto && window.PSBLldfShared ? `<p class="note" id="ts0Note">${k.esc(window.PSBLldfShared.nsNote(df))} ${wk('ld.skM')} ${wk('ld.skV')}</p>` : '')   // TS0 (2026-12-22)
       + (df.sh && inp.loads.dfAuto && window.PSBLldfShared ? `<p class="note" id="llshNote">${k.esc(window.PSBLldfShared.note(df))} ${wk('ld.dfmRaw')}</p>` : ''));   // LLSH-K (2026-12-11)
     }
     if (R.pierDF && window.PSBLldfPier) {   // LLSH-PIER (2026-12-11): the negative-moment DF near the piers (engine/lldf-pier.js)

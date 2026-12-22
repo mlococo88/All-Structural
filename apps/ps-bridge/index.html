@@ -79,6 +79,7 @@
     'engine/lldef.js',       // LLDEF (2026-12-04): the live-load deflection with g_Δ = m N_L / N_b and the 3.6.1.3.2 load (2.5.2.6.2; §4)
     'engine/contfat.js',     // CFAT (2026-12-10): Fatigue I on the continuous unit and the deck bars over the pier (5.5.3; §4)
     'engine/mddeck.js',      // MDTAB (2026-12-10): the MassDOT Part II deck table (Dwg 7.2.2) as the owner's minimum (NEBT, spread box beams)
+    'engine/hollowflex.js',  // HOLF (2026-12-22): a stress block that reaches into a void: the void taken out (wraps the engine's flexure(); before strcomp.js)
     'engine/strcomp.js',     // SCF (2026-12-04): strain-compatibility flexure, an option (base.opt.flexStrain), off by default
     'engine/demands.js',     // batch D1 (2026-11-15): the demand source of each girder type (this app / custom table; NOMCT 2026-11-25: saved imported demands converted or kept read only)
     'engine/design.js',      // PR 2b: the one girder design and its engine inputs (base + the bridge values, PBD.applyBridge)

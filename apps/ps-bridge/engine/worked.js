@@ -377,11 +377,18 @@
     }
     const tanT = Math.tan(df.th * Math.PI / 180);
     const c1 = df.th < 30 ? 0 : (df.isNext && df.kgOmitted ? 0.25 : 0.25 * Math.pow(df.Kg / (12 * L * ts3), 0.25) * Math.pow(Sx / L, 0.5));
-    if (df.th >= 30) add({ id: 'c1', label: 'Skew coefficient c₁', sym: 'c_{1}', eq: df.isNext && df.kgOmitted ? '0.25' : '0.25\\left(\\frac{K_{g}}{12\\,L\\,t_{s}^{3}}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}',
+    if (df.th >= 30 && !df.ns) add({ id: 'c1', label: 'Skew coefficient c₁', sym: 'c_{1}', eq: df.isNext && df.kgOmitted ? '0.25' : '0.25\\left(\\frac{K_{g}}{12\\,L\\,t_{s}^{3}}\\right)^{0.25}\\left(\\frac{S}{L}\\right)^{0.5}',
       sub: df.isNext && df.kgOmitted ? '' : `0.25\\left(\\frac{${g(df.Kg, 0)}}{12(${n(L, 2)})(${n(ts, 2)})^{3}}\\right)^{0.25}\\left(\\frac{${n(Sx, 3)}}{${n(L, 2)}}\\right)^{0.5}`, value: c1, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2e-1' });
+    if (df.ns) {   // TS0 (2026-12-22): no deck slab on a skewed bridge (engine/lldf-shared.js noSlab)
+      add({ id: 'skM', label: `Skew reduction, moment (θ = ${n(df.th, 1)}°): none taken, no deck slab`, sym: 'r_{M}', value: df.skM, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2e-1',
+        note: 't_s = 0: the term K_g / (12 L t_s³) of c_1 has no value, so the reduction is not taken (r_M = 1.0).' }, 1);
+      add({ id: 'skV', label: `Skew correction, shear (θ = ${n(df.th, 1)}°), no deck slab`, sym: 'c_{V}', eq: `1 + 0.20\\left(${n(df.ns.kv, 2)}\\right)\\tan\\theta`, sub: `1 + 0.20(${n(df.ns.kv, 2)})(${n(tanT, 4)})`, value: df.skV, unit: '', d: 4, ref: A10 + 'Tables 4.6.2.2.3c-1, 4.6.2.2.1-3',
+        note: `t_s = 0: (12 L t_s³ / K_g)^0.3 is taken as the constant ${n(df.ns.kv, 2)} of Table 4.6.2.2.1-3, type (k).` }, 1 + 0.2 * df.ns.kv * tanT);
+    } else {
     add({ id: 'skM', label: `Skew reduction, moment (θ = ${n(df.th, 1)}°)`, sym: 'r_{M}', eq: '1 - c_{1}(\\tan\\theta)^{1.5}', sub: `1 - ${n(c1, 4)}(${n(tanT, 4)})^{1.5}`, value: df.skM, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.2e-1', note: df.th < 30 ? 'θ < 30°: c_1 = 0, no reduction.' : '' }, 1 - c1 * Math.pow(tanT, 1.5));
     add({ id: 'skV', label: `Skew correction, shear (θ = ${n(df.th, 1)}°)`, sym: 'c_{V}', eq: '1 + 0.20\\left(\\frac{12\\,L\\,t_{s}^{3}}{K_{g}}\\right)^{0.3}\\tan\\theta', sub: df.isNext && df.kgOmitted ? '' : `1 + 0.20\\left(\\frac{12(${n(L, 2)})(${n(ts, 2)})^{3}}{${g(df.Kg, 0)}}\\right)^{0.3}(${n(tanT, 4)})`, value: df.skV, unit: '', d: 4, ref: A10 + 'Table 4.6.2.2.3c-1' },
       df.isNext && df.kgOmitted ? 1 + 0.2 * tanT : 1 + 0.2 * Math.pow(12 * L * ts3 / df.Kg, 0.3) * tanT);
+    }
     }
     // NL1 (2026-12-01, §4; engine/rigid.js oneLane): one design lane (N_L = 1): the one-lane factors only; no df.nl1: nothing (as before)
     if (df.nl1) {
