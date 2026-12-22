@@ -6028,3 +6028,74 @@ function bpColClash(){
 - **By hand, struct2v1:** front row c_a1 = 4.5, A_Vc = 19 × 6.75 = 128.25, A_Vco = 91.125, ψ_ed,V = 0.90, ψ_c,V = 1.4, V_b = 5,434 lb: φV_cbg = 6,745 lb. T = 5/6 ± 30 × 5/100 = 2.333 / 0.833 / −0.667 kip, e′_N = 5 × 2.333/3.167 − 2.5 = 1.184 in, ψ_ec,N = 0.809, A_Nc = 14.5 × 19 = 275.5: φN_cbg = 13,971 lb; 12,680 lb needs ψ_ec,N = 0.734 (e′_N = 1.814 in). Stand-off: M⁰_s = 2,337 lb-in, ℓ_b = 2.75 in (n = 0.5): 0.65 × 2 × 2,337/2.75 = 1,105 lb without any axial force; n = 0: ℓ_b = 2.375 in, × (1 − 2,333/18,788) = 1,120 lb.
 - **Not resolved:** struct2v1 needs its source report (Open item in `pending/BasePlateAnchorDesigner.md`).
 - **How verified:** new `tests/smoke/bpad-profis-check.mjs` (the hand values above worked in the test, every PROFIS target, the text on the tab). Design results unchanged: `tests/bpad-circle.mjs`, `bpad-profis.mjs`, origin/main against this branch, identical (they build msa3a from the tool's own case, so they now put its old entries back to compare the same project).
+
+## 2026-12-22 — PR: claude/bp-grout-input-1222 (BPGI) — blank, zero and negative inputs that could lower a ratio without a message   [input checks only; no formula, valid projects unchanged]
+- **Found by:** `tests/smoke/decimal-entry.mjs --tool bpad`: 6 console errors on main, `<rect> attribute height: A negative value is not valid`. The field Grout thickness takes −1.5 in (a minus sign, or the down arrow below 0) and the elevation's grout pad got a negative height, so the pad vanished and the plate was drawn too low. The same kind of value also ran through the checks.
+- **Sweep:** every number input of the input panel in 18 designs (flush, grouted, clamped and unclamped stand-off, custom column / edge override / fixed D, pole base, pier cage, chord square, tension bars per row / enclosing / wide / pedestal bars, hairpins per anchor / group / total length, shear bars, closed ties, strong grout, seismic, plate FEA), 540 field checks, each blank, 0 and negative; every ratio that fell without a new message:
+
+| Input (where it is used) | Bad value | Ratio that fell (sweep design) | Now |
+|---|---|---|---|
+| Grout f′c (grout on, plate bears) | negative | Concrete Bearing 0.368 → 0.000 | blocked, also for 0 and blank |
+| Grout thickness (grouted stand-off) | blank, 0, negative | Stand-off Bending 5.88 → 2.26, Interaction 19.28 → 4.01 | blocked |
+| Grout thickness (flush plate, grout f′c 10, concrete 6 ksi) | blank, 0, negative | Concrete Bearing 0.205 → 0.184 | negative blocked, 0 or blank a warning |
+| Stand-off air gap e_b (clamped / not clamped / pole base) | blank, 0, negative | Stand-off Bending 8.73 → 2.38 / 20.64 → 7.94 / 21.97 → 5.99 | blocked |
+| Foundation depth D (fixed value) | blank, 0, negative (0.1 was used) | Steel Tension 0.145 → 0.007, Pullout 0.021 → 0.001, Breakout T 0.264 → 0.013 | blocked |
+| Tension bars, spacing | blank, 0, negative | Anchor Reinf. Tension 0.032 → 0.024, Development 0.985 → 0.909 | blocked |
+| Tension bars, clear cover | negative | Anchor Reinf. Tension ∞ → 0.382, Development 1.423 → 0.857 | blocked; 0 or blank a warning |
+| Tension bars, top cover to bar end | blank, 0, negative | Development 1.624 → 1.327 | negative blocked, 0 or blank a warning |
+| Pedestal ties, clear cover | blank, 0, negative (0 was used) | Pedestal Ties 2.000 → 1.000, Anchor Reinf. Shear 0.449 → 0.299 | warning |
+| Pedestal bars, top below the surface | blank, 0, negative (0 was used) | Development 0.623 → 0.568 | warning |
+| Pedestal ties, vertical spacing | blank, 0, negative (1 was used) | Pedestal Ties 2.000 → 1.000, Anchor Reinf. Shear 0.449 → 0.299 | warning names the value used |
+| Tension bars, quantity and gauge | blank, 0, negative (1 and 0.5 were used) | Development 0.985 → 0.844; 1.556 → 1.479 | warning names the value used |
+| Shear hairpins, quantity | blank, 0, negative (1 was used) | Hairpin Shear 0.898 → 0.449 | warning names the value used |
+| Bolts along x, y | blank, 0, negative (1 was used) | Breakout T 0.264 → 0.173, Breakout V 1.126 → 1.050 | warning names the value used |
+
+- **Left as they are:** signed inputs (column eccentricities, plate offsets, bar set offsets, loads, bolt rotation 0°), and the plate FEA inputs: the element size is kept between its limits (effect on a ratio below 0.001) and a column wall of 0 means the stated default.
+- **Where:** new `bpInputGuard(bad,warns)`, called in `validateInputs()` after the list of the eight inputs always needed, so its sizes join "Missing, zero or negative input: … A blank field is read as 0." (blocking). New `BPTYPED` / `bpTyped()` and the input / blur listeners of `numInput()`; the messages are added in `validateInputs()` before the chord-square warning. Elevation: `tgD=max(t_g,0)`. Load generator: S_DS ≤ 0 and Ω₀ < 1 are refused when a set uses them; a cleared S_DS or Ω₀ shows the value in use again; a cleared load is 0 (before: the field was blank and the old load stayed in use).
+- **Only what the design uses:** an air gap on a flush plate, a grout f′c with the grout off or an open stand-off, D with "D from h_ef", and reinforcement inputs with the reinforcement off say nothing.
+- **Saved data (§5):** no change; `BPTYPED` is not saved. Results are not changed: the check adds messages, and a blocked design shows no results, as for the other missing inputs.
+- **Provisions:** ACI 318-19 §17.7.1.2.1 (grout pad factor), §20.5.1.3 (specified cover), §25.4.2.4 (c_b), §10.7.6.1.6 (ties at anchors); AISC DG1 (bearing on grout).
+- **Check case (by hand):** default project, grout f′c = −5 ksi: φf_p = 0.65 × 0.85 × (−5) = −2.76 ksi, so every bearing ratio was negative and the summary kept its start value 0.000 (with +5 ksi: 1.017/2.7625 = 0.368). Now: "Missing, zero or negative input: grout f'c = -5 ksi."
+- **How verified:** new `tests/smoke/bpad-input-guard.mjs` (keyboard entry, unused inputs, leaving a field, unfinished numbers, the generator); the sweep repeated: only signed inputs, the bolt rotation and the FEA element size are left; `decimal-entry --tool bpad` passes for the first time. Valid projects unchanged: `tests/bpad-circle.mjs`, `bpad-circsq.mjs`, `bpad-profis.mjs`, `list-input --part bpad`, `project-library --tool baseplate`, and the other smokes that load the page.
+- **Code:**
+```js
+/* BPGI (2026-12-22): a number field that was left blank, or whose own limit changed the typed value ("Bolts along y" 0 → 1), says so in the
+   input messages until a usable value is typed. Not saved; dropped when another project or an undo replaces S. */
+const BPTYPED={};
+function bpTyped(i,k,v){ const used=i.__bpadGet(); if(!isNaN(v) && Math.abs(v-used)<=1e-9*Math.max(1,Math.abs(v))){ delete BPTYPED[k]; return; }
+  const l=i.closest(".fRow"), b=l&&l.querySelector("label"); BPTYPED[k]={S,lab:b? b.textContent : "A number field",txt:i.value.trim(),used,get:i.__bpadGet}; }
+
+/* numInput() */
+  i.__bpadSet=set; i.__bpadGet=get;   /* refreshAll() may keep this node and hand it the setter of its rebuilt twin */
+  i.addEventListener("input",()=>{
+    window.__editingKey=k; window.__editingRaw=i.value;
+    const v=parseFloat(i.value); i.__bpadSet(isNaN(v)?0:v); bpTyped(i,k,v); refreshAll();
+  });
+  i.addEventListener("blur",()=>{ if(window.__editingKey===k){ window.__editingKey=null; window.__editingRaw=null; }
+    /* BPGI: on leaving, the field shows the value in use (not a blank or a value it did not accept). Not during a rebuild, which moves this node. */
+    setTimeout(()=>{ if(document.activeElement===i || !i.isConnected) return; const g=i.__bpadGet(), q=BPTYPED[k];
+      if(g!=null && parseFloat(i.value)!==+g) i.value=g; if(q && q.txt==="" && !q.used){ delete BPTYPED[k]; validateInputs(); } },0); });
+
+/* BPGI (2026-12-22): inputs that only some designs use. Before, a blank, zero or negative value ran through the checks without a message and
+   could LOWER a ratio (a stand-off gap ≤ 0 is a zero lever arm, a negative grout f'c a bearing ratio of 0, a rebar spacing ≤ 0 is left out of c_b).
+   Only what the design uses is checked: sizes that must be positive block, a zero cover is a warning. Signed inputs (offsets, eccentricities,
+   loads) are not touched. Results are not changed. */
+function bpInputGuard(bad,warns){
+  const G=S.grout||{}, so=S.standoff||{}, F=S.forceModel||{}, T=S.tRebar||{}, D=S.ped||{}, K=(S.conc&&S.conc.cage)||{}, open=so.type==="clamp"||so.type==="noclamp";
+  const pos=(n,v,u)=>{ if(!(isFinite(v) && +v>0)) bad.push(n+" = "+(v===undefined||v===null||v===""?"(blank)":v)+" "+u); };
+  const cover=(n,v,why)=>{ if(+v<0) bad.push(n+" = "+v+" in"); else if(!(+v>0)) warns.push(n+" is 0 or blank: "+why); };
+  if(open) pos("stand-off air gap e_b",so.z,"in");
+  else {
+    if(so.type==="grout" || (G.present && +G.tg<0)) pos("grout thickness t_g",G.tg,"in");
+    else if(G.present && !(+G.tg>0)) warns.push("Grout is turned on with a thickness of 0 or blank. The 0.80 factor on steel shear and the grout strength stay in the checks, but the load does not spread through the pad. Enter the thickness, or turn the grout off.");
+    if(G.present) pos("grout f'c",G.fc_grout,"ksi");
+    if(F.method!=="elastic" && F.foundDepthMode==="fixed" && !(+F.foundDepth>0.1)) pos("equivalent foundation depth D",0,"in");   /* the field's own limit is 0.1 */
+  }
+  if(bpCircPier()){
+    if(K.present){ cover("pier cage clear cover",K.cover,"the bars have no concrete cover."); cover("pier cage, top of bars below the surface",K.topCover,"the bar ends have no concrete cover."); if(+K.tieTop<0) bad.push("pier cage, first tie below the surface = "+K.tieTop+" in"); }
+    return; }
+  if(D.present){ cover("Pedestal tie clear cover",D.cover,"the ties have no concrete cover."); cover("Pedestal bars, top below the surface",D.barTop,"the bar ends have no concrete cover."); }
+  if(T.present){ pos("tension reinforcement bar spacing",T.spacing,"in");
+    if(!(T.pieceType==="pedbars" && D.present && !D.barsUnconfirmed)){ cover("Tension reinforcement clear cover",T.cover,"the bars have no concrete cover."); cover("Tension reinforcement, top cover to bar end",T.topCover,"the bar ends have no concrete cover."); } }
+}
+```
