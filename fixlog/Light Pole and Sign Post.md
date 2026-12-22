@@ -3275,3 +3275,16 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **Governing provision:** none changed (ACI 318-19 §22.4, as checked before).
 - **How verified:** new `tests/engine/lightpole-check-mode-text.test.mjs` (24 in shaft, (4) #4: φM_n 40,324 lb·ft against 111,341 and 10,000; design mode text unchanged); `node tests/engine/run.mjs lightpole` (72 pass); `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-22 — LPV3: the 3D view (Geometry tab) also for the light pole, IBC and LRFDLTS modes (engineer request)   [display only; no computed result, status, key or saved-data format changes]
+- **Before:** the 3D card (LPSV, 2026-11-02) existed in the sign mode only: `lpsvCardSync()` removed it when `appMode!=='sign'`, and `lpsvRefresh()`, `switchTab()` and the resize handler called the view only for a sign.
+- **After:** one viewer for both. All in the `SIGN VIEWS` block, anchors `LPV3`:
+  - `lpv3Data()` (new): the pole context of the active code mode. IBC: `LPP_SUMCTX` (embedment d, ACI cage, `stacks[0].asd` = the combination that governs the embedment, its wind azimuth `phi`). LRFDLTS: `lppLtsLast` (`fd.gov.br.L`, `fd.reo`, wind azimuth = atan2(V_y, V_x) of the governing row). `lp3dData()` picks `lpsvData()` (sign, unchanged) or `lpv3Data()`.
+  - `lpv3Geom()`, `lpv3PoleGeo()` (tapered round, square or rectangular pole), `lpv3Attach()` (arms, fixtures, cables), `lpv3PoleTxt()`, `lpv3Stub()` (new); `lpsvBuild()` and `lpsvInfo()` branch on `d.mode==='pole'`.
+  - `LPV3_LAYERS` (Pole & base plate, Arms & fixtures, Cables, then the sign view's common layers; no Cables layer in the LRFDLTS mode). The card is rebuilt when the structure or code mode changes (`c.dataset.mode`).
+  - Views in the pole mode: "Elevation x–z", "Elevation y–z", Plan. Save PNG without a project name: `light_pole_3d.png`.
+- **Drawn as (stated in the note under the view):** heights from the shaft top (H, h_f, h_c, plus p above grade, as the drawings); fixtures as a box of side √EPA, 6 in minimum, hung from a horizontal arm (2 in diameter if none is entered); each cable for its first max(8 ft, H/4), at most half the span, on the entered sag, y = 4s(x/L)(1 − x/L), thickened to be visible; wind arrow at 0.6 H toward the governing azimuth, and no arrow (with a note) when the governing ASD combination has no wind.
+- **Governing provision:** none (display).
+- **Check case:** default project: shaft from grade to −6.46 ft (d of the Shaft tab), pole Ø10 → 6 in to 35 ft, arms to x = ±6 ft, cables at 15°, 135°, 255°, wind arrow toward 270° (D + 0.6W).
+- **How verified:** `tests/smoke/lightpole-signviews.mjs`: new cases `pole`, `poleRect` (no cables, p = 2 ft, square shaft), `poleSqTaper`, `poleLts` at 1280 and 390 px compare the drawn meshes with the results; the former check "pole mode has no 3D card" is replaced. New test options `--vw`, `--only`; `--shots` skips a hidden card.
+- **Saved data (§5):** none. **Other copies:** none.
