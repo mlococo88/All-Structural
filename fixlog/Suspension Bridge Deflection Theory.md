@@ -135,3 +135,87 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Check case:** example bridge, k_T = 1,000 kip/ft, lane 0.64 kip/ft on the main span only: h_L = h_R = 1,137.56, h_M = 1,395.31 kip, δ1 = −δ2 = 0.2578 ft (3.09 in), F = 257.8 kip; independent finite-difference script (PR body) gives the same to 0.01 kip. k_T → 0: 1,369.90 kip in every span (= none); k_T → ∞: side h → 0. Cantilever 3(29,000·144)(2,000)/300³ = 928.0 kip/ft.
 - **How verified:** tests/engine/sus-deflection.test.mjs (19 passed); tests/smoke/sus-tower.mjs; sus-thermal, sus-stages, sus-profile, sus-save (none = main).
 - **Saved data:** new field `tower` with defaults only.
+
+## 2026-12-22 — PR #2130: https://github.com/mlococo88/All-Structural/pull/2130 (claude/sus-fullVv-1222, FVV) — shear, deflection and truss member forces re-solved by the full deflection theory at the governing placements, as the moments; shear at the end of a loaded length corrected   [§4 calculation change]
+
+- **Request:** pending item of 2026-12-17 (only the moment placements were re-solved); overnight run 2026-12-22.
+- **Engine — where:**
+  - `susSolve`, `susSolveT`: new option `hOnly` (`const out = opts.hOnly ? [] : per.map(…)`): the cable pull only, without the grids.
+  - New `susValX(m, G, loads, r, sk, x, q)`: M, V or v at one station in closed form, the expressions of `susSolve`'s grid, each span with its own h when the tower spring is on.
+  - New `susFull(m, G, e, o)`: `max` / `min` (linearized), `maxX` / `minX` (the same placement by the full theory), `maxG` / `minG` (the value used: the larger of the two for `il.gov` 'max', the full value for 'full').
+  - `susEnvelope`. Before: `r.V = { max: eV.max, min: eV.min }; r.v = { max: ev.max, min: ev.min };`. After: `r.V = susFull(m, G, eV, …); r.v = susFull(m, G, ev, …)`.
+  - `susMembers`: `lin(a, e)` returns the linearized, full and used member forces from `e.f = susFull(…)` (before: linearized only). `susReactions`: the truss end shears are the values used.
+  - `susGxseg` (shear of a uniform load). Before: `return piece(a1, a2, x >= a2);` After: `return piece(a1, a2, x <= a1);`. With the section exactly at the end of the loaded length, the end ordinate of the influence line was taken on the wrong side of its jump (0 instead of 1), so V there was off by w·(a₂ − a₁)/72. Inside the span and away from the ends of the load nothing changes; M, v and h do not use it.
+- **Model:** `il.gov: 'max'` (old saves merge to it). Input: Analysis tab, "Shear, deflection and member forces: value used".
+- **UI:** Truss envelope: V and v linearized and full side by side, the value used in bold; the charts plot the value used, with the linearized shear dashed. Truss members: linearized and full tension / compression, temperature, and the value used. The worked member steps say which M or V is used. Influence lines: full-theory row for V. Summary, Report §6, §8a, assumptions and notes follow. `SUS_CALC` (calculation revision, on `window.__sus.calc`) lets the smokes compare results with main only between equal revisions.
+- **Basis:** classical deflection theory, as for the moments (Steinman 1929; Timoshenko 1930): M″ − (H/EI)M = −(p − h·k), H = H_w + h, h from the cable-length condition for the placement itself. Live load AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.1.3.1 (unchanged).
+- **Check case (example bridge, V at the left tower, main span):** axles 42.56, 42.56, 10.64 kip at 1.75, 15.75, 29.75 ft, lane 0.64 kip/ft from 0 to 463.34 ft; h = 184.61 kip.
+  - H = 24,184.6 kip, λ = √(906.25×10⁶/24,184.6) = 193.58 ft (L/λ = 10.3, so the shear line is e^(−a/λ)).
+  - Axles: 42.177 + 39.234 + 9.124 = 90.53 kip. Lane: 0.64(193.58)(1 − e^(−2.3936)) = 112.58 kip. Relief: h·k·λ·tanh(L/2λ) = 184.61(0.0004)(193.58)(0.9999) = 14.29 kip.
+  - V = 90.53 + 112.58 − 14.29 = **188.82 kip** (linearized, before: 186.27).
+- **Before → after on the example (linearized → value used):** V max 186.3 → 188.8 kip (tower), 104.5 → 105.3 (midspan), side-span peak 202.5 → 206.1; v down 27.23 → 27.59 in (L/4), 25.26 → 25.30 in (midspan), 17.19 → 17.80 in (side midspan), peak 28.13 → 28.43; v up 15.11 → 15.49 in. Governing members, main span: top chord 814.7 → 833.4 kip, diagonal 248.1 → 250.7 kip, vertical 175.4 → 177.3 kip; side spans: top chord 973.4 → 1,005.8, diagonal 270.3 → 274.4 kip. Full below linearized (by up to 0.5 %) at some stations: V min, and v up in the side spans; there the linearized value stays.
+- **Elevation tab, load case of the example:** V at the left tower −11.61 → 6.17 kip (`susGxseg`, lane on the whole main span: 0.64 × 2,000/72 = 17.78 kip).
+- **How verified:** an independent finite-difference solution (Node, 1/8 ft grid, no code shared with the tool; three spans, saddles free and k_T = 1,000 kip/ft): 18 values of V and v agree within 0.001 %, and h to 0.01 kip. Engine tests: 23 passed (four new). Linearized values, moments and h of `susEnvelope` and `susMembers` on the example, L = 2,150 ft and the tower spring: identical to main. Run time unchanged (envelope 3.0 s, members 2.2 s in Node, before and after). Smokes sus-stages, sus-tower, sus-thermal, sus-profile, sus-save.
+- **Saved data (§5):** new field `il.gov` with a default only; keys and file format unchanged.
+- **Other copies:** none.
+
+## 2026-12-22 — PR #2141: https://github.com/mlococo88/All-Structural/pull/2141 (claude/sus-accuracy-1222, ACC) — envelope search keeps the best truck position; lane area next to the section; exact lane integrals   [§4 calculation change: envelopes up to about 1 % larger on the example]
+
+- **Problem (found while building FVV):** three numerical shortcuts in the live-load envelopes.
+  1. `susEnvAt`, refinement of the truck position to 0.25 ft: every trial was compared with the scan's value, not with the best trial so far, so the last improved position was kept instead of the best (up to 2 to 4 ft off). Understates M, V, v and h.
+  2. `susEnvAt`, shear: the influence line jumps by 1 at the section, but the ordinate just right of it was not a node, so up to one 2 ft step of lane was lost there; for HS20 the concentrated load was taken at the next node. The axles were placed only on the 0.25 ft grid, not at the section itself.
+  3. `susGseg` / `susGxseg`: the lane integrals of the truss Green's function used Simpson's rule with 24 intervals per part, too coarse for a long lane on a flexible truss.
+- **Where, before → after:**
+  - Refinement (anchor `// ACC (2026-12-22): against the best so far`): `if (k === 'max' ? s > b.v : s < b.v)` → `if (k === 'max' ? s > best[k].v : s < best[k].v)`.
+  - New block after it (anchor `// ACC: each axle exactly at the section too`): each axle at the station (just left and right of it for V), both directions, both rear spacings.
+  - Nodes: `if (q === 'V') nodes.add(+(st.x0 + x + 1e-6).toFixed(6));`.
+  - `susGseg`, `susGxseg` and the new helper `susGpart`: closed forms. Load left of the section, s = (a₁ + a₂)/2, e = (a₂ − a₁)/2: ∫G da = 2 sinh c(L − x) sinh cs sinh ce/(c² sinh cL), ∫∂G/∂x da = −2 cosh c(L − x) sinh cs sinh ce/(c sinh cL); load right of it: the mirror image; section inside the load: the sum of the two parts.
+  - `SUS_CALC` raised to `2026-12-22 ACC`. The Influence lines note states the search resolution.
+- **Basis:** unchanged (deflection theory; AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.1.3.1: the vehicle and lane placed for the extreme effect).
+- **Check case (example, V at the left tower, main span):** the governing truck has its rear 32-kip axle at the support. H = 24,184.1 kip, λ = 193.58 ft.
+  - Before: axles at 1.75, 15.75, 29.75 ft: 42.56(0.9910 + 0.9219) + 10.64(0.8575) = 90.53 kip. After: at 0, 14, 28 ft: 42.56(1 + 0.9302) + 10.64(0.8653) = 91.36 kip.
+  - Lane 0.64(193.58)(1 − e^(−463.34/193.58)) = 112.58 kip; cable relief 184.13(0.0004)(193.58) = 14.26 kip.
+  - V = 91.36 + 112.58 − 14.26 = **189.68 kip** (before 188.82).
+- **Before → after (value used; per truss, unfactored).** "Large bridge" = L 2,150, L₁ = L₂ = 750, f 219.54, h_T 282.14 ft, the other inputs the example's.
+
+| | Example | Large bridge |
+|---|---|---|
+| M max, main span (kip-ft) | 20,778 → 20,778 | 20,714 → 20,720 |
+| M max, side span | 25,145 → 25,145 | 24,542 → 24,542 |
+| M min, main / side span | −13,140 / −16,328, unchanged | −13,070 / −15,775, unchanged |
+| V max, main span end (kip) | 188.82 → 189.68 | 189.30 → 189.37 |
+| V max, side span end | 206.08 → 206.91 | 204.04 → 204.98 |
+| v down, main / side (in) | 28.43 / 17.80, unchanged | 30.93 / 17.35, unchanged |
+| v up, main / side (in) | 15.49 / 13.14, unchanged | 17.04 / 12.71, unchanged |
+| Worst chord (kip) | 1,005.8, unchanged | 981.7, unchanged |
+| Worst diagonal (kip) | 274.40 → 274.43 | 271.46 → 271.49 |
+| Largest change at any station: M / V / v | +0.11 % / +1.13 % / 0 | +0.23 % / +1.00 % / 0 |
+
+  - All of these come from the search (items 1 and 2). The integral (item 3) changes no governing value by more than 0.003 % on either bridge.
+- **Worst understatement over truss stiffness** (truss I × 0.02 to × 5, L/λ about 80 to 5, both bridges, 21 stations per span, values above 20 % of the span peak): M 0.5 % for L/λ up to 50 and 1.1 % at 73 to 80; V 1.4 % at L/λ 15, 2.5 % at 25, 3.5 % at 36, 6.2 % at 80; v 0.01 %. Integral alone: up to 0.17 % on M and 0.75 % on V at L/λ 80 (there V was overstated). A lane over a whole 4,000 ft span at L/λ = 100 had its end shear 47 % too high (Elevation tab load cases; −0.02 kip on the example).
+- **How verified:** brute force, every truck position at 0.05 ft, both directions, rear spacing 14 and 30 ft, on an influence line coded separately (direct hyperbolic form, cable-length constant by numerical integration), with the lane area on the same grid: M at 18, V at 22 and v at 8 stations, eight stiffnesses, two bridges: the tool is within 0.01 % (before: M up to 0.4 % low, V up to 4.1 % low and 0.3 % high). Part of it is in the engine test (54 cases within 0.02 %, and the HS20 shear). The closed-form integrals against a 200,000-strip sum. Engine tests: 25 passed.
+- **Saved data:** none. **Other copies:** none.
+
+## 2026-12-22 — PR #2142: https://github.com/mlococo88/All-Structural/pull/2142 (claude/sus-springil-1222, SPIL) — tower spring: the influence lines hold each span's own H   [§4; tower spring only; saddles free unchanged]
+
+- **Problem:** pending item of 2026-12-19 (TWR). With the tower spring on, each cable segment has its own h, but the influence lines that choose the placements used the main span's H (H_w + the lane h) in every span.
+- **Where:** `susILctx(m, G, H)` → `susILctx(m, G, H, Hs)`: `parts[i].H = Hs[segment]` with the spring (`H` otherwise), used in c = √(H/EI), in the cable-length terms and in the unit-load h. `susILh`: `/ ctx.H` → `/ p.H`; `susIL` deflection: `/ ctx.H` → `/ P.H`. `susEnvelope`: the lane-on-every-span solution gives `Hs` = `r.Hs` (option "H_w only": H_w in every span, as before). Notes on the Influence lines, Truss envelope and Truss members tabs and Report §6 list the H of each span (`hTxt`). `SUS_CALC` raised to `2026-12-22 SPIL`.
+- **Basis:** the tool's per-segment cable-length condition (TWR; Steinman 1929, Timoshenko 1930), linearized with H fixed.
+- **Check case (example, k_T = 1,000 kip/ft):** lane on every span: h = 1,379 / 1,475 / 1,379 kip, so H = 25,379 / 25,475 / 25,379 (before: 25,475 in every span). Unit load at X = 200 ft (left side span) with H = 25,100 / 25,500 / 24,800 held: h_L = 0.51177, h_M = 0.09842, h_R = 0.08017 (one H of 25,500: 0.50751, 0.09763, 0.07967).
+- **Before → after:** the placements were already right. Values used (full theory; moments, shear, deflection, members, h, tower movement) change by at most 0.001 % on the example and the L = 2,150 ft bridge with k_T = 1,000 and 10,000 kip/ft, and with L₂ = 500 ft. Linearized values move toward the full ones by up to 0.25 % (k_T = 1,000) and 0.8 % (k_T = 10,000, L₂ = 500 ft), e.g. side-span M min at midspan −13,538 → −13,567 kip-ft.
+- **How verified:** independent finite differences (1/8 ft grid, no tool code): 48 influence ordinates (h of the three segments, M, V, v; six load positions) within 1.3×10⁻⁷; saddles free: every envelope value identical to before on the example and L = 2,150 ft. Engine tests: 26 passed (one new).
+- **Saved data:** none. **Other copies:** none.
+
+## 2026-12-22 — PR #2145: https://github.com/mlococo88/All-Structural/pull/2145 (claude/sus-drawing-1222, TWD, WVT) — tower-top movement drawn on the elevation (display only); verticals that carry only a panel-point load computed   [§4: new values where the table had none; every other member unchanged]
+
+- **TWD (display only):** `elevSVG`, anchor `// TWD (2026-12-22)`. With the tower spring on, each tower is drawn leaning by δ of the load case (`CASE.delta`), at the same px per ft as the exaggerated deflections, over its dashed plumb outline, with an arrow and δ in inches. The cable and the hanger tops follow, linearly between the supports (drawing only). Saddles free: the drawing is unchanged. The cable tension colours use each span's own H with the spring on (before: the main span's in every span).
+- **WVT — problem:** the vertical at a joint without diagonals (every vertical of a Warren web with verticals; the midspan vertical of a Pratt web with an even number of panels) was listed without a force.
+- **WVT — where:**
+  - New `susPanelLoad(m, p)`: live floor-beam load at a panel point. Stringers simply supported between floor beams, so the influence line is a triangle, η = 1 − |x|/p. HL-93 and custom: R = DF[(1 + IM)ΣPη + w·p]; HS20: R = DF(1 + IM_lane)·max(ΣPη of the truck, P_v + w·p).
+  - `susMembers`: Warren `local` verticals and Pratt `!src`. Before: `{ local: true, max: 0, min: 0 }`. After: `pp(free)`: `free` = the joint without diagonals (Warren: L_j where panel j − 1 rises to U_j, else U_j; Pratt midspan: U_j). Floor beams at the top chord: −R (compression) where U_j is free, 0 where L_j is free. At the bottom chord: +R (tension) where L_j is free, 0 where U_j is free. By vertical equilibrium of the free joint.
+  - Model `truss.fb: 'top'` (old saves merge to it); Truss input tab, "Floor beams frame into". Truss members tab: values, "From" text, tile, drawing colour, worked steps `mem.ptr`, `mem.pp`, assumptions; Report §8a.
+- **Assumptions (stated in the tool):** floor beams at every panel point, framing into the chosen chord; stringers simple between them; the relief from a hanger at the same joint neglected; live load only (the dead floor-beam load w_d·p is given in the note, not in the table).
+- **Governing provision:** statics (vertical equilibrium of a joint without diagonals); live load AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.2.1; HS20 AASHTO Standard Spec. 3.7 (larger of truck and lane loading).
+- **Check case (example, p = 25 ft, HL-93, IM 33 %, DF 1.0):** one 32-kip axle at the panel point, the other axles 14 ft away, η = 1 − 14/25 = 0.44: ΣPη = 32 + 0.44(32 + 8) = 49.6 kip; R = 1.33(49.6) + 0.64(25) = **81.97 kip**. Warren, floor beams at the top chord: U2-L2 (U2 has no diagonal) −81.97 kip, U1-L1 (diagonals meet at U1; L1 unloaded) 0. Before: no value. Pratt, 80 panels: U40-L40 −81.97 kip; before: no value.
+- **How verified:** engine tests: 27 passed (one new: the hand values, both chords, panels of 10, 25 and 40 ft, HS20 with and without impact, and which verticals are concerned). Browser: elevation with the spring off (unchanged) and on, Truss members with the Warren web, Report. Smokes sus-tower, sus-profile, sus-thermal, sus-save.
+- **Saved data (§5):** new field `truss.fb` with a default only. **Other copies:** none.
