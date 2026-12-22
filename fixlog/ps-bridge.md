@@ -12697,3 +12697,21 @@ None changed (`psb2.ui` `dwg.sheet` read as before).
 ### Tests
 - New `tests/engine/psbridge-cad.test.mjs`: four bridges on both papers: every text at least 0.125 in, every sheet fits, no two texts overlap; the section numbers and sheet numbers of each cut and title agree; every number of the one-drawing-a-sheet set (`combine: false`) is in the combined set; the deck bars; no note cut.
 - The tests that look sheets up by girder type build with `combine: false` (`psbridge-drawings`, `-drawings-h`, `-dimarrows`), with the paper B tables read from their own sheets; the four drawings smokes have the new sheet lists.
+
+## 2026-12-22 — PR: claude/ps-pier-opt (LLSH-OPT) — the pier distribution factors also with a live-load distribution option on   [§4 CALCULATION CHANGE: spans made continuous with "Exterior not less than interior" or "Shear skew correction: Exterior girders only" chosen on the Cross-section tab]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"); found while preparing the shear skew taper option (SHLL).
+- **Problem:** `engine/lldf-opt.js` `run()` called the engine itself, `W.computeAll(inp)`, not the function it was given. LLSH-PIER (2026-12-11) and LLSH-PIER2 (2026-12-17) are applied in that function (`engine/holddown.js` `engine0`), so with either option on
+  the negative moment near an interior support and the live-load reaction there took the span's factors, not those at L = ½(L₁ + L₂). Unconservative for the longer span of a pier (its span factor is the smaller), conservative for the shorter one. Both options off (the default): never affected.
+- **Where:** `apps/ps-bridge/engine/lldf-opt.js`, anchor `// LLSH-OPT (2026-12-22`.
+- **Before:** `try { return W.computeAll(inp); } finally { W.distFactors = base; }`
+- **After:** `const eng = i => W.computeAll(i); try { return W.PSBLldfPier ? W.PSBLldfPier.run(inp, eng) : eng(inp); } finally { W.distFactors = base; }`: the pier factors come from the same wrapped chain, so the options act on them too. In `adjust`, the interior girder of
+  "Exterior not less than interior" is computed at the length of the call: `ii = Object.assign({}, src, { L: inp.L, S: o.Sint, …` (`L: inp.L` new; it matters only where the interior line has another girder type, whose own inputs held the span length).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table C4.6.2.2.1-1 (negative moment near an interior support and the interior reaction of a continuous span: the average of the two adjacent spans), Art. 4.6.2.2.1.
+- **Check case:** 80-110-80 ft made continuous, PCI BT-72, 5 girders at 9 ft, t_s 8 in, K_g 2,229,523 in⁴, skew 30°, "Exterior not less than interior: Yes", interior girder of span 2 (the option itself does not touch it). L_pier = ½(80 + 110) = 95 ft.
+  K_g/(12 L t_s³) = 2,229,523/(12 × 95 × 512) = 3.820; g_M2 = 0.075 + (9/9.5)^0.6 (9/95)^0.2 (3.820)^0.1 = 0.7659; r_M = 1 − 0.25(3.820)^0.25 (9/95)^0.5 tan^1.5 30° = 0.9528; DF_M,pier = **0.7298**. M_LL+IM per lane at the pier 2,004.05 kip-ft.
+  - Before: DF_M (L = 110 ft) 0.7051: M_LL,n = 1,413.0 kip-ft, M_u = 3,388.8 kip-ft.
+  - After: 0.7298: M_LL,n = 1,462.5 kip-ft, M_u = 3,388.8 + 1.75(1,462.5 − 1,413.0) = **3,475.5 kip-ft** (+2.6 %), the same as with no option.
+  - The interior girder of span 1 (L = 80 ft): 3,594.0 → 3,490.2 kip-ft (−2.9 %).
+- **How verified:** new `tests/engine/psbridge-llshopt.test.mjs` (the hand check; interior girders the same with and without an option; exterior girders the larger of the two factors at L_pier; the reactions; a simple span unchanged). `psbridge-lldfopt`, `-llshpier`, `-llshpier2`, `-mixed`, `-psmix` pass unchanged.
+- **Assumption stated in the tool:** none new: the pier note (Loads & LLDF and Analysis tabs, report) now also shows with an option on.
+- **Other copies:** none. A continuous design with one of the two options on should be recomputed.
