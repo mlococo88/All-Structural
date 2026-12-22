@@ -92,6 +92,9 @@ await set(() => { refreshAll(); buildTabs(); }); await p.waitForFunction(() => {
 const g1 = await set(() => ({ d: [0, 1].map(i => bpGroupResultFor(i).gov), run: !!BPFEA.job })); ok(g1.d[1].dcr > g1.d[0].dcr && /\(FEA\)/.test(g1.d[1].combo) && !g1.run, `both groups analysed by themselves (${g1.d.map(x => x.dcr.toFixed(2)).join(', ')}, thinner plate higher)`);
 await set(() => { delete S.groups; delete S.groupActive; refreshAll(); });
 
+const cmp = await set(() => { __base(); const off = JSON.parse(JSON.stringify(S)), on = JSON.parse(JSON.stringify(S)); on.forceModel.fea = { on: true }; const a = checksForState(on).some(c => /Plate FEA/.test(c.label)), l1 = S.forceModel.fea; S.forceModel.fea = { on: true }; const b = checksForState(off).some(c => /Plate FEA/.test(c.label)), l2 = JSON.stringify(S.forceModel.fea); return { a, l1, b, l2 }; });
+ok(cmp.a && cmp.l1 === undefined && !cmp.b && cmp.l2 === '{"on":true}', 'Compare: each design with its own option, the live one untouched');
+
 // ---- phone width
 await p.setViewportSize({ width: 390, height: 844 }); await set(() => { S.ui.tab = 'tabFea'; buildTabs(); }); await p.waitForTimeout(500);
 const ph = await set(() => { const e = document.getElementById('page_tabFea'), r = e.getBoundingClientRect(), cv = document.querySelector('.bpFea3D canvas'); return { body: document.documentElement.scrollWidth, cv: cv ? cv.getBoundingClientRect().right : 0, w: window.innerWidth }; }); ok(ph.body <= ph.w + 1 && ph.cv <= ph.w, `phone width: no sideways page scroll (${ph.body} of ${ph.w} px), the 3D view fits (${Math.round(ph.cv)})`);

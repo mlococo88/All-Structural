@@ -10952,7 +10952,7 @@ function bpFea3D(body,r,c0){
   const lab=(t,n)=>{ const l=el("label"); l.style.cssText="display:flex;gap:4px;align-items:center;"; l.appendChild(document.createTextNode(t)); l.appendChild(n); bar.appendChild(l); return n; };
   const pick=(opts,val,on)=>{ const s=document.createElement("select"); opts.forEach(([v,t])=>{ const o=document.createElement("option"); o.value=v; o.textContent=t; s.appendChild(o); }); s.value=val; s.addEventListener("change",()=>on(s.value)); return s; };
   const chk=(k,t)=>{ const i=document.createElement("input"); i.type="checkbox"; i.checked=V[k]; i.addEventListener("change",()=>{ V[k]=i.checked; draw(); }); lab(t,i).dataset.fe3=k; };
-  const Q=[["vm","von Mises stress (ksi)"],["ep","Plastic strain (%)"],["w","Vertical displacement (in)"]].concat(S.forceModel&&F.p.some(v=>v>0)? [["p","Bearing pressure (ksi)"]] : []); if(!Q.some(q=>q[0]===BPFEA.q)) BPFEA.q="vm";
+  const Q=[["vm","von Mises stress (ksi)"],["ep","Plastic strain (%)"],["w","Vertical displacement (in)"]].concat(F.p.some(v=>v>0)? [["p","Bearing pressure (ksi)"]] : []); if(!Q.some(q=>q[0]===BPFEA.q)) BPFEA.q="vm";
   lab("Show",pick(Q,BPFEA.q,v=>{ BPFEA.q=v; draw(); })).dataset.fe3="q"; lab("on the",pick([["top","top face"],["bot","bottom face"]],V.face,v=>{ V.face=v; V.rx=Math.abs(V.rx)*(v==="top"?1:-1); draw(); })).dataset.fe3="face";
   const sl=document.createElement("input"); sl.type="range"; sl.min="0"; sl.max="3"; sl.step="0.1"; sl.value=V.scale; sl.addEventListener("input",()=>{ V.scale=+sl.value; draw(); }); lab("Deformation",sl).dataset.fe3="scale"; chk("mesh","Mesh"); chk("stub","Column");
   const fit=el("button",null,"Reset view"); fit.type="button"; fit.addEventListener("click",e=>{ e.preventDefault(); V.rx=V.face==="top"?0.5:-0.5; V.ry=0.7; V.z=1; draw(); }); bar.appendChild(fit); body.appendChild(bar);
@@ -14526,6 +14526,7 @@ function checksForState(st){
       else S[k]=JSON.parse(JSON.stringify(st[k]));
     });
     bpHoleTypeFix(S.plate,st.plate);   /* BPHT: a snapshot from before the hole type keeps its own hole */
+    if(st.forceModel && st.forceModel.fea===undefined) delete S.forceModel.fea;   /* BPFEA: the snapshot's own option, not the live one */
     CC=computeAll();
     out=allChecks();
   }catch(e){ out=[]; }
@@ -14535,6 +14536,7 @@ function checksForState(st){
         Object.assign(S[k],JSON.parse(JSON.stringify(saved[k])));
       else S[k]=JSON.parse(JSON.stringify(saved[k]));
     });
+    if(saved.forceModel && saved.forceModel.fea===undefined) delete S.forceModel.fea;   /* BPFEA: a snapshot must not switch the live option on */
     CC=savedCC;
   }
   return out;
