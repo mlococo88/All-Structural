@@ -57,8 +57,8 @@
   }
   // PCINE-SDB-2: the closure joints of this beam (DC1) and the distribution reinforcement across them
   function pcjCard(ctx) {
-    const { R } = ctx, k = K(), wk = k.wk, q = R.pcine, pc = q.pc, b = q.bars, J = window.PSBPcine.JOINT[pc.kind], nt = window.PSBPcine.notes();
-    const rows = [['Joint type', `${k.esc(J.name)} (DB 09: ${k.fx(J.min, 1)} to ${k.fx(J.max, 1)} in wide)`],
+    const { R } = ctx, k = K(), wk = k.wk, q = R.pcine, pc = q.pc, b = q.bars, J = window.PSBPcine.lim(pc), nt = window.PSBPcine.notes(ctx.inp), spr = pc.fam === 'spread';
+    const rows = [['Joint type', `${k.esc(J.name)} (DB 09: ${window.PSBPcine.limTxt(J, v => k.fx(v, 1))} wide)`],
       ...[['L', pc.jl], ['R', pc.jr]].filter(x => x[1]).map(([s, j]) => [`Joint ${s === 'L' ? 'left' : 'right'}: width J / area A<sub>j</sub>`, `${k.fx(j.J, 2)} in ${wk('ld.pc.J' + s)} / ${k.fx(j.A, 1)} in² ${wk('ld.pc.A' + s)}`]),
       ['Unit weight w<sub>c,j</sub>', `${k.fx(pc.wc, 3)} kcf ${wk('ld.pc.wc')}`],
       ['DC1 closure joint w<sub>cj</sub> (in w<sub>NC</sub>)', `<b>${k.fx(pc.w, 4)} klf</b> ${wk('ld.pc.w')}`]];
@@ -69,7 +69,7 @@
     if (b) rows.push(['Distribution reinforcement %', `${k.fx(b.pct, 2)} % ${wk('ld.pc.pct')}`], ['A<sub>main</sub> (strands at midspan per ft)', `${k.fx(b.Am, 3)} in²/ft ${wk('ld.pc.Am')}`],
       ['A<sub>s,req</sub>', `${k.fx(b.Areq, 3)} in²/ft ${wk('ld.pc.Areq')}`], [`A<sub>s,prov</sub> (#${b.bar} at ${k.fx(b.s, 1)} in)`, `${k.fx(b.Aprov, 3)} in²/ft ${wk('ld.pc.Aprov')}`],
       ['Required / provided', `<b>${k.fx(b.ratio, 3)} ${b.ok ? 'OK' : 'NOT OK'}</b> ${wk('ld.pc.ratio')}`]);
-    return k.card('PCI Northeast closure joints: dead load and distribution reinforcement (PCI sheets DB 08, DB 09; AASHTO 3.5.1, 5.12.2.1)', k.kv(rows)
+    return k.card(spr ? 'PCI Northeast closure joints: dead load and joint width (PCI sheet DB 09; AASHTO 3.5.1)' : 'PCI Northeast closure joints: dead load and distribution reinforcement (PCI sheets DB 08, DB 09; AASHTO 3.5.1, 5.12.2.1)', k.kv(rows)
       + `<p class="note" id="pcjNote">${[nt[0], nt[2]].map(x => `<b>${x[0]}</b> ${k.esc(x[1])}`).join(' ')} Inputs: Loads tab, PCI Northeast closure joints card.</p>`
       + (sp && sp.L != null && !sp.ok ? `<div class="alert" id="pcjLap"><b>Joint too narrow for the bar lap</b>: ${k.fx(sp.jmin.J, 2)} in &lt; W<sub>min</sub> = ${k.fx(sp.Wmin, 2)} in ${wk('ld.pc.spl')}.</div>` : '')
       + (b && !b.ok ? `<div class="alert" id="pcjBad"><b>Distribution reinforcement NOT OK</b>: #${b.bar} at ${k.fx(b.s, 1)} in gives ${k.fx(b.Aprov, 3)} in²/ft &lt; ${k.fx(b.Areq, 3)} in²/ft required ${wk('ld.pc.ratio')}.</div>` : ''), 'pcjCard');
@@ -134,7 +134,7 @@
         + (window.PSBSections && window.PSBSections.pcineDf && window.PSBSections.pcineDf(inp.girder) ? `<p class="note" id="pcineDfNote">${window.PSBSections.pcineDf(inp.girder)}</p>` : '')
         + (window.PSBPcine && window.PSBPcine.mdDeckNote(inp.girder) ? `<p class="note" id="mdDeckDfNote">${window.PSBPcine.mdDeckNote(inp.girder)}</p>` : ''));   // PCINE-SDB (2026-12-10): the guide's method against the app's; PCINE-FD: MassDOT deck beams stay on (f) / (g)
     } else if (df.bc && df.sh) {   // LLSH-BC (2026-12-11, engine/lldf-shared.js): a spread box beam, type (b) / (c), from shared/lldf.js
-      const b = df.bc, rows = [['Cross-section type (Table 4.6.2.2.1-1)', `(b) / (c) spread box beams, cast-in-place deck ${wk('ld.bc.type')}`],
+      const b = df.bc, rows = [['Cross-section type (Table 4.6.2.2.1-1)', `(b) / (c) spread box beams, ${inp.pcine ? 'the 8½ in flange and the closure concrete as the deck' : 'cast-in-place deck'} ${wk('ld.bc.type')}`],
         ['d (beam depth) / S / L / N<sub>b</sub>', `${k.fx(b.d, 2)} in / ${k.fx(b.S, 3)} ft / ${k.fx(b.L, 2)} ft / ${b.p.Nb}`],
         ['N<sub>L</sub> (clear roadway)', `${df.sh.NL} (w = ${k.fx(df.sh.roadway, 2)} ft)`],
         ['g<sub>M</sub>: one lane / two or more', `${ev('df.m1', 4)} / ${ev('df.m2', 4)} ${wk('ld.m1')}`], ['g<sub>V</sub>: one lane / two or more', `${ev('df.v1', 4)} / ${ev('df.v2', 4)} ${wk('ld.v1')}`],
@@ -146,7 +146,8 @@
         ['DF<sub>M</sub> used', `<b>${ev('dfm', 4, 'lanes')}</b> ${wk('ld.dfm')}`], ['DF<sub>V</sub> used', `<b>${ev('dfv', 4, 'lanes')}</b> ${wk('ld.dfv')}`],
         ['M<sub>LL+IM</sub> per girder, midspan', `<b>${ev('MLL', 1, 'kip-ft')}</b> ${wk('ld.MLL')}`], ['V<sub>LL+IM</sub> per girder, support', `<b>${ev('VLL', 2, 'kip')}</b> ${wk('ld.VLL')}`]];
       h += k.card(`Live load distribution factors: ${ext ? 'exterior' : 'interior'} spread box beam, type (b) / (c) (LLSH-BC)`, k.kv(rows)
-        + `<p class="note" id="bcNote">${inp.loads.dfAuto ? k.esc(window.PSBLldfShared.note(df)) : 'Distribution factors entered on the Loads tab (the type (b) / (c) values are shown for reference).'}</p>`);
+        + `<p class="note" id="bcNote">${inp.loads.dfAuto ? k.esc(window.PSBLldfShared.note(df)) : 'Distribution factors entered on the Loads tab (the type (b) / (c) values are shown for reference).'}</p>`
+        + (window.PSBSections && window.PSBSections.pcineDf && window.PSBSections.pcineDf(inp.girder) ? `<p class="note" id="pcineDfNote">${window.PSBSections.pcineDf(inp.girder)}</p>` : ''));   // PCINE-BOX
     } else if (df.nx && window.PSBLldfNext) h += window.PSBLldfNext.card(ctx);   // NX-1: a NEXT F, per stem (engine/lldf-next.js)
     else {
     // PS-42 (engineer decision 2026-11-14): a MassDOT NEDBT with no topping keeps the engine's type (k) factors, flagged next to the DF
@@ -291,7 +292,7 @@
     if (!A || !A.cells || !A.cells.length) return window.PSBBridge && window.PSBBridge.hasTypes(ctx.P) ? k.card('Dead loads and distribution factors of every girder line', '<p class="note">Shown once every girder type × line is computed (the Summary tab runs them).</p>') : '';
     const P = ctx.P, d = window.PSBDesign.sel(P), DL = window.PSBBridgeDL, dist = !!(DL && DL.on(P));
     const go = (c, tab, st) => `<a class="wk" href="#" data-sumgo="${c.k}|${c.g}|${tab}|${k.esc(st)}|" title="Worked: ${tab === 'lds' ? 'Loads &amp; LLDF' : tab === 'sec' ? 'Section properties' : 'Stresses'} tab with this girder type and line">§</a>`;
-    const meth = R => { const df = R.df || {}; if (R.useExt) return 'imported'; if (df.fg) { const lf = window.PSBLldfOpt ? window.PSBLldfOpt.label(R) : ''; return `type (${df.fg.type}), ${df.ext ? 'exterior' : 'interior'}${lf ? '; ' + lf : ''}`; } const lo = window.PSBLldfOpt ? window.PSBLldfOpt.label(R) : '', nxl = df.nx && window.PSBLldfNext ? window.PSBLldfNext.label(R) : '', lv = window.PSBLldfLever ? window.PSBLldfLever.label(R) : '', t = (nxl ? nxl : df.ext ? 'exterior: lever rule, e, rigid section' : `interior: equations${df.isNext ? ' (NEXT)' : ''}`) + (lv ? `; ${lv}` : ''); return lo ? `${t}; ${lo}` : t; };   // LV-3: the lever rule (N_b = 3 / S > 16 ft)
+    const meth = R => { const df = R.df || {}; if (R.useExt) return 'imported'; if (df.fg) { const lf = window.PSBLldfOpt ? window.PSBLldfOpt.label(R) : ''; return `type (${df.fg.type}), ${df.ext ? 'exterior' : 'interior'}${lf ? '; ' + lf : ''}`; } const lo = window.PSBLldfOpt ? window.PSBLldfOpt.label(R) : '', nxl = df.nx && window.PSBLldfNext ? window.PSBLldfNext.label(R) : '', lv = window.PSBLldfLever ? window.PSBLldfLever.label(R) : '', t = (nxl ? nxl : df.ext ? (df.bc ? 'exterior: lever rule, e' : 'exterior: lever rule, e, rigid section') : `interior: equations${df.isNext ? ' (NEXT)' : ''}`) + (lv ? `; ${lv}` : ''); return lo ? `${t}; ${lo}` : t; };   // LV-3: the lever rule (N_b = 3 / S > 16 ft)
     const cs = A.cells.slice().sort((a, b) => a.s - b.s || a.g - b.g);
     const rows = cs.map(c => { const R = c.R, on = c.g === d.g && c.s === d.s, lab = k.esc((P.types[c.k] || {}).label || '');
       if (!R || R.error) return `<tr><td>${c.s}</td><td class="lft">G${c.g}</td><td class="lft">${lab}</td><td class="lft" colspan="9">engine error${R && R.error ? ': ' + k.esc(R.error) : ''}</td></tr>`;
