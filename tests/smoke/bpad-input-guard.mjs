@@ -26,7 +26,7 @@ const CASES = [   // mode, field, typed, the block message or the warning it mus
   ['flush', flush, 'Grout thickness tg', { '-1.5': ['block', /grout thickness t_g = -1\.5 in/], '0': ['warn', /thickness of 0 or blank/], '': ['warn', /thickness of 0 or blank/], '0.5': null }],
   ['flush', flush, "Grout f'c", { '-5': ['block', /grout f'c = -5 ksi/], '0': ['block', /grout f'c = 0 ksi/], '': ['block', /grout f'c = 0 ksi/], '6': null }],
   ['grouted stand-off', grouted, 'Grout thickness t_g (= clear gap e_b)', { '-2': ['block', /grout thickness t_g = -2 in/], '0': ['block', /grout thickness t_g = 0 in/], '': ['block', /grout thickness t_g = 0 in/], '1.5': null }],
-  ['open stand-off', open, 'Air gap e_b (concrete to plate underside)', { '-2': ['block', /air gap e_b = -2 in/], '0': ['block', /air gap e_b = 0 in/], '': ['block', /air gap e_b = 0 in/], '1.5': null }],
+  ['open stand-off', open, 'Air gap e_b (concrete to plate underside)', { '-2': ['block', /air gap e_b = -2 in/], '0': ['warn', /air gap e_b is 0 or blank/], '': ['warn', /air gap e_b is 0 or blank/], '1.5': null }],
   ['fixed depth D', fixedD, 'Equiv. foundation depth D', { '-10': ['block', /foundation depth D/], '0': ['block', /foundation depth D/], '': ['block', /foundation depth D/], '8': null }],
   ['tension bars', bars, 'Bar spacing (c/c)', { '-6': ['block', /bar spacing = -6 in/], '0': ['block', /bar spacing = 0 in/], '': ['block', /bar spacing = 0 in/], '5': null }],
   ['tension bars', bars, 'Clear cover', { '-2': ['block', /clear cover = -2 in/], '0': ['warn', /clear cover is 0 or blank/], '3': null }],

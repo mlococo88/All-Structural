@@ -14234,7 +14234,10 @@ function bpInputGuard(bad,warns){
   const G=S.grout||{}, so=S.standoff||{}, F=S.forceModel||{}, T=S.tRebar||{}, D=S.ped||{}, K=(S.conc&&S.conc.cage)||{}, open=so.type==="clamp"||so.type==="noclamp";
   const pos=(n,v,u)=>{ if(!(isFinite(v) && +v>0)) bad.push(n+" = "+(v===undefined||v===null||v===""?"(blank)":v)+" "+u); };
   const cover=(n,v,why)=>{ if(+v<0) bad.push(n+" = "+v+" in"); else if(!(+v>0)) warns.push(n+" is 0 or blank: "+why); };
-  if(open) pos("stand-off air gap e_b",so.z,"in");
+  if(open){   /* 0 is a warning: the Light Pole hand-off sends 0 when its clear stand-off is not entered */
+    if(+so.z<0) pos("stand-off air gap e_b",so.z,"in");
+    else if(!(+so.z>0)) warns.push("Stand-off air gap e_b is 0 or blank: the exposed rods are checked with a lever arm without any gap"+((so.zBasis||"mid")==="mid"?" (half the plate thickness only)":"")+", which gives a low Stand-off Bending ratio. Enter the clear distance from the concrete to the underside of the plate.");
+  }
   else {
     if(so.type==="grout" || (G.present && +G.tg<0)) pos("grout thickness t_g",G.tg,"in");
     else if(G.present && !(+G.tg>0)) warns.push("Grout is turned on with a thickness of 0 or blank. The 0.80 factor on steel shear and the grout strength stay in the checks, but the load does not spread through the pad. Enter the thickness, or turn the grout off.");
