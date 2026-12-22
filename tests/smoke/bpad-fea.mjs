@@ -52,6 +52,16 @@ for (const [nm, fn] of cases) {
   const m = Math.max(...r.R.map(Math.abs)), d = Math.max(...r.T.map((t, i) => Math.abs(t - r.R[i]))); ok(r.ok && d < 0.004 * m, `thick-plate limit, ${nm}: largest difference ${(100 * d / m).toFixed(2)} % of ${m.toFixed(2)} kip (${r.R.map(t => t.toFixed(1)).join(', ')})`);
 }
 
+// ---- circular plate of a pole base (PR 3): 24 in, HSS10.750 (round), 8 rods on BC 19, double nut
+const pole = () => { __base(); Object.assign(S.plate, { shape: 'circle', D: 24, B: 24, N: 24, t: 1.25 }); S.col.shapeType = 'HSS'; S.col.shape = 'HSS10.750 (round)'; Object.assign(S.anchor, { pattern: 'circle', nCircle: 8, BC: 19, theta0: 22.5 }); S.standoff.type = 'clamp'; S.combos = [{ name: 'W', P: -10, Vx: 4, Vy: 0, Mx: 900, My: 300 }]; };
+await p.addScriptTag({ content: 'window.__pole=' + pole.toString() });
+const pb = await set(async () => { const keep = JSON.stringify(S), go = async t => { __pole(); S.plate.t = t; S.forceModel.fea = { on: true, tw: 0.349 }; validateInputs(); const bl = VALIDATION.blockers.map(x => x.msg), J = bpFeaJob(); if (J.err) return { err: J.err }; bpFeaRun(J); await new Promise(r => { const i = setInterval(() => { if (!BPFEA.job) { clearInterval(i); r(); } }, 20); }); const c = computeAll(); CC = c; const a = c.combos[0], b = c.combos[1]; return { bl, code: c.fea.code, R: a.perAnchor.map(x => x.t), T: b ? b.perAnchor.map(x => x.t) : null, comp: standoffCompressionCheck(c), lts: b && plateBending(b, c).tReq, lts0: plateBending(a, c).tReq, st: allChecks().filter(x => /Plate FEA/.test(x.label)).map(x => [x.label, x.dcr]) }; };
+  try { return { a: await go(2), b: await go(1) }; } finally { Object.assign(S, JSON.parse(keep)); delete S.forceModel.fea; } });
+ok(!pb.a.err && !pb.a.bl.length && pb.a.code === 'done', 'a circular plate is analysed' + (pb.a.err || pb.a.bl.join() || ''));
+// by hand: sum y^2 = 8 x 9.5^2/2 = 361; rod 1 at 22.5 deg: x = 8.777, y = 3.635: T = -10/8 + 900 x 3.635/361 - 300 x 8.777/361 = 0.519 kip
+near(pb.a.R[0], 0.519, 0.002, 'bolt group by hand, rod 1'); ok(pb.a.T.every((t, i) => Math.abs(t - pb.a.R[i]) < 0.05), `concentric round pole, 2 in plate, elastic: the FEA gives the bolt-group rod forces (largest difference ${Math.max(...pb.a.T.map((t, i) => Math.abs(t - pb.a.R[i]))).toFixed(3)} kip)`);
+ok(pb.b.T && Math.max(...pb.b.T.map((t, i) => Math.abs(t - pb.b.R[i]))) > 0.05 && Math.abs(pb.b.T.reduce((x, y) => x + y, 0) + 10) < 0.001 && pb.b.lts > 0 && pb.b.st[0][1] > pb.a.st[0][1], `a 1 in plate yields: the rods share differently (T max ${Math.max(...pb.b.R).toFixed(2)} -> ${pb.b.T && Math.max(...pb.b.T).toFixed(2)} kip), sum T = P, more strain`);
+
 // ---- stale, cancelled, impossible, collapsed
 const live = fn => p.evaluate(src => { __base(); S.forceModel.fea = { on: true }; S.ui.tab = 'tabSummary'; (0, eval)('(' + src + ')')(); refreshAll(); buildTabs(); return { code: CC.fea.code, msg: CC.fea.msg, sum: document.getElementById('page_tabSummary').innerText, twins: CC.combos.filter(c => c.fea).length }; }, fn.toString());
 let q = await live(() => { S.plate.t = 1.625; });
