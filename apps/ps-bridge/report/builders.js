@@ -182,7 +182,7 @@
         ['Owner', ownR ? `${own} (${ownR.manual})` : own]]), note('Entered values (Project, Bridge layout, Cross-section and Girders & strands tabs); the engine inputs of the design girder are those of the [[tab:in:gird@types|Girders & strands tab]].'), ...planFig(P, X), ...snapFig(P, X)]),
       sub('c', 'Basis', [kv([['Design specification', ED], ['Load rating', 'AASHTO Manual for Bridge Evaluation (MBE), 4th Ed. (2026), LRFR'], ['Owner manual', ownR && !ownR.none ? `${ownR.manual} (AASHTO LRFD ${ownR.aashto} basis); its rules as listed below` : 'none (AASHTO only)'],
         ['Units', 'in, kip, ksi, ft, klf, kip-ft'], ['Sign convention', 'stresses + compression, − tension; moments + sagging']])]),
-      { ...sub('a', 'Assumptions', [...(asm ? asm.items : []), ...ASSUME.map(t => note('• ' + t)), ...deNote(P), ...loNotes(P), ...impNotes(P), ...voidNotes(B), ...tbcNotes(B), ...pcineNotes(B), ...rowNotes(B), ...fgNotes(B), ...nxNotes(B), ...secNotes(B)]), key: 'rs.asm' }];   // rs.asm (2026-11-23): the Basis of design section links here
+      { ...sub('a', 'Assumptions', [...(asm ? asm.items : []), ...ASSUME.map(t => note('• ' + t)), ...deNote(P), ...loNotes(P), ...impNotes(P), ...voidNotes(B), ...holNotes(B), ...tbcNotes(B), ...pcineNotes(B), ...rowNotes(B), ...fgNotes(B), ...nxNotes(B), ...secNotes(B)]), key: 'rs.asm' }];   // rs.asm (2026-11-23): the Basis of design section links here
     ownSubs.forEach((s, j) => subs.push({ ...sub('o' + j, `Owner rules: ${s.title}`, s.items), ...(j === 0 ? { key: X.ownKey } : {}) }));
     return { title: 'Project, basis and assumptions', subs };
   }
@@ -385,6 +385,16 @@
   function secNotes(B) {
     const SC = window.PSBSections; if (!SC) return [];
     return SC.items(B.P).map(it => note(`• ${SC.text(it).replace(/y_b/g, '$y_b$')} (see [[rs.sec]])`));
+  }
+  /* holNotes(B): HOLF (2026-12-22): one assumption when a girder of the bridge has voids: how the flexural stress block treats them
+     (engine/hollowflex.js); none without voids */
+  function holNotes(B) {
+    const HF = window.PSBHollowFlex, BR = window.PSBBridge, DS = window.PSBDesign; if (!HF) return [];
+    const gs = [[B.inp, B.R.g]];
+    if (BR && BR.hasTypes(B.P) && DS) BR.types(B.P).forEach((T, k) => { const l = BR.typeLines(B.P, k); if (!l.length) return;
+      try { const i = DS.cellInputs(B.P, k, l[0]); gs.push([i, girderGross(i)]); } catch (e) { /* its own input errors */ } });
+    const ns = [...new Set(gs.filter(([, g]) => g && !g.isNext && sectionVoids(g).length).map(([i]) => i.girder))];
+    return ns.length ? [note(`• ${ns.map(plain).join(', ')}: where the flexural stress block goes below the top of a void, the void (its corner chamfers not counted) is taken out of the compression area in c, M$_{n}$ and φ (AASHTO LRFD 5.6.2.2, 5.6.3.2.2; worked in [[fx.c]]).`)] : [];
   }
   /* voidNotes(B): 2026-11-14 (decision pending engineer review): for each shape of the report with voids (a box beam, a voided deck slab: the
      design girder and every girder type on a line), where the void is (the Section properties tab's note, ui/section.js voidNote: the
