@@ -212,6 +212,21 @@ test('no equilibrium is reported, never a result: anchors on one line, nothing t
   const s = F.solve(F.build(base(0.375, 1.6, { hf: 1 })), { P: -20, Mx: 1200 }); assert.ok(!s.converged && s.lambda < 0.7 && /too thin/.test(s.reason), `0.375 in plate: converged ${s.converged}, ${s.reason}`);
   assert.throws(() => F.build(base(1.5, 1, { anchors: [{ x: 14, y: 0 }] })), /off the plate/); assert.throws(() => F.build(base(1.5, 1, { column: { ...W12, x: 8 } })), /beyond the plate/);
 });
+test('run(): every load on one automatic mesh, the governing one checked on a coarser and a finer mesh, refinement up to the limit', () => {
+  const m = base(1, 0); delete m.h; const loads = [{ name: 'a', P: -20, Mx: 500 }, { name: 'b', P: -20, Mx: 1200 }, { name: 'c', P: -50 }], seen = [], r = F.run({ model: m, loads }, (at, n, name) => seen.push([at, n, name]));
+  assert.ok(r.ok && r.mesh.auto && r.mesh.level === 0 && r.results.length === 3); assert.equal(r.check.name, 'b'); assert.equal(r.check.by, 'T'); assert.deepEqual(seen.map(s => s[2]), ['a', 'b', 'c', 'b', 'b']); assert.deepEqual(seen.map(s => s[0]), [0, 1, 2, 3, 4]);
+  near(r.mesh.hf, 0.8333333, 1e-6, 'the automatic size'); near(r.check.fine.hf, r.mesh.hf / 1.5, 1e-9, 'finer'); near(r.check.coarse.hf, r.mesh.hf * 1.5, 1e-9, 'coarser');
+  near(r.check.change, Math.abs(r.check.fine.T - r.check.used.T) / r.check.fine.T, 1e-12, 'change'); assert.ok(r.check.ok && r.check.change < 0.05); const s = F.solve(F.build({ ...m, h: r.mesh.h, hf: r.mesh.hf }), loads[1]); near(r.results[1].T[2], s.T[2], 1e-9, 'the same as solve()');
+  /* a limit the first mesh cannot meet: refined and every load solved again, at most maxLevel times; an entered size is never refined */
+  const q = F.run({ model: m, loads: loads.slice(1, 2), limit: 1e-4, maxLevel: 1, fields: false }); assert.ok(q.mesh.level === 1 && !q.check.ok); near(q.mesh.hf, 0.5555556, 1e-6, 'refined size'); near(q.check.coarse.T, Math.max(...r.results[1].T), 1e-9, 'the coarser mesh of level 1 is the first one');
+  const e = F.run({ model: m, loads: loads.slice(1, 2), mesh: { hf: 1.2 }, limit: 1e-4, fields: false }); assert.ok(!e.mesh.auto && e.mesh.level === 0 && e.mesh.hf === 1.2 && !e.check.ok);
+  /* no anchor in tension: judged on the bearing pressure; a load without equilibrium: not ok, no mesh check */
+  const c = F.run({ model: { ...base(3, 0), anchors: sq(7, 7) }, loads: [{ name: 'c', P: -200 }] }); assert.ok(c.ok && Math.max(...c.results[0].T) < 1e-6 && c.check.by === 'smax'); const z = F.run({ model: { ...base(0.375, 0) }, loads: loads.slice(1, 2) }); assert.ok(!z.ok && z.check === null && !z.results[0].converged);
+});
+test('washer ring near the edge of the plate: cut down to the edge distance, the resultant stays on the anchor', () => {
+  const m = base(1.5, 1.1, { anchors: sq(10.2, 8.5), washer: { ro: 1.5, ri: 0.9 }, Kc: 0, anchorMode: 'both' }), r = F.solve(F.build(m), { P: 40, Mx: 300, My: 200 }); near(r.T.reduce((s, t) => s + t, 0), 40, 1e-5, 'ΣT'); near(r.eq.Mx, 0, 1e-4, 'ΣMx'); near(r.eq.My, 0, 1e-4, 'ΣMy');
+  const S = F.build(m), a = S.anchors[0]; let x = 0, y = 0; a.nodes.forEach((n, i) => { x += a.f[i] * S.mesh.xy[n][0]; y += a.f[i] * S.mesh.xy[n][1]; }); near(x, -10.2, 1e-6, 'x of the ring'); near(y, -8.5, 1e-6, 'y of the ring');
+});
 test('workerSource(): a worker that evaluates it gets the same solver', () => {
   const self = {}; new Function('self', F.workerSource())(self); const L = { P: -20, Mx: 1200 }, a = F.solve(F.build(base(1.5, 2)), L), b = self.SharedPlateFea.solve(self.SharedPlateFea.build(base(1.5, 2)), L); assert.deepEqual(Array.from(a.T), Array.from(b.T));
 });

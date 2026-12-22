@@ -364,6 +364,12 @@ TOOLS.index = {   // index.html (MCT generator, React): GFS bay 1 floorbeam spac
   },
   tableSel: '[data-sli="react"]:has(caption:text-is("Floorbeam spacing, bay 1"))',
 };
+const BPAD_WORDING = [   // [text now, text at the baseline]
+  // Manual 0.3.1 (rigid plate): the last sentence reworded, the example added
+  ['a flexible plate moves the bearing towards the column, which shortens the lever arm, and its tension side pries on the concrete, so the anchors near the column can take more than this model predicts.',
+    'a flexible plate redistributes load toward the stiffer anchors, and a very thin plate may deform enough that the outermost anchors never reach the force this model predicts.'],
+  ['Example (22 × 22 in A36 plate, W12X65, four 1 in F1554-36 anchors at ±8.5 in, hef = 12 in, P = −20 kip, Mx = 1200 kip-in): 27.7 kip per tension anchor with a rigid plate, 31.6 kip with a 1½ in plate, about 42 kip with a 1 in plate, which yields. To test the assumption for your own plate, turn on the plate finite element analysis (Input → Distribution → 7. Anchor Force Distribution): the higher anchor forces then govern. See 4A.7.', ''],
+];
 TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vDepths, text "3, 6.5, 10"), committed when the focus leaves
   file: 'BasePlateAnchorDesigner.html', a: '0cea448', values: '3, 6.5, 10',
   setup: async p => { await p.waitForTimeout(3000); },
@@ -389,6 +395,8 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
         k.querySelectorAll('.bpdwIdx tr').forEach(tr => { if (tr.cells[0] && tr.cells[0].querySelector('input[type=checkbox]')) tr.cells[0].remove(); });
         k.querySelectorAll('.bpNLu li').forEach(li => { const h = li.querySelector('b.bpNLk'); if (h && /^(Dimensions|Leaders|Section fills|Selection):$/.test(h.textContent) && li.closest('#page_tabDrawings, .bpNL')) cut(li); });
         return k.innerText.replace(/\d+(\.\d+)? ?ms\b/g, 'ms'); })); }
+    // RLI17 (BPFEA, 2026-12-22): wording changed on purpose, exact text only: read as at the baseline, every other character is compared
+    out.tabs = out.tabs.map(t => BPAD_WORDING.reduce((t, [now, was]) => t.split(now).join(was), t));
     return out;
   },
   tableSel: '.fRow:has-text("Depths of the stacked pieces") [data-sli="host"]',
