@@ -1340,6 +1340,9 @@ function fmt(v,dec){ if(v===undefined||v===null||!isFinite(v))return "\u2014"; c
    made the Summary read "maximum DCR = \u2014" — an infinite ratio disguised as
    missing data. Print \u221e explicitly instead. */
 function fmtDCR(v,dec){ if(v===Infinity) return "\u221e"; return fmt(v,dec); }
+/* BPZC (2026-12-22): demand / design strength. A strength of zero, below zero or not a number with a demand on it is an infinite ratio (the check
+   fails), never 0 or a negative "pass"; without a demand the ratio is 0. For a positive strength it is the plain division. */
+function bpRatio(d,c){ return c>0? d/c : ((d>0||isNaN(d)||isNaN(c))? Infinity : 0); }
 
 /* Force/moment unit layer. Engine works in kip and kip-in internally.
    "lb" mode displays/enters lb and lb-in (×1000). */
@@ -2750,8 +2753,8 @@ function sideFaceBlowoutEdges(combo, nT, condA){
     .filter(e=>e.c>0 && e.c<0.4*hef);
   const ev=edges.map(e=>{ const r=sfbRowAt(combo,g,e.k,e.s);
     const o=sideFaceBlowout(nT, e.c, condA, {nearIsX:e.k==="x", pos:e.s>0});
-    return {name:nmOf(e.k,e.s), c:e.c, dem:r.N, nTen:r.n, obj:o, dcr:o.phiNsb>0? r.N/o.phiNsb : 0}; });
-  const baseD=base.phiNsb>0? old/base.phiNsb : 0;
+    return {name:nmOf(e.k,e.s), c:e.c, dem:r.N, nTen:r.n, obj:o, dcr:bpRatio(r.N,o.phiNsb)}; });
+  const baseD=bpRatio(old,base.phiNsb);
   let gov=null; ev.forEach(o=>{ if(o.dcr>baseD+1e-12 && (!gov || o.dcr>gov.dcr)) gov=o; });
   const out=gov? Object.assign({},gov.obj,{demand:gov.dem,sfbEdge:gov.name}) : Object.assign({},base,{demand:old});
   out.sfbEdges=ev.map(o=>({name:o.name,c:o.c,dem:o.dem,phiNsb:o.obj.phiNsb,dcr:o.dcr}));
@@ -4531,16 +4534,16 @@ function plateTearout(combo){
   const lc=((bpCircPattern()||bpCircPlate())? bpPlateEdgeMin() : Math.min(S.anchor.edx,S.anchor.edy))-dh/2;  /* clear distance to edge (BC-1: bolt circle / circular plate → smallest anchor-to-plate-edge distance) */
   const Rn_to=1.2*lc*t*Fu;   /* tearout */
   const Rn_br=2.4*sp.d*t*Fu; /* bearing */
-  const Rn=Math.min(Rn_to,Rn_br);
+  const Rn=Math.max(0,Math.min(Rn_to,Rn_br));   /* BPZC: l_c ≤ 0 (the hole reaches the plate edge) has no strength; before, a negative R_n gave a negative ratio, read as a pass */
   const Vu=combo.Vu_per;
-  const dcr=Vu/(phi*Rn);
+  const dcr=bpRatio(Vu,phi*Rn);
   return {phi,Fu,t,dh,lc,Rn_to,Rn_br,Rn,Vu,phiRn:phi*Rn,dcr,
     steps:[
       {title:"Bolt bearing / tearout at anchor hole",ref:"AISC 360 §J3.10",
        lines:[
         "\\phi R_n=\\phi\\min(1.2\\,l_c t F_u,\\;2.4\\,d\\,t F_u)",
         "\\phi R_n="+fmt(phi)+"\\min(1.2\\times"+fmt(lc,2)+"\\times"+fmt(t,2)+"\\times"+fmt(Fu,0)+",\\;2.4\\times"+fmt(sp.d,3)+"\\times"+fmt(t,2)+"\\times"+fmt(Fu,0)+")="+fmt(phi*Rn,2)+"\\ \\text{kip}",
-        "\\text{DCR}=V_u/\\phi R_n="+fmt(Vu,2)+"/"+fmt(phi*Rn,2)+"="+fmt(dcr,2)],
+        "\\text{DCR}=V_u/\\phi R_n="+fmt(Vu,2)+"/"+fmt(phi*Rn,2)+"="+(dcr===Infinity? "\\infty" : fmt(dcr,2))].concat(lc>0? [] : ["l_c\\le 0:\\ \\text{the hole reaches the plate edge, so the plate has no tearout strength there. Move the anchors in or use a smaller hole.}"]),
        vars:[["l_c",fmt(lc,2)+" in","clear distance, hole edge to plate edge"],
              ["d_h",fmt(dh,3)+" in",(hs.type==="custom")?"hole diameter (user input)":(hs.type==="std")?"hole diameter, AISC 360-16 Table J3.3 standard hole":("hole diameter, AISC DG1 Table 2.3 oversized anchor-rod hole"+(hs.exact?"":" (interpolated/extrapolated — d not tabulated)"))],["F_u",fmt(Fu,0)+" ksi","plate tensile strength"]]}
     ]};
@@ -5905,7 +5908,7 @@ function levelingNutCheck(cc){
   cc.combos.forEach(c=>{
     const la=standoffLeverArm(c);
     if(!la) return;
-    const dcrC=(la.phiVMs>0)? (c.Vu_per||0)/la.phiVMs : 0;
+    const dcrC=bpRatio(c.Vu_per||0,la.phiVMs);   /* BPZC: no bending strength left (N_ua ≥ φN_sa) → infinite; before 0.00, read as a pass */
     if(!worst || dcrC>worst.dcr) worst={la, dcr:dcrC, gov:c.name, Vmax:c.Vu_per||0, Tmax:la.Tanc};
   });
   if(!worst) return null;
@@ -5943,7 +5946,8 @@ function levelingNutCheck(cc){
       {title:"Step 4 — Reduction for simultaneous tension",ref:"PROFIS lever-arm method",
        lines:[
         "\\frac{N_{ua}}{\\phi N_{sa}} = \\frac{"+fmt(Tmax,3)+"}{"+fmt(phiNsa1,3)+"} = "+fmt(phiNsa1>0?Tmax/phiNsa1:0,4),
-        "M_s = M^0_s\\left(1-\\frac{N_{ua}}{\\phi N_{sa}}\\right) = "+fmt(M0,3)+"\\times"+fmt(redux,4)+" = "+fmt(Ms,3)+"\\ \\text{kip-in} = "+fmt(Ms*1000,0)+"\\ \\text{lb-in}"],
+        "M_s = M^0_s\\left(1-\\frac{N_{ua}}{\\phi N_{sa}}\\right) = "+fmt(M0,3)+"\\times"+fmt(redux,4)+" = "+fmt(Ms,3)+"\\ \\text{kip-in} = "+fmt(Ms*1000,0)+"\\ \\text{lb-in}"]
+        .concat(redux>0? [] : ["N_{ua}\\ge\\phi N_{sa}:\\ \\text{the axial force uses all of the rod's steel strength, so no bending strength is left }(M_s=0)"]),
        vars:[["N_{ua}",fmt((Tmax)*forceFactor(),3)+" "+forceUnit(),(la.govAnchorN? "|axial force| (tension or compression) on anchor "+la.govAnchorN+", the anchor with the highest shear, same combination" : "axial force on the anchor with the highest shear, same combination")],
              ["\\phi N_{sa}",fmt((phiNsa1)*forceFactor(),3)+" "+forceUnit(),"per-anchor steel tension capacity (φ=0.75)"],
              ["(1-N/\\phi N)",fmt(redux,4),"reduction factor"]]},
@@ -5965,7 +5969,7 @@ function levelingNutCheck(cc){
              ["\\phi","0.65","steel in shear, §17.5.3"]]},
 
       {title:"Step 7 — Demand/capacity ratio",ref:"governing per-anchor shear",
-       lines:["\\text{DCR}=\\frac{V_{ua}}{\\phi V^M_s}=\\frac{"+fmt(Vmax,3)+"}{"+fmt(phiVMs,3)+"}="+fmt(dcr,3)],
+       lines:["\\text{DCR}=\\frac{V_{ua}}{\\phi V^M_s}=\\frac{"+fmt(Vmax,3)+"}{"+fmt(phiVMs,3)+"}="+(dcr===Infinity? "\\infty\\quad(\\text{fails: no bending strength left, Step 4})" : fmt(dcr,3))],
        vars:[["V_{ua}",fmt((Vmax)*forceFactor(),3)+" "+forceUnit(),"governing per-anchor shear ("+gov+")"]]}
     ]};
 }
@@ -6009,7 +6013,7 @@ function standoffCompressionCheck(cc){
     gp.forEach((p,i)=>{ const t=c.fea? c.perAnchor[i].t : (+cb.P||0)/nG + (+cb.Mx||0)*p.y/sy2 - (+cb.My||0)*p.x/sx2;   /* BPFEA: a twin's own rod forces */
       const comp=-t; if(comp>Cmax){Cmax=comp;gov=c.name;} });
   });
-  const dcr=(phiPn>0)?Cmax/phiPn:0;
+  const dcr=bpRatio(Cmax,phiPn);   /* BPZC */
   return {K,L,r,KLr,Fe,Fcr,Fy,Ag,dRoot,phi,phiPn,Cmax,gov,dcr,lim,soLabel:so.label,
     steps:[
       {title:"Exposed rod compression — open stand-off",ref:"AISC 360 §E3 (no grout: anchors carry compression)",
@@ -6054,11 +6058,11 @@ function bearingCheck(cc){
     const q=Math.max(c.resX.q||0,c.resY.q||0); if(q>qmax) qmax=q;
     /* BPM3: both moments — the biaxial rigid-plate peak σ_max/φf_p is also a candidate (the larger governs) */
     const bx=bpBiaxBearing(c);
-    if(bx){ const d=bx.smax/bc.phiFp; biaxRows.push({name:c.name,smax:bx.smax,dcr:d});
+    if(bx){ const d=bpRatio(bx.smax,bc.phiFp); biaxRows.push({name:c.name,smax:bx.smax,dcr:d});
       if(bx.smax>qmax) qmax=bx.smax;
       if(d>dcr){ dcr=d; gov=c.name; basis="biaxial"; govAxis="biaxial (rigid plate)"; } }
     [["about y (along B)",c.resX],["about x (along N)",c.resY]].forEach(([ax,r])=>{
-      const d=(r && r.bearDCR!==undefined)? r.bearDCR : ((r&&r.q)||0)/bc.phiFp;
+      const d=(r && r.bearDCR!==undefined)? r.bearDCR : bpRatio((r&&r.q)||0,bc.phiFp);
       if(isNaN(d) || d>dcr){ dcr=isNaN(d)?Infinity:d; gov=c.name; basis=(r&&r.bearBasis)||"q/fp"; govAxis=ax; }
     });
   });
@@ -7379,19 +7383,19 @@ function allChecks(){
   const modes={};
   CC.combos.forEach(c=>{ const cap=comboCapacities(CC,c);
     const push=(k,label,ref,dcr,tab)=>{ if(!modes[k]||dcr>modes[k].dcr) modes[k]={label,ref,dcr,combo:c.name,tab}; };
-    push("stT","Steel Tension","§17.6.1",(c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per)/(cap.st.phi*cap.st.Nsa1),"tabAnchor");
-    push("po","Pullout","§17.6.3",(c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per)/cap.po.phiNpn,"tabAnchor");
+    push("stT","Steel Tension","§17.6.1",bpRatio((c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per),cap.st.phi*cap.st.Nsa1),"tabAnchor");
+    push("po","Pullout","§17.6.3",bpRatio((c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per),cap.po.phiNpn),"tabAnchor");
     const _J=substitutionJustified(CC)||{t:{justified:false},v:{justified:false}};
     if(!(S.tRebar.present && _J.t.justified) && !cap.cageTSub)
-      push("tb","Concrete Breakout (T)","§17.6.2",c.Tu_group/cap.tb.phiNcbg,"tabConc");
+      push("tb","Concrete Breakout (T)","§17.6.2",bpRatio(c.Tu_group,cap.tb.phiNcbg),"tabConc");
     /* BC-5: the pier cage (circular pier) */
     if(cap.cageT && !cap.cageT.none) push("cgT","Anchor Reinf. Tension (pier cage)","§17.5.2.1(a)",cap.cageT.dcr,"tabConc");
     if(cap.cageV && !cap.cageV.na) push("cgV","Anchor Reinf. Shear (cage ties)","§17.5.2.1(b)",cap.cageV.dcr,"tabConc");
     /* SFB-1: side-face blowout is not replaced by anchor reinforcement */
-    if(!cap.sfb.na) push("sfb","Side-Face Blowout","§17.6.4",(cap.sfb.demand!==undefined? cap.sfb.demand : sfbEdgeDemand(c,CC.g))/cap.sfb.phiNsb,"tabConc");   /* BPM1 */
-    push("stV","Steel Shear","§17.7.1",c.Vu_per/(cap.sv.phi*cap.sv.Vsa1*cap.sv.groutFac),"tabAnchor");
-    if(!(S.vRebar.present && _J.v.justified) && !cap.cageVSub) push("sbk","Concrete Breakout (V)","§17.7.2",(cap.sbkDem!==undefined?cap.sbkDem:c.Vres)/cap.sbk.phiVcbg,"tabConc");
-    push("pry","Pryout","§17.7.3",(cap.pryDem!==undefined?cap.pryDem:c.Vres)/cap.pry.phiVcpg,"tabConc");
+    if(!cap.sfb.na) push("sfb","Side-Face Blowout","§17.6.4",bpRatio(cap.sfb.demand!==undefined? cap.sfb.demand : sfbEdgeDemand(c,CC.g),cap.sfb.phiNsb),"tabConc");   /* BPM1 */
+    push("stV","Steel Shear","§17.7.1",bpRatio(c.Vu_per,cap.sv.phi*cap.sv.Vsa1*cap.sv.groutFac),"tabAnchor");
+    if(!(S.vRebar.present && _J.v.justified) && !cap.cageVSub) push("sbk","Concrete Breakout (V)","§17.7.2",bpRatio(cap.sbkDem!==undefined?cap.sbkDem:c.Vres,cap.sbk.phiVcbg),"tabConc");
+    push("pry","Pryout","§17.7.3",bpRatio(cap.pryDem!==undefined?cap.pryDem:c.Vres,cap.pry.phiVcpg),"tabConc");
     const it=interaction(cap.tDCR(c,cap.govTfor(c)),1,cap.vDCR(c,cap.govVfor(c)),1);
     push("int","Combined T–V Interaction","§17.8",it.dcr,"tabAnchor");
     /* BPM5: §17.10.5.3(a) ductility check (SDC C–F, option (a), a combination with tension) */
@@ -7429,20 +7433,20 @@ function dcrMatrix(){
     const cap=comboCapacities(CC,c);
     const d={};
     const put=(k,label,ref,val)=>{ addMode(k,label,ref); d[k]=val; };
-    put("stT","Steel tension","§17.6.1", (c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per)/(cap.st.phi*cap.st.Nsa1));
-    if(!cap.po.na) put("po","Pullout","§17.6.3", (c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per)/cap.po.phiNpn);
+    put("stT","Steel tension","§17.6.1", bpRatio((c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per),cap.st.phi*cap.st.Nsa1));
+    if(!cap.po.na) put("po","Pullout","§17.6.3", bpRatio((c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per),cap.po.phiNpn));
     const _J=substitutionJustified(CC)||{t:{justified:false},v:{justified:false}};
     if(!(S.tRebar.present && _J.t.justified) && !cap.cageTSub)
-      put("tb","Breakout (T)","§17.6.2", c.Tu_group/cap.tb.phiNcbg);
+      put("tb","Breakout (T)","§17.6.2", bpRatio(c.Tu_group,cap.tb.phiNcbg));
     if(cap.cageT && !cap.cageT.none) put("cgT","Cage (T)","§17.5.2.1(a)", cap.cageT.dcr);   /* BC-5 */
     if(cap.cageV && !cap.cageV.na) put("cgV","Cage ties (V)","§17.5.2.1(b)", cap.cageV.dcr);
     /* SFB-1: side-face blowout is not replaced by anchor reinforcement */
-    if(!cap.sfb.na) put("sfb","Side-face blowout","§17.6.4", (cap.sfb.demand!==undefined? cap.sfb.demand : sfbEdgeDemand(c,CC.g))/cap.sfb.phiNsb);   /* BPM1 */
-    put("stV","Steel shear","§17.7.1", c.Vu_per/(cap.sv.phi*cap.sv.Vsa1*cap.sv.groutFac));
-    if(!(S.vRebar.present && _J.v.justified) && !cap.cageVSub) put("sbk","Breakout (V)","§17.7.2", (cap.sbkDem!==undefined?cap.sbkDem:c.Vres)/cap.sbk.phiVcbg);
-    put("pry","Pryout","§17.7.3", (cap.pryDem!==undefined?cap.pryDem:c.Vres)/cap.pry.phiVcpg);
+    if(!cap.sfb.na) put("sfb","Side-face blowout","§17.6.4", bpRatio(cap.sfb.demand!==undefined? cap.sfb.demand : sfbEdgeDemand(c,CC.g),cap.sfb.phiNsb));   /* BPM1 */
+    put("stV","Steel shear","§17.7.1", bpRatio(c.Vu_per,cap.sv.phi*cap.sv.Vsa1*cap.sv.groutFac));
+    if(!(S.vRebar.present && _J.v.justified) && !cap.cageVSub) put("sbk","Breakout (V)","§17.7.2", bpRatio(cap.sbkDem!==undefined?cap.sbkDem:c.Vres,cap.sbk.phiVcbg));
+    put("pry","Pryout","§17.7.3", bpRatio(cap.pryDem!==undefined?cap.pryDem:c.Vres,cap.pry.phiVcpg));
     const la=standoffLeverArm(c);
-    if(la && la.phiVMs>1e-12) put("so","Stand-off bending","lever arm", (c.Vu_per||0)/la.phiVMs);
+    if(la) put("so","Stand-off bending","lever arm", bpRatio(c.Vu_per||0,la.phiVMs));   /* BPZC: before, left out when no strength was left */
     put("int","Interaction","§17.8", interaction(cap.tDCR(c,cap.govTfor(c)),1,cap.vDCR(c,cap.govVfor(c)),1).dcr);
     let worst=-1, worstKey=null;
     Object.keys(d).forEach(k=>{ const v=isNaN(d[k])?Infinity:d[k]; if(v>worst){ worst=v; worstKey=k; } });   /* NaN/∞ count as worst, not skipped */
@@ -8661,7 +8665,7 @@ function buildConcTab(pg){
        loadSym:"q_max",capSym:"\u03c6f_p",basis:"peak bearing stress under the plate ("+b.gov+")"}); },pg);
   mkSection("coPull","2. Pullout",body=>{ renderSteps(body,cap.po.steps);
     {const Nmax=(c.Tmax_anchor!==undefined?c.Tmax_anchor:c.Tu_per);
-     dcrBox(body,Nmax/cap.po.phiNpn,false,
+     dcrBox(body,bpRatio(Nmax,cap.po.phiNpn),false,
       {load:Nmax*forceFactor(),cap:cap.po.phiNpn*forceFactor(),unit:forceUnit(),
        loadSym:"N_ua",capSym:"\u03c6N_pn",
        basis:"SINGLE highest-loaded anchor — head bearing is per-anchor (\u00a717.6.3)"});} },pg);
@@ -8694,22 +8698,22 @@ function buildConcTab(pg){
         body.appendChild(el("div","warnBox","Tension anchor reinforcement is present, but the \u00a717.5.2.1 substitution is NOT yet justified (see the Tension Rebar tab), so concrete breakout is still evaluated and enforced here."));
       if(bpCircPier() && !bpCircCalc()) bpadWorkedIn(body,[{card:"iePierModel",txt:"Equivalent square of the circular pier"}]);   /* BCSQ */
       renderSteps(body,cap.tb.steps);
-      dcrBox(body,c.Tu_group/cap.tb.phiNcbg,false,
+      dcrBox(body,bpRatio(c.Tu_group,cap.tb.phiNcbg),false,
         {load:c.Tu_group*forceFactor(),cap:cap.tb.phiNcbg*forceFactor(),unit:forceUnit(),
          loadSym:"N_ua",capSym:"\u03c6N_cbg",
          basis:"ANCHOR GROUP, "+cap.nT+" anchors in tension \u2014 one shared breakout cone (\u00a717.6.2)"});
       bpCWshow(body,"N"); },pg);
     mkSection("coSFB","4. Side-Face Blowout",body=>{ renderSteps(body,cap.sfb.steps);
       if(cap.sfb.na){ body.appendChild(el("div","warnBox","Not applicable — see condition above.")); }
-      else if(cap.sfb.circ) dcrBox(body,cap.sfb.demand/cap.sfb.phiNsb,false,   /* BC-2: the governing edge chain */
+      else if(cap.sfb.circ) dcrBox(body,bpRatio(cap.sfb.demand,cap.sfb.phiNsb),false,   /* BC-2: the governing edge chain */
         {load:cap.sfb.demand*forceFactor(),cap:cap.sfb.phiNsb*forceFactor(),unit:forceUnit(),
          loadSym:"N_ua,edge",capSym:"\u03c6N_sbg",
          basis:"edge-row anchors in tension at the circular edge, chain "+cap.sfb.chain.join(", ")+" (\u00a717.6.4.2)"});
-      else if(cap.sfb.sfbEdge) dcrBox(body,cap.sfb.demand/cap.sfb.phiNsb,false,   /* BPM1: a farther edge governs */
+      else if(cap.sfb.sfbEdge) dcrBox(body,bpRatio(cap.sfb.demand,cap.sfb.phiNsb),false,   /* BPM1: a farther edge governs */
         {load:cap.sfb.demand*forceFactor(),cap:cap.sfb.phiNsb*forceFactor(),unit:forceUnit(),
          loadSym:"N_ua,edge",capSym:"\u03c6N_sbg",
          basis:"anchor row in tension nearest the "+cap.sfb.sfbEdge+" edge (\u00a717.6.4.1, \u00a717.6.4.2)"});
-      else dcrBox(body,c.Tu_group/cap.sfb.phiNsb,false,
+      else dcrBox(body,bpRatio(c.Tu_group,cap.sfb.phiNsb),false,
         {load:c.Tu_group*forceFactor(),cap:cap.sfb.phiNsb*forceFactor(),unit:forceUnit(),
          loadSym:"N_ua",capSym:"\u03c6N_sb",
          basis:"ANCHOR GROUP \u2014 edge anchors acting together (\u00a717.6.4)"}); },pg);
@@ -8719,7 +8723,7 @@ function buildConcTab(pg){
     },pg);
     if(cap.cageTSub) mkSection("coSFB","4. Side-Face Blowout",body=>{ renderSteps(body,cap.sfb.steps);   /* BC-5: stays checked with the cage */
       if(cap.sfb.na) body.appendChild(el("div","warnBox","Not applicable — see condition above."));
-      else dcrBox(body,cap.sfb.demand/cap.sfb.phiNsb,false,{load:cap.sfb.demand*forceFactor(),cap:cap.sfb.phiNsb*forceFactor(),unit:forceUnit(),loadSym:"N_ua,edge",capSym:"\u03c6N_sbg",basis:"edge-row anchors in tension at the circular edge (\u00a717.6.4.2)"}); },pg);
+      else dcrBox(body,bpRatio(cap.sfb.demand,cap.sfb.phiNsb),false,{load:cap.sfb.demand*forceFactor(),cap:cap.sfb.phiNsb*forceFactor(),unit:forceUnit(),loadSym:"N_ua,edge",capSym:"\u03c6N_sbg",basis:"edge-row anchors in tension at the circular edge (\u00a717.6.4.2)"}); },pg);
   }
   if(!vJust){
     mkSection("coVB","5. Concrete Breakout — Shear",body=>{
@@ -8728,7 +8732,7 @@ function buildConcTab(pg){
       if(bpCircPier() && !bpCircCalc()) bpadWorkedIn(body,[{card:"iePierModel",txt:"Equivalent square of the circular pier"}]);   /* BCSQ */
       renderSteps(body,cap.sbk.steps);
       {const vd=(cap.sbkDem!==undefined?cap.sbkDem:c.Vres);   /* BC-3 */
-      dcrBox(body,vd/cap.sbk.phiVcbg,false,
+      dcrBox(body,bpRatio(vd,cap.sbk.phiVcbg),false,
         {load:vd*forceFactor(),cap:cap.sbk.phiVcbg*forceFactor(),unit:forceUnit(),
          loadSym:"V_ua",capSym:"\u03c6V_cbg",
          basis:"ANCHOR GROUP \u2014 one breakout wedge at the governing edge (\u00a717.7.2)"+(cap.sbk.torsion?"; torsion: the governing direction's case demand":"")}); }
@@ -8742,7 +8746,7 @@ function buildConcTab(pg){
   }
   mkSection("coPry","6. Pryout",body=>{ renderSteps(body,cap.pry.steps);
     const vp=(cap.pryDem!==undefined?cap.pryDem:c.Vres);   /* BC-3: torsion — Σ|V_i| */
-    dcrBox(body,vp/cap.pry.phiVcpg,false,
+    dcrBox(body,bpRatio(vp,cap.pry.phiVcpg),false,
       {load:vp*forceFactor(),cap:cap.pry.phiVcpg*forceFactor(),unit:forceUnit(),
        loadSym:"V_ua",capSym:"\u03c6V_cpg",
        basis:"ANCHOR GROUP \u2014 derived from the group breakout N_cbg (\u00a717.7.3)"}); },pg);
@@ -10350,14 +10354,14 @@ function openAnchorDetail(p, c, cap){
   {const tr=el("tr");["Limit state","Ref","Demand ("+Fu+")","φ Capacity ("+Fu+")","DCR","Status"]
     .forEach(h=>tr.appendChild(el("th",null,h)));rt.appendChild(tr);}
   rows.forEach(r=>{
-    const dcr = r[3]>1e-12? r[2]/r[3] : 0;
+    const dcr = bpRatio(r[2],r[3]);   /* BPZC */
     const st = statusOf(dcr,false);
     const tr=el("tr");
     tr.appendChild(el("td","lft",r[0]));
     tr.appendChild(el("td",null,r[1]));
     tr.appendChild(el("td",null,fF(r[2])));
     tr.appendChild(el("td",null,fF(r[3])));
-    tr.appendChild(el("td",null,fmt(dcr,2)));
+    tr.appendChild(el("td",null,fmtDCR(dcr,2)));
     const sd=el("td",null,st==="fail"?"FAIL":"OK");
     sd.style.fontWeight="bold";
     sd.style.color = st==="fail"?"var(--fail)":"var(--pass)";
@@ -10387,14 +10391,14 @@ function openAnchorDetail(p, c, cap){
   {const tr=el("tr");["Limit state","Ref","Group demand ("+Fu+")","φ Capacity ("+Fu+")","DCR","Status"]
     .forEach(h=>tr.appendChild(el("th",null,h)));gt.appendChild(tr);}
   grows.forEach(r=>{
-    const dcr = r[3]>1e-12? r[2]/r[3] : 0;
+    const dcr = bpRatio(r[2],r[3]);   /* BPZC */
     const st = statusOf(dcr,false);
     const tr=el("tr");
     tr.appendChild(el("td","lft",r[0]));
     tr.appendChild(el("td",null,r[1]));
     tr.appendChild(el("td",null,fF(r[2])));
     tr.appendChild(el("td",null,fF(r[3])));
-    tr.appendChild(el("td",null,fmt(dcr,2)));
+    tr.appendChild(el("td",null,fmtDCR(dcr,2)));
     const sd=el("td",null,st==="fail"?"FAIL":"OK");
     sd.style.fontWeight="bold";
     sd.style.color = st==="fail"?"var(--fail)":"var(--pass)";
@@ -14654,11 +14658,11 @@ function openCompare(){
      cols.forEach(c=>h.appendChild(el("th",null,c.label))); t.appendChild(h);}
     labels.forEach(lb=>{
       const tr=el("tr"); tr.appendChild(el("td","lft",lb));
-      const vals=cols.map(c=>{ const f=c.checks.find(x=>x.label===lb); return f? f.dcr : null; });
+      const vals=cols.map(c=>{ const f=c.checks.find(x=>x.label===lb); return f? (isNaN(f.dcr)&&!f.na&&!f.pend? Infinity : f.dcr) : null; });   /* BPZC */
       const best=vals.filter(v=>v!==null&&isFinite(v)).reduce((m,v)=>Math.min(m,v),Infinity);
       vals.forEach(v=>{
-        const td=el("td",null, v===null? "—" : fmt(v,2));
-        if(v!==null&&isFinite(v)){
+        const td=el("td",null, v===null? "—" : fmtDCR(v,2));
+        if(v!==null&&(isFinite(v)||v===Infinity)){
           if(v>1.0001){ td.style.color="var(--fail)"; td.style.fontWeight="bold"; }
           else if(Math.abs(v-best)<1e-9 && cols.length>1){ td.style.color="var(--pass)"; }
         }
@@ -14670,8 +14674,8 @@ function openCompare(){
     {const tr=el("tr");
      const td0=el("td","lft","Worst DCR"); td0.style.fontWeight="bold"; tr.appendChild(td0);
      cols.forEach(c=>{
-       const w=c.checks.reduce((m,x)=>(!x.na&&x.dcr>m)?x.dcr:m,0);
-       const td=el("td",null,fmt(w,2)); td.style.fontWeight="bold";
+       const w=c.checks.reduce((m,x)=>{ const v=isNaN(x.dcr)&&!x.pend? Infinity : x.dcr; return (!x.na&&v>m)?v:m; },0);
+       const td=el("td",null,fmtDCR(w,2)); td.style.fontWeight="bold";
        td.style.color = w>1.0001? "var(--fail)":"var(--pass)";
        tr.appendChild(td);
      });

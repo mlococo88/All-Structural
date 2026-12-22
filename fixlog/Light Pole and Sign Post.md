@@ -3261,3 +3261,8 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 ## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Light Pole and Sign Post.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; LPVER), output pop-out windows (OPOP, #2065). The candidate sources are in the LPVER entry above.
+
+## 2026-12-22 — PR: claude/bp-zero-cap-1222 (BPZC) — Anchorage-app result with an infinite ratio reads "D/C ∞" (display only)
+- **Where:** `lppAnchorChip()`, the text of the chip. An infinite ratio of the Base Plate tool is `null` in the JSON of `anchorGroupResult`, with `ok:false`.
+- **Before / after:** `(isFinite(g.dcr)?fmt(g.dcr,2):'—')` → `(g.dcr==null&&res.ok===false?'∞':isFinite(g.dcr)?fmt(g.dcr,2):'—')`. `isFinite(null)` is true, so the chip read "D/C ERR". The colour (failing) was and is right.
+- **Check case:** result `{ok:false, governing:{dcr:null}}` → "D/C ∞", red; `{ok:true, governing:{dcr:0.5}}` → "D/C 0.50", green, as before (`tests/smoke/bpad-zero-capacity.mjs`). No calculation or saved data changes.

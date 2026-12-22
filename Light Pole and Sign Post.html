@@ -9319,7 +9319,7 @@ function lppAnchorChip(groupId){
   if(res.error) return {state:stale?'stale':'error', text:'Anchors (Anchorage app): '+res.error+(stale?' — STALE (inputs changed since)':'')};
   const g=res.governing||{}, when=p.producedAt?new Date(p.producedAt).toLocaleString():'?';
   return {state:stale?'stale':'ok', dcr:g.dcr, mode:g.mode, combo:g.combo, ok:res.ok,
-    text:'Anchors (Anchorage app, '+when+'): D/C '+(isFinite(g.dcr)?fmt(g.dcr,2):'—')+' — '+(g.mode||'?')+(g.combo?', '+g.combo:'')+(stale?' — STALE: the inputs changed since these anchors were sent; send again and re-check':'')};
+    text:'Anchors (Anchorage app, '+when+'): D/C '+(g.dcr==null&&res.ok===false?'∞':isFinite(g.dcr)?fmt(g.dcr,2):'—')+' — '+(g.mode||'?')+(g.combo?', '+g.combo:'')+(stale?' — STALE: the inputs changed since these anchors were sent; send again and re-check':'')};
 }
 function lppAnchorChipHTML(groupId){
   const c=lppAnchorChip(groupId);

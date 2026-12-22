@@ -551,7 +551,7 @@ Pole / sign-post anchorage designed in the Base Plate & Anchor Bolt Designer ins
   units:{ force:"kip", moment:"kip-in", length:"in" },
   source:{ producer, producedAt, inputsHash },     // of the anchorGroup payload these results are for (stale check: compare inputsHash)
   results:[ { groupId, label,
-    governing:{ dcr, mode:"<check label>", combo },   // the largest ratio of every check (plate, anchors, concrete) over every combination
+    governing:{ dcr, mode:"<check label>", combo },   // the largest ratio of every check (plate, anchors, concrete) over every combination; an infinite ratio (no strength left) is null in JSON, with ok:false (2026-12-22, BPZC)
     tension:{ dcr, mode, combo }, shear:{ dcr, mode, combo }, interaction:{ dcr, form:"parabolic"|"trilinear", combo },
     ok:true|false, warnings:[ "…" ] } | { groupId, label, error } ],   // error also (2026-12-22, BPFEA) when the group's plate finite element analysis is on but has no result
   notes:[ "…" ] }
