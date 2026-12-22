@@ -4392,3 +4392,26 @@ index ea4ace2..89f7db7 100644
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Steel Beam Design - AISC 15th.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (SBVER, SBVER2, SBVER3; closed with #2053), built-up C_w (SBM-2) and tension field option (SBM-3) (#2056), output pop-out windows (OPOP, #2061).
 - **Not compared in SBVER3 (from the deleted note):** Example I.1's mixed stud layout (2 + 21 studs; the tool's stud mode takes one Q_n for all studs) and its deflection.
+
+## 2026-12-22 — SBLX and SBPC: torsion of round HSS and pipe: batch rows never use L_bx as the member length; pipe gets its torsional constant C = 2J/D   [§4: SBLX lowers φT_n and φV_n of thin round HSS in batch rows with L_x blank; SBPC raises φT_n of pipe from 0]
+
+### SBLX. Batch rows, round HSS and pipe with L_x blank: lower bound, not L_bx   [§4, more conservative]
+- **Problem:** `batchCheckRow` took L_x = L_bx when L_x was blank and used it as L in Eq. H3-2a (torsion) and as L_v in Eq. G5-2a (shear). The unbraced length can be shorter than the member, so both critical stresses came out too high (unconservative). Member check mode was corrected on 2026-11-13 (TLS9, engineer HSS-9: only an entered span is used, otherwise L = ∞ with a warning; beam mode uses the total length). The batch tab was missed.
+- **Where:** `batchCheckRow`, anchor `SBLX (2026-12-22)`; `BATCH_HELP` `Lx:`; the "Defaults for blank columns" hint.
+  - **Before:** `let Lv=Lx;` … `const th=torsionHSS(p,Lx*12);`
+  - **After:** `const LxE=num(row.Lx),LxNone=p._kind==='P'&&!(LxE>0); let Lv=LxNone?1e8:Lx;` … `const th=torsionHSS(p,LxNone?Infinity:Lx*12);` and a row warning naming H3-2a and G5-2a (with torsion on the row, or where the shear value is affected).
+- **Governing provision:** AISC 360-16 Sec. H3.1(a) (L = length of the member; F_cr the larger of Eqs. H3-2a and H3-2b, at most 0.6F_y); Sec. G5 (L_v = distance from maximum to zero shear; Eqs. G5-2a, G5-2b).
+- **Check case:** HSS20.000X0.250, A500 Gr. C (F_y 46), D/t = 20/0.233 = 85.84, C = 141 in³, L_bx = 10 ft, L_x blank, T_u = 100 kip-ft.
+  - Before: L = 10 ft: H3-2a = 1.23(29000)/(√(120/20) × 85.84^1.25) = 55.7 ksi → capped at 27.6; φT_n = 0.9(27.6)(141)/12 = **291.9 kip-ft**, D/C 0.343.
+  - After: H3-2b = 0.60(29000)/85.84^1.5 = 21.88 ksi; φT_n = 0.9(21.88)(141)/12 = **231.4 kip-ft**, D/C 0.432, with the warning. With L_x = 60 ft entered: 240.6 kip-ft (unchanged, as in member mode).
+- **What changes:** with the shapes of the database, torsion of 23 shape / grade pairs with D/t above (0.60E/0.6F_y)^(2/3), about 70 to 78 (HSS12.750X0.188 to HSS28.000X0.375) and shear of HSS26.000X0.313 (A500 Gr. C and A1085). Every other round shape reaches 0.6F_y without a length; it gets the warning when torsion is on the row.
+
+### SBPC. Pipe: C = 2J/D   [§4, φT_n raised from 0]
+- **Problem:** the AISC database tabulates the HSS torsional constant C for HSS but not for pipe (`Cc` null). T_n = F_crC (Eq. H3-1) was therefore 0 for all 51 pipes and any T_u failed.
+- **Where:** `resolveSection`, round branch, anchor `SBPC (2026-12-22)`: `if(!(p.Cc>0)&&src.Cc!=='ovr'&&p.J>0&&p.OD>0){p.Cc=2*p.J/p.OD;src.Cc='2J/D';}`. An entered C still wins. Shown (§6): the worked line C = J/(D/2) = 2J/D on the Torsion tab and in the Report (`torsRoundWork`), "computed: C = 2J/D" in Resolved Properties, and a live formula in the Excel sheet.
+- **Governing provision:** AISC 360-16 Sec. B4.2 User Note (pipe to ASTM A53 Gr. B may be designed with the round HSS provisions); Sec. H3.1, Eq. H3-1. C is J over the outside radius, the first-yield value the AISC tables list for round HSS: over all round HSS in the database 2J/D differs from the tabulated C by at most 1.0 % (rounding). The H3.1 User Note's π(D − t)²t/2 is not used: it gives a higher C (48.6 in³ below).
+- **Check case:** Pipe8XS, A53 Gr. B (F_y 35): D = 8.625, t_des = 0.465, J = 199 in⁴. C = 2(199)/8.625 = 46.14 in³ (HSS8.625X0.500, same wall: 46.2 tabulated). D/t = 18.5: H3-2b = 218 ksi → F_cr = 0.6(35) = 21 ksi. φT_n = 0.9(21)(46.14)/12: **0 → 72.7 kip-ft**.
+- **How verified (both):** new `tests/engine/sbeam-pipe-torsion.test.mjs` (5 tests, hand values); `node tests/engine/run.mjs sbeam` (44 pass, the Excel export's formulas included). Main vs branch through `batchCheckRow` over every W, HP, C, HSS and pipe in the database (2,216 rows, with and without L_x): identical except round HSS with L_x blank (SBLX) and pipe torsion (SBPC).
+- **Saved data (§5):** no key or format change. A saved batch with a thin round HSS and L_x blank can show a lower φT_n / φV_n; a saved project with a pipe in torsion now gets a real ratio.
+- **Other copies:** none.
+- **Closes:** the open items "Pipe: the embedded database has no torsional constant C" (2026-11-13) and "the fallback to L_b when no member span is entered … is unconservative for H3-2a" (2026-11-13; member mode closed by TLS9, batch here).
