@@ -30,11 +30,11 @@ const fill = P => { if (W.PSBBridge.fill) W.PSBBridge.fill(P); return P; };
 
 test('the sheets: each layout, paper D and B, a valid DXF; every sheet at a scale of the list', () => {
   for (const [name, P0] of Object.entries(layouts())) for (const paper of ['D', 'B']) {
-    const P = fill(J(P0)), B = SH.build(P, { paper, date: '2026-11-14' }), ns = P.spans.lengths.length;
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, paper, date: '2026-11-14' }), ns = P.spans.lengths.length;
     assert.deepEqual(J(B.errors), [], name);
     const tk = W.PSBBridge.types(P).map((t, k) => k).filter(k => W.PSBBridge.typeLines(P, k).length);   // part 2: each type's elevation and strand pattern, the schedule
-    const base = [...new Set(B.sheets.map(s => s.id.replace(/^(cover|notes|summ|reac|diapht)\d+$/, '$1')))];   // batch H1: a block sheet continued on more sheets (cover2, summ2, …)
-    assert.deepEqual(base, ['cover', 'notes', ...(ns > 1 ? P.spans.lengths.map((_, i) => 'sec' + (i + 1)) : ['sec']), 'plan', ...[].concat(...tk.map(k => ['elev' + k, 'strd' + k])), 'sched', ...tk.map(k => 'camb' + k), ...tk.map(k => 'endz' + k), ...(ns > 1 && P.spans.continuity === 'composite' ? ['diaph', 'diapht'] : []), ...tk.map(k => 'diag' + k), 'reac', 'summ'], name);   // H3: camber, end zone, diaphragms (the continuity diaphragms)   // batch H1: cover, notes first; summary last; H2: the analysis diagrams, the reactions
+    const base = [...new Set(B.sheets.map(s => s.id.replace(/^(cover|notes|sched|summ|reac|diapht|cambt|endzt)\d+$/, '$1')))];   // batch H1: a block sheet continued on more sheets (cover2, summ2, …)
+    assert.deepEqual(base, ['cover', 'notes', ...(ns > 1 ? P.spans.lengths.map((_, i) => 'sec' + (i + 1)) : ['sec']), 'plan', ...[].concat(...tk.map(k => ['elev' + k, 'strd' + k])), 'sched', ...tk.map(k => 'camb' + k), ...(paper === 'B' ? ['cambt'] : []), ...tk.map(k => 'endz' + k), ...(paper === 'B' ? ['endzt'] : []) /* CADPS: paper B, the tables on sheets of their own */, ...(ns > 1 && P.spans.continuity === 'composite' ? ['diaph', 'diapht'] : []), ...tk.map(k => 'diag' + k), 'reac', 'summ'], name);   // H3: camber, end zone, diaphragms (the continuity diaphragms)   // batch H1: cover, notes first; summary last; H2: the analysis diagrams, the reactions
     const chk = X.validate(B.D.toDXF({ ltscale: 1 })); assert.ok(chk.ok, name + ' ' + chk.errors.join('; '));
     ['S-GRDR', 'S-DECK', 'S-DIMS', 'S-TEXT', 'S-TBLK', 'S-BRDR', 'S-SUPP'].forEach(l => assert.ok(chk.layers.includes(l), `${name}: layer ${l}`));
     B.sheets.forEach(s => { assert.ok(SH.SCALES.includes(s.k), `${name} ${s.id} k ${s.k}`); const [pw, ph] = SH.PAPER[paper], b = B.D.bbox(s.i0, s.i1);
@@ -46,7 +46,7 @@ test('the sheets: each layout, paper D and B, a valid DXF; every sheet at a scal
 
 test('the typical section is the cross-section figure: girder outlines, deck, spacing chain, d_e', () => {
   for (const [name, P0] of Object.entries(layouts())) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-14' });
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-14' });
     B.sheets.filter(s => /^sec/.test(s.id)).forEach(s => {
       const m = W.PSBXsFig.model(P, s.s), E = B.D.E.slice(s.i0, s.iC), dx = E.length ? null : 0;
       const G = E.filter(e => e.t === 'PL' && e.l === 'S-GRDR');
@@ -66,7 +66,7 @@ test('the typical section is the cross-section figure: girder outlines, deck, sp
 
 test('the framing plan is the plan figure: girder lines, support lines, diaphragms, spans; the title block', () => {
   for (const [name, P0] of Object.entries(layouts())) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-14' }), s = B.sheets.find(q => q.id === 'plan'), m = W.PSBPlan.model(P), E = B.D.E.slice(s.i0, s.iC);
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-14' }), s = B.sheets.find(q => q.id === 'plan'), m = W.PSBPlan.model(P), E = B.D.E.slice(s.i0, s.iC);
     assert.equal(E.filter(e => e.t === 'LINE' && e.l === 'S-GRDR').length, m.girders.length, name + ' girders');
     assert.equal(E.filter(e => e.t === 'LINE' && e.l === 'S-SUPP').length, m.supports.length, name + ' supports');
     assert.equal(E.filter(e => e.t === 'LINE' && e.l === 'S-DIAP').length, m.dia.length + m.cont.length, name + ' diaphragms');
@@ -89,7 +89,7 @@ test('part 2: the girder sheets and the schedule are the engine values of each g
   { const P = W.PSBModel.newProject(); P.base.girder = 'AASHTO BIII-36 (39in)'; P.base.ts = 6; P.base.harp.n = 0; P.base.rows = [{ n: 16, y: 2, nd: 4, dbnd: 8 }, { n: 4, y: 37, nd: 0, dbnd: 0 }];
     P.xs.bays = [3, 3, 3, 3]; P.xs.ohL = 1.5; P.xs.ohR = 1.5; P.spans.lengths = [70]; P.base.opt.endOh = 6; cases.box = P; }
   for (const [name, P0] of Object.entries(cases)) {
-    const P = fill(J(P0)), B = SH.build(P, { date: '2026-11-14' }), TM = SH.typeModels(P, {});
+    const P = fill(J(P0)), B = SH.build(P, { combine: false, date: '2026-11-14' }), TM = SH.typeModels(P, {});
     assert.ok(TM.types.length >= 1, name);
     TM.types.forEach(t => {
       const R = W.PSBHoldDown.compute(J(W.PSBDesign.cellInputs(P, t.k, t.lines[0])));

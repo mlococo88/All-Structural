@@ -12661,6 +12661,116 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **How verified:** new `tests/engine/psbridge-hollowflex.test.mjs` (the hand check; A_v, S_v, C = T and M_n against a strip integration for rectangular cells and round voids, with and without a topping, both methods, and with the strand not fully developed; every library shape with no void or a block above it identical to the engine without the module; the worked steps). Full psbridge engine suite.
 - **Other copies:** a design made earlier with a box beam or a voided slab and a shallow or no topping should be recomputed. The MIDAS Beam Excel add-in ports parts of this engine (its own repository, not checked here).
 
+## 2026-12-22 — PR: claude/ps-subtabs (SUBT-PS) — sub-tabs on the long output tabs   [display only; no result, report or print changes]
+### Request
+Engineer, 2026-12-10, in the Steel Bridge chat ("split up most or all of the output tabs … otherwise it's just a really long scrolling tab", built there as SUBT); 2026-12-22: "Do them all, use your judgements to answer questions".
+### Where
+- New `shared/subtabs.js` (`window.SharedSubtabs.init`), made from the Steel Bridge app's SUBT block (`apps/steel-bridge/index.html`, which keeps its own copy): fixlog/shared-subtabs.md.
+- `apps/ps-bridge/index.html`: loads it before `shared/steps.js`; `drawOut` is now `kvKeep(); drawOut0(); if (SUBT) SUBT.apply(); kvApply();` (was without the third call); the block
+  `SUBT-PS` after the SECOL block holds the list of sub-tabs; SECOL gives `C_OPEN(section)`, which opens a folded card a link leads into.
+### Sub-tabs ("All" last on each, everything as before)
+| Tab | Sub-tabs |
+|---|---|
+| Summary | Verdict · Bridge · Girders · Open items (owner approvals / waivers, checks not run) |
+| Section properties | Section · Strands · Worked steps |
+| Loads & LLDF | Loads · Distribution factors · Every girder line · Worked steps |
+| Analysis | Diagrams · Stations · Loads and reactions · Worked steps |
+| Losses | Losses · Strand rows · Estimates · Worked steps |
+| Stresses | Governing · Along the girder · Pier, fatigue and cracking · Worked steps |
+| Flexure | Results · Graphics · At the pier · Worked steps |
+| Shear | Results · Graphics · Tie and development · Interface shear · Worked steps |
+| End zone & hold-down | Splitting and confinement · Draped and debonded strands · Worked steps |
+| Camber & deflection | Midspan · Live-load deflection · Along the girder · Worked steps |
+| Handling | Lifting and hauling · Lateral stability · Worked steps |
+| Rating | Governing · Along the girder · Legal and permit vehicles · Worked steps |
+| Cost estimate | Summary · Line items · Unit prices · Worked steps |
+
+None on Deck, Report, Drawings, Auto design, Compare, Nomenclature and 3D view.
+### Behaviour
+- A tab opens on the sub-tab last used there, else its first. New display-only key `psb2.subTab` (`{ tab: label }`); no saved project or other key changes.
+- A sub-tab with nothing in it is not offered (a simple span has no "At the pier"). A card the list does not name shows in every sub-tab.
+- A § link, a check summary link or any in-app jump first opens the sub-tab of its target.
+- A sub-tab that holds a failing check has a red dot on its button, so a failure is not hidden behind a sub-tab that is not open.
+- Printing the page prints every card, without the buttons. The Report is built from the results, not from what is shown.
+### Tests
+New smoke `tests/smoke/ps-bridge-subtabs.mjs`. `tests/lib.mjs` `openPage`: PS Bridge opens with every tab on "All" (the read of `psb2.subTab`) unless `{ subTabs: true }`, so the other smokes read whole tabs as before.
+
+## 2026-12-22 — PCINE-BOX — PCI Northeast box deck beams (DB 04), spread box deck beams (DB 05), and the PCI Northeast sections in Auto design   [new sections and options; no result changes for a design made before, except the Auto design candidates of a solid PCINE beam]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"): the open part of PCINE-SDB (supersedes "hold off" on Auto design, 2026-12-10).
+- **Source document:** PCI Northeast, "Northeast Deck Beam Guide Details", PCINER-25-DB, 1st Ed., issue date 12/15/2025: sheets DB 01 (shapes, general notes), DB 04 and DB 05 (section properties), DB 08 (strands), DB 09 (closure joints), FAQ (design question 2).
+- **Sections (`engine/sections.js`; table and outline constants in `shared/pcine-deckbeams.js`, fixlog/shared-pcine-deckbeams.md):** 28 "PCINE BDB48-24" … (family 'adj') and 28 "PCINE SBDB48-24" … (family 'spread'), after the solid beams, two picker groups. BDB: web 5½ in as drawn (the 5¾ in web of DB 01 less the shear-key recess, averaged into b_w = 10 in, the least web); void b − 11½ by h − 14 in, 5½ in above the soffit. SBDB: top flange b − 1½ in wide (sides recessed ¾ in) and 8½ in deep, b_w = 11½ in.
+- **Two differences inside the guide (stated in the tool, `pcineSec`):** (1) DB 01 dimensions the BDB's top flange 6½ in; the A, I and y_b printed on DB 04 are those of 8½ in. **Decision:** the printed values (8½ in) by default; Girders & strands option `base.pcjT65` "Top flange 6½ in" (`thin65`): the void 2 in higher. (2) The printed I of BDB40-24 (40,028) and BDB36-30 (68,774) do not fit the outline: **Decision:** the outline's I used, 42,016 and 69,773 in⁴, the printed value stated.
+- **`thin65(g)`:** A = A_p − t w_v; y_b = (A_p y_bp − t w_v y_1 + 9 t) / A; I = I_p + A_p y_bp² − [w_v t³/12 + t w_v y_1²] + 9 [(y_2 + t)² − y_2²] − A y_b², with t = 2 in, w_v the void width, y_1 = h − 7½ in, y_2 = h − 9½ in. Applied before the ½ in grinding allowance (`grind`). The self-weight follows A. Worked: `sec.g.tA`, `sec.g.tyb`, `sec.g.tI` (`engine/worked.js`).
+- **Live load distribution:** BDB as the solid beams: PCI sheet DB 06 (AASHTO 4.6.2.3 equivalent strip). SBDB: types (b) / (c) of Tables 4.6.2.2.2b-1, 2d-1, 4.6.2.2.3a-1, 3b-1 through `shared/lldf.js` (as the MassDOT spread boxes, LLSH-BC), the 8½ in flange and the closure concrete between the beams being the deck (the guide's FAQ): `engine/lldf-shared.js` `applies()` / `noSlab()` accept t_s = 0 for them (no t_s in these equations).
+- **Closure joints (`engine/pcine.js`):** BDB as the solid beams (full depth plus the shear-key recesses). SBDB (`SharedPcine.jointSpread`): J = 12 S − (b/2 − ¾) − (b_n/2 − ¾), area 8.5 J, DC1 on the bare beams, half of each joint beside the beam; 13½ in or more (conventional), 7–12 in (UHPC). **Decisions:** the closure concrete is not counted in the section of an SBDB (conservative); its transverse reinforcement (a cast-in-place deck design, 4.6.2.1) and 5.12.2.1 are not checked for the SBDB: stated on the joint card and in the report.
+- **Strands (DB 08):** the pattern drawn is the most strands allowed (note 6): `pcineRows`: second row (4½ in) n_2 = 2 INT((b − 5.5)/4) + 2 = 22 / 20 / 18 / 16, bottom row (2½ in) n_2 − 2 (note 7); more in the lower half, or draped strands (note 1), give a design warning. The second row is 1 in below the void: `engine/inputcheck.js` `voidMin(g)` = 1 in for these beams (1¼ in, PS-39, for every other shape). WAS: `if (dv < VOID - 1e-9)`; NOW: `const vm = voidMin(g); if (dv < vm - 1e-9)`.
+- **Auto design (`engine/autodesign.js`):** the current shape is a PCI Northeast beam: the candidates are the PCI Northeast beams of the same kind, whatever the owner: solid and box of the same width; spread boxes of any width that keeps the least DB 09 joint width on every line. Straight strands with debonding only (`noDrape`, note 1), in the two rows of the pattern (`rowsOf`; **Decision:** raised patterns, note 5, not searched). WAS: only the current section, any strand pattern. For any other current shape the PCI Northeast beams are still not candidates.
+- **Label:** the line table of the Loads & LLDF tab said "exterior: lever rule, e, rigid section" for a type (b) / (c) exterior beam; the rigid-section check is not made for them (LLSH-BC): now "exterior: lever rule, e" (`ui/loads.js` `meth`). `engine/ownergeo.js`: the width of a spread box is the larger of its flanges.
+- **Check cases (tests/engine/psbridge-pcine-box.test.mjs):**
+  - BDB48-30 with the 6½ in top flange: A = 832 − 2(36) = 760 in²; y_b = [832(15.99) − 72(22.5) + 9(2)]/760 = 15.397 in; I = 91,863 + 832(15.99²) − [36(8)/12 + 72(22.5²)] + 9(22.5² − 20.5²) − 760(15.3969²) = 88,719 in⁴. With grinding: 736.25 in², 14.934 in, 83,668 in⁴.
+  - BDB48-30, 5 beams at 5.25 ft, 60 ft: E = 84 + 1.44√(60 × 27) = 141.96 in, g = 63/141.96 = 0.4438; J = 15.5 in, A_j = 15.5(30) + 1.5(22.375) = 498.56 in², 0.5193 klf.
+  - SBDB48-30 at 7 ft, 70 ft: g_M = (7/6.3)^0.6 [7(30)/(12 × 70²)]^0.125 = 0.5267 (one lane 0.3289); g_V = (7/7.4)^0.8 [30/(12 × 70)]^0.1 = 0.6855; J = 84 − 2(23.75 − 0.75) = 38 in, A_j = 323 in², 0.3365 klf.
+- **How verified:** new `tests/engine/psbridge-pcine-box.test.mjs` (6 tests; all 56 beams computed, the full DB 08 pattern accepted for each), `tests/engine/shared-pcine-deckbeams.test.mjs` (the 56 rows against the DB 01 outline by the shoelace formula), new `tests/smoke/ps-bridge-pcine-box.mjs` (every output tab and the report of both kinds). The full psbridge engine suite; the smokes of the tools that load the shared file.
+- **Follow-up in the same PR (strand editor):** `ui/strandedit.js` `body(ctx)`: the note's limit from the void WAS `window.PSBSections.voidMin(P.base.girder) || 1.25` (`P` is not in scope there: a ReferenceError caught by the page, so "Edit strands on the section" stayed blank for every girder); NOW `window.PSBInputCheck.voidMin(g)`, the input check's own limit for the section shown. Found by `tests/smoke/ps-bridge-strandedit.mjs`, `-gsub`, `-wide` before the merge; `ps-bridge-pcine-box.mjs` now also checks the editor on a box deck beam.
+- **Saved data:** one new optional field, `base.pcjT65` (absent = off); nothing else changes.
+
+## 2026-12-22 — PR: claude/ps-fence (FENCE-PS) — a railing or fence drawn as one, not as a single post   [display only; no result changes]
+### Request
+Engineer, 2026-12-14, in the Steel Bridge chat: "Can we make this fence look more like a fence and not a single line", "add note to the ps bridge app too".
+### Where
+- `shared/barrier.js` `fenceParts` (moved from the Steel Bridge app, fixlog/shared-barrier.md FENCE-PS).
+- `ui/xsfig.js`: `POST = 3` → `PLATE = 6` (in; the item's width is now the base plate's, ±3 in of its line, was ±1.5); each `rail` / `fence` item carries its line `xl`; new
+  `railParts(a)` (exported) puts the parts in the figure's coordinates. `svg` draws the rectangles (class `xs-post`) and the mesh lines (`xs-mesh`); before
+  `S.rect(a.x0, a.y0, a.x1, a.y1, 'xs-post', …)`, one filled post. Tooltip and legend: "shape and height schematic, drawn 42 in high".
+- `ui/sheets.js`: the typical section draws `railParts` (rectangles and open polylines on the same layer; before one 3 in rectangle); a railing or fence is left out of the
+  concrete section fill; the sheet's note reads "RAILING AND FENCE SHAPE AND HEIGHT: SCHEMATIC".
+- `ui/view3d.js` `railSolid`: two rails (at the top and at 0.55 of the height) and posts at about 8 ft (span length / 96 in, rounded), as the Steel Bridge 3D view; before a
+  solid 3 in wall. New material `rail`.
+### Assumption (stated in the figure's caption, the tooltips and the sheet's note)
+The shape and the 42 in height are schematic. The position and the weight are the Cross-section tab's inputs; no load, dimension or check reads the drawn shape.
+### Check
+A fence at 0.50 ft from the right deck edge: its base plate from 3 to 9 in from the edge, the post from 5 to 7 in, three rails and the mesh on the deck side.
+A railing on a curb: the same without the mesh.
+### Tests
+New `tests/engine/psbridge-fence-shape.test.mjs`. Those listed in fixlog/shared-barrier.md FENCE-PS, for both apps.
+
+## 2026-12-22 — PR: claude/ps-cad (CADPS) — drawings: 0.125 in minimum text, numbered sections, fuller sheets; two drawing errors fixed   [display / export only: no computed value changes]
+### Request
+Engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"): the open part of MDSTY in `pending/ps-bridge.md` (text 0.125 in minimum, section bubbles, better sheet fill), as the Steel Bridge app's CAD-2 to CAD-5.
+### Drawing errors fixed (please note)
+1. **Deck sheet, top bars drawn too low** (`ui/sheets.js` `deck()`, anchor `const yT =`). The engine's `R.deck.neg.dEff` = t_s − cover − d_b/2 (`engine/pbd-handling-deck.js` `const dEff=ts-cover-dbar/2`) is the depth from the **soffit**, the
+   compression face for negative moment. The sheet took it from the top of the slab.
+   - Before: `const yT = ts - +Dk.neg.dEff` (above the soffit) and `D.dimV(lD, yT, ts, …, 'D TOP = <>')`.
+   - After: `const yT = +Dk.neg.dEff` and `D.dimV(lD, 0, yT, …, 'D TOP = <>')`; the note says "D TOP FROM THE SOFFIT, D BOT FROM THE TOP OF THE SLAB".
+   - Check case: t_s 8 in, top cover 2.5 in, 0.31 in² bars (d_b = √(4 × 0.31/π) = 0.628 in): d_top = 8 − 2.5 − 0.314 = 5.186 in. The top bars were drawn 8 − 5.186 = 2.814 in above the soffit (5.2 in below the top of the slab); now 5.186 in above it, 2.5 in clear below the top.
+     The printed dimension (5 3/16 in), the design and the Deck tab were right. The Steel Bridge app has no such figure.
+2. **Notes cut short.** `X_().str(asc(t))` cuts a text at 250 characters (the DXF limit of one TEXT) and the notes were cut there before they were broken into lines, so a longer note lost its end (e.g. "THE ENTERED HAUNCH 2.00 IN IS THE MINI").
+   New `noteS(t)` (anchor `const noteS`) converts word by word; used in the three `wrap(notes.map(…))` and in the numbered notes (`wrap([noteS(s)], wc)`).
+### Text and layout (`apps/ps-bridge/ui/sheets.js`)
+- **Minimum text** (anchor `TMIN = 0.125`): `floorD(D)` wraps `D.text` so a text is at least 0.125 in high plotted, in the drawings, tables and title block, on paper D and B. Before: 0.06 to 0.10 in for most texts.
+- **What no longer fitted beside its line is in the sheet's notes:** the deck thickness and haunch (section), the bays (plan, only where the chain's texts would touch: then `W_cc = …` is dimensioned), the girder section (where wider than the spacing).
+  The camber midspan labels, the elevation's strand row labels (leaders) and the plot legends were moved apart.
+- **Sections numbered** (MassDOT Bridge Manual Part I 4.2.1.1): `bubble`, `cutMark`, `secNumbers`. The strand pattern's two sections are cut on the girder elevation at ℄ bearing and midspan. On the elevation the circle gives the section number over the sheet it is drawn on, with a
+  triangle in the direction of sight; beside the title, the number over the sheet it is cut on. No detail bubbles, as in the Steel Bridge app.
+- **Sheet fill:** `girderSheets`: girder types whose drawing is the same share one sheet, its title and note naming each type and the camber listed per type. `combine`: on paper D, consecutive small sheets of one kind share a sheet where they fit at the scale each would have alone.
+  On paper B: the camber, end zone and deck tables on their own sheets (`cambt`, `endzt`, `deckt`), a wide table continued by columns (`colSplit`), a long one by rows (`blockPages`).
+
+| Bridge | Paper D before → after | Paper B now |
+|---|---|---|
+| new project (1 span, 2 types) | 17 → 11 | 18 |
+| 3 spans, 6 types, diaphragms, deck | 42 → 21 | 39 |
+
+### Drawings tab (`ui/drawings.js`)
+A sheet's `ids` lists the drawings on it. The index links are those of every drawing on the sheet (`srcOf(s)`), a saved sheet choice that is now part of a combined sheet shows that sheet, and the ticked sheets are kept by drawing (`ticked`, `tickSheet`): a drawing ticked on
+paper B stays ticked on the paper D sheet that holds it. The note above the index states the text height, the section numbering, the shared sheets and, per paper, the combined sheets or separate tables.
+### Governing provision
+MassDOT CAD standard (0.125 in minimum text) and Bridge Manual Part I 4.2.1.1 (section numbering), as the Steel Bridge app's CAD-2 to CAD-5. No design provision is involved.
+### Saved data
+None changed (`psb2.ui` `dwg.sheet` read as before).
+### Tests
+- New `tests/engine/psbridge-cad.test.mjs`: four bridges on both papers: every text at least 0.125 in, every sheet fits, no two texts overlap; the section numbers and sheet numbers of each cut and title agree; every number of the one-drawing-a-sheet set (`combine: false`) is in the combined set; the deck bars; no note cut.
+- The tests that look sheets up by girder type build with `combine: false` (`psbridge-drawings`, `-drawings-h`, `-dimarrows`), with the paper B tables read from their own sheets; the four drawings smokes have the new sheet lists.
+
 ## 2026-12-22 — PR: claude/ps-pier-opt (LLSH-OPT) — the pier distribution factors also with a live-load distribution option on   [§4 CALCULATION CHANGE: spans made continuous with "Exterior not less than interior" or "Shear skew correction: Exterior girders only" chosen on the Cross-section tab]
 - **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"); found while preparing the shear skew taper option (SHLL).
 - **Problem:** `engine/lldf-opt.js` `run()` called the engine itself, `W.computeAll(inp)`, not the function it was given. LLSH-PIER (2026-12-11) and LLSH-PIER2 (2026-12-17) are applied in that function (`engine/holddown.js` `engine0`), so with either option on

@@ -12,6 +12,7 @@ import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { openPage, REPO, diff } from '../lib.mjs';
+import { TOOLS } from './project-library.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const REF = arg('a', 'origin/main'), FILE = 'Suspension Bridge Deflection Theory.html';
@@ -25,13 +26,13 @@ const tab = async (p, t) => { await p.evaluate(t => document.querySelector(`#tab
 const open = async (file, o) => { const s = await openPage(file, { vw: 1280, vh: 900, ...o }); await ready(s.p); await s.p.waitForTimeout(400); return s; };
 const tensionTable = p => p.evaluate(() => { const t = [...document.querySelectorAll('#out table.tbl')].find(x => /T dead \(kip\)/.test(x.innerText)); return t ? t.innerText : ''; });
 async function results(p) {
-  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower; await tab(p, 'cab'); r.tension = await tensionTable(p); return r;   // THM fields
+  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
+  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.M.truss) delete r.M.truss.fb; await tab(p, 'cab'); r.tension = await tensionTable(p); return r;   // THM fields
 }
 
 // 1. A vs B
 const A = await open(path.join(ADIR, FILE)), B = await open(path.join(REPO, FILE));
-const ra = await results(A.p), rb = await results(B.p), d = diff(ra, rb);
+const ra = await results(A.p), rb = await results(B.p), d = diff(...TOOLS.sus.norm(ra, rb));
 ok(!d.length && ra.tension.length > 100, 'example: model, load case, envelopes and the Cable tension table identical to main' + (d.length ? ` (${d.length} differences, first ${JSON.stringify(d[0]).slice(0, 300)})` : ''));
 const errA = A.errs.slice(); await A.b.close();
 

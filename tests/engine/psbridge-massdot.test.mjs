@@ -147,7 +147,8 @@ test('PS-37 (4): the girder picker: optgroups by owner, every library name once,
   const groups = [...h.matchAll(/<optgroup label="([^"]+)">/g)].map(m => m[1]);
   assert.deepEqual(groups, ['AASHTO / PCI — I-girders and bulb tees (old library)', 'PCI Northeast — NEXT F (old library)', 'CTDOT — box beams (BDM plate 5.2.1b)', 'Solid deck slabs (old library)',
     'CTDOT — voided slabs (BDM plates 5.1.1c / 5.1.2c)', 'MassDOT — NEBT (dwg 9.1.4)', 'MassDOT — NEDBT (dwg 11.1.3)', 'MassDOT — NEXT F (dwg 9.2.3)', 'MassDOT — NEXT D (dwg 11.2.3)',
-    'MassDOT — spread box beams (dwg 9.3.4 / 9.3.5)', 'MassDOT — adjacent box beams (dwg 10.2.4 / 10.2.5)', 'MassDOT — deck beams (dwg 10.1.4 / 10.1.5)', 'PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)', 'Custom']);   // PCINE-SDB
+    'MassDOT — spread box beams (dwg 9.3.4 / 9.3.5)', 'MassDOT — adjacent box beams (dwg 10.2.4 / 10.2.5)', 'MassDOT — deck beams (dwg 10.1.4 / 10.1.5)', 'PCI Northeast — solid deck beams (PCINER-25-DB sheet DB 03)',
+    'PCI Northeast — box deck beams (PCINER-25-DB sheet DB 04)', 'PCI Northeast — spread box deck beams (PCINER-25-DB sheet DB 05)', 'Custom']);   // PCINE-SDB, PCINE-BOX
   const opts = [...h.matchAll(/<option value="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
   assert.deepEqual(opts, Object.keys(G)); assert.ok(h.includes('<option value="MassDOT B36-27 adj." selected>'));
 });

@@ -13,6 +13,7 @@ import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { openPage, REPO, diff } from '../lib.mjs';
+import { TOOLS } from './project-library.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const REF = arg('a', 'origin/main'), FILE = 'Suspension Bridge Deflection Theory.html', AUTO = 'susbridge.v1.model';
@@ -26,8 +27,8 @@ const ready = p => p.waitForFunction(() => window.__sus && window.__sus.ENV && /
 const tab = async (p, t) => { await p.evaluate(t => document.querySelector(`#tabBar [data-ot="${t}"]`).click(), t); await p.waitForTimeout(400); };
 async function results(p) {
   await ready(p);
-  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower;   // THM / TWR fields
+  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
+  NEW.forEach(k => delete r.M.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.M.truss) delete r.M.truss.fb;   // THM / TWR fields
   await tab(p, 'hng'); r.hangers = await p.evaluate(() => { const t = document.querySelector('#out .tscroll table'); return t ? t.innerText : ''; });
   return r;
 }
@@ -41,7 +42,7 @@ const cases = [['the example (no autosave)', null], ['old save, crest e = 6 ft',
 let errA = [];
 for (const [name, model] of cases) {
   const A = await open(FA, model), B = await open(FB, model);
-  const ra = await results(A.p), rb = await results(B.p), d = diff(ra, rb);
+  const ra = await results(A.p), rb = await results(B.p), d = diff(...TOOLS.sus.norm(ra, rb));
   ok(!d.length && ra.hangers.length > 100, `${name}: results and hanger table identical to main` + (d.length ? ` (${d.length} differences, first ${JSON.stringify(d[0]).slice(0, 300)})` : ''));
   if (model) ok(await B.p.evaluate(() => window.__sus.M.geom.prof === 'para'), `${name}: opens as the parabola`);
   errA.push(...A.errs); await A.b.close();

@@ -48,10 +48,16 @@ export const BLANK_TILE = (() => {
 })();
 const TYPES = { '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
 
-export async function openPage(file, { ls, vw = 1400, vh = 1000, hash = '', timeout, dsf } = {}) {   // dsf: device scale factor (screenshots; default 1)   // timeout: page load, ms (default 30 s)
+export const PSB_SUBALL = JSON.stringify(Object.fromEntries(['sum', 'sec', 'lds', 'an', 'loss', 'str', 'flex', 'shear', 'end', 'camb', 'hand', 'rt', 'cost'].map(k => [k, 'All'])));
+export async function openPage(file, { ls, vw = 1400, vh = 1000, hash = '', timeout, dsf, subTabs } = {}) {   // dsf: device scale factor (screenshots; default 1)   // timeout: page load, ms (default 30 s)
   const { chromium } = await loadPlaywright();
   const b = await chromium.launch({ executablePath: chromiumPath() });
   const ctx = await b.newContext({ viewport: { width: vw, height: vh }, ...(dsf ? { deviceScaleFactor: dsf } : {}) });
+  // SUBT-PS (2026-12-22): PS Bridge opens with every output tab on its "All" sub-tab, so a smoke reads and clicks across a whole tab as before; subTabs: true =
+  // as a user gets it. The page's read of its own key gives "All" where the key is absent (many smokes clear the storage and reload); a sub-tab the page saved is
+  // read as saved. The storage itself is not read or written here: a read at document start can be too early for the seed below (SEED1) and leave the page without it
+  if (!subTabs) await ctx.addInitScript(v => { if (!/\/apps\/ps-bridge\//.test(location.pathname)) return; const g = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (k) { const r = g.call(this, k); return k === 'psb2.subTab' && r == null ? v : r; }; }, PSB_SUBALL);
   const blocked = new Set();
   await ctx.route('**/*', r => {
     const u = r.request().url();

@@ -103,17 +103,9 @@
   /* barOutline(a): barrier item a's outline [[u, y]] in inches, u from its own deck edge toward the roadway, y above its base a.y0 (GEOM:
      a barrier entered by its geometry, BARG, has its own outline a.pts, shared/barrier.js; else the schematic BAR_SCH) */
   /* FENCE (2026-12-14, display only; engineer: "look more like a fence and not a single line"): a railing or fence (a.k 'rail' / 'fence',
-     a.h high, a.sd 'L' / 'R') drawn schematically within u = ±3 in of its line (the width the typical section's layout keeps for it), the
-     sizes not from the design: base plate 6 x 3/4 in, post 2 in, three rails 1 3/8 x 2 in (cut) on the deck side of the post (top less
-     1 in, mid-height, 6 in up), and for a fence the fabric as a diamond mesh (two zigzags out of step) on the rails' face from 7 in up to
-     2 in under the top. Returns [{ r: [u0, y0, u1, y1] } (rectangles) | { p: [[u, y], …] } (open polylines)], u in inches from the line
-     (+ toward the deck), y in inches up from its base; the typical section (appDraw) and the on-screen sections (gfxdet, gfxa) draw it. */
-  function fenceParts(a) {
-    const s = a.sd === 'R' ? -1 : 1, H = a.h, uo = s * 1, ur = s * 2.4, out = [{ r: [-3, 0, 3, 0.75] }, { r: [-1, 0.75, 1, H] }];
-    [H - 1, 0.75 + (H - 0.75) * 0.5, 6].forEach(yc => out.push({ r: [Math.min(uo, ur), yc - 1, Math.max(uo, ur), yc + 1] }));
-    if (a.k === 'fence') { const ya = 7, yb = H - 2, n = 2 * Math.max(2, Math.round((yb - ya) / 3)); [0, 1].forEach(ph => out.push({ p: [...Array(n + 1)].map((_, i) => [ur + s * ((i + ph) % 2 ? 0.6 : 0), ya + (yb - ya) * i / n]) })); }
-    return out;
-  }
+     a.h high, a.sd 'L' / 'R') drawn schematically within ±3 in of its line; the typical section (appDraw) and the on-screen sections
+     (gfxdet, gfxa) draw it. FENCE-PS (2026-12-22): the parts are in shared/barrier.js, also used by PS Bridge (were written here). */
+  const fenceParts = a => window.SharedBarrier.fenceParts(a);
   function barOutline(a) { if (a.pts) return a.pts; const w = (a.x1 - a.x0) * 12; return BAR_SCH.map(([f, g]) => [f * w, g * a.h]); }
   /* barPts(a): the same outline in deck coordinates [[x ft from the left deck edge, y in above the deck top]] (the graphics and the 3D view) */
   function barPts(a) { return barOutline(a).map(([u, y]) => [a.sd === 'R' ? a.x1 - u / 12 : a.x0 + u / 12, a.y0 + y]); }
