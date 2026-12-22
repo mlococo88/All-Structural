@@ -228,7 +228,7 @@
     const root = new T.Group(); V.root = root; V.scene.add(root); V.groups = {};
     LAY.forEach(([k]) => { const g = new T.Group(); g.name = k; V.groups[k] = g; root.add(g); });
     const grp = k => V.groups[k], mat = (c, o) => new T.MeshStandardMaterial({ color: c, metalness: 0.05, roughness: 0.85, ...(o || {}) });
-    const MT = { deck: mat(0xc8c3b6, { transparent: true, opacity: 0.4, depthWrite: false }), haunch: mat(0xb9b3a4), app: mat(0xb9b5ab), appD: mat(0xb9b5ab, { side: T.DoubleSide }), dia: mat(0x8c8676), cont: mat(0x7b7466, { transparent: true, opacity: 0.75 }), brg: mat(0x2f2f2f), sup: mat(0xb3ada0) };
+    const MT = { deck: mat(0xc8c3b6, { transparent: true, opacity: 0.4, depthWrite: false }), haunch: mat(0xb9b3a4), app: mat(0xb9b5ab), appD: mat(0xb9b5ab, { side: T.DoubleSide }), rail: mat(0x64748b), dia: mat(0x8c8676), cont: mat(0x7b7466, { transparent: true, opacity: 0.75 }), brg: mat(0x2f2f2f), sup: mat(0xb3ada0) };
     const TM = {}; const tmat = q => TM[q.k] || (TM[q.k] = mat(new T.Color(q.col), q.shown ? { transparent: true, opacity: 0.5, depthWrite: false } : {}));   // the type shown: see-through, its strands visible
     const add = (g, m) => { grp(g).add(m); return m; };
     const box = (g, x, y, z, dx, dy, dz, mt) => (dx > 0 && dy > 0 && dz > 0) ? add(g, Object.assign(new T.Mesh(new T.BoxGeometry(dx, dy, dz), mt), {})).position.set(x, y, z) : null;
@@ -257,7 +257,10 @@
       T.ShapeUtils.triangulateShape(pr.map(([z, y]) => new T.Vector2(z, y)), []).forEach(([p, q, r]) => idx.push(p, q, r, n + p, n + r, n + q));
       let geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo = geo.toNonIndexed(); geo.computeVertexNormals();
       grp('app').add(new T.Mesh(geo, MT.appD)); };
-    G.app.filter(a => !line || (a.z1 > zl && a.z0 < zr)).forEach(a => a.geo ? outlineSolid(a) : prism('app', Math.max(a.z0, zl), Math.min(a.z1, zr), a.y0, a.h, MT.app));
+    // FENCE-PS (2026-12-22): a railing or fence as two rails and posts at about 8 ft, as the Steel Bridge 3D view (was a solid 3 in wall)
+    const railSolid = a => { const z = (a.z0 + a.z1) / 2, xa = G.xb(0, z / 12), xb = G.xb(G.ns, z / 12), n = Math.max(1, Math.round((xb - xa) / 96));
+      [a.h - 3, a.h * 0.55 - 1.5].forEach(y => prism('app', a.z0, a.z1, a.y0 + y, 3, MT.rail)); for (let i = 0; i <= n; i++) box('app', xa + (xb - xa) * i / n, a.y0 + a.h / 2, z, 3, a.h, 3, MT.rail); };
+    G.app.filter(a => !line || (a.z1 > zl && a.z0 < zr)).forEach(a => a.geo ? outlineSolid(a) : a.kind === 'rail' || a.kind === 'fence' ? railSolid(a) : prism('app', Math.max(a.z0, zl), Math.min(a.z1, zr), a.y0, a.h, MT.app));
     // diaphragms, continuity diaphragms, bearings, seats and pier caps
     G.dia.filter(q => !line || q.bay === line || q.bay === line - 1).forEach(q => wall('dia', q.xa, q.za, q.xc, q.zc, q.t, q.y0, q.y1, MT.dia));
     G.cont.forEach(q => { if (!line) { wall('dia', q.xa, q.za, q.xc, q.zc, q.t, q.y0, q.y1, MT.cont); return; } const f = z => q.xa + (q.xc - q.xa) * (z - q.za) / ((q.zc - q.za) || 1); wall('dia', f(zl), zl, f(zr), zr, q.t, q.y0, q.y1, MT.cont); });

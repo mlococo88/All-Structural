@@ -170,3 +170,9 @@
 - **Before:** `<div class="name">Prestressed Bridge Design (PS-Girder)</div>` **After:** `<div class="name">Prestressed Bridge Design</div>`. The link already opened `apps/ps-bridge/index.html` directly. The description's sentence on the old file names (both now open this app) is kept, for engineers looking for an old bookmark.
 - **Check case:** open tools.html: the card reads "Prestressed Bridge Design" and opens apps/ps-bridge/index.html.
 - **How verified:** `tests/engine/psbridge-switchover.test.mjs` (its card assertion updated to the new name).
+
+## 2026-12-22 — ECUP: "Open engineer checks" brought in step with ENGINEER_CHECKS.md   [display only]
+- **Removed (settled; what settled each is in ENGINEER_CHECKS.md, "Settled and removed 2026-12-22"):** Gusset "LFR unknown-origin rivets 23.8 ksi" (engineer 2026-11-10: 25.0 ksi, #1361), "bolt slip required by the MBE?" (#1357) and C14.7-1; Bridge suite "exterior-girder b_eff/DL and fatigue DFs; Service II rating" (results of the obsolete ST-Girder and PS-Beam).
+- **Reworded:** Gusset check A8 to the FHWA-IF-09-014 values that are left; the "Decisions" line now also points to the logs under `pending/`.
+- **Kept:** the Concrete Beam ASD entry, because it holds the link to `Concrete Beam ASD.html#old`.
+- **How verified:** `node tests/check-syntax.mjs`; `git diff` shows list items only.

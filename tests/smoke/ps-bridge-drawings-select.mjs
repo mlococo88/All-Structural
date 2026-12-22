@@ -8,7 +8,7 @@
 //   4. Download DXF of selected (SharedDxf.download stubbed): a valid DXF, file name "_sheets_2-3_5", smaller than the full file; the full
 //      Download DXF gives the same text before any tick and after the subset was written;
 //   5. the range entry "6-7, x, 99": sheets 6 and 7 added, "x" and 99 reported; None clears; All ticks every sheet;
-//   6. the selection survives a paper change (kept by sheet id); 0 console errors.
+//   6. the selection survives a paper change (kept by drawing: a paper D sheet can hold several, CADPS); 0 console errors.
 //   node tests/smoke/ps-bridge-drawings-select.mjs
 import path from 'path';
 import assert from 'assert/strict';
@@ -61,9 +61,11 @@ try {
   await p.click('#dwg_selAllL'); const s5 = await st(); assert.ok(s5.n === N && s5.all && !s5.ind, `${s5.n} of ${N}`);
   ok('range "6-7, x, 99": 6, 7 added, x and 99 reported; None clears; All ticks every sheet');
 
-  await p.click('#dwg_selNone'); await box(2); await p.selectOption('#dwg_paper', 'D'); await p.waitForSelector('.dwg-box svg'); await p.waitForTimeout(300);
-  const s6 = await st(); assert.deepEqual(s6.ticked, [2]);
-  ok('the selection kept across a paper change');
+  await p.click('#dwg_selNone'); const nOf = (q, id) => +Object.keys(q.ids).find(k => q.ids[k] === id);
+  await box(nOf(s5, 'plan')); await box(nOf(s5, 'summ')); await p.selectOption('#dwg_paper', 'D'); await p.waitForSelector('.dwg-box svg'); await p.waitForTimeout(300);
+  const s6 = await st(), sumD = +Object.keys(s6.titles).find(k => /DESIGN SUMMARY/.test(s6.titles[k])); assert.deepEqual(s6.ticked, [nOf(s6, 'plan'), sumD]);
+  await box(sumD); const s7 = await st(); assert.deepEqual(s7.ticked, [nOf(s6, 'plan')]);
+  ok(`the selection kept across a paper change; CADPS: a drawing ticked on paper B stays ticked on the paper D sheet that holds it ("${s6.titles[sumD]}"), and one click unticks that sheet`);
   assert.deepEqual(errs, []);
   console.log(`\n${n} passed`);
 } finally { await b.close(); }

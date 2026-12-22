@@ -28,15 +28,15 @@ try {
   // 1.
   await dwg();
   let r = await p.evaluate(() => ({ opts: [...document.querySelectorAll('#dwg_sheet option')].map(o => o.value), miss: /Not in this set/.test(document.getElementById('out').innerText) }));
-  assert.equal(r.miss, true, 'H3: the diaphragm and deck sheets are listed as not in this set (none entered, deck off)'); assert.deepEqual(r.opts, ['cover', 'notes', 'sec', 'plan', 'elev0', 'strd0', 'elev1', 'strd1', 'sched', 'camb0', 'camb1', 'endz0', 'endz1', 'diag0', 'diag1', 'reac', 'summ']);   // batch H1: cover, notes, summary; H2: diagrams, reactions; H3: camber, end zone
+  assert.equal(r.miss, true, 'H3: the diaphragm and deck sheets are listed as not in this set (none entered, deck off)'); assert.deepEqual(r.opts, ['cover', 'notes', 'sec', 'plan', 'elev0', 'strd0', 'sched', 'camb0', 'endz0', 'diag0', 'reac']);   // batch H1: cover, notes, summary; H2: diagrams, reactions; H3: camber, end zone; CADPS (2026-12-22): both types share a sheet, the summary is on the reactions' sheet
   let t = await sheet('elev0');
-  ['GIRDER INTERIOR S1: ELEVATION', 'SHEET 5 OF 17 SHEETS', '℄ BRG', 'MIDSPAN'].forEach(x => assert.ok(t.includes(x), x + ' | ' + t.slice(0, 30).join('|')));
+  ['GIRDERS INTERIOR S1, EXTERIOR S1: ELEVATION', 'SHEET 5 OF 11 SHEETS', '℄ BRG', 'MIDSPAN'].forEach(x => assert.ok(t.includes(x), x + ' | ' + t.slice(0, 30).join('|')));
   assert.ok(t.some(x => /^HOLD-DOWN .* FROM (CL|℄) BRG$/.test(x)) && t.some(x => / FROM GIRDER END$/.test(x)) && t.some(x => /^(CL|℄) BRG TO (CL|℄) BRG 120'-0"$/.test(x)), 'the hold-down and span dimensions');
   assert.ok(t.some(x => /CAMBER AT MIDSPAN/.test(x)) && t.some(x => /DRAPED, Y END/.test(x)), 'camber and draped notes');
   ok('elevation sheet of Interior S1: CL BRG, midspan, hold-down from CL BRG and from the girder end (PS-13), CL BRG to CL BRG 120\'-0", camber');
   await shot('dwg2-elevation');
   t = await sheet('strd0');
-  ['GIRDER INTERIOR S1: STRAND PATTERN', 'SECTION AT ℄ BEARING (GIRDER END)', 'SECTION AT MIDSPAN'].forEach(x => assert.ok(t.includes(x), x));
+  ['GIRDERS INTERIOR S1, EXTERIOR S1: STRAND PATTERN', 'SECTION AT ℄ BEARING (GIRDER END)', 'SECTION AT MIDSPAN'].forEach(x => assert.ok(t.includes(x), x));
   assert.ok(t.some(x => /^Y END = /.test(x)) && t.some(x => /^Y MID = /.test(x)) && t.some(x => /^H = 6'-0"$/.test(x)), 'the y_end, y_mid and depth dimensions');
   assert.ok(t.some(x => /28 BONDED, 12 DRAPED \(40 STRANDS\)/.test(x)), 'the strand counts');
   ok('strand pattern sheet of Interior S1: the sections at CL bearing and midspan, Y END / Y MID / H dimensions, 28 bonded + 12 draped = 40');
@@ -61,9 +61,9 @@ try {
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#dwg_dxf')]);
   const txt = fs.readFileSync(await dl.path(), 'utf8'), chk = await p.evaluate(x => { const c = SharedDxf.validate(x); return { ok: c.ok, errors: c.errors, layers: c.layers }; }, txt);
   assert.ok(chk.ok, chk.errors.join('; ')); ['S-STRD', 'S-STRD-DRAPE', 'S-TBL'].forEach(l => assert.ok(chk.layers.includes(l), l));
-  ['GIRDER EXTERIOR S1: STRAND PATTERN', 'STRAND AND GIRDER SCHEDULE'].forEach(x => assert.ok(txt.includes(x), x));
+  ['GIRDERS INTERIOR S1, EXTERIOR S1: STRAND PATTERN', 'STRAND AND GIRDER SCHEDULE'].forEach(x => assert.ok(txt.includes(x), x));
   const pages = await p.evaluate(() => { let got = null; const o = SharedDxf.printSheets; SharedDxf.printSheets = l => { got = l.length; }; document.getElementById('dwg_printAll').click(); SharedDxf.printSheets = o; return got; });
-  assert.equal(pages, 17);
+  assert.equal(pages, 11);
   ok(`Download DXF: valid, layers ${chk.layers.join(', ')}; Print all sheets: ${pages} pages`);
   // 4. box beams, debonded, no draped strands
   await seed(() => { const P = PSBModel.newProject(); P.base.girder = 'AASHTO BIII-36 (39in)'; P.base.ts = 6; P.base.harp.n = 0; P.base.rows = [{ n: 16, y: 2, nd: 4, dbnd: 8 }, { n: 4, y: 37, nd: 0, dbnd: 0 }];
