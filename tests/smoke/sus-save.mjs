@@ -32,7 +32,7 @@ const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { enc
 const ADIR = path.join(os.tmpdir(), 'allstruct-tests', 'tree-' + sha);
 if (!fs.existsSync(path.join(ADIR, '.done'))) { fs.mkdirSync(ADIR, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} | tar -x -C "${ADIR}"`]); fs.writeFileSync(path.join(ADIR, '.done'), sha); }
 const FA = path.join(ADIR, T.file), FB = path.join(REPO, T.file);
-const same = (a, b, m) => { const d = diff(a, b); ok(!d.length, m + (d.length ? ` (${d.length} differences, first: ${JSON.stringify(d.slice(0, 2)).slice(0, 300)})` : '')); };
+const same = (a, b, m) => { [a, b] = T.norm(a, b); const d = diff(a, b); ok(!d.length, m + (d.length ? ` (${d.length} differences, first: ${JSON.stringify(d.slice(0, 2)).slice(0, 300)})` : '')); };
 const run = async (file, o) => { const s = await openPage(file, { vw: 1280, vh: 900, ...o }); await T.ready(s.p); await s.p.waitForTimeout(700); return s; };
 
 // 2. old file import and Export JSON, A vs B
@@ -47,7 +47,7 @@ const ra = await T.results(A.p), rb = await T.results(B.p);
 same(ra, rb, 'old Export JSON file imported: results identical to main');
 ok(rb.M.title === 'Old file' && rb.M.geom.L === 1800, 'old file: its inputs are on screen');
 const ea = await exportText(A.p), eb = await exportText(B.p);
-const strip = t => { const j = JSON.parse(t); ['prof', 'grade', 'Lvc'].forEach(k => delete j.model.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete j.model.temp[k]); delete j.model.tower; return JSON.stringify(j); };   // VPRF (2026-12-19): new profile fields
+const strip = t => { const j = JSON.parse(t); ['prof', 'grade', 'Lvc'].forEach(k => delete j.model.geom[k]); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => delete j.model.temp[k]); delete j.model.tower; if (j.model.il) delete j.model.il.gov; return JSON.stringify(j); };   // VPRF (2026-12-19): new profile fields
 ok(strip(ea) === strip(eb) && JSON.parse(eb).app === 'susbridge' && JSON.parse(eb).v === 1, 'Export JSON: the same file as main ({ app: \'susbridge\', v: 1, model }; model plus the new profile fields)');
 const errA = A.errs.slice(); await A.b.close();
 

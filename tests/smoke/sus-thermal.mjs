@@ -12,6 +12,7 @@ import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { openPage, REPO, diff } from '../lib.mjs';
+import { TOOLS } from './project-library.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const REF = arg('a', 'origin/main'), FILE = 'Suspension Bridge Deflection Theory.html', AUTO = 'susbridge.v1.model';
@@ -25,8 +26,8 @@ const tab = async (p, t) => { await p.evaluate(t => document.querySelector(`#tab
 const outText = p => p.evaluate(() => document.getElementById('out').innerText);
 async function results(p) {
   await ready(p);
-  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  GNEW.forEach(k => delete r.M.geom[k]); TNEW.forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.ENV.tmp) { delete r.ENV.tmp.dp; delete r.ENV.tmp.dn; }
+  const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
+  GNEW.forEach(k => delete r.M.geom[k]); TNEW.forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.ENV.tmp) { delete r.ENV.tmp.dp; delete r.ENV.tmp.dn; }
   await tab(p, 'cab'); r.tension = await p.evaluate(() => { const t = [...document.querySelectorAll('#out table.tbl')].find(x => /T dead \(kip\)/.test(x.innerText)); return t ? t.innerText : ''; });
   await tab(p, 'env'); r.env = await outText(p);
   await tab(p, 'mem'); await p.waitForFunction(() => /Truss member forces up to date/.test(document.getElementById('autoMsg').textContent) && !document.querySelector('#out .spin'), null, { timeout: 120000 }); await p.waitForTimeout(300);
@@ -41,7 +42,7 @@ GNEW.forEach(k => delete base.geom[k]); TNEW.forEach(k => delete base.temp[k]); 
 let errA = [];
 for (const [name, model] of [['old save, entered Δt = 30 °F', Object.assign(JSON.parse(JSON.stringify(base)), { temp: { dt: 30 } })], ['the example (no autosave)', null]]) {
   const A = await open(path.join(ADIR, FILE), model), B = await open(path.join(REPO, FILE), model);
-  const ra = await results(A.p), rb = await results(B.p), d = diff(ra, rb);
+  const ra = await results(A.p), rb = await results(B.p), d = diff(...TOOLS.sus.norm(ra, rb));
   ok(!d.length && ra.tension.length > 100 && ra.mem.length > 100, `${name}: model, case, envelopes, Cable tension, Truss envelope and Truss members identical to main` + (d.length ? ` (${d.length} differences, first ${JSON.stringify(d[0]).slice(0, 300)})` : ''));
   if (model) ok(await B.p.evaluate(() => window.__sus.M.temp.src === 'entered'), `${name}: opens as "entered"`);
   errA.push(...A.errs); await A.b.close();

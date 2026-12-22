@@ -226,9 +226,12 @@ export const TOOLS = {
     file: 'Suspension Bridge Deflection Theory.html', list: 'susbridge.v1.projects', auto: 'susbridge.v1.model', newList: true,
     ready: p => p.waitForFunction(() => window.__sus && window.__sus.ENV, null, { timeout: 60000 }),
     results: async p => { await p.waitForFunction(() => /^Envelopes up to date/.test(document.getElementById('autoMsg').textContent), null, { timeout: 60000 });
-      const r = await p.evaluate(() => { const seen = new WeakSet(); const S = window.__sus; return JSON.parse(JSON.stringify({ M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); });
-      ['prof', 'grade', 'Lvc'].forEach(k => { if (r.M && r.M.geom) delete r.M.geom[k]; }); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => { if (r.M && r.M.temp) delete r.M.temp[k]; }); if (r.M) delete r.M.tower;   // THM (2026-12-19): temperature-source fields; TWR: tower spring (default none)   // VPRF (2026-12-19): the roadway profile option's new fields (default = the parabola)
+      const r = await p.evaluate(() => { const seen = new WeakSet(); const S = window.__sus; return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); });
+      ['prof', 'grade', 'Lvc'].forEach(k => { if (r.M && r.M.geom) delete r.M.geom[k]; }); ['src', 'climate', 'Tset', 'alpha', 'brg'].forEach(k => { if (r.M && r.M.temp) delete r.M.temp[k]; }); if (r.M) { delete r.M.tower; if (r.M.il) delete r.M.il.gov; }   // FVV (2026-12-22): the value-used choice   // THM (2026-12-19): temperature-source fields; TWR: tower spring (default none)   // VPRF (2026-12-19): the roadway profile option's new fields (default = the parabola)
       return r; },
+    /* FVV (2026-12-22): a PR that changes the calculation on purpose raises SUS_CALC in the engine. Between two revisions only the model and the load case's cable pull are
+       compared (the PR's own engine tests hold the new results); between equal revisions everything is. */
+    norm: (a, b) => { if (!a || !b || a.calc === b.calc) return [a, b]; const f = r => ({ M: r.M, h: r.CASE && r.CASE.h, H: r.CASE && r.CASE.H }); console.log(`  note  calculation revisions differ ("${a.calc}" / "${b.calc}"): model and load-case cable pull compared, not the envelopes`); return [f(a), f(b)]; },
     change: p => bump(p, '#in_geom_f', 10),
     view: p => tabView(p, '#tabBar button', 2, '[aria-selected=true]'),
     save: async (p, name) => { if (await stdSave(p, name)) return; }   // main: no list (the autosave is written by the change)
@@ -275,6 +278,8 @@ export const TOOLS = {
   },
   baseplate: {
     file: 'BasePlateAnchorDesigner.html', list: 'bpad_projects_v1', auto: 'bpad_autosave_v1',
+    // BPDEF (2026-12-22): the default column of a new project changed; A and B start from a save that names it, so the results compare
+    seed: { bpad_autosave_v1: JSON.stringify({ col: { shapeType: 'W', shape: 'W10X33', custom: false, d: 9.73, b: 7.96 } }) },
     ready: p => p.waitForFunction(() => typeof computeAll === 'function' && document.querySelector('#inputPanel input')),
     results: p => p.evaluate(() => { const seen = new WeakSet(); return JSON.parse(JSON.stringify(computeAll(), (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
     change: p => bump(p, '#inputPanel input[type=number]', 0.5),
@@ -336,7 +341,7 @@ const drop = o => { if (!T.openIgnore) return o; const c = { ...o }; T.openIgnor
 let fails = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fails++; };
 const ctxOf = ([k, a, b]) => { if (typeof a !== 'string' || typeof b !== 'string') return JSON.stringify([k, a, b]).slice(0, 400); let i = 0; while (i < a.length && a[i] === b[i]) i++;
   return `${k} @${i}: A «${a.slice(Math.max(0, i - 80), i + 120)}» B «${b.slice(Math.max(0, i - 80), i + 120)}»`; };
-const same = (a, b, m) => { const d = diff(a, b); ok(!d.length, m + (d.length ? ` (${d.length} differences, first: ${d.slice(0, 2).map(ctxOf).join(' ; ')})` : '')); };
+const same = (a, b, m) => { if (T.norm) [a, b] = T.norm(a, b); const d = diff(a, b); ok(!d.length, m + (d.length ? ` (${d.length} differences, first: ${d.slice(0, 2).map(ctxOf).join(' ; ')})` : '')); };
 async function run(file, o) {
   const s = await openPage(file, { vw: 1280, vh: 900, hash: T.hash || '', ...(T.seed ? { ls: T.seed } : {}), ...o });   // T.seed: the localStorage both A and B start from (EDOW)
   s.dl = []; s.reply = []; s.p.removeAllListeners('dialog');
