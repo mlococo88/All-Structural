@@ -3142,3 +3142,8 @@ None new.
 - **Check case:** `node tests/smoke/timber-popout.mjs`: an arrow after every output tab; the Bending window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/Timber Beam Check.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** verification against published worked examples (X-4, engineer 2026-12-13), output pop-out windows (OPOP, #2061).
+- **Sources looked for on 2026-12-08 and not reachable (nothing pinned; for a later comparison):** Dlubal knowledge base article 001587, "Timber Beam Design as per the 2018 NDS Standard" (inputs, every adjustment factor, C_L, F_b′, f_b, ratio); the AWC 2018 Manual / Structural Wood Design Examples (a glulam example); Breyer, Design of Wood Structures, problems 6.9 / 6.10; university lecture notes on wood beam design (umich.edu). To pin one: `tests/engine/timber-published.test.mjs` through `tbc-source.mjs` (`tbcRun`).
