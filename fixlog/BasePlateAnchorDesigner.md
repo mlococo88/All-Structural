@@ -6038,7 +6038,7 @@ function bpColClash(){
 | Grout f′c (grout on, plate bears) | negative | Concrete Bearing 0.368 → 0.000 | blocked, also for 0 and blank |
 | Grout thickness (grouted stand-off) | blank, 0, negative | Stand-off Bending 5.88 → 2.26, Interaction 19.28 → 4.01 | blocked |
 | Grout thickness (flush plate, grout f′c 10, concrete 6 ksi) | blank, 0, negative | Concrete Bearing 0.205 → 0.184 | negative blocked, 0 or blank a warning |
-| Stand-off air gap e_b (clamped / not clamped / pole base) | blank, 0, negative | Stand-off Bending 8.73 → 2.38 / 20.64 → 7.94 / 21.97 → 5.99 | blocked |
+| Stand-off air gap e_b (clamped / not clamped / pole base) | blank, 0, negative | Stand-off Bending 8.73 → 2.38 / 20.64 → 7.94 / 21.97 → 5.99 | negative blocked, 0 or blank a warning (the Light Pole hand-off sends 0 when its clear stand-off is not entered) |
 | Foundation depth D (fixed value) | blank, 0, negative (0.1 was used) | Steel Tension 0.145 → 0.007, Pullout 0.021 → 0.001, Breakout T 0.264 → 0.013 | blocked |
 | Tension bars, spacing | blank, 0, negative | Anchor Reinf. Tension 0.032 → 0.024, Development 0.985 → 0.909 | blocked |
 | Tension bars, clear cover | negative | Anchor Reinf. Tension ∞ → 0.382, Development 1.423 → 0.857 | blocked; 0 or blank a warning |
@@ -6084,7 +6084,10 @@ function bpInputGuard(bad,warns){
   const G=S.grout||{}, so=S.standoff||{}, F=S.forceModel||{}, T=S.tRebar||{}, D=S.ped||{}, K=(S.conc&&S.conc.cage)||{}, open=so.type==="clamp"||so.type==="noclamp";
   const pos=(n,v,u)=>{ if(!(isFinite(v) && +v>0)) bad.push(n+" = "+(v===undefined||v===null||v===""?"(blank)":v)+" "+u); };
   const cover=(n,v,why)=>{ if(+v<0) bad.push(n+" = "+v+" in"); else if(!(+v>0)) warns.push(n+" is 0 or blank: "+why); };
-  if(open) pos("stand-off air gap e_b",so.z,"in");
+  if(open){   /* 0 is a warning: the Light Pole hand-off sends 0 when its clear stand-off is not entered */
+    if(+so.z<0) pos("stand-off air gap e_b",so.z,"in");
+    else if(!(+so.z>0)) warns.push("Stand-off air gap e_b is 0 or blank: the exposed rods are checked with a lever arm without any gap"+((so.zBasis||"mid")==="mid"?" (half the plate thickness only)":"")+", which gives a low Stand-off Bending ratio. Enter the clear distance from the concrete to the underside of the plate.");
+  }
   else {
     if(so.type==="grout" || (G.present && +G.tg<0)) pos("grout thickness t_g",G.tg,"in");
     else if(G.present && !(+G.tg>0)) warns.push("Grout is turned on with a thickness of 0 or blank. The 0.80 factor on steel shear and the grout strength stay in the checks, but the load does not spread through the pad. Enter the thickness, or turn the grout off.");
