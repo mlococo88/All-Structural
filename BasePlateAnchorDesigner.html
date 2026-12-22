@@ -1541,6 +1541,11 @@ function restoreUI(st){
   }
 }
 
+/* BPGI (2026-12-22): a number field that was left blank, or whose own limit changed the typed value ("Bolts along y" 0 → 1), says so in the
+   input messages until a usable value is typed. Not saved; dropped when another project or an undo replaces S. */
+const BPTYPED={};
+function bpTyped(i,k,v){ const used=i.__bpadGet(); if(!isNaN(v) && Math.abs(v-used)<=1e-9*Math.max(1,Math.abs(v))){ delete BPTYPED[k]; return; }
+  const l=i.closest(".fRow"), b=l&&l.querySelector("label"); BPTYPED[k]={S,lab:b? b.textContent : "A number field",txt:i.value.trim(),used,get:i.__bpadGet}; }
 function numInput(get,set,step,key){
   const i=document.createElement("input"); i.type="number"; if(step!==undefined)i.step=step;
   tagField(i,key);
@@ -1548,12 +1553,15 @@ function numInput(get,set,step,key){
      (so "-", "1.", "0.0" aren't normalized mid-entry); otherwise show the model value. */
   const k=i.getAttribute("data-fkey");
   i.value = (window.__editingKey===k && window.__editingRaw!=null)? window.__editingRaw : get();
-  i.__bpadSet=set;   /* refreshAll() may keep this node and hand it the setter of its rebuilt twin */
+  i.__bpadSet=set; i.__bpadGet=get;   /* refreshAll() may keep this node and hand it the setter of its rebuilt twin */
   i.addEventListener("input",()=>{
     window.__editingKey=k; window.__editingRaw=i.value;
-    const v=parseFloat(i.value); i.__bpadSet(isNaN(v)?0:v); refreshAll();
+    const v=parseFloat(i.value); i.__bpadSet(isNaN(v)?0:v); bpTyped(i,k,v); refreshAll();
   });
-  i.addEventListener("blur",()=>{ if(window.__editingKey===k){ window.__editingKey=null; window.__editingRaw=null; } });
+  i.addEventListener("blur",()=>{ if(window.__editingKey===k){ window.__editingKey=null; window.__editingRaw=null; }
+    /* BPGI: on leaving, the field shows the value in use (not a blank or a value it did not accept). Not during a rebuild, which moves this node. */
+    setTimeout(()=>{ if(document.activeElement===i || !i.isConnected) return; const g=i.__bpadGet(), q=BPTYPED[k];
+      if(g!=null && parseFloat(i.value)!==+g) i.value=g; if(q && q.txt==="" && !q.used){ delete BPTYPED[k]; validateInputs(); } },0); });
   return i;
 }
 function chkInput(get,set,key){
@@ -9971,7 +9979,7 @@ function drawElevation(body,view){
   const colW      = (view==="x")? col.d : col.b;
   const W=900,H=560,pad=150;
   const soE=standoffParams(), openGap=(soE.hasStandoff && !soE.groutFilled)? standoffClearGap() : 0;   /* G1: open stand-off gap */
-  const grout_t=(G.present?G.tg:0)+openGap, colStub=Math.max(0.18*C.H, 8/1);   /* stub height in inches (visual) */
+  const tgD=G.present? Math.max(+G.tg||0,0) : 0, grout_t=tgD+openGap, colStub=Math.max(0.18*C.H, 8/1);   /* stub height in inches (visual) */
   const totalH = C.H + grout_t + P.t + colStub;
   const spanMax=Math.max(spanPed,spanPlate);
   const sc=Math.min((W-2*pad)/spanMax,(H-2*pad)/totalH);
@@ -9993,7 +10001,7 @@ function drawElevation(body,view){
   const XP=x=>cx+(x+hoff)*sc;                            /* plate-frame horizontal mapping */
   let y=pedTopY;
   /* grout */
-  if(G.present){ rect(s,XP(-spanPlate/2),y-G.tg*sc,spanPlate*sc,G.tg*sc,"#d9d4c4","#777",1); y-=G.tg*sc; }
+  if(tgD>0){ rect(s,XP(-spanPlate/2),y-tgD*sc,spanPlate*sc,tgD*sc,"#d9d4c4","#777",1); y-=tgD*sc; }   /* BPGI: no pad for t_g ≤ 0 */
   if(openGap>0){ y-=openGap*sc; }
   /* plate */
   rect(s,XP(-spanPlate/2),y-P.t*sc,spanPlate*sc,P.t*sc,"#b8b2a4","#333",1.5); const plateTopY=y-P.t*sc; y=plateTopY;
@@ -14214,6 +14222,31 @@ function bpColClash(){
   return anchorCoords().map((p,i)=>{ const x=p.x-ex, y=p.y-ey; if(!round) return rects.some(k=>hit(x,y,k))? i+1 : 0;
     const nx=sq? Math.max(Math.abs(x)-r,0) : 0, ny=sq? Math.max(Math.abs(y)-r,0) : 0; return (sq? Math.hypot(nx,ny) : Math.hypot(x,y)-r)<cd.b/2-tol? i+1 : 0; }).filter(n=>n);
 }
+/* BPGI (2026-12-22): inputs that only some designs use. Before, a blank, zero or negative value ran through the checks without a message and
+   could LOWER a ratio (a stand-off gap ≤ 0 is a zero lever arm, a negative grout f'c a bearing ratio of 0, a rebar spacing ≤ 0 is left out of c_b).
+   Only what the design uses is checked: sizes that must be positive block, a zero cover is a warning. Signed inputs (offsets, eccentricities,
+   loads) are not touched. Results are not changed. */
+function bpInputGuard(bad,warns){
+  const G=S.grout||{}, so=S.standoff||{}, F=S.forceModel||{}, T=S.tRebar||{}, D=S.ped||{}, K=(S.conc&&S.conc.cage)||{}, open=so.type==="clamp"||so.type==="noclamp";
+  const pos=(n,v,u)=>{ if(!(isFinite(v) && +v>0)) bad.push(n+" = "+(v===undefined||v===null||v===""?"(blank)":v)+" "+u); };
+  const cover=(n,v,why)=>{ if(+v<0) bad.push(n+" = "+v+" in"); else if(!(+v>0)) warns.push(n+" is 0 or blank: "+why); };
+  if(open){   /* 0 is a warning: the Light Pole hand-off sends 0 when its clear stand-off is not entered */
+    if(+so.z<0) pos("stand-off air gap e_b",so.z,"in");
+    else if(!(+so.z>0)) warns.push("Stand-off air gap e_b is 0 or blank: the exposed rods are checked with a lever arm without any gap"+((so.zBasis||"mid")==="mid"?" (half the plate thickness only)":"")+", which gives a low Stand-off Bending ratio. Enter the clear distance from the concrete to the underside of the plate.");
+  }
+  else {
+    if(so.type==="grout" || (G.present && +G.tg<0)) pos("grout thickness t_g",G.tg,"in");
+    else if(G.present && !(+G.tg>0)) warns.push("Grout is turned on with a thickness of 0 or blank. The 0.80 factor on steel shear and the grout strength stay in the checks, but the load does not spread through the pad. Enter the thickness, or turn the grout off.");
+    if(G.present) pos("grout f'c",G.fc_grout,"ksi");
+    if(F.method!=="elastic" && F.foundDepthMode==="fixed" && !(+F.foundDepth>0.1)) pos("equivalent foundation depth D",0,"in");   /* the field's own limit is 0.1 */
+  }
+  if(bpCircPier()){
+    if(K.present){ cover("pier cage clear cover",K.cover,"the bars have no concrete cover."); cover("pier cage, top of bars below the surface",K.topCover,"the bar ends have no concrete cover."); if(+K.tieTop<0) bad.push("pier cage, first tie below the surface = "+K.tieTop+" in"); }
+    return; }
+  if(D.present){ cover("Pedestal tie clear cover",D.cover,"the ties have no concrete cover."); cover("Pedestal bars, top below the surface",D.barTop,"the bar ends have no concrete cover."); }
+  if(T.present){ pos("tension reinforcement bar spacing",T.spacing,"in");
+    if(!(T.pieceType==="pedbars" && D.present && !D.barsUnconfirmed)){ cover("Tension reinforcement clear cover",T.cover,"the bars have no concrete cover."); cover("Tension reinforcement, top cover to bar end",T.topCover,"the bar ends have no concrete cover."); } }
+}
 let VALIDATION={errs:[],warns:[],blockers:[]};
 function validateInputs(){
   const warns=[],errs=[]; const P=S.plate,A=S.anchor,C=S.conc,sp=anchorSpec(A.dia),g=anchorGeom();
@@ -14225,6 +14258,7 @@ function validateInputs(){
     [["f'c",C.fc,"ksi"],["h_ef",A.hef,"in"],["plate thickness t",P.t,"in"],["plate width B",P.B,"in"],
      ["plate length N",P.N,"in"],["pedestal depth H",C.H,"in"],["pedestal width Bx",C.Bx,"in"],["pedestal width By",C.By,"in"]]
       .forEach(([n,v,u])=>{ if(!(typeof v==="number" && isFinite(v) && v>0)) bad.push(n+" = "+(v===undefined||v===null||v===""?"(blank)":v)+" "+u); });
+    bpInputGuard(bad,warns);   /* BPGI */
     if(bad.length) errs.push({block:true, code:"input",
       msg:"Missing, zero or negative input: "+bad.join("; ")+". A blank field is read as 0. Enter a positive value."});
     /* ---- AISC DG1 large-eccentricity solution must exist ---- */
@@ -14379,6 +14413,8 @@ function validateInputs(){
   const blockers=norm.filter(e=>e.block);
   /* BCSQ-W (engineer decision 2026-12-08): chord method vs the exact circle, the combinations with the largest excess
      (display only; no capacity, DCR or verdict changes) */
+  if(!blockers.some(e=>e.code==="input")) Object.keys(BPTYPED).forEach(k=>{ const q=BPTYPED[k]; if(q.S!==S || q.get()!==q.used){ delete BPTYPED[k]; return; }   /* BPGI */
+    warns.push(q.lab+(q.txt===""? " is blank: " : " = "+q.txt+" cannot be used: ")+q.used+" is used."); });
   if(!blockers.length && bpCircModel()==="chord") bpChordWarnAll(bpChordExactCmp()).forEach(t=>warns.push(t));
   if(box){
     box.innerHTML="";
@@ -14712,7 +14748,7 @@ function openComboGenerator(){
       inp.value=fmt((SL.cases[k][f]||0)*ff, isM?(momentMode()==="kip-ft"?3:0):2);
       inp.addEventListener("change",()=>{
         const v=parseFloat(inp.value);
-        if(!isNaN(v)) SL.cases[k][f]=v/(isM?momentFactor():uf);
+        SL.cases[k][f]=(isNaN(v)?0:v)/(isM?momentFactor():uf); if(isNaN(v)) inp.value=0;   /* BPGI: a cleared load is 0 (before: the old value stayed in use) */
         autosave(); renderPreview();
       });
       td.appendChild(inp); tr.appendChild(td);
@@ -14745,7 +14781,7 @@ function openComboGenerator(){
     const w=el("span"); w.appendChild(document.createTextNode(lab+" "));
     const i=document.createElement("input"); i.type="number"; i.step=String(stp); i.style.width="70px";
     i.value=get();
-    i.addEventListener("change",()=>{const v=parseFloat(i.value); if(!isNaN(v)){set(v);autosave();renderPreview();}});
+    i.addEventListener("change",()=>{const v=parseFloat(i.value); if(!isNaN(v)){set(v);autosave();renderPreview();} else i.value=get();});
     w.appendChild(i); numRow.appendChild(w);
   });
   opts.appendChild(numRow);
@@ -14755,8 +14791,12 @@ function openComboGenerator(){
   const prevWrap=el("div");
   box.appendChild(el("h3",null,"Preview"));
   box.appendChild(prevWrap);
+  /* BPGI: S_DS and Ω₀ only when a combination set uses them */
+  const svcBad=()=>[(SL.useSeismic||SL.useOmega) && !(+SL.SDS>0)? "S_DS must be positive for the seismic and overstrength combinations (now "+SL.SDS+")." : "",
+    SL.useOmega && !(+SL.omega>=1)? "Ω₀ must be at least 1 for the overstrength combinations (now "+SL.omega+")." : ""].filter(Boolean).join(" ");
   function renderPreview(){
     prevWrap.innerHTML="";
+    if(svcBad()){ prevWrap.appendChild(el("div","errBox",svcBad())); return; }
     const gen=generateCombos();
     if(!gen.length){ prevWrap.appendChild(el("div","warnBox","No combinations generated — all service loads are zero, or no combination set is selected.")); return; }
     const pt=el("table","tbl");
@@ -14779,6 +14819,7 @@ function openComboGenerator(){
   cancel.addEventListener("click",()=>overlay.remove());
   const apply=el("button","primary","Replace load combinations");
   apply.addEventListener("click",()=>{
+    if(svcBad()){ alert(svcBad()); return; }
     const gen=generateCombos();
     if(!gen.length){ alert("Nothing to apply — no combinations generated."); return; }
     if(!confirm("This replaces all "+S.combos.length+" existing combination(s) with "+
@@ -15232,7 +15273,7 @@ function refreshAll(){
   if(keep){
     const twin=document.querySelector('#inputPanel [data-fkey="'+st.key+'"]');
     if(twin && twin!==keep && twin.__bpadSet && twin.type===keep.type && rowLab(twin)===keepLab){
-      keep.__bpadSet=twin.__bpadSet;
+      keep.__bpadSet=twin.__bpadSet; keep.__bpadGet=twin.__bpadGet;
       [...keep.attributes].forEach(a=>{ if(!twin.hasAttribute(a.name)) keep.removeAttribute(a.name); });
       [...twin.attributes].forEach(a=>keep.setAttribute(a.name,a.value));
       twin.replaceWith(keep);
