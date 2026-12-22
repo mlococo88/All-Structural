@@ -2415,3 +2415,13 @@ Engineer (2026-12-05, note from the steel-bridge chat, pending/lldf.md): "revert
 - The calculation, provision, before / after and check case: fixlog/shared-lldf.md, same ID.
 - `lldf.html`: `memberSteps`: new `ijStep` before the fatigue step (interior and exterior box beams); the I and J range warnings say what is used;
   a note in `LLASM.ll` (on screen and in the Report). Saved data: none.
+
+## 2026-12-22 — PCI-DBX — PCI Northeast deck beams: fascia X and the edge strip, engineer decisions (notes only)   [no computed result changes]
+- **Why:** pending items from PCINE-SDB (2026-12-10), decided by the engineer 2026-12-22: (1) fascia X keeps DB 06's text definition, from the inside face of the barrier (X = o − r + S_1/2), not the figure's label (from the fascia beam's centerline); (2) the AASHTO 4.6.2.1.4b edge strip is not added: DB 06 governs.
+- **Where:** `LLASM.ll`, branch `t==="sdb"` (on screen and in the Report).
+  - Anchor `The joint's centerline is taken at mid-bay, exact for beams of equal width; X is not less than 0."]);`.
+  - Before: the note ends `… X is not less than 0."]);`.
+  - After: `… X is not less than 0. DB 06\u2019s figure labels X from the fascia beam\u2019s centerline; its text, which defines the strip from the inside face of the barrier, is followed (PCI-DBX, 2026-12-22)."]);`, then a new line `it.push(["Edge strip:","AASHTO Art. 4.6.2.1.4b (edge strip not more than half a strip width or 72 in) is not checked: DB 06 gives the fascia beam its own strip, X / E, and governs (PCI-DBX, 2026-12-22)."]);`.
+- **Governing provision:** PCI Northeast PCINER-25-DB (1st Ed., 12/15/2025) sheet DB 06; AASHTO LRFD 10th Ed. Art. 4.6.2.1.4b (not applied).
+- **Check case:** none needed (notes only). For example, 4-ft beams with the fascia beam's centerline 2 ft from the deck edge and a 1.5-ft barrier: X = 2.0 − 1.5 + 2.0 = 2.5 ft (the figure's reading would be 2.0 ft); unchanged.
+- **How verified:** tests/check-syntax.mjs; smokes lldf-sdb, lldf-pcj.
