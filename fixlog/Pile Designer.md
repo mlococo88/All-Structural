@@ -22169,6 +22169,87 @@ index c74202e..b092352 100644
 - **Check case:** `node tests/smoke/pile-report-pdf.mjs --keep <dir>`: the three PDFs' text identical to the PD-3 PDFs (Fyc, Fyb, Fy·A; 25 / 19 / 8 pages), 0 warnings.
 - **Governing provision / formulas / units / saved data:** none changed.
 
+## 2026-12-22 — PR: claude/pile-group-uplift (PDHU) — H-pile group uplift, AASHTO LRFD 10.7.3.11   [new optional check, §4; off by default: no saved or new project's result changes]
+### What
+- Optional check for driven H-pile groups: "check group uplift (10.7.3.11)" in Checks → Group options. The micropile module has had its own since PDA-M6a; this uses the same method on the H-pile's resistance.
+- With the box off, a group with an uplift demand gets a note that group uplift isn't checked. No result changes.
+- **Inputs (new fields):** `hpGrpUpl` (missing = off); `hpGrpTu`, the factored net uplift of the group, kip (0 = n × T_u); `hpGrpGam`, the block's unit weight, "eff" (default) or "sub".
+### Governing provision (AASHTO LRFD 10th Ed.)
+- Art. 10.7.3.11, Eqs. 10.7.3.11-1 and -2, Figs. 10.7.3.11-1 and -2. R_ug is the lesser of the sum of the single-pile uplift resistances and the block's.
+- Resistance factors, Table 10.5.5.2.3-1: φ_ug = 0.50 for the block in all soils, φ_up (0.25) for the sum. Both × 0.80 for a small group (C10.5.5.2.3) when that box is ticked.
+### Method and choices
+- **Cohesive soil:** R_ug = (2XZ + 2YZ)·S̄_u + W_g, with the X × Y × Z prism.
+- **Cohesionless soil:** R_ug = W_g of the block spreading 1H:4V upward from the toe.
+- X, Y = c/c + B, and Z = grade (or buried head, or scour) to the toe, as the 10.7.3.9 block.
+- **W_g:** soil only, layer by layer; piles and cap neglected (conservative).
+- **Unit weight:** "eff" takes the layer γ as entered, which the tool defines as effective below the water table (as C_N does). "sub" takes γ − 62.4 pcf in every layer, the micropile module's rule. A layer without γ gets 57.6 pcf.
+- **Mixed profile:** the lesser of the two blocks. The article has no rule for mixed soil.
+- **Demand:** n × T_u by default, every pile at the governing pile's uplift (conservative).
+- **Extreme Event:** φ_ug stays 0.50 (10.5.5.3 allows 0.80 or less).
+### Check cases (`tests/engine/pile-group-uplift.test.mjs`)
+HP14×117 (14.2 × 14.9 in), 3 × 3 at 48 in, toe 40 ft: X = Y = (96 + 14.9)/12 = 9.242 ft, box perimeter 4.85 ft.
+- **Sand,** N1,60 = 20, γ 120 pcf to 10 ft and 60 pcf below, T_u 25 kip:
+  - single pile φ_up R_s = 0.25 × (20/50) × 4.85 × 40 = 19.40 kip, × 9 = 174.6 kip;
+  - block W_g by a slice integration of the 1H:4V block (0.001 ft slices), which equals the tool's; it does not govern;
+  - demand 9 × 25 = 225 kip: **NG** (D/C 1.29). Before: not checked.
+- **Clay,** S_u 0.30 ksf, γ 50 pcf:
+  - side 4 × 9.242 × 40 × 0.30 = 443.6 kip; W_g = 0.050 × 9.242² × 40 = 170.8 kip;
+  - block 0.50 × (443.6 + 170.8) = 307.2 kip; sum of the piles 104.8 kip governs.
+- **Stiff clay,** S_u 2.0 ksf, 5 × 5 at 30 in: block 0.50 × (3597.3 + 303.3) = 1950.3 kip; sum 1940.0 kip. At 6 × 6 the block governs.
+### Where and code
+- Engine, before `/* F51 (O51, 2026-10-12): ADVISORY only`:
+```js
+/* PDHU (2026-12-22): uplift resistance of a driven H-pile group, AASHTO LRFD 10th Ed. Art. 10.7.3.11 (Eqs. 10.7.3.11-1, -2), optional
+   (I.hpGrpUpl; off by default). R_ug = the lesser of the sum of the single-pile uplift resistances (at phi_up, Module 01) and the block
+   (phi_ug = 0.50, Table 10.5.5.2.3-1, all soils; x 0.80 for a small group, as phi_up). Block, zTop (grade, buried head or scour) to the toe:
+     cohesive soil:     (2XZ + 2YZ) S_u,avg + W_g, W_g of the X x Y x Z prism (Fig. 10.7.3.11-2);
+     cohesionless soil: W_g of the block spreading 1H:4V upward from the toe (Fig. 10.7.3.11-1).
+   Class: the predominant type (hpGroupAashto); a mixed profile takes the lesser of the two blocks (conservative; the article has no rule).
+   W_g: soil only (piles and cap neglected, conservative), layer by layer. Unit weight: gamMode "eff" = the layer gamma as entered (the tool
+   defines it as effective below the water table, as sptSigmaV uses it); "sub" = gamma - 62.4 pcf everywhere (gamma entered as total, all
+   soil below water: the micropile module's rule). A layer without gamma: 57.6 pcf (120 - 62.4).
+   Demand: TuGrp (factored net uplift of the group, kip) or n T_u (every pile at the governing pile's uplift, conservative). */
+function hpGroupUplift({ layers, zTop, zToe, X, Y, nPiles, ga, phiRup, phiFac, Tu, TuGrp, gamMode }) {
+  const Z = Math.max(zToe - zTop, 0), srt = (layers || []).slice().sort((a, b) => (a.topDepth || 0) - (b.topDepth || 0)), parts = [];
+  const Vfr = (z1, z2) => { const A = z => (X + (zToe - z) / 2) * (Y + (zToe - z) / 2); return (z2 - z1) / 6 * (A(z1) + 4 * A((z1 + z2) / 2) + A(z2)); };   // exact (area is quadratic in z)
+  srt.forEach((ly, i) => {
+    const t = Math.max(i === 0 ? 0 : (ly.topDepth || 0), zTop), b = Math.min(i + 1 < srt.length ? (srt[i + 1].topDepth || 0) : zToe, zToe), h = b - t;
+    if (!(h > 0)) return;
+    const gIn = ly.gamma > 0 ? ly.gamma : null, gam = gIn == null ? 57.6 : (gamMode === "sub" ? Math.max(gIn - 62.4, 0) : gIn);
+    parts.push({ i: i + 1, t, b, h, gIn, gam, Vp: X * Y * h, Vf: Vfr(t, b) });
+  });
+  const blk = coh => { const V = parts.reduce((q, r) => q + (coh ? r.Vp : r.Vf), 0), Wg = parts.reduce((q, r) => q + r.gam / 1000 * (coh ? r.Vp : r.Vf), 0);
+    const Rside = coh ? (2 * X * Z + 2 * Y * Z) * ga.SuAvg : 0; return { coh, Vblk: V, Wg, Rside, Rug: Rside + Wg }; };
+  let b0 = blk(!!ga.cohesive), alt = null;
+  if (ga.mixed) { alt = blk(!ga.cohesive); if (alt.Rug < b0.Rug) { const q = b0; b0 = alt; alt = q; } }
+  const phiUg = 0.50 * (phiFac > 0 ? phiFac : 1), phiSum = nPiles * phiRup, phiBlk = phiUg * b0.Rug, phiR = Math.min(phiSum, phiBlk);
+  const byGrp = TuGrp > 0, demand = byGrp ? TuGrp : nPiles * Tu;
+  return { hp: true, Z, X, Y, Xt: X + Z / 2, Yt: Y + Z / 2, coh: b0.coh, parts, gamMode: gamMode === "sub" ? "sub" : "eff", gamB: b0.Vblk > 0 ? b0.Wg / b0.Vblk : 0,
+    Vblk: b0.Vblk, Wg: b0.Wg, Rside: b0.Rside, SuAvg: b0.coh ? ga.SuAvg : null, Rug_blk: b0.Rug, mixed: !!ga.mixed, alt, phiUg, phiBlk, phiSum, phiRup,
+    phiR, blockGoverns: phiBlk < phiSum, demand, byGrp, Tu, pass: phiR >= demand };
+}
+```
+- `computeAll`, H-pile group block, after the block-failure branch:
+```js
+      // PDHU (2026-12-22): group uplift, 10.7.3.11 (optional, I.hpGrpUpl; missing / false = not checked, as before)
+      if (grpOn && enableTension && nPiles > 1) {
+        if (I.hpGrpUpl) g.upl = hpGroupUplift({ layers: Array.isArray(I.soilLayers) ? I.soilLayers : [], zTop: Math.min(Math.max(embedTop_ft, I.scourDepth || 0), toe_ft), zToe: toe_ft,
+          X: Math.min(g.Bx_ft, g.By_ft), Y: Math.max(g.Bx_ft, g.By_ft), nPiles, ga, phiRup: geo.phiRn_up, phiFac: geo.grpFac, Tu, TuGrp: I.hpGrpTu, gamMode: I.hpGrpGam });
+        else inputNotes.push("Pile group uplift (AASHTO LRFD 10th Ed. Art. 10.7.3.11) is not checked: there is an uplift demand and more than one pile. Turn on \"check group uplift\" in Group options (Module 11).");
+      }
+```
+- `R.allPass` (H-pile): `&& (!R.group.upl || R.group.upl.pass)` added inside the group term.
+- Display: `hpGrpUplSteps`, `hpGrpUplLines`, `hpGrpUplNotes` (before `hpWeakBelowText`); Module 11 (`data-pdhu`), Report section 11 and summary, printed report section 11, check summary (`grpRows`), input echo.
+### Hand-off
+- `pileResults.group.uplift` (HANDOFF.md §4.10) is filled for an H-pile group when the check is on, so a receiver applies `reduceUp`. With the check off it stays null, as before.
+### Saved data
+- Three new optional fields, written only when set (as `hpCapContact`), so an untouched project saves the same data as before; none changes an existing one.
+### How verified
+- The engine test above; smoke `tests/smoke/pile-group-uplift.mjs` (4 checks).
+- `computeAll` main against branch on 400 random H-pile, micropile and integral-abutment inputs, through the defaults and through `mergeSavedInputs` (800 runs): 0 results differ.
+- `node tests/check-syntax.mjs`.
+- **Other copies:** none.
+
 ## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Pile Designer.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** the Save PDF note (PD-3, #2049, and YSUB) and the verification note (PD-4, #2048; engineer decision X-4 of 2026-12-13).
