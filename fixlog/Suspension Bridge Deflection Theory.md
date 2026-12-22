@@ -196,7 +196,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** brute force, every truck position at 0.05 ft, both directions, rear spacing 14 and 30 ft, on an influence line coded separately (direct hyperbolic form, cable-length constant by numerical integration), with the lane area on the same grid: M at 18, V at 22 and v at 8 stations, eight stiffnesses, two bridges: the tool is within 0.01 % (before: M up to 0.4 % low, V up to 4.1 % low and 0.3 % high). Part of it is in the engine test (54 cases within 0.02 %, and the HS20 shear). The closed-form integrals against a 200,000-strip sum. Engine tests: 25 passed.
 - **Saved data:** none. **Other copies:** none.
 
-## 2026-12-22 — PR: claude/sus-springil-1222 (SPIL) — tower spring: the influence lines hold each span's own H   [§4; tower spring only; saddles free unchanged]
+## 2026-12-22 — PR #2142: https://github.com/mlococo88/All-Structural/pull/2142 (claude/sus-springil-1222, SPIL) — tower spring: the influence lines hold each span's own H   [§4; tower spring only; saddles free unchanged]
 
 - **Problem:** pending item of 2026-12-19 (TWR). With the tower spring on, each cable segment has its own h, but the influence lines that choose the placements used the main span's H (H_w + the lane h) in every span.
 - **Where:** `susILctx(m, G, H)` → `susILctx(m, G, H, Hs)`: `parts[i].H = Hs[segment]` with the spring (`H` otherwise), used in c = √(H/EI), in the cable-length terms and in the unit-load h. `susILh`: `/ ctx.H` → `/ p.H`; `susIL` deflection: `/ ctx.H` → `/ P.H`. `susEnvelope`: the lane-on-every-span solution gives `Hs` = `r.Hs` (option "H_w only": H_w in every span, as before). Notes on the Influence lines, Truss envelope and Truss members tabs and Report §6 list the H of each span (`hTxt`). `SUS_CALC` raised to `2026-12-22 SPIL`.
@@ -206,7 +206,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** independent finite differences (1/8 ft grid, no tool code): 48 influence ordinates (h of the three segments, M, V, v; six load positions) within 1.3×10⁻⁷; saddles free: every envelope value identical to before on the example and L = 2,150 ft. Engine tests: 26 passed (one new).
 - **Saved data:** none. **Other copies:** none.
 
-## 2026-12-22 — PR: claude/sus-drawing-1222 (TWD, WVT) — tower-top movement drawn on the elevation (display only); verticals that carry only a panel-point load computed   [§4: new values where the table had none; every other member unchanged]
+## 2026-12-22 — PR #2145: https://github.com/mlococo88/All-Structural/pull/2145 (claude/sus-drawing-1222, TWD, WVT) — tower-top movement drawn on the elevation (display only); verticals that carry only a panel-point load computed   [§4: new values where the table had none; every other member unchanged]
 
 - **TWD (display only):** `elevSVG`, anchor `// TWD (2026-12-22)`. With the tower spring on, each tower is drawn leaning by δ of the load case (`CASE.delta`), at the same px per ft as the exaggerated deflections, over its dashed plumb outline, with an arrow and δ in inches. The cable and the hanger tops follow, linearly between the supports (drawing only). Saddles free: the drawing is unchanged. The cable tension colours use each span's own H with the spring on (before: the main span's in every span).
 - **WVT — problem:** the vertical at a joint without diagonals (every vertical of a Warren web with verticals; the midspan vertical of a Pratt web with an even number of panels) was listed without a force.
