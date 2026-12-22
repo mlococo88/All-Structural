@@ -27,6 +27,12 @@
    eng: the engine's own dfm / dfv / rigid / rigidNL } (the note on the Loads & LLDF tab). engine/lldf-lever.js adjust / deLim and
    engine/rigid.js rigidX leave a df with df.sh unchanged.
 
+   TS0 (2026-12-22): a girder on the type (k) equations with NO deck slab (t_s = 0; those factors stay the engine's, PS-42) on a skewed bridge:
+   the engine's guard t_s³ → 10⁻⁶ makes K_g / (12 L t_s³) meaningless, so c₁ is huge, r_M = 1 − c₁ tan^1.5 θ is NEGATIVE from θ = 30° (the
+   live-load moment changes sign) and c_V is about 1.0 (the shear correction is lost). noSlab() takes instead r_M = 1.0 (no skew reduction
+   of the moment factor) and c_V = 1 + 0.20 (0.85) tanθ, 0.85 the constant of Table 4.6.2.2.1-3, type (k), for (12 L t_s³ / K_g)^0.3
+   (shared/lldf.js KG_SIMPLE_BY.k.v). The factors before skew are not changed. df.ns = { kv, rM0, cV0 } (the engine's values).
+
    adjust(df, inp, g, cp) -> df */
 (function () {
   'use strict';
@@ -50,8 +56,16 @@
   }
   /* isSpread(inp): a spread box beam (LLSH-BC: the MassDOT B36 / B48 spread boxes, engine/sections.js family 'spread') */
   function isSpread(inp) { const S = W.PSBSections; return !!(inp && S && S.MD && Object.prototype.hasOwnProperty.call(S.MD, inp.girder) && S.MD[inp.girder].src && S.MD[inp.girder].src.fam === 'spread'); }
+  /* noSlabOn(inp): no deck slab on a skewed bridge (engine/lldf-lever.js wantsRun); noSlab(df, inp, g): TS0, header */
+  const noSlabOn = inp => !!inp && !(+inp.ts > 0) && !!inp.loads && +inp.loads.skew > 0;
+  function noSlab(df, inp, g) {
+    const FG = W.PSBLldfFG;
+    if (!df || df.isNext || df.fg || df.pci || df.ns || !noSlabOn(inp) || inp.pcine || (g && g.isNext) || (FG && FG.isFG && FG.isFG(g))) return df;
+    const SL = W.SharedLLDF, kv = SL && SL.KG_SIMPLE_BY ? SL.KG_SIMPLE_BY.k.v : 0.85, skM = 1, skV = 1 + 0.20 * kv * Math.tan(df.th * Math.PI / 180);
+    return Object.assign({}, df, { skM, skV, dfm: df.dfmRaw * skM, dfv: df.dfvRaw * skV, ns: { kv, rM0: df.skM, cV0: df.skV } });
+  }
   function adjust(df0, inp, g, cp) {
-    if (!applies(df0, inp, g)) return df0;
+    if (!applies(df0, inp, g)) return noSlab(df0, inp, g);
     if (isSpread(inp) || spreadBox(inp, g)) return adjustBC(df0, inp, g, cp);
     const SL = W.SharedLLDF, q = inp.lever, ext = !!df0.ext, Nb = q.Nb;
     const isExtJ = j => j === 0 || j === Nb - 1;
@@ -132,6 +146,8 @@
     out.dfm = out.dfmRaw * skM; out.dfv = out.dfvRaw * skV;
     return out;
   }
+  /* nsNote(df): TS0's text on the Loads & LLDF tab / report ('' when it does not apply) */
+  const nsNote = df => (df && df.ns ? `No deck slab (t_s = 0) on a skewed bridge (θ = ${df.th.toFixed(1)}°): the slab stiffness term K_g / (12 L t_s³) of the skew factors has no value, so no skew reduction is taken on the moment factor (r_M = 1.0; Table 4.6.2.2.2e-1 not applied), and the shear correction takes the constant ${df.ns.kv.toFixed(2)} of Table 4.6.2.2.1-3, type (k), for (12 L t_s³ / K_g)^0.3: c_V = 1 + 0.20 (${df.ns.kv.toFixed(2)}) tanθ = ${df.skV.toFixed(4)} (Table 4.6.2.2.3c-1; AASHTO LRFD 10th Ed.).` : '');
   /* note(df): the text of the Loads & LLDF tab / report (where the factors come from) */
   function note(df) {
     const s = df && df.sh; if (!s) return '';
@@ -143,5 +159,5 @@
       `N_L = ${s.NL} design lane${s.NL === 1 ? '' : 's'} from the clear roadway w = ${s.roadway.toFixed(2)} ft (Art. 3.6.1.1.1: INT(w/12)${s.twoHalf ? '; 20 to 24 ft: two lanes, each w/2' : ''}); the lever rule and the rigid section load 1 to N_L lanes. ` +
       'The skew factors r_M and c_V use this girder line\'s own spacing S (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1).';
   }
-  W.PSBLldfShared = { adjust, applies, note, isSpread, spreadBox };
+  W.PSBLldfShared = { adjust, applies, note, isSpread, spreadBox, noSlab, noSlabOn, nsNote };
 })();
