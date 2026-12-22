@@ -10703,7 +10703,7 @@ function bpFeaHfLim(){ const L=Math.max(S.plate.B,S.plate.N); return [Math.max(S
 function bpFeaJob(){
   const P=S.plate,A=S.anchor,I=bpFeaIn(),so=standoffParams(),open=!!(so.hasStandoff&&!so.groutFilled);
   if(!window.SharedPlateFea) return {err:"shared/plate-fea.js is not loaded: keep the shared folder next to this file."};
-  if(bpCircPlate()) return {err:"The finite element analysis covers rectangular plates only; this plate is circular."};
+  const circ=bpCircPlate();   /* BPFEA PR 3: circular plate, double-nut base (always an open stand-off) */
   if(!(P.B>0&&P.N>0&&P.t>0&&A.hef>0)) return {err:"The plate size, thickness and embedment must be positive."};
   const cd=colDims(), x=+P.exc_x||0, y=+P.exc_y||0, tw=I.tw>0? I.tw : BPFEA_TW; let col;
   if(!S.col.custom && S.col.shapeType==="W"){ const w=wshapeOf(S.col.shape), q=(w.tf&&w.tw)? [w.tf,w.tw] : BPFEA_W8[w.name]; if(!q) return {err:"No flange and web thickness for "+w.name+"."};
@@ -10711,11 +10711,11 @@ function bpFeaJob(){
   else if(!S.col.custom && hssOf(S.col.shape).kind==="HSSround") col={kind:"round",D:cd.b,t:tw,x,y};
   else col={kind:"rect",b:cd.b,d:cd.d,t:tw,x,y};
   if(col.kind!=="W" && !(tw<Math.min(cd.b,cd.d)/2)) return {err:"The column wall thickness is too large for the section."};
-  if(Math.abs(x)+cd.b/2>P.B/2+1e-9 || Math.abs(y)+cd.d/2>P.N/2+1e-9) return {err:"The column extends beyond the plate."};
+  if(circ? (col.kind==="round"? Math.hypot(x,y)+cd.b/2 : Math.hypot(Math.abs(x)+cd.b/2,Math.abs(y)+cd.d/2))>P.D/2+1e-9 : Math.abs(x)+cd.b/2>P.B/2+1e-9 || Math.abs(y)+cd.d/2>P.N/2+1e-9) return {err:"The column extends beyond the plate."};
   const K=bpKaKc(S), hw=bpHw(), pts=anchorCoords().map(p=>({x:p.x,y:p.y}));
   /* nut / washer ring: outside radius = the nut's half width + the washer thickness (45° spread), not more than the washer's half width; inside = the hole */
   const ro=Math.min(hw.top.W/2,hw.nutF/2+hw.top.t), ri=Math.min(hw.dh/2,0.9*ro);
-  const model={plate:{shape:"rect",B:P.B,N:P.N,t:P.t,E:29000,nu:0.3,Fy:0.9*pgrade(P.grade).Fy,Et:29},column:col,anchors:pts,Ka:K.Ka,Kc:open?0:K.Kc,anchorMode:open?"both":"tension",washer:{ro,ri}};
+  const model={plate:Object.assign(circ? {shape:"circle",D:+P.D} : {shape:"rect",B:P.B,N:P.N},{t:P.t,E:29000,nu:0.3,Fy:0.9*pgrade(P.grade).Fy,Et:29}),column:col,anchors:pts,Ka:K.Ka,Kc:open?0:K.Kc,anchorMode:open?"both":"tension",washer:{ro,ri}};
   const xb=pts.reduce((a,p)=>a+p.x,0)/pts.length, yb=pts.reduce((a,p)=>a+p.y,0)/pts.length, noT=!(pts.reduce((a,p)=>a+(p.x-xb)*(p.x-xb)+(p.y-yb)*(p.y-yb),0)>1e-9);
   const loads=[],sig=[],seen={};
   (S.combos||[]).forEach(c=>{ const l={name:String(c.name||""),P:+c.P||0,Vx:+c.Vx||0,Vy:+c.Vy||0,Mx:+c.Mx||0,My:+c.My||0,T:noT?0:(+c.T||0)}, k=[l.P,l.Vx,l.Vy,l.Mx,l.My,l.T].join("|");
@@ -10869,6 +10869,7 @@ function buildFeaTab(pg){
     list.forEach(i=>{ const a=CC.combos[i], f=bpFeaResOf(st,a); body.appendChild(el("h3",null,"Each anchor, combination “"+a.name+"”"));
       bpFeaTable(body,["Anchor","x (in)","y (in)","Rigid plate ("+Fu+")","FEA ("+Fu+")","Difference ("+Fu+")","Difference"],a.perAnchor.map((p,k)=>[p.n,fmt(p.x,3),fmt(p.y,3),fF(p.t),f.converged?fF(f.T[k]):"no result",f.converged?fF(f.T[k]-p.t):"—",f.converged?bpFeaPctT(f.T[k],p.t):"—"])); });
     body.appendChild(bpNLdiv("div","note","Which forces the checks use:",[["Both sets:","every combination is checked twice, with the rigid-plate forces and, as “(FEA)”, with these; the larger ratio governs each check."],
+      bpCircPlate()? ["Circular plate:","with a round pole at the centre and equally spaced rods, symmetry gives the bolt-group rod forces for any plate thickness while the plate is elastic. They differ when the plate yields, or when the column is not round or not at the centre. The stress and strain of the plate are the main result here."] :
       ["Why they differ:","a flexible plate moves the bearing towards the column and lets the tension side pry on the concrete, so the anchors nearest the column take more. The rigid plate is the limit for a very thick plate."],["Shear:","not from this analysis."]]));
   },pg);
 
@@ -10881,7 +10882,7 @@ function buildFeaTab(pg){
         (bpFeaTube()&&!(bpFeaIn().tw>0)? " (wall thickness ASSUMED: enter it in the input card)" : "")+(done? "; "+fmt(out.mesh.H,0)+" in long, so that the restraint of its loaded end has died out at the plate ("+(q.kind==="W"? "2√(EC_w/GJ), warping" : "1.5D√(D/t), distortion of the tube")+")" : "")+".")); }
     if(done){ const m=out.mesh, k=out.check;
       body.appendChild(el("div","note","Mesh: "+m.stats.elements+" plate elements and "+m.stats.stubElements+" column elements, "+(m.stats.nodes+m.stats.stubNodes)+" nodes, "+m.stats.dof+" unknowns; "+fmt(m.hf,2)+" in at the column walls and anchors, up to "+fmt(m.h,2)+" in elsewhere"+(m.auto? " (automatic"+(m.level? ", refined "+m.level+" time"+(m.level>1?"s":"") : "")+")." : " (size entered).")));
-      if(m.auto) body.appendChild(el("div","note","Automatic rule: size at the walls and anchors = min(t, g/3, L/16), not below t/2 or L/60 (t = plate thickness, g = smallest distance from an anchor to a column wall or plate edge, L = longer plate side); elsewhere up to min(twice that, L/10), growing by 1/4 of the distance. If the mesh check exceeds 5 %, every size is divided by 1.5 and all loads are solved again, at most twice."));
+      if(m.auto) body.appendChild(el("div","note","Automatic rule: size at the walls and anchors = min(t, g/3, L/16), not below t/2 or L/60 (t = plate thickness, g = smallest distance from an anchor to a column wall or plate edge, L = "+(bpCircPlate()? "plate diameter" : "longer plate side")+"); elsewhere up to min(twice that, L/10), growing by 1/4 of the distance. If the mesh check exceeds 5 %, every size is divided by 1.5 and all loads are solved again, at most twice."));
       if(k){ body.appendChild(el("h3",null,"Mesh check, combination “"+(S.combos[st.J.sig.indexOf(k.load)]||{}).name+"” (largest "+(k.by==="T"?"anchor tension":k.by==="smax"?"bearing pressure":"anchor force")+")"));
         bpFeaTable(body,["Mesh","Element size (in)","Plate elements","T_max ("+Fu+")","Peak plastic strain","Peak bearing (ksi)"],[["Coarser",k.coarse],["Used",k.used],["Finer",k.fine]].map(([nm,x])=>[nm,fmt(x.hf,2)+" – "+fmt(x.h,2),x.elements,x.converged?fF(x.T):"no result",x.converged?fmt(100*x.epMax,3)+" %":"—",x.converged?fmt(x.smax,2):"—"]),i=>i===1);
         dcrBox(body,k.change/k.limit,false,{load:100*k.change,cap:100*k.limit,unit:"%",loadSym:"change, used → finer mesh",capSym:"limit"}); } }
@@ -10893,7 +10894,7 @@ function buildFeaTab(pg){
       S.combos.map((q,i)=>{ const f=out.results[st.J.sig[i]]; if(!f.converged) return [q.name,{t:"no result: "+f.reason,fail:1}].concat(new Array(sm?6:8).fill("—"));
         return [q.name,f.lambdaY>=1? "not reached" : fmt(100*f.lambdaY,0)+" % of the load",fmt(f.vmMax,1),{t:fmt(100*f.epMax,3)+" %",fail:f.epMax>BPFEA_LIM},f.epAt? fmt(f.epAt.x,1)+", "+fmt(f.epAt.y,1)+" ("+f.epAt.face+")" : "—",fmt(f.tauMax,1),fmt(Math.max(0,f.wMax),4)].concat(sm? [fmt(Math.max(0,-f.wMin),4)] : [fmt(f.smax,2),fmt(f.smax/bc.phiFp,2),fmt(f.Abear,0)]); }),i=>i===ci);
     const e=bpFeaStrain(st); dcrBox(body,e.fail.length? Infinity : e.ep/BPFEA_LIM,false,{load:100*e.ep,cap:100*BPFEA_LIM,unit:"%",dec:3,loadSym:"peak equivalent plastic strain",capSym:"limit",basis:e.combo+(e.fine?", finer mesh of the mesh check":"")});
-    body.appendChild(bpNLdiv("div","note","Reading this table:",[["Strain limit:","5 % is common European practice for shell models (EN 1993-1-5 Annex C); here it is applied to the largest strain at any layer. It is not an AISC limit. The AISC DG1 thickness check on the Base Plate tab always stays."],
+    body.appendChild(bpNLdiv("div","note","Reading this table:",[["Strain limit:","5 % is common European practice for shell models (EN 1993-1-5 Annex C); here it is applied to the largest strain at any layer. It is not an AISC limit. The "+(bpCircPlate()? "bending-line" : "AISC DG1")+" thickness check on the Base Plate tab always stays."],
       ["AISC 360-16 Commentary K (HSS connections, for comparison only):","peak strain not above 0.02/t = "+fmt(2/Math.max(S.plate.t,1e-6),2)+" % with elements about as large as the thickness: "+(e.ep>0.02/S.plate.t+1e-12? "EXCEEDED here, review the plate." : "met here.")],
       ["Strain and mesh:","the peak sits at the column flange tips or corners and grows on finer meshes; the anchor forces change far less."]]
       .concat(sm? [] : [["Bearing:","a linear bedding has no crushing cap, so its peak near a column wall can exceed φf_p = "+fmt(bc.phiFp,2)+" ksi without the bearing check failing; that check (Concrete Embedment tab, ACI 318-19 §22.8) uses the DG1 block and the rigid-plate pressure. A ratio well above 1 means the concrete would yield locally and the bearing spread: consider a thicker plate."]])));
@@ -10922,7 +10923,7 @@ function buildFeaTab(pg){
   mkSection("feBasis",SN()+"Assumptions and Limits",body=>{
     body.appendChild(bpNLdiv("div","note","What this analysis is:",BPFEA_ASSUME));
     body.appendChild(bpNLdiv("div","note","Basis:",[["ACI 318-19 §17.2.1 and R17.2.1:","anchor groups are designed for forces from an elastic analysis, which assumes that the attachment is stiff enough. Here the anchors and the bedding are elastic and the plate has its real stiffness, so the assumption is checked instead of made."],
-      ["AISC DG1:","the thickness check on the Base Plate tab stays in force, with the higher anchor force; a thinner plate is not justified by this analysis."],
+      [bpCircPlate()? "Bending line:" : "AISC DG1:","the thickness check on the Base Plate tab stays in force, with the higher anchor force; a thinner plate is not justified by this analysis."],
       ["Checked against:","closed-form plate, strip and column solutions, a rigid-plate solve and the program OpenSees (tests/engine/plate-fea.test.mjs)."]]));
   },pg);
 }
@@ -10937,7 +10938,7 @@ function bpFeaPlot(body,r,q,title,dec,name){
   let lo=Math.min(...v), hi=Math.max(...v); if(q!=="w") lo=0; if(!(hi>lo)) hi=lo+1e-9;
   F.el.forEach(e=>{ const m=(v[e[0]]+v[e[1]]+v[e[2]]+v[e[3]])/4, pg=document.createElementNS(SVGNS,"polygon"), off=q==="p"&&!(m>0), c=off? "#ffffff" : "rgb("+bpFeaCol((m-lo)/(hi-lo)).join(",")+")";
     pg.setAttribute("points",e.map(n=>X(F.x[n]).toFixed(1)+","+Y(F.y[n]).toFixed(1)).join(" ")); pg.setAttribute("fill",c); pg.setAttribute("stroke",off?"#dddddd":c); pg.setAttribute("stroke-width","0.5"); if(!S.ui.printing) tip(pg,fmt(m,dec+1)); svgHost(s).appendChild(pg); });
-  rect(s,X(-P.B/2),Y(P.N/2),P.B*sc,P.N*sc,"none","#333",1.2); colPlanDraw(s,X,Y,sc,{fill:"none",stroke:"#ffffff",sw:2.4,label:false}); colPlanDraw(s,X,Y,sc,{fill:"none",stroke:"#111111",sw:1,label:false});
+  if(bpCircPlate()) circ(s,X(0),Y(0),P.D/2*sc,"none","#333",1.2); else rect(s,X(-P.B/2),Y(P.N/2),P.B*sc,P.N*sc,"none","#333",1.2); colPlanDraw(s,X,Y,sc,{fill:"none",stroke:"#ffffff",sw:2.4,label:false}); colPlanDraw(s,X,Y,sc,{fill:"none",stroke:"#111111",sw:1,label:false});
   const pts=anchorCoords(), ro=Math.max(5,(+S.anchor.dia||1)*sc/2); pts.forEach((p,i)=>{ circ(s,X(p.x),Y(p.y),ro,"#ffffff","#111",1.2); const t=txt(s,X(p.x),Y(p.y)-ro-3,fF(r.T[i]),null,"middle",9.5,"#111"); t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3"); });
   const lx=W-78, ly=cy-90, n=18; for(let i=0;i<n;i++) rect(s,lx,ly+(n-1-i)*10,14,10.4,"rgb("+bpFeaCol((i+0.5)/n).join(",")+")","none",0); [0,0.5,1].forEach(f=>txt(s,lx+19,ly+n*10*(1-f)+(f===1?8:f===0?0:4),fmt(lo+(hi-lo)*f,dec),"lblTxt","start",9.5,"#333"));
   txt(s,W/2,18,title+", combination "+name,"lblTxt","middle",10); txt(s,cx,H-10,"numbers at the anchors: FEA force ("+forceUnit()+", + tension)"+(q==="p"?"; white: lifted off":""),"lblTxt","middle",9,"#555");
@@ -10976,7 +10977,7 @@ function bpFea3D(body,r,c0){
   function clear(){ if(three&&three.grp){ three.scene.remove(three.grp); three.grp.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ if(o.material.map) o.material.map.dispose(); o.material.dispose(); } }); three.grp=null; } }
   const ask=()=>{ if(queued) return; queued=true; requestAnimationFrame(()=>{ queued=false; if(three&&holder.isConnected) shot(); else if(BPFEA.view&&!holder.isConnected){ BPFEA.view.dispose(); BPFEA.view=null; } }); };
   function shot(){ const {cam,ren,scene}=three, R=1.75*Math.hypot(P.B,P.N)/V.z, t=[0,0.12*colD,0]; cam.position.set(t[0]+R*Math.cos(V.rx)*Math.sin(V.ry),t[1]+R*Math.sin(V.rx),t[2]+R*Math.cos(V.rx)*Math.cos(V.ry)); cam.lookAt(t[0],t[1],t[2]); ren.render(scene,cam); }
-  function label(str){ const c=document.createElement("canvas"), x=c.getContext("2d"), f="bold 40px sans-serif"; x.font=f; const w=Math.ceil(x.measureText(str).width)+16; c.width=w; c.height=52; x.font=f; x.lineWidth=8; x.strokeStyle="#fff"; x.strokeText(str,8,40); x.fillStyle="#7f0000"; x.fillText(str,8,40); const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})), k=0.055*L; s.scale.set(k*w/52,k,1); return s; }
+  function label(str,col){ const c=document.createElement("canvas"), x=c.getContext("2d"), f="bold 40px sans-serif"; x.font=f; const w=Math.ceil(x.measureText(str).width)+16; c.width=w; c.height=52; x.font=f; x.lineWidth=8; x.strokeStyle="#fff"; x.strokeText(str,8,40); x.fillStyle=col; x.fillText(str,8,40); const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})), k=0.055*L; s.scale.set(k*w/52,k,1); return s; }
   function draw(){
     if(!three) return; clear(); const g=three.grp=new THREE.Group(), k=auto*V.scale, q=BPFEA.q, top=bpFeaVals(F,q,"top"), bot=bpFeaVals(F,q,"bot"), all=top.concat(bot); let lo=q==="w"?Math.min(...all):0, hi=Math.max(...all); if(!(hi>lo)) hi=lo+1e-9;
     const at=(n,z)=>W3(F.x[n]+k*F.u[n],F.y[n]+k*F.v[n],k*F.w[n]+z), face=(vals,z,up)=>{ const pos=[],col=[]; F.el.forEach(e=>{ (up? [0,1,2,0,2,3] : [0,2,1,0,3,2]).forEach(i=>{ const n=e[i], cc=bpFeaCol((vals[n]-lo)/(hi-lo)); pos.push(...at(n,z)); if(q==="p"&&!(vals[n]>0)) col.push(0.93,0.93,0.93); else col.push(cc[0]/255,cc[1]/255,cc[2]/255); }); });
@@ -10991,8 +10992,8 @@ function bpFea3D(body,r,c0){
     if(V.stub){ const p=n=>{ const a=st0.xyz[n], d=st0.d[n]; return W3(a[0]+k*d[0],a[1]+k*d[1],a[2]+k*d[2]); }, tri=[],ln=[]; st0.el.forEach(e=>{ const za=st0.xyz[e[0]][2], zb=st0.xyz[e[2]][2]; if(za>=zTop-1e-6) return; const q4=e.map(p); if(zb>zTop){ const f=(zTop-za)/(zb-za); q4[3]=q4[0].map((v,i)=>v+f*(q4[3][i]-v)); q4[2]=q4[1].map((v,i)=>v+f*(q4[2][i]-v)); } tri.push(...q4[0],...q4[1],...q4[2],...q4[0],...q4[2],...q4[3]); for(let i=0;i<4;i++) ln.push(...q4[i],...q4[(i+1)%4]); });
       const b=new THREE.BufferGeometry(); b.setAttribute("position",new THREE.Float32BufferAttribute(tri,3)); g.add(new THREE.Mesh(b,new THREE.MeshBasicMaterial({color:0xb9c6d6,transparent:true,opacity:0.45,side:THREE.DoubleSide,depthWrite:false}))); if(V.mesh) seg(ln,0x3a6ea5,0.35); }
     /* undeformed plate outline; anchors with their forces */
-    const o=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>W3(a*P.B/2,b*P.N/2,0)), ol=[]; o.forEach((p,i)=>ol.push(...p,...o[(i+1)%4])); seg(ol,0x999999,0.8);
-    const tm=Math.max(1e-9,...r.T.map(Math.abs)), al=[]; anchorCoords().forEach((p,i)=>{ const f=r.T[i]; al.push(...W3(p.x,p.y,z0+0.025*L),...W3(p.x,p.y,-z0-0.28*L)); if(Math.abs(f)>1e-6*tm){ const h=0.24*L*Math.abs(f)/tm, d=f>0?-1:1; g.add(new THREE.ArrowHelper(new THREE.Vector3(0,d,0),new THREE.Vector3(...W3(p.x,p.y,d>0?-z0-h-0.02*L:-z0-0.02*L)),h,f>0?0xb71c1c:0x1e7d32,Math.min(0.05*L,0.5*h),0.03*L)); } const s=label(fF(f)); s.position.set(...W3(p.x,p.y,z0+0.05*L)); g.add(s); }); seg(al,0x555555,1);
+    const o=bpCircPlate()? Array.from({length:48},(_,i)=>W3(P.D/2*Math.cos(i*Math.PI/24),P.D/2*Math.sin(i*Math.PI/24),0)) : [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>W3(a*P.B/2,b*P.N/2,0)), ol=[]; o.forEach((p,i)=>ol.push(...p,...o[(i+1)%4])); seg(ol,0x999999,0.8);
+    const tm=Math.max(1e-9,...r.T.map(Math.abs)), al=[]; anchorCoords().forEach((p,i)=>{ const f=r.T[i]; al.push(...W3(p.x,p.y,z0+0.025*L),...W3(p.x,p.y,-z0-0.28*L)); if(Math.abs(f)>1e-6*tm){ const h=0.24*L*Math.abs(f)/tm, d=f>0?-1:1; g.add(new THREE.ArrowHelper(new THREE.Vector3(0,d,0),new THREE.Vector3(...W3(p.x,p.y,d>0?-z0-h-0.02*L:-z0-0.02*L)),h,f>0?0xb71c1c:0x1e7d32,Math.min(0.05*L,0.5*h),0.03*L)); } const s=label(fF(f),f<-1e-6*tm?"#0b4d1a":"#7f0000"); s.position.set(...W3(p.x,p.y,z0+0.05*L)); g.add(s); }); seg(al,0x555555,1);
     three.scene.add(g); shot();
     leg.innerHTML=""; const n=el("b",null,(Q.find(x=>x[0]===q)||["",""])[1]+(q==="vm"||q==="ep"? ", "+(V.face==="top"?"top":"bottom")+" face" : "")); leg.appendChild(n); const dd=q==="w"?4:q==="ep"?3:2, bg=el("span"); bg.style.cssText="display:inline-block;width:180px;height:12px;border:1px solid #555;background:linear-gradient(90deg,"+BPFEA_CM.map(x=>"rgb("+x.join(",")+")").join(",")+")";
     leg.appendChild(el("span",null,fmt(lo,dd))); leg.appendChild(bg); leg.appendChild(el("span",null,fmt(hi,dd))); leg.appendChild(el("span","note","Deformations drawn × "+fmt(k,0)+". Arrows: anchor forces ("+forceUnit()+")."));
@@ -18254,7 +18255,8 @@ manPart("p4a","4A. Base Plate Mechanics",[
  "<b>Plate:</b> 4-node shell elements with bending, transverse shear and in-plane forces; E = 29,000 ksi, &nu; = 0.3; von Mises steel at the design yield 0.9F<sub>y</sub> (AISC 360-16 App. 1 &sect;1.3.3a) with a tangent modulus E/1000 after yield. The load is applied in steps from first yield.",
  "<b>Column:</b> an elastic shell stub at its real position on the plate, welded rigidly along the wall centrelines, long enough that its loaded end does not matter. HSS and custom columns need their wall thickness.",
  "<b>Concrete and grout:</b> compression-only bedding with the same K<sub>c</sub> = E<sub>conc</sub>/D as the rigid-plate solve. The plate can lift off and pry.",
- "<b>Anchors:</b> springs with the same K<sub>a</sub> = E<sub>s</sub>A<sub>se</sub>/h<sub>ef</sub>, acting on the nut and washer ring; tension only for a flush or grouted plate, both directions without bedding for an open stand-off."
+ "<b>Anchors:</b> springs with the same K<sub>a</sub> = E<sub>s</sub>A<sub>se</sub>/h<sub>ef</sub>, acting on the nut and washer ring; tension only for a flush or grouted plate, both directions without bedding for an open stand-off.",
+ "<b>Circular plates</b> (double-nut pole base): rings of elements around the pole. With a round pole at the centre and equally spaced rods the rod forces stay those of the elastic bolt group until the plate yields, so there the plate's stress and strain are the main result. The bending-line check of the Base Plate tab always stays."
 ]},
 {p:"With the same springs, a very thick plate gives the rigid-plate forces again."},
 {key:"<b>What governs.</b> Every load combination gets a second set of anchor forces, listed as &ldquo;(FEA)&rdquo;. Every check runs on both sets and the larger ratio governs, so turning the analysis on never lowers a ratio. Shear per anchor and torsion are not taken from it."},

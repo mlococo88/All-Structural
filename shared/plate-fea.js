@@ -42,7 +42,7 @@
 
    API (window.SharedPlateFea)
    build(model)            -> prepared model (mesh, stub, ordering), reusable for every load of the same geometry
-     model = { plate: { shape: 'rect', B, N, t, E, nu, Fy, Et },      B along x, N along y; Fy = design yield (already reduced);
+     model = { plate: { shape: 'rect', B, N, t, E, nu, Fy, Et },      B along x, N along y (or shape: 'circle', D); Fy = design yield (already reduced);
                                                                        Et = tangent modulus after yield
                column: null | { kind: 'W', b, d, tf, tw } | { kind: 'rect', b, d, t } | { kind: 'round', D, t }
                               + { x, y, H, E? },                        (x, y) = column centroid on the plate; H = stub height
@@ -264,9 +264,10 @@
     /* grid lines from −L/2 to L/2 through the positions `at` (column walls). Spacing: at most h, reduced to hf at the positions in
        `at` and `soft` (anchors) and growing away from them by GROW per unit length: size(x) = min(h, hf + GROW·distance) */
     const GROW = 0.25;
-    function lines(L, h, at, hf, soft) {
+    const lines = (L, h, at, hf, soft) => graded(-L / 2, L / 2, h, at, hf, soft);
+    function graded(x0, x1, h, at, hf, soft) {   /* the same between any two ends */
       hf = hf > 0 && hf < h ? hf : h;
-      const tol = 0.02 * hf, p = [-L / 2, L / 2]; (at || []).slice().sort((a, b) => a - b).forEach(v => { if (v > -L / 2 + tol && v < L / 2 - tol && !p.some(q => Math.abs(q - v) < tol)) p.push(v); });
+      const tol = 0.02 * hf, p = [x0, x1]; (at || []).slice().sort((a, b) => a - b).forEach(v => { if (v > x0 + tol && v < x1 - tol && !p.some(q => Math.abs(q - v) < tol)) p.push(v); });
       p.sort((a, b) => a - b); const fc = hf < h ? (at || []).concat(soft || []) : [], sz = x => { let s = h; for (const f of fc) s = Math.min(s, hf + GROW * Math.abs(x - f)); return s; };
       const o = [p[0]];
       for (let i = 1; i < p.length; i++) { const a = p[i - 1], l = p[i] - a, M = 200, cum = [0]; for (let k = 0; k < M; k++) cum.push(cum[k] + l / M / sz(a + l * (k + 0.5) / M));
@@ -294,6 +295,23 @@
       for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < nx; i++) { const a = j * nx + i; el.push([a, a + 1, a + nx + 1, a + nx]); }
       return { xy, el };
     }
+    /* circular plate of diameter D: a core block of m × m elements, its edge half way between a square and a circle, then rings of n = 4m
+       elements at equal angles (the first at 0°) out to the plate edge. A ring lies on the wall of a concentric round column (radius rw),
+       whose facets then have the same nodes; rings are finer at the wall and at the anchors (radii `soft`) */
+    function discMesh(D, h, hf, rw, soft) {
+      const R = D / 2, rf = Math.max(rw || 0, ...(soft || []).filter(r => r < R), 0.5 * R), n = 8 * Math.max(3, Math.ceil(2 * Math.PI * Math.max((rw || 0) / hf, rf / Math.min(h, 1.5 * hf)) / 8)), m = n / 4, r0 = 0.62 * (rw > 0 ? rw : 0.5 * R);
+      const xy = [], el = [], id = Array.from({ length: m + 1 }, () => new Array(m + 1));
+      /* core edge at angle a: between the circle r0 and the square inscribed in it */
+      const edge = a => { const q = 1 / (Math.SQRT2 * Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))), r = r0 * (0.4 + 0.6 * q); return [r * Math.cos(a), r * Math.sin(a)]; }, A = (k, t) => edge(-3 * Math.PI / 4 + (k + t) * Math.PI / 2);
+      for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) { const u = i / m, v = j / m, b = A(0, u), r = A(1, v), t = A(2, 1 - u), l = A(3, 1 - v), c = [A(0, 0), A(1, 0), A(2, 0), A(3, 0)], w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];   /* transfinite interpolation of the four sides */
+        id[j][i] = xy.length; xy.push([0, 1].map(k => (1 - v) * b[k] + u * r[k] + v * t[k] + (1 - u) * l[k] - w[0] * c[0][k] - w[1] * c[1][k] - w[2] * c[2][k] - w[3] * c[3][k])); }
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) el.push([id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j + 1][i]]);
+      /* the core's edge nodes counter-clockwise from −135°, turned so that the list starts at 0° */
+      let ring = []; for (let i = 0; i < m; i++) ring.push(id[0][i]); for (let j = 0; j < m; j++) ring.push(id[j][m]); for (let i = m; i > 0; i--) ring.push(id[m][i]); for (let j = m; j > 0; j--) ring.push(id[j][0]); ring = ring.slice(3 * n / 8).concat(ring.slice(0, 3 * n / 8));
+      const r1 = r0 * 1.25, rs = [r1].concat(graded(r1, R, h, rw > r1 ? [rw] : [], hf, soft).slice(1));
+      for (const r of rs) { const nx = []; for (let k = 0; k < n; k++) { const a = 2 * Math.PI * k / n; nx.push(xy.length); xy.push([r * Math.cos(a), r * Math.sin(a)]); } for (let k = 0; k < n; k++) { const q = (k + 1) % n; el.push([ring[k], nx[k], nx[q], ring[q]]); } ring = nx; }
+      return { xy, el, n };
+    }
     /* plan of the column walls: [{ a: [x, y], b: [x, y], t }] on their centrelines, about the column centroid */
     function walls(c) {
       if (c.kind === 'W') { const y = (c.d - c.tf) / 2, b = c.b / 2; return [{ a: [-b, -y], b: [b, -y], t: c.tf }, { a: [-b, y], b: [b, y], t: c.tf }, { a: [0, -y], b: [0, y], t: c.tw }]; }
@@ -311,7 +329,7 @@
        their nodes; a round tube has facets of length ≤ h, at least 24 */
     function stubMesh(c, h, zb, cutX, cutY) {
       const plan = [], seg = [], key = new Map(), add = (x, y) => { const k = Math.round(x * 1e6) + ',' + Math.round(y * 1e6); if (!key.has(k)) { key.set(k, plan.length); plan.push([x, y]); } return key.get(k); };
-      if (c.kind === 'round') { const r = (c.D - c.t) / 2, n = Math.max(24, 8 * Math.ceil(2 * Math.PI * r / h / 8)), id = []; for (let i = 0; i < n; i++) id.push(add(c.x + r * Math.cos(2 * Math.PI * i / n), c.y + r * Math.sin(2 * Math.PI * i / n)));
+      if (c.kind === 'round') { const r = (c.D - c.t) / 2, n = c.facets || Math.max(24, 8 * Math.ceil(2 * Math.PI * r / h / 8)), id = []; for (let i = 0; i < n; i++) id.push(add(c.x + r * Math.cos(2 * Math.PI * i / n), c.y + r * Math.sin(2 * Math.PI * i / n)));
         for (let i = 0; i < n; i++) seg.push([id[i], id[(i + 1) % n], c.t]);
       } else for (const w of walls(c)) {
         const ax = c.x + w.a[0], ay = c.y + w.a[1], bx = c.x + w.b[0], by = c.y + w.b[1], ho = Math.abs(by - ay) < 1e-9, p0 = ho ? ax : ay, p1 = ho ? bx : by, lo = Math.min(p0, p1), hi = Math.max(p0, p1), tol = 0.02 * h;
@@ -410,6 +428,9 @@
       else if (!P.shape || P.shape === 'rect') { if (!(P.B > 0) || !(P.N > 0)) bad('plate size must be positive');
         const sx = ax.slice(), sy = ay.slice(); if (c && c.kind === 'round') { const r = (c.D - c.t) / 2; for (const f of [-1, 0, 1]) { sx.push(c.x + f * r); sy.push(c.y + f * r); } }
         cutX = lines(P.B, h, cutX, hf, sx); cutY = lines(P.N, h, cutY, hf, sy); mesh = rectMesh(cutX, cutY); }
+      else if (P.shape === 'circle') { if (!(P.D > 0)) bad('plate diameter must be positive'); const con = c && c.kind === 'round' && Math.hypot(c.x, c.y) < 1e-9, rw = con ? (c.D - c.t) / 2 : 0;
+        if (rw && !(c.D < P.D)) bad('the column extends beyond the plate');
+        mesh = discMesh(P.D, h, hf, rw, (model.anchors || []).map(a => Math.hypot(a.x, a.y))); if (con) c.facets = mesh.n; else if (c && c.kind !== 'round') { cutX = lines(P.D, h, cutX, hf, ax); cutY = lines(P.D, h, cutY, hf, ay); } }   /* the nodes of straight walls; the plate mesh does not follow them */
       else bad('plate shape ' + P.shape);
       const cache = new Map(); mesh.box = []; mesh.Q = [];
       mesh.el.forEach(n => { const X = n.map(i => mesh.xy[i]), x = X.map(p => p[0]), y = X.map(p => p[1]); mesh.box.push([Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]);
@@ -655,7 +676,7 @@
       return { ok: n > 0 && results.every(r => r.converged), mesh: Object.assign(size(level), { level, auto, stats: at(level).stats, H: at(level).col ? at(level).col.c.H : 0 }), results, check };
     }
     function run(job, on) { const g = runSteps(job); for (;;) { const q = g.next(); if (q.done) return q.value; if (on) on(q.value.at, q.value.n, q.value.name); } }
-    return { build, solve, run, runSteps, autoMesh, stubHeight, fields, shellK, reaction, returnMap: (mt, a) => { returnMap(mt, ...a); return Object.assign({}, RM); }, _: { quad, symbolic, factorize, place, solveL, stubMesh, condense, rectMesh, lines, washerRing, LZ, LW } };
+    return { build, solve, run, runSteps, autoMesh, stubHeight, fields, shellK, reaction, returnMap: (mt, a) => { returnMap(mt, ...a); return Object.assign({}, RM); }, _: { quad, symbolic, factorize, place, solveL, stubMesh, condense, rectMesh, discMesh, lines, washerRing, LZ, LW } };
   }
   const api = factory();
   /* a worker that defines the API and answers { id, job } with { id, at, n, name } (progress) and { id, out } or { id, error } */

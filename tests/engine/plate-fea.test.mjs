@@ -180,6 +180,27 @@ test('whole model against OpenSees 3.7.1 (ShellMITC4, same nodes, point anchors)
   cmp(run(1, { P: -20, Mx: 800, My: 600, Vx: 15, Vy: 10 }), [11.233, 0, 37.776, 17.027], 86.036, 0.006, 'yielded, biaxial with shear, t = 1');
 });
 
+/* circular plate: core block + rings */
+const bolts = (n, R, a0 = 0) => Array.from({ length: n }, (_, i) => ({ x: R * Math.cos(a0 + 2 * Math.PI * i / n), y: R * Math.sin(a0 + 2 * Math.PI * i / n) }));
+const pole = o => Object.assign({ plate: { shape: 'circle', D: 24, t: 1.25, Fy: 32.4 }, column: { kind: 'round', D: 10.75, t: 0.349 }, anchors: bolts(8, 9.5, Math.PI / 8), Ka: 29000 * 0.606 / 12, Kc: 0, anchorMode: 'both', washer: { ro: 1.2, ri: 0.9 }, h: 1.6, hf: 0.8 }, o);
+test('circular plate under uniform load: clamped qR⁴/64D, simply supported (5 + ν)/(1 + ν)·qR⁴/64D, M at the centre (1 + ν)qR²/16 and (3 + ν)qR²/16', () => {
+  const m = F._.discMesh(20, 1, 0.8, 5, []), R = 10, q = 1e-4; rel(m.el.reduce((a, e) => { const X = e.map(i => m.xy[i]); return a + X.reduce((s, p, i) => s + (p[0] * X[(i + 1) % 4][1] - X[(i + 1) % 4][0] * p[1]) / 2, 0); }, 0), m.n / 2 * Math.sin(2 * Math.PI / m.n) * R * R, 1e-9, 'area of the regular n-gon');
+  for (const cl of [true, false]) { const t = 0.1, fix = []; m.xy.forEach(([x, y], i) => { if (Math.hypot(x, y) > R - 1e-6) { fix.push([i, 2]); if (cl) fix.push([i, 3], [i, 4]); } }); const c = m.xy.findIndex(p => Math.hypot(...p) < 1e-9); fix.push([c, 0], [c, 1], [0, 0]);
+    const S = F.build({ plate: { t }, mesh: m, h: 1, fix }), r = F.solve(S, { q }, { plastic: false }), D = E * t ** 3 / 12 / (1 - nu * nu); assert.ok(r.converged, r.reason); rel(-r.u[S.dof(c, 2)], (cl ? 1 : (5 + nu) / (1 + nu)) * q * R ** 4 / 64 / D, 0.01, cl ? 'clamped' : 'simply supported'); rel(F.fields(S, r).vmTop[c] * t * t / 6, (cl ? 1 + nu : 3 + nu) * q * R * R / 16, 0.015, 'centre moment'); }
+});
+test('pole base, concentric round pole, equal rods: elastic rod forces are the bolt group P/n + Mx·y/Σy² − My·x/Σx² for any thickness (symmetry)', () => {
+  const L = { P: -10, Mx: 900, My: 300 }, m = pole(), s2 = m.anchors.reduce((s, a) => s + a.y * a.y, 0), T = m.anchors.map(a => L.P / 8 + L.Mx * a.y / s2 - L.My * a.x / s2); near(s2, 8 * 9.5 ** 2 / 2, 1e-9, 'Σy² = n·R²/2 = 361');
+  for (const t of [0.75, 1.25, 3]) { const r = F.solve(F.build(pole({ plate: { shape: 'circle', D: 24, t, Fy: 32.4 } })), L, { plastic: false }); r.T.forEach((v, i) => near(v, T[i], 0.02, `t = ${t}, rod ${i + 1}`)); }
+  const y = F.solve(F.build(pole({ plate: { shape: 'circle', D: 24, t: 1, Fy: 32.4 } })), L); assert.ok(y.converged && y.epMax > 1e-3); near(y.T.reduce((a, v) => a + v, 0), -10, 1e-4, 'ΣT, yielded'); near(y.eq.Mx, 0, 1e-3, 'ΣMx, yielded');
+  /* stiff plate, W column and an eccentric pole: the bolt group with the moments at the plate centre */
+  for (const [nm, c] of [['W', { kind: 'W', b: 8, d: 8, tf: 0.435, tw: 0.285 }], ['eccentric pole', { kind: 'round', D: 10.75, t: 0.349, x: 1, y: -0.5 }]]) { const p = pole({ column: { ...c, E: E * 1e4 }, plate: { shape: 'circle', D: 24, t: 1.25, E: E * 1e4 } }), r = F.solve(F.build(p), L), ex = c.x || 0, ey = c.y || 0; r.T.forEach((v, i) => near(v, L.P / 8 + (L.Mx + L.P * ey) * p.anchors[i].y / s2 - (L.My - L.P * ex) * p.anchors[i].x / s2, 0.03, nm + ', rod ' + (i + 1))); }
+});
+test('pole base with 5 rods out of 6 against OpenSees 3.7.1 (same nodes, point springs): elastic and yielded', () => {
+  const D = F._.discMesh(24, 1.2, 0.8, (10.75 - 0.349) / 2, [9.5]), at = a => D.xy.reduce((b, p) => Math.hypot(p[0] - a.x, p[1] - a.y) < Math.hypot(b.x - a.x, b.y - a.y) - 1e-12 ? { x: p[0], y: p[1] } : b, { x: 1e9, y: 1e9 }), an = bolts(6, 9.5).filter((_, i) => i !== 4).map(at); near(an[0].x, 9.1391, 1e-3, 'the rods sit on mesh nodes'); near(an[1].y, 7.7383, 1e-3, 'rod 2');
+  const S = F.build(pole({ mesh: { xy: D.xy, el: D.el }, anchors: an, column: { kind: 'round', D: 10.75, t: 0.349, H: 18, facets: D.n }, washer: { ro: 1e-4, ri: 0 } })), L = { P: -10, Vx: 5, Vy: 3, Mx: 700, My: 300 };
+  const e = F.solve(S, L, { plastic: false }), y = F.solve(S, L); assert.ok(e.converged && y.converged); [-10.463, 19.644, 28.248, -4.862, -42.567].forEach((v, i) => near(e.T[i], v, 0.03, 'elastic, rod ' + (i + 1))); [-10.810, 19.643, 28.597, -5.210, -42.220].forEach((v, i) => near(y.T[i], v, 0.05, 'yielded, rod ' + (i + 1)));
+});
+
 test('mesh: convergence of the anchor forces, and a stub that does not match the plate mesh', () => {
   const T = (h, hf, o) => Math.max(...F.solve(F.build(base(1.5, h, { hf, ...o })), { P: -20, Mx: 800, My: 600 }).T), fine = T(1, 0.35);
   rel(T(2, 2), fine, 0.01, '2 in elements'); rel(T(1.67, 0.83), fine, 0.005, 'automatic size'); rel(T(1, 1), fine, 0.005, '1 in elements');
