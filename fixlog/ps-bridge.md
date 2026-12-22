@@ -12624,3 +12624,21 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 
 ## 2026-12-21 — SHLL-IJ — The PS35-D4 rule (I or J out of range) from the shared engine (no result changes)
 - `engine/lldf-fg.js` compute: `IJout`, `gV` from `SharedLLDF.boxShear` (was written here). Bit-identical on 40,000 random inputs. fixlog/shared-lldf.md SHLL-IJ.
+
+## 2026-12-22 — TS0 — no deck slab (t_s = 0) on a skewed bridge: no negative moment distribution factor   [§4 CALCULATION CHANGE: type (k) girders with t_s = 0 and skew > 0]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"), the pending note of 2026-12-12 from the MIDAS Beam add-in chat.
+- **Problem:** `engine/pbd-lldf-flexure.js` `distFactors` guards `ts3 = Math.max(ts**3, 1e-6)`, so with t_s = 0 the term K_g / (12 L t_s³) is about 10⁹. c₁ = 0.25 (K_g / (12 L t_s³))^0.25 (S/L)^0.5 is then about 13 in the check case below and r_M = 1 − c₁ tan^1.5 θ is **negative** from θ = 30°: DF_M, the LL+IM moments and the stresses have the wrong sign (**unconservative**). At every skew c_V = 1 + 0.20 (12 L t_s³ / K_g)^0.3 tanθ was about 1.0000: the shear increase of a skewed bridge was lost (**unconservative**, not in the note). The PCI, NEBT and NEDBT I-girders and the MassDOT spread boxes with t_s = 0 are affected; NEXT and types (f) / (g) are not.
+- **Where:**
+  - `apps/ps-bridge/engine/lldf-shared.js`: new `noSlabOn(inp)`, `noSlab(df, inp, g)`, `nsNote(df)`; `adjust`: `if (!applies(df0, inp, g)) return noSlab(df0, inp, g);` (was `return df0;`). `noSlab`: `skM = 1, skV = 1 + 0.20 * kv * Math.tan(θ)`, `kv = SharedLLDF.KG_SIMPLE_BY.k.v` (0.85); `df.ns = { kv, rM0, cV0 }`. Innermost, so the lever rule, the rigid section, the LL-O options, RIDOT's cases and the pier factors take it.
+  - `engine/lldf-lever.js` `wantsRun`: `|| !!(W.PSBLldfShared && W.PSBLldfShared.noSlabOn(inp))`, so a project without the complete cross-section record takes it too.
+  - `engine/worked.js` (anchor `// TS0 (2026-12-22)`): steps `ld.skM`, `ld.skV` for `df.ns`; no `ld.c1` step then. `ui/loads.js` `#ts0Note`. `engine/sections.js` `noTopText`: "(on a skewed bridge no skew reduction r_M is taken on it)".
+- **Before:** r_M = 1 − 0.25 (K_g / (12 L 10⁻⁶))^0.25 (S/L)^0.5 tan^1.5 θ; c_V = 1 + 0.20 (12 L 10⁻⁶ / K_g)^0.3 tanθ.
+- **After:** r_M = 1.0; c_V = 1 + 0.20 (0.85) tanθ. The factors before skew are not changed: PS-42 (engineer 2026-11-14) keeps the type (k) equations with t_s = 0, flagged as likely very conservative.
+- **Decisions (stated in the tool, `#ts0Note` and the worked steps):** (1) r_M is a reduction and its coefficient has no value without a slab, so it is not taken; (2) the shear correction is an increase, so it is kept, with the constant the specification gives for the stiffness term.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table 4.6.2.2.2e-1 (r_M, types a, e, k), Table 4.6.2.2.3c-1 (c_V), Table 4.6.2.2.1-3 (constant values, type (k): (12 L t_s³ / K_g)^0.3 = 0.85).
+- **Check case:** interior girder, S 8 ft, L 100 ft, I 260,741 in⁴, A 789 in², y_b 24.73 in, h 54 in, haunch 2 in, E_cg/E_cd 1.25, t_s = 0. e_g = 54 + 2 − 24.73 = 31.27 in; K_g = 1.25 (260,741 + 789 × 31.27²) = 1,290,300 in⁴; g_M2 = 4.430 (not changed); g_V2 = 0.2 + 8/12 − (8/35)² = 0.8144.
+  - θ = 30°: r_M −4.617 → 1.0, DF_M −20.45 → **4.430**; c_V 1.0002 → 1 + 0.17 (0.57735) = 1.0981, DF_V 0.8146 → **0.8944**.
+  - θ = 45°: r_M −11.80 → 1.0, DF_M −52.29 → **4.430**; c_V 1.0004 → 1.1700, DF_V 0.8147 → **0.9529**.
+  - θ = 0: no change. t_s = 8 in, 30°: DF_M 0.646, no change.
+- **How verified:** new `tests/engine/psbridge-ts0.test.mjs` (NEDBT and BT, interior and exterior, 20° / 30° / 45°, with and without `inputs.lever`; a slab, NEXT D and a box beam not changed; the steps and the note). Full psbridge engine suite.
+- **Other copies:** the MIDAS Beam Excel add-in ports `distFactors` (its own repository, not checked here).
