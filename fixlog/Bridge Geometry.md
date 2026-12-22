@@ -2408,3 +2408,12 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Bridge Geometry.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; BGVER), output pop-out windows (OPOP, #2066).
 - **Sources looked for on 2026-12-08 and not reachable from the session (for a later comparison):** the NCDOT Structure Design Manual figure "Vertical Parabolic Curve – Equal Tangent Example" (connect.ncdot.gov) and the University of Idaho NIATT geometric design examples (www.webpages.uidaho.edu). Also wanted: a state DOT deck-elevation / beam-seat sheet with a skewed bearing line and a cross slope.
+
+## 2026-12-22 — BGHM: deck elevation heatmap: no blank column after each pier   [display only; no computed elevation changes]
+- **Problem:** with chorded girders the heatmap samples the deck in equal steps over the whole bridge and joins only rows of the same span. The strip between the last row of one span and the first row of the next was never filled, and contour lines stopped there (open item of 2026-11-07).
+- **Where:** `drawHeatmap`, chorded branch of the sample grid, anchor `BGHM (2026-12-22)`.
+- **Before:** one row per step, `for(let i=0;i<=NLh;i++){ … cols.push({sta,span,samples}); }`; the fill and `contourAtLevel` skip a pair of rows with different `span`.
+- **After:** the row is built by `addCol(f, span)`. Where the span changes, two rows are added at the pier (f = the pier's chord position ÷ the length), one with each span's deck edges. The fill and the contours reach the pier line from both sides and still do not cross it.
+- **Effect:** drawing only. The two added rows are deck elevations from the same function, so the legend's highest and lowest value can move by the true value at a pier. Straight or curved bridges without chords already had a row at each pier.
+- **How verified:** new `tests/smoke/bgeo-heatmap-piers.mjs` on the five example bridges: gap between the rows of adjacent spans on main 13.61 ft (Example 2), 12.44 ft (3), 16.00 ft (5), one whole cell; on the branch 0. No console errors. `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. **Other copies:** none.

@@ -16,7 +16,7 @@ test('PSDA: the sheets with dimension arrowheads = the sheets without, but for t
 const orig = X.drawing; let tot = { dims: 0, sheets: 0 };
 for (const P1 of [W.PSBModel.newProject(), P0]) for (const paper of ['D', 'B']) {
   const P = J(P1); if (W.PSBBridge.fill) W.PSBBridge.fill(P);
-  try { X.drawing = o => orig(Object.assign({}, o, { dimArrows: false })); var A = SH.build(J(P), { paper, date: '2026-12-03' }); } finally { X.drawing = orig; } const B = SH.build(J(P), { paper, date: '2026-12-03' });
+  try { X.drawing = o => orig(Object.assign({}, o, { dimArrows: false })); var A = SH.build(J(P), { paper, date: '2026-12-03', combine: false }); } finally { X.drawing = orig; } const B = SH.build(J(P), { paper, date: '2026-12-03', combine: false });
   assert.equal(A.D.E.length, B.D.E.length);
   A.D.E.forEach((e, i) => { const f = B.D.E[i]; if (e.t === 'DIM') { tot.dims++; assert.equal(f.ar, 1); const { ar, ds, ...g } = f; const { ds: ds0, ...g0 } = e; assert.equal(ds, ds0.replace(/^SD/, 'SDA')); assert.deepEqual(J(g), J(g0)); } else assert.deepEqual(J(f), J(e)); });
   assert.deepEqual(J(A.sheets.map(s => [s.id, s.k, s.over])), J(B.sheets.map(s => [s.id, s.k, s.over])));
