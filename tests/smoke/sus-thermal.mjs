@@ -27,7 +27,7 @@ const outText = p => p.evaluate(() => document.getElementById('out').innerText);
 async function results(p) {
   await ready(p);
   const r = await p.evaluate(() => { const S = window.__sus, seen = new WeakSet(); return JSON.parse(JSON.stringify({ calc: S.calc || '', M: S.M, CASE: S.CASE, ENV: S.ENV }, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v)); });
-  GNEW.forEach(k => delete r.M.geom[k]); TNEW.forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.ENV.tmp) { delete r.ENV.tmp.dp; delete r.ENV.tmp.dn; }
+  GNEW.forEach(k => delete r.M.geom[k]); TNEW.forEach(k => delete r.M.temp[k]); delete r.M.tower; if (r.M.il) delete r.M.il.gov; if (r.M.truss) delete r.M.truss.fb; if (r.ENV.tmp) { delete r.ENV.tmp.dp; delete r.ENV.tmp.dn; }
   await tab(p, 'cab'); r.tension = await p.evaluate(() => { const t = [...document.querySelectorAll('#out table.tbl')].find(x => /T dead \(kip\)/.test(x.innerText)); return t ? t.innerText : ''; });
   await tab(p, 'env'); r.env = await outText(p);
   await tab(p, 'mem'); await p.waitForFunction(() => /Truss member forces up to date/.test(document.getElementById('autoMsg').textContent) && !document.querySelector('#out .spin'), null, { timeout: 120000 }); await p.waitForTimeout(300);
