@@ -22329,6 +22329,24 @@ function hpNeutralPlane({ rows, top, toe, perim, Rp, Qd, t, zSettle, bias, rigid
 - `computeAll` main against branch, 800 runs on random H-pile, micropile and integral-abutment inputs: 0 results differ.
 - **Other copies:** none.
 
+## 2026-12-22 — PR: claude/pile-resistance-depth (PDRD) — H-pile resistance against depth, figure   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+### What
+- Module 01 (Geotechnical tab) gets a figure of the static resistance against toe depth: nominal R_n, factored φ_stat·R_n and side resistance R_s, with STL, R_n,req = STL/φ_dyn (when a field method is chosen), the modelled toe and the soil layers. The pointer reads the values at a depth; a table gives them every 5 ft.
+- When the neutral plane is computed (PDNP), a second figure shows the nominal load and resistance along the pile with the neutral plane.
+- The Report has both: Figure 1-1 (resistance against depth) and Figure 1-2 (neutral plane).
+### Where and code
+- Before `/* Soil profile input tab (rail)`: `HPRD_COL`, `hpResVsDepth`, `HpDepthChart`, `hpRDSeries`, `hpRDCaption`, `HpResDepthFig`, `HpNPFig`, `HpResDepthModule`.
+- Module 01 body: `React.createElement(HpResDepthModule, { I: I, g: r.hpileGeo })` after `hpNPModule(I, r.hpileGeo)`.
+- Printed report, section 01: two `GfxRptFig`. Report tab: `pdrRDFig` (before `pdrGeoSub`) takes them from there, as the other figures.
+- `hpResVsDepth` calls `hpileGeoCapacity` with the same layers, section, φ, scour and SPT basis as Module 01, for toe depths every 0.5 ft and at the layer boundaries, to 10 ft (or 15 %) below the modelled toe. The last layer is assumed to continue, as in Module 01; the caption says so.
+### Governing provision
+- None changed (AASHTO LRFD 10th Ed. Art. 10.7.3.8.6, Table 10.5.5.2.3-1, as Module 01).
+### Check case (`tests/engine/pile-resistance-depth.test.mjs`)
+- HP14×117, four layers, toe 45 ft: the figure's values at 45 ft are Module 01's exactly. At 20, 29.5, 38 and 52.5 ft they equal `computeAll` with the toe modelled there. Three set-ups: N60; N1,60 with scour and small group; a buried head in Extreme Event.
+### How verified
+- The engine test; smoke `tests/smoke/pile-resistance-depth.mjs`; `node tests/check-syntax.mjs`.
+- **Other copies:** none.
+
 ## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Pile Designer.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** the Save PDF note (PD-3, #2049, and YSUB) and the verification note (PD-4, #2048; engineer decision X-4 of 2026-12-13).
