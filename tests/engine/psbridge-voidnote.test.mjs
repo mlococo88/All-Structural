@@ -24,7 +24,7 @@ test('void note: the numbers of the library and of sectionVoids, for every box b
   for (const [n, L] of Object.entries(GIRDERS).filter(([k]) => k !== 'Custom')) {
     if (W.PSBSections.MD[n]) {   // PS-37: a MassDOT section: its own note where it has a void (the sheet, what is drawn), none for the others
       const g = W.girderGross({ girder: n, S: 9, mat: { wc: 0.15 } }), t = W.PSBUiSection.voidNote(g), f = W.PSBSections.MD[n].src.fam;
-      if (['spread', 'adj', 'slab'].includes(f)) assert.ok(t.startsWith(`${n}: A, I and y<sub>b</sub> from MassDOT Bridge Manual Part II dwg `) && t === W.PSBSections.mdNote(g), n); else assert.equal(t, '', n);
+      if (['spread', 'adj', 'slab'].includes(f)) assert.ok(t.startsWith(`${n}: A, I and y<sub>b</sub> from ${W.PSBSections.MD[n].src.owner === 'PCINE' ? 'PCI Northeast, Northeast Deck Beam Guide Details PCINER-25-DB, sheet DB 0' : 'MassDOT Bridge Manual Part II dwg '}`) && t === W.PSBSections.mdNote(g), n); else assert.equal(t, '', n);
       continue;
     }
     const g = W.girderGross({ girder: n, S: 8, mat: { wc: 0.15 } }), t = W.PSBUiSection.voidNote(g), v = W.sectionVoids(g);

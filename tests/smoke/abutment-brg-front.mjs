@@ -70,7 +70,8 @@ console.log(`1. Main (${REF} ${sha}) vs this tree: identical geometry, identical
   for (const nm of Object.keys(CASES)) { const x = a.out[nm], y = b.out[nm], z = c.out[nm];
     // the owner check rows quote a_f now (ABBF2): their display strings .val / .tex change, nothing else
     // AB-1 (2026-11-12): the BR vertical couple (R.brCouple, its REVIEW warning while the elevation inputs are blank) is new; tests/smoke/abutment-br-couple.mjs
-    const TXT = /^\.own\.rows\[\d+\]\.(val|tex)$/, dAll = diff(x.R, y.R).filter(d => !/^\.brCouple/.test(d[0])), dR = dAll.filter(d => !TXT.test(d[0]));
+    // ABEVN (2026-12-22): R.EV.ov (the slab volume counted twice, shown for information) and R.EV.net = false (option off) are new, no number changes; tests/smoke/abutment-heel-slab-overlap.mjs
+    const TXT = /^\.own\.rows\[\d+\]\.(val|tex)$/, dAll = diff(x.R, y.R).filter(d => !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dR = dAll.filter(d => !TXT.test(d[0]));
     dAll.filter(d => TXT.test(d[0])).forEach(d => console.log(`       owner row text ${d[0]}:\n         − ${String(d[1]).slice(0, 200)}\n         + ${String(d[2]).slice(0, 200)}`));
     const wA = x.W.filter(m => !/Braking vertical couple/.test(m)), wB = y.W.filter(m => !/Braking vertical couple/.test(m)); let ren = 0;
     const rw = []; const wOK = wA.length === wB.length && wA.every((m, i) => m === wB[i] || (RENAMED_MSG.some(([p, q]) => p.test(m) && q.test(wB[i])) && rw.push([m, wB[i]]))); ren = rw.length;

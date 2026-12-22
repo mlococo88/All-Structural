@@ -47,8 +47,8 @@
       const noIM = v => ({ hi: Math.max(v.truckMax, v.tanMax) + v.lanePos, lo: Math.min(v.truckMin, v.tanMin) + v.laneNeg });
       const A = noIM(a), B = noIM(b);
       // LLSH-PIER2 (engineer 2026-12-17; AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1: the interior reaction of a continuous span takes L = the
-      // average of the two adjacent spans): at an interior support the shear factor at L_pier (engine/lldf-pier.js R.pierDF, dfvP); WAS: R.dfv
-      const pq = sd => { const q = R.pierDF && R.pierDF.sides.find(z => z.side === sd); return q && isN(q.dfvP) ? q.dfvP : dfv; }, dL = pq('left'), dR = pq('right');
+      // average of the two adjacent spans): at an interior support the shear factor at L_pier (engine/lldf-pier.js R.pierDF, dfvP), by the shared engine's rule (shared/lldf.js supportG: SHLL, one copy with the Steel Bridge app); WAS: R.dfv
+      const pq = sd => { const q = R.pierDF && R.pierDF.sides.find(z => z.side === sd); return q && isN(q.dfvP) ? W.SharedLLDF.supportG(1, [dfv, dfv], [q.dfvP]) : dfv; }, dL = pq('left'), dR = pq('right');
       return { basis: 'cont', ...(dL !== dfv || dR !== dfv ? { dfvEnd: [dL, dR] } : {}), ends: [
         { max: r3(dL * A.hi), min: r3(dL * A.lo), maxIM: r3(dL * a.pos), minIM: r3(dL * a.neg) },
         { max: r3(-dR * B.lo), min: r3(-dR * B.hi), maxIM: r3(-dR * b.neg), minIM: r3(-dR * b.pos) }] };

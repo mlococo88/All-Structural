@@ -38,7 +38,7 @@
       const how = !ext ? 'interior equations (4.6.2.2.2b / 4.6.2.2.3a), multiple presence built into them'
         : eq(df.lever) ? 'exterior, lever rule with one lane, multiple presence m = 1.2 (Table 3.6.1.1.2-1)' : eq(df.rigid) ? `exterior, rigid cross-section with ${df.rigidNL || 'the governing number of'} lane(s), multiple presence m of Table 3.6.1.1.2-1`
         : 'exterior, e × the interior two-lane equation (4.6.2.2.2d), multiple presence built in';
-      return `${sym} = ${ev(id, 4)} lanes per girder: ${how}${isFinite(sk) && Math.abs(sk - 1) > 1e-9 ? `, skew ${M ? 'reduction r<sub>M</sub>' : 'correction c<sub>V</sub>'} = ${k.fx(sk, 4)} included` : ', no skew factor'} ${W('ld.' + id, 'lds')}`; };
+      return `${sym} = ${ev(id, 4)} lanes per girder: ${how}${isFinite(sk) && Math.abs(sk - 1) > 1e-9 ? `, skew ${M ? 'reduction r<sub>M</sub>' : 'correction c<sub>V</sub>'} = ${k.fx(sk, 4)} included` : ', no skew factor'}${!M && R.skVx && !R.skVx.na && R.skVx.cV > 1 ? `, tapered to 1.0 at mid-span ${W('ld.lo.cVx', 'lds')}` : ''} ${W('ld.' + id, 'lds')}`; };
     const llOf = e => R.useExt ? `LL+IM: the imported envelope (impact in it) × f = DF × m per effect ${W(e === 'M' ? 'ld.xfp' : 'ld.xfv', 'lds')}`
       : !ld.llAuto && simple ? `LL+IM: the entered ${e === 'M' ? 'M<sub>LL</sub> (a parabola along the span)' : 'V<sub>LL</sub> (linear along the span)'}, per girder as entered`
       : `LL+IM = ${e === 'M' ? 'DF<sub>M</sub>' : 'DF<sub>V</sub>'} × ${veh}; ${im}; ${dfOf(e)}`;
@@ -123,7 +123,7 @@
       ['DF<sub>M</sub> / DF<sub>V</sub>', `${ev('dfm', 4)} ${L('ld.dfm', 'lds')} / ${ev('dfv', 4)} ${L('ld.dfv', 'lds')}`]]), ['η (Strength I) / m (HL-93)', `${own ? ev('own.eta', 4) : '1.0000'} / ${own ? ev('own.mLL', 2) : '1.00'} ${L('ld.eta', 'lds')}`],
       ['Load combinations', `Strength I ${k.wk('an.MuS')}, Service I ${k.wk('an.MsI')}, Service III ${k.wk('an.MsIII')} (Table 3.4.1-1)`]])
       + (R.useExt ? `<p class="note">Girder and DC1 on the simple span (this app); DC2, DW and the live load (with impact, × DF m per effect) from the imported demands, interpolated at the engine's stations (<a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>, where the factors are worked).</p>`
-        : `<p class="note">Girder and DC1 on the simple span${R.fe ? '; DC2, DW and the live load on the continuous unit (Continuity card below)' : ''}; live load HL-93 with IM = 33 % and the distribution factors (<a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>, where each load is worked).</p>`));
+        : `<p class="note">Girder and DC1 on the simple span${R.fe ? '; DC2, DW and the live load on the continuous unit (Continuity card below)' : ''}; live load HL-93 with IM = 33 % and the distribution factors (<a href="#" data-gotab="lds">Loads &amp; LLDF tab</a>, where each load is worked).</p>${R.skVx ? `<p class="note" id="anSkVx">${k.esc(window.PSBLldfOpt.taperTxt(R))} ${L('ld.lo.cVx', 'lds')}</p>` : ''}`));
   }
   /* reactions(ctx): the unfactored end reactions of this girder line: the engine's own bxSuperRxPayload (engine/handoffs.js srPayload, the
      numbers "Send reactions to Substructure Loading" sends), worked here as that function finds them (no other arithmetic) */

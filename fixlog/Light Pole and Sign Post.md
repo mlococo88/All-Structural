@@ -3266,3 +3266,12 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **Where:** `lppAnchorChip()`, the text of the chip. An infinite ratio of the Base Plate tool is `null` in the JSON of `anchorGroupResult`, with `ok:false`.
 - **Before / after:** `(isFinite(g.dcr)?fmt(g.dcr,2):'—')` → `(g.dcr==null&&res.ok===false?'∞':isFinite(g.dcr)?fmt(g.dcr,2):'—')`. `isFinite(null)` is true, so the chip read "D/C ERR". The colour (failing) was and is right.
 - **Check case:** result `{ok:false, governing:{dcr:null}}` → "D/C ∞", red; `{ok:true, governing:{dcr:0.5}}` → "D/C 0.50", green, as before (`tests/smoke/bpad-zero-capacity.mjs`). No calculation or saved data changes.
+
+## 2026-12-22 — LPFX: check mode: the shaft flexure line no longer says "φM_n ≥ M_u" when the entered bars are short   [display only; no computed result or status changes]
+- **Problem:** in check mode the design line of the worked shaft reinforcement read "Provide (4) #4 … φM_n = 40,070 lb·ft ≥ M_u = 111,341 lb·ft" although 40,070 < 111,341. The check table above it, the Summary and the status already said NG. Open item of 2026-11-07 (check case `ltsshaftng`).
+- **Where:** `rebarWorkedHTML`, anchor `LPFX (2026-12-22)`; used by the Shaft tab and by the LRFDLTS worked sheets.
+- **Before:** `` `Provide (${L.n}) ${L.bar.n} longitudinal bars — φM_n = ${fmt(L.phiMn,0)} lb·ft ≥ M_u = ${fmt(Mu,0)} lb·ft.` ``
+- **After:** the relation is `L.phiMn>=Mu?'≥':'<'`. When the flexure check fails (`L.checks.flex`, every load combination) the line reads "Entered: (4) #4 longitudinal bars — φM_n = … < M_u = … — NG: add bars, use larger bars or increase the shaft diameter." When it passes, and in design mode, the text is as before.
+- **Governing provision:** none changed (ACI 318-19 §22.4, as checked before).
+- **How verified:** new `tests/engine/lightpole-check-mode-text.test.mjs` (24 in shaft, (4) #4: φM_n 40,324 lb·ft against 111,341 and 10,000; design mode text unchanged); `node tests/engine/run.mjs lightpole` (72 pass); `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. **Other copies:** none.

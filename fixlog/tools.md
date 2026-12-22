@@ -170,3 +170,18 @@
 - **Before:** `<div class="name">Prestressed Bridge Design (PS-Girder)</div>` **After:** `<div class="name">Prestressed Bridge Design</div>`. The link already opened `apps/ps-bridge/index.html` directly. The description's sentence on the old file names (both now open this app) is kept, for engineers looking for an old bookmark.
 - **Check case:** open tools.html: the card reads "Prestressed Bridge Design" and opens apps/ps-bridge/index.html.
 - **How verified:** `tests/engine/psbridge-switchover.test.mjs` (its card assertion updated to the new name).
+
+## 2026-12-22 — ECUP: "Open engineer checks" brought in step with ENGINEER_CHECKS.md   [display only]
+- **Removed (settled; what settled each is in ENGINEER_CHECKS.md, "Settled and removed 2026-12-22"):** Gusset "LFR unknown-origin rivets 23.8 ksi" (engineer 2026-11-10: 25.0 ksi, #1361), "bolt slip required by the MBE?" (#1357) and C14.7-1; Bridge suite "exterior-girder b_eff/DL and fatigue DFs; Service II rating" (results of the obsolete ST-Girder and PS-Beam).
+- **Reworded:** Gusset check A8 to the FHWA-IF-09-014 values that are left; the "Decisions" line now also points to the logs under `pending/`.
+- **Kept:** the Concrete Beam ASD entry, because it holds the link to `Concrete Beam ASD.html#old`.
+- **How verified:** `node tests/check-syntax.mjs`; `git diff` shows list items only.
+
+## 2026-12-22 — PR: claude/tools-hss-card-1222 (THSS) — the "HSS Beam Design" card is removed; HSS is named on the Steel Beam Design card   [navigation only]
+- **Why (engineer, 2026-12-22):** the two cards open the same app and look like two apps ("It's a little bit confusing … Get rid of that"). The card was added 2026-11-13 (SBHSS, above).
+- **Where:** `tools.html`, the section with `<div class="name">Steel Beam Design</div>`.
+- **Before:** two cards. (1) `<div class="desc">Multi-span steel beam analysis and design, composite, torsion, batch.</div>` (2) `<a class="card" href="Steel%20Beam%20Design%20-%20AISC%2015th.html#hss" target="_blank"><div class="name">HSS Beam Design</div><div class="desc">Rectangular, square and round HSS: flexure, shear, compression, tension, torsion and interaction (beam, member check and batch). Part of Steel Beam Design: opens it with an HSS section for a new project; a project already open is kept.</div><span class="tag">AISC 360-16</span></a>`
+- **After:** card (2) deleted; card (1) `<div class="desc">Multi-span steel beam analysis and design, composite or non-composite: W, S, HP, M, channel, and HSS (rectangular, square, round) and pipe sections; member check, torsion, batch.</div>`
+- **Not changed:** `Steel Beam Design - AISC 15th.html`. Its `#hss` address still starts an HSS beam, so a bookmark of the old card keeps working. No calculation, key or saved format is touched.
+- **How to start an HSS beam now:** Steel Beam Design → Section & Material → Shape family → HSS.
+- **How verified:** `tests/smoke/home-projects.mjs`, `tests/smoke/home-sync.mjs`, `tests/check-syntax.mjs`; the page shows one Steel Beam card and no link with `#hss`.

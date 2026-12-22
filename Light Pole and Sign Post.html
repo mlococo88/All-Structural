@@ -5945,7 +5945,9 @@ function rebarWorkedHTML(reo, inp, Mu, Pu, Vu){
     H+=g(`P_u = ${fmt(Pu,0)}\\ \\text{lb}\\quad\\Rightarrow\\quad c = ${fmt(L.c,2)}\\ \\text{in}\\quad\\Rightarrow\\quad \\phi M_n = ${fmt(L.phiMn,0)}\\ \\text{lb}{\\cdot}\\text{ft}`);
   }
   H+=g(`\\phi M_n = ${fmt(L.phiMn,0)}\\ \\text{lb}{\\cdot}\\text{ft}\\ ${L.phiMn>=Mu?'\\ge':'\\lt'}\\ M_u = ${fmt(Mu,0)}\\ \\text{lb}{\\cdot}\\text{ft}`);
-  H+=`<p class="eq-result">${L.over?`Even (${L.n}) ${L.bar.n} does not reach M_u — increase shaft diameter.`:`Provide (${L.n}) ${L.bar.n} longitudinal bars — φM_n = ${fmt(L.phiMn,0)} lb·ft ≥ M_u = ${fmt(Mu,0)} lb·ft.`}</p>`;
+  /* LPFX (2026-12-22): check mode: the entered bars can be short of M_u; the line says so (before: "Provide … ≥ M_u" always). Every load combination is checked: govDem.u ≤ 1. */
+  const flexOK=L.checks?L.checks.flex:L.phiMn>=Mu;
+  H+=`<p class="eq-result">${L.over?`Even (${L.n}) ${L.bar.n} does not reach M_u — increase shaft diameter.`:`${flexOK?'Provide':'Entered:'} (${L.n}) ${L.bar.n} longitudinal bars — φM_n = ${fmt(L.phiMn,0)} lb·ft ${L.phiMn>=Mu?'≥':'&lt;'} M_u = ${fmt(Mu,0)} lb·ft${flexOK?'':' — <b>NG</b>: add bars, use larger bars or increase the shaft diameter'}.`}</p>`;
 
   H+=step(`4 · Transverse ties / shear ${ref('§22.5, §25.7.2')}`);
   H+=`<div class="eq-why lpNL">${lpNL(`Concrete shear strength, ACI 318-19 Table 22.5.5.1 (effective shear area b<sub>w</sub>d ≈ 0.8A<sub>g</sub> = ${fmt(T.Acv,0)} in², d = 0.8b; axial term neglected).`,[['Branch','(a) applies when the ties provide A<sub>v</sub> ≥ A<sub>v,min</sub>, branch (c) (size effect λ<sub>s</sub>) when they do not.'],['ρ<sub>w</sub>','uses the bars of the tension half (half of the longitudinal bars).']])}</div>`;   // LPNL
