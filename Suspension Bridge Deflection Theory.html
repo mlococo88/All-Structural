@@ -156,7 +156,7 @@
 /* Suspension bridge, classical deflection theory (2D: one main cable and the stiffening truss it carries).
    Units: ft, kip, kip-ft; E in ksi, areas in in^2, I in in^4 (converted to kip-ft^2 here). No DOM. */
 const SUS_VERSION = 1;
-const SUS_CALC = '2026-12-22 ACC';   // calculation revision: changed by a PR that changes computed results on purpose (the smokes compare results with main only between equal revisions)
+const SUS_CALC = '2026-12-22 SPIL';   // calculation revision: changed by a PR that changes computed results on purpose (the smokes compare results with main only between equal revisions)
 const SUS_OMEGA_DEF = 6.5e-6;
 
 function susDefaultModel() {
@@ -443,22 +443,23 @@ function susLaneSegs(m, G) {
 }
 
 /* ---- Influence lines (linearized deflection theory, H fixed) ---- */
-function susILctx(m, G, H) {
-  const parts = G.spans.map(sp => ({ sp, c: Math.sqrt(H / sp.EI) }));
+// Hs (SPIL, 2026-12-22): with the tower spring, the H held fixed in each segment { L, M, R }; without it (or not given) one H in every span
+function susILctx(m, G, H, Hs) {
+  const parts = G.spans.map(sp => { const Hi = Hs && G.kT > 0 ? Hs[SUS_SEG[sp.key]] : H; return { sp, H: Hi, c: Math.sqrt(Hi / sp.EI) }; });
   let B = 0;
-  parts.forEach(p => { const L = p.sp.L, c = p.c; B += p.sp.k * (2 * p.sp.f * L / 3 - p.sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c)) / H; });
+  parts.forEach(p => { const L = p.sp.L, c = p.c; B += p.sp.k * (2 * p.sp.f * L / 3 - p.sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c)) / p.H; });
   const D = G.Ls / G.EA + B;
   if (!(G.kT > 0)) return { H, parts, D };
-  // TWR: per-segment D_i and the inverse of the spring system (linearized: H fixed in every span)
-  const Bs = [0, 0, 0]; parts.forEach(p => { const L = p.sp.L, c = p.c; Bs[SUS_SEGI[SUS_SEG[p.sp.key]]] += p.sp.k * (2 * p.sp.f * L / 3 - p.sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c)) / H; });
+  // TWR: per-segment D_i and the inverse of the spring system (linearized: H fixed, each span's own since SPIL)
+  const Bs = [0, 0, 0]; parts.forEach(p => { const L = p.sp.L, c = p.c; Bs[SUS_SEGI[SUS_SEG[p.sp.key]]] += p.sp.k * (2 * p.sp.f * L / 3 - p.sp.k * (L - (2 / c) * Math.tanh(c * L / 2)) / (c * c)) / p.H; });
   const Ds = ['L', 'M', 'R'].map((k, i) => G.segs[k].Ls / G.EA + Bs[i]);
-  return { H, parts, D, sp: { Ds, Cinv: susInv3(Ds, 1 / G.kT), kT: G.kT } };
+  return { H, ...(Hs ? { Hs } : {}), parts, D, sp: { Ds, Cinv: susInv3(Ds, 1 / G.kT), kT: G.kT } };
 }
 // h for a unit load at global X (TWR: with the tower spring, h of segment seg = 'L' | 'M' | 'R', default the main span's)
 function susILh(ctx, X, seg) {
   for (const p of ctx.parts) { const a = X - p.sp.x0; if (a >= 0 && a <= p.sp.L) { const L = p.sp.L;
-    if (ctx.sp) return ctx.sp.Cinv[SUS_SEGI[seg || 'M']][SUS_SEGI[SUS_SEG[p.sp.key]]] * p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / ctx.H;
-    return p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / ctx.H / ctx.D; } }
+    if (ctx.sp) return ctx.sp.Cinv[SUS_SEGI[seg || 'M']][SUS_SEGI[SUS_SEG[p.sp.key]]] * p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / p.H;
+    return p.sp.k * (a * (L - a) / 2 - susU(p.c, L, a)) / p.H / ctx.D; } }
   return 0;
 }
 // quantity at station (span key sk, local x) for a unit load at global X: q = 'M' | 'V' | 'v' | 'h'
@@ -474,7 +475,7 @@ function susIL(ctx, q, sk, x, X) {
   const sp = P.sp, L = sp.L, c = P.c, a = X - sp.x0, on = a >= 0 && a <= L;
   if (q === 'M') return (on ? susG(c, L, x, a) : 0) + hu * (-sp.k * susU(c, L, x));
   if (q === 'V') return (on ? susGx(c, L, x, a, true) : 0) + hu * (-sp.k * susUx(c, L, x));
-  if (q === 'v') { const y = 4 * sp.f * x * (L - x) / (L * L); const g0 = on ? susG0(L, x, a) : 0, g = on ? susG(c, L, x, a) : 0; return (g0 - g - hu * (y - sp.k * susU(c, L, x))) / ctx.H; }
+  if (q === 'v') { const y = 4 * sp.f * x * (L - x) / (L * L); const g0 = on ? susG0(L, x, a) : 0, g = on ? susG(c, L, x, a) : 0; return (g0 - g - hu * (y - sp.k * susU(c, L, x))) / P.H; }
   return 0;
 }
 
@@ -579,12 +580,12 @@ function susValAt(res, sk, x, q) {
 /* Full envelope: tenth points of every suspended span, M, V and v; cable pull h; temperature cases; exact re-check of each placement. */
 function susEnvelope(m, G, o) {
   o = o || {};
-  let Href = G.Hw, hRef = 0;
+  let Href = G.Hw, hRef = 0, Hrefs = null;
   if (m.il && m.il.Hmode === 'full' && m.live.lane > 0) {
     const r = susSolve(m, G, G.spans.map(s => ({ t: 'w', X1: s.x0, X2: s.x0 + s.L, w: m.live.lane * (+m.live.DF || 0) })), { N: 100 });
-    if (r.ok) { hRef = r.h; Href = G.Hw + r.h; }
+    if (r.ok) { hRef = r.h; Href = G.Hw + r.h; if (r.Hs) Hrefs = r.Hs; }   // SPIL: each segment's own H with the tower spring
   }
-  const ctx = susILctx(m, G, Href);
+  const ctx = Hrefs ? susILctx(m, G, Href, Hrefs) : susILctx(m, G, Href);
   const nPts = o.nPts || 10;
   const rows = [];
   const exact = o.exact !== false;
@@ -1466,6 +1467,7 @@ function susSolveT(m, G, loads, opts) {
   }
 
   /* ---------- influence lines ---------- */
+  const hTxt = c => c && c.Hs ? fx(c.Hs.M, 0) + ' kip in the main span' + (G.spans.length > 1 ? ', ' + fx(c.Hs.L, 0) + ' / ' + fx(c.Hs.R, 0) + ' kip in the left / right side span' : '') : fx(c.H, 0) + ' kip';   // SPIL: the H held fixed, per span with the tower spring
   function ilCtx() { return ENV ? ENV.ctx : susILctx(M, G, G.Hw); }
   function rIL() {
     const u = UI.il, spans = G.spans.map(s => [s.key, s.name]);
@@ -1483,7 +1485,7 @@ function susSolveT(m, G, loads, opts) {
     h += sec('Influence line: ' + qs.find(q => q[0] === u.q)[1] + (u.q === 'h' ? '' : ' at ' + sp.name.toLowerCase() + ', x = ' + fx(x, 1) + ' ft (' + fx(+u.frac, 2) + 'L)'),
       '<div class="fig">' + chart({ title: 'Influence line (unit load anywhere on the deck)', yl: perU, series: [{ pts: pos, color: 'rgba(37,99,235,.0)', fill: 'rgba(37,99,235,.18)' }, { pts: neg, color: 'rgba(220,38,38,0)', fill: 'rgba(220,38,38,.15)' }, { pts, color: '#1E3A5F', w: 2 }], marks, vlines: u.q === 'h' ? [] : [{ X: sp.x0 + x, color: '#0F172A' }], flip: u.q === 'v' }) + '</div>' +
       '<div class="legend"><span><i style="border-color:rgba(37,99,235,.6);border-top-width:6px"></i>positive area (lane loaded here for the maximum)</span><span><i style="border-color:rgba(220,38,38,.5);border-top-width:6px"></i>negative area (lane for the minimum)</span><span><i style="border-color:#DC2626"></i>truck at its governing position (maximum)</span></div>' +
-      '<p class="note">Linearized deflection theory with H = ' + fx(ctx.H, 0) + ' kip held fixed (' + (M.il.Hmode === 'dl' ? 'H_w' : 'H_w + h with lane load on every suspended span') + '). With a tight cable the line is local: the load is felt over a few characteristic lengths λ = ' + fx(Math.sqrt(sp.EI / ctx.H), 0) + ' ft, then the cable\'s uniform relief h·y takes over (the negative lobes).</p>');
+      '<p class="note">Linearized deflection theory with H = ' + hTxt(ctx) + ' held fixed (' + (M.il.Hmode === 'dl' ? 'H_w' : 'H_w + h with lane load on every suspended span') + '). With a tight cable the line is local: the load is felt over a few characteristic lengths λ = ' + fx(Math.sqrt(sp.EI / (ctx.Hs ? ctx.Hs[SUS_SEG[sp.key]] : ctx.H)), 0) + ' ft, then the cable\'s uniform relief h·y takes over (the negative lobes).</p>');
     const sc = u.q === 'v' ? 12 : 1, su = u.q === 'v' ? 'in' : unit;
     let ex = '';
     ['max', 'min'].forEach(k => { const L_ = susEnvLoads(M, e, k); if (L_.length && (k === 'max' ? e.max : e.min) !== 0) { const r = susSolve(M, G, L_, { hOnly: true }); if (r.ok) ex += '<tr><td class="lft">' + (k === 'max' ? 'Maximum' : 'Minimum') + ', full deflection theory (same placement)</td><td>' + fx((u.q === 'h' ? r.h : susValX(M, G, L_, r, u.sk, e.x, u.q)) * sc, u.q === 'v' ? 2 : u.q === 'V' ? 1 : 0) + '</td><td>' + su + '</td></tr>'; } });
@@ -1540,7 +1542,7 @@ function susSolveT(m, G, loads, opts) {
     });
     t += '</table></div>';
     h += sec('Envelope at the stations (kip-ft, kip; per truss, unfactored)', t + asm([
-      '"lin." = linearized influence lines with H = ' + fx(ENV.Href, 0) + ' kip fixed; "full" = the same load placement solved by the full deflection theory (h found again, H = H_w + h). Moments: the full value is the one plotted and used.',
+      '"lin." = linearized influence lines with H = ' + hTxt(ENV.ctx) + ' fixed; "full" = the same load placement solved by the full deflection theory (h found again, H = H_w + h). Moments: the full value is the one plotted and used.',
       govLong() + ' The value used is in bold.',
       d ? 'Chord force = max(|M_max|, |M_min|) / d, d = ' + fx(d, 1) + ' ft (truss treated as a deep beam; ' + go('calc', 'worked', 'st-tr.chord') + '). Diagonal = V / sin θ with sin θ = d/√(d² + p²) = ' + fx(st, 3) + ' (one diagonal per panel of p = ' + fx(+M.truss.panel, 1) + ' ft), with the shear used. The ' + go('mem', 'Truss members') + ' tab gives every member at its own panel point.' : 'Chord and diagonal forces need the truss depth (chord-area mode).',
       'Dead load is carried by the cable alone: the truss has no dead-load moment (it was swung free under the full dead load). Erection stresses are not included.',
@@ -1616,7 +1618,7 @@ function susSolveT(m, G, loads, opts) {
     h += sec('Member forces (live load' + (tmp ? ' + temperature' : '') + ', per truss, unfactored)', t + stepsHTML(memSteps(Ly, gT, gD)) + asm([
       'Panels: ' + Ly.n + ' equal panels of ' + fx(Ly.p, 3) + ' ft (round(L/p) with p = ' + fx(+M.truss.panel, 2) + ' ft). Nodes U (top chord) and L (bottom chord) at every panel point; ' + (M.truss.type === 'warren' ? 'Warren web: diagonals alternate direction, starting L0–U1; verticals carry only the load at their panel point.' : 'Pratt web: diagonals slope down toward midspan (tension under gravity load), verticals at every panel point.'),
       'Forces by the method of sections, with the truss as a deep beam carrying the deflection-theory moment M and shear V: a chord force is ± M / d at the panel point opposite (where the other two cut members meet); a diagonal is ± V / sin θ with V at the panel\'s mid-length. Tension +.',
-      'Live load: for each member, the influence line of M or V at that point (linearized deflection theory, H = ' + fx(ENV.Href, 0) + ' kip), lane on the like-signed parts and the truck at its worst position, × DF and IM, giving the largest tension and the largest compression separately. The placement that governs each member is then re-solved by the full deflection theory ("full"). ' + govLong() + ' The ' + go('env', 'Truss envelope') + ' tab takes its chord column from the full moments at its own stations.',
+      'Live load: for each member, the influence line of M or V at that point (linearized deflection theory, H = ' + hTxt(ENV.ctx) + '), lane on the like-signed parts and the truck at its worst position, × DF and IM, giving the largest tension and the largest compression separately. The placement that governs each member is then re-solved by the full deflection theory ("full"). ' + govLong() + ' The ' + go('env', 'Truss envelope') + ' tab takes its chord column from the full moments at its own stations.',
       'Dead load is carried by the cable (truss swung free under dead load): no dead-load member forces. Panel-point (floor-beam) loads acting directly on verticals and local bending of chords between panel points are not included; neither are secondary stresses or the lateral (wind) chord forces.' + (tmp ? ' Temperature ±' + fx(+M.temp.dt, 0) + ' °F added with the sign that increases each force.' : '')]));
     return h;
   }
@@ -2188,7 +2190,7 @@ function susSolveT(m, G, loads, opts) {
       const pick = (r, k) => r.M[k + 'X'] != null ? r.M[k + 'X'] : r.M[k], tm = ENV.tmp, dd = M.truss.mode === 'chords' ? +M.truss.d : null;
       h += '<h2>§6 Live-load envelope of the truss (see §5 for the method)</h2><table class="tbl"><tr><th class="lft">Span</th><th>Point</th><th>M max</th><th>M min</th><th>V max</th><th>V min</th>' + (dd ? '<th>Chord ±</th>' : '') + '<th>v (in)</th></tr>' +
         ENV.rows.map((r, i) => { const a = pick(r, 'max') + (tm ? Math.max(tm.rows[i].Mp, tm.rows[i].Mn, 0) : 0), b = pick(r, 'min') + (tm ? Math.min(tm.rows[i].Mp, tm.rows[i].Mn, 0) : 0); return '<tr><td class="lft">' + esc(r.span) + '</td><td>' + fx(r.frac, 2) + 'L</td><td>' + fx(a, 0) + '</td><td>' + fx(b, 0) + '</td><td>' + fx(r.V.maxG, 1) + '</td><td>' + fx(r.V.minG, 1) + '</td>' + (dd ? '<td>' + fx(Math.max(a, -b) / dd, 0) + '</td>' : '') + '<td>' + fx(r.v.maxG * 12, 2) + '</td></tr>'; }).join('') + '</table>' +
-        '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + fx(ENV.Href, 0) + ' kip)' + (tm ? ', plus temperature ' + tdTxt() : '') + '. Shear and deflection (live load): ' + govTxt() + ', the same placements re-solved; both values are on the Truss envelope tab.</p>';
+        '<p class="note">Moments: full deflection theory at the governing placement of the linearized influence lines (H = ' + hTxt(ENV.ctx) + ')' + (tm ? ', plus temperature ' + tdTxt() : '') + '. Shear and deflection (live load): ' + govTxt() + ', the same placements re-solved; both values are on the Truss envelope tab.</p>';
       h += '<h2>§7 Cable tension</h2><table class="tbl"><tr><th class="lft">Location</th><th>sec φ</th><th>T dead</th><th>T DL + LL</th><th>f DL + LL (ksi)</th><th>FS DL + LL</th></tr>' + CAB.rows.map((r, i) => '<tr><td class="lft">' + esc(r.where) + '</td><td>' + fx(r.sec, 4) + '</td><td>' + fx(r.TD, 0) + '</td><td>' + fx(r.TL, 0) + '</td><td>' + fx(r.fL, 1) + '</td><td>' + fx(STR.cable.rows[i].SFL, 2) + '</td></tr>').join('') + '</table>' + stepsHTML(cableStrSteps()) + strAsm() + '<h3>Reactions at the towers, side bents and anchorages</h3>' + rxnTable() + stepsHTML(rxnSteps());
     }
     h += '<h2>§7a Cable stages</h2>' + stagesCard(true) + stepsHTML(stageSteps());   // STG (2026-12-19)
