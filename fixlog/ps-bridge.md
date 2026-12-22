@@ -12681,3 +12681,27 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 - **How verified:** new `tests/engine/psbridge-llshopt.test.mjs` (the hand check; interior girders the same with and without an option; exterior girders the larger of the two factors at L_pier; the reactions; a simple span unchanged). `psbridge-lldfopt`, `-llshpier`, `-llshpier2`, `-mixed`, `-psmix` pass unchanged.
 - **Assumption stated in the tool:** none new: the pier note (Loads & LLDF and Analysis tabs, report) now also shows with an option on.
 - **Other copies:** none. A continuous design with one of the two options on should be recomputed.
+
+## 2026-12-22 — PR: claude/ps-shll (SHLL taper) — option: the shear skew correction tapered along the girder; the pier reaction by the shared rule   [§4 CALCULATION OPTION, off by default: no result changes unless it is chosen]
+- **Request:** engineer, 2026-12-18 (SHLL decision (b): "an option in both apps, 'whole span' (default, no result change) or 'taper'") and 2026-12-22 ("Do them all, use your judgements to answer questions").
+- **What:** Cross-section tab / Settings › Live-load distribution, new select "Shear skew correction along the girder": "Whole length" (default) or "Tapered: full at the support, 1.0 at mid-span": the Steel Bridge app's field and values (`xs.lldf.skewVx`: 'whole' / 'taper'; absent = 'whole').
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.2.3c: the correction applies between the support at the obtuse corner and mid-span and may be decreased linearly to 1.0 at mid-span, regardless of end condition.
+- **Before (and still, with 'whole'):** V_LL(x) takes DF_V = c_V g_V at every station.
+- **After (only with 'taper'):** V_LL(x) takes DF_V(x) = DF_V [1 + (c_V − 1)(1 − t)]/c_V, t = min(x, L − x)/(L/2) (`SharedLLDF.skewTaper`, the function the Steel Bridge app uses).
+- **Where:**
+  - `engine/lldf-opt.js` (c): `ofProject().taper`, `forInputs` (inputs.lldf.skewVx only when chosen), `taperOn`, `cVof` (the correction contained in the DF_V used), `taper`, `taperAt`, `taperTxt`, `taperSteps` (steps `ld.lo.cVx`, `ld.lo.dfvx`).
+  - `engine/pl.js` `channels()`: the engine's `VLLx`, `VLLpos`, `VLLneg` × DF_V(x)/DF_V before the pedestrian part is added; `run()` also when `taperOn(inp)`; `R.skVx = { cV, L, na }`; `VllAt` × `taperAt`. `engine/holddown.js` `compute2p`: the same condition.
+  - `engine/pl.js` `envChannels` and `engine/ridotsw.js` `cases` (`cV2`): RIDOT's two live-load cases each taper their own correction (ratio r_V T₂(x)/T₁(x)).
+  - `engine/worked.js`, `worked-strength.js` (step `sh.kVx`), `worked-hdr.js` (note of `rt.VLL`), `engine/model.js` (field and check), `index.html` (select, handler), `ui/settings.js`, `ui/loads.js` (card), `ui/analysis.js`, `ui/shear.js`, `report/builders.js` `loNotes`.
+  - `engine/bearing.js` `llEnds`: the pier shear factor through `SharedLLDF.supportG(1, [dfv, dfv], [dfvP])` (was the same rule written out: `dfvP` where there is one, else DF_V). No result change.
+- **Check case** (tests/engine/psbridge-skewtaper.test.mjs): one 120 ft span, PCI BT-72, 5 girders at 9 ft, t_s 8 in, K_g 2,229,523 in⁴, skew 30°, interior girder.
+  g_V = 0.2 + 9/12 − (9/35)² = 0.8839; c_V = 1 + 0.20(12 × 120 × 512/2,229,523)^0.3 tan 30° = 1.0829; DF_V = 0.9571 at the supports; V_LL+IM(0) = 121.28 kip (both).
+  At x = L/4 = 30 ft: c_V(x) = 1 + 0.0829(1 − 30/60) = 1.0414; DF_V(x) = 0.8839 × 1.0414 = 0.9205. V_LL+IM = 121.28 × 0.75 = 90.96 kip (whole length) → 90.96 × 1.0414/1.0829 = **87.48 kip** (tapered, −3.8 %).
+  The governing shear section (x = 30.01 ft): V_u 245.92 → 239.83 kip, V_u/φV_n 0.724 → 0.705; shear rating RF_inv 1.590 → 1.656. With 45° skew (c_V 1.1435): 96.05 → 90.03 kip.
+- **Assumptions stated in the tool** (Cross-section tab note, Loads & LLDF card and steps, Analysis and Shear tabs, Report):
+  - the correction is full at both supports of every span: the obtuse corner is at one end for one exterior girder and at the other end for the other;
+  - the reactions and the bearing loads keep the support value;
+  - the correction tapered is the one in the factor used: 1.0 for an interior girder with "Exterior girders only", the interior girder's where "Exterior not less than interior" raised DF_V;
+  - nothing is tapered with entered factors, an entered live-load shear or imported demands (their correction is not known), and a design warning says so; the pedestrian load has no correction.
+- **How verified:** the new test (the hand check; every station of simple and continuous spans; 'whole' and absent give identical inputs and results; the other options; pedestrian load; two cases; entered and imported values; the worked steps), the browser test `ps-bridge-lldfopt` (select, saved value, card, steps, notes, Report), and the live-load distribution, pedestrian, RIDOT and bearing tests unchanged.
+- **Other copies:** `apps/steel-bridge/engine/analysis.js` has the option already (N3, 2026-11-23), with the same shared function.

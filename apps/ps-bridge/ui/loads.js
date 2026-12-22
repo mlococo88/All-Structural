@@ -157,6 +157,11 @@
       + (df.ns && inp.loads.dfAuto && window.PSBLldfShared ? `<p class="note" id="ts0Note">${k.esc(window.PSBLldfShared.nsNote(df))} ${wk('ld.skM')} ${wk('ld.skV')}</p>` : '')   // TS0 (2026-12-22)
       + (df.sh && inp.loads.dfAuto && window.PSBLldfShared ? `<p class="note" id="llshNote">${k.esc(window.PSBLldfShared.note(df))} ${wk('ld.dfmRaw')}</p>` : ''));   // LLSH-K (2026-12-11)
     }
+    if (R.skVx && window.PSBLldfOpt) {   // SHLL taper (2026-12-22): the shear skew correction along the girder (engine/lldf-opt.js (c)); option off: no card
+      const q = R.skVx, LO = window.PSBLldfOpt, v = x => k.fx(R.dfv * LO.taperAt(R, x), 4);
+      h += k.card(LO.TXT.skewVx, (!q.na && q.cV > 1 ? k.kv([['c<sub>V</sub>: support / L/4 / mid-span', `${k.fx(q.cV, 4)} / ${k.fx(q.cV * LO.taperAt(R, q.L / 4), 4)} / 1.0000 ${wk('ld.lo.cVx')}`], ['DF<sub>V</sub>(x): support / L/4 / mid-span', `<b>${v(0)} / ${v(q.L / 4)} / ${v(q.L / 2)}</b> ${wk('ld.lo.dfvx')}`]]) : '')
+        + `<p class="note" id="loVx">${k.esc(LO.taperTxt(R))}</p>`);
+    }
     if (R.pierDF && window.PSBLldfPier) {   // LLSH-PIER (2026-12-11): the negative-moment DF near the piers (engine/lldf-pier.js)
       const rows = R.pierDF.sides.map(q => [`${q.side === 'left' ? 'Left' : 'Right'} support: L = ½(L<sub>1</sub> + L<sub>2</sub>)`, `${k.fx(q.Lavg, 2)} ft ${wk('ld.pier.' + q.side[0] + '.L')}; DF<sub>M,pier</sub> = <b>${k.fx(q.dfmP, 4)}</b> ${wk('ld.pier.' + q.side[0] + '.dfm')}; x = ${k.fx(q.x0, 2)} to ${k.fx(q.x1, 2)} ft ${wk('ld.pier.' + q.side[0] + '.r')}`]);
       h += k.card('Negative moment near the piers: distribution factor (LLSH-PIER)', k.kv(rows) + `<p class="note" id="pierDfNote">${k.esc(window.PSBLldfPier.note(R))}</p>`);

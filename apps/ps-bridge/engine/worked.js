@@ -437,6 +437,7 @@
     if (lu && lu.v) add({ id: 'dfv', label: 'Shear distribution factor', sym: 'DF_{V}', eq: lu.v.eq, sub: lu.v.sub, value: R.dfv, unit: 'lanes', d: 4, note: lu.v.note }, lu.v.shown);
     else
     add({ id: 'dfv', label: 'Shear distribution factor', sym: 'DF_{V}', eq: inp.loads.dfAuto ? 'c_{V}\\,g_{V}' : '', sub: inp.loads.dfAuto ? `${n(df.skV, 4)}(${n(df.dfvRaw, 4)})` : '', value: R.dfv, unit: 'lanes', d: 4, note: inp.loads.dfAuto ? '' : 'Entered on the Loads tab.' }, inp.loads.dfAuto ? df.skV * df.dfvRaw : +inp.loads.dfv);
+    if (R.skVx && window.PSBLldfOpt) window.PSBLldfOpt.taperSteps(add, inp, R, { n, g, par });   // SHLL taper: c_V(x), DF_V(x)
     if (R.pierDF && window.PSBLldfPier) window.PSBLldfPier.steps(add, inp, R, { n, g, par });   // LLSH-PIER: DF_M near the piers, L = ½(L_1 + L_2)
     const simple = !R.fe && !R.useExt;
     if (simple && inp.loads.llAuto) {

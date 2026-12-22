@@ -119,7 +119,8 @@
     const i2p = sw.ped && i2.lever ? Object.assign({}, i2, { lever: Object.assign({}, i2.lever, { pedLane: true }) }) : i2;   // LV-3: the shared lever rule with the pedestrian lane (m of N + 1)
     const d2u = W.distFactors(i2, c.g, c.cp), d2p = i2p === i2 ? d2u : W.distFactors(i2p, c.g, c.cp), d2 = sw.ped ? pedAdjust(d2p, i2p) : d2u;
     const pick = d => ({ dfm: d.dfm, dfv: d.dfv, dfmRaw: d.dfmRaw, dfvRaw: d.dfvRaw, skM: d.skM, skV: d.skV, ext: !!d.ext, isNext: !!d.isNext, fg: !!d.fg, lever: d.lever, rigid: d.rigid, rigidNL: d.rigidNL, rigid1: d.rigid1, eM: d.eM, eV: d.eV, m2: d.m2, v2: d.v2, ...(d.ped ? { ped: d.ped } : {}), ...(d.opt && d.opt.int ? { int: { dfm: d.opt.int.dfm, dfv: d.opt.int.dfv } } : {}), ...(d.lv ? { lv: { rule: d.lv.rule, tM: d.lv.tM, tV: d.lv.tV, ext: d.lv.ext } } : {}), ...(d.nl1 ? { nl1: true, m1: d.m1, v1: d.v1 } : {}) });   // NL1: case 2 of one lane
-    return { de2: sw.de2, NL2: sw.NL2, ped: !!sw.ped, dfm1: c.dfm, dfv1: c.dfv, d2: pick(d2), dfm2: d2.dfm, dfv2: d2.dfv, rM: c.dfm > 0 ? d2.dfm / c.dfm : 1, rV: c.dfv > 0 ? d2.dfv / c.dfv : 1,
+    const LO = W.PSBLldfOpt, tp = LO && LO.taperOn && LO.taperOn(c.inp);   // SHLL taper: the correction in case 2's own DF_V
+    return { de2: sw.de2, NL2: sw.NL2, ped: !!sw.ped, ...(tp ? { cV2: LO.cVof(d2) } : {}), dfm1: c.dfm, dfv1: c.dfv, d2: pick(d2), dfm2: d2.dfm, dfv2: d2.dfv, rM: c.dfm > 0 ? d2.dfm / c.dfm : 1, rV: c.dfv > 0 ? d2.dfv / c.dfv : 1,
       fat1: fatOf(c.df), fat2u: fatOf(d2u), dfm2u: d2u.dfm, fatM: +c.inp.loads.fatM > 0 ? +c.inp.loads.fatM : 0 };
   }
 
@@ -218,7 +219,8 @@
     }
     add({ id: 'sw.rM', label: 'Case 2 / case 1 moment factor ratio (scales the engine\'s HL-93 moments to case 2)', sym: 'r_{M}', eq: '\\frac{DF_{M,2}}{DF_{M,1}}', sub: `\\frac{${f4(C.dfm2)}}{${f4(C.dfm1)}}`, value: C.rM, unit: '', d: 4,
       note: 'The HL-93 effects per lane do not depend on the case; only the distribution factor does. Case 2\'s LL+IM = r × case 1\'s, at every station.' }, C.dfm2 / C.dfm1);
-    add({ id: 'sw.rV', label: 'Case 2 / case 1 shear factor ratio', sym: 'r_{V}', eq: '\\frac{DF_{V,2}}{DF_{V,1}}', sub: `\\frac{${f4(C.dfv2)}}{${f4(C.dfv1)}}`, value: C.rV, unit: '', d: 4 }, C.dfv2 / C.dfv1);
+    add({ id: 'sw.rV', label: 'Case 2 / case 1 shear factor ratio', sym: 'r_{V}', eq: '\\frac{DF_{V,2}}{DF_{V,1}}', sub: `\\frac{${f4(C.dfv2)}}{${f4(C.dfv1)}}`, value: C.rV, unit: '', d: 4,
+      ...(C.cV2 != null && R.skVx && !R.skVx.na && C.cV2 !== R.skVx.cV ? { note: `At the supports. With the shear skew correction tapered to mid-span (§ld.lo.cVx) each case tapers its own correction, c_V,1 = ${f4(R.skVx.cV)} and c_V,2 = ${f4(C.cV2)}, so the ratio changes along the span.` } : {}) }, C.dfv2 / C.dfv1);
     add({ id: 'sw.cmp', label: 'The case taken at each station and effect: the larger factored live load', sym: 'm\\,X_{LL+IM} + X_{PL}', eq: '\\max\\left(m\\,X_{1},\\ m\\,r\\,X_{1} + X_{PL}\\right)', sub: '', value: C.mL, unit: '', d: 2, ref: `${CITE}; RIDOT BDM 3.4.1.2`,
       note: `m = ${n(C.mL, 2)} (the RIDOT design load multiplier on HL-93 only). Strength I (1.75), Service I (1.00) and Service III (γ_LL) all take the same load factor on LL+IM and PL, so one comparison of m X_LL+IM + X_PL covers them (as the Steel Bridge app). Negative moments and shears: the more negative. A tie keeps case 1. The values at the governing points: Analysis tab (§an.sw.M).` });
     add({ id: 'sw.fat', label: 'Fatigue and LL deflection (no pedestrian load): the case with the larger factor', sym: 'DF_{fat}', eq: '\\max(DF_{fat,1},\\ DF_{fat,2})', sub: `\\max(${f4(C.fat1 / 1.2)}, ${f4(C.fat2u / 1.2)})`, value: (C.fatCase === 2 ? C.fat2u : C.fat1) / 1.2, unit: '', d: 4, ref: `${A10}Art. 3.6.1.4.3b, 2.5.2.6.2; RIDOT BDM 3.4.1.1.2, 3.4.1.2`,
