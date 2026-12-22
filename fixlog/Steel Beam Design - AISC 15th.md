@@ -4387,3 +4387,8 @@ index ea4ace2..89f7db7 100644
 - **Results (example → tool):** F.7B: L_p 210 → 210.1 in, L_r 5,580 → 5,579 in, LTB 1,020 → capped at M_p 900 kip-in, FLB M_n 796 → 796.6 kip-in, φM_n 59.7 → 59.75 kip-ft. F.8B: b_e 6.33 → 6.332 in; S_e 12.1 (the example removes the ineffective width from both flanges, its stated conservative shortcut) → 12.34 in³ (exact effective section, neutral axis shifted); φM_n 45.4 → 46.28 kip-ft = Manual Table 3-13 46.3 (Example F.8A); explained (method, +2.0 %). H.1B: φP_n 1,130 → 1,127.2 kips, φM_nx 642 → 642.2, φM_ny 311 → 311.2 kip-ft, H1-1a 0.929 → 0.9295. I.1: b_eff 10.0 ft, a 0.946 → 0.946 in, φM_n 769 → 769.7 kip-ft, I_LB 2,520 → 2,516.5 in⁴ (Y2 7.00), Q_n 17.2 / 14.6 → 17.23 / 14.65 kips.
 - **Governing provision:** none changed; no [CALC] item. **Check case:** as above. **How verified:** `node tests/engine/run.mjs sbeam-published` (12 pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/Steel Beam Design - AISC 15th.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** verification against published worked examples (SBVER, SBVER2, SBVER3; closed with #2053), built-up C_w (SBM-2) and tension field option (SBM-3) (#2056), output pop-out windows (OPOP, #2061).
+- **Not compared in SBVER3 (from the deleted note):** Example I.1's mixed stud layout (2 + 21 studs; the tool's stud mode takes one Q_n for all studs) and its deflection.

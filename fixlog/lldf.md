@@ -2425,3 +2425,12 @@ Engineer (2026-12-05, note from the steel-bridge chat, pending/lldf.md): "revert
 - **Governing provision:** PCI Northeast PCINER-25-DB (1st Ed., 12/15/2025) sheet DB 06; AASHTO LRFD 10th Ed. Art. 4.6.2.1.4b (not applied).
 - **Check case:** none needed (notes only). For example, 4-ft beams with the fascia beam's centerline 2 ft from the deck edge and a 1.5-ft barrier: X = 2.0 − 1.5 + 2.0 = 2.5 ft (the figure's reading would be 2.0 ft); unchanged.
 - **How verified:** tests/check-syntax.mjs; smokes lldf-sdb, lldf-pcj.
+
+## 2026-12-22 — CTBC — Spread boxes (b/c), skewed: the 6.0–11.5 ft range of the shear skew correction is checked at each girder's own S   [warning only; no computed result changes]
+- **Why:** pending note from the ps-bridge chat (CTBC, 2026-12-17). The range warning already existed (LLWD, 2026-12-01), but it tested S_avg. Since SHLL-A (2026-12-21) each girder's shear skew correction c_V uses its own S (`memberSpacing`). With unequal bays, a girder could be outside 6.0–11.5 ft while S_avg was inside, and nothing was flagged.
+- **Where:** `bridgeWarnings`, branch `p.type==="bc"`, anchor `CTBC (2026-12-22)`.
+  - Before: `if(Math.max(p.skew||0,p.skewV||0)>0&&(geo.Savg<6.0||geo.Savg>11.5)) warn(\`Spacing S = ${f2(geo.Savg)} ft is outside the range 6.0 ≤ S ≤ 11.5 ft of the skew shear correction for spread boxes (Table 4.6.2.2.3c-1). The correction is extrapolated.\`, …)`.
+  - After: for each girder j, `S = memberSpacing(p,j)`; those with S < 6.0 or S > 11.5 are listed: `Spacing S is outside the range 6.0 ≤ S ≤ 11.5 ft of the skew shear correction for spread boxes (Table 4.6.2.2.3c-1) at B2 (12.50 ft), B3 (12.50 ft). The correction is extrapolated.` On the average-spacing basis, `memberSpacing` returns S_avg for every girder, so the check is the same as before.
+- **Governing provision:** AASHTO LRFD 10th Ed. Table 4.6.2.2.3c-1, types (b, c): 6.0 ≤ S ≤ 11.5 ft (engineer 2026-12-17: 11.5 ft, as PS Bridge `engine/applicability.js` 'Sv').
+- **Check case:** type bc, skew 20°, d = 42 in, bays 9, 16, 9 ft. S_avg = 11.33 ft (inside the range). Own S: B1 9.0, B2 (9 + 16)/2 = 12.5, B3 12.5, B4 9.0. Before: no warning. After: B2 and B3 flagged. The factors are unchanged.
+- **How verified:** `tests/smoke/lldf-warn.mjs` (new check, 8 of 8 pass); `tests/engine/lldf-hash.mjs` (0 results differ); the lldf engine tests (85 passed); smokes lldf-savg, lldf-xsec, lldf-massdot.
