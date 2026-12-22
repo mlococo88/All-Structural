@@ -30,8 +30,8 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
   }
 
   /* ---------- the input tab ---------- */
-  const VARS = [['section', 'Girder section', 'the library sections of the owner and of the shape\'s family (adjacent members: of the same width), lightest (or shallowest) first; one section for every girder type of a span, except where the span\'s types already have different sections: then each keeps its own and the other variables are searched on it'],
-    ['strands', 'Strand count and rows', 'the straight rows bottom-up on the row grid (PS-41 for MassDOT sections), each row filled to the most strands that fit, in symmetric pairs (PS-12); top strands and entered debonding kept'],
+  const VARS = [['section', 'Girder section', 'the library sections of the owner and of the shape\'s family (adjacent members: of the same width; a PCI Northeast deck beam: the PCI Northeast beams of its kind), lightest (or shallowest) first; one section for every girder type of a span, except where the span\'s types already have different sections: then each keeps its own and the other variables are searched on it'],
+    ['strands', 'Strand count and rows', 'the straight rows bottom-up on the row grid (PS-41 for MassDOT sections; PCI Northeast deck beams: the two rows of sheet DB 08), each row filled to the most strands that fit, in symmetric pairs (PS-12); top strands and entered debonding kept'],
     ['drape', 'Draped strands', 'n_h = 0, 2, 4, …; y_mid directly above the top straight row, y_end on the 2 in grid; hold-down points at 0.33 L to 0.45 L from ℄ bearing (PS-5)'],
     ['conc', 'f′c and f′ci', '0.5 ksi steps through the entered values (PS-11), within the limits below'],
     ['top', 'Top strands', 'Auto: 0, 2 or 4 straight top strands in one row near the top (the highest height, from 2 in below the top surface down on a 0.25 in grid, at which they fit; with the MassDOT standard pattern the sheet\'s top row); 2 and 4 are tried only when the design with none fails or needs debonded strands; New design only. Lock (the default): the entered top strands kept'],
@@ -159,7 +159,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
      strands only (engine noDrape), whatever the Strand pattern setting */
   const mdNote = sp => { const ms = [], rf = [];
     sp.sections.forEach(e => e.types.forEach(q => { if (q.res.md && !ms.includes(e.name)) ms.push(e.name); if (q.res.mdRefine && !rf.includes(e.name)) rf.push(e.name); }));
-    return ms.length ? `<p class="note ad-md" id="ad-md-${sp.s}"><b>${esc(AD().MD_NOTE)}</b> (their detailing does not allow them). Searched with straight strands and debonding only, whatever the Strand pattern setting: ${esc(ms.join(', '))}.${rf.length ? ` Refine: the entered design has draped strands, so the straight design of the New design search is listed (${esc(rf.join(', '))}).` : ''}</p>` : ''; };
+    return ms.length ? `<p class="note ad-md" id="ad-md-${sp.s}"><b>${esc(sp.sections.some(e => window.PSBSections && window.PSBSections.isPcine(e.name)) ? AD().PC_NOTE : AD().MD_NOTE)}</b>${sp.sections.some(e => window.PSBSections && window.PSBSections.isPcine(e.name)) ? '; the two rows of its pattern, the most strands it allows (note 6)' : ' (their detailing does not allow them)'}. Searched with straight strands and debonding only, whatever the Strand pattern setting: ${esc(ms.join(', '))}.${rf.length ? ` Refine: the entered design has draped strands, so the straight design of the New design search is listed (${esc(rf.join(', '))}).` : ''}</p>` : ''; };
   function render(host, ctx) {
     css(); const P = ctx.P, R = S.R;
     let h = `<p class="note"><a href="#" data-goin="ad">Settings and Run: Auto design input tab</a>. <a href="#rp:rs.adb" data-gotab="rpt">The basis of the run shown or applied: Report, §2 Project, basis and assumptions, Auto design basis</a>.</p>`;

@@ -262,3 +262,104 @@ test('truss members (TMEM): method of sections from the envelope M and V', () =>
   assert.ok(Ly.members.find(x => x.id === 'L60-U61'), 'right-half diagonal direction');
   void G; void ctx;
 });
+
+// FVV (2026-12-22): shear, deflection and member forces: the governing linearized placements re-solved by the full theory. Reference values: an independent finite-difference
+// solution (1/8 ft grid, M'' - (H/EI) M = -(p - h k), v = (M0 - h y - M)/H, h from the cable-length condition per segment; script in the PR, no code shared with the tool).
+test('FVV: full-theory V and v at the envelope placements against finite differences, saddles free and tower spring k_T = 1,000 kip/ft', () => {
+  const FD = { free: { h: 184.61, V: [['main', 0, 'max', 188.820], ['main', 500, 'max', 100.651], ['main', 500, 'min', -101.164], ['main', 2000, 'min', -189.557], ['s1', 375, 'max', 91.009]], v: [['main', 1000, 'max', 25.297], ['main', 500, 'max', 27.593], ['main', 1000, 'min', -10.569], ['s1', 375, 'max', 17.798]] },
+    spring: { h: 186.03, V: [['main', 0, 'max', 188.547], ['main', 500, 'max', 100.549], ['main', 500, 'min', -101.148], ['main', 2000, 'min', -189.284], ['s1', 375, 'max', 91.061]], v: [['main', 1000, 'max', 23.113], ['main', 500, 'max', 26.499], ['main', 1000, 'min', -9.144], ['s1', 375, 'max', 15.852]] } };
+  for (const k of ['free', 'spring']) {
+    const m = E.susDefaultModel(); if (k === 'spring') { m.tower.kmode = 'k'; m.tower.k = 1000; }
+    const G = E.susGeom(m), Href = E.susEnvelope(m, G, { nPts: 2, step: 40, tstep: 200, exact: false }).Href, ctx = E.susILctx(m, G, Href);
+    for (const q of ['V', 'v']) for (const [sk, x, w, ref] of FD[k][q]) {
+      const xx = q === 'V' && x === 2000 ? x - 1e-6 : x, e = E.susEnvAt(m, G, ctx, q, sk, xx, {});
+      // the references are for the placements of 2026-12-22 (FVV); the search has since improved (ACC: up to 0.9 % more), so a value may be the larger, not the smaller
+      const f = E.susFull(m, G, e), got = Math.abs(f[w + 'X'] * (q === 'v' ? 12 : 1)); assert.ok(got >= Math.abs(ref) * 0.9999 && got <= Math.abs(ref) * 1.01, `${k} ${q} ${sk} ${x} ${w}: ${got} vs ${ref}`);
+    }
+  }
+});
+test('FVV: one fixed case against finite differences: truck and lane at the left tower, V at the support', () => {
+  // main span, x = 0: axles 42.56, 42.56, 10.64 kip at 1.75, 15.75, 29.75 ft, lane 0.64 kip/ft from 0 to 463.3402 ft: FD V = 188.820 kip, h = 184.61 kip
+  const m = E.susDefaultModel(), G = E.susGeom(m), x0 = G.sMain.x0, L = [{ t: 'P', X: x0 + 29.75, P: 10.64 }, { t: 'P', X: x0 + 15.75, P: 42.56 }, { t: 'P', X: x0 + 1.75, P: 42.56 }, { t: 'w', X1: x0, X2: x0 + 463.3402, w: 0.64 }];
+  const r = E.susSolve(m, G, L, { N: 80 }), a = E.susSolve(m, G, L, { hOnly: true }), sp = r.spans.find(s => s.key === 'main');
+  close(a.h, r.h, 1e-9, 'hOnly h'); close(r.h, 184.61, 0.01, 'h'); close(E.susValX(m, G, L, a, 'main', 0, 'V'), 188.820, 0.002, 'V at the support'); close(sp.V[0], 188.820, 0.002, 'susSolve grid, V[0]');
+  // mirrored case at the right tower: -V
+  const L2 = L.map(l => l.t === 'P' ? { ...l, X: 2 * x0 + G.L - l.X } : { ...l, X1: 2 * x0 + G.L - l.X2, X2: 2 * x0 + G.L - l.X1 }), r2 = E.susSolve(m, G, L2, { N: 80 });
+  close(r2.spans.find(s => s.key === 'main').V.at(-1), -188.820, 0.002, 'mirrored, V at the right support');
+  // susValX = the grid of susSolve at every station
+  for (const i of [10, 33, 60]) for (const q of ['M', 'V', 'v']) close(E.susValX(m, G, L, a, 'main', sp.x[i], q), sp[q][i], 1e-9 * Math.max(1, Math.abs(sp[q][i])), q + ' station ' + i);
+});
+test('FVV: shear of a uniform load with the section at the end of the loaded length (susGxseg): the closed form on both sides of the jump', () => {
+  // int_0^L sinh(c(L-a))/sinh(cL) da = (cosh(cL) - 1)/(c sinh(cL)) = tanh(cL/2)/c at x = 0, and -tanh(cL/2)/c at x = L; before, the end ordinate counted 0 instead of 1: off by L/72
+  const c = 0.005, L = 1000, V0 = Math.tanh(c * L / 2) / c;
+  rel(E.susGxseg(c, L, 0, 0, L), V0, 2e-5, 'x = 0'); rel(E.susGxseg(c, L, L, 0, L), -V0, 2e-5, 'x = L');
+  rel(E.susUx(c, L, 0), V0, 1e-12, 'dU/dx at x = 0');
+});
+test('FVV: value used = the larger of linearized and full (default, old saves) or the full value; members and truss end reactions take it', () => {
+  const o = { nPts: 4, step: 10, tstep: 10 }, m = E.susDefaultModel(), G = E.susGeom(m), env = E.susEnvelope(m, G, o);
+  assert.equal(m.il.gov, 'max');
+  const r = env.rows.filter(r => r.sk === 'main'); r.forEach(z => { close(z.V.maxG, Math.max(z.V.max, z.V.maxX), 1e-12, 'V max'); close(z.V.minG, Math.min(z.V.min, z.V.minX), 1e-12, 'V min'); });
+  const mem = E.susMembers(m, G, env.ctx, o).find(l => l.sk === 'main'), u = mem.members.find(b => b.id === 'U20-U21'), d = mem.members.find(b => b.id === 'U20-L21');
+  // chord = -M/d: the largest M gives the largest compression; diagonal = V/sin(theta)
+  const e = mem.Mn[21].f; close(u.min, -e.max / 25, 1e-9, 'chord lin'); close(u.minX, -e.maxX / 25, 1e-9, 'chord full'); close(u.minG, -Math.max(e.max, e.maxX) / 25, 1e-9, 'chord used');
+  const v = mem.Vp[20].f; close(d.maxG, Math.max(v.max, v.maxX) / Math.SQRT1_2, 1e-3, 'diagonal used');
+  const m2 = E.susDefaultModel(); m2.il.gov = 'full'; const e2 = E.susEnvelope(m2, E.susGeom(m2), o); e2.rows.forEach((z, i) => { if (z.V.maxX != null) close(z.V.maxG, z.V.maxX, 1e-12, 'full'); close(z.V.max, env.rows[i].V.max, 1e-12, 'lin unchanged'); });
+  const rx = E.susReactions(m, G, env), t1 = rx.rows.find(q => q.key === 't1'); close(t1.truss, r[0].V.maxG - env.rows.filter(z => z.sk === 's1').at(-1).V.minG, 1e-9, 'tower: end shears of the two spans');
+});
+
+// ACC (2026-12-22): the envelope search and the lane integral against a brute-force scan on an independently coded influence line (direct sinh / cosh, its own cable-length
+// constant by numerical integration): every truck position at 0.05 ft, both directions, rear spacing 14 and 30 ft; lane = the positive / negative area on the same grid.
+function bruteEnv(g, I, H, Hw, key, x, q, Pc) {
+  const d0 = 0.05, EI = 29000 * I / 144, k = 8 * g.f / g.L / g.L, EA = 28000 * 400, c = Math.sqrt(H / EI), sp = { s1: [0, g.L1, (g.hT - 20) / g.L1], main: [g.L1, g.L, 0], s2: [g.L1 + g.L, g.L2, -(g.hT - 20) / g.L2] };
+  const simp = (f, a, b, n) => { const h = (b - a) / n; let s = f(a) + f(b); for (let i = 1; i < n; i++) s += f(a + i * h) * (i % 2 ? 4 : 2); return s * h / 3; };
+  const U = (L, a) => (1 - Math.cosh(c * (a - L / 2)) / Math.cosh(c * L / 2)) / c / c;
+  let Ls = 2 * 150 * Math.pow(1.16, 1.5), B = 0;   // backstays 150 ft with a 60 ft drop
+  for (const [, L, t] of Object.values(sp)) { Ls += simp(z => Math.pow(1 + (t - k * (L - 2 * z) / 2) ** 2, 1.5), 0, L, 2000); B += simp(z => k * (k * z * (L - z) / 2 - k * U(L, z)) / H, 0, L, 4000); }
+  const D = Ls / EA + B, [x0, L] = sp[key], hu = X => { for (const [s0, Ln] of Object.values(sp)) if (X >= s0 && X <= s0 + Ln) { const a = X - s0; return k * (a * (Ln - a) / 2 - U(Ln, a)) / H / D; } return 0; };
+  const mh = -k * U(L, x), vh = -k * Math.sinh(c * (L / 2 - x)) / Math.cosh(c * L / 2) / c, y = k * x * (L - x) / 2, sL = Math.sinh(c * L);
+  const Gm = a => (a <= x ? Math.sinh(c * (L - x)) * Math.sinh(c * a) : Math.sinh(c * (L - a)) * Math.sinh(c * x)) / c / sL, G0 = a => (a <= x ? a * (L - x) : x * (L - a)) / L;
+  const Gv = (a, right) => (a < x || (a === x && !right)) ? -Math.cosh(c * (L - x)) * Math.sinh(c * a) / sL : Math.sinh(c * (L - a)) * Math.cosh(c * x) / sL;
+  const eta = (X, right) => { const h = hu(X), a = X - x0, on = a >= 0 && a <= L; return q === 'M' ? (on ? Gm(a) : 0) + h * mh : q === 'V' ? (on ? Gv(a, right) : 0) + h * vh : ((on ? G0(a) - Gm(a) : 0) - h * (y + mh)) / H; };
+  const n = Math.round((g.L1 + g.L + g.L2) / d0), lo = new Float64Array(n + 1), hi = new Float64Array(n + 1), jx = q === 'V' ? Math.round((x0 + x) / d0) : -1; let ap = 0, an = 0, pr = 0;
+  const area = z => { if (z > 0) ap += z; else an += z; };
+  for (let i = 0; i <= n; i++) { const l = eta(i * d0, false), r = i === jx ? eta(i * d0, true) : l; lo[i] = Math.min(l, r); hi[i] = Math.max(l, r); if (i) { if (pr * l >= 0) area((pr + l) / 2 * d0); else { const t = pr / (pr - l); area(pr * t / 2 * d0); area(l * (1 - t) / 2 * d0); } } pr = r; }
+  if (Pc) return { max: Pc * Math.max(...hi) + ap * 0.64, min: Pc * Math.min(...lo) + an * 0.64 };
+  let mx = 0, mn = 0; for (const rs of [14, 30]) { const o = [0, 14 / d0, (14 + rs) / d0].map(Math.round); for (const dir of [1, -1]) for (let i = -o[2]; i <= n + o[2]; i++) { let a = 0, b = 0; for (let j = 0; j < 3; j++) { const z = i - dir * o[j]; if (z >= 0 && z <= n) { a += [8, 32, 32][j] * hi[z]; b += [8, 32, 32][j] * lo[z]; } } if (a > mx) mx = a; if (b < mn) mn = b; } }
+  return { max: mx * 1.33 + ap * 0.64, min: mn * 1.33 + an * 0.64 };
+}
+test('ACC: envelope values against a brute-force scan (0.05 ft) on an independent influence line, three truss stiffnesses, two bridges', () => {
+  for (const [L, f, hT] of [[2000, 200, 210], [2150, 219.54, 282.14]]) for (const fac of [0.1, 1, 5]) {
+    const m = E.susDefaultModel(); Object.assign(m.geom, { L, f, hT }); m.truss.mode = 'I'; m.truss.I = 4.5e6 * fac;
+    const G = E.susGeom(m), h = E.susSolve(m, G, G.spans.map(s => ({ t: 'w', X1: s.x0, X2: s.x0 + s.L, w: 0.64 })), { hOnly: true }).h, H = G.Hw + h, ctx = E.susILctx(m, G, H);
+    for (const [q, sk, fr] of [['M', 'main', 0.2], ['M', 's1', 0.05], ['M', 's1', 0.9], ['V', 'main', 0], ['V', 'main', 0.4], ['V', 's1', 0.8], ['V', 'main', 1], ['v', 'main', 0.3], ['v', 's1', 0.5]]) {
+      const Ln = sk === 'main' ? L : 750, x = +(Ln * fr).toFixed(6), b = bruteEnv(m.geom, m.truss.I, H, G.Hw, sk, x, q), e = E.susEnvAt(m, G, ctx, q, sk, q === 'V' && fr === 1 ? x - 1e-6 : x, {});
+      for (const w of ['max', 'min']) rel(e[w], b[w], 2e-4, `L ${L}, I x ${fac}, ${q} ${w} ${sk} ${fr}L`);
+    }
+  }
+  // HS20-44 lane: the 26-kip load just beside the section for shear
+  const m = E.susDefaultModel(); m.live.type = 'HS20'; const G = E.susGeom(m), ctx = E.susILctx(m, G, 25000), b = bruteEnv(m.geom, 4.5e6, 25000, G.Hw, 'main', 500, 'V', 26), e = E.susEnvAt(m, G, ctx, 'V', 'main', 500, {});
+  rel(e.max, b.max, 2e-4, 'HS20 V max'); rel(e.min, b.min, 2e-4, 'HS20 V min');
+});
+test('ACC: lane integrals of the truss Green\'s function in closed form (susGseg, susGxseg), flexible truss included', () => {
+  // against a fine midpoint sum of G and dG/dx (200,000 strips); L/lambda = 10 and 100. Simpson with 24 intervals (before) was off by 47 % at the span end for L/lambda = 100
+  for (const [c, L] of [[0.005, 2000], [0.025, 4000]]) for (const [x, a1, a2] of [[0, 0, L], [300, 0, 300], [300, 300, L], [0.4 * L, 0.1 * L, 0.7 * L], [L, 0.2 * L, L], [0.4 * L, 0.6 * L, 0.61 * L]]) {
+    let gm = 0, gv = 0; const N = 200000, h = (a2 - a1) / N; for (let i = 0; i < N; i++) { const a = a1 + (i + 0.5) * h; gm += E.susG(c, L, x, a) * h; gv += E.susGx(c, L, x, a, false) * h; }
+    close(E.susGseg(c, L, x, a1, a2), gm, 1e-6 * E.susU(c, L, L / 2), `M ${c} ${x} ${a1}-${a2}`); close(E.susGxseg(c, L, x, a1, a2), gv, 1e-6 / c, `V ${c} ${x} ${a1}-${a2}`);
+  }
+  // whole span = U; nearly rigid truss (c -> 0) = the simple beam
+  rel(E.susGseg(0.01, 1500, 400, 0, 1500), E.susU(0.01, 1500, 400), 1e-12, 'U'); rel(E.susGseg(1e-7, 1000, 400, 200, 900), E.susM0seg(1000, 400, 200, 900), 1e-6, 'simple beam');
+  assert.ok(isFinite(E.susGseg(0.7, 4000, 2000, 0, 4000)), 'no overflow at cL = 2,800');
+});
+
+// SPIL (2026-12-22): influence lines with the tower spring, H held fixed at its own value in each span. Reference: independent finite differences (1/8 ft grid, linear system of the
+// three segments, no code shared with the tool) for H = 25,100 / 25,500 / 24,800 kip (left / main / right), k_T = 1,000 kip/ft, unit load at X.
+test('SPIL: tower-spring influence lines with each span\'s own H against finite differences; envelope takes the segments\' H; saddles free unchanged', () => {
+  const m = E.susDefaultModel(); m.tower.kmode = 'k'; m.tower.k = 1000; const G = E.susGeom(m), ctx = E.susILctx(m, G, 25500, { L: 25100, M: 25500, R: 24800 });
+  const FD = { 200: [0.511767, 0.0984213, 0.0801667, -1.30001, 27.2116, -5.40752e-5], 1000: [0.561847, 0.689224, 0.561391, 14.1582, -5.90184, -3.78677e-4], 3000: [0.0934713, 0.114662, 0.596141, -1.51453, -0.981855, 2.91994e-3] };
+  for (const X of Object.keys(FD)) [['hL', 'main', 0], ['h', 'main', 0], ['hR', 'main', 0], ['M', 'main', 500], ['M', 's1', 375], ['v', 's2', 300]].forEach(([q, sk, x], i) => rel(E.susIL(ctx, q, sk, x, +X), FD[X][i], 5e-6, `${q} ${sk} X = ${X}`));
+  const o = { nPts: 2, step: 40, tstep: 200, exact: false }, env = E.susEnvelope(m, G, o), r = E.susSolve(m, G, G.spans.map(s => ({ t: 'w', X1: s.x0, X2: s.x0 + s.L, w: 0.64 })), { hOnly: true });
+  for (const k of ['L', 'M', 'R']) close(env.ctx.Hs[k], r.Hs[k], 1e-3, 'H_ref ' + k); assert.ok(env.ctx.Hs.L < env.ctx.Hs.M - 50, 'side spans: their own, lower H');
+  // equal H in every segment = the one-H context; saddles free: no per-segment H
+  const one = E.susILctx(m, G, 25500), eq = E.susILctx(m, G, 25500, { L: 25500, M: 25500, R: 25500 }); for (const X of [300, 1500, 3100]) for (const q of ['M', 'V', 'v', 'h']) assert.equal(E.susIL(eq, q, 'main', 700, X), E.susIL(one, q, 'main', 700, X));
+  const f = E.susDefaultModel(); assert.equal(E.susEnvelope(f, E.susGeom(f), o).ctx.Hs, undefined);
+});
