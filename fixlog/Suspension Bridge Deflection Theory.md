@@ -158,3 +158,40 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** an independent finite-difference solution (Node, 1/8 ft grid, no code shared with the tool; three spans, saddles free and k_T = 1,000 kip/ft): 18 values of V and v agree within 0.001 %, and h to 0.01 kip. Engine tests: 23 passed (four new). Linearized values, moments and h of `susEnvelope` and `susMembers` on the example, L = 2,150 ft and the tower spring: identical to main. Run time unchanged (envelope 3.0 s, members 2.2 s in Node, before and after). Smokes sus-stages, sus-tower, sus-thermal, sus-profile, sus-save.
 - **Saved data (§5):** new field `il.gov` with a default only; keys and file format unchanged.
 - **Other copies:** none.
+
+## 2026-12-22 — PR #2141: https://github.com/mlococo88/All-Structural/pull/2141 (claude/sus-accuracy-1222, ACC) — envelope search keeps the best truck position; lane area next to the section; exact lane integrals   [§4 calculation change: envelopes up to about 1 % larger on the example]
+
+- **Problem (found while building FVV):** three numerical shortcuts in the live-load envelopes.
+  1. `susEnvAt`, refinement of the truck position to 0.25 ft: every trial was compared with the scan's value, not with the best trial so far, so the last improved position was kept instead of the best (up to 2 to 4 ft off). Understates M, V, v and h.
+  2. `susEnvAt`, shear: the influence line jumps by 1 at the section, but the ordinate just right of it was not a node, so up to one 2 ft step of lane was lost there; for HS20 the concentrated load was taken at the next node. The axles were placed only on the 0.25 ft grid, not at the section itself.
+  3. `susGseg` / `susGxseg`: the lane integrals of the truss Green's function used Simpson's rule with 24 intervals per part, too coarse for a long lane on a flexible truss.
+- **Where, before → after:**
+  - Refinement (anchor `// ACC (2026-12-22): against the best so far`): `if (k === 'max' ? s > b.v : s < b.v)` → `if (k === 'max' ? s > best[k].v : s < best[k].v)`.
+  - New block after it (anchor `// ACC: each axle exactly at the section too`): each axle at the station (just left and right of it for V), both directions, both rear spacings.
+  - Nodes: `if (q === 'V') nodes.add(+(st.x0 + x + 1e-6).toFixed(6));`.
+  - `susGseg`, `susGxseg` and the new helper `susGpart`: closed forms. Load left of the section, s = (a₁ + a₂)/2, e = (a₂ − a₁)/2: ∫G da = 2 sinh c(L − x) sinh cs sinh ce/(c² sinh cL), ∫∂G/∂x da = −2 cosh c(L − x) sinh cs sinh ce/(c sinh cL); load right of it: the mirror image; section inside the load: the sum of the two parts.
+  - `SUS_CALC` raised to `2026-12-22 ACC`. The Influence lines note states the search resolution.
+- **Basis:** unchanged (deflection theory; AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.1.3.1: the vehicle and lane placed for the extreme effect).
+- **Check case (example, V at the left tower, main span):** the governing truck has its rear 32-kip axle at the support. H = 24,184.1 kip, λ = 193.58 ft.
+  - Before: axles at 1.75, 15.75, 29.75 ft: 42.56(0.9910 + 0.9219) + 10.64(0.8575) = 90.53 kip. After: at 0, 14, 28 ft: 42.56(1 + 0.9302) + 10.64(0.8653) = 91.36 kip.
+  - Lane 0.64(193.58)(1 − e^(−463.34/193.58)) = 112.58 kip; cable relief 184.13(0.0004)(193.58) = 14.26 kip.
+  - V = 91.36 + 112.58 − 14.26 = **189.68 kip** (before 188.82).
+- **Before → after (value used; per truss, unfactored).** "Large bridge" = L 2,150, L₁ = L₂ = 750, f 219.54, h_T 282.14 ft, the other inputs the example's.
+
+| | Example | Large bridge |
+|---|---|---|
+| M max, main span (kip-ft) | 20,778 → 20,778 | 20,714 → 20,720 |
+| M max, side span | 25,145 → 25,145 | 24,542 → 24,542 |
+| M min, main / side span | −13,140 / −16,328, unchanged | −13,070 / −15,775, unchanged |
+| V max, main span end (kip) | 188.82 → 189.68 | 189.30 → 189.37 |
+| V max, side span end | 206.08 → 206.91 | 204.04 → 204.98 |
+| v down, main / side (in) | 28.43 / 17.80, unchanged | 30.93 / 17.35, unchanged |
+| v up, main / side (in) | 15.49 / 13.14, unchanged | 17.04 / 12.71, unchanged |
+| Worst chord (kip) | 1,005.8, unchanged | 981.7, unchanged |
+| Worst diagonal (kip) | 274.40 → 274.43 | 271.46 → 271.49 |
+| Largest change at any station: M / V / v | +0.11 % / +1.13 % / 0 | +0.23 % / +1.00 % / 0 |
+
+  - All of these come from the search (items 1 and 2). The integral (item 3) changes no governing value by more than 0.003 % on either bridge.
+- **Worst understatement over truss stiffness** (truss I × 0.02 to × 5, L/λ about 80 to 5, both bridges, 21 stations per span, values above 20 % of the span peak): M 0.5 % for L/λ up to 50 and 1.1 % at 73 to 80; V 1.4 % at L/λ 15, 2.5 % at 25, 3.5 % at 36, 6.2 % at 80; v 0.01 %. Integral alone: up to 0.17 % on M and 0.75 % on V at L/λ 80 (there V was overstated). A lane over a whole 4,000 ft span at L/λ = 100 had its end shear 47 % too high (Elevation tab load cases; −0.02 kip on the example).
+- **How verified:** brute force, every truck position at 0.05 ft, both directions, rear spacing 14 and 30 ft, on an influence line coded separately (direct hyperbolic form, cable-length constant by numerical integration), with the lane area on the same grid: M at 18, V at 22 and v at 8 stations, eight stiffnesses, two bridges: the tool is within 0.01 % (before: M up to 0.4 % low, V up to 4.1 % low and 0.3 % high). Part of it is in the engine test (54 cases within 0.02 %, and the HS20 shear). The closed-form integrals against a 200,000-strip sum. Engine tests: 25 passed.
+- **Saved data:** none. **Other copies:** none.
