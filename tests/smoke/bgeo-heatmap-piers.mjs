@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Bridge Geometry, deck elevation heatmap (BGHM, 2026-12-22): the fill reaches the pier line from both sides, no blank column after a pier.
 // For each example bridge the heatmap mesh (HEAT.cols) is checked: in every span the first and last rows lie on the lines of the supports,
-// i.e. consecutive spans share the pier line; and the canvas has no unfilled column at a pier (a row of pixels along the deck).
+// i.e. consecutive spans share the pier line. The mesh is checked, not the drawn pixels.
 //   node tests/smoke/bgeo-heatmap-piers.mjs [--file <Bridge Geometry html>]
 import path from 'path';
 import { openPage, REPO } from '../lib.mjs';
