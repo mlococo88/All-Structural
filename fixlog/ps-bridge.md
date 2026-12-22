@@ -12660,3 +12660,58 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - The same beam with 32 strands (22 + 10): a = 5.40 in, above the cell: no change; with 36: φM_n −1.9 %. With an 8 in deck: no change up to 36 strands, −0.9 % with 42.
 - **How verified:** new `tests/engine/psbridge-hollowflex.test.mjs` (the hand check; A_v, S_v, C = T and M_n against a strip integration for rectangular cells and round voids, with and without a topping, both methods, and with the strand not fully developed; every library shape with no void or a block above it identical to the engine without the module; the worked steps). Full psbridge engine suite.
 - **Other copies:** a design made earlier with a box beam or a voided slab and a shallow or no topping should be recomputed. The MIDAS Beam Excel add-in ports parts of this engine (its own repository, not checked here).
+
+## 2026-12-22 — PR: claude/ps-cad (CADPS) — drawings: 0.125 in minimum text, numbered sections, fuller sheets; two drawing errors fixed   [display / export only: no computed value changes]
+### Request
+Engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"): the open part of MDSTY in `pending/ps-bridge.md` (text 0.125 in minimum, section bubbles, better sheet fill), as the Steel Bridge app's CAD-2 to CAD-5.
+### Drawing errors fixed (please note)
+1. **Deck sheet, top bars drawn too low** (`ui/sheets.js` `deck()`, anchor `const yT =`). The engine's `R.deck.neg.dEff` = t_s − cover − d_b/2 (`engine/pbd-handling-deck.js` `const dEff=ts-cover-dbar/2`) is the depth from the **soffit**, the
+   compression face for negative moment. The sheet took it from the top of the slab.
+   - Before: `const yT = ts - +Dk.neg.dEff` (above the soffit) and `D.dimV(lD, yT, ts, …, 'D TOP = <>')`.
+   - After: `const yT = +Dk.neg.dEff` and `D.dimV(lD, 0, yT, …, 'D TOP = <>')`; the note says "D TOP FROM THE SOFFIT, D BOT FROM THE TOP OF THE SLAB".
+   - Check case: t_s 8 in, top cover 2.5 in, 0.31 in² bars (d_b = √(4 × 0.31/π) = 0.628 in): d_top = 8 − 2.5 − 0.314 = 5.186 in. The top bars were drawn 8 − 5.186 = 2.814 in above the soffit (5.2 in below the top of the slab); now 5.186 in above it, 2.5 in clear below the top.
+     The printed dimension (5 3/16 in), the design and the Deck tab were right. The Steel Bridge app has no such figure.
+2. **Notes cut short.** `X_().str(asc(t))` cuts a text at 250 characters (the DXF limit of one TEXT) and the notes were cut there before they were broken into lines, so a longer note lost its end (e.g. "THE ENTERED HAUNCH 2.00 IN IS THE MINI").
+   New `noteS(t)` (anchor `const noteS`) converts word by word; used in the three `wrap(notes.map(…))` and in the numbered notes (`wrap([noteS(s)], wc)`).
+### Text and layout (`apps/ps-bridge/ui/sheets.js`)
+- **Minimum text** (anchor `TMIN = 0.125`): `floorD(D)` wraps `D.text` so a text is at least 0.125 in high plotted, in the drawings, tables and title block, on paper D and B. Before: 0.06 to 0.10 in for most texts.
+- **What no longer fitted beside its line is in the sheet's notes:** the deck thickness and haunch (section), the bays (plan, only where the chain's texts would touch: then `W_cc = …` is dimensioned), the girder section (where wider than the spacing).
+  The camber midspan labels, the elevation's strand row labels (leaders) and the plot legends were moved apart.
+- **Sections numbered** (MassDOT Bridge Manual Part I 4.2.1.1): `bubble`, `cutMark`, `secNumbers`. The strand pattern's two sections are cut on the girder elevation at ℄ bearing and midspan. On the elevation the circle gives the section number over the sheet it is drawn on, with a
+  triangle in the direction of sight; beside the title, the number over the sheet it is cut on. No detail bubbles, as in the Steel Bridge app.
+- **Sheet fill:** `girderSheets`: girder types whose drawing is the same share one sheet, its title and note naming each type and the camber listed per type. `combine`: on paper D, consecutive small sheets of one kind share a sheet where they fit at the scale each would have alone.
+  On paper B: the camber, end zone and deck tables on their own sheets (`cambt`, `endzt`, `deckt`), a wide table continued by columns (`colSplit`), a long one by rows (`blockPages`).
+
+| Bridge | Paper D before → after | Paper B now |
+|---|---|---|
+| new project (1 span, 2 types) | 17 → 11 | 18 |
+| 3 spans, 6 types, diaphragms, deck | 42 → 21 | 39 |
+
+### Drawings tab (`ui/drawings.js`)
+A sheet's `ids` lists the drawings on it. The index links are those of every drawing on the sheet (`srcOf(s)`), a saved sheet choice that is now part of a combined sheet shows that sheet, and the ticked sheets are kept by drawing (`ticked`, `tickSheet`): a drawing ticked on
+paper B stays ticked on the paper D sheet that holds it. The note above the index states the text height, the section numbering, the shared sheets and, per paper, the combined sheets or separate tables.
+### Governing provision
+MassDOT CAD standard (0.125 in minimum text) and Bridge Manual Part I 4.2.1.1 (section numbering), as the Steel Bridge app's CAD-2 to CAD-5. No design provision is involved.
+### Saved data
+None changed (`psb2.ui` `dwg.sheet` read as before).
+### Tests
+- New `tests/engine/psbridge-cad.test.mjs`: four bridges on both papers: every text at least 0.125 in, every sheet fits, no two texts overlap; the section numbers and sheet numbers of each cut and title agree; every number of the one-drawing-a-sheet set (`combine: false`) is in the combined set; the deck bars; no note cut.
+- The tests that look sheets up by girder type build with `combine: false` (`psbridge-drawings`, `-drawings-h`, `-dimarrows`), with the paper B tables read from their own sheets; the four drawings smokes have the new sheet lists.
+
+## 2026-12-22 — PR: claude/ps-pier-opt (LLSH-OPT) — the pier distribution factors also with a live-load distribution option on   [§4 CALCULATION CHANGE: spans made continuous with "Exterior not less than interior" or "Shear skew correction: Exterior girders only" chosen on the Cross-section tab]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"); found while preparing the shear skew taper option (SHLL).
+- **Problem:** `engine/lldf-opt.js` `run()` called the engine itself, `W.computeAll(inp)`, not the function it was given. LLSH-PIER (2026-12-11) and LLSH-PIER2 (2026-12-17) are applied in that function (`engine/holddown.js` `engine0`), so with either option on
+  the negative moment near an interior support and the live-load reaction there took the span's factors, not those at L = ½(L₁ + L₂). Unconservative for the longer span of a pier (its span factor is the smaller), conservative for the shorter one. Both options off (the default): never affected.
+- **Where:** `apps/ps-bridge/engine/lldf-opt.js`, anchor `// LLSH-OPT (2026-12-22`.
+- **Before:** `try { return W.computeAll(inp); } finally { W.distFactors = base; }`
+- **After:** `const eng = i => W.computeAll(i); try { return W.PSBLldfPier ? W.PSBLldfPier.run(inp, eng) : eng(inp); } finally { W.distFactors = base; }`: the pier factors come from the same wrapped chain, so the options act on them too. In `adjust`, the interior girder of
+  "Exterior not less than interior" is computed at the length of the call: `ii = Object.assign({}, src, { L: inp.L, S: o.Sint, …` (`L: inp.L` new; it matters only where the interior line has another girder type, whose own inputs held the span length).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table C4.6.2.2.1-1 (negative moment near an interior support and the interior reaction of a continuous span: the average of the two adjacent spans), Art. 4.6.2.2.1.
+- **Check case:** 80-110-80 ft made continuous, PCI BT-72, 5 girders at 9 ft, t_s 8 in, K_g 2,229,523 in⁴, skew 30°, "Exterior not less than interior: Yes", interior girder of span 2 (the option itself does not touch it). L_pier = ½(80 + 110) = 95 ft.
+  K_g/(12 L t_s³) = 2,229,523/(12 × 95 × 512) = 3.820; g_M2 = 0.075 + (9/9.5)^0.6 (9/95)^0.2 (3.820)^0.1 = 0.7659; r_M = 1 − 0.25(3.820)^0.25 (9/95)^0.5 tan^1.5 30° = 0.9528; DF_M,pier = **0.7298**. M_LL+IM per lane at the pier 2,004.05 kip-ft.
+  - Before: DF_M (L = 110 ft) 0.7051: M_LL,n = 1,413.0 kip-ft, M_u = 3,388.8 kip-ft.
+  - After: 0.7298: M_LL,n = 1,462.5 kip-ft, M_u = 3,388.8 + 1.75(1,462.5 − 1,413.0) = **3,475.5 kip-ft** (+2.6 %), the same as with no option.
+  - The interior girder of span 1 (L = 80 ft): 3,594.0 → 3,490.2 kip-ft (−2.9 %).
+- **How verified:** new `tests/engine/psbridge-llshopt.test.mjs` (the hand check; interior girders the same with and without an option; exterior girders the larger of the two factors at L_pier; the reactions; a simple span unchanged). `psbridge-lldfopt`, `-llshpier`, `-llshpier2`, `-mixed`, `-psmix` pass unchanged.
+- **Assumption stated in the tool:** none new: the pier note (Loads & LLDF and Analysis tabs, report) now also shows with an option on.
+- **Other copies:** none. A continuous design with one of the two options on should be recomputed.
