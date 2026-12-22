@@ -2434,3 +2434,43 @@ Engineer (2026-12-05, note from the steel-bridge chat, pending/lldf.md): "revert
 - **Governing provision:** AASHTO LRFD 10th Ed. Table 4.6.2.2.3c-1, types (b, c): 6.0 ≤ S ≤ 11.5 ft (engineer 2026-12-17: 11.5 ft, as PS Bridge `engine/applicability.js` 'Sv').
 - **Check case:** type bc, skew 20°, d = 42 in, bays 9, 16, 9 ft. S_avg = 11.33 ft (inside the range). Own S: B1 9.0, B2 (9 + 16)/2 = 12.5, B3 12.5, B4 9.0. Before: no warning. After: B2 and B3 flagged. The factors are unchanged.
 - **How verified:** `tests/smoke/lldf-warn.mjs` (new check, 8 of 8 pass); `tests/engine/lldf-hash.mjs` (0 results differ); the lldf engine tests (85 passed); smokes lldf-savg, lldf-xsec, lldf-massdot.
+
+## 2026-12-22 — NXLL — NEXT F beams with a cast-in-place deck: a new cross-section type (live load per stem, dead load per stem)   [CALC: a new type; no existing result changes]
+Engineer, 2026-12-22: "add the NEXT beam type to lldf"; decisions: NEXT F only (the shared per-stem method, as PS Bridge; NEXT D not offered),
+dead loads per stem as PS Bridge (NX-O2).
+- **Live load:** `SharedLLDF.memberDF` type `'next'` → `nextMember` (fixlog/shared-lldf.md NXLL: the provisions, the equations, the check case).
+- **Inputs** (anchors `id="nextRow"`, `nextCC`): option `<option value="next">NEXT F beams with a cast-in-place deck (per stem, each stem type (k))</option>`
+  after `sdb`; in `#sectRow` the row `nextRow` (shown for `next` only) with `nextCC` = the stem ℄ spacing of one beam, 2c, in (default 60); the
+  section inputs I, A, y_b are the whole beam. `toggleSectional`: `sectRow` shown for `BEAM_SLAB.has(t)||t==="next"`. `SHAPE_DEFAULT.next="next"`.
+  `kgShow`: with the simplified basis selected, a note that NEXT F uses n, I, A, e_g as entered; `kgSteps`: `mode=(p.type==="next"&&mode0==="simple")?"entered":mode0`.
+  `readInputs`: `nextCC` (> 0, else 60). `serialize`: `if(p.type==="next") inputs.nextCC=p.nextCC;` (a new optional key; projects saved before are
+  unchanged); `restore`: `nextCC` (default 60).
+- **LL worked steps** (`memberSteps`, branch `if(p.type==="next"){`, before the PCI Northeast branch): K_g of the beam (`kgSteps`), stem S and N_st,
+  stem K_g, interior stem g_M1/g_M2/g_V1/g_V2, exterior stem (d_e,st, lever rule, e with the −1.0 ft limit, rigid trials, governing), the beam sum,
+  one lane, r_M / c_V with the stem's K_g and S, design factors, fatigue, governing.
+- **Warnings** (`bridgeWarnings`, anchor `NXLL (2026-12-22): NEXT F per stem`): an info note on the method; the type (k) ranges on the stem values
+  (S = S_b/2 3.5–16 ft, N_st = 2N_b ≥ 4, t_s, L, stem K_g); d_e,st = d_e − c below −1.0 ft (−1.0 used in e only) or above 5.5 ft; NEXT D not covered
+  (MassDOT 3.5.4.3 type (i); RIDOT BDM 2.4.6.3 approval); owner RIDOT, skew > 15°: RIDOT BDM Table 5-1 recommends NEXT F to 15° (as PS Bridge NX-O3).
+  MassDOT Case I (3.5.3.11) stays beam-slab only.
+- **Basis notes** (`LLASM.ll`, branch `t==="next"`; on screen and in the Report): method, stems, exterior stem, skew, dead loads; the one-lane and
+  fatigue items name NEXT F.
+- **Dead loads per stem** (`distribute`, new `nxStemP`, `nxFoldCls`, `distNext`; anchor `NXLL (2026-12-22, engineer: dead loads of NEXT F`): the
+  2N_b stems at each beam line ± c (stem bays 2c inside a beam, S_b − 2c between beams; deck edges O_L − c, O_R − c) run through `distribute` by
+  the project's method and loads (`p.nxStem = c`; each beam's class override on both its stems); each beam = the sum of its two stems (DC1, DC2, DW,
+  PL, every load's shares). Per stem: stay-in-place forms on the clear bays between beams only (S_b − b_f), the haunch half of b_f, the soffit
+  overhang measured to the beam ℄ (`[["L",0,ub[0]+nxc],["R",N-1,Wd-ub[N-1]+nxc]]`). A beam's class: the exterior beam its outer stem's, an
+  interior beam the first of its stems' classes other than interior, else interior (`classify` uses the same for the figure, the class table and
+  the roster). For every other type `nxc = 0` and the expressions are as before.
+- **Dead-load steps and Report:** the Dead load tab (4D) and Report §5 work the steps on the stems (labels B1a, B1b, …; `BL(i)`), then a step
+  "NEXT F — each beam the sum of its two stems" (stem table and beam table); the per-beam summary is per beam. Report §3: the beam's K_g;
+  §4: `nxRep(md,w)` writes the NEXT steps (topics nxi, nxe, nxb; the skew topic includes skM, skV).
+- **Check case, live load:** as fixlog/shared-lldf.md NXLL: interior 0.9527 / 1.1925 / 0.6002, exterior 1.0763 / 1.1963 / 0.8001.
+- **Check case, dead load** (same bridge, deck 42 ft, γ_c 0.150 kcf, the default barriers 0.225 klf each at 0.75 ft from the deck edges, MassDOT
+  method): stems at 3.5, 8.5, …, 38.5 ft, x̄ = 21.0, Σc² = 1,050 ft². Deck DC1: tributary B1a 3.5 + 2.5 = 6.0 ft, B1b 2.5 + 2.5 = 5.0 ft, B1 = 11.0 ft → 11.0(8/12)(0.150)
+  = 1.100 klf; B2 10.0 ft → 1.000 klf. DC2: stem B1a (exterior curb class, pile-cap) 0.225/8 + 0.225(20.25)(17.5)/1050 + 0.225/8 = 0.1322;
+  stem B1b (1st interior, pile-cap) 0.05625 + 0.225(20.25)(12.5)/1050 = 0.1105; interior stems 2(0.225/8) = 0.0562. B1 = 0.1322 + 0.1105 =
+  0.2427 klf; B2 = 0.1125 klf. (For comparison, the beams as stringers would give B1 0.2492, B2 0.1581 klf.) Before: no NEXT type (no result).
+- **How verified:** `tests/smoke/lldf-next.mjs` (new, 20 checks: the hand case, the notes, the steps, no KaTeX errors, the dead-load fold and classes,
+  the Report, save / restore with `nextCC`, the RIDOT note, no console errors); `tests/engine/lldf-next.test.mjs`; `tests/engine/lldf-hash.mjs`
+  (0 results differ); the lldf smokes; the engine suite.
+- **Open items:** none.
