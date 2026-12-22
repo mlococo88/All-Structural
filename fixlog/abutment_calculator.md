@@ -18082,3 +18082,26 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-strip-surcharge.mjs`: the equations typed again in the test and integrated by the midpoint rule (stem, backwall, stability, vertical); the point equation at ν = 0.5 summed along the wall gives the line equation; diagrams, M_u(z) profile and superposition equal to the design values; semi-integral, integral, old save. `abutment-rx-table.mjs`: the new block added to the keys it strips.
 - **Saved data (§5):** additive block `surch` (off leaves the Input ID unchanged). **Other copies:** none.
 - **Open items:** compaction pressure (document needed, pending log).
+
+## 2026-12-22 — ABEVN: approach slab's volume in the soil weight over the heel (EV): deduction as a choice, the affected checks shown both ways, the "conservative" note corrected [CALC]   [§4: new option, off by default; no existing result changes; one additive saved field]
+- **Request (engineer 2026-12-22, open items; through the main session):** the soil weight over the heel overlaps the approach slab's volume (open item of ABFL, note ABEV): work out the effect; keep today's result as the default, offer the deduction, show the checks both ways, correct the text.
+- **Finding:** with an approach slab, `Wev0 = γ·h_soil·L_heel·L_ab` runs through the slab (and the fill on it, stem shelf with d_sh > t) while the slab's reaction is also applied: that volume is counted twice. The engineer decided 2026-11-10 to leave it as is, on the statement that it is conservative (ABEV). That holds where the weight is a load (usually bearing, pile compression, the heel), not where it helps: sliding, eccentricity, the toe, pile uplift.
+- **What:**
+  - Panel I-0b, "Deduct the slab's volume from the soil weight over the heel (EV)" (`apSlab.evNet`, default off: the 2026-11-10 decision is kept).
+  - `apHeelOv()`: d = the part of the slab (top level with the top of the backwall; stem shelf: from the shelf up, with the fill) within h_soil; ℓ_x = min(L_heel, L cos θ); L_w = min(W/cos θ, L_ab); W_ov = γ·d·ℓ_x·L_w. On: EV = W_EV − W_ov at its centroid, and the soil pressure on the heel less W_ov/(L_heel·L_ab); the soil-block inertia follows EV. The horizontal earth pressure and the construction stage (no slab yet) do not change.
+  - Tab 1 §1.2 (and the Report): with a slab, a table of the affected checks both ways (`evBoth`: a second run of the same engine with only `evNet` changed; inputs and warnings put back). The note no longer says "(conservative)".
+- **Before → after (code):** `const Wev=Wev0+Wwedge, …` → `const Wev=evNet? Wev0+Wwedge-Wov : Wev0+Wwedge, …`; `wSoilHeel=( … )` → `… -(R.EV.net? R.EV.ov.W/(g.Lheel*Lab) : 0)`; `R.EV` gains `ov`, `net` with a slab. Text before: "… is not deducted where it lies within h_soil over the heel, so that volume is counted twice (conservative)."
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.5.1 (EV), 10.6.3.4 (sliding), 11.6.3.3 (eccentricity), 10.6.3.1 (bearing); statics.
+- **Check case (default project with the slab on: t 1.25 ft, L 16 ft; h_soil 19 ft, L_heel 5 ft, L_ab 44 ft, γ 0.120 kcf):** W_ov = 0.120(1.25)(5)(44) = **33.0 kip**; EV = 0.120(19)(5)(44) = 501.6 → **468.6 kip** (−6.6 %).
+  | Check | full height (default) | deducted |
+  |---|---|---|
+  | eccentricity | 0.4286 | 0.4450 |
+  | sliding (governed by the construction stage) | no change | no change |
+  | bearing | 0.8351 | 0.8338 |
+  | toe flexure / shear | 0.3088 / 0.2096 | 0.3100 / 0.2107 |
+  With the construction fill at 12 ft the final stage governs sliding: D/C 0.7825 → 0.7972 = H/[R_R(V − 33.0)/V]; eccentricity 0.4197 → 0.4450; heel shear 0.1458 → 0.1413. Stem shelf with d_sh = 30 in: W_ov = 66.0 kip, eccentricity 0.4287 → 0.4606. 150 random projects with a slab: deducting never lowers sliding, toe or pile uplift D/C; eccentricity rises or stays (one case falls); bearing and heel mostly fall.
+- **Default new project:** no approach slab: no overlap, nothing changes.
+- **Existing results:** unchanged. 219 projects (as ABFRB, some with a slab) on main and this branch: `LAST_R` (without the new `ov` / `net`) and warnings identical with the option off.
+- **How verified:** new `tests/smoke/abutment-heel-slab-overlap.mjs` (the hand values, the table against two separate runs, old save, stem shelf, equivalent dead load only, Report); `tests/smoke/abutment-stem-shelf.mjs`.
+- **Saved data (§5):** additive `apSlab.evNet` (absent or false: Input ID unchanged). **Other copies:** none.
+- **Open items:** whether the deduction should become the default (engineer; pending log).

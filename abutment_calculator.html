@@ -809,6 +809,7 @@ function apDefault(on){
     skew:"follow",                                  // "follow" (ends parallel to the abutment) | "square" (far end square to the roadway) | "ct35" (CTDOT 11.14.1CT: follow up to 35°, square above)
     sup:"shelf", bS:12.0, hS:15.0, hE:9.0, aV:0,    // support at the abutment: "shelf" (backwall shelf / paving notch, a bracket) | "deck" (deck over the backwall); shelf projection, depth at the face, depth at the outer edge (in); slab reaction to the face a_v (in, 0 = b_S/2)
     far:"sleeper", mu:0.60, lsRed:true,             // far-end support "sleeper" | "soil"; friction coefficient of the sliding interface (integral / semi-integral); AASHTO 3.11.6.5 reduction of LS taken (AASHTO, RIDOT)
+    evNet:false,                                    // ABEVN (2026-12-22): soil over the heel (EV) less the volume of the slab (and the fill on it) over the heel; false = full height (engineer decision 2026-11-10)
     qEq:0,                                          // equivalent dead load of a project saved before this panel (kip/ft; > 0 = that load only, as before)
     sBar:"5", sSp:9, hBar:"4", hSp:12, hN:2,        // shelf: primary tie bars (top, along the projection) and closed-tie legs within 2d_e/3 (bar, spacing along the wall, number of legs)
     des:true, cov:2.0, aBar:"8", aSp:6, dBar:"5", dSp:9, tBar:"5", tSp:12};   // slab design on; bottom clear cover (in); main bottom bars; bottom distribution bars; top S&T bars (each way)
@@ -855,6 +856,14 @@ function bwOffGeo(){
   const A=S.apSlab, apOn=!!(A&&A.on), dIn=(+g.shD>0)? +g.shD : (apOn? Math.max(0,+A.t||0)*12 : 0), d=dIn/12, hbw=+g.hbw;
   const hSh=Math.max(0,hbw-d), zSeat=(+g.tf)+(+g.hstem), xb=(+g.Ltoe)+(+g.tsb);
   return {e, eIn:e*12, dIn, d, dAuto:!(+g.shD>0), apOn, hSh, hC:Math.min(hbw,d), zSeat, zSh:zSeat+hSh, xStemBack:xb, xBwBack:xb-e, xBwFront:xb-e-(+g.tbw), xSh:xb-e/2}; }
+/* ABEVN (2026-12-22): the volume over the heel that the soil weight EV (full height h_soil) and the approach slab both take: the slab, top level
+   with the top of the backwall (stem shelf: from the shelf up, with the fill on it), within h_soil, over the heel and the slab's length along
+   the abutment, at the moist unit weight. null: no slab, an equivalent dead load only, an integral abutment, or no overlap. */
+function apHeelOv(){ const A=S.apSlab; if(!A||!A.on||+A.qEq>0||iabType()==="integral") return null;
+  const g=S.geom, O=bwOffGeo(), t=Math.max(0,+A.t||0), Lab=+g.Lab, cs=Math.cos(Math.max(0,+g.skew||0)*Math.PI/180), top0=(+g.hstem)+(+g.hbw);
+  const bot=O? (+g.hstem)+O.hSh : top0-t, top=O? bot+Math.max(t,O.d) : top0, d=Math.max(0,Math.min(+g.soilH,top)-Math.max(0,bot));
+  const W0=(+A.W>0)? +A.W : Lab*cs, Lw=Math.min(W0/cs,Lab), lx=Math.max(0,Math.min(+g.Lheel,(+A.L||0)*cs-(O?O.e:0))), W=(+S.soil.gamma)*d*lx*Lw;
+  return W>1e-9? {d, bot, top, lx, Lw, W, fill:O?Math.max(0,O.d-t):0} : null; }
 /* ABBF2 (2026-11-10, engineer request): the bearing line is entered as a_f = geom.brgFront (ft), the front face of the stem at the seat
    (x_stemTopFront) to the CL of bearing; x_brg = x_stemTopFront + a_f. geom.brgSetback (the setback from the flush backwall face,
    x_stem,back − t_bw) is kept in step, a_brg = t_st − t_bw − a_f, so every reader of it works unchanged. Saved data (CLAUDE.md §5): a project,
@@ -2316,6 +2325,8 @@ function buildInputs(){
       ${selRow("Far-end support","apSlab.far",[["sleeper","Sleeper slab"],["soil","On the subbase (soil)"]])}
       ${it!=="conv"?inpRow("Friction coefficient μ of the sliding interface","apSlab.mu","–",{title:"Integral / semi-integral: the slab slides on its support (MassDOT 3.10.4, RIDOT 11.3.2) or drags on the subbase; F = μ × the slab's dead-load end reaction on the abutment (§1.4a). Default 0.60: concrete on clean gravel / coarse sand, AASHTO Table 3.11.5.3-1."}):""}
       ${(oo==="AASHTO"||oo==="RIDOT")?ck("apSlab.lsRed","Remove the final-state live-load surcharge LS (AASHTO 3.11.6.5: permitted with a slab supported on the abutment; the construction stage keeps it)"):`<div class="in-note">Live-load surcharge: removed in the final state with the slab (${esc(Lr.ref||"")}); the construction stage keeps it.</div>`}`;
+      if(it!=="integral") body+=`${ck("apSlab.evNet","Deduct the slab's volume from the soil weight over the heel (EV)")}
+      <div class="in-note">Off: the soil over the heel is taken to its full height, so the slab's volume there is counted twice (engineer decision 2026-11-10). That is not on the safe side for sliding, eccentricity, the toe and pile uplift; for bearing and the heel it usually is. Tab 1 §1.2 shows the checks both ways.</div>`;
       if(A.sup==="shelf"&&!bwOffGeo()) body+=`<div class="subhead">Shelf reinforcement (bracket, ${it==="conv"?"Tab 5 §5.8":"Tab 10 §10.7"})</div>
       ${selRow("Primary tie (top, across the shelf)","apSlab.sBar",bo)}${inpRow("&nbsp;&nbsp;spacing along the wall","apSlab.sSp","in")}
       ${selRow("Closed ties (horizontal legs)","apSlab.hBar",bo)}${inpRow("&nbsp;&nbsp;spacing along the wall","apSlab.hSp","in")}${inpRow("&nbsp;&nbsp;legs within 2d<sub>e</sub>/3 below the tie","apSlab.hN","–",{step:1,title:"Number of horizontal legs of closed ties placed within 2d_e/3 below the primary tie (AASHTO 5.8.4.2.1, 5.8.4.2.2), each at the spacing above."})}`;
@@ -3780,8 +3791,9 @@ function computeAll(){
   const xHeel=xStemBack+g.Lheel/2;
   const Wev0=( S.soil.gamma*(g.soilH-hwSoil) + (S.soil.gamma-GAMMA_W)*hwSoil )*g.Lheel*Lab;
   const Wwedge=0.5*S.soil.gamma*g.Lheel*hWedge*Lab, xWedge=xStemBack+2*g.Lheel/3;   // soil wedge above the heel (sloping backfill)
-  const Wev=Wev0+Wwedge, xEV=Wev>0?(Wev0*xHeel+Wwedge*xWedge)/Wev:xHeel;
-  R.EV={W:Wev,x:xEV, dry:g.soilH-hwSoil, sub:hwSoil, W0:Wev0, Wwedge, xWedge, hWedge};
+  const evOv=apHeelOv(), evNet=!!(evOv&&S.apSlab.evNet), Wov=evNet? evOv.W : 0, xOv=evOv? xStemBack+evOv.lx/2 : xHeel;   // ABEVN: the approach slab's volume, deducted only when chosen (panel I-0b)
+  const Wev=evNet? Wev0+Wwedge-Wov : Wev0+Wwedge, xEV=Wev>0?(evNet?(Wev0*xHeel+Wwedge*xWedge-Wov*xOv):(Wev0*xHeel+Wwedge*xWedge))/Wev:xHeel;
+  R.EV={W:Wev,x:xEV, dry:g.soilH-hwSoil, sub:hwSoil, W0:Wev0, Wwedge, xWedge, hWedge, ...(evOv?{ov:Object.assign({x:xOv},evOv), net:evNet}:{})};
 
   /* ===== C-3 Earth pressure (EH), surcharge (LS) ===== */
   // OWNB: earth pressure state [3.11.5.2; MassDOT 3.1.6; RIDOT 11.3.4]: active (as before) / at-rest K0 = 1 − sin φ (horizontal) /
@@ -5291,7 +5303,7 @@ function computeAll(){
   /* ---- Toe & Heel ---- */
   let toeDem, heelDem;
   const wFoot=m.gc*g.tf;                          // footing self weight ksf
-  const wSoilHeel=( gam*(g.soilH-hwSoil)+(gam-GAMMA_W)*hwSoil ); // ksf on heel
+  const wSoilHeel=( gam*(g.soilH-hwSoil)+(gam-GAMMA_W)*hwSoil )-(R.EV.net? R.EV.ov.W/(g.Lheel*Lab) : 0); // ksf on heel; ABEVN: less the approach slab's volume (average over the heel) when chosen
   const wLSv=gam*R.LS.heq;                        // vertical LS surcharge ksf
   // slope wedge over the heel (triangular, 0 at the stem back face → γ·h_wedge at the heel end): per-ft shear and moment at the stem back face
   const wedgeV=0.5*gam*R.EV.hWedge*g.Lheel, wedgeM=gam*R.EV.hWedge*g.Lheel*g.Lheel/3;
@@ -5940,6 +5952,7 @@ function computeAll(){
     if(fpS.wing&&fpS.wing.toAb===true) delete fpS.wing.toAb;
     if(fpS.wing){ const Tw=wingDefault(false); ["ftBBar","ftBSp","ftTBar","ftTSp"].forEach(k=>{ if(fpS.wing[k]===Tw[k]) delete fpS.wing[k]; }); if(fpS.wing.ftBBar==="0") delete fpS.wing.ftBBar; if(fpS.wing.ftTBar==="0") delete fpS.wing.ftTBar; }   // ABM3   // ABR2: the new input at its default                                   // WING: wingwalls off leave the Input ID unchanged
     if(fpS.iab&&fpS.iab.type!=="integral"&&fpS.iab.type!=="semi") delete fpS.iab;  // IAB: a conventional abutment leaves the Input ID unchanged
+    if(fpS.apSlab&&!fpS.apSlab.evNet) delete fpS.apSlab.evNet;                     // ABEVN: the default leaves the Input ID unchanged
     if(fpS.apSlab&&!fpS.apSlab.on) delete fpS.apSlab;                              // APS: no approach slab leaves the Input ID unchanged
     if(fpS.frCalc&&fpS.frCalc.basis!=="fac") delete fpS.frCalc.basis;   // ABFRB: the default basis leaves the Input ID unchanged
     ["frCalc","wsSub","stemCut","keeper","permit","surch"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS, ABCUT, ABKEY: off leaves the Input ID unchanged
@@ -7256,8 +7269,9 @@ function renderTabLoads(R){
       "W_{EV} = \\left[\\gamma\\,(h_{soil}-h_{w,s}) + (\\gamma-\\gamma_w)\\,h_{w,s}\\right] L_{heel}\\,L_{ab}",
       `W_{EV} = \\left[${fmtT(S.soil.gamma,3)}\\,(${fmtT(R.EV.dry)}) + ${fmtT(S.soil.gamma-GAMMA_W,4)}\\,(${fmtT(R.EV.sub)})\\right](${fmtT(g.Lheel)})(${fmtT(g.Lab)})`,
       ...(R.EV.Wwedge>0?[`\\text{slope wedge: } \\tfrac{1}{2}\\gamma\\,L_{heel}\\,(L_{heel}\\tan\\beta)\\,L_{ab} = \\tfrac{1}{2}(${fmtT(S.soil.gamma,3)})(${fmtT(g.Lheel)})(${fmtT(R.EV.hWedge)})(${fmtT(g.Lab)}) = ${fmtT(R.EV.Wwedge)}\\ \\text{kip at } ${fmtT(R.EV.xWedge)}\\ \\text{ft}`]:[]),
+      ...(R.EV.net?[`\\text{less the approach slab${R.EV.ov.fill>0?" and the fill on it":""} over the heel: } W_{ov} = \\gamma\\,d\\,\\ell_x L_{w} = (${fmtT(S.soil.gamma,3)})(${fmtT(R.EV.ov.d)})(${fmtT(R.EV.ov.lx)})(${fmtT(R.EV.ov.Lw)}) = ${fmtT(R.EV.ov.W)}\\ \\text{kip}`]:[]),
       `W_{EV} = ${fmtT(R.EV.W)}\\ \\text{kip} \\quad\\text{at } \\bar{x} = ${fmtT(R.EV.x)}\\ \\text{ft from toe}`],
-      R.ap?`Soil over the heel to the full soil height h<sub>soil</sub> (engineer decision 2026-11-10): the approach slab (its dead load on the abutment, <span class="xlink" data-jump="tab-loads|o-ap">§1.4a</span>)${R.ap.REV>0?" and the fill on it (EV, d<sub>sh</sub> − t)":""} ${R.ap.REV>0?"are":"is"} not deducted where ${R.ap.REV>0?"they lie":"it lies"} within h<sub>soil</sub> over the heel, so that volume is counted twice (conservative).`:"")}
+      R.EV.ov?evOvNoteHTML(R):"")}${R.EV.ov?evBothHTML(R):""}
   `);   // ABEV
   /* --- earth pressure --- */
   const s=S.soil, E=R.EH, CW=R.coul, dC=CW?CW.delta:+s.delta;   // CLMB: δ used on the virtual back
@@ -7495,6 +7509,21 @@ function wsSubHTML(R){
         ["Longitudinal:","wind on the stem front face pushes toward the backfill, which shields the back face; it relieves the sliding, eccentricity and stem checks and is not applied."],
         ["Applied","in the WS group with the superstructure wind (load-group summary, <span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>): H<sub>y</sub> and M<sub>t</sub> enter the sliding resultant, the eccentricity along the footing, the bearing and the pile reactions; the per-foot stem design is not affected."]]))}`);
 }
+/* ABEVN (2026-12-22): Tab 1 §1.2, the approach slab's volume in the soil weight over the heel: what is counted, and the affected checks both ways.
+   The other way is a second run of the same engine with only apSlab.evNet changed (S and the warnings are put back). */
+function evOvNoteHTML(R){ const o=R.EV.ov, what=o.fill>0?"the approach slab and the fill on it":"the approach slab";
+  return R.EV.net? `The volume of ${what} over the heel is deducted (panel I-0b): its weight reaches the abutment as the slab's reaction (<span class="xlink" data-jump="tab-loads|o-ap">§1.4a</span>).`
+    : `Soil over the heel to the full soil height h<sub>soil</sub> (engineer decision 2026-11-10): the volume of ${what} over the heel (${fmt(o.d)} ft × ${fmt(o.lx)} ft × ${fmt(o.Lw)} ft = <b>${fmt(o.W,1)} kip</b> of soil) is not deducted, and its reaction (<span class="xlink" data-jump="tab-loads|o-ap">§1.4a</span>) is also applied, so it is counted twice. The extra weight is <b>not</b> on the safe side where it helps (sliding, eccentricity, the toe, pile uplift); for bearing, pile compression and the heel it usually is. The table shows this project both ways. Deduct it in panel I-0b.`; }
+const EV_BOTH=["sliding","ecc","bearing","pileC","pileU","pileS","pileM","toeFlex","toeShear","heelFlex","heelShear","heelMass"];
+function evBoth(R){ if(!R.EV.ov) return null; const S0=S, W0=WARNINGS; let q=null;
+  try{ S=clone(S0); S.apSlab.evNet=!R.EV.net; q=computeAll(); }catch(e){ q=null; } S=S0; WARNINGS=W0; if(!q) return null;
+  const full=R.EV.net?q:R, net=R.EV.net?R:q, dc=(r,id)=>{ const d=r.dash.find(x=>x.id===id); return d&&d.pass!==null&&isFinite(d.dc)? d : null; };
+  return {W:[full.EV.W,net.EV.W], rows:EV_BOTH.map(id=>({id, a:dc(full,id), b:dc(net,id)})).filter(r=>r.a&&r.b)}; }
+function evBothHTML(R){ const q=evBoth(R); if(!q) return ""; const u=R.EV.net;
+  return `<div style="overflow-x:auto"><table class="rtbl" data-evboth="1"><tr><th>Soil over the heel, with the approach slab</th><th>Full height${u?"":" (used)"}</th><th>Slab volume deducted${u?" (used)":""}</th><th>Deducting it</th></tr>
+    <tr><td class="lft">W<sub>EV</sub> (kip)</td><td>${fmt(q.W[0],1)}</td><td>${fmt(q.W[1],1)}</td><td>${fmt(q.W[1]-q.W[0],1)} kip</td></tr>`
+    +q.rows.map(r=>{ const d=r.b.dc-r.a.dc, n=Math.abs(d)<5e-5; return `<tr${!r.a.pass||!r.b.pass?' class="failrow"':""}><td class="lft">D/C, ${r.a.name}</td><td>${fmt(r.a.dc,3)}</td><td>${fmt(r.b.dc,3)}</td><td>${n?"no change":(d>0?"D/C rises ":"D/C falls ")+fmt(Math.abs(d),3)}</td></tr>`; }).join("")
+    +`</table></div><div class="eq-note">Both columns are the same calculation with only the soil weight over the heel changed. A check governed by the construction stage (no approach slab yet) does not change.</div>`; }
 /* ABSTS (2026-12-22): Tab 1 §1.4b, strip, line and point surcharges [3.11.6.2] */
 function scHTML(R){
   const Q=R.surch; if(!Q) return ""; const g=S.geom, Hs=g.soilH, H=Q.H0, c=Q.cF, bd=R.bwDem, hb=bd?bd.hbwRet:0, off=R.geo.off?R.geo.off.e:0, semi=iabType()==="semi", Lab=+g.Lab, t=fmtT, d2=x=>x*180/Math.PI;
@@ -12339,7 +12368,9 @@ function abrModel(){
       w.add({id:"Pp",label:"Passive force on the footing front (D_e = D_f − d_n = "+abrN(De)+" ft)",sym:"P_{p}",eq:"\\frac{1}{2} k_{p}\\gamma_{f} D_{e}^{2} L_{ftg}",sub:"\\frac{1}{2}\\cdot "+abrN(pv.kp,3)+"\\cdot "+abrN(fn.gammaF,3)+"\\cdot "+abrN(De)+"^{2}\\cdot "+abrN(Lftg),value:pv.Pp,unit:"kip",d:1}); }
     const parts=R.parts||[];
     const subs=[{title:"Self-weight of the abutment",items:[{type:"table",head:["Part","Basis","W (kip)","x from toe (ft)"],rows:parts.map(p=>[p.name,p.note||"",abrCell(p.W,1),abrCell(p.x)]).concat([[{t:"Total DC (substructure)"},"",abrCell(parts.reduce((a,p)=>a+p.W,0),1),""]])}]},
-      {title:"Earth pressure, surcharge and soil weight",items:[abrTopics("ld",T,{title:"Worked steps"}),{type:"note",text:"As on "+abrTab("tab-loads")+". The load combinations, every γ_p permutation and the governing case of each check are on "+abrTab("tab-comb")+"; the governing case is named with each check below."}].concat(R.ap?[{type:"note",text:"Soil over the heel (EV) to the full soil height h_soil (engineer decision 2026-11-10): the approach slab (its dead load on the abutment, see §1.4a, "+abrTab("tab-loads","o-ap")+")"+(R.ap.REV>0?" and the fill on it (EV, d_sh − t) are":" is")+" not deducted where "+(R.ap.REV>0?"they lie":"it lies")+" within h_soil over the heel, so that volume is counted twice (conservative). Worked on "+abrTab("tab-loads","o-selfwt")+" §1.2."}]:[])}];   // ABEV
+      {title:"Earth pressure, surcharge and soil weight",items:[abrTopics("ld",T,{title:"Worked steps"}),{type:"note",text:"As on "+abrTab("tab-loads")+". The load combinations, every γ_p permutation and the governing case of each check are on "+abrTab("tab-comb")+"; the governing case is named with each check below."}].concat(R.EV.ov?[{type:"note",text:(R.EV.net?"Soil over the heel (EV) less the volume of the approach slab"+(R.EV.ov.fill>0?" and the fill on it":"")+" over the heel, "+abrN(R.EV.ov.W,1)+" kip (panel I-0b)."
+        :"Soil over the heel (EV) to the full soil height h_soil (engineer decision 2026-11-10): the volume of the approach slab"+(R.EV.ov.fill>0?" and the fill on it":"")+" over the heel, "+abrN(R.EV.ov.W,1)+" kip of soil, is not deducted while the slab's reaction (§1.4a, "+abrTab("tab-loads","o-ap")+") is applied, so it is counted twice: not on the safe side where the weight helps (sliding, eccentricity, the toe, pile uplift), usually on the safe side for bearing, pile compression and the heel.")
+        +" The affected checks both ways are on "+abrTab("tab-loads","o-selfwt")+" §1.2."}]:[])}];   // ABEV
     if(R.seis&&!R.seis.single){ const q=R.seis;
       subs.push({title:"Seismic earth pressure and inertia (Extreme Event I)",items:[{type:"table",head:["Quantity","Value"],rows:[["k_h / k_v",abrN(q.kh,3)+" / "+abrN(q.kv,3)],["Seismic earth pressure coefficient K_AE",abrN(q.KAE,4)],
         ["P_AE (kip/ft) / increment ΔP_AE,h (kip/ft)",abrN(q.PAE,3)+" / "+abrN(q.dPAEh,3)],["Wall inertia W_i (kip)",abrN(q.WiW,1)],
