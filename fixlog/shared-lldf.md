@@ -330,3 +330,13 @@ Engineer, 2026-12-21: "make the LLDF app match PS Bridge" (PS Bridge: PS35-D4, s
   largest rise was 10 % (the check case). For most slabs and boxes the shear equation still governs and g_V does not change.
 - **Who loads it (§3):** `lldf.html`: changes as above. `apps/ps-bridge/`: `engine/lldf-fg.js` calls `boxShear`; every number bit-identical on 40,000
   random inputs. `apps/steel-bridge/`: type a only, unchanged. Saved data: none.
+
+## 2026-12-22 — SHLL-E — Where each factor is used along a girder line: one copy of the rules
+Engineer's rules 2026-12-11 to 2026-12-17 (pending/steel-bridge.md "SHLL"), AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1, Art. 4.6.2.2.3c.
+- **New, exported:** `useL(spans, effect, k)` (L per effect: M+, V the span; M−, R at an interior support ½(L₁ + L₂); an end support the end span),
+  `pierRun(M, i, step)` (the stations of a pier region: from the support while the moment of a uniform load on all spans is negative),
+  `supportG(k, gSpan, gPier)` (moved from Steel Bridge `gVsup`), `skewTaper(c, x, a, L)` (moved from Steel Bridge).
+- **Who calls them:** `apps/steel-bridge/` (`engine/analysis.js`, `engine/lldf.js` regions): results change at the pier-region ends, see
+  fixlog/steel-bridge.md SHLL-E [CALC]. `apps/ps-bridge/` (`engine/lldf-pier.js`): the same rule as before, no result change. `lldf.html`: not used,
+  unchanged.
+- **Check case:** `tests/engine/sb-pier-lldf.test.mjs` (fixlog/steel-bridge.md SHLL-E). Saved data: none.

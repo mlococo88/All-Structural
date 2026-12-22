@@ -34,6 +34,14 @@ if (!refHasSbltb) {
   fs.rmSync(treeRef, { recursive: true, force: true }); fs.cpSync(tree, treeRef, { recursive: true });
   for (const f of SBLTB_FILES) fs.copyFileSync(path.join(REPO, 'apps/steel-bridge', f), path.join(treeRef, 'apps/steel-bridge', f));
 }
+/* SHLL-E, LLTW (engineer 2026-12-17, 2026-12-22, fixlog/steel-bridge.md): the pier region of M_LL+IM- ends at the contraflexure points of a uniform load, so
+   the analysis graphic's envelope changes by intent at the region ends. While REF predates them, REF takes this tree's calculation files (engine/analysis.js,
+   engine/lldf.js, shared/lldf.js), as for SBLTB: every graphic must then be byte-identical. Once REF contains SHLL-E (cflex in its analysis.js) unused. */
+if (!fs.readFileSync(path.join(treeRef, 'apps/steel-bridge/engine/analysis.js'), 'utf8').includes('cflex')) {
+  const t = path.join(os.tmpdir(), 'allstruct-tests', `${sha}-tree-shlle`); fs.rmSync(t, { recursive: true, force: true }); fs.cpSync(treeRef, t, { recursive: true });
+  for (const f of ['apps/steel-bridge/engine/analysis.js', 'apps/steel-bridge/engine/lldf.js', 'shared/lldf.js']) fs.copyFileSync(path.join(REPO, f), path.join(t, f));
+  treeRef = t;
+}
 const W = loadShared(path.join(REPO, 'apps/steel-bridge/engine/model.js'));
 const P0 = W.SBDModel.defaultProject(); P0.framing = { ...W.SBDModel.defaultFraming(), splices: [82] };
 // SBLB (#1799, 2026-12-01): the project as saved before (no deckDesign bars, no deck.longBars: its deck reinforcement the saved 6.60 / 3.20 in^2), which REF
