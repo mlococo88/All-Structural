@@ -25,7 +25,7 @@ const r = await o.p.evaluate(() => {
   const get = () => { const R = LAST_R; return { cmp: R.frCalc && R.frCalc.cmp, Mu: R.stemDem.Mu, Ms: R.stemDem.MsStem, sup: [R.superChk.stemSum, R.superChk.stemSvc], fp: R.fingerprint,
     perm: R.permTables['Strength I'].map(c => ({ dc: c.gset.DCsup, dw: c.gset.DW, ll: c.gset.LL, fr: c.gset.FR, rev: !!c.perm.rev, Mh: c.Mh, Hx: c.Hx, lbl: c.lbl })),
     constr: Math.max(...R.permTables['Constr — Str I'].map(c => Math.abs(c.gset.FR || 0))), eccMh: R.checks.ecc.Mh }; };
-  recalcAll(); out.base = snap(); out.off = get();
+  recalcAll(); const st0 = JSON.stringify(S); out.base = snap(); out.off = get();
   S.frCalc.on = 1; recalcAll(); out.unf = get();
   // a file saved before the basis existed: same Input ID, same results
   const sv = JSON.parse(JSON.stringify(S)); delete sv.frCalc.basis; const now = snap(); S = abutMergeState(sv); migrate(); recalcAll(); out.old = snap() === now; out.oldBasis = S.frCalc.basis;
@@ -38,8 +38,8 @@ const r = await o.p.evaluate(() => {
   S.frCalc.on = 0; recalcAll(); const off = get().perm, facRows = out.fac.perm.filter(c => !c.rev);
   out.maxErr = facRows.reduce((m, c, i) => Math.max(m, Math.abs(c.Hx - off.filter(x => !x.rev)[i].Hx - d(c)), Math.abs(c.Mh - off.filter(x => !x.rev)[i].Mh - 17 * d(c))), 0); out.n = facRows.length;
   // owner η = 1.05 (RIDOT): η is inside P_u once
-  S.own.owner = 'RIDOT'; S.frCalc.on = 1; recalcAll(); { const R = LAST_R, e = R.ownLoad.eta, m = R.ownLoad.m; out.eta = { e, m, Pu: R.frCalc.cmp['Strength I'].Pu, want: e * (1.25 * 510 + 1.5 * 72 + 1.75 * m * 420) }; }
-  S.own.owner = 'AASHTO'; S.frCalc = { on: 0, type: 'dimpled', temp: '-13', p: 2.0, mu: 0.06, basis: 'unf' }; recalcAll(); out.back = snap();
+  S.own.owner = 'RIDOT'; S.own.ADT = 6000; S.own.mLL = 1.2; S.frCalc.on = 1; recalcAll(); { const R = LAST_R, e = R.ownLoad.eta, m = R.ownLoad.m; out.eta = { e, m, Pu: R.frCalc.cmp['Strength I'].Pu, want: e * (1.25 * 510 + 1.5 * 72 + 1.75 * m * 420) }; }
+  S = JSON.parse(st0); S.frCalc = { on: 0, type: 'dimpled', temp: '-13', p: 2.0, mu: 0.06, basis: 'unf' }; recalcAll(); out.back = snap();
   return out;
 });
 const W = { 'Strength I': [1480.5, 59.22], 'Strength III': [769.5, 30.78], 'Strength V': [1345.5, 53.82], 'Service I': [1035, 41.4] };
@@ -50,7 +50,7 @@ check(near(r.fac.Ms, r.off.Ms + 41.4 * 14 / 44, 1e-9) && near(r.fac.sup[0], r.fa
 check(near(r.fac.eccMh, 6553.0575, 1e-3), 'eccentricity permutation: M_h = 6553.0575 kip-ft: ' + r.fac.eccMh);
 check(r.n > 0 && r.maxErr < 1e-9, `every Strength I permutation takes μ × its own factored reaction (${r.n} rows, largest error ${r.maxErr})`);
 check(r.fac.constr === 0, 'no friction in the construction stage');
-check(near(r.eta.Pu, r.eta.want, 1e-9), 'owner η and m inside P_u, once: ' + JSON.stringify(r.eta));
+check(near(r.eta.e, 1.05, 1e-12) && near(r.eta.m, 1.2, 1e-12) && near(r.eta.Pu, r.eta.want, 1e-9), 'owner η and m inside P_u, once: ' + JSON.stringify(r.eta));
 check(/FR\(μ·P_u\)/.test(r.fac.perm[0].lbl) && r.sel && r.rows === 5 && r.katex === 0 && /1480\.5/.test(r.tab), 'label, input, Tab 1 §1.6b table (4 limit states) and equations');
 check(r.rep === true, 'the Report carries it: ' + r.rep);
 check(r.old && r.oldBasis === 'unf', 'a file saved without the basis opens on the unfactored basis with identical results and Input ID');
