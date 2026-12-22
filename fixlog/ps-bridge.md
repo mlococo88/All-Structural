@@ -12660,3 +12660,40 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - The same beam with 32 strands (22 + 10): a = 5.40 in, above the cell: no change; with 36: φM_n −1.9 %. With an 8 in deck: no change up to 36 strands, −0.9 % with 42.
 - **How verified:** new `tests/engine/psbridge-hollowflex.test.mjs` (the hand check; A_v, S_v, C = T and M_n against a strip integration for rectangular cells and round voids, with and without a topping, both methods, and with the strand not fully developed; every library shape with no void or a block above it identical to the engine without the module; the worked steps). Full psbridge engine suite.
 - **Other copies:** a design made earlier with a box beam or a voided slab and a shallow or no topping should be recomputed. The MIDAS Beam Excel add-in ports parts of this engine (its own repository, not checked here).
+
+## 2026-12-22 — PR: claude/ps-cad (CADPS) — drawings: 0.125 in minimum text, numbered sections, fuller sheets; two drawing errors fixed   [display / export only: no computed value changes]
+### Request
+Engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"): the open part of MDSTY in `pending/ps-bridge.md` (text 0.125 in minimum, section bubbles, better sheet fill), as the Steel Bridge app's CAD-2 to CAD-5.
+### Drawing errors fixed (please note)
+1. **Deck sheet, top bars drawn too low** (`ui/sheets.js` `deck()`, anchor `const yT =`). The engine's `R.deck.neg.dEff` = t_s − cover − d_b/2 (`engine/pbd-handling-deck.js` `const dEff=ts-cover-dbar/2`) is the depth from the **soffit**, the
+   compression face for negative moment. The sheet took it from the top of the slab.
+   - Before: `const yT = ts - +Dk.neg.dEff` (above the soffit) and `D.dimV(lD, yT, ts, …, 'D TOP = <>')`.
+   - After: `const yT = +Dk.neg.dEff` and `D.dimV(lD, 0, yT, …, 'D TOP = <>')`; the note says "D TOP FROM THE SOFFIT, D BOT FROM THE TOP OF THE SLAB".
+   - Check case: t_s 8 in, top cover 2.5 in, 0.31 in² bars (d_b = √(4 × 0.31/π) = 0.628 in): d_top = 8 − 2.5 − 0.314 = 5.186 in. The top bars were drawn 8 − 5.186 = 2.814 in above the soffit (5.2 in below the top of the slab); now 5.186 in above it, 2.5 in clear below the top.
+     The printed dimension (5 3/16 in), the design and the Deck tab were right. The Steel Bridge app has no such figure.
+2. **Notes cut short.** `X_().str(asc(t))` cuts a text at 250 characters (the DXF limit of one TEXT) and the notes were cut there before they were broken into lines, so a longer note lost its end (e.g. "THE ENTERED HAUNCH 2.00 IN IS THE MINI").
+   New `noteS(t)` (anchor `const noteS`) converts word by word; used in the three `wrap(notes.map(…))` and in the numbered notes (`wrap([noteS(s)], wc)`).
+### Text and layout (`apps/ps-bridge/ui/sheets.js`)
+- **Minimum text** (anchor `TMIN = 0.125`): `floorD(D)` wraps `D.text` so a text is at least 0.125 in high plotted, in the drawings, tables and title block, on paper D and B. Before: 0.06 to 0.10 in for most texts.
+- **What no longer fitted beside its line is in the sheet's notes:** the deck thickness and haunch (section), the bays (plan, only where the chain's texts would touch: then `W_cc = …` is dimensioned), the girder section (where wider than the spacing).
+  The camber midspan labels, the elevation's strand row labels (leaders) and the plot legends were moved apart.
+- **Sections numbered** (MassDOT Bridge Manual Part I 4.2.1.1): `bubble`, `cutMark`, `secNumbers`. The strand pattern's two sections are cut on the girder elevation at ℄ bearing and midspan. On the elevation the circle gives the section number over the sheet it is drawn on, with a
+  triangle in the direction of sight; beside the title, the number over the sheet it is cut on. No detail bubbles, as in the Steel Bridge app.
+- **Sheet fill:** `girderSheets`: girder types whose drawing is the same share one sheet, its title and note naming each type and the camber listed per type. `combine`: on paper D, consecutive small sheets of one kind share a sheet where they fit at the scale each would have alone.
+  On paper B: the camber, end zone and deck tables on their own sheets (`cambt`, `endzt`, `deckt`), a wide table continued by columns (`colSplit`), a long one by rows (`blockPages`).
+
+| Bridge | Paper D before → after | Paper B now |
+|---|---|---|
+| new project (1 span, 2 types) | 17 → 11 | 18 |
+| 3 spans, 6 types, diaphragms, deck | 42 → 21 | 39 |
+
+### Drawings tab (`ui/drawings.js`)
+A sheet's `ids` lists the drawings on it. The index links are those of every drawing on the sheet (`srcOf(s)`), a saved sheet choice that is now part of a combined sheet shows that sheet, and the ticked sheets are kept by drawing (`ticked`, `tickSheet`): a drawing ticked on
+paper B stays ticked on the paper D sheet that holds it. The note above the index states the text height, the section numbering, the shared sheets and, per paper, the combined sheets or separate tables.
+### Governing provision
+MassDOT CAD standard (0.125 in minimum text) and Bridge Manual Part I 4.2.1.1 (section numbering), as the Steel Bridge app's CAD-2 to CAD-5. No design provision is involved.
+### Saved data
+None changed (`psb2.ui` `dwg.sheet` read as before).
+### Tests
+- New `tests/engine/psbridge-cad.test.mjs`: four bridges on both papers: every text at least 0.125 in, every sheet fits, no two texts overlap; the section numbers and sheet numbers of each cut and title agree; every number of the one-drawing-a-sheet set (`combine: false`) is in the combined set; the deck bars; no note cut.
+- The tests that look sheets up by girder type build with `combine: false` (`psbridge-drawings`, `-drawings-h`, `-dimarrows`), with the paper B tables read from their own sheets; the four drawings smokes have the new sheet lists.
