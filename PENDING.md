@@ -2,7 +2,7 @@
 
 Since 2026-12-03 each tool has its own pending log in `pending/` (one file per tool, named like its fix log). Rules and format: [pending/README.md](pending/README.md). This file keeps only what belongs to no single tool. Details and check cases are in `ENGINEER_CHECKS.md` (item IDs) and the fix logs.
 
-Last updated: 2026-12-13 (§2 updated for the local MassDOT Part II; the 2026-12-08 overnight judgment calls approved as built and closed).
+Last updated: 2026-12-22 (pop-out windows: status; notes that had come back into the per-tool logs removed again).
 
 ## Per-tool pending logs
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-13 (§2 updated for the local MassDOT Part II; the 2026-12
 
 ## Cross-tool: output pop-out windows (engineer, 2026-12-10)
 
-- Steel Bridge is the trial (OPOP, `apps/steel-bridge/index.html`, `fixlog/steel-bridge.md` OPOP): an arrow beside each output tab name opens that tab in a results-only window (`?popout=<tab>`) that reads the main window's autosave, never writes, and follows input changes by storage events. Engineer: "if that works out well … we'll make that standard across all my apps". Engineer, 2026-12-10: once it is tested, send it to every other tool: a note is in each tool's pending log (one PR per tool, or shared code in `shared/` per CLAUDE.md §3).
+- Built. Steel Bridge was the trial (`fixlog/steel-bridge.md` OPOP); PS Bridge has its own copy; the other tools load `shared/popout.js` since 2026-12-13 (`fixlog/shared-popout.md`; #2050, #2061, #2062, #2065, #2066): Spread Footing, Timber, Steel Beam AISC, Section Property, Shear and Moment, Gusset, Retaining Wall, Stone Arch, ASCE 7-16, Moving Load, Elastomeric, Abutment, Bridge Substructure Loading, Light Pole, LL & DL Distribution, Crane Pick, Base Plate, Bridge Geometry. Not applicable to garage-asset, MIDAS continuous beam and MIDAS model inspector (their pending logs). **Still to build, each needs its own design:** Concrete Beam Capacity, Pile Designer and the MIDAS MCT generator (`index.html`); the note is in each one's pending log.
 
 ## AASHTO LRFD 10th Ed. gaps (inventory 2026-10-19)
 
