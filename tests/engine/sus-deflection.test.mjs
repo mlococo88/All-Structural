@@ -363,3 +363,21 @@ test('SPIL: tower-spring influence lines with each span\'s own H against finite 
   const one = E.susILctx(m, G, 25500), eq = E.susILctx(m, G, 25500, { L: 25500, M: 25500, R: 25500 }); for (const X of [300, 1500, 3100]) for (const q of ['M', 'V', 'v', 'h']) assert.equal(E.susIL(eq, q, 'main', 700, X), E.susIL(one, q, 'main', 700, X));
   const f = E.susDefaultModel(); assert.equal(E.susEnvelope(f, E.susGeom(f), o).ctx.Hs, undefined);
 });
+
+// WVT (2026-12-22): verticals that carry only their panel-point (floor-beam) load
+test('WVT: Warren verticals and the midspan vertical of a Pratt web: live panel-point load by hand; floor beams at the top or bottom chord; the other members unchanged', () => {
+  const o = { nPts: 2, step: 40, tstep: 100, exact: false }, run = f => { const m = E.susDefaultModel(); f(m); const G = E.susGeom(m), env = E.susEnvelope(m, G, o); return E.susMembers(m, G, env.ctx, o).find(l => l.sk === 'main'); };
+  // p = 25 ft, a 32-kip axle at the point, the others 14 ft away: ordinates 1 and 1 - 14/25 = 0.44: 32 + 0.44(32 + 8) = 49.6 kip; R = 1.33(49.6) + 0.64(25) = 81.968 kip
+  const W = run(m => { m.truss.type = 'warren'; }), v = j => W.members.find(q => q.id === `U${j}-L${j}`);
+  close(W.PL.tr, 49.6, 1e-9, 'truck'); close(W.PL.LL, 81.968, 1e-9, 'R');
+  // panel 0 rises L0-U1, panel 1 falls U1-L2: at an odd joint the diagonals meet at the top (L_j free), at an even joint at the bottom (U_j free)
+  assert.equal(v(1).free, 'L'); assert.equal(v(2).free, 'U'); close(v(2).minG, -81.968, 1e-9, 'U2-L2 compression'); close(v(2).maxG, 0, 1e-12, 'no tension'); close(v(1).minG, 0, 1e-12, 'U1-L1: no load at L1'); close(v(1).maxG, 0, 1e-12, 'U1-L1');
+  const Wb = run(m => { m.truss.type = 'warren'; m.truss.fb = 'bot'; }), b = j => Wb.members.find(q => q.id === `U${j}-L${j}`); close(b(1).maxG, 81.968, 1e-9, 'bottom chord: L1 loaded, tension'); close(b(2).minG, 0, 1e-12, 'U2 not loaded');
+  // joint equilibrium of the free joint, every vertical: the force equals the load applied there; diagonals and chords as before
+  W.members.filter(q => q.type === 'Vertical').forEach(q => close(q.maxG - q.minG, q.i % 2 ? 0 : W.PL.LL, 1e-9, q.id)); assert.ok(W.members.filter(q => q.type === 'Vertical').every(q => q.local));
+  // Pratt, 80 panels: only U40-L40 has a joint without diagonals (U40); the others from the panel shear, as before
+  const P = run(() => {}), loc = P.members.filter(q => q.local); assert.equal(loc.map(q => q.id).join(), 'U40-L40'); close(loc[0].minG, -81.968, 1e-9, 'midspan vertical');
+  // panels longer and shorter than the axle spacing; HS20: the larger of the truck and P_v + w p, no impact unless the lane has it
+  const PL = (f, p) => { const m = E.susDefaultModel(); f(m); return E.susPanelLoad(m, p); }; close(PL(() => {}, 10).LL, 1.33 * 32 + 6.4, 1e-9, 'p = 10 ft: one axle'); close(PL(() => {}, 40).tr, 32 + 0.65 * 40, 1e-9, 'p = 40 ft');
+  close(PL(m => { m.live.type = 'HS20'; }, 25).LL, 49.6, 1e-9, 'HS20, 25 ft: truck'); close(PL(m => { m.live.type = 'HS20'; }, 10).LL, 32.4, 1e-9, 'HS20, 10 ft: 26 + 6.4'); close(PL(m => { m.live.type = 'HS20'; m.live.imAll = true; m.live.DF = 0.8; }, 25).LL, 0.8 * 1.33 * 49.6, 1e-9, 'HS20 with impact and DF');
+});
