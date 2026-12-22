@@ -78,7 +78,7 @@
     if (o.extMin && ext && fg) info.extMinOff = true;   // PSMIX (engineer, 2026-12-03): adjacent box beams / deck slabs (types f / g) are not raised to the interior's
     else if (o.extMin && ext && o.Sint && typeof base === 'function') {
       // PSMIX (engineer 2026-12-05): the interior line of another girder type: its own inputs, section and composite section (engine/design.js mix)
-      const X = o.int, src = X ? X.inp : inp, ii = Object.assign({}, src, { S: o.Sint, loads: Object.assign({}, src.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
+      const X = o.int, src = X ? X.inp : inp, ii = Object.assign({}, src, { L: inp.L, S: o.Sint, loads: Object.assign({}, src.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
       const gi = X ? W.girderGross(ii) : g, cpi = X ? W.compositeProps(ii, gi) : cp;
       const RGi = W.PSBRigid, di = RGi && RGi.oneLane ? RGi.oneLane(base(ii, gi, cpi), ii) : base(ii, gi, cpi);   // NL1: the interior comparison with one design lane too
       if (di && isNum(di.dfm) && isNum(di.dfv)) {
@@ -95,7 +95,10 @@
     if (!of(inp)) return inner(inp);
     const base = W.distFactors, RG = W.PSBRigid;
     W.distFactors = function (i, g, cp) { const d0 = base(i, g, cp); return adjust(RG && i && (i.rigidX || i.nl1 || (RG.oneLaneOn && RG.oneLaneOn(i))) ? RG.adjust(d0, i) : d0, i, g, cp, base); };   // NL1: RG.adjust also applies the one-lane rule
-    try { return W.computeAll(inp); } finally { W.distFactors = base; }
+    // LLSH-OPT (2026-12-22, §4 correction): the pier regions of a continuous unit take their factors at L = ½(L₁ + L₂) here too (engine/lldf-pier.js),
+    // from this wrapped chain, so the options act on them; WAS W.computeAll(inp), which left LLSH-PIER / LLSH-PIER2 out when an option was on
+    const eng = i => W.computeAll(i);
+    try { return W.PSBLldfPier ? W.PSBLldfPier.run(inp, eng) : eng(inp); } finally { W.distFactors = base; }
   }
   /* label(R): what the options did to this girder's factors, for the tables ('' when nothing) */
   function label(R) {
