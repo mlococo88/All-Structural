@@ -943,6 +943,8 @@ body.rwDashColl #rwDash { display: none; }
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
 <script src="shared/report-pdf.js"></script>   <!-- RWPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use), as Steel / PS Bridge -->
+<script src="apps/retaining-wall/gravity.js"></script>   <!-- GRAV (2026-12-22): mass-concrete gravity wall, calculation -->
+<script src="apps/retaining-wall/gravity-ui.js"></script>   <!-- GRAV: its inputs, tabs and report -->
 <script src="shared/pile-group.js"></script>   <!-- RWPL (2026-11-07): rigid-cap pile-group statics (pile-supported footing, Phase 8c) -->
 <script src="shared/dxf.js"></script>   <!-- RWDW (2026-11-06): the Drawings tab (DXF sheets, preview and print), shared DXF R12 writer -->
 <!-- PLIB (2026-11-02): saved-project list (Open / Rename / Duplicate / Delete) and Undo / Redo, shared with the other tools -->
@@ -1064,7 +1066,7 @@ body.rwDashColl #rwDash { display: none; }
   <div class="brand">
     <div class="brand-text">
       <span class="logo-name">Retaining Wall Designer</span>
-      <span class="brand-sub">by Mario Lococo · cantilever retaining wall · <span class="logo-pill" id="logo-pill">ACI 318-19 / IBC 2018</span></span>
+      <span class="brand-sub">by Mario Lococo · <span id="brand-type">cantilever</span> retaining wall · <span class="logo-pill" id="logo-pill">ACI 318-19 / IBC 2018</span></span>
     </div>
   </div>
   <a class="bx-all-tools" href="tools.html" target="_top" title="Open the list of all tools">&larr; All tools</a>
@@ -1157,6 +1159,53 @@ body.rwDashColl #rwDash { display: none; }
 <div class="ipane-foot"><button type="button" class="btn ipane-next" data-goto="wall">Next: Wall</button></div>
 </div>
 <div class="ipane" id="ipane-wall" role="tabpanel" aria-labelledby="itab-wall" hidden>
+<!-- GRAV (2026-12-22): wall type and the mass-concrete gravity wall (apps/retaining-wall/). Every field is saved only when changed from its default. -->
+<button type="button" class="sec-hd" data-target="sec-wtype" aria-expanded="true"><span class="sec-hd-label">Wall type</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body" id="sec-wtype">
+    <div class="ig full"><label for="wall_type">Wall type</label>
+      <select id="wall_type">
+        <option value="cantilever" selected>Cantilever, reinforced concrete</option>
+        <option value="gravity">Gravity, mass concrete</option>
+      </select></div>
+    <div class="ig full grav-only"><label for="grav_use">New or existing wall</label>
+      <select id="grav_use">
+        <option value="new" selected>New design</option>
+        <option value="existing">Evaluation of an existing wall</option>
+      </select></div>
+  </div>
+<button type="button" class="sec-hd grav-only" data-target="sec-grav" aria-expanded="true"><span class="sec-hd-label">Gravity wall geometry</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body grav-only" id="sec-grav">
+    <div class="ig"><label for="grav_H">Wall height H (with footing)</label>
+      <div class="iw"><input type="number" id="grav_H" value="10" min="0" step="0.5"><span class="iw-unit">ft</span></div></div>
+    <div class="ig"><label for="grav_bt">Top width b<sub>t</sub></label>
+      <div class="iw"><input type="number" id="grav_bt" value="1.5" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+    <div class="ig"><label for="grav_xf">Front batter offset x<sub>f</sub></label>
+      <div class="iw"><input type="number" id="grav_xf" value="0.5" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+    <div class="ig"><label for="grav_xb">Back batter offset x<sub>b</sub></label>
+      <div class="iw"><input type="number" id="grav_xb" value="3" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+    <div class="ig"><label for="grav_tf">Footing thickness t<sub>f</sub></label>
+      <div class="iw"><input type="number" id="grav_tf" value="18" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="grav_Df">Embedment in front D<sub>f</sub></label>
+      <div class="iw"><input type="number" id="grav_Df" value="2" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+    <div class="ig"><label for="grav_Lt">Toe projection L<sub>t</sub></label>
+      <div class="iw"><input type="number" id="grav_Lt" value="1" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+    <div class="ig"><label for="grav_Lh">Heel projection L<sub>h</sub></label>
+      <div class="iw"><input type="number" id="grav_Lh" value="0.5" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+    <div class="hint">Batter offsets are the horizontal run of each face over the body height. Enter 0 for a vertical face. For a wall without a footing, enter 0 for the footing thickness, toe and heel.</div>
+  </div>
+<button type="button" class="sec-hd grav-only" data-target="sec-gravc" aria-expanded="true"><span class="sec-hd-label">Plain concrete</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body grav-only" id="sec-gravc">
+    <div class="ig full"><label for="grav_tens">Concrete tension in the wall</label>
+      <select id="grav_tens">
+        <option value="code" selected>Code limit, 5λ√f'c (bonded joints)</option>
+        <option value="none">No tension (unbonded joints or deteriorated concrete)</option>
+      </select></div>
+    <div class="ig" id="grp_grav_muj" style="display:none"><label for="grav_muj">Joint friction μ</label>
+      <div class="iw"><input type="number" id="grav_muj" value="0.6" min="0" step="0.1"><span class="iw-unit">—</span></div></div>
+    <div class="ig"><label for="grav_loss">Section loss, front face</label>
+      <div class="iw"><input type="number" id="grav_loss" value="0" min="0" step="0.5"><span class="iw-unit">in</span></div></div>
+    <div class="hint">Section loss reduces the concrete strength sections only, not the weight.</div>
+  </div>
 <button type="button" class="sec-hd" data-target="sec-geom" aria-expanded="true"><span class="sec-hd-label">Geometry</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div class="sec-body" id="sec-geom">
     <div class="ig"><label for="Hs">Stem Height H<sub>s</sub></label>
@@ -1337,6 +1386,18 @@ body.rwDashColl #rwDash { display: none; }
         <option value="triangular">Triangular — full head at heel → 0 at toe</option>
       </select></div>
     <div class="hint" id="hint_uplift_mode"></div>
+  </div>
+<button type="button" class="sec-hd grav-only" data-target="sec-gravep" aria-expanded="true"><span class="sec-hd-label">Earth pressure</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body grav-only" id="sec-gravep">
+    <div class="ig full"><label for="grav_ep">Earth pressure method</label>
+      <select id="grav_ep">
+        <option value="rankine" selected>Rankine active, vertical plane through the heel</option>
+        <option value="coulomb">Coulomb active, on the wall back (no heel)</option>
+        <option value="atrest">At rest K₀, vertical plane through the heel</option>
+      </select></div>
+    <div class="ig" id="grp_grav_delta" style="display:none"><label for="grav_delta">Wall friction δ</label>
+      <div class="iw"><input type="number" id="grav_delta" value="20" min="0" step="1"><span class="iw-unit">°</span></div></div>
+    <div class="hint">Use at-rest pressure where the wall cannot move, such as on rock.</div>
   </div>
 <button type="button" class="sec-hd aashto-only" data-target="sec-ep" style="display:none" aria-expanded="true"><span class="sec-hd-label">Earth pressure <span class="sec-tag">AASHTO</span></span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div class="sec-body aashto-only" id="sec-ep" style="display:none"><div class="ig full"><label for="aashto_ep_method">Earth Pressure Method</label>
@@ -7306,6 +7367,7 @@ const LS_OK = _lsAvailable();
 // Snapshot every form field by id → plain object
 const RWTB_FIELDS = ['proj_date', 'proj_chkdate'];   // RWTB (2026-11-06): the optional title-block dates (Project tab)
 const RWLS_DEF = { h_proj: '0', aashto_traffic_dir: 'parallel', toe_hook: false, ovr_bar_s4: '0', ovr_spc_s4: '0', key_bk: '12', aashto_gamma_eq: '0' };   // RWE1: + γ_EQ (saved only when not 0)   // RWSK: + key width (saved only when not 12 in; absent = 12 in)   // RWFF: + the S4 override (saved only when set)   // RWLS (2026-11-07) / RWDS (toe_hook): saved only when not the default; absent → the default
+Object.assign(RWLS_DEF, RWGravityUI.DEF);   // GRAV (2026-12-22): wall type and gravity fields saved only when changed; older saves open as a cantilever wall
 Object.assign(RWLS_DEF, RWPL_DEF);   // RWPL (2026-11-07): the pile fields are saved only when changed; old saves open as a spread footing
 function snapshotFields() {
   const out = {};
@@ -7810,6 +7872,8 @@ function onInputChange() {
   updateHints();
   rwPileUI();   // RWPL: pile fields follow the foundation type and the row count
   rwVhHint();   // RWVH: the locked-box reason follows H_lo / H_hi
+  RWGravityUI.ui();   // GRAV
+  if (RWGravityUI.on()) { RWGravityUI.run(); return; }   // GRAV (2026-12-22): the gravity wall has its own calculation, tabs and report
   const IE = rwInputErrors();   // RWIE: clear and redo the input marks before the older highlights below
   rwInputMarks({ E: [], R: [] });
   const inp = getInputs();
@@ -11028,6 +11092,7 @@ document.querySelectorAll('input, select, textarea').forEach(el => {
 
 // Boot — restore last session BEFORE first calc so we pick up where we left off
 restoreSession();
+RWGravityUI.init();   // GRAV
 onInputChange();
 /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
 if (window.SharedPopout) { SharedPopout.tabs({ bar: '.main .tab-bar', tab: '.tab-btn[data-tab]' });
@@ -11846,6 +11911,12 @@ function renderRwReport() {
   if (!window.SharedReport || !window.SharedSteps) { T.innerHTML = '<div class="alert fail">⚠ shared/report.js or shared/steps.js is not loaded: keep the shared folder next to this file.</div>'; RWRP.api = null; RWRP.doc = null; return; }
   const r = window._R;
   if (!r || r.fatal) { T.innerHTML = rwInputErrHTML(r, 'no report'); RWRP.api = null; RWRP.doc = null; return; }
+  if (r.gravity) {   // GRAV (2026-12-22)
+    const G = RWGravityUI.model(r); RWRP.imgsP = null;
+    RWRP.api = SharedReport.mount(T, G, { closed: RWRP.closed, onGoto: rwrGoto }); RWRP.doc = RWRP.api.doc;
+    if (window.SharedReportPdf) SharedReportPdf.attach(T, G, { file: (((document.getElementById('proj_name') || {}).value || '').trim() || 'retaining-wall') + '-report' });
+    return;
+  }
   if (RWRP.imgsFor !== r) { RWRP.imgsFor = r; RWRP.imgs = null; const tok = r;   // charts: drawn off screen by the tabs' own plot jobs (async), then the report is mounted again
     RWRP.imgsP = rwPlotImages().then(im => { if (RWRP.imgsFor !== tok || !Object.keys(im).length) return; RWRP.imgs = im; const T2 = document.getElementById('tab-report'); if (T2 && T2.classList.contains('active')) renderRwReport(); }).catch(() => {}); }
   let M;
@@ -12110,7 +12181,17 @@ const RWMAN_PARTS = [
     'Foundation: a **spread footing on soil** (default) or a **pile-supported footing** with 2 to 4 rows of vertical piles ([[go:man:piles|piles part]]).',
     'Optional column / beam line loads on the stem, a traffic barrier on top of the stem (AASHTO mode), and a variable-height wall segment (MassDOT rule, both modes).',
     'Two code modes: **ACI 318-19 / IBC 2018** (allowable-stress stability, strength design of the concrete) and **AASHTO LRFD 10th Ed. (2024)** (limit states throughout). The mode is chosen with the Code switch at the top of the input panel and is kept with the project.' ] },
-  { p: 'The design strip is one foot of a long wall: end effects, wall corners, joints and the wall length are not modelled (the collision load and the pile schedule use the joint spacing only to spread or count). Counterfort, gravity, MSE, sheet-pile and soldier-pile walls are outside the scope.' } ] },
+  { p: 'The design strip is one foot of a long wall: end effects, wall corners, joints and the wall length are not modelled (the collision load and the pile schedule use the joint spacing only to spread or count). Counterfort, MSE, sheet-pile and soldier-pile walls are outside the scope. A mass-concrete gravity wall is a separate wall type ([[go:man:gravity|gravity part]]).' } ] },
+
+{ id: 'gravity', title: 'Gravity wall, mass concrete', go: [['inp:wall_type', 'Wall type']], blocks: [
+  { p: 'Choose **Gravity, mass concrete** under Wall type on the Wall tab, for a new design or an existing wall, in either code mode. The other parts of this manual describe the cantilever wall.' },
+  { ul: [
+    '**Geometry:** top width, front and back batter, and an optional plain-concrete footing with toe and heel. Stepped backs, sloped bases, shear keys, piles and a wall top above the backfill are not covered.',
+    '**Earth pressure:** Rankine or at-rest on the vertical plane through the heel, or Coulomb on the wall back where there is no heel.',
+    '**Stability:** ACI / IBC mode checks service loads with FS 1.5, or 1.1 with 0.7E, and q_a. AASHTO mode checks Strength I, Extreme Event I (seismic) and Extreme Event II (collision).',
+    '**Concrete:** ten sections up the wall and the toe and heel are checked as plain concrete (ACI 318-19 Chapter 14, φ 0.60). AASHTO LRFD has no strengths for unreinforced mass-concrete walls, so AASHTO mode uses the same strengths with the AASHTO factored loads.',
+    '**Existing walls:** enter measured dimensions, the concrete strength from cores or records, and any section loss. Choose No tension for unbonded lift joints or deteriorated concrete.',
+    '**Not checked:** global stability, settlement, barrier strength, and temperature and shrinkage joints. Every assumption used is listed on the Overview tab and in the Report.' ] } ] },
 
 { id: 'screen', title: 'The screen: inputs, results, check summary, phone', go: [['tab:overview', 'Overview tab']], blocks: [
   { h: 'Input panel' },
@@ -12397,7 +12478,7 @@ const RWMAN_PARTS = [
     '**The footing on piles under Extreme Event I / II** (the EE pile reactions are not applied to the heel and toe; a note asks for a hand check).',
     'Crack control of S4 (front face), K1 (key) and the heel bottom face; S4 is not designed in ACI mode.',
     'Cohesion (input shown only), frost depth, drainage (weep holes, drains, filters), joints and the wall length, corners and wall ends, construction stages, durability (exposure classes and cover requirements beyond the input covers), the barrier and its anchorage (only its yield-line capacity is checked).',
-    'Counterfort, gravity, MSE, sheet-pile and soldier-pile walls; SI units.',
+    'Counterfort, MSE, sheet-pile and soldier-pile walls; gravity walls other than mass concrete (stone masonry, gabion, modular block); SI units.',
     'The MassDOT provisions used (variable-height rule, collision on walls, heel top-steel rule) are cited by section from the MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition.' ] } ] },
 
 { id: 'decisions', title: 'Appendix: design decisions and assumptions', go: [], blocks: [
@@ -13301,6 +13382,7 @@ const rwdTxt = h => { const d = document.createElement('div'); d.innerHTML = h =
 const rwdEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function rwDashDC(dc) { return typeof dc !== 'number' || isNaN(dc) ? '' : 'D/C ' + (isFinite(dc) ? f(dc, 2) : '∞'); }
 function rwDashGo(r, key, card) {
+  if (r.gravity) { const c = r.checks[key]; if (c) RWGravityUI.go(c.tab, c.card); return; }   // GRAV
   if (RWDC_RPT[key] && !r.isAASHTO) {
     const b = document.querySelector('.tab-btn[data-tab="report"]'); if (b) b.click();
     // jump now, and again once the Report's chart images are in (they move the steps down)
@@ -13316,6 +13398,7 @@ function rwDashWhere(r, key, card) {
   return t ? RW_TABNAME[RW_CARDS[card][0]] + ' · ' + t : '';
 }
 function rwDashItems(r) {
+  if (r.gravity) return RWGravityUI.dash(r);   // GRAV
   const ks = Object.keys(r.checks), rows = rwResultRows(r);
   return ks.map((k, i) => {
     const c = r.checks[k], x = rows[i] || {}, st = c.ok ? 'pass' : 'fail';
@@ -13396,7 +13479,7 @@ function rwSelfChecks(r) {
 }
 function rwSelfRender(r) {
   const host = document.getElementById('rwSelf'); if (!host) return;
-  if (!r || r.fatal) { host.innerHTML = ''; return; }
+  if (!r || r.fatal || r.gravity) { host.innerHTML = ''; return; }   // GRAV: these checks are for the cantilever wall
   let C; try { C = rwSelfChecks(r); } catch (e) { console.error('self-consistency:', e); host.innerHTML = '<details class="rwsc"><summary>Self-consistency checks — could not be evaluated</summary></details>'; return; }
   const bad = C.filter(c => !c.ok), was = host.querySelector('details');
   const open = bad.length > 0 || !!(was && was.open);

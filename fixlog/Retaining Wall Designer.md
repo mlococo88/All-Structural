@@ -6950,3 +6950,36 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Retaining Wall Designer.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** the Save PDF note (RW-1, #2051) and the verification note (RW-2, #2060; engineer decision X-4 of 2026-12-13).
 - **Structural examples looked for on 2026-12-08 and not reachable (for a later comparison):** StructurePoint, "Reinforced Concrete Cantilever Retaining Wall Analysis and Design (ACI 318-19)", structurepoint.org/publication/pdf/DE-Cantilever-Retaining-Wall-ACI-19-spMats-v1050.pdf, its ACI 318-14 version, and an ACI 318M-14 version after Bowles, Foundation Analysis and Design, 5th Ed., Example 12.6; the Tekla Tedds verification example after the ACI Reinforced Concrete Design Handbook (ACI 318-19) Vol. 2, Design Example 2 (paid).
+
+## 2026-12-22 — GRAV: mass-concrete gravity wall as a second wall type   [NEW CALCULATION (§4); cantilever results, saved keys and formats unchanged]
+- **Request (engineer, 2026-12-22):** gravity walls of mass concrete, new and existing, in both AASHTO and ACI / IBC.
+- **Where:**
+  1. New `apps/retaining-wall/gravity.js` (`window.RWGravity.calc(g, fn)`, no DOM): geometry, unfactored loads, stability, plain-concrete sections, toe and heel. `fn` is the page's own `calcKa`, `calcKaCoulomb`, `calcK0`, `calcKp`, `heqAASHTO`, so no earth-pressure formula is copied.
+  2. New `apps/retaining-wall/gravity-ui.js` (`window.RWGravityUI`): reads the inputs, builds one report model that feeds the tabs and the Report, draws the figure, shows and hides the cantilever-only inputs and tabs.
+  3. `Retaining Wall Designer.html`: every edit is marked `GRAV`. Two `<script>` tags before `shared/pile-group.js`; input cards `sec-wtype`, `sec-grav`, `sec-gravc` (before `sec-geom`) and `sec-gravep` (before `sec-ep`); `Object.assign(RWLS_DEF, RWGravityUI.DEF)`; in `onInputChange()` after `rwVhHint();`: `RWGravityUI.ui(); if (RWGravityUI.on()) { RWGravityUI.run(); return; }`; early returns on `r.gravity` in `rwDashItems`, `rwDashGo`, the self-consistency panel and `renderRwReport`; `RWGravityUI.init();` before the start-up `onInputChange();`; Manual part "Gravity wall, mass concrete" and its scope text; header text in `#brand-type`.
+  4. `tools.html` and `AUDIT.md`: description.
+- **Before:** no gravity wall (Manual: out of scope). **After:** Wall tab, Wall type: Cantilever (default) or Gravity.
+- **Provisions:** IBC 2018 §1807.2.3 (FS 1.5; 1.1 with 0.7E), §1806.1; AASHTO LRFD 10th Ed. Tables 3.4.1-1 and 3.4.1-2, Art. 3.11.5.3, 3.11.6.4, 10.6.3.4, 11.5.8, 11.6.3.2, 11.6.3.3, 11.6.5.1; ACI 318-19 Ch. 14 (§14.5.1.7, Table 14.5.4.1, Table 14.5.5.1), §22.9.4, φ from Table 21.2.1.
+- **Decisions (each also stated on the Overview tab and in the Report, "Assumptions"):**
+  1. AASHTO LRFD has no strengths for unreinforced mass-concrete walls: ACI 318-19 Ch. 14 strengths with φ = 0.60 are used with the AASHTO factored loads, extreme events included.
+  2. Rankine and at-rest act on the vertical plane through the back edge of the base (or of the section). Coulomb acts on the chord from the base back edge to the top back edge at δ plus its slope, only without a heel projection. At-rest is K₀ = 1 − sin φ, not raised for a backfill slope.
+  3. Surcharge thrust horizontal; no vertical water pressure on a battered back; no water pressure inside joints; soil in front neglected in the section checks.
+  4. ACI / IBC: surcharge on the back and live or snow reactions do not resist overturning or sliding. E = Mononobe-Okabe increment at 0.6H plus the inertia of the wall and the soil on it. The eccentricity limit applies to the static case.
+  5. AASHTO: loads on top count only for bearing. Extreme Event I neglects the vertical part of the thrust, as the cantilever wall does.
+  6. Sections at the bottom of the body and at each tenth of its height; ℓ_c = 2 × the height above.
+  7. "No tension": linear pressure block, peak ≤ φ0.85f'c, axial ≤ φP_n, shear ≤ the smaller of 0.75μP_u and φ(4/3)√f'c on the length in contact.
+  8. Toe and heel: h = t_f − 2 in; toe shear at h from the face, heel shear at the face; heel relief from bearing per the existing "heel basis" input.
+  9. Section loss reduces the strength sections only.
+- **Not covered:** stepped backs, sloped bases, shear keys, piles, wall top above the backfill, wind on top (input error), barrier strength, Strength IV, global stability, settlement, temperature and shrinkage joints.
+- **Check case (hand-checkable; the first tests of the engine file):** H 10 ft, top 2 ft, vertical front, back batter 4 ft, no footing (B 6 ft); concrete 150 pcf, f'c 3000; soil 120 pcf, φ 30°, level; Rankine.
+  - Loads: body 150(2 + 6)/2(10) = 6000 lb, M 13000; soil 120(4)(10)/2 = 2400 lb at 4.667 ft, M 11200; K_a 1/3, P = 120(10²)/6 = 2000 lb at 3.333 ft, M_o 6667.
+  - ACI (μ 0.5, q_a 4000): FS overturning 24200/6667 = **3.63**; FS sliding 0.5(8400)/2000 = **2.10**; x̄ 17533/8400 = 2.087 ft, e **0.913** ft ≤ 1.00; q_max 1400(1 + 6(0.9127)/6) = **2678 psf**.
+  - Tension at the base of the body, 0.9D + 1.6H: P_u 7560, x̄ (21780 − 10667)/7560 = 1.470 ft, M_u 7560(1.530)(12) = 138800 lb-in, S 10368 in³: f_t 13.39 − 8.75 = **4.6 psi** ≤ 0.60(5)√3000 = 164.3.
+  - AASHTO (tan δ_b = tan 30°, φ_τ 1.0, q_R 6000): ΣV min 0.9(6000) + 2400 = 7800; sliding 1.5(2000) = 3000 ≤ 7800(0.5774) = 4503, D/C **0.666**; e 3 − (22900 − 10000)/7800 = **1.346** ft ≤ 2.0. Bearing, max factors: ΣV 10740, x̄ (31370 − 10000)/10740 = 1.990, q 10740/3.979 = **2699 psf**.
+- **How verified:**
+  - `tests/engine/retwall-gravity.test.mjs`: the case above; Coulomb and Mononobe-Okabe thrusts against an independent trial-wedge search; water, no-tension block, toe; input errors.
+  - `tests/smoke/retaining-wall-gravity.mjs`: a wall with vertical faces on a footing gives the same stability results as `calcAll` (13 cases, both codes: water, slope, passive, seismic, at rest, rock, collision); every tab and the Report without NaN or KaTeX errors; save, reopen, results window; switching back to cantilever.
+  - `tests/smoke/retaining-wall-report-pdf.mjs --basis GRAVITY`: Save PDF of the gravity report.
+  - Cantilever unchanged: `window._R`, the saved fields and the text of four result tabs equal to main for 6 projects (ACI and AASHTO: default; water, slope, seismic, key, collision; piles).
+- **Saved data (§5):** same keys and format. The new fields (`wall_type`, `grav_*`) are written only when changed from their defaults; older projects open as a cantilever wall.
+- **Other copies:** none.

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Retaining Wall Designer: "Save PDF" on the Report tab (RWPDF, 2026-12-08; shared/report-pdf.js as Steel / PS Bridge, PDFX). Headless
-// Chromium, file://, the CDN libraries served from tests/libs (tests/lib.mjs). Default project, then AASHTO:
+// Chromium, file://, the CDN libraries served from tests/libs (tests/lib.mjs). Default project, AASHTO, then a gravity wall:
 //   1. the report built: Print report kept, "Save PDF" right after it; jsPDF / svg2pdf / MathJax not loaded before the click;
 //   2. the click writes "<project or retaining-wall>-report.pdf"; every equation set by MathJax; every figure written (the result-tab
 //      charts, <img> of SVG on screen, drawn as vectors by shared/report-pdf.js), no warning about the charts' characters;
 //   3. pdf.js (Node): PageMode UseOutlines; the outline's top level = the report's § sections (h2.rp-h1, in order), every subsection under
 //      its section; each bookmark's page holds its title; internal links (Contents, "see §"); the embedded fonts only;
 //   4. every section title is in the PDF's text; 0 console errors; no localStorage key written by the PDF.
-//   node tests/smoke/retaining-wall-report-pdf.mjs [--keep <dir>]
+//   node tests/smoke/retaining-wall-report-pdf.mjs [--keep <dir>] [--basis ACI | AASHTO | GRAVITY]
 import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
@@ -22,13 +22,14 @@ pdfjs.GlobalWorkerOptions.workerSrc = path.join(LIBS, 'pdfjs-dist@3.11.174/build
 const norm = s => String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}.§]+/gu, '');
 let n = 0;
 
-for (const basis of ['ACI', 'AASHTO']) {
+for (const basis of ['ACI', 'AASHTO', 'GRAVITY'].filter(x => !arg('--basis') || x === arg('--basis'))) {   // GRAVITY: the mass-concrete gravity wall's own report (GRAV)
   const t0 = Date.now();
   const { b, p, errs } = await openPage(path.join(REPO, 'Retaining Wall Designer.html'), { vw: 1400, vh: 900, timeout: 120000 });
   const ok = m => { n++; console.log('  ok  ', `${basis}: ${m}`); };
   try {
     await p.waitForFunction(() => window._R && typeof renderRwReport === 'function', null, { timeout: 60000 });
     if (basis === 'AASHTO') await p.evaluate(async () => { const el = document.getElementById('design_basis'); el.value = 'AASHTO'; el.dispatchEvent(new Event('change', { bubbles: true })); if (typeof syncConditionalUI === 'function') syncConditionalUI(); onInputChange(); await new Promise(r => setTimeout(r, 800)); });
+    if (basis === 'GRAVITY') await p.evaluate(() => { for (const [k, v] of [['design_basis', 'AASHTO'], ['wall_type', 'gravity'], ['kh', 0.1], ['wt_depth', 5]]) document.getElementById(k).value = v; syncConditionalUI(); });
     const ls0 = await p.evaluate(() => Object.keys(localStorage).sort());
     await p.click('.tab-btn[data-tab="report"]');
     await p.waitForSelector('#tab-report .rp-doc .rp-step', { timeout: 120000 }); await p.waitForTimeout(4000);   // the charts' images re-mount the report once

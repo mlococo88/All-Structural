@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+// Retaining Wall Designer: mass-concrete gravity wall (GRAV, 2026-12-22). Headless Chromium, file://, pinned libraries.
+//  1. parity: a wall with vertical faces and a footing (the cantilever calculation leaves out the soil on a battered back), run through the cantilever calculation (calcAll) and the
+//     gravity calculation, gives the same stability results in both code modes (static, water, slope, seismic, collision);
+//  2. the page: inputs and tabs of each type, no NaN / undefined, no KaTeX error, the Report, old saves, save and reopen, the error banner;
+//  3. switching back to the cantilever wall gives the results of before.
+//   node tests/smoke/retaining-wall-gravity.mjs [--shots <dir>]
+import path from 'path';
+import { openPage, REPO } from '../lib.mjs';
+
+const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
+let bad = 0; const check = (ok, m) => { console.log((ok ? '  ok   ' : '  FAIL ') + m); if (!ok) bad++; };
+const { b, p, errs } = await openPage(path.join(REPO, 'Retaining Wall Designer.html'), { vw: 1600, vh: 1100, dsf: shots ? 2 : 1 });
+await p.waitForTimeout(1500);
+await p.evaluate(() => { window.gset = o => { for (const [k, v] of Object.entries(o)) { const e = document.getElementById(k); if (!e) throw new Error('no input ' + k); if (e.type === 'checkbox') e.checked = v; else e.value = v; } syncConditionalUI(); }; window.F0 = snapshotFields(); });
+
+console.log('parity with the cantilever calculation');
+const base = { Hs: 10, tf: 24, ts_bot: 48, ts_top: 48, Lt: 1.5, Lh: 1.5, fc: 4000, phi: 32, grav_H: 12, grav_bt: 4, grav_xf: 0, grav_xb: 0, grav_tf: 24, grav_Lt: 1.5, grav_Lh: 1.5, grav_Df: 2, aashto_ep_method: 'rankine' };
+const cases = [['static', {}], ['water and slope', { wt_depth: 5, beta: 10 }], ['triangular uplift, passive', { wt_depth: 6, uplift_mode: 'triangular', incl_passive: true }], ['seismic', { kh: 0.12, kv: 0.03, delta_mo: 10, aashto_gamma_eq: 0.5 }], ['dead reaction on top', { col_DL: 2, col_Ldist: 1 }], ['η = 1.05, bearing on rock', { aashto_eta: 1.05, aashto_ecc_limit: 'rock' }], ['at rest', { aashto_ep_cond: 'atrest', grav_ep: 'atrest' }], ['collision and barrier', { aashto_ct_enable: true, bar_enable: true, aashto_ct_eh: 'full' }]];
+for (const mode of ['ACI', 'AASHTO']) for (const [nm, o] of cases) {
+  if (mode === 'ACI' && /rock|rest|collision/.test(nm)) continue;
+  const d = await p.evaluate(({ mode, o, base }) => {
+    restoreFields(window.F0); gset({ ...base, ...o, design_basis: mode, wall_type: 'cantilever' }); const c = calcAll(getInputs());
+    gset({ wall_type: 'gravity' }); const g = window._R; if (g.fatal || c.fatal) return [['fatal ' + JSON.stringify(g.errors || c.errors), 1, 0]];
+    if (mode === 'ACI') { const S = g.st, L = [['ΣV', S.svc.V, c.SumV], ['FS overturning', S.FOT, c.FOS_OT], ['FS sliding', S.FSL, c.FOS_SL]];
+      if (!o.kh && !o.incl_passive) L.push(['e', S.e, c.e], ['q_max', S.q.max, c.q_max]); if (o.kh) L.push(['ΔP_E', g.base.S.dPE, c.Pe_inc]); return L; }
+    const S = g.lr, a = c.aashtoR, L = [['H', S.mn.H, a.H_drive_str], ['R', S.Rs, a.R_slide], ['e', S.e, a.e_A], ['q I', S.qx.q, a.q_ult_A], ['q Ia', S.qi.q, a.q_ult_Ia], ['q_R', S.qR, a.q_R_A]];
+    if (S.ee1) S.ee1.cs.forEach((k, i) => { const q = a.ee1[i ? 'c2' : 'c1']; L.push(['EE I sliding ' + i, k.dS, q.dcS], ['EE I e ' + i, k.e, q.e], ['EE I bearing ' + i, k.dB, q.dcB]); });
+    if (S.ee2) { const q = a.ct.ee2; L.push(['EE II sliding', S.ee2.gS.dS, q.sliding_dcr_ct], ['EE II e', S.ee2.gE.e, q.e_ct], ['EE II q', S.ee2.gB.q.q, q.q_ult_ct]); }
+    return L; }, { mode, o, base });
+  const off = d.filter(([, x, y]) => !(Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y)) || ((x === null || x === Infinity) && y === 999999)));
+  check(!off.length, `${mode} ${nm}: ${d.length} results equal` + (off.length ? ' — ' + JSON.stringify(off) : ''));
+}
+
+console.log('the page');
+const TABS = ['overview', 'stability', 'stem', 'footing', 'report'];
+const pages = [['ACI default', {}], ['AASHTO default', { design_basis: 'AASHTO' }], ['ACI everything', { grav_use: 'existing', grav_tens: 'none', grav_loss: 2, beta: 10, wt_depth: 5, q_sur: 100, kh: 0.1, incl_passive: true, col_DL: 2 }],
+  ['AASHTO everything', { design_basis: 'AASHTO', grav_loss: 1, wt_depth: 5, q_sur: 100, kh: 0.1, incl_passive: true, aashto_ct_enable: true, bar_enable: true, aashto_ecc_limit: 'rock', heel_basis: 'norelief' }],
+  ['Coulomb, no footing', { grav_ep: 'coulomb', grav_tf: 0, grav_Lt: 0, grav_Lh: 0, kh: 0.1 }], ['very weak wall', { grav_xb: 0, grav_Lt: 0, grav_Lh: 0, grav_H: 18, grav_tf: 0, grav_tens: 'none' }]];
+for (const [nm, o] of pages) {
+  await p.evaluate(o => { restoreFields(window.F0); gset({ wall_type: 'gravity', ...o }); }, o);
+  const out = [], n = await p.evaluate(() => { const c = Object.values(window._R.checks); return [window._R.fatal, c.length, c.filter(x => !x.ok).length]; });
+  for (const t of TABS) { await p.click(`.tab-btn[data-tab="${t}"]`); await p.waitForTimeout(120);
+    const q = await p.evaluate(t => { const e = document.getElementById('tab-' + t), x = e.innerText; return { len: x.length, nan: /NaN|undefined|\[object/.test(x) ? (x.match(/.{40}(NaN|undefined|\[object).{20}/s) || ['?'])[0] : '', kx: [...e.querySelectorAll('.katex-error,.rp-bad')].map(q => (q.title || '') + q.textContent).join(' ; '), cant: /cantilever retaining/i.test(x) }; }, t);
+    if (q.len < 60 || q.nan || q.kx || q.cant) out.push(t + ' ' + JSON.stringify(q));
+    if (shots) await p.screenshot({ path: path.join(shots, `${nm.replace(/\W+/g, '-')}-${t}.png`) }); }
+  check(!n[0] && !out.length, `${nm}: ${n[1]} checks (${n[2]} fail), every tab and the Report clean` + (out.length ? ' — ' + out.join(' | ') : ''));
+}
+const vis = await p.evaluate(() => { restoreFields(window.F0); gset({ wall_type: 'gravity' }); const v = s => [...document.querySelectorAll(s)].filter(e => getComputedStyle(e).display !== 'none').map(e => e.dataset.tab || e.id); return { tabs: v('.tab-btn'), pops: v('.main .spPopBtn').length, geom: getComputedStyle(document.getElementById('sec-geom')).display, dash: document.querySelectorAll('#rwDash .rwdCh').length, n: Object.keys(window._R.checks).length }; });
+check(vis.tabs.join() === 'overview,stability,stem,footing,report,manual' && vis.pops === 6 && vis.geom === 'none' && vis.dash === vis.n, 'tabs, pop-out arrows, inputs and check summary of the gravity wall: ' + JSON.stringify(vis));
+const e = await p.evaluate(() => { gset({ grav_H: '' }); const o = { f: window._R.fatal, b: ['overview', 'stability', 'stem', 'footing'].every(t => document.querySelector('#tab-' + t + ' .rwie-box')), m: document.getElementById('grav_H').dataset.rwie }; return o; });
+check(e.f && e.b && e.m === 'e', 'blank height: banner on every tab, field marked');
+const wl = await p.evaluate(() => { restoreFields(window.F0); gset({ wall_type: 'gravity', col_WL: 2 }); const e = document.getElementById('col_WL'); return window._R.fatal && e.dataset.rwie === 'e' && !e.closest('.canti-only'); });
+check(wl, 'wind reaction on top: refused, on a field that is shown');
+const sv = await p.evaluate(() => { restoreFields(window.F0); const a = JSON.stringify(snapshotFields()); gset({ wall_type: 'gravity', grav_H: 13 }); const s = snapshotFields(); restoreFields(window.F0); const back = document.getElementById('wall_type').value + document.getElementById('grav_H').value;
+  const c = calcAll(getInputs()); restoreFields(s); const re = window._R.gravity && window._R.H; restoreFields(window.F0); return { same: a === JSON.stringify(window.F0), keys: Object.keys(window.F0).filter(k => /^grav_|wall_type/.test(k)), s: [s.wall_type, s.grav_H], back, re, cant: !window._R.gravity && window._R.FOS_OT === c.FOS_OT, stem: document.querySelector('.tab-btn[data-tab="stem"]').textContent }; });
+check(sv.same && !sv.keys.length && sv.s.join() === 'gravity,13' && sv.back === 'cantilever10' && sv.re === 13 && sv.cant && /^Stem design/.test(sv.stem), 'saved only when used; an older project opens as a cantilever; a gravity project reopens: ' + JSON.stringify(sv));
+await p.evaluate(() => { gset({ wall_type: 'gravity', grav_H: 13 }); }); await p.waitForTimeout(1500);   // autosave, then a results window
+const w = await p.context().newPage(); await w.goto(p.url().split(/[?#]/)[0] + '?popout=stem'); await w.waitForTimeout(2500);
+const po = await w.evaluate(() => ({ g: !!window._R.gravity, H: window._R.H, t: document.getElementById('tab-stem').classList.contains('active') && /Sections up the wall/i.test(document.getElementById('tab-stem').innerText) })); await w.close();
+check(po.g && po.H === 13 && po.t, 'reopened from the autosave in a results window: ' + JSON.stringify(po));
+check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''));
+await b.close(); console.log(bad ? `${bad} failure(s)` : 'all ok'); process.exit(bad ? 1 : 0);
