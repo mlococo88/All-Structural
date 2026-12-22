@@ -81,7 +81,7 @@ ul.nlU{margin:2px 0 0;padding-left:18px}ul.nlU>li{margin:1px 0}
 <li><b>Section Properties:</b> AutoCAD MASSPROP sign check: 1 × 1 square at 0,0 should give XY = +0.25; note the principal-moment order.</li>
 <li><b>Timber:</b> NDS 2018 equation numbers and the 3.3.3 / 3.3.3.7 wording; all "verify" reference values.</li>
 <li><b>Timber:</b> supply values not built in if wanted (SP Stud, SPF timbers, Dense/Non-Dense, other glulam).</li>
-<li><b>Gusset:</b> check all "verify" values against the printed MBE / FHWA guide / AASHTO.</li>
+<li><b>Gusset:</b> check the values that still come from FHWA-IF-09-014 (the MBE values are checked against the 4th Ed.).</li>
 <li><b>Gusset:</b> open an exported DXF in AutoCAD and MicroStation and re-import it.</li>
 <li><b>Base Plate &amp; Anchor:</b> open an exported PROFIS .pe in PROFIS Engineering; check it opens, the load signs and plate orientation, and the "select in PROFIS" items.</li>
 <li><b>Cloud sync (GitHub), in the tools with a Saved projects dialog:</b><ul class="nlU">
@@ -93,11 +93,9 @@ ul.nlU{margin:2px 0 0;padding-left:18px}ul.nlU>li{margin:1px 0}
 <li><b>Gusset:</b> 2026-11-07 review decisions to confirm (see ENGINEER_CHECKS.md):<ul class="nlU">
 <li>L<sub>mid</sub> from the middle of the Whitmore section, K 0.5 (reverses your C4.4 confirmation; old saves not migrated, <code>lmidAvg</code> restores the average);</li>
 <li>RIDOT &phi; per LRFD 6.5.4.2 over the MBE rating values;</li>
-<li>LFR unknown-origin rivets 23.8 ksi;</li>
 <li>partial shear planes (default LFR 1.403 &rarr; 1.165);</li>
-<li>bolt slip required by the MBE?;</li>
 <li>tension splice net section;</li>
-<li>open C14.7-1 / C14.7-2.</li></ul></li>
+<li>open C14.7-2.</li></ul></li>
 <li><b>Pile:</b> 2026-11-07 decisions to confirm (see ENGINEER_CHECKS.md):<ul class="nlU">
 <li>buckling (Module 10) automatic with a stickup or scour;</li>
 <li>uncased axial + flexure linear interim;</li>
@@ -120,9 +118,9 @@ ul.nlU{margin:2px 0 0;padding-left:18px}ul.nlU>li{margin:1px 0}
 <li><b>Steel Beam:</b> H3.3(c) torsion buckling and axial tension now checked.</li>
 <li><b>Timber:</b> point loads within d now in shear.</li>
 <li><b>Moving Load:</b> HS20/H20 lane loading enveloped.</li></ul></li>
-<li><b>Bridge suite:</b> exterior-girder b<sub>eff</sub>/DL and fatigue DFs; Service II rating; skew for moment vs shear; n from f&prime;c for concrete girders.</li>
+<li><b>Bridge suite:</b> skew for moment vs shear; n from f&prime;c for concrete girders.</li>
 </ul><h3>Decisions</h3><ul>
-<li>About 100 questions across all tools, each with a recommendation the tool currently follows — see section C of ENGINEER_CHECKS.md.</li>
+<li>The questions per tool, each with a recommendation the tool currently follows — see section C of ENGINEER_CHECKS.md and the logs under pending/.</li>
 <li><b>Suite-wide:</b> ASCE 7 edition per tool; library version convergence; CDN reachability on the work laptop (inline Tailwind?).</li>
 </ul>
 <p class="sub" style="margin:10px 0 2px;font-size:13px">Full list with details: ENGINEER_CHECKS.md in the repository. Remove an item here and there when it is done.</p>
