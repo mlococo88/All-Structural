@@ -237,7 +237,9 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
   // 2026-12-13), which changes the LFR results and the LFR wording on every tab by design; LRFR results were checked identical.
   base: 'eace9ad729',
   file: 'Gusset Plate Rating.html', a: '838ef81', values: '3.5, 4, 3.5',
-  setup: async p => { await p.waitForTimeout(3000); await p.evaluate(() => { setITab('members'); P.ui.open.m0 = true; rebuild(['members']); }); await p.waitForTimeout(400); },
+  // LRIV (2026-12-22): the page with the LFR rivet shear source is run as a project saved before it (rivL 'std', the Std. Spec. values), so every result stays comparable with
+  // the base; the lower of the two, the new default of a new project, is checked in tests/engine/gusset-published.test.mjs and tests/smoke/gusset-mbe4.mjs
+  setup: async p => { await p.waitForTimeout(3000); await p.evaluate(() => { if ('rivL' in P) { P.rivL = 'std'; recompute(); } setITab('members'); P.ui.open.m0 = true; rebuild(['members']); }); await p.waitForTimeout(400); },
   typeOld: async (p, v) => { await p.evaluate(v => { const i = document.querySelector('input[data-k="members.0.fast.g"]'); i.value = v;
     i.dispatchEvent(new Event('input', { bubbles: true })); }, v); },
   typeNew: async (p, v) => { await fillTable(p, 'input[data-k="members.0.fast.g"] + [data-sli="host"]', v); await p.keyboard.press('Tab'); },
@@ -249,7 +251,22 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
     const ids = await p.$$eval('.tab-btn', e => e.map(b => b.dataset.tab).filter(t => t && !['v3d', 'view3d', 'report', 'report2'].includes(t))); out.tabs = {};
     for (const id of ids) { await p.evaluate(id => setOTab(id), id); await p.waitForTimeout(400);
       out.tabs[id] = await p.evaluate(id => { const e = document.getElementById('tab-' + id); if (!e) return null; const k = e.cloneNode(true);
-        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style').forEach(x => x.remove()); return k.innerText; }, id); }
+        k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style').forEach(x => x.remove());
+        /* LRIV (2026-12-22), wording only, taken out on both sides: the warning card and the card numbers it shifts (Summary), the "Not included" items it rewrote, the block with
+           both rivet sources, the references and where-lists of the LFR resistances (the equations with every value stay), the rows of the parameters it added or re-described,
+           and the two LFR paragraphs of the Method tab. Every result, demand, capacity and rating factor is still compared. */
+        const rm = (sel, re) => k.querySelectorAll(sel).forEach(x => { if (!re || re.test(x.textContent.trim())) x.remove(); });
+        rm('#sum-warn'); if (id === 'summary') rm('.sec-no'); rm('li', /^(LFR rivets: shear capacities from|A307 bolts, LRFR and LFR: no grade|Fatigue of bolted connections; bolt slip)/);
+        k.querySelectorAll('p.note-p').forEach(x => { if (/^LFR rivet shear by both sources/.test(x.textContent)) { const t = x.nextElementSibling, w = t && t.nextElementSibling; if (w) w.remove(); if (t) t.remove(); x.remove(); } });
+        k.querySelectorAll('.eq-block').forEach(x => { const t = x.querySelector('.eq-title span'); if (t && /^LFR resistance/.test(t.textContent)) x.querySelectorAll('.eq-ref,.eq-where').forEach(y => y.remove()); });
+        ['FvR0L', 'FvM0L', 'FvM1L', 'FvM2L', 'R2cL', 'RjL', 'phiUL'].forEach(q => k.querySelectorAll(`[data-k="code.${q}"]`).forEach(x => { const r = x.closest('tr'); if (r) r.remove(); }));
+        if (id === 'method') rm('li', /^(LFR \(MBE 4th Ed\. L6B\.2\.6\.1|LFR resistances \(MBE 4th Ed\. Appendix L6B\.2\.6)/);
+        return k.innerText; }, id); }
+    // LRIV: the new field and parameters, the two rivet capacities kept beside the one used, the new warning and the LFR reference / where wording, on both sides
+    for (const o of [out.P, out.R && out.R.P, out.stored && out.stored.data]) if (o) delete o.rivL;
+    if (out.R) { ['FvM0L', 'FvM1L', 'FvM2L', 'R2cL'].forEach(q => { if (out.R.p) delete out.R.p[q]; }); out.R.warnings = (out.R.warnings || []).filter(w => !/^LFR rivet shear, the MBE table gives less/.test(String(w)));
+      const cap = (c, lfr) => { if (!c) return; delete c.rivC; (c.parts || []).forEach(z => delete z.riv); if (lfr) { delete c.ref; delete c.where; } };
+      (out.R.checks || []).forEach(c => { if (c.ref) delete c.ref.lfr; Object.entries(c.cap || {}).forEach(([m, o]) => Object.values(o || {}).forEach(q => cap(q, m === 'lfr'))); (c.rf || []).forEach((r, j) => { if (r) cap(r.cap, out.R.cases[j].meth === 'lfr'); }); }); }
     // VERIFY (2026-12-08, #1929, display text only): the chord-splice Method section lost its stale "verify" badge, and φcs's
     // "(least certain; RIDOT: 0.65)" now cites "(MBE 4th Ed. 6A.6.3; RIDOT: 0.65)"; both sides are read in the new wording
     if (out.tabs.method) out.tabs.method = out.tabs.method.replace(/Chord spliced at the joint verify(?=Each chord member)/, 'Chord spliced at the joint')

@@ -22168,3 +22168,26 @@ index c74202e..b092352 100644
 - **Where:** `Pile Designer.html`, the PDPDF comment and `pdpdfAttach()`. **Before:** `function pdpdfText(v) { if (typeof v === "string") return v.replace(/\u1d67/g, "y"); … }` and `SharedReportPdf.attach(box, pdpdfText(model), {`. **After:** `pdpdfText` removed; `SharedReportPdf.attach(box, model, {`; the comment says the stand-in moved to the shared file (fixlog/shared-report-pdf.md YSUB: FALLBACK ᵧ → y).
 - **Check case:** `node tests/smoke/pile-report-pdf.mjs --keep <dir>`: the three PDFs' text identical to the PD-3 PDFs (Fyc, Fyb, Fy·A; 25 / 19 / 8 pages), 0 warnings.
 - **Governing provision / formulas / units / saved data:** none changed.
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/Pile Designer.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** the Save PDF note (PD-3, #2049, and YSUB) and the verification note (PD-4, #2048; engineer decision X-4 of 2026-12-13).
+- **HP h/t_w spot check settled (PD-2, #2046; kept pending on 2026-12-15).** The h/t_w in `HP_AISC` of HP10X42 to HP14X117 (10 shapes; HP12X89 is not in that copy) equal the AISC shapes database held in a local 15th Ed. design spreadsheet. The HP16 and HP18 rows are not in that copy either, but h/t_w × t_w gives one clear web height h per family, as it must for one roll set: HP16 11.86 to 11.93 in, HP18 13.57 to 13.67 in (the spread is the rounding of h/t_w and t_w), and HP12X89 9.79 in against 9.70 to 9.74 in for the other HP12. The largest h/t_w of the 22 shapes is 22.6 (HP14X73), below λ_r = 1.49√(E/F_y) = 1.49√(29000/50) = 35.9 at F_y = 50 ksi (AASHTO LRFD 10th Ed. Table 6.9.4.2.1-1), so every tabulated HP web is nonslender. No value changed.
+- **Sources looked for on 2026-12-08 and not reachable (for a later comparison):** FHWA LRFD steel girder superstructure design example, Design Step P (pile foundation, P.7 nominal axial geotechnical resistance with the SPT overburden correction; fhwa.dot.gov/bridge/lrfd/us_dsp.cfm); FHWA-NHI-16-009 (GEC 12) Vol. 3 comprehensive design examples (AASHTO LRFD 7th Ed. 2014 with 2015 interims); Iowa DOT LRFD pile design guide Vol. IV, Track 1 H-pile examples in cohesive, mixed and sandy soil (cwims.intrans.iastate.edu). To pin them: enter the soil layers into `hpileGeoCapacity` in `tests/engine/pile-published.test.mjs`.
+
+## 2026-12-22 — PDPHI: φ presets and "verify" citations checked against the AASHTO LRFD 10th Ed.   [text only; no φ value or computed result changes]
+- **Why:** five φ entries were marked "⚠ unverified" and several AASHTO citations said "verify". All were read in the local 10th Ed. (2024).
+- **Where:** `PHI_PRESETS`, `PHI_INFO`, the "AASHTO φ presets" panel text, and the citation strings listed below.
+- **Values confirmed (none changed; preset value → provision):**
+  - φ_geo 0.70 with a load test → Table 10.5.5.2.5-1: the value of Table 10.5.5.2.3-1 (static load test 0.75, with dynamic testing 0.80), not more than 0.70. φ_geo 0.55 presumptive → same table, preliminary design only. φ_up 0.60 / 0.55 → uplift static load test 0.60; presumptive 0.55.
+  - φ_CC = φ_CU 0.75, φ_TC = φ_TU 0.80 → Table 10.5.5.2.5-2.
+  - φ_f 1.00, φ_v 1.00, φ_c 0.95 steel only, 0.90 composite → 6.5.4.2.
+  - φ_b 0.70 → 5.5.4.2, bearing on concrete (was "verify", with the article given as 6.5.4.2 / 5.6.5; now 5.5.4.2 / 5.6.5). φ_v,punch 0.90 → 5.5.4.2.
+  - Extreme event 1.0 → 1.3.2.1, 6.5.5, 10.5.5.3.2 (scour), 10.5.5.3.3 (other); uplift 0.80 or less.
+- **Citations confirmed, "verify" removed:** 10.7.3.9 (group in a strong layer over a weaker one) and 10.7.2.3 (settlement); 10.5.5.3.3 / 6.5.5; 10.7.5; Eqs. 6.9.2.2.1-1 / -2. The depth-to-fixity equations 1.4(E_pI_w/E_s)^0.25 with E_s = 0.465S_u and 1.8(E_pI_w/n_h)^0.2 are in the commentary, so the citation is now C10.7.3.13.4.
+- **Two stale words in the biaxial note:** it now names Eq. 6.9.2.2.1-3 (used since PDA-D6 where an element is not compact) and M_r = φ_f·M_n (was φ_f·F_y·S).
+- **Added to the φ_geo notes:** 10.5.5.2.5 asks for a 20 % reduction of the Table 10.5.5.2.5-1 factors in potentially creeping or highly plastic soils, weak rock or other marginal ground. The tool does not apply it (note only).
+- **Listed for the engineer, not changed (value lower than the code allows):** the presets seed φ_c = 0.90 also for a steel-only member (0.95), and the app default is 0.80.
+- **Check case:** `PHI_PRESETS` and `PHI_INFO` numbers extracted from main and from this branch: identical.
+- **How verified:** `node tests/engine/run.mjs pile projects handoffs` (54 pass), `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. A project that stored "⚠ unverified" with its last applied preset keeps that label until a preset is applied again. **Other copies:** none.

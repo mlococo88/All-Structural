@@ -153,7 +153,7 @@ tr.pier td{background:#f8fafc;font-weight:600}
       <li><b class="mlNLk">Axle loads and spacings:</b> AASHTO MBE, 4th Edition (2026), Appendix D6A (Type 3, 3S2, 3-3 and the lane-type models: Figs. D6A-1 to D6A-5; SU4–SU7: Fig. D6A-7); the RIDOT LRFR Guidelines (Sept 2022) 4.4.1.2 (H20, EV2, EV3, RIPTA bus) and the CTDOT BDM (02/24) 1.3.6 (CT-TLC).</li>
       <li><b class="mlNLk">MassDOT:</b> the MassDOT Bridge Manual 7.2.4.1 rating list (H20, Type 3, 3S2, HS20, SU4–SU7, EV2, EV3) uses the same vehicles.</li>
       <li><b class="mlNLk">Impact:</b> IM 33 % on axles (LRFD 3.6.2.1; MassDOT 7.2.4.6A), none on the 0.2 klf legal lane load; CT-TLC IM 0 and one-lane DF ÷ 1.2 per BDM 1.3.6.</li>
-      <li><b class="mlNLk">Lane-type model:</b> applies to spans over 200 ft (D6A-4) and, as two vehicles 30 ft or more apart, to negative moment and interior reactions (D6A-5). This tool applies the single-vehicle case at any span length when the preset is chosen; the two-vehicle case tries every clear gap from 30 ft up; the D6A-5 lane load, shown without a value in the figure, is taken as the D6A-4 value, 0.2 klf.</li>
+      <li><b class="mlNLk">Lane-type model:</b> applies to spans over 200 ft (D6A-4) and, as two vehicles 30 ft apart, to negative moment and interior reactions (D6A-5). This tool applies the single-vehicle case at any span length when the preset is chosen; the two-vehicle case uses exactly 30 ft, or every headway of 30 ft and more (Rules tab, "Headways tried"; projects saved before 2026-12-22 open with 30 ft and more); the D6A-5 lane load, shown without a value in the figure, is taken as the D6A-4 value, 0.2 klf.</li>
       <li><b class="mlNLk">LLF and DFs:</b> enter the rating load factor (MBE / owner) as the LLF and the matching DFs: they are not set by the preset.</li></ul></div>
   </div></details>
 
@@ -206,10 +206,13 @@ tr.pier td{background:#f8fafc;font-weight:600}
       <div class="f"><label>Scale factor</label><input id="mScale" type="number" step="0.05"></div>
       <div class="f"><label>Min headway (ft)</label><input id="mHmin" type="number" step="1"></div>
       <div class="f"><label>Fixed var. spacing (ft)</label><input id="mFixed" type="number" step="any"></div>
+      <div class="f" style="grid-column:1/-1"><label for="mHx">Headways tried</label><select id="mHx"><option value="range">The minimum headway and more</option><option value="fix">Exactly the minimum headway</option></select></div>
+      <input id="mHxLane" type="hidden" value="fix">
+      <p class="hint hidden" id="mHxNote" style="grid-column:1/-1">⚠ Two lane-type legal trucks: this project tries every headway of 30 ft and more. AASHTO MBE Fig. D6A-5 draws them exactly 30 ft apart, and the Steel Bridge app rates them so. Trying more headways can only give a larger effect (conservative). Choose "Exactly the minimum headway" to use the figure.</p>
     </div>
     <div class="hint mlNL"><div class="mlNLl">Multi-vehicle case (two vehicles):</div><ul class="mlNLu">
       <li><b class="mlNLk">Applies only to:</b> negative moment between points of contraflexure (unit load on all spans) and interior support reactions.</li>
-      <li><b class="mlNLk">Headway:</b> the clear distance from the rear axle of the lead vehicle to the front axle of the following one, swept up to twice the longest span (at most the bridge length).</li>
+      <li><b class="mlNLk">Headway:</b> the clear distance from the rear axle of the lead vehicle to the front axle of the following one: the minimum only ("Exactly"), or swept from the minimum up to twice the longest span, at most the bridge length ("and more").</li>
       <li><b class="mlNLk">Uniform load:</b> the lane or uniform load is included and scaled with the vehicles.</li></ul></div>
     <div class="hint mlNL" id="mlgMultiNote"><div class="mlNLl">90 % case (LRFD 10th Ed. Art. 3.6.1.3.1), as this tool applies it (both choices conservative):</div><ul class="mlNLu">
       <li><b class="mlNLk">Lane load:</b> the 90 % lane load is placed only on the parts of the influence line that add to the effect (C3.6.1.3.1), not on all spans as the 10th Ed. article text reads; this gives the larger (conservative) result.</li>
@@ -394,6 +397,10 @@ function mlgWarnHTML(R){let h='',blk=false;R.warn.forEach((w,k)=>{const n=R.warn
 
 // ═══════════ PRESETS: shared/vehicles.js (defaults only — every rule is editable in the UI) ═══════════
 const VEH=SharedVehicles.build(), P=VEH.presets, NOSL=VEH.NOSL;
+// MLHX (2026-12-22): the lane-type legal model's two trucks exactly 30 ft apart (MBE 4th Ed. Fig. D6A-5; engineer's decision MBE30, 2026-12-15,
+// Steel Bridge). #mHx: headways tried for the vehicle shown ('range' | 'fix'); #mHxLane: the project's rule for the Legal-Lane preset, also
+// used by the multi-vehicle report. A project saved without them opens as 'range' (mlgApply): its results don't change.
+P['Legal-Lane'].label=P['Legal-Lane'].label.replace('two at 30 ft+ for','two 30 ft apart for');
 
 let axles=[], segs=[{len:0,bt:16,tt:1,D:54,tw:0.5625,bb:18,tb:1.5,Io:0}], RES=null, timer=null;
 
@@ -428,7 +435,7 @@ function applyPreset(k){
   $('udlMode').value=p.udl.mode; $('udlW').value=p.udl.w; $('udlGap').value=p.udl.gap; $('udlTrunc').checked=p.udl.trunc;
   $('vK').value=p.vary.k; $('vMin').value=p.vary.min; $('vMax').value=p.vary.max;
   $('neglect').checked=p.neglect; $('secondary').value=p.secondary;
-  $('multi').checked=p.multi.on; $('mScale').value=p.multi.scale; $('mHmin').value=p.multi.hmin; $('mFixed').value=p.multi.fixed;
+  $('multi').checked=p.multi.on; $('mScale').value=p.multi.scale; $('mHmin').value=p.multi.hmin; $('mFixed').value=p.multi.fixed; $('mHx').value=k==='Legal-Lane'?'fix':'range';   // MLHX
   $('impM').value=p.imp.method; $('impV').value=p.imp.val; $('impUdl').checked=p.imp.onUdl;
   const sl=p.stdLane||NOSL; $('stdLane').checked=sl.on; $('slW').value=sl.w; $('slPM').value=sl.PM; $('slPV').value=sl.PV;
 }
@@ -438,6 +445,8 @@ function syncVis(){
   $('gapF').classList.toggle('hidden',um!=='trail');
   $('truncF').classList.toggle('hidden',um!=='trail');
   $('multiF').classList.toggle('hidden',!$('multi').checked);
+  if($('preset').value==='Legal-Lane')$('mHxLane').value=$('mHx').value;   // MLHX: the choice made on the preset is the project's rule for it
+  $('mHxNote').classList.toggle('hidden',!($('preset').value==='Legal-Lane'&&$('mHx').value==='range'));
   $('impCF').classList.toggle('hidden',ar||sd);
   $('impAF').classList.toggle('hidden',!ar);
   $('impSF').classList.toggle('hidden',!sd);
@@ -488,6 +497,7 @@ function readModel(){
     vK:Math.round(num('vK',0)),vMin:num('vMin',0),vMax:num('vMax',0),
     neglect:$('neglect').checked,dirs:$('bothDir').checked?[1,-1]:[1],
     secondary:$('secondary').value,multi:$('multi').checked,mScale:num('mScale',0.9),mHmin:Math.max(0,num('mHmin',50)),mFixed:num('mFixed',0),
+    ...($('mHx').value==='fix'?{mHmax:Math.max(0.001,num('mHmin',50))}:{}),   // MLHX: mHmax = mHmin, one headway (shared/moving-load.js, MBE30)
     imp:{method:$('impM').value,val:num('impV',1),S:Math.max(0.1,num('aS',6.5)),bal:$('aBal').checked,onUdl:$('impUdl').checked},
     llf:num('llf',1),dfM:spans.map((_,i)=>num('dfm'+i,1)),dfV:spans.map((_,i)=>num('dfv'+i,1)),dfNeg:num('dfNeg',0),
     step:Math.max(0.1,num('step',1)),hStep:Math.max(0.25,num('hStep',2))};
@@ -698,7 +708,7 @@ function drawVehicle(){
   // Summary line
   const udlTxt=m.udl.mode==='none'||!(m.udl.w>0)?'No uniform load':m.udl.mode==='lane'?`Lane ${m.udl.w} k/ft, patterned on influence lines`:m.udl.mode==='full'?`Uniform ${m.udl.w} k/ft, full length`:`Trailing ${m.udl.w} k/ft, ${m.udl.gap}' behind last axle${m.udl.trunc?' (truncatable)':''}`;
   $('vehInfo').innerHTML=`<b>${m.short==='Custom'?'Custom vehicle':(P[m.short]?P[m.short].label:m.short)}</b> · ${ax.length} axles · ΣP = ${+Rt.toFixed(2)} kips · ${udlTxt} · Impact: ${m.imp.method==='const'?m.imp.val:m.imp.method==='std'?'Std. Spec. 50/(L+125) ≤ 0.30':'AREMA formula'}${m.imp.onUdl?' (incl. uniform load)':''}${m.stdLane?` · Std. Spec. lane ${m.stdLane.w} k/ft + ${m.stdLane.PM} k / ${m.stdLane.PV} k (separate case, with impact)`:''}${m.ped?` · Pedestrian load ${m.ped.w} k/ft on this girder, DF ${m.ped.df}, no impact (LRFD 3.6.1.6)`:''}`+
-    `${varOK?` · Axle ${m.vK} spacing varies ${m.vMin}–${m.vMax}'`:''}${m.secondary?` · Also enveloped with ${m.secondary}`:''}${m.multi&&m.spans.length>1?` · ${m.mScale}×2-vehicle case, headway ≥ ${m.mHmin}'`:''}`;
+    `${varOK?` · Axle ${m.vK} spacing varies ${m.vMin}–${m.vMax}'`:''}${m.secondary?` · Also enveloped with ${m.secondary}`:''}${m.multi&&m.spans.length>1?` · ${m.mScale}×2-vehicle case, headway ${m.mHmax>0?'=':'≥'} ${m.mHmin}'`:''}`;
 }
 const _render2=render; render=function(){_render2();drawVehicle();};
 
@@ -866,7 +876,7 @@ function modelFor(k){
   const m=readModel(); if(k==='__current') return m;
   const p=P[k];
   return {...m,axles:p.axles.map(a=>[...a]),short:k,udl:{...p.udl},vK:p.vary.k,vMin:p.vary.min,vMax:p.vary.max,neglect:p.neglect,
-    secondary:p.secondary,multi:p.multi.on,mScale:p.multi.scale,mHmin:p.multi.hmin,mFixed:p.multi.fixed,
+    secondary:p.secondary,multi:p.multi.on,mScale:p.multi.scale,mHmin:p.multi.hmin,mFixed:p.multi.fixed,mHmax:k==='Legal-Lane'&&$('mHxLane').value==='fix'?p.multi.hmin:0,   // MLHX (0 = not limited)
     imp:{...m.imp,method:p.imp.method,val:p.imp.val,onUdl:p.imp.onUdl},stdLane:p.stdLane&&p.stdLane.on?{w:p.stdLane.w,PM:p.stdLane.PM,PV:p.stdLane.PV}:null};
 }
 function offPlot(series,o,w=1100,h=300){
@@ -1418,6 +1428,7 @@ function mlgApply(d){
   if(Array.isArray(d.segs)&&d.segs.length) segs=d.segs.map(sg=>{const o={};SF.forEach(k=>o[k]=+sg[k]||0);return o;});
   Object.keys(f).forEach(id=>{const e=$(id);if(!e||id==='nSpans')return;if(e.type==='checkbox')e.checked=!!f[id];else e.value=f[id];});
   // M2 (2026-11-07): saves made before the pedestrian load existed open with it off (their results unchanged)
+  if(!('mHx' in f)){$('mHx').value='range';$('mHxLane').value='range';}   // MLHX: saved before the choice existed: every headway from the minimum, as computed then
   if(!('pedOn' in f)&&$('pedOn')){$('pedOn').checked=false;$('pedW').value='0.45';$('pedDF').value='1.00';}
   renderSegs(); syncVis();
   if($('aLF')&&$('aLb'))$('aLF').classList.toggle('hidden',$('aLb').value!=='user');
@@ -2393,7 +2404,7 @@ function mlrModel(){
       ...[{type:'note',text:'Analysis basis:'},   /* MLASM (2026-11-10, CLAUDE.md §6): the recorded assumptions, as the code applies them */
         {type:'note',text:'• Axle placement: besides the position grid, each axle is also placed exactly on every moment section and at every shear cut; an axle exactly at a shear cut is counted on the side of the shear jump that gives the extreme (AASHTO LRFD 10th Ed. Art. 3.6.1.3.1).'},
         {type:'note',text:'• Distribution factors: a pier section takes the larger adjacent-span DF and a reaction the larger adjacent shear DF'+(m.dfNeg>0?'; the negative-moment DF is used for every negative moment, including the reversal moments in positive-moment regions.':'.')},
-        ...(m.multi&&m.spans.length>1?[{type:'note',text:'• Two-vehicle case: negative moment between points of contraflexure and interior reactions only; the uniform load on the parts of the influence line that add only (C3.6.1.3.1; the 10th Ed. Art. 3.6.1.3.1 text reads all spans); headways from the minimum up to twice the longest span (at most the bridge length), the vehicles not limited to adjacent spans; both conservative.'}]:[]),
+        ...(m.multi&&m.spans.length>1?[{type:'note',text:'• Two-vehicle case: negative moment between points of contraflexure and interior reactions only; the uniform load on the parts of the influence line that add only (C3.6.1.3.1; the 10th Ed. Art. 3.6.1.3.1 text reads all spans); '+(m.mHmax>0?'one headway, '+m.mHmin+' ft':'headways from the minimum up to twice the longest span (at most the bridge length)')+', the vehicles not limited to adjacent spans; '+(m.mHmax>0?'the uniform load and the placement are':'both')+' conservative.'}]:[]),
         ...(m.stdLane?[{type:'note',text:'• Std. Spec. lane loading: the uniform load is patterned on the parts of the influence line that add (part spans included), slightly more than the Art. 3.11.3 wording of spans loaded uniformly (conservative).'}]:[])]]});
     let c=0;
     const segRows=m.segs.map((s,i)=>{const last=i===m.segs.length-1,len=last?Math.max(0,Lt-c):Math.max(0,Math.min(s.len,Lt-c)),p=props(s,dk),a=c;c+=len;
@@ -2415,7 +2426,7 @@ function mlrModel(){
     secs.push({title:'Vehicle',subs:[{title:vName,items:[svg?{type:'figure',svg,caption:'Vehicle as analyzed (axle 1 is the lead axle)'}:{type:'note',text:''},
       {type:'note',text:vi.textContent.replace(/\s+/g,' ').trim()},
       {type:'table',head:['Axle','Load (kips)','Spacing from previous (ft)','Distance from axle 1 (ft)'],rows:ax},
-      ...(P[m.short]&&P[m.short].rating?[{type:'note',text:'Rating vehicle: '+(m.short==='CT-TLC'?'the preset sets IM 0 (CTDOT BDM 1.3.6)':'the preset sets IM 33 % on the axles'+(m.short==='Legal-Lane'?' and none on the lane load':'')+' (AASHTO LRFD 10th Ed. Art. 3.6.2.1)')+(m.short==='Legal-Lane'?'; the lane-type model applies at any span when chosen, its two-vehicle case with every clear gap from 30 ft up; the lane load is the D6A-4 value, 0.2 klf, also for D6A-5 (shown without a value in the reproduced figure)':'')+'; the rating LLF and DFs are those entered (not set by the preset).'}]:[]),
+      ...(P[m.short]&&P[m.short].rating?[{type:'note',text:'Rating vehicle: '+(m.short==='CT-TLC'?'the preset sets IM 0 (CTDOT BDM 1.3.6)':'the preset sets IM 33 % on the axles'+(m.short==='Legal-Lane'?' and none on the lane load':'')+' (AASHTO LRFD 10th Ed. Art. 3.6.2.1)')+(m.short==='Legal-Lane'?'; the lane-type model applies at any span when chosen, its two-vehicle case with '+(m.mHmax>0?'the trucks exactly '+m.mHmin+' ft apart (MBE 4th Ed. Fig. D6A-5'+(m.mHmin===30?')':' draws 30 ft)'):'every headway of '+m.mHmin+' ft and more, where MBE 4th Ed. Fig. D6A-5 draws exactly 30 ft'+(m.mHmin<=30?' (the larger effect is kept, conservative)':''))+'; the lane load is the D6A-4 value, 0.2 klf, also for D6A-5 (shown without a value in the reproduced figure)':'')+'; the rating LLF and DFs are those entered (not set by the preset).'}]:[]),
       {type:'note',text:'Axles that do not contribute: '+(m.neglect?'neglected (AASHTO LRFD 10th Ed. Art. 3.6.1.3.1)':'always included')+' · travel: '+(m.dirs.length>1?'both directions':'one direction')+'. On screen: [[tab:card:cVeh|Vehicle Configuration]].'}]}]});
   }
   /* ---------- 3. Load factors and impact ---------- */

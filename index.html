@@ -2140,7 +2140,7 @@ const IXASM_RT = {
 /* IXASM: computed capacity-zone types (zone cards and Report §4). */
 const IXASM_ZN = {
   cb: 'The Cb helper caps Cb at 3.0 in every case (AASHTO LRFD 10th Ed. Eq. 6.10.8.2.3b-1 with C6.10.8.2.3b): without Rm, Cb = min(Cb, 3.0), where the bare equation can reach 5.0 (moments near zero at the quarter points); with Rm, Rm·Cb is capped at 3.0. The zone also takes a Cb typed in the Cb box, or applied before this cap (2026-12-08), as min(Cb, 3.0); the basis line works the cap.',
-  comp: 'Mn⁺ is the compact-section resistance of AASHTO LRFD 10th Ed. Art. 6.10.7.1.2 (Mp, reduced by Eq. 6.10.7.1.2-2 when Dp > 0.1·Dt). The continuous-span limit Mn ≤ 1.3·Rh·My (Eq. 6.10.7.1.2-3) is not applied, and a section whose web is not compact (Art. 6.10.6.2.2) is flagged, not computed by Art. 6.10.7.2.',
+  comp: 'Mn⁺ is the compact-section resistance of AASHTO LRFD 10th Ed. Art. 6.10.7.1.2 (Mp, reduced by Eq. 6.10.7.1.2-2 when Dp > 0.1·Dt). The continuous-span limit Mn ≤ 1.3·Rh·My (Eq. 6.10.7.1.2-3), with My of Art. D6.2.2, is applied when the staged dead-load moments are entered in "Continuous-span limit"; without them it is not checked and the zone says so. It does not apply to simple spans, nor where the span and all adjacent pier sections meet Art. B6.2 and θ_RL of Art. B6.6.2 exceeds 0.009 rad at each of them (the engineer states either one in "Span"). A section that is not compact (Art. 6.10.6.2.2: web, or Fy above 70 ksi) is limited to the moment at first yield Rh·My (Art. 6.10.7.2.2) with the same inputs, and only flagged without them.',
   ps: 'β₁ is always taken from f\'c (AASHTO LRFD 10th Ed. Art. 5.6.2.2); a value typed in the β₁ box is shown but not used. Mild steel is taken at fs = fy (tension) and f\'s = fy (compression), and counts only with its depth (ds, ds\') entered.',
   arema: 'Fb_N is kept between 0.10·Fy and 0.55·Fy (the lower bound is set in this tool); an Fb entered as an override is used as entered.',
 };
@@ -8643,7 +8643,7 @@ const AREMA_SFT = { A:14, B:10, C:8, D:6, E:4, F:3 };
 // Modulus of elasticity of structural steel, ksi (AASHTO LRFD 6.4.1)
 const STEEL_E = 29000;
 
-// Modular ratio n from fc (AASHTO Table 6.10.1.1.1b-1)
+// Modular ratio n by f'c, whole numbers (AASHTO LRFD 10th Ed. Eq. 6.10.1.1.1b-1: n = E/Ec); used for My (compYieldPos)
 function compN(fc) {
   if (fc <= 4)  return 8;
   if (fc <= 6)  return 7;
@@ -8749,8 +8749,8 @@ function compPlasticPos(z) {
   const Mp = Math.max(0, +(M/12).toFixed(1));
   const Dt = yTop + (+z.d||0), Dp = y;
   const red = Dt>0 && Dp > 0.1*Dt ? (1.07 - 0.7*Dp/Dt) : 1;
-  // Web compactness of the composite section, 6.10.6.2.2 (shown, not applied: a
-  // noncompact section needs 6.10.7.2, which this zone cannot evaluate).
+  // Web compactness of the composite section, 6.10.6.2.2 (applied by compPosLimit: a noncompact
+  // section is limited to first yield, 6.10.7.2, when the staged moments are entered).
   const Lw = layers[1];
   const Dcp = Math.max(0, Math.min(y, Lw.y1) - Lw.y0);
   const twc = +z.tw||0, Dweb = Lw.y1 - Lw.y0;
@@ -8762,9 +8762,86 @@ function compPlasticPos(z) {
            As:+As.toFixed(2), Ps:+(As*Fy).toFixed(0), Pc:+(cDeck*ts).toFixed(0) };
 }
 
+/* IXMY (2026-12-22; "Needs engineer" N7): staged yield moment of the composite section in positive flexure, AASHTO LRFD
+   10th Ed. Art. D6.2.2, from optional inputs of the Composite zone: unfactored positive dead-load moments in ft·k at the section
+   (z.myDC1 before the deck is composite; z.myDC2, z.myDW after it), their load factors (z.myGDC, z.myGDW; blank = 1.25, 1.50)
+   and the modular ratio (z.myN; blank = compN(f'c)). Steel section for M_D1, transformed section with 3n for M_D2 and with n for
+   M_AD (6.10.1.1.1b: concrete on the tension side of the neutral axis is not counted; the haunch sets the deck position, its
+   concrete is not counted; deck bars left out, as in Mp). Returns {ok:false, missing:[...]} until the plates and the moments are in. */
+function compTransformed(z, s, nn) {
+  const b = +z.bEff||96, ts = +z.ts||8, yT = ts + (+z.th||0), w = b/nn, yS = yT + s.ybar;   // depths from the top of the deck
+  let tc = ts, yb = (w*ts*ts/2 + s.A*yS)/(w*ts + s.A);
+  if (yb < ts) { yb = (-s.A + Math.sqrt(s.A*s.A + 2*w*s.A*yS))/w; tc = yb; }               // neutral axis in the deck: w·y²/2 = A(yS − y)
+  const I = w*tc*tc*tc/12 + w*tc*(yb - tc/2)*(yb - tc/2) + s.Ix + s.A*(yS - yb)*(yS - yb);
+  return { nn, yb, tc, I, Sbot: I/(yT + s.d - yb), invStop: (yb - yT)/I };                 // invStop: 1/S at the top of the steel (negative: tension)
+}
+function compYieldPos(z) {
+  const s = steelPlateSection(z), missing = [];
+  const has = v => v!=null && v!=='' && isFinite(+v) && +v >= 0;
+  if (!s) missing.push('d, tw and the four flange plates');
+  if (!has(z.myDC1) || !has(z.myDC2) || !has(z.myDW)) missing.push('M_DC1, M_DC2 and M_DW (unfactored, ft·k; 0 if none)');
+  if (missing.length) return { ok:false, missing };
+  const Fy = +z.Fy||50, gDC = +z.myGDC>0 ? +z.myGDC : 1.25, gDW = +z.myGDW>0 ? +z.myGDW : 1.50, n = +z.myN>0 ? +z.myN : compN(+z.fc||4);
+  const lt = compTransformed(z, s, 3*n), st = compTransformed(z, s, n);
+  const MD1 = gDC*z.myDC1*12, MD2 = (gDC*z.myDC2 + gDW*z.myDW)*12;                          // kip·in, factored
+  const MADb = st.Sbot*(Fy - MD1/s.Sbot - MD2/lt.Sbot), Myb = MD1 + MD2 + MADb;             // bottom (tension) flange
+  const MADt = st.invStop > 0 ? (Fy - MD1/s.Stop - MD2*lt.invStop)/st.invStop : null;       // top flange; null: not compressed by M_AD, never first
+  const Myt = MADt==null ? null : MD1 + MD2 + MADt;
+  return { ok:true, s, Fy, n, gDC, gDW, lt, st, MD1, MD2, MADb, Myb, MADt, Myt, My: Myt==null ? Myb : Math.min(Myb, Myt),
+           dcYield: MADb <= 0 || (MADt!=null && MADt <= 0) };
+}
+// The yield moment worked (symbols → values → result) for the zone card and the Report.
+function compYieldWorkTxt(z, y) {
+  const f = (v,d) => (+v).toFixed(d==null?1:d), S1 = v => v > 0 ? f(1/v) : '—';
+  return ['Steel section (from the plates): S_NC = '+f(y.s.Sbot)+' in³ bottom flange, '+f(y.s.Stop)+' in³ top flange.',
+    'Transformed sections (6.10.1.1.1b; b_eff = '+(+z.bEff||96)+' in, t_s = '+(+z.ts||8)+' in): 3n = '+f(y.lt.nn)+' → neutral axis '+f(y.lt.yb,2)+' in below the top of the deck, I = '+f(y.lt.I,0)
+      +' in⁴, S_LT = '+f(y.lt.Sbot)+' in³ bottom, '+S1(y.lt.invStop)+' in³ top; n = '+f(y.st.nn)+' → '+f(y.st.yb,2)+' in, I = '+f(y.st.I,0)+' in⁴, S_ST = '+f(y.st.Sbot)+' in³ bottom, '+S1(y.st.invStop)+' in³ top'
+      +(y.st.tc < (+z.ts||8) || y.lt.tc < (+z.ts||8) ? ' (neutral axis in the deck: concrete below it not counted)' : '')+'.',
+    'M_D1 = γ_DC·M_DC1 = '+y.gDC+'×'+(+z.myDC1)+' = '+f(y.MD1/12)+' ft·k; M_D2 = γ_DC·M_DC2 + γ_DW·M_DW = '+y.gDC+'×'+(+z.myDC2)+' + '+y.gDW+'×'+(+z.myDW)+' = '+f(y.MD2/12)+' ft·k.',
+    'Bottom flange (Eq. D6.2.2-1): M_AD = S_ST·(F_y − M_D1/S_NC − M_D2/S_LT) = '+f(y.st.Sbot)+'×('+y.Fy+' − '+f(y.MD1/y.s.Sbot,2)+' − '+f(y.MD2/y.lt.Sbot,2)+')/12 = '+f(y.MADb/12)
+      +' ft·k; M_yt = M_D1 + M_D2 + M_AD = '+f(y.Myb/12)+' ft·k (Eq. D6.2.2-2).',
+    y.Myt==null ? 'Top flange: the neutral axis of the n section is at or above it, so live load puts it in tension or leaves it unstressed; the bottom flange yields first.'
+      : 'Top flange: M_AD = '+f(1/y.st.invStop)+'×('+y.Fy+' − '+f(y.MD1/y.s.Stop,2)+' − '+f(y.MD2*y.lt.invStop,2)+')/12 = '+f(y.MADt/12)+' ft·k; M_yc = '+f(y.Myt/12)+' ft·k.',
+    'M_y = '+(y.Myt==null ? 'M_yt' : 'min(M_yc, M_yt)')+' = '+f(y.My/12)+' ft·k (Art. D6.2.2).'];
+}
+/* IXMY: Mn⁺ of a Composite zone from the plastic value pp = compPlasticPos(z).
+   z.posSpan: '' or absent = not stated | 'simple' | 'cont' | 'contB6' (the exception of Art. 6.10.7.1.2, stated by the engineer:
+   the span and all adjacent interior-pier sections meet Art. B6.2, and θ_RL of Art. B6.6.2 exceeds 0.009 rad at every one of them).
+   Compact section, continuous span (or span not stated) with the staged moments entered: Mn = min(Mn, 1.3·Rh·My), Eq. 6.10.7.1.2-3.
+   Noncompact section (6.10.6.2.2) with the staged moments entered: not above the moment at first yield, Rh·My (6.10.7.2.2).
+   Without them Mn is unchanged and a warning says the limit has not been checked. Rh = 1.0: one Fy, homogeneous (6.10.1.10.1). */
+function compPosLimit(z, pp) {
+  const Fy = +z.Fy||50, Rh = 1.0, span = z.posSpan||'', y = compYieldPos(z), warn = [], f = v => (+v).toFixed(1);
+  const out = { Mn: pp.Mn, y, warn, txt: '', work: null, capped: false };
+  const why = !pp.webCompact ? 'web is not compact (6.10.6.2.2)' : Fy > 70 ? 'Fy above 70 ksi, not a compact section (6.10.6.2.2)' : '';
+  if (y.ok) {
+    out.work = compYieldWorkTxt(z, y);
+    if (y.dcYield) warn.push('Mn⁺: the factored dead load alone yields a steel flange (M_AD ≤ 0 in Eq. D6.2.2-1); check the dead-load moments');
+  }
+  const cap = (lim, eq) => { out.Mn = Math.min(pp.Mn, lim); out.capped = lim < pp.Mn;
+    out.work.push(eq+' = '+f(lim)+' ft·k; Mn⁺ = min('+f(pp.Mn)+', '+f(lim)+') = '+f(out.Mn)+' ft·k'+(out.capped ? '.' : ' (the plastic value governs).')); };
+  if (why) {
+    if (!y.ok) warn.push('Mn⁺: '+why+' — Mn⁺ needs 6.10.7.2 (not computed here); the plastic value is unconservative. Enter '+y.missing.join(' and ')+' to limit it to the moment at first yield');
+    else {
+      cap(+(Rh*y.My/12).toFixed(1), 'Noncompact section ('+why+'), 6.10.7.2.2: moment at first yield Rh·My = '+Rh.toFixed(1)+'×'+f(y.My/12));
+      out.txt = '; noncompact: Rh·My = '+f(Rh*y.My/12)+' ft·k (6.10.7.2.2)'+(out.capped ? ' governs' : '');
+      warn.push('Mn⁺: '+why+' — taken not above the moment at first yield Rh·My (6.10.7.2.2, Rb = 1.0). Flange lateral bending and the 0.6·f\'c deck stress limit of 6.10.7.2.1 are not checked here');
+    }
+  } else if (span === 'simple') out.txt = '; simple span, the 1.3·Rh·My limit of Eq. 6.10.7.1.2-3 does not apply';
+  else if (span === 'contB6') out.txt = '; continuous span, 1.3·Rh·My limit of Eq. 6.10.7.1.2-3 waived by its exception (Art. B6.2 met by the span and the adjacent pier sections, θ_RL of Art. B6.6.2 above 0.009 rad), as stated by the engineer';
+  else if (y.ok) {
+    cap(+(1.3*Rh*y.My/12).toFixed(1), (span==='cont' ? 'Continuous span' : 'Span type not stated, taken as continuous')+' (Eq. 6.10.7.1.2-3): 1.3·Rh·My = 1.3×'+Rh.toFixed(1)+'×'+f(y.My/12));
+    out.txt = '; Mn ≤ 1.3·Rh·My = '+f(1.3*Rh*y.My/12)+' ft·k (Eq. 6.10.7.1.2-3'+(span==='cont' ? '' : ', span type not stated')+')'+(out.capped ? ' governs' : ', does not govern');
+  } else warn.push('Mn⁺: the continuous-span limit Mn ≤ 1.3·Rh·My (AASHTO LRFD Eq. 6.10.7.1.2-3) has NOT been checked'
+      +(span==='cont' ? '' : '; the zone does not say whether the span is simple or continuous')+'. '
+      +(span==='cont' ? 'This is a continuous span, so' : 'If the span is continuous,')+' Mn⁺ = '+f(pp.Mn)+' ft·k may be too high. Enter '+y.missing.join(' and ')
+      +(span==='cont' ? '' : ', or set the span type')+' in "Continuous-span limit"');
+  return out;
+}
+
 function computeCompositeMnPos(z) {
   const r = compPlasticPos(z);
-  return r ? r.Mn : 0;
+  return r ? compPosLimit(z, r).Mn : 0;   // IXMY (2026-12-22): with the 1.3·Rh·My limit, as steelZoneCaps
 }
 
 // Negative moment: the deck is cracked and ignored; steel plus longitudinal
@@ -9092,10 +9169,12 @@ function steelZoneCaps(z) {
   let MnPos, MnNeg, Vn;
   if (z.type === 'composite') {
     const pp = compPlasticPos(z);
-    MnPos = pp ? pp.Mn : 0;
-    basis.pos = pp ? ('6.10.7.1.2 Mp'+(pp.redDpDt<1 ? '·(1.07−0.7Dp/Dt)='+pp.redDpDt.toFixed(3) : ' (Dp ≤ 0.1Dt)')) : '—';
+    const lim = pp ? compPosLimit(z, pp) : null;   // IXMY (2026-12-22): Eq. 6.10.7.1.2-3 / 6.10.7.2.2, or the warning that it isn't checked
+    MnPos = pp ? lim.Mn : 0;
+    basis.pos = pp ? ('6.10.7.1.2 Mp'+(pp.redDpDt<1 ? '·(1.07−0.7Dp/Dt)='+pp.redDpDt.toFixed(3) : ' (Dp ≤ 0.1Dt)')+lim.txt) : '—';
+    if (lim && lim.work) { basis.posW = lim.work; basis.posT = 'Mn⁺ (yield moment, Art. D6.2.2, and the limit on Mn⁺)'; }
     if (pp && !pp.ductOK) warn.push('Mn⁺: Dp = '+pp.Dp+'" > 0.42·Dt = '+(0.42*pp.Dt).toFixed(2)+'" — fails the 6.10.7.3 ductility requirement');
-    if (pp && !pp.webCompact) warn.push('Mn⁺: web is not compact (6.10.6.2.2) — Mn⁺ needs 6.10.7.2 (not computed here); the plastic value is unconservative');
+    if (lim) warn.push(...lim.warn);
     // Negative moment
     const gate = (z.useCompNeg && s && lbOK) ? compNegPlasticGate(z, s, Lb) : null;
     if (z.useCompNeg && gate && gate.ok) {
@@ -10566,8 +10645,8 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
   // closed by default; display only. The same lines are in the Report, §4 Capacity zones.
   const capWorkBox = b => (b&&(b.posW||b.negW||b.vW)) ? (
     <details style={{marginTop:'4px',color:'#374151'}} data-ixfnc="1">
-      <summary style={{cursor:'pointer',color:'#1d4ed8'}}>Show the work: Fnc / Mnc / Mn{b.vW?' and Vn':''} worked</summary>
-      {[['Mn⁺ (compression flange top)',b.posW],['Mn⁻ (compression flange bottom'+(b.negW&&!b.posW?', steel only':'')+')',b.negW],['Vn',b.vW?[b.vW]:null]].filter(x=>x[1]).map(([t,L])=>(
+      <summary style={{cursor:'pointer',color:'#1d4ed8'}}>Show the work: {b.posT?'My, ':''}Fnc / Mnc / Mn{b.vW?' and Vn':''} worked</summary>
+      {[[b.posT||'Mn⁺ (compression flange top)',b.posW],['Mn⁻ (compression flange bottom'+(b.negW&&(!b.posW||b.posT)?', steel only':'')+')',b.negW],['Vn',b.vW?[b.vW]:null]].filter(x=>x[1]).map(([t,L])=>(
         <div key={t} style={{marginTop:'3px'}}><b>{t}</b>{L.map((l,i)=><div key={i} style={{paddingLeft:'10px'}}>{l}</div>)}</div>))}
     </details>) : null;
   const syncCapToSecZones = () => {
@@ -13271,7 +13350,41 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                         ))}
                       </div>
                       <div style={{marginTop:'4px',fontSize:'8.5px',fontFamily:'monospace',color:'#9ca3af'}}>
-                        n = {compN(z.fc||4)} (AASHTO Table 6.10.1.1.1b-1) · Pc = 0.85·f'c·beff·ts = {(0.85*(z.fc||4)*(z.bEff||96)*(z.ts||8)).toFixed(0)} kips
+                        n = {compN(z.fc||4)} (by f&#39;c; AASHTO LRFD 10th Ed. Eq. 6.10.1.1.1b-1: n = E/Ec) · Pc = 0.85·f'c·beff·ts = {(0.85*(z.fc||4)*(z.bEff||96)*(z.ts||8)).toFixed(0)} kips
+                      </div>
+                    </div>
+
+                    {/* IXMY (2026-12-22): span type and staged dead-load moments for Mn+ <= 1.3RhMy (optional) */}
+                    <div data-ixmy="1" style={{padding:'7px 10px',background:'#fafafa',border:'1px solid #e5e7eb',borderRadius:'4px'}}>
+                      <div style={{fontSize:'9px',fontFamily:'monospace',color:'#374151',fontWeight:'600',marginBottom:'5px'}}>
+                        Continuous-span limit: Mn⁺ ≤ 1.3·Rh·My (6.10.7.1.2-3), optional inputs
+                      </div>
+                      <div style={{marginBottom:'5px'}}>
+                        <div style={STYLES.monoTiny2}>Span{cfg?.spans?.length?' (this model has '+cfg.spans.length+' span'+(cfg.spans.length===1?'':'s')+')':''}</div>
+                        <select style={{...INP2,fontFamily:'monospace',fontSize:'11px',width:'100%',maxWidth:'100%'}} value={z.posSpan||''}
+                          onChange={e=>updateCapZone(z.id,'posSpan',e.target.value)}>
+                          <option value="">Not stated: limit applied only if the moments below are entered</option>
+                          <option value="simple">Simple span: the limit does not apply</option>
+                          <option value="cont">Continuous span: the limit applies</option>
+                          <option value="contB6">Continuous span, exception met: Art. B6.2 at the span and all adjacent piers, θ_RL above 0.009 rad at each</option>
+                        </select>
+                      </div>
+                      <div style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:'5px'}}>
+                        {[["M DC1 (ft·k)",'myDC1','—'],["M DC2 (ft·k)",'myDC2','—'],["M DW (ft·k)",'myDW','—'],
+                          ["γ DC",'myGDC','1.25'],["γ DW",'myGDW','1.50'],["n",'myN',String(compN(+z.fc||4))]
+                        ].map(([lbl,field,ph])=>(
+                          <div key={field}>
+                            <div style={STYLES.monoTiny2}>{lbl}</div>
+                            <input type="number" step="any" min="0" data-f={field} style={{...INP2,fontFamily:'monospace',fontWeight:'600',fontSize:'11px'}}
+                              value={z[field]??''} placeholder={ph}
+                              onChange={e=>updateCapZone(z.id,field,e.target.value===''?null:(isFinite(parseFloat(e.target.value))?parseFloat(e.target.value):null))}/>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{marginTop:'4px',fontSize:'8.5px',fontFamily:'monospace',color:'#9ca3af'}}>
+                        Unfactored positive dead-load moments, largest in the zone (a larger dead-load moment gives a smaller My): DC1 on the steel
+                        alone (before the deck is composite), DC2 and DW on the 3n section; 0 where the moment is negative or there is none.
+                        γ = strength load factors (Table 3.4.1-2). The plates above are needed for My (Art. D6.2.2).
                       </div>
                     </div>
 
@@ -13337,6 +13450,7 @@ function StepResults({ cfg, set, setStep, mctOutput, rows: origRows, setRows, ra
                             Mp = {pp.Mp.toFixed(1)} ft·k · Dp/Dt = {pp.Dp.toFixed(2)}/{pp.Dt.toFixed(2)} = {(pp.Dt>0?pp.Dp/pp.Dt:0).toFixed(3)}
                             {pp.redDpDt<1?<> → Mn⁺ = Mp·(1.07 − 0.7·Dp/Dt) = Mp·{pp.redDpDt.toFixed(3)}</>:<> ≤ 0.1 → Mn⁺ = Mp</>} (6.10.7.1.2)
                             <br/>
+                            {(lim=>lim&&lim.txt?<>{lim.txt.replace(/^; /,'')}<br/></>:null)(compPosLimit(z,pp))}
                             Mn⁺ = {MnPos.toFixed(1)} ft·k &nbsp;·&nbsp; Mn⁻ = {MnNeg.toFixed(1)} ft·k &nbsp;·&nbsp; Vn = {Vn.toFixed(1)} kips
                             <br/>
                             <span style={STYLES.dimText}>φMn⁺ = {(phiC*phiS*ratingPhiF*MnPos).toFixed(1)} &nbsp; φVn = {(phiC*phiSV*ratingPhiV*Vn).toFixed(1)}</span>
