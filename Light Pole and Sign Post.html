@@ -737,7 +737,7 @@
         <div class="tbl-note ibcOnly lpNL" id="soilClassNote" style="margin:-4px 0 8px 0"></div>
         <div class="row ibcOnly"><label>Lateral bearing S₁<span class="note" id="s1Src">psf/ft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="S1" type="number" value="150" step="10"><span class="unit">psf/ft</span></div></div>
         <div class="row ibcOnly"><label>Allowable bearing, q<sub>a</sub><span class="note">vertical, base of shaft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="qAllow" type="number" value="2.0" step="0.5"><span class="unit">ksf</span></div></div>
-        <div class="row"><label>Groundwater<span class="note"><span class="ibcOnly">halves the lateral bearing S₁ (engineer's decision; IBC gives no value)</span><span class="ltsOnly">buoyant unit weight in the cohesionless Broms embedment</span></span></label><div class="ctl"><label class="card-toggle"><input type="checkbox" id="gwOn"><span>Water table is within the shaft depth</span></label></div></div>
+        <div class="row"><label>Groundwater<span class="note"><span class="ibcOnly">halves S₁ and q<sub>a</sub> (engineer's decision; IBC gives no value)</span><span class="ltsOnly">buoyant unit weight in the cohesionless Broms embedment</span></span></label><div class="ctl"><label class="card-toggle"><input type="checkbox" id="gwOn"><span>Water table is within the shaft depth</span></label></div></div>
         <div class="tbl-note lpNL" id="gwNote" style="display:none;margin:-4px 0 8px 0"></div>
         <div class="subpanel ref" id="bromsPanel">
           <div class="sp-h"><span class="ibcOnly">Broms reference check — AASHTO LTS C13.6.1.1 <span class="ref-chip">reference only</span></span><span class="ltsOnly">Broms embedment — design method, LRFDLTS Art. 13.6.1.1, C13.6.1.1 <span class="ref-chip">required</span></span></div>
@@ -2983,7 +2983,7 @@ manPart("p2","2. Input Reference",[
  ["Shaft shape","\u2014","A<sub>g</sub>, base area, bar layout, compression-block geometry","Round drilled shaft or square pier. Square uses a perimeter bar layout and checks two bending axes."],
  ["Shaft diameter or width, b","ft","Embedment formula, A<sub>g</sub>, bearing area, bar circle, tie perimeter","The most influential geometric input. Embedment falls roughly as 1/b, and P\u2013M capacity rises steeply with b."],
  ["Shaft projection above grade, p","ft","Grade actions V<sub>F</sub> = V + F<sub>s</sub>, M<sub>F</sub> = B\u00b7M + V\u00b7p + F<sub>s</sub>\u00b7p/2, N<sub>F</sub> = N + \u03b3<sub>D</sub>W<sub>c</sub> for the embedment, bearing, Broms and shaft design; K<sub>z</sub>, q<sub>z</sub>, t<sub>d</sub> heights + p; sign post length clr + s \u2212 p; hand-off pier depth d + p","Both code modes (added 2026-11-03). 0 = shaft flush with grade (every earlier save). The base plate, anchors and pole / post checks keep the actions at the top of the shaft. Cables are not raised (slightly unconservative for p &gt; 0). F<sub>s</sub>: wind on b \u00d7 p at p/2 (IBC: Fig. 29.4-1 rough / square row; LRFDLTS: Table 3.8.7-1 cylindrical / 2.0); W<sub>c</sub> at 150 pcf. Must be less than the sign clearance."],
- ["Groundwater: water table is within the shaft depth","\u2014","IBC: S\u2081 \u00d7 0.5 in the embedment. LRFDLTS (and the Broms reference check): buoyant unit weight in cohesionless soil","A tick box, off by default and in every earlier save. The 0.5 is the engineer's decision, not an IBC value. See \u00a74B.3 and \u00a74D.2. Cohesive Broms does not use it: c must be the value for the saturated condition."],
+ ["Groundwater: water table is within the shaft depth","\u2014","IBC: S\u2081 \u00d7 0.5 in the embedment and q<sub>a</sub> \u00d7 0.5 in the soil bearing check. LRFDLTS (and the Broms reference check): buoyant unit weight in cohesionless soil","A tick box, off by default and in every earlier save. The 0.5 is the engineer's decision, not an IBC value. See \u00a74B.3 and \u00a74D.2. Cohesive Broms does not use it: c must be the value for the saturated condition."],
  ["Water table depth below grade, z<sub>w</sub>","ft","Cohesionless Broms with groundwater","Optional. Blank = at grade (conservative: \u03b3\u2032 over the full depth)."],
  ["Saturated unit weight, \u03b3<sub>sat</sub>","k/ft\u00b3","\u03b3\u2032 = \u03b3<sub>sat</sub> \u2212 0.0624 below z<sub>w</sub>","Cohesionless Broms with a water table. Blank = the moist \u03b3 (conservative)."],
  ["Soil class","\u2014","Fills S\u2081 and q<sub>allow</sub> together","See §2.7.2."],
@@ -3209,7 +3209,7 @@ manPart("p4b","4B. Foundation &amp; Soil",[
  "<b>One-third increase</b> \u2014 permitted where wind or seismic acts alone or with other loads. This is <b>not</b> applied automatically. If you intend to take it, use a custom value and record the basis."
 ]},
 {warn:"Presumptive values are a fallback for when no site data exists. They are deliberately conservative and take no account of groundwater, layering, fill, or seasonal variation. Where a geotechnical report exists, its values govern."},
-{nl:["Groundwater:", [["S\u2081 \u00d7 0.5:", "applied when the box \u201cWater table is within the shaft depth\u201d is ticked, over the full embedment and for any soil class or a Custom value. This is the engineer's decision, not an IBC value: the tool knows no groundwater adjustment in IBC Table 1806.2 or \u00a71807.3."], ["Basis:", "lateral resistance follows the effective vertical stress, and the buoyant unit weight is about half the moist one (125 \u2212 62.4 = 62.6 pcf)."], ["Not reduced:", "q<sub>a</sub> is used as entered."], ["Verify", "with the geotechnical engineer and the state amendments; leave the box unticked if the geotechnical value already includes groundwater."]]],c:"manWarn"},
+{nl:["Groundwater:", [["S\u2081 and q<sub>a</sub> \u00d7 0.5:", "applied when the box \u201cWater table is within the shaft depth\u201d is ticked, over the full embedment and at the base, for any soil class and for Custom values. This is the engineer's decision, not an IBC value: the tool knows no groundwater adjustment in IBC Table 1806.2 or \u00a71807.3."], ["Basis:", "lateral resistance follows the effective vertical stress, and the buoyant unit weight is about half the moist one (125 \u2212 62.4 = 62.6 pcf)."], ["Verify", "with the geotechnical engineer and the state amendments; leave the box unticked if the geotechnical values already include groundwater."]]],c:"manWarn"},
 
 {h:"4B.4 Service versus strength \u2014 why embedment uses ASD"},
 {nl:["The presumptive values in Table 1806.2 are <b>allowable</b> (service-level) bearing pressures.", [["Demand:", "they must therefore be compared against <b>service-level</b> demand, which means the governing <b>ASD</b> combination."], ["Factored loads:", "feeding factored loads into this formula double-counts the safety margin and produces a needlessly deep shaft."]]],c:"manKey"},
@@ -3533,7 +3533,7 @@ function summaryHTML(ctx){
   stacks.forEach(st=>{ const m=st.found&&lppShaftFlowMsg(st.found.reo); if(m) warnL.push('<b>Shaft cage'+(st.label?' ('+lppEsc(st.label)+')':'')+':</b> '+lppEsc(m)); });   // LPL2
   if(stacks.some(st=>st.found&&st.found.Tu>0))
     warnL.push((mode==='sign'?'Monopost torsion from the eccentric sign wind (Cases B/C)':'Torsion from the wind on offset fixtures and arms')+': the <b>torsional resistance of the soil around the shaft is NOT CHECKED</b> — verify with the geotechnical engineer.');
-  if(inp.gwOn) warnL.push('<b>Groundwater:</b> '+lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value; q<sub>a</sub> is not reduced. Verify with the geotechnical engineer "+lppLink('emb',0)+'.');   // GWT
+  if(inp.gwOn) warnL.push('<b>Groundwater:</b> '+lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value. Verify with the geotechnical engineer "+lppLink('emb',0)+'.');   // GWT
   if(warnL.length) H+=`<div class="flag lpNL" style="background:#fbeeea;border-color:#e0a390;color:#8a2318;margin:8px 0">${lpNL('Not checked, or to verify:',warnL)}</div>`;   // LPNL
   // ---- design summary ----
   H+=`<div class="step-label" style="margin-top:14px">Design — as ${stacks[0].found.reo.manual?'specified (check mode)':'designed'}</div>`;
@@ -3581,7 +3581,7 @@ function summaryHTML(ctx){
   // (they were kept on one line, so a two-post sign's per-post values set the table at 6.2 pt with words broken in the PDF).
   H+=`<table class="tbl" data-lpwrap><tr><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th></tr>
     <tr><td style="text-align:left">Basic wind speed, V</td><td style="text-align:left">${fmt(inp.V,0)} mph (Exp. ${inp.expo})</td><td style="text-align:left">K_zt · K_d · G</td><td style="text-align:left">${fmt(inp.Kzt,2)} · ${kdStr(inp)} · ${fmt(inp.G,2)}</td></tr>
-    <tr><td style="text-align:left">Soil class</td><td style="text-align:left">${sc?sc.name:'Custom (geotech report)'}</td><td style="text-align:left">S₁ / q_allow</td><td style="text-align:left">${fmt(inp.S1,0)} psf/ft${isoFac!==1?' ×'+fmt(isoFac,0):''}${inp.gwOn?' × 0.5 (groundwater)':''} / ${fmt(inp.qAllow,2)} ksf</td></tr>
+    <tr><td style="text-align:left">Soil class</td><td style="text-align:left">${sc?sc.name:'Custom (geotech report)'}</td><td style="text-align:left">S₁ / q_allow</td><td style="text-align:left">${fmt(inp.S1,0)} psf/ft${isoFac!==1?' ×'+fmt(isoFac,0):''}${inp.gwOn?' × 0.5 (groundwater)':''} / ${fmt(inp.qAllow,2)} ksf${inp.gwOn?' × 0.5 (groundwater)':''}</td></tr>
     <tr><td style="text-align:left">Concrete f′c</td><td style="text-align:left">${fmt(inp.fc,0)} psi</td><td style="text-align:left">Reinforcement f_y</td><td style="text-align:left">${fmt(inp.fy,0)} psi</td></tr>
     <tr><td style="text-align:left">Constraint at grade</td><td style="text-align:left">${constraint==='non'?'Non-constrained':'Constrained'}</td><td style="text-align:left">Clear cover</td><td style="text-align:left">${fmt(inp.cover,1)} in</td></tr>
     <tr><td style="text-align:left">Natural frequency n₁ (Rayleigh est.)</td><td style="text-align:left">${stacks.map(st=>st.nat?fmt(st.nat.n1,2):'—').join(' / ')} Hz${natL.some(x=>!(x.n1>=1.0))?' — flexible (&lt; 1 Hz)':' — rigid (≥ 1 Hz)'}</td><td style="text-align:left">P-Δ amplifier B₂ (max-moment LRFD)</td><td style="text-align:left">${stacks.map(st=>st.b2?fmt(st.b2.B2,3)+' ('+st.b2.name+(st.b2.B2max!==undefined?'; range '+fmt(st.b2.B2min,3)+'–'+fmt(st.b2.B2max,3):'')+')':'—').join(' / ')}${lppWorkedIn(stacks.map((st,si)=>['b2',si,stacks.length>1?'B₂ '+st.label:'B₂']))}</td></tr></table>`;
@@ -4210,7 +4210,8 @@ function designRebar(inp,Mu,Pu,Vu,demands){
 function bearingCheck(inp,Pservice){
   const Abase=(inp.shaftShape==='square') ? inp.b*inp.b : Math.PI/4*inp.b*inp.b;   // ft^2
   const q=Pservice/1000/Abase;              // ksf (P in lb)
-  return {Abase, q, qAllow:inp.qAllow, ok:q<=inp.qAllow, ratio:q/inp.qAllow};
+  const qa=inp.qAllow*lppGwS1(inp);   // GWT (2026-12-22): q_a × 0.5 with groundwater (engineer's decision)
+  return {Abase, q, qAllow:qa, ok:q<=qa, ratio:q/qa};
 }
 
 // ================= ANCHOR BOLTS (ASTM F1554 / ACI 318 Ch.17) =================
@@ -4420,9 +4421,9 @@ function anchorBolts(inp,gov,struct){
           torq,sAnch,sMinReq,spOK,edReq,edProv,edOK,sqShaft,ca17,caGovK:(caGovB?caGovB.k:1),caGovAng:(caGovB?caGovB.ang:0),splitW};
 }
 
-// GWT (2026-12-22, engineer's decision): S₁ × 0.5 when the water table is within the shaft depth. Not an IBC value: IBC Table 1806.2 and
+// GWT (2026-12-22, engineer's decision): S₁ and q_a × 0.5 when the water table is within the shaft depth. Not an IBC value: IBC Table 1806.2 and
 // §1807.3 state no groundwater adjustment known to the tool. Basis: lateral resistance follows the effective vertical stress, and the buoyant
-// unit weight is about half the moist one (125 − 62.4 = 62.6 pcf). Applied to any soil class and to a custom S₁; q_a is not changed.
+// unit weight is about half the moist one (125 − 62.4 = 62.6 pcf). Applied to any soil class and to custom values.
 const LPP_GW_S1=0.5;
 const lppGwS1=inp=>inp.gwOn?LPP_GW_S1:1;
 function solveEmbed(P,M,h,inp){
@@ -6102,10 +6103,10 @@ function bromsGwKindTxt(br){ const w=br.gw; return w.kind==='below'?`The water t
 // GWT: the groundwater statement for the IBC embedment (S₁ is never changed by the tool) and for cohesive Broms. d = the embedment
 function lppGwIbc(inp){
   if(!inp.gwOn) return null;
-  return ['Water table within the shaft depth: S₁ × 0.5 = '+fmt(inp.S1*LPP_GW_S1,1)+' psf/ft'+(isoFac!==1?' (before the isolated-pole factor)':'')+'.',[
-    ['Basis:',"the engineer's decision, not an IBC value: the tool knows no groundwater adjustment in IBC Table 1806.2 or §1807.3. Lateral resistance follows the effective vertical stress, and the buoyant unit weight is about half the moist one (125 − 62.4 = 62.6 pcf)."],
-    ['Applied to','the full embedment, whatever the depth of the water, any soil class, and a Custom S₁ too: leave the box unticked if the geotechnical value already includes groundwater.'],
-    ['Implications:','a deeper shaft for the same load; q_a (vertical bearing) is used as entered, not reduced; excavation below water may need casing or slurry and tremie concrete, and loose saturated sand can lose strength in an earthquake (neither is checked).'],
+  return ['Water table within the shaft depth: S₁ × 0.5 = '+fmt(inp.S1*LPP_GW_S1,1)+' psf/ft'+(isoFac!==1?' (before the isolated-pole factor)':'')+', q_a × 0.5 = '+fmt(inp.qAllow*LPP_GW_S1,2)+' ksf.',[
+    ['Basis:',"the engineer's decision, not an IBC value: the tool knows no groundwater adjustment in IBC Table 1806.2 or §1807.3. Soil resistance follows the effective vertical stress, and the buoyant unit weight is about half the moist one (125 − 62.4 = 62.6 pcf)."],
+    ['Applied to','the full embedment, whatever the depth of the water, any soil class, and Custom S₁ and q_a too: leave the box unticked if the geotechnical values already include groundwater.'],
+    ['Implications:','a deeper shaft for the same load and half the allowable base bearing; excavation below water may need casing or slurry and tremie concrete, and loose saturated sand can lose strength in an earthquake (neither is checked).'],
     ['Verify','the water level and the reduction with the geotechnical engineer, and check the state amendments.']]];
 }
 // the note under the input: what the water table does in the active code mode, from the last run
@@ -6274,6 +6275,7 @@ function bearingWorkedHTML(bearing, N, inp){
   H+=g(inp.shaftShape==='square'   // D11: a square shaft showed the circular formula (the value was b², as bearingCheck computes)
     ? `A_{base} = b^2 = (${fmt(inp.b,2)}\\ \\text{ft})^2 = ${fmt(bearing.Abase,2)}\\ \\text{ft}^2`
     : `A_{base} = \\tfrac{\\pi}{4}b^2 = \\tfrac{\\pi}{4}(${fmt(inp.b,2)}\\ \\text{ft})^2 = ${fmt(bearing.Abase,2)}\\ \\text{ft}^2`);
+  if(inp.gwOn) H+=`<p class="eq-why">Water table within the shaft depth: q<sub>allow</sub> × 0.5, the engineer's decision, not an IBC value ${lppLink('emb',0)}.</p>`+g(`q_{allow} = ${fmt(inp.qAllow,2)}\\times 0.50_{\\,groundwater} = ${fmt(bearing.qAllow,2)}\\ \\text{ksf}`);   // GWT
   H+=g(`q = \\frac{N}{A_{base}} = \\frac{${fmt(N,0)}\\ \\text{lb}\\times\\tfrac{1\\,\\text{kip}}{1000\\,\\text{lb}}}{${fmt(bearing.Abase,2)}\\ \\text{ft}^2} = ${fmt(bearing.q,2)}\\ \\text{ksf}\\ ${bearing.ok?'\\le':'\\gt'}\\ q_{allow} = ${fmt(bearing.qAllow,2)}\\ \\text{ksf}`);
   return H;
 }
@@ -7610,8 +7612,8 @@ function lppDashItems(){
         text:`${fmt(c.demand,d)} ${c.unit} vs ${c.capTxt!==undefined?c.capTxt:fmt(c.cap,d)+' '+c.unit} (utilization ${fmt(100*c.ratio,0)}%)`,ref:c.code,go:()=>lppGoto(k,si),where:lppTgt(k,si)});
     });
     { const m=s.found&&lppShaftFlowMsg(s.found.reo); if(m) out.push({name:'Shaft cage clear spacing (concrete flow)'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['< 5.0 in: review'],text:m,ref:'AASHTO LRFD 10th Art. 5.12.9.5.2 (practice; not an ACI check)',go:()=>lppGoto('spacing',si),where:lppTgt('spacing',si)}); }   // LPL2
-    if(inp.gwOn) out.push({name:'Groundwater in the shaft depth'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['S₁ × 0.5: verify'],   // GWT (2026-12-22)
-      text:lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value; q_a is not reduced.",ref:'not in IBC; geotechnical engineer to verify',go:()=>lppGoto('emb',si),where:lppTgt('emb',si)});
+    if(inp.gwOn) out.push({name:'Groundwater in the shaft depth'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['S₁, q_a × 0.5: verify'],   // GWT (2026-12-22)
+      text:lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value.",ref:'not in IBC; geotechnical engineer to verify',go:()=>lppGoto('emb',si),where:lppTgt('emb',si)});
     if(s.found&&s.found.Tu>0)   // LPM2 (2026-11-07): no silent pass on the soil torsion (the Summary's warning, also in the check panel)
       out.push({name:'Shaft — soil torsion resistance'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['not computed: verify'],
         text:`T_u = ${fmt(s.found.Tu,0)} lb·ft: the soil's torsional resistance around the shaft is not computed — verify with the geotechnical engineer.`,ref:'not checked by this tool (open item N2)',go:()=>lppGoto('torsion',si),where:lppTgt('torsion',si)});
@@ -7739,7 +7741,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<div class="subhead">Ice${cablesEnabled?' &amp; cable wind':''}</div>`;
   H+=`<p class="varsub">t = ${n(inp.tIce,2)} in radial &nbsp;·&nbsp; ice density = ${n(inp.iceDen,0)} pcf${cablesEnabled?` &nbsp;·&nbsp; C<sub>f,cable</sub> = ${n(inp.cfCable,2)} &nbsp;·&nbsp; cable wind pressures computed per cable below`:''}</p>`;
   H+=`<div class="subhead">Shaft &amp; soil</div>`;
-  H+=`<p class="varsub">b = ${n(b,2)} ft &nbsp;·&nbsp; S₁ = ${n(inp.S1,0)} psf/ft ${isoFac===2?'× 2 (isolated)':''}${inp.gwOn?' × 0.5 (groundwater)':''} &nbsp;·&nbsp; q<sub>allow</sub> = ${n(inp.qAllow,2)} ksf &nbsp;·&nbsp; f′c = ${n(inp.fc,0)} psi &nbsp;·&nbsp; f<sub>y</sub> = ${n(inp.fy,0)} psi &nbsp;·&nbsp; cover = ${n(inp.cover,1)} in</p>`;
+  H+=`<p class="varsub">b = ${n(b,2)} ft &nbsp;·&nbsp; S₁ = ${n(inp.S1,0)} psf/ft ${isoFac===2?'× 2 (isolated)':''}${inp.gwOn?' × 0.5 (groundwater)':''} &nbsp;·&nbsp; q<sub>allow</sub> = ${n(inp.qAllow,2)} ksf${inp.gwOn?' × 0.5 (groundwater)':''} &nbsp;·&nbsp; f′c = ${n(inp.fc,0)} psi &nbsp;·&nbsp; f<sub>y</sub> = ${n(inp.fy,0)} psi &nbsp;·&nbsp; cover = ${n(inp.cover,1)} in</p>`;
   H+=`<div class="subhead">Anchor bolts</div>`;
   H+=`<p class="varsub">(${inp.boltQty}) ${n(inp.boltDia,3)} in Ø ASTM F1554 Gr. ${inp.boltGrade} &nbsp;·&nbsp; bolt circle ${n(inp.boltBC,0)} in &nbsp;·&nbsp; h<sub>ef</sub> = ${n(inp.boltHef,0)} in &nbsp;·&nbsp; anchor reinforcement ${anchRe==='yes'?'provided':'none'} &nbsp;·&nbsp; ${anchTq==='torqued'?'torqued (pretensioned)':'untorqued'} &nbsp;·&nbsp; splitting reinforcement ${splitRe==='yes'?'provided (§17.9.1)':'none'}</p>`;
   if(fxs.length){
@@ -7925,6 +7927,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<div class="eq-why lpNL">${lpNL('Beyond lateral stability, the base of the shaft must not overstress the soil in vertical bearing.',[['Service axial load',`(from the ASD combination with the largest axial${bearing.comboName?', '+bearing.comboName:''}): spread over the shaft base area and compared against the allowable bearing pressure.`],['Skin friction','is conservatively neglected.']])}</div>`;   // LPNL
   H+=`<div class="eq-title">Vertical bearing pressure at the base <span class="eq-ref">[IBC Table 1806.2]</span></div>`;
   H+=bearingWorkedHTML(bearing,(bearing.axial!==undefined?bearing.axial:govASD.axial),inp);   // D11: the Shaft tab's worked lines
+  if(inp.gwOn) H+=`<p class="eq-why">Water table within the shaft depth: q_allow = ${n(inp.qAllow,2)} × 0.5 = ${n(bearing.qAllow,2)} ksf (engineer's decision, not an IBC value; see section 6).</p>`;   // GWT
   H+=`<p class="eq-result">q = ${n(bearing.q,2)} ksf ${bearing.ok?'≤':'>'} q_allow = ${n(bearing.qAllow,2)} ksf — ${bearing.ok?'bearing is adequate':'bearing exceeded; increase shaft diameter or improve bearing stratum'} (utilization ${n(bearing.ratio*100,0)}%).</p>`;
   H+=lppRes('bearing');
   H+=`</div></details>`;

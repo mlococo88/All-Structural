@@ -3294,10 +3294,14 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **IBC embedment (`solveEmbed`, `embedWorkedHTML`, `buildReport` §6):**
   - Before: `S1coef = inp.S1*isoFac`. After: `S1coef = inp.S1*isoFac*lppGwS1(inp)`, with `lppGwS1` = 0.5 when the box is ticked, else 1.
   - **Governing provision:** IBC 2021 §1807.3.2.1 (Eq. 18-1) and §1807.3.2.2 for d; Table 1806.2 for S₁. **The 0.5 is the engineer's decision (2026-12-22), not an IBC value**: no groundwater adjustment is known in Table 1806.2 or §1807.3 (the code text could not be opened in the session; web search only). Basis: buoyant / moist unit weight ≈ 62.6/125 = 0.5. A search excerpt of Wisconsin SPS 362.1806 shows a state footnote to Table 1806.2 with the same 0.5 for saturated soils (page itself not read; not cited in the tool).
-  - Applied to the full embedment, any soil class and a Custom S₁. q_a is not reduced. More conservative.
+  - Applied to the full embedment, any soil class and a Custom S₁ (confirmed by the engineer 2026-12-22). More conservative.
   - **Check case (default pole):** P = 526.96 lb, h = 24.205 ft, b = 3 ft, 150 psf/ft, non-constrained.
     - Before: d = 6.464 ft: S₁ = 150(6.464)/3 = 323.2 psf; A = 2.34(526.96)/(323.2·3) = 1.2717; d = 0.6359[1 + √(1 + 4.36·24.205/1.2717)] = 6.46 ft.
     - After: d = 8.292 ft: S₁ = 75(8.292)/3 = 207.3 psf; A = 1.9828; d = 0.9914[1 + √(1 + 105.53/1.9828)] = 8.29 ft (+28 %).
+- **IBC soil bearing (`bearingCheck`, `bearingWorkedHTML`, `buildReport`; engineer's decision 2026-12-22):**
+  - Before: q ≤ `inp.qAllow`. After: q ≤ `inp.qAllow*lppGwS1(inp)`, so q_a × 0.5 with the box ticked, Custom values included. q = N/A_base is unchanged.
+  - **Governing provision:** IBC 2021 Table 1806.2 (vertical foundation pressure); the 0.5 is not an IBC value.
+  - **Check case:** b = 3 ft round, N = 10,000 lb, q_a = 2.00 ksf: A = π(3)²/4 = 7.069 ft²; q = 10/7.069 = 1.415 ksf. Before: 1.415/2.00 = 0.71 OK. After: q_a = 1.00 ksf, 1.415/1.00 = 1.41 NG.
 - **Broms, cohesionless (`bromsEmbedment`, `bromsGwSolve`; design in the LRFDLTS mode, reference check in the IBC mode):**
   - Before: Eqs. C13.6.1.1-5 and -7 with one γ. After, box ticked: the same resistance 3K_pDσ′_v (Fig. C13.6.1.1-2) with σ′_v = γz above the water and γz_w + γ′(z − z_w) below, γ′ = γ_sat − 0.0624:
     - L³ − ((γ − γ′)/γ)(L − z_w)³ − 2V_F·L/(K_pγD) − 2M_F/(K_pγD) = 0
@@ -3308,7 +3312,7 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
     - Before: L³ − 1.9324L − 57.971 = 0 → 4.037 ft.
     - After, z_w = 2 ft: L³ − 0.45565(L − 2)³ − 1.9324L − 57.971 = 0 → 4.128 ft (70.34 − 4.39 − 7.98 − 57.97 = 0.00). z_w = 0: K_pγ′D = 0.5634 → 4.989 ft.
 - **Cohesive Broms:** unchanged (9cD, c only); stated in the tool.
-- **Stated in the tool (§6):** note under the input, Shaft tab, Summary, check panel (REVIEW), Report, Manual §2.8, §4B.3, §4D.2: basis, scope, implications (deeper shaft, q_a not reduced, casing / slurry / tremie and liquefaction not checked), verify with the geotechnical engineer. The 3D view draws the water plane when a depth is entered.
+- **Stated in the tool (§6):** note under the input, Shaft tab, Summary, check panel (REVIEW), Report, Manual §2.8, §4B.3, §4D.2: basis, scope, implications (deeper shaft, half the base bearing, casing / slurry / tremie and liquefaction not checked), verify with the geotechnical engineer. The 3D view draws the water plane when a depth is entered.
 - **Input errors:** z_w < 0; γ_sat < γ; γ_sat − 0.0624 ≤ 0 (a buoyant γ entered with the box ticked).
 - **Saved data (§5):** added fields only: `gwOn`, `inputs.gwDepth`, `inputs.bromsGamSat`. Saves without them open with the box off.
 - **How verified:** `tests/engine/lightpole-watertable.test.mjs` (hand cases, limits, closed form against numerical integration), `tests/smoke/lightpole-watertable.mjs`, `tests/lightpole-compare.mjs --a origin/main --old-saves` (34 cases, box off: only the new fields differ). **Other copies:** none.

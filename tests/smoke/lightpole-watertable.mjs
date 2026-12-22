@@ -32,6 +32,8 @@ try {
   check(Math.abs(i0.d - 6.464) < 0.005 && !/[Gg]roundwater/.test(i0.sum + i0.shaft + i0.rep), `IBC, box off: d = ${i0.d.toFixed(3)} ft; nothing stated`);
   check(Math.abs(i2.d - 8.292) < 0.005, `IBC, box on: S₁ × 0.5, d = ${i2.d.toFixed(3)} ft`);
   check([i2.note, i2.shaft, i2.rep].every(x => /not an IBC value/.test(x) && /Implications/.test(x)) && /not an IBC value/.test(i2.sum) && /× 0.5 \(groundwater\)/.test(i2.sum) && i2.dash.some(x => /^Groundwater.*\|warn\|embedExample/.test(x)), 'IBC: basis and implications in the note, Shaft tab and Report; Summary and check panel');
+  const qs = await o.p.evaluate(() => { const st = JSON.parse(JSON.stringify(DEFAULT_STATE)); st.gwOn = true; applyState(st); return [document.getElementById('oBearing').innerText, document.getElementById('bearingExample').textContent, +document.getElementById('qAllow').value]; });
+  check(/vs 1\.00 ksf/.test(qs[0]) && /0.50/.test(qs[1]) && /not an IBC value/.test(qs[1]) && qs[2] === 2 && /q_allow = 2.00 × 0.5 = 1.00 ksf/.test(i2.rep), 'IBC, box on: q_a × 0.5 = 1.00 ksf in the bearing check, worked on screen and in the Report; the input stays 2.0');
   for (const signPosts of [1, 2]) { const g0 = await run({}, { appMode: 'sign', signPosts }), g1 = await run({ gwDepth: '' }, { appMode: 'sign', signPosts });
     check(g1.d > g0.d && [g1.shaft, g1.rep].every(x => /not an IBC value/.test(x) && /Implications/.test(x)) && g1.dash.filter(x => /^Groundwater/.test(x)).length === signPosts, `IBC sign, ${signPosts} post(s): d ${g0.d.toFixed(2)} → ${g1.d.toFixed(2)} ft, stated in the Shaft tab, Report and check panel`); }
   check(/effective stress/.test(ir.shaft), 'IBC: the Broms reference check works the water table');

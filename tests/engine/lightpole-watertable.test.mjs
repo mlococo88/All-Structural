@@ -54,3 +54,9 @@ test('GWT: IBC embedment with S₁ × 0.5: d 6.464 → 8.292 ft; constrained too
   lp.set('constraint', 'con'); assert.equal(d({ gwOn: true }), d({ S1: 75 })); assert.ok(d({ gwOn: true }) > d({}));
   assert.equal(lp.call('lppGwIbc', i), null); assert.match(JSON.stringify(lp.call('lppGwIbc', { ...i, gwOn: true })), /not an IBC value/);
 });
+/* Soil bearing, q_a × 0.5 (engineer's decision 2026-12-22): b 3 ft round, N 10 kip: A = 7.069 ft², q = 1.415 ksf; q_a 2.00: 0.71 OK; × 0.5 = 1.00: 1.41 NG. */
+test('GWT: IBC soil bearing with q_a × 0.5: D/C 0.707 → 1.415; unticked = before', () => {
+  const lp = lpEngine(), i = lpDefaultInp(), f = o => lp.call('bearingCheck', { ...i, b: 3, qAllow: 2, ...o }, 10000), a = f({}), w = f({ gwOn: true });
+  near(a.ratio, 0.7074, 0.0005, 'off'); assert.equal(a.ok, true); assert.equal(a.qAllow, 2);
+  near(w.ratio, 1.4147, 0.0005, 'on'); assert.equal(w.ok, false); assert.equal(w.qAllow, 1); assert.equal(w.q, a.q);
+});
