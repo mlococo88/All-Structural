@@ -10710,16 +10710,17 @@ const BPFEA_TW=0.233;        /* wall of an HSS / custom column when none is ente
 /* flange and web of the W8 shapes, which the shape list above has without them (AISC v16.0; same values as shared/aisc-w.js) */
 const BPFEA_W8={W8X67:[0.935,0.57],W8X58:[0.81,0.51],W8X48:[0.685,0.4],W8X40:[0.56,0.36],W8X35:[0.495,0.31],W8X31:[0.435,0.285],W8X28:[0.465,0.285],W8X24:[0.4,0.245]};
 function bpFeaIn(){ const f=(S.forceModel&&S.forceModel.fea)||{}; return {on:f.on===true,mesh:f.mesh==="size"?"size":"auto",hf:+f.hf||0,tw:+f.tw||0,spr:f.spr==="app"?"app":"hilti",la:Math.max(0,+f.la||0)}; }
-/* springs of the plate FEA (HSPR, 2026-12-22, engineer: "I want results to match hilti where possible"). "hilti" (default): fitted to a PROFIS
-   CBFEM run: K_a = E_s A_se/L_a with L_a = 5 d_a (plus the air gap of an open stand-off), or as entered: Hilti's own values come from tests and
-   are not published; K_c = the published bedding stiffness of the same method (IDEA StatiCa, "Structural model of a concrete block"),
+/* springs of the plate FEA (HSPR, 2026-12-22, engineer: "I want results to match hilti where possible"). "hilti" (default): PROFIS
+   prints K = E_s A_se/L with its "Elongation Length L", an input whose default is 4.725 in (120 mm) for a 1/2, 3/4 and 1 1/4 in cast-in anchor; the stand-off
+   gap (grouted or open) is added to it, which fits the engineer's CBFEM run (K_a = E_s A_se/(L + z)); K_c = the published bedding stiffness of the same method (IDEA StatiCa, "Structural model of a concrete block"),
    k = E_c/((1.65+ν)√(A/A_ref))·(1/(h/(0.5d)+0.3)+1) in N, m with A_ref = 1 m², ν = 0.2; here in kip, in (1 m = 39.37 in, 1 m² = 1550 in²).
    "app": the springs of the rigid-plate solve, which stays as it is (calibrated to standard PROFIS reports, not CBFEM). */
+const BPFEA_L=4.725;        /* in: PROFIS "Elongation Length L", default (120 mm) */
 function bpFeaSpr(open){
   const I=bpFeaIn(), k0=bpKaKc(S); if(I.spr==="app") return Object.assign({spr:"app"},k0);
-  const P=S.plate, C=S.conc, da=+S.anchor.dia||1, gap=open? Math.max(0,+standoffParams().z||0) : 0, La=I.la>0? I.la : 5*da+gap;
+  const P=S.plate, C=S.conc, so=standoffParams(), gap=so.hasStandoff? Math.max(0,+so.z||0) : 0, L0=I.la>0? I.la : BPFEA_L, La=L0+gap;
   const Ec=57*Math.sqrt(1000*Math.max(+C.fc||0,1)), A=Math.max(P.B*P.N,1e-6), d=Math.min(P.B,P.N), h=+C.H>0? +C.H : 1e9, fA=1.85*Math.sqrt(A/1550), fh=1/(h/(0.5*d)+0.3)+1;
-  return {spr:"hilti",Ase:k0.Ase,hef:k0.hef,Ka:29000*k0.Ase/La,Kc:Ec/(39.37*fA)*fh,La,laIn:I.la>0,da,gap,Ec,A,d,h,fA,fh};
+  return {spr:"hilti",Ase:k0.Ase,hef:k0.hef,Ka:29000*k0.Ase/La,Kc:Ec/(39.37*fA)*fh,La,L0,laIn:I.la>0,gap,Ec,A,d,h,fA,fh};
 }
 function bpFeaSet(k,v){ S.forceModel.fea=Object.assign({},S.forceModel.fea,{[k]:v}); }
 function bpFeaOn(){ return !BPFEA.mute && bpFeaIn().on; }
@@ -10861,8 +10862,9 @@ function bpFeaInputs(body){
   fRow(body,"Mesh",selInput([["auto","Automatic (default)"],["size","Element size entered"]],()=>I.mesh,v=>{ bpFeaSet("mesh",v); if(v==="size"&&!(bpFeaIn().hf>0)) bpFeaSet("hf",+Math.max(...[S.plate.t/2,Math.max(S.plate.B,S.plate.N)/30]).toFixed(2)); },o=>o[1],o=>o[0]),"");
   if(I.mesh==="size"){ const q=bpFeaHfLim(); fRow(body,"Element size at the column walls and anchors",numInput(()=>bpFeaIn().hf,v=>bpFeaSet("hf",v),0.125),"in","Kept between "+fmt(q[0],2)+" and "+fmt(q[1],2)+" in for this plate; twice this size away from them."); }
   fRow(body,"Anchor and concrete stiffness",selInput([["hilti","Hilti type (default)"],["app","As the rigid-plate method"]],()=>I.spr,v=>{ bpFeaSet("spr",v); },o=>o[1],o=>o[0]),"");
-  if(I.spr==="hilti"){ fRow(body,"Anchor stretch length",numInput(()=>bpFeaIn().la,v=>bpFeaSet("la",Math.max(0,v)),0.25),"in","0 = 5 anchor diameters"+(standoffParams().hasStandoff&&!standoffParams().groutFilled? " plus the air gap" : "")+" = "+fmt(5*(+S.anchor.dia||0)+(standoffParams().hasStandoff&&!standoffParams().groutFilled? Math.max(0,+standoffParams().z||0) : 0),2)+" in.");
-    body.appendChild(el("div","note","The anchor stiffness is fitted to a Hilti PROFIS CBFEM run, because Hilti does not publish its values. A shorter length is stiffer and gives a higher peak anchor force. The rigid-plate method keeps its own stiffness.")); }
+  if(I.spr==="hilti"){ const so=standoffParams(), z=so.hasStandoff? Math.max(0,+so.z||0) : 0;
+    fRow(body,"Anchor elongation length L",numInput(()=>bpFeaIn().la,v=>bpFeaSet("la",Math.max(0,v)),0.25),"in","As “Elongation Length L” in PROFIS. 0 = "+BPFEA_L+" in, its default.");
+    body.appendChild(el("div","note","The anchors stretch over L"+(z>0? " plus the stand-off gap = "+fmt((I.la>0? I.la : BPFEA_L)+z,3)+" in" : "")+". A shorter length is stiffer and usually gives a higher peak anchor force. The rigid-plate method keeps its own stiffness.")); }
   if(bpFeaTube()){ fRow(body,"Column wall thickness",numInput(()=>bpFeaIn().tw,v=>bpFeaSet("tw",Math.max(0,v)),0.0625),"in","Design wall (0.93 × nominal for HSS). 0 = "+BPFEA_TW+" in (1/4 in nominal).");
     if(!(I.tw>0)) body.appendChild(el("div","warnBox","The section list has no wall thickness for this column: "+BPFEA_TW+" in is used until you enter it. A thinner wall gives a slightly higher anchor force.")); }
   const d=el("div","note"); bpFeaCtl(d); body.appendChild(d);
@@ -10878,7 +10880,7 @@ const bpFeaAssume=()=>{ const h=bpFeaIn().spr==="hilti"; return [
   ["Column stub:","elastic shell walls on their centrelines (W: flanges and web without fillets; HSS and custom: four walls with square corners; round HSS: facets), long enough that its rigid loaded top does not affect the plate."],
   ["Weld:","rigid, along the wall centrelines. Weld size and weld stress are not analysed."],
   ["Concrete and grout:","compression-only bedding K_c, "+(h? "from the published formula of the CBFEM method that PROFIS uses" : "the same as in the rigid-plate solve")+". No tension, friction, cracking or crushing: breakout, pullout and side-face blowout stay on the ACI 318-19 equations."],
-  ["Anchors:","springs K_a, "+(h? "with a stretch length fitted to a PROFIS CBFEM run" : "the same as in the rigid-plate solve")+", over the nut and washer ring; tension only when the plate bears (flush or grouted), both directions without bedding for an open stand-off. No pretension; the rods stay elastic."],
+  ["Anchors:","springs K_a, "+(h? "over the PROFIS elongation length L plus the stand-off gap" : "the same as in the rigid-plate solve")+", over the nut and washer ring; tension only when the plate bears (flush or grouted), both directions without bedding for an open stand-off. No pretension; the rods stay elastic."],
   ["Loads:","P, V, M and T at the column, at its real position on the plate. The shear per anchor and its torsion part are NOT taken from this analysis: the shear checks keep the tool's own distribution."],
   ["Not modelled:","bolt holes, column stiffeners, concrete breakout or cracking, large displacements."]]; };
 function bpFeaPct(a,b){ return Math.abs(b)>1e-6? (a/b-1)*100 : null; }
@@ -10913,7 +10915,7 @@ function buildFeaTab(pg){
     if(st.J&&st.J.K){ const K=st.J.K, m=st.J.job.model;
       const vK=[["K_a","kip/in","each anchor, on the mean plate displacement over the ring "+fmt(m.washer.ri,2)+"–"+fmt(m.washer.ro,2)+" in"],["K_c","ksi/in","bearing pressure per inch of downward displacement"]], k0=["K_c=0\\ \\text{(open stand-off: no bearing)}"];
       renderSteps(body,(K.spr==="app"? [{title:"Springs, as in the rigid-plate solve",ref:"tool model, calibrated to Hilti PROFIS",lines:["K_a=\\frac{E_sA_{se}}{h_{ef}}=\\frac{29000\\times"+fmt(K.Ase,3)+"}{"+fmt(K.hef,2)+"}="+fmt(K.Ka,1)+"\\ \\text{kip/in}"].concat(st.J.open? k0 : ["K_c=\\frac{E_{conc}}{D}=\\frac{"+fmt(K.Econc,0)+"}{"+fmt(K.D,2)+"}="+fmt(K.Kc,1)+"\\ \\text{ksi/in}"]),vars:vK}]
-        : [{title:"Anchor springs, Hilti type",ref:"stretch length fitted to a PROFIS CBFEM run; not a code value",lines:[K.laIn? "L_a="+fmt(K.La,2)+"\\ \\text{in (entered)}" : "L_a=5d_a"+(K.gap>0? "+z=5\\times"+fmt(K.da,3)+"+"+fmt(K.gap,2) : "=5\\times"+fmt(K.da,3))+"="+fmt(K.La,2)+"\\ \\text{in}","K_a=\\frac{E_sA_{se}}{L_a}=\\frac{29000\\times"+fmt(K.Ase,3)+"}{"+fmt(K.La,2)+"}="+fmt(K.Ka,0)+"\\ \\text{kip/in}"],vars:[vK[0]]},
+        : [{title:"Anchor springs, Hilti type",ref:"Hilti PROFIS, K = E_s A_se/L; not a code value",lines:["L_a=L"+(K.gap>0? "+z="+fmt(K.L0,3)+"+"+fmt(K.gap,2) : "")+"="+fmt(K.La,3)+"\\ \\text{in}","K_a=\\frac{E_sA_{se}}{L_a}=\\frac{29000\\times"+fmt(K.Ase,3)+"}{"+fmt(K.La,3)+"}="+fmt(K.Ka,0)+"\\ \\text{kip/in}"],vars:[vK[0],["L",fmt(K.L0,3)+" in",K.laIn? "elongation length, entered" : "elongation length, the PROFIS default"]].concat(K.gap>0? [["z",fmt(K.gap,2)+" in","stand-off gap (grouted or open)"]] : [])},
            {title:"Concrete bedding, Hilti type",ref:"IDEA StatiCa (CBFEM), Structural model of a concrete block; E_c: ACI 318-19 Eq. (19.2.2.1.b)",lines:st.J.open? k0 : ["E_c=57\\sqrt{f'_c}=57\\sqrt{"+fmt(1000*S.conc.fc,0)+"}="+fmt(K.Ec,0)+"\\ \\text{ksi}","K_c=\\frac{E_c}{39.37\\,(1.65+\\nu)\\sqrt{A/1550}}\\left(\\frac{1}{h/(0.5d)+0.3}+1\\right)","K_c=\\frac{"+fmt(K.Ec,0)+"}{39.37\\times1.85\\sqrt{"+fmt(K.A,0)+"/1550}}\\left(\\frac{1}{"+(K.h<1e8? fmt(K.h,1)+"/(0.5\\times"+fmt(K.d,2)+")" : "\\infty")+"+0.3}+1\\right)="+fmt(K.Kc,1)+"\\ \\text{ksi/in}"],
             vars:st.J.open? [vK[1]] : [vK[1],["\\nu","0.2","Poisson's ratio of concrete"],["A",fmt(K.A,1)+" in^2","plate area; 1550 in² = 1 m², 39.37 in = 1 m (the published formula is in N and m)"],["d",fmt(K.d,2)+" in","shorter plate side"],["h",K.h<1e8? fmt(K.h,1)+" in" : "not entered","depth of the concrete under the plate"]]}]).concat([
         {title:"Design yield of the plate",ref:"AISC 360-16 App. 1 §1.3.3a (0.9F_y); E is not reduced",lines:["F_{yd}=0.9F_y=0.9\\times"+fmt(pgrade(S.plate.grade).Fy,0)+"="+fmt(m.plate.Fy,1)+"\\ \\text{ksi}"],vars:[]}]));
@@ -17593,6 +17595,7 @@ function profisBuildPe(opts){
     fill(cd,{FastenerFamilyName:fa.family, DesignMethod:fa.designMethod, Diameter:fa.diameterMM});
     if(fa.holeSizeMM!=null) setN(kid(cd,"HoleSize"),fa.holeSizeMM);
     if(fa.elongationMM!=null) setN(kid(an,"ElongationLength"),fa.elongationMM);
+    if(bpFeaIn().la>0) setN(kid(an,"ElongationLength"),+(bpFeaIn().la*25.4).toFixed(3));   /* HSPR: the length entered for the plate FEA; else the template's 120.015 mm, the PROFIS default */
     row("Anchor",anchorTxt,"FastenerId "+fa.id+" ("+fa.family+", "+fa.diameterMM+" mm)"+(fa.inferred?" — ID from the PROFIS numbering":""),fa.inferred?"check":"ok");
     if(fa.inferred) verify.push("Anchor FastenerId "+fa.id+" ("+profisDiaLabel(A.dia)+" "+fa.family+") follows PROFIS's numbering but was not read from a PROFIS file — confirm the anchor name and size on page 1 of the PROFIS report.");
   } else {
@@ -18371,7 +18374,7 @@ manPart("p4a","4A. Base Plate Mechanics",[
  "<b>Plate:</b> 4-node shell elements with bending, transverse shear and in-plane forces; E = 29,000 ksi, &nu; = 0.3; von Mises steel at the design yield 0.9F<sub>y</sub> (AISC 360-16 App. 1 &sect;1.3.3a) with a tangent modulus E/1000 after yield. The load is applied in steps from first yield.",
  "<b>Column:</b> an elastic shell stub at its real position on the plate, welded rigidly along the wall centrelines, long enough that its loaded end does not matter. HSS and custom columns need their wall thickness.",
  "<b>Concrete and grout:</b> compression-only bedding. The plate can lift off and pry. Hilti type (default): K<sub>c</sub> from the published formula of the CBFEM method that PROFIS uses, with E<sub>c</sub>, the plate area and the depth of the concrete.",
- "<b>Anchors:</b> springs K<sub>a</sub> = E<sub>s</sub>A<sub>se</sub>/L<sub>a</sub>. Hilti type (default): L<sub>a</sub> = 5 anchor diameters, plus the air gap of an open stand-off, or the length you enter. Hilti does not publish its anchor stiffness: the 5 diameters are fitted to one PROFIS CBFEM run and are <b>not a code value</b>. The springs act on the nut and washer ring; tension only for a flush or grouted plate, both directions without bedding for an open stand-off.",
+ "<b>Anchors:</b> springs K<sub>a</sub> = E<sub>s</sub>A<sub>se</sub>/L<sub>a</sub>. Hilti type (default): L<sub>a</sub> = the &ldquo;Elongation Length L&rdquo; of PROFIS (4.725 in unless you enter another) plus the stand-off gap. This is Hilti's assumption, <b>not a code value</b>. The springs act on the nut and washer ring; tension only for a flush or grouted plate, both directions without bedding for an open stand-off.",
  "<b>Circular plates</b> (double-nut pole base): rings of elements around the pole. With a round pole at the centre and equally spaced rods the rod forces stay those of the elastic bolt group until the plate yields, so there the plate's stress and strain are the main result. The bending-line check of the Base Plate tab always stays."
 ]},
 {p:"<b>Anchor and concrete stiffness</b> can also be set to &ldquo;As the rigid-plate method&rdquo;: K<sub>a</sub> = E<sub>s</sub>A<sub>se</sub>/h<sub>ef</sub> and K<sub>c</sub> = E<sub>conc</sub>/D. With those, a very thick plate gives the rigid-plate forces again. The Hilti type has stiffer anchors on softer concrete, so the largest anchor force is usually higher. The Plate FEA tab also lists a rigid plate on the Hilti-type springs, only to compare with the &ldquo;Rigid Anchor Plate&rdquo; column of PROFIS."},
