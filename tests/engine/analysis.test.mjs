@@ -20,6 +20,8 @@
 //      add (LL8): ≤ 0.1 %.
 //   7. Payload only: the payload rounds the loads and distribution factors to 4 decimals and the results to 0.001:
 //      ≤ 0.11 % (M_DC2 of a girder with a small DC2: w 4-decimal rounding), 0.005 % (LL).
+//   9. M_LLneg between the pier region of the permanent loads (GirderDetail) and that of a uniform load on all spans (the app, SHLL-E and LLTW,
+//      2026-12-22): a few stations at the region ends, left out of the comparison (an-fixture.mjs negSkip).
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT, QUICK } from './harness.mjs';

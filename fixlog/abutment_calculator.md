@@ -18088,3 +18088,47 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-strip-surcharge.mjs`: the equations typed again in the test and integrated by the midpoint rule (stem, backwall, stability, vertical); the point equation at ν = 0.5 summed along the wall gives the line equation; diagrams, M_u(z) profile and superposition equal to the design values; semi-integral, integral, old save. `abutment-rx-table.mjs`: the new block added to the keys it strips.
 - **Saved data (§5):** additive block `surch` (off leaves the Input ID unchanged). **Other copies:** none.
 - **Open items:** compaction pressure (document needed, pending log).
+
+## 2026-12-22 — ABEVN: approach slab's volume in the soil weight over the heel (EV): deduction as a choice, the affected checks shown both ways, the "conservative" note corrected [CALC]   [§4: new option, off by default; no existing result changes; one additive saved field]
+- **Request (engineer 2026-12-22, open items; through the main session):** the soil weight over the heel overlaps the approach slab's volume (open item of ABFL, note ABEV): work out the effect; keep today's result as the default, offer the deduction, show the checks both ways, correct the text.
+- **Finding:** with an approach slab, `Wev0 = γ·h_soil·L_heel·L_ab` runs through the slab (and the fill on it, stem shelf with d_sh > t) while the slab's reaction is also applied: that volume is counted twice. The engineer decided 2026-11-10 to leave it as is, on the statement that it is conservative (ABEV). That holds where the weight is a load (usually bearing, pile compression, the heel), not where it helps: sliding, eccentricity, the toe, pile uplift.
+- **What:**
+  - Panel I-0b, "Deduct the slab's volume from the soil weight over the heel (EV)" (`apSlab.evNet`, default off: the 2026-11-10 decision is kept).
+  - `apHeelOv()`: d = the part of the slab (top level with the top of the backwall; stem shelf: from the shelf up, with the fill) within h_soil; ℓ_x = min(L_heel, L cos θ); L_w = min(W/cos θ, L_ab); W_ov = γ·d·ℓ_x·L_w. On: EV = W_EV − W_ov at its centroid, and the soil pressure on the heel less W_ov/(L_heel·L_ab); the soil-block inertia follows EV. The horizontal earth pressure and the construction stage (no slab yet) do not change.
+  - Tab 1 §1.2 (and the Report): with a slab, a table of the affected checks both ways (`evBoth`: a second run of the same engine with only `evNet` changed; inputs and warnings put back). The note no longer says "(conservative)".
+- **Before → after (code):** `const Wev=Wev0+Wwedge, …` → `const Wev=evNet? Wev0+Wwedge-Wov : Wev0+Wwedge, …`; `wSoilHeel=( … )` → `… -(R.EV.net? R.EV.ov.W/(g.Lheel*Lab) : 0)`; `R.EV` gains `ov`, `net` with a slab. Text before: "… is not deducted where it lies within h_soil over the heel, so that volume is counted twice (conservative)."
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.5.1 (EV), 10.6.3.4 (sliding), 11.6.3.3 (eccentricity), 10.6.3.1 (bearing); statics.
+- **Check case (default project with the slab on: t 1.25 ft, L 16 ft; h_soil 19 ft, L_heel 5 ft, L_ab 44 ft, γ 0.120 kcf):** W_ov = 0.120(1.25)(5)(44) = **33.0 kip**; EV = 0.120(19)(5)(44) = 501.6 → **468.6 kip** (−6.6 %).
+  | Check | full height (default) | deducted |
+  |---|---|---|
+  | eccentricity | 0.4286 | 0.4450 |
+  | sliding (governed by the construction stage) | no change | no change |
+  | bearing | 0.8351 | 0.8338 |
+  | toe flexure / shear | 0.3088 / 0.2096 | 0.3100 / 0.2107 |
+  With the construction fill at 12 ft the final stage governs sliding: D/C 0.7825 → 0.7972 = H/[R_R(V − 33.0)/V]; eccentricity 0.4197 → 0.4450; heel shear 0.1458 → 0.1413. Stem shelf with d_sh = 30 in: W_ov = 66.0 kip, eccentricity 0.4287 → 0.4606. 150 random projects with a slab: deducting never lowers sliding, toe or pile uplift D/C; eccentricity rises or stays (one case falls); bearing and heel mostly fall.
+- **Default new project:** no approach slab: no overlap, nothing changes.
+- **Existing results:** unchanged. 219 projects (as ABFRB, some with a slab) on main and this branch: `LAST_R` (without the new `ov` / `net`) and warnings identical with the option off.
+- **How verified:** new `tests/smoke/abutment-heel-slab-overlap.mjs` (the hand values, the table against two separate runs, old save, stem shelf, equivalent dead load only, Report); `tests/smoke/abutment-stem-shelf.mjs`.
+- **Saved data (§5):** additive `apSlab.evNet` (absent or false: Input ID unchanged). **Other copies:** none.
+- **Open items:** whether the deduction should become the default (engineer; pending log).
+
+## 2026-12-22 — ABWSP: wind pressure on the substructure computed by Eq. 3.8.1.2.1-1, a choice beside the entered pressure; article number corrected to 3.8.1.2.3b [CALC]   [§4: new option, off by default; no existing result changes; one code reference corrected; additive saved fields]
+- **Request (engineer 2026-12-22, open items; pending item "Wind on the substructure", computed p_WS marked future update 2026-12-08):** compute p_WS from Eq. 3.8.1.2.1-1 with the Strength III wind speed, beside today's entered pressure (default stays entered).
+- **What:** panel I-8, with the wind on the abutment on: "Pressure p_WS": entered (default) or computed: P_Z = 2.56×10⁻⁶ V² K_Z G C_D.
+  - V: the Strength III wind speed of panel I-8 (`factors.vWS3`) when entered; otherwise its own input, so that using it does not rescale the WS reactions.
+  - K_Z = [2.5 ln(Z/z₀) + c]²/d: B 0.9834, 6.87, 345.6; C 0.0984, 7.35, 478.4; D 0.0164, 7.65, 616.1 (Eqs. 3.8.1.2.1-2 to -4); Z not below 33 ft (default 33); exposure default C.
+  - G = 1.00 (Table 3.8.1.2.1-1, all structures but sound barriers), C_D = 1.6 (Table 3.8.1.2.1-2, bridge substructure), both editable.
+  - Strength V and Service I: their own speeds (80, 70 mph as in panel I-8) with K_Z = G = 1.0 (3.8.1.2.1), not (V/V_III)² × the Strength III pressure. γ_WS and η as before.
+  - No wind speed anywhere: an error flag, and the entered pressure is used.
+  - Tab 1 §1.6c (and the Report) works it; with the entered pressure and V_III known, the computed value is shown for comparison.
+- **Code reference corrected:** wind on the substructure was cited as 3.8.1.2.4. In the 10th Ed. that article is wind on sound barriers; loads applied directly to the substructure are 3.8.1.2.3b. Before → after: "3.8.1.2.4" → "3.8.1.2.3b" (panel I-8 heading, §1.6c title and reference, comments). No number depends on it.
+- **Where (anchors):** `wsSub:{ …, mode:"user", V:0, exp:"C", Z:33, G:1.0, CD:1.6 }`; `WS_KZ`, `wsKz`, `wsCalcP`; `computeAll` ABWSS block (`R.wsSub.pc`); `wsK` after `R.wsScale` and its factor on `WSsub` in `comboEffects`; panel I-8; `wsSubHTML`.
+- **Governing provision:** AASHTO LRFD 10th Ed. Arts. 3.8.1.2.1 (Eqs. 3.8.1.2.1-1 to -4, Tables 3.8.1.2.1-1, -2), 3.8.1.2.3b, 3.8.1.1.2 (Table 3.8.1.1.2-1), Table 3.4.1-1.
+- **Check case (default project: end face 14 × 4.5 = 63 ft² at 10 ft; V = 115 mph, exposure C, Z = 33 ft):**
+  - K_Z = [2.5 ln(33/0.0984) + 7.35]²/478.4 = (14.5381 + 7.35)²/478.4 = 1.0014.
+  - Strength III: p = 2.56×10⁻⁶(115²)(1.0014)(1.0)(1.6) = **0.05425 ksf** (entered default 0.040); H_y = 0.05425(63) = 3.418 kip (2.52 entered); M_t = 34.18 kip-ft.
+  - Strength V: 2.56×10⁻⁶(80²)(1.6) = 0.02621 ksf, 1.652 kip. Service I: 2.56×10⁻⁶(70²)(1.6) = 0.02007 ksf, 1.264 kip.
+- **Existing results:** unchanged. 219 projects (as ABFRB, some with the wind on): `LAST_R` and warnings identical to main with the entered pressure.
+- **How verified:** new `tests/smoke/abutment-wind-pressure.mjs` (K_Z for B, C, D against the rounded values of Table C3.8.1.2.1-1 at 33 to 300 ft; the hand values; own speed and panel I-8 speed; no speed; old save); `abutment-fr-ws-sub.mjs` unchanged.
+- **Saved data (§5):** additive fields in `wsSub` (entered pressure: Input ID unchanged). **Other copies:** Bridge Substructure Loading has its own K_Z code with the same constants (not changed).
+- **Open items:** loading the backwall, footing and wing faces automatically (pending log).

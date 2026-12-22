@@ -15527,6 +15527,39 @@ span: L = ½(L₁ + L₂). The pier region stays as before (`region[i]`, the con
   topic "Skew reduction and correction" takes the girder's `c1`, `scfM`; two notes in the Basis list; `report/builders.js`: the same note.
 - Saved data: none.
 
+## 2026-12-22 — SHLL-E — The pier distribution factor stops at the contraflexure points of a uniform load on all spans [CALC]
+Engineer's rule of 2026-12-17 (pending/steel-bridge.md "SHLL"), as PS Bridge has it.
+- **Provision:** AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1: negative moment near an interior support, L = the average of the two adjacent spans, from
+  contraflexure to contraflexure under a uniform load on all spans.
+- **Before** (`engine/analysis.js` llWith `gMat`): the pier g_M for M⁻ where the PERMANENT-load moment (`Mperm`: DC1 + DC2 + DW + UT) is negative.
+- **After:** where the moment of 1 klf on every span (static analysis, live-load stiffness I_n with the cracked zones) is negative: new `R.dfRegion`, `R.cflex`
+  (the points, interpolated between stations). `R.region` (permanent loads) stays for the 90 % two-truck case (3.6.1.3.1) and the lane-type rating
+  rules: not changed. M⁺, shears, reactions, M⁻ at the piers: unchanged.
+- `gVsup`, `skewTaper`: now call shared/lldf.js (same results). Steps: new `M.cf.p<k>` (the two points); the note of `M.LL.p<k>`; the station
+  table's shading and note follow `dfRegion`.
+- **Check cases** (`tests/engine/sb-pier-lldf.test.mjs`): (1) two equal 100 ft spans, constant section: M_w = w x(3L/8 − x/2) = 0 at 3L/4 = 75.00 ft: the tool
+  gives 75.00 and 125.00 ft. (2) Built-in example, 110 + 140 + 110 ft, line G2, no skew: points 78.61 and 141.96 ft (the permanent loads gave 78 to 143 ft). At
+  x = 142 ft, M⁻ per lane 1,099.3 kip-ft: before 0.7156(1,099.3) = 786.7, after 0.6639(1,099.3) = 729.8 kip-ft (−7.2 %).
+- **Survey:** 6 bridges: with a constant section no station changes (the two regions agree); the built-in example changes at 6 of 361 stations, −7.2 % to −1.1 %.
+- Saved data: none.
+
+## 2026-12-22 — LLTW — The 90 % two-truck negative moment only between the contraflexure points of a uniform load [CALC]
+Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
+- **Provision:** AASHTO LRFD 10th Ed. Art. 3.6.1.3.1: 90 % of two design trucks (at least 50 ft apart) with 90 % of the lane load, for negative moment between
+  the points of contraflexure under a uniform load on all spans, and the reactions at interior piers.
+- **Before** (`engine/analysis.js`, live-load `base`): the shared engine's rule (shared/moving-load.js: the net area of the moment influence line is
+  negative, which is the negative moment of a uniform load on all spans) AND, through `negX`, the region of negative permanent-load moment.
+- **After:** `negX` removed: the shared engine's rule alone, the same stations as `R.dfRegion` (SHLL-E). HL-93 and the rating vehicles with a
+  two-truck case. PS Bridge: the same rule (`Mw < 0`), unchanged. `shared/moving-load.js`: unchanged.
+- `ui/analysis.js`: the station table's note. `report/builders.js`: the reactions note said "the larger g_V of the adjacent spans", which SHLL-1 had
+  replaced by the pier region's g_V: text corrected, no value changes.
+- **Check case** (`tests/engine/sb-pier-lldf.test.mjs`): built-in example, contraflexure at 78.61 ft (uniform load), permanent-load moment negative from 78 ft. At
+  x = 78 ft, M⁻ per lane before 1,511.8 (two trucks), after 1,442.3 kip-ft (one truck + lane); × g_M 0.7080: 1,070.4 → 1,021.2 kip-ft (−4.6 %).
+- Tests: `tests/smoke/steel-bridge-dxf-unchanged.mjs`: while origin/main predates SHLL-E / LLTW, its app is run with this tree's calculation files: every tab
+  graphic's DXF is then byte-identical (only the results changed the analysis diagram).
+- **Survey:** 6 bridges: 2 of 361 stations change in the built-in example, none in the 5 with a constant section; pier moments, M⁺, shears, reactions identical.
+- Saved data: none.
+
 ## 2026-12-22 — PR: claude/ps-fence (FENCE-PS) — the fence drawing's parts moved to shared/barrier.js   [display only; the drawings are unchanged]
 - `engine/drawings.js`: the function `fenceParts(a)` (FENCE, 2026-12-14) is now `const fenceParts = a => window.SharedBarrier.fenceParts(a);`, its body moved unchanged to
   `shared/barrier.js` so that PS Bridge draws the same fence. `appDraw`, `gfxdet`, `gfxa` and the exports are as before.

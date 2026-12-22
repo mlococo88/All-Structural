@@ -84,6 +84,30 @@ function designL(spans,region){
     tex:`L=L_{${k+1}}=\\boxed{${f1(spans[k])}\\ \\text{ft}}`};
 }
 
+/* ---------- where each factor is used along a girder line (SHLL-E, engineer 2026-12-17, 2026-12-21; one copy for every app) ----------
+   AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1, the span length L of the distribution factor equations:
+     positive moment, shear along the span     the span (also inside a pier region)
+     negative moment near an interior support  the average of the two adjacent spans, between the points of contraflexure under a uniform
+                                               load on all spans; negative moment elsewhere: the span
+     reaction at an end support                the end span;  at an interior support of a continuous unit: the average of the two spans
+   useL(spans, effect, k): that L (ft). effect 'M+' | 'V' | 'M-span': span k (0-based); 'M-' | 'R': support k (0-based, 0 = first abutment).
+   pierRun(M, i, step): the stations from i on, in the direction step (±1), while the uniform-load moment M is negative.
+   supportG(k, gSpan, gPier): the factor of the reaction at support k: gSpan[span], gPier[pier − 1] (null: none given, e.g. an entered span
+     factor; then the larger of the two adjacent spans').
+   skewTaper(c, x, a, L): Art. 4.6.2.2.3c: the ratio of the shear skew correction at x (span from a, length L) to its value c at the support: full
+     at each support, decreasing linearly to 1.0 at mid-span. */
+function useL(spans,effect,k){
+  if((effect==="M-"||effect==="R")&&k>0&&k<spans.length) return (spans[k-1]+spans[k])/2;
+  if(effect==="M-"||effect==="R") return spans[k===0?0:spans.length-1];
+  return spans[k];
+}
+function pierRun(M,i,step){ const out=[]; for(;i>=0&&i<M.length&&M[i]<0;i+=step) out.push(i); return out; }
+function supportG(k,gSpan,gPier){
+  const adj=[k-1,k].filter(i=>i>=0&&i<gSpan.length), p=adj.length===2&&gPier?gPier[k-1]:null;
+  return typeof p==="number"&&isFinite(p)&&p>0?p:Math.max(...adj.map(i=>gSpan[i]));
+}
+function skewTaper(c,x,a,L){ if(!(c>1)||!(L>0)) return 1; const t=Math.min(1,Math.max(0,Math.min(x-a,a+L-x)/(L/2))); return (1+(c-1)*(1-t))/c; }
+
 /* ---------- spread box beams (b/c), Tables 4.6.2.2.2b/3a-1 ---------- */
 function spreadDF(p,S){
   const d=p.depth,L=p.L;
@@ -895,7 +919,7 @@ const STEPS=(function(){
   return { ED, geometry, skew, emp, lever, rigid, member, withC, other, sdb, DB06 };
 })();
 
-window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,spreadDF,multicellDF,geometry,
+window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,useL,pierRun,supportG,skewTaper,spreadDF,multicellDF,geometry,
   memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,boxE,boxSkew,boxShear,nextStems,nextDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
   rigidMethod,memberSkew,memberDF,stripE,sdbDF,nextMember,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();

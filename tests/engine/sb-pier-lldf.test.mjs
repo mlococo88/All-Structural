@@ -20,11 +20,11 @@ test('SHLL-1: positive moment in the pier region takes the span g_M; negative mo
   near(R.df.spans[0].gM, 0.7080, 5e-5, 'g_M span 1'); near(R.df.spans[1].gM, 0.6639, 5e-5, 'g_M span 2'); near(R.df.piers[0].gM, 0.7156, 5e-5, 'g_M pier 1 (L = 125 ft)');
   let n = 0; R.x.forEach((x, i) => { const k = spanAt(R, i);
     assert.equal(R.ll.gM[i], R.df.spans[k].gM, `g_M⁺ at ${x}`); near(R.ll.Mpos[i], R.df.spans[k].gM * R.ll.perLane.Mmax[i], 1e-9, `M⁺ at ${x}`);
-    if (R.region[i] >= 1) { n++; assert.equal(R.ll.gMn[i], R.df.piers[R.region[i] - 1].gM, `g_M⁻ at ${x}`); } else assert.equal(R.ll.gMn[i], R.df.spans[k].gM);
+    if (R.dfRegion[i] >= 1) { n++; assert.equal(R.ll.gMn[i], R.df.piers[R.dfRegion[i] - 1].gM, `g_M⁻ at ${x}`); } else assert.equal(R.ll.gMn[i], R.df.spans[k].gM);
     near(R.ll.Mneg[i], R.ll.gMn[i] * R.ll.perLane.Mmin[i], 1e-9, `M⁻ at ${x}`); });
   assert.ok(n > 10, 'pier-region stations');
   // x = 130 ft (span 2, pier region 1): before 0.7156 × 776.4 = 555.6 kip-ft; after 0.6639 × 776.4 = 515.4 kip-ft
-  const i = R.x.findIndex(x => Math.abs(x - 130) < 1e-6); assert.ok(R.region[i] >= 1);
+  const i = R.x.findIndex(x => Math.abs(x - 130) < 1e-6); assert.ok(R.dfRegion[i] >= 1);
   near(R.ll.Mpos[i], 515.4, 0.05, 'M⁺ at 130 ft'); near(R.ll.perLane.Mmax[i] * 0.7156, 555.6, 0.1, 'before');
   near(R.ll.Mneg[R.supIdx[1]], -2320.2, 0.05, 'M⁻ at pier 1 unchanged');
   // no skew: I-girder g_V does not depend on L: the pier g_V equals the spans'; the reactions are unchanged
@@ -49,4 +49,34 @@ test('SHLL-1: rating vehicles: negative moment with the pier g_M, positive with 
   const { R } = run(0), per = { Mmax: R.ll.perLane.Mmax, Mmin: R.ll.perLane.Mmin, VRmax: R.ll.perLane.VRmax, VRmin: R.ll.perLane.VRmin, VLmax: R.ll.perLane.VLmax, VLmin: R.ll.perLane.VLmin };
   const o = W.SBDRating.vehicleLL(R, { perLane: per }, { df: 'multi', cat: 'design' });
   R.x.forEach((x, i) => { near(o.ll.Mpos[i], R.ll.Mpos[i], 1e-9, `rating M⁺ at ${x}`); near(o.ll.Mneg[i], R.ll.Mneg[i], 1e-9, `rating M⁻ at ${x}`); });
+});
+
+test('SHLL-E: pier region = between the points of contraflexure under a uniform load on all spans: two equal 100 ft spans: 75.00 and 125.00 ft', () => {
+  // constant section: M_w(x) = w x (3L/8 − x/2) = 0 at x = 3L/4 = 75 ft
+  const P = M.defaultProject(); P.spans.lengths = [100, 100]; P.xs.skews = [0, 0, 0]; P.girders.forEach(g => { g.segments = [{ ...g.segments[0], x0: 0, x1: 200 }]; });
+  const R = A.analyzeGirder(P, 0); assert.ok(!(R.errors || []).length, (R.errors || [])[0]); near(R.cflex[0].xl, 75, 0.01, 'left'); near(R.cflex[0].xr, 125, 0.01, 'right');
+});
+
+test('SHLL-E: built-in example: contraflexure at 78.61 and 141.96 ft (was the permanent loads\': 78 to 143); M⁻ at 142 ft −786.7 → −729.8 kip-ft', () => {
+  const { R } = run(0), at = x => R.x.findIndex(v => Math.abs(v - x) < 1e-6), i = at(142);
+  near(R.cflex[0].xl, 78.61, 0.01, 'left'); near(R.cflex[0].xr, 141.96, 0.01, 'right');
+  assert.ok(R.region[i] === 1 && R.dfRegion[i] !== 1); near(R.ll.perLane.Mmin[i], -1099.3, 0.05, 'per lane');
+  near(0.7156 * R.ll.perLane.Mmin[i], -786.7, 0.1, 'before'); near(R.ll.Mneg[i], -729.8, 0.05, 'after');   // 0.6639(1099.3)
+  R.supIdx.slice(1, -1).forEach((c, k) => assert.equal(R.ll.gMn[c], R.df.piers[k].gM));   // at the piers: the pier factor, as before
+});
+
+test('SHLL-E: the shared rules: L per effect, the support factor, the taper', () => {
+  const L = W.SharedLLDF, s = [110, 140, 110];
+  assert.deepEqual([L.useL(s, 'M+', 1), L.useL(s, 'V', 0), L.useL(s, 'M-', 1), L.useL(s, 'R', 2), L.useL(s, 'R', 0), L.useL(s, 'R', 3)].join(), '140,110,125,125,110,110');
+  assert.equal(L.pierRun([5, -1, -2, -3, 4], 3, -1).join(), '3,2,1'); assert.equal(L.pierRun([5, -1], 0, 1).length, 0);
+  assert.equal(L.supportG(1, [0.8, 0.9], [0.85]), 0.85); assert.equal(L.supportG(1, [0.8, 0.9], [null]), 0.9); assert.equal(L.supportG(2, [0.8, 0.9], [0.85]), 0.9);
+  near(L.skewTaper(1.2, 0, 0, 100), 1, 1e-12, 'support'); near(L.skewTaper(1.2, 25, 0, 100), 1.1 / 1.2, 1e-12, 'quarter'); near(L.skewTaper(1.2, 50, 0, 100), 1 / 1.2, 1e-12, 'mid-span');
+});
+
+test('LLTW: 90 % two-truck case for M⁻ only between the contraflexure points of a uniform load (3.6.1.3.1): built-in example, x = 78 ft −1511.8 → −1442.3 kip-ft per lane', () => {
+  const { R } = run(0), i = R.x.findIndex(v => Math.abs(v - 78) < 1e-6);   // the point is at 78.61 ft; the permanent-load moment is negative from 78 ft
+  R.x.forEach((x, k) => assert.equal(R.ll.perLane.twoM[k], R.dfRegion[k] >= 1, `two-truck case at ${x}`));
+  assert.ok(R.region[i] === 1 && !R.ll.perLane.twoM[i]); near(R.ll.perLane.Mmin[i], -1442.3, 0.05, 'per lane');
+  near(R.ll.Mneg[i], -1021.2, 0.05, 'M⁻ at 78 ft'); near(0.7080 * 1511.8, 1070.4, 0.1, 'before');
+  near(R.ll.perLane.Mmin[R.supIdx[1]] * R.df.piers[0].gM, -2320.2, 0.05, 'M⁻ at pier 1 unchanged');
 });

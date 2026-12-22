@@ -12625,6 +12625,9 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 ## 2026-12-21 — SHLL-IJ — The PS35-D4 rule (I or J out of range) from the shared engine (no result changes)
 - `engine/lldf-fg.js` compute: `IJout`, `gV` from `SharedLLDF.boxShear` (was written here). Bit-identical on 40,000 random inputs. fixlog/shared-lldf.md SHLL-IJ.
 
+## 2026-12-22 — SHLL-E — The pier region and its L from the shared engine (no result changes)
+- `engine/lldf-pier.js` scale: `SharedLLDF.useL`, `pierRun` (were written here: ½(L_1 + L_2); the nodes from the support while M_w < 0).
+
 ## 2026-12-22 — TS0 — no deck slab (t_s = 0) on a skewed bridge: no negative moment distribution factor   [§4 CALCULATION CHANGE: type (k) girders with t_s = 0 and skew > 0]
 - **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"), the pending note of 2026-12-12 from the MIDAS Beam add-in chat.
 - **Problem:** `engine/pbd-lldf-flexure.js` `distFactors` guards `ts3 = Math.max(ts**3, 1e-6)`, so with t_s = 0 the term K_g / (12 L t_s³) is about 10⁹. c₁ = 0.25 (K_g / (12 L t_s³))^0.25 (S/L)^0.5 is then about 13 in the check case below and r_M = 1 − c₁ tan^1.5 θ is **negative** from θ = 30°: DF_M, the LL+IM moments and the stresses have the wrong sign (**unconservative**). At every skew c_V = 1 + 0.20 (12 L t_s³ / K_g)^0.3 tanθ was about 1.0000: the shear increase of a skewed bridge was lost (**unconservative**, not in the note). The PCI, NEBT and NEDBT I-girders and the MassDOT spread boxes with t_s = 0 are affected; NEXT and types (f) / (g) are not.
