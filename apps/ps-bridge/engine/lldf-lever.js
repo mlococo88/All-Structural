@@ -93,10 +93,10 @@
     return Object.assign({}, df, { eM, eV, dfmRaw, dfvRaw, dfm: dfmRaw * df.skM, dfv: dfvRaw * df.skV, deLim: { de0, de: DE_MIN, eM0: df.eM, eV0: df.eV, dfm0: df.dfm, dfv0: df.dfv } });
   }
   /* run(inp, inner): inner(inp) with the global distFactors adjusted (DE-1 d_e limit, then the lever rule); inner(inp) itself without
-     inputs.lever and without an exterior d_e below −1.0 ft */
+     inputs.lever, without an exterior d_e below −1.0 ft and without TS0 (no deck slab on a skewed bridge, engine/lldf-shared.js noSlab) */
   // wantsRun(inp): the wrapper is needed: the lever rule, an exterior d_e below −1.0 ft, or RIDOT case 2's d_e below −1.0 ft (#1783: the
   // envelope run carries inputs.swEnv.de2; engine/ridotsw.js cases() calls W.distFactors with it inside this run, each call decides)
-  const wantsRun = inp => !!inp && (!!inp.lever || needDE(inp) || (inp.loads && inp.loads.pos === 'exterior' && !!inp.swEnv && (+inp.swEnv.de2) < DE_MIN - 1e-12));
+  const wantsRun = inp => !!inp && (!!inp.lever || !!(W.PSBLldfShared && W.PSBLldfShared.noSlabOn(inp)) || needDE(inp) || (inp.loads && inp.loads.pos === 'exterior' && !!inp.swEnv && (+inp.swEnv.de2) < DE_MIN - 1e-12));
   function run(inp, inner) {
     if (!wantsRun(inp)) return inner(inp);
     const orig = W.distFactors;
