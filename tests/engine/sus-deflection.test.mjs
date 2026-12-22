@@ -325,7 +325,7 @@ function bruteEnv(g, I, H, Hw, key, x, q, Pc) {
   for (let i = 0; i <= n; i++) { const l = eta(i * d0, false), r = i === jx ? eta(i * d0, true) : l; lo[i] = Math.min(l, r); hi[i] = Math.max(l, r); if (i) { if (pr * l >= 0) area((pr + l) / 2 * d0); else { const t = pr / (pr - l); area(pr * t / 2 * d0); area(l * (1 - t) / 2 * d0); } } pr = r; }
   if (Pc) return { max: Pc * Math.max(...hi) + ap * 0.64, min: Pc * Math.min(...lo) + an * 0.64 };
   let mx = 0, mn = 0; for (const rs of [14, 30]) { const o = [0, 14 / d0, (14 + rs) / d0].map(Math.round); for (const dir of [1, -1]) for (let i = -o[2]; i <= n + o[2]; i++) { let a = 0, b = 0; for (let j = 0; j < 3; j++) { const z = i - dir * o[j]; if (z >= 0 && z <= n) { a += [8, 32, 32][j] * hi[z]; b += [8, 32, 32][j] * lo[z]; } } if (a > mx) mx = a; if (b < mn) mn = b; } }
-  return { max: mx * 1.33 + ap * 0.64, min: mn * 1.33 + an * 0.64 };
+  return { max: mx * 1.33 + ap * 0.64, min: mn * 1.33 + an * 0.64, tr: { max: mx, min: mn } };
 }
 test('ACC: envelope values against a brute-force scan (0.05 ft) on an independent influence line, three truss stiffnesses, two bridges', () => {
   for (const [L, f, hT] of [[2000, 200, 210], [2150, 219.54, 282.14]]) for (const fac of [0.1, 1, 5]) {
@@ -380,4 +380,38 @@ test('WVT: Warren verticals and the midspan vertical of a Pratt web: live panel-
   // panels longer and shorter than the axle spacing; HS20: the larger of the truck and P_v + w p, no impact unless the lane has it
   const PL = (f, p) => { const m = E.susDefaultModel(); f(m); return E.susPanelLoad(m, p); }; close(PL(() => {}, 10).LL, 1.33 * 32 + 6.4, 1e-9, 'p = 10 ft: one axle'); close(PL(() => {}, 40).tr, 32 + 0.65 * 40, 1e-9, 'p = 40 ft');
   close(PL(m => { m.live.type = 'HS20'; }, 25).LL, 49.6, 1e-9, 'HS20, 25 ft: truck'); close(PL(m => { m.live.type = 'HS20'; }, 10).LL, 32.4, 1e-9, 'HS20, 10 ft: 26 + 6.4'); close(PL(m => { m.live.type = 'HS20'; m.live.imAll = true; m.live.DF = 0.8; }, 25).LL, 0.8 * 1.33 * 49.6, 1e-9, 'HS20 with impact and DF');
+});
+
+// HS20T (2026-12-22): HS20-44 = the larger of the truck (8, 32, 32 kip at 14 ft and 14 to 30 ft, alone) and the lane loading (0.64 kip/ft + 18 / 26 kip); MBE 4th Ed. 6B.6.2 to 6B.6.2.3
+test('HS20T: hanger live load, truck against lane loading, from an infinite continuous beam (three-moment closed form); the larger governs', () => {
+  // independent reaction influence line of a continuous beam with infinitely many equal spans: support moments decay by z = sqrt(3) - 2 per span away from the loaded one;
+  // load at xi of a span: (4 + z) M0 + M1 = -b(1 - b^2), M0 + (4 + z) M1 = -xi(1 - xi^2), b = 1 - xi (in units of s)
+  const z = Math.sqrt(3) - 2, D = (4 + z) ** 2 - 1, eta = t => { t = Math.abs(t); const n = Math.floor(t), xi = t - n, b = 1 - xi, r0 = -b * (1 - b * b), r1 = -xi * (1 - xi * xi), M0 = ((4 + z) * r0 - r1) / D, M1 = ((4 + z) * r1 - r0) / D;
+    return n === 0 ? b + (M1 - M0) + (z - 1) * M0 : M0 * z ** (n - 1) * (z - 1) ** 2; };   // farther spans: R0 = M(-1) - 2 M(0) + M(1)
+  close(eta(0), 1, 1e-12, 'at the hanger'); close(eta(1), 0, 1e-12, 'at the next hanger'); close(eta(14 / 50), 0.85408, 1e-5, '14 ft away, s = 50 ft');
+  const run = (s, f) => { const m = E.susDefaultModel(); m.live.type = 'HS20'; m.geom.s = s; f && f(m); return E.susHanger(m, E.susGeom(m)); };
+  for (const s of [25, 50, 100]) {
+    let tr = 0; for (let X = -3 * s; X <= 3 * s; X += 0.05) for (const d of [1, -1]) tr = Math.max(tr, 8 * eta(X / s) + 32 * eta((X - d * 14) / s) + 32 * eta((X - d * 28) / s));
+    let ar = 0; const h = 0.001; for (let t = -5; t < 5; t += h) ar += Math.max(0, eta(t + h / 2)) * h * s; const lane = 26 + 0.64 * ar, r = run(s);
+    rel(r.hs.truck, tr, 2e-3, `s = ${s}: truck`); rel(r.hs.lane, lane, 2e-3, `s = ${s}: lane loading`); close(r.LL, Math.max(r.hs.truck, r.hs.lane), 1e-9, 'the larger'); assert.equal(r.hs.gov, s === 100 ? 'lane' : 'truck');
+  }
+  close(run(50).LL, 67.2, 0.05, '50 ft (lane loading alone: 63.8)'); close(run(50).hs.lane, 63.8, 0.05, 'lane 50 ft'); close(run(25).LL, 56.2, 0.05, '25 ft (44.9)'); close(run(50).total, 400 + run(50).LL, 1e-9, 'DL + LL');
+  close(run(50, m => { m.live.imAll = true; m.live.DF = 1.2; }).LL, 1.2 * 1.33 * run(50).LL, 1e-9, 'impact and DF on the truck');
+  // HL-93: unchanged, truck and lane together
+  const m = E.susDefaultModel(), a = E.susHanger(m, E.susGeom(m)); assert.equal(a.hs, undefined); close(a.LL, 1.33 * a.trRaw + 0.64 * a.lp, 1e-9, 'HL-93');
+});
+test('HS20T: envelopes take the larger of the truck and the lane loading (brute force); the lane governs every effect of the example, the truck on a short bridge', () => {
+  for (const [f, k] of [[() => {}, 'lane'], [m => Object.assign(m.geom, { L: 400, L1: 150, L2: 150, f: 40, hT: 60 }), 'mixed']]) {
+    const m = E.susDefaultModel(); m.live.type = 'HS20'; f(m); const G = E.susGeom(m), H = G.Hw * 1.05, ctx = E.susILctx(m, G, H); let nT = 0;
+    for (const [q, sk, fr] of [['M', 'main', 0.25], ['M', 's1', 0.5], ['V', 'main', 0.4], ['V', 's1', 0.5], ['v', 's1', 0.5]]) {
+      const x = G.spans.find(s => s.key === sk).L * fr, P = q === 'V' ? 26 : 18, t = bruteEnv(m.geom, G.I, H, G.Hw, sk, x, q).tr, l = bruteEnv(m.geom, G.I, H, G.Hw, sk, x, q, P), e = E.susEnvAt(m, G, ctx, q, sk, x, {});
+      rel(e.max, Math.max(t.max, l.max), 5e-4, `${k} ${q} ${sk} max`); rel(e.min, Math.min(t.min, l.min), 5e-4, `${k} ${q} ${sk} min`); if (e.hs.max.gov === 'truck') nT++;
+      const L = E.susEnvLoads(m, e, 'max'); if (e.hs.max.gov === 'truck') { assert.equal(L.filter(p => p.t === 'P').map(p => p.P).join(), '8,32,32'); assert.equal(L.filter(p => p.t === 'w').length, 0, 'truck alone'); } else { assert.equal(L.filter(p => p.t === 'P').map(p => p.P).join(), String(P)); assert.ok(L.some(p => p.t === 'w'), 'lane loading'); }
+      const r = E.susFull(m, G, e), full = c => { const A = E.susEnvLoads(m, c, 'max'), s = E.susSolve(m, G, A, { hOnly: true }); return E.susValX(m, G, A, s, sk, x, q); }; close(r.maxX, Math.max(full(e), full(e.alt)), 1e-12, 'full theory: the larger of the two loadings');
+    }
+    assert.ok(k === 'lane' ? nT === 0 : nT > 0, `${k}: ${nT} maxima governed by the truck`);
+  }
+  const m = E.susDefaultModel(), G = E.susGeom(m), e = E.susEnvAt(m, G, E.susILctx(m, G, G.Hw), 'M', 'main', 500, {}); assert.equal(e.hs, undefined, 'HL-93 as before'); assert.equal(e.alt, undefined);
+  // the load case of the Elevation tab: lane loading, or the truck alone
+  const h = E.susDefaultModel(); h.live.type = 'HS20'; assert.equal(E.susCaseLoads(h, E.susGeom(h)).map(p => p.t).join(), 'P,w'); h.view.hs = 'truck'; assert.equal(E.susCaseLoads(h, E.susGeom(h)).map(p => p.P).join(), '8,32,32');
 });
