@@ -220,7 +220,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** engine tests: 27 passed (one new: the hand values, both chords, panels of 10, 25 and 40 ft, HS20 with and without impact, and which verticals are concerned). Browser: elevation with the spring off (unchanged) and on, Truss members with the Warren web, Report. Smokes sus-tower, sus-profile, sus-thermal, sus-save.
 - **Saved data (§5):** new field `truss.fb` with a default only. **Other copies:** none.
 
-## 2026-12-22 — PR: claude/sus-hs20-1222 (HS20T) — HS20-44: the larger of the truck and the lane loading for every effect (was lane loading only)   [§4: HS20 option only; HL-93 and custom identical]
+## 2026-12-22 — PR #2148: https://github.com/mlococo88/All-Structural/pull/2148 (claude/sus-hs20-1222, HS20T) — HS20-44: the larger of the truck and the lane loading for every effect (was lane loading only)   [§4: HS20 option only; HL-93 and custom identical]
 
 - **Problem:** with HS20 selected the tool used only the lane loading (0.64 kip/ft with 18 kip for moment, 26 kip for shear). Over a short loaded length the HS20 truck gives more: unconservative for the hangers.
 - **Rule and source:** the HS20-44 truck or the lane loading, whichever gives the larger effect, one or the other, never together. MBE 4th Ed. 6B.6.2 (HS20-44 truck or lane loading for LFR and ASR rating), 6B.6.2.2 (the standard HS truck), 6B.6.2.3 (the lane load where it gives greater effects than the truck), pp. 6-185 to 6-187; Fig. 6B.6.2-1 (8, 32, 32 kip, 14 ft, rear spacing 14 to 30 ft, the one that gives the largest effect). AASHTO Standard Spec. 3.7 (not in the local references).
