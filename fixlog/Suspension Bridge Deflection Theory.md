@@ -136,7 +136,7 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **How verified:** tests/engine/sus-deflection.test.mjs (19 passed); tests/smoke/sus-tower.mjs; sus-thermal, sus-stages, sus-profile, sus-save (none = main).
 - **Saved data:** new field `tower` with defaults only.
 
-## 2026-12-22 — PR: claude/sus-fullVv-1222 (FVV) — shear, deflection and truss member forces re-solved by the full deflection theory at the governing placements, as the moments; shear at the end of a loaded length corrected   [§4 calculation change]
+## 2026-12-22 — PR #2130: https://github.com/mlococo88/All-Structural/pull/2130 (claude/sus-fullVv-1222, FVV) — shear, deflection and truss member forces re-solved by the full deflection theory at the governing placements, as the moments; shear at the end of a loaded length corrected   [§4 calculation change]
 
 - **Request:** pending item of 2026-12-17 (only the moment placements were re-solved); overnight run 2026-12-22.
 - **Engine — where:**
