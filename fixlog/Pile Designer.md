@@ -22173,7 +22173,7 @@ index c74202e..b092352 100644
 ### What
 - Optional check for driven H-pile groups: "check group uplift (10.7.3.11)" in Checks → Group options. The micropile module has had its own since PDA-M6a; this uses the same method on the H-pile's resistance.
 - With the box off, a group with an uplift demand gets a note that group uplift isn't checked. No result changes.
-- **Inputs (new fields):** `hpGrpUpl` (default false); `hpGrpTu`, the factored net uplift of the group, kip (0 = n × T_u); `hpGrpGam`, the block's unit weight, "eff" (default) or "sub".
+- **Inputs (new fields):** `hpGrpUpl` (missing = off); `hpGrpTu`, the factored net uplift of the group, kip (0 = n × T_u); `hpGrpGam`, the block's unit weight, "eff" (default) or "sub".
 ### Governing provision (AASHTO LRFD 10th Ed.)
 - Art. 10.7.3.11, Eqs. 10.7.3.11-1 and -2, Figs. 10.7.3.11-1 and -2. R_ug is the lesser of the sum of the single-pile uplift resistances and the block's.
 - Resistance factors, Table 10.5.5.2.3-1: φ_ug = 0.50 for the block in all soils, φ_up (0.25) for the sum. Both × 0.80 for a small group (C10.5.5.2.3) when that box is ticked.
@@ -22243,7 +22243,7 @@ function hpGroupUplift({ layers, zTop, zToe, X, Y, nPiles, ga, phiRup, phiFac, T
 ### Hand-off
 - `pileResults.group.uplift` (HANDOFF.md §4.10) is filled for an H-pile group when the check is on, so a receiver applies `reduceUp`. With the check off it stays null, as before.
 ### Saved data
-- Three new optional fields; none changes an existing one.
+- Three new optional fields, written only when set (as `hpCapContact`), so an untouched project saves the same data as before; none changes an existing one.
 ### How verified
 - The engine test above; smoke `tests/smoke/pile-group-uplift.mjs` (4 checks).
 - `computeAll` main against branch on 400 random H-pile, micropile and integral-abutment inputs, through the defaults and through `mergeSavedInputs` (800 runs): 0 results differ.

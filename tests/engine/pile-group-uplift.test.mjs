@@ -69,7 +69,7 @@ test('mixed profile: the lesser of the two blocks; scour, small group, unit-weig
 });
 
 test('off (default, and every saved project): same results; the note says the check is off; no group or no uplift: nothing', () => {
-  assert.equal(P.DEFAULT_INPUTS.hpGrpUpl, false);
+  assert.ok(!('hpGrpUpl' in P.DEFAULT_INPUTS), 'not written to a project until set');
   const L = [sand(0, 20, 120), sand(10, 20, 60)], off = run({ soilLayers: L }), on = run({ soilLayers: L, hpGrpUpl: true, Tu: 0 });
   assert.equal(off.group.upl, undefined); assert.ok(off.inputNotes.some(t => /Pile group uplift .*10\.7\.3\.11\) is not checked/.test(t)));
   assert.equal(on.group.upl, undefined); assert.ok(!on.inputNotes.some(t => /group uplift/i.test(t)));
