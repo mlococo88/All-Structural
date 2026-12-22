@@ -47,6 +47,9 @@ try {
   await sweep('A, PCINE BDB48-30');
   await load('PCINE BDB48-30', 5.25, true); await otab('sec'); await until(() => p.evaluate(() => !!document.getElementById('st-sec.g.tA') && !!document.getElementById('st-sec.g.tI')), 30000, 'the 6½ in steps');
   assert.match(await text(), /760/); await shot('sec-t65', '[id="st-sec.g.tA"]'); ok('A with the 6½ in top flange: A 760 in², worked (sec.g.tA, tyb, tI)');
+  // the strand editor draws, and its note gives this beam's own limit from the void (1 in)
+  await itab('gird'); await p.click('#gSubs [data-gsub="str"]'); await until(() => p.evaluate(() => !!document.querySelector('#strandEditHost svg')), 30000, 'the strand editor');
+  assert.match(await p.textContent('#strandEditHost'), /2 in from its edges, 1 in from a void/); assert.match(await p.textContent('#rowsFitNote'), /at least 1 in from the void/); ok('the strand editor: drawn, 1 in from the void');
   // B: the spread box deck beam
   await load('PCINE SBDB48-30', 7, false); await otab('lds'); await until(() => p.evaluate(() => !!document.getElementById('pcineDfNote')), 30000, 'the note');
   const lb = await p.evaluate(() => ({ df: !!document.getElementById('pciDfCard'), pj: (document.getElementById('pcjCard') || {}).textContent || '', t: document.getElementById('pcineDfNote').textContent, all: document.body.textContent }));
