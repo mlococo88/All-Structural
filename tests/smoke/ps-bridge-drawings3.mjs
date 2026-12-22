@@ -33,7 +33,7 @@ try {
   await dwg();
   const L = await ids(), N = L.length;
   for (const [id, lab] of L) { const t = await sheet(id), title = lab.replace(/^\d+\.\s*/, ''), no = +lab.split('.')[0];
-    assert.ok(t.includes(title) && t.includes(`SHEET ${no} OF ${N} SHEETS`), `${id}: ${title}, ${no} OF ${N}`); }
+    assert.ok(t.join(' ').includes(title) /* a long title is broken into lines (CADPS) */ && t.includes(`SHEET ${no} OF ${N} SHEETS`), `${id}: ${title}, ${no} OF ${N}`); }
   let t = await sheet('cover');
   L.forEach(([, lab]) => assert.ok(t.includes(lab.replace(/^\d+\.\s*/, '')), 'cover index: ' + lab));
   ok(`every sheet renders with its title and "n OF ${N}"; the cover lists all ${N}`);
@@ -43,23 +43,23 @@ try {
   assert.ok(t.some(x => /10TH ED\. \(2024\)/.test(x)) && t.some(x => /4TH ED\. \(2026\)/.test(x)), 'editions');
   ['MATERIALS BY GIRDER TYPE (UNITS: SEE THE NOTES)', 'INTERIOR S1', 'EXTERIOR S1', '8.50', '6.80'].forEach(x => assert.ok(t.includes(x), x));
   await shot('h1-notes');
-  t = await sheet('summ');
+  t = await sheet('reac');   // CADPS (2026-12-22): the design summary shares the reactions' sheet on paper D
   ['DESIGN SUMMARY', 'GOVERNING CHECK OF EACH CHECK GROUP PER GIRDER TYPE', 'FLEXURE', 'SHEAR', 'RATING (HL-93 INVENTORY)'].forEach(x => assert.ok(t.includes(x), x));
   // the Summary tab's governing flexure ratio of the first type = the sheet's
   await p.click('#tabBar [data-otab="sum"]'); await p.waitForSelector('#sum-checks', { timeout: 60000 });
   const sumR = await p.evaluate(() => [...document.querySelectorAll('#sum-checks details')].map(d => [d.querySelector('summary b').textContent, [...d.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()))]));
-  await dwg(); t = await sheet('summ');
+  await dwg(); t = await sheet('reac');
   sumR.forEach(([lab, rows]) => rows.forEach(r => assert.ok(t.includes(r[7]), `${lab} ${r[0]}: ratio ${r[7]} on the sheet`)));
   ok(`notes: the editions and each type's materials; summary: ${sumR.reduce((a, q) => a + q[1].length, 0)} governing ratios = the Summary tab's`);
   await shot('h1-summary');
-  r = await p.evaluate(() => ({ n: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="notes"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgi), s: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="summ"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo) }));
-  assert.deepEqual(r, { n: ['proj', 'mat', 'loads', 'own'], s: ['sum'] });
-  await p.click('.dwg-idx tr[data-dsheet="summ"] a[data-dgo="sum"] >> visible=true'); await p.waitForTimeout(500);
+  r = await p.evaluate(() => ({ n: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="notes"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgi), s: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="reac"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi) }));
+  assert.deepEqual(r, { n: ['proj', 'mat', 'loads', 'own'], s: ['an', 'proj', 'sum'] });
+  await p.click('.dwg-idx tr[data-dsheet="reac"] a[data-dgo="sum"] >> visible=true'); await p.waitForTimeout(500);
   assert.equal(await p.evaluate(() => document.querySelector('#tabBar [aria-selected=true]').dataset.otab), 'sum');
   ok('index links: the notes to the Project / Materials / Loads / Owner rules input tabs, the summary to the Summary tab');
   // 2b. H2: the analysis diagrams and the bearing reactions; the reactions of the line the Analysis tab shows = the sheet's
   await dwg(); t = await sheet('diag0');
-  ['GIRDER INTERIOR S1: ANALYSIS DIAGRAMS'].forEach(x => assert.ok(t.includes(x), x)); assert.ok(t.some(x => /^MOMENT ENVELOPES/.test(x)) && t.some(x => /^SHEAR ENVELOPES/.test(x)) && t.some(x => /^DEMANDS: THIS APP'S ANALYSIS/.test(x)), 'diagram titles');
+  assert.ok(t.join(' ').includes('GIRDERS INTERIOR S1, EXTERIOR S1: ANALYSIS DIAGRAMS'), 'title'); assert.ok(t.some(x => /^MOMENT ENVELOPES/.test(x)) && t.some(x => /^SHEAR ENVELOPES/.test(x)) && t.some(x => /^DEMANDS: THIS APP'S ANALYSIS/.test(x)), 'diagram titles');
   await shot('h2-diagrams');
   await p.click('#tabBar [data-otab="an"]'); await p.waitForTimeout(800);
   const an = await p.evaluate(() => { const c = [...document.querySelectorAll('.card, section')].find(e => /Reactions \(unfactored, kip\)/.test(e.textContent) && e.querySelector('tbody'));
@@ -71,7 +71,7 @@ try {
   ok(`analysis diagrams sheet; bearing reactions: the Analysis tab's ${an.rows.length} support rows (${an.g || 'the line shown'}) on the sheet`);
   await shot('h2-reactions');
   r = await p.evaluate(() => ({ d: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="diag0"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi), r: [...document.querySelectorAll('.dwg-idx tr[data-dsheet="reac"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi) }));
-  assert.deepEqual(r, { d: ['an', 'loads'], r: ['an', 'proj'] });
+  assert.deepEqual(r, { d: ['an', 'loads'], r: ['an', 'proj', 'sum'] });
   ok('index links: the diagrams and the reactions to the Analysis tab');
   // 3. DXF and Print all
   await dwg();
@@ -84,7 +84,7 @@ try {
   // 3b. H3: camber / haunch, end zone, diaphragms, deck (a project with the deck design on and two diaphragms)
   await seed(() => { const P = PSBModel.newProject(); P.project.name = 'Batch H3 sheets'; P.base.deck.on = true; P.base.loads.diaph = [{ P: 5, a: 40 }, { P: 5, a: 80 }]; localStorage.setItem('psb2.project.current', PSBModel.exportJSON(P)); });
   await dwg();
-  const L3 = (await ids()).map(q => q[0]); ['camb0', 'camb1', 'endz0', 'endz1', 'diaph', 'diapht', 'deck'].forEach(id => assert.ok(L3.includes(id), id + ' in ' + L3.join(',')));
+  const L3 = (await ids()).map(q => q[0]); ['camb0', 'endz0', 'diaph', 'diapht', 'deck'].forEach(id => assert.ok(L3.includes(id), id + ' in ' + L3.join(',')));
   t = await sheet('camb0'); assert.ok(t.includes('CAMBER AND HAUNCH AT THE TENTH POINTS (IN)') && t.includes('CAMBER AT MIDSPAN (IN)') && t.some(x => /HAUNCH BUILD-UP AT THE (CL|℄) BEARINGS/.test(x)), 'camber sheet');
   await shot('h3-camber');
   t = await sheet('endz0'); assert.ok(t.includes('SPLITTING / BURSTING STEEL (5.9.4.4.1)') && t.includes('CONFINEMENT STEEL (5.9.4.4.2)') && t.some(x => /^SPLITTING ZONE H\/4 = /.test(x)) && t.some(x => /^REQUIRED 1\.5D = /.test(x)), 'end zone sheet');
@@ -96,7 +96,7 @@ try {
   // the Camber & deflection tab's haunch at midspan and the End zone tab's splitting ratio of the type shown are on the sheets
   await p.click('#tabBar [data-otab="camb"]'); await p.waitForTimeout(800);
   const hb = await p.evaluate(() => { const c = document.getElementById('card-cbhaunch'); const tr = c && c.querySelector('tr.sel'); return tr ? tr.lastElementChild.textContent.trim() : null; });
-  await dwg(); t = await sheet('camb0'); const t1 = await sheet('camb1'); assert.ok(hb && (t.includes(hb) || t1.includes(hb)), 'haunch at midspan ' + hb);
+  await dwg(); t = await sheet('camb0'); assert.ok(hb && t.includes(hb) /* CADPS: both types on this sheet */, 'haunch at midspan ' + hb);
   r = await p.evaluate(() => [...document.querySelectorAll('.dwg-idx tr[data-dsheet="deck"] a, .dwg-idx tr[data-dsheet="endz0"] a, .dwg-idx tr[data-dsheet="camb0"] a, .dwg-idx tr[data-dsheet="diaph"] a')].filter(a => a.offsetParent !== null).map(a => a.dataset.dgo || a.dataset.dgi));
   assert.deepEqual(r, ['camb', 'mat', 'end', 'gird@card-split', 'dd', 'layout', 'deck', 'dd']);
   const pages3 = await p.evaluate(() => { let got = null; const o = SharedDxf.printSheets; SharedDxf.printSheets = l => { got = l.length; }; document.getElementById('dwg_printAll').click(); SharedDxf.printSheets = o; return got; });
@@ -105,7 +105,7 @@ try {
   // 4. paper B
   await p.selectOption('#dwg_paper', 'B'); await p.waitForTimeout(500);
   const LB = await ids();
-  for (const [id, lab] of LB.filter(([id]) => /^(cover|notes|summ|reac|camb|endz|diaph|deck|diag)/.test(id))) { const tt = await sheet(id); assert.ok(tt.includes(lab.replace(/^\d+\.\s*/, '')), id); }
+  for (const [id, lab] of LB.filter(([id]) => /^(cover|notes|summ|reac|camb|endz|diaph|deck|diag)/.test(id))) { const tt = await sheet(id); assert.ok(tt.join(' ').includes(lab.replace(/^\d+\.\s*/, '')), id); }
   ok(`paper B: ${LB.length} sheets (${LB.filter(([id]) => /^(cover|notes|summ|reac|camb|endz|diaph|deck|diag)/.test(id)).map(q => q[0]).join(', ')} rendered)`);
   await shot('h1-summary-B');
   await p.selectOption('#dwg_paper', 'D'); await p.waitForTimeout(300);
