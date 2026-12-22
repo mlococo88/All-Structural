@@ -1492,7 +1492,7 @@ function susSolveT(m, G, loads, opts) {
       '<tr><td class="lft">Maximum: lane on the positive areas × DF</td><td>' + fx(e.lane.max * sc, 2) + '</td><td>' + su + '</td></tr>' +
       '<tr class="gov"><td class="lft"><b>Maximum, linearized</b></td><td><b>' + fx(e.max * sc, 2) + '</b></td><td>' + su + '</td></tr>' +
       '<tr><td class="lft">Minimum: truck + lane on the negative areas</td><td>' + fx(e.min * sc, 2) + '</td><td>' + su + '</td></tr>' + ex + '</table>' +
-      '<p class="note">Max = DF·[(1 + IM)·Σ P·η + w·∫η⁺ dX]. The lane is placed only where the ordinate has the sign sought (AASHTO LRFD 3.6.1.3.1 for HL-93). The truck is scanned in both directions' + (M.live.type === 'HL93' ? ', with the rear spacing at 14 ft and at the maximum' : '') + '. The full-theory row loads the same placement and solves h again, with H = H_w + h.</p>');
+      '<p class="note">Max = DF·[(1 + IM)·Σ P·η + w·∫η⁺ dX]. The lane is placed only where the ordinate has the sign sought (AASHTO LRFD 3.6.1.3.1 for HL-93). The truck is scanned in both directions' + (M.live.type === 'HL93' ? ', with the rear spacing at 14 ft and at the maximum' : '') + (M.live.type === 'HS20' ? '' : ' (best position to 1/4 ft, and each axle exactly at the section)') + '. The full-theory row loads the same placement and solves h again, with H = H_w + h.</p>');
     return h;
   }
   function wireIL() {

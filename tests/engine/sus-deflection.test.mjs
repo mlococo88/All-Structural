@@ -273,8 +273,8 @@ test('FVV: full-theory V and v at the envelope placements against finite differe
     const G = E.susGeom(m), Href = E.susEnvelope(m, G, { nPts: 2, step: 40, tstep: 200, exact: false }).Href, ctx = E.susILctx(m, G, Href);
     for (const q of ['V', 'v']) for (const [sk, x, w, ref] of FD[k][q]) {
       const xx = q === 'V' && x === 2000 ? x - 1e-6 : x, e = E.susEnvAt(m, G, ctx, q, sk, xx, {});
-      // the reference is for the placement found when it was written; the placement may improve later, so solve the pinned one's successor and compare with 0.6 %
-      const f = E.susFull(m, G, e); rel(f[w + 'X'] * (q === 'v' ? 12 : 1), ref, 0.006, `${k} ${q} ${sk} ${x} ${w}`);
+      // the references are for the placements of 2026-12-22 (FVV); the search has since improved (ACC: up to 0.9 % more), so a value may be the larger, not the smaller
+      const f = E.susFull(m, G, e), got = Math.abs(f[w + 'X'] * (q === 'v' ? 12 : 1)); assert.ok(got >= Math.abs(ref) * 0.9999 && got <= Math.abs(ref) * 1.01, `${k} ${q} ${sk} ${x} ${w}: ${got} vs ${ref}`);
     }
   }
 });
@@ -305,4 +305,48 @@ test('FVV: value used = the larger of linearized and full (default, old saves) o
   const v = mem.Vp[20].f; close(d.maxG, Math.max(v.max, v.maxX) / Math.SQRT1_2, 1e-3, 'diagonal used');
   const m2 = E.susDefaultModel(); m2.il.gov = 'full'; const e2 = E.susEnvelope(m2, E.susGeom(m2), o); e2.rows.forEach((z, i) => { if (z.V.maxX != null) close(z.V.maxG, z.V.maxX, 1e-12, 'full'); close(z.V.max, env.rows[i].V.max, 1e-12, 'lin unchanged'); });
   const rx = E.susReactions(m, G, env), t1 = rx.rows.find(q => q.key === 't1'); close(t1.truss, r[0].V.maxG - env.rows.filter(z => z.sk === 's1').at(-1).V.minG, 1e-9, 'tower: end shears of the two spans');
+});
+
+// ACC (2026-12-22): the envelope search and the lane integral against a brute-force scan on an independently coded influence line (direct sinh / cosh, its own cable-length
+// constant by numerical integration): every truck position at 0.05 ft, both directions, rear spacing 14 and 30 ft; lane = the positive / negative area on the same grid.
+function bruteEnv(g, I, H, Hw, key, x, q, Pc) {
+  const d0 = 0.05, EI = 29000 * I / 144, k = 8 * g.f / g.L / g.L, EA = 28000 * 400, c = Math.sqrt(H / EI), sp = { s1: [0, g.L1, (g.hT - 20) / g.L1], main: [g.L1, g.L, 0], s2: [g.L1 + g.L, g.L2, -(g.hT - 20) / g.L2] };
+  const simp = (f, a, b, n) => { const h = (b - a) / n; let s = f(a) + f(b); for (let i = 1; i < n; i++) s += f(a + i * h) * (i % 2 ? 4 : 2); return s * h / 3; };
+  const U = (L, a) => (1 - Math.cosh(c * (a - L / 2)) / Math.cosh(c * L / 2)) / c / c;
+  let Ls = 2 * 150 * Math.pow(1.16, 1.5), B = 0;   // backstays 150 ft with a 60 ft drop
+  for (const [, L, t] of Object.values(sp)) { Ls += simp(z => Math.pow(1 + (t - k * (L - 2 * z) / 2) ** 2, 1.5), 0, L, 2000); B += simp(z => k * (k * z * (L - z) / 2 - k * U(L, z)) / H, 0, L, 4000); }
+  const D = Ls / EA + B, [x0, L] = sp[key], hu = X => { for (const [s0, Ln] of Object.values(sp)) if (X >= s0 && X <= s0 + Ln) { const a = X - s0; return k * (a * (Ln - a) / 2 - U(Ln, a)) / H / D; } return 0; };
+  const mh = -k * U(L, x), vh = -k * Math.sinh(c * (L / 2 - x)) / Math.cosh(c * L / 2) / c, y = k * x * (L - x) / 2, sL = Math.sinh(c * L);
+  const Gm = a => (a <= x ? Math.sinh(c * (L - x)) * Math.sinh(c * a) : Math.sinh(c * (L - a)) * Math.sinh(c * x)) / c / sL, G0 = a => (a <= x ? a * (L - x) : x * (L - a)) / L;
+  const Gv = (a, right) => (a < x || (a === x && !right)) ? -Math.cosh(c * (L - x)) * Math.sinh(c * a) / sL : Math.sinh(c * (L - a)) * Math.cosh(c * x) / sL;
+  const eta = (X, right) => { const h = hu(X), a = X - x0, on = a >= 0 && a <= L; return q === 'M' ? (on ? Gm(a) : 0) + h * mh : q === 'V' ? (on ? Gv(a, right) : 0) + h * vh : ((on ? G0(a) - Gm(a) : 0) - h * (y + mh)) / H; };
+  const n = Math.round((g.L1 + g.L + g.L2) / d0), lo = new Float64Array(n + 1), hi = new Float64Array(n + 1), jx = q === 'V' ? Math.round((x0 + x) / d0) : -1; let ap = 0, an = 0, pr = 0;
+  const area = z => { if (z > 0) ap += z; else an += z; };
+  for (let i = 0; i <= n; i++) { const l = eta(i * d0, false), r = i === jx ? eta(i * d0, true) : l; lo[i] = Math.min(l, r); hi[i] = Math.max(l, r); if (i) { if (pr * l >= 0) area((pr + l) / 2 * d0); else { const t = pr / (pr - l); area(pr * t / 2 * d0); area(l * (1 - t) / 2 * d0); } } pr = r; }
+  if (Pc) return { max: Pc * Math.max(...hi) + ap * 0.64, min: Pc * Math.min(...lo) + an * 0.64 };
+  let mx = 0, mn = 0; for (const rs of [14, 30]) { const o = [0, 14 / d0, (14 + rs) / d0].map(Math.round); for (const dir of [1, -1]) for (let i = -o[2]; i <= n + o[2]; i++) { let a = 0, b = 0; for (let j = 0; j < 3; j++) { const z = i - dir * o[j]; if (z >= 0 && z <= n) { a += [8, 32, 32][j] * hi[z]; b += [8, 32, 32][j] * lo[z]; } } if (a > mx) mx = a; if (b < mn) mn = b; } }
+  return { max: mx * 1.33 + ap * 0.64, min: mn * 1.33 + an * 0.64 };
+}
+test('ACC: envelope values against a brute-force scan (0.05 ft) on an independent influence line, three truss stiffnesses, two bridges', () => {
+  for (const [L, f, hT] of [[2000, 200, 210], [2150, 219.54, 282.14]]) for (const fac of [0.1, 1, 5]) {
+    const m = E.susDefaultModel(); Object.assign(m.geom, { L, f, hT }); m.truss.mode = 'I'; m.truss.I = 4.5e6 * fac;
+    const G = E.susGeom(m), h = E.susSolve(m, G, G.spans.map(s => ({ t: 'w', X1: s.x0, X2: s.x0 + s.L, w: 0.64 })), { hOnly: true }).h, H = G.Hw + h, ctx = E.susILctx(m, G, H);
+    for (const [q, sk, fr] of [['M', 'main', 0.2], ['M', 's1', 0.05], ['M', 's1', 0.9], ['V', 'main', 0], ['V', 'main', 0.4], ['V', 's1', 0.8], ['V', 'main', 1], ['v', 'main', 0.3], ['v', 's1', 0.5]]) {
+      const Ln = sk === 'main' ? L : 750, x = +(Ln * fr).toFixed(6), b = bruteEnv(m.geom, m.truss.I, H, G.Hw, sk, x, q), e = E.susEnvAt(m, G, ctx, q, sk, q === 'V' && fr === 1 ? x - 1e-6 : x, {});
+      for (const w of ['max', 'min']) rel(e[w], b[w], 2e-4, `L ${L}, I x ${fac}, ${q} ${w} ${sk} ${fr}L`);
+    }
+  }
+  // HS20-44 lane: the 26-kip load just beside the section for shear
+  const m = E.susDefaultModel(); m.live.type = 'HS20'; const G = E.susGeom(m), ctx = E.susILctx(m, G, 25000), b = bruteEnv(m.geom, 4.5e6, 25000, G.Hw, 'main', 500, 'V', 26), e = E.susEnvAt(m, G, ctx, 'V', 'main', 500, {});
+  rel(e.max, b.max, 2e-4, 'HS20 V max'); rel(e.min, b.min, 2e-4, 'HS20 V min');
+});
+test('ACC: lane integrals of the truss Green\'s function in closed form (susGseg, susGxseg), flexible truss included', () => {
+  // against a fine midpoint sum of G and dG/dx (200,000 strips); L/lambda = 10 and 100. Simpson with 24 intervals (before) was off by 47 % at the span end for L/lambda = 100
+  for (const [c, L] of [[0.005, 2000], [0.025, 4000]]) for (const [x, a1, a2] of [[0, 0, L], [300, 0, 300], [300, 300, L], [0.4 * L, 0.1 * L, 0.7 * L], [L, 0.2 * L, L], [0.4 * L, 0.6 * L, 0.61 * L]]) {
+    let gm = 0, gv = 0; const N = 200000, h = (a2 - a1) / N; for (let i = 0; i < N; i++) { const a = a1 + (i + 0.5) * h; gm += E.susG(c, L, x, a) * h; gv += E.susGx(c, L, x, a, false) * h; }
+    close(E.susGseg(c, L, x, a1, a2), gm, 1e-6 * E.susU(c, L, L / 2), `M ${c} ${x} ${a1}-${a2}`); close(E.susGxseg(c, L, x, a1, a2), gv, 1e-6 / c, `V ${c} ${x} ${a1}-${a2}`);
+  }
+  // whole span = U; nearly rigid truss (c -> 0) = the simple beam
+  rel(E.susGseg(0.01, 1500, 400, 0, 1500), E.susU(0.01, 1500, 400), 1e-12, 'U'); rel(E.susGseg(1e-7, 1000, 400, 200, 900), E.susM0seg(1000, 400, 200, 900), 1e-6, 'simple beam');
+  assert.ok(isFinite(E.susGseg(0.7, 4000, 2000, 0, 4000)), 'no overflow at cL = 2,800');
 });
