@@ -176,3 +176,12 @@
 - **Reworded:** Gusset check A8 to the FHWA-IF-09-014 values that are left; the "Decisions" line now also points to the logs under `pending/`.
 - **Kept:** the Concrete Beam ASD entry, because it holds the link to `Concrete Beam ASD.html#old`.
 - **How verified:** `node tests/check-syntax.mjs`; `git diff` shows list items only.
+
+## 2026-12-22 — PR: claude/tools-hss-card-1222 (THSS) — the "HSS Beam Design" card is removed; HSS is named on the Steel Beam Design card   [navigation only]
+- **Why (engineer, 2026-12-22):** the two cards open the same app and look like two apps ("It's a little bit confusing … Get rid of that"). The card was added 2026-11-13 (SBHSS, above).
+- **Where:** `tools.html`, the section with `<div class="name">Steel Beam Design</div>`.
+- **Before:** two cards. (1) `<div class="desc">Multi-span steel beam analysis and design, composite, torsion, batch.</div>` (2) `<a class="card" href="Steel%20Beam%20Design%20-%20AISC%2015th.html#hss" target="_blank"><div class="name">HSS Beam Design</div><div class="desc">Rectangular, square and round HSS: flexure, shear, compression, tension, torsion and interaction (beam, member check and batch). Part of Steel Beam Design: opens it with an HSS section for a new project; a project already open is kept.</div><span class="tag">AISC 360-16</span></a>`
+- **After:** card (2) deleted; card (1) `<div class="desc">Multi-span steel beam analysis and design, composite or non-composite: W, S, HP, M, channel, and HSS (rectangular, square, round) and pipe sections; member check, torsion, batch.</div>`
+- **Not changed:** `Steel Beam Design - AISC 15th.html`. Its `#hss` address still starts an HSS beam, so a bookmark of the old card keeps working. No calculation, key or saved format is touched.
+- **How to start an HSS beam now:** Steel Beam Design → Section & Material → Shape family → HSS.
+- **How verified:** `tests/smoke/home-projects.mjs`, `tests/smoke/home-sync.mjs`, `tests/check-syntax.mjs`; the page shows one Steel Beam card and no link with `#hss`.
