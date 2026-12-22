@@ -12660,3 +12660,37 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
   - The same beam with 32 strands (22 + 10): a = 5.40 in, above the cell: no change; with 36: φM_n −1.9 %. With an 8 in deck: no change up to 36 strands, −0.9 % with 42.
 - **How verified:** new `tests/engine/psbridge-hollowflex.test.mjs` (the hand check; A_v, S_v, C = T and M_n against a strip integration for rectangular cells and round voids, with and without a topping, both methods, and with the strand not fully developed; every library shape with no void or a block above it identical to the engine without the module; the worked steps). Full psbridge engine suite.
 - **Other copies:** a design made earlier with a box beam or a voided slab and a shallow or no topping should be recomputed. The MIDAS Beam Excel add-in ports parts of this engine (its own repository, not checked here).
+
+## 2026-12-22 — PR: claude/ps-subtabs (SUBT-PS) — sub-tabs on the long output tabs   [display only; no result, report or print changes]
+### Request
+Engineer, 2026-12-10, in the Steel Bridge chat ("split up most or all of the output tabs … otherwise it's just a really long scrolling tab", built there as SUBT); 2026-12-22: "Do them all, use your judgements to answer questions".
+### Where
+- New `shared/subtabs.js` (`window.SharedSubtabs.init`), made from the Steel Bridge app's SUBT block (`apps/steel-bridge/index.html`, which keeps its own copy): fixlog/shared-subtabs.md.
+- `apps/ps-bridge/index.html`: loads it before `shared/steps.js`; `drawOut` is now `kvKeep(); drawOut0(); if (SUBT) SUBT.apply(); kvApply();` (was without the third call); the block
+  `SUBT-PS` after the SECOL block holds the list of sub-tabs; SECOL gives `C_OPEN(section)`, which opens a folded card a link leads into.
+### Sub-tabs ("All" last on each, everything as before)
+| Tab | Sub-tabs |
+|---|---|
+| Summary | Verdict · Bridge · Girders · Open items (owner approvals / waivers, checks not run) |
+| Section properties | Section · Strands · Worked steps |
+| Loads & LLDF | Loads · Distribution factors · Every girder line · Worked steps |
+| Analysis | Diagrams · Stations · Loads and reactions · Worked steps |
+| Losses | Losses · Strand rows · Estimates · Worked steps |
+| Stresses | Governing · Along the girder · Pier, fatigue and cracking · Worked steps |
+| Flexure | Results · Graphics · At the pier · Worked steps |
+| Shear | Results · Graphics · Tie and development · Interface shear · Worked steps |
+| End zone & hold-down | Splitting and confinement · Draped and debonded strands · Worked steps |
+| Camber & deflection | Midspan · Live-load deflection · Along the girder · Worked steps |
+| Handling | Lifting and hauling · Lateral stability · Worked steps |
+| Rating | Governing · Along the girder · Legal and permit vehicles · Worked steps |
+| Cost estimate | Summary · Line items · Unit prices · Worked steps |
+
+None on Deck, Report, Drawings, Auto design, Compare, Nomenclature and 3D view.
+### Behaviour
+- A tab opens on the sub-tab last used there, else its first. New display-only key `psb2.subTab` (`{ tab: label }`); no saved project or other key changes.
+- A sub-tab with nothing in it is not offered (a simple span has no "At the pier"). A card the list does not name shows in every sub-tab.
+- A § link, a check summary link or any in-app jump first opens the sub-tab of its target.
+- A sub-tab that holds a failing check has a red dot on its button, so a failure is not hidden behind a sub-tab that is not open.
+- Printing the page prints every card, without the buttons. The Report is built from the results, not from what is shown.
+### Tests
+New smoke `tests/smoke/ps-bridge-subtabs.mjs`. `tests/lib.mjs` `openPage`: PS Bridge opens with every tab on "All" (the read of `psb2.subTab`) unless `{ subTabs: true }`, so the other smokes read whole tabs as before.
