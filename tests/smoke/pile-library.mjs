@@ -63,7 +63,16 @@ const pdlbMask = async (p, t) => { if (!PDLB_MASK) return t;
     .replace(/(?:<|≥|\\geq)(?=\s?(?:\\;)?\s?(?:L_\{b,req\}|Lb,req))/g, '~')
     .replace(/(#LR# ft)(✗ NG|✓ OK|NG|OK)/g, '$1~')
     .replace(/(effective bond length ≥ required:D\/C = )[\d.]+( \(AASHTO 10\.9\.3\.5; §[\d.]+\))(FAIL|PASS)/g, '$1~$2~'); };
-const state = async p => ({ text: await pdlbMask(p, await text(p)), inputs: await p.evaluate(() => localStorage.getItem('micropile_lrfd_inputs_v1')) });
+// PDPHI (2026-12-22, wording only: phi presets and citations checked against the 10th Ed.). While A predates it (A's file has no
+// "PDPHI (2026-12-22"), the old phrases below are read as the new ones; every other character, and every number, must still be identical.
+let PDPHI_MASK = false;
+const PDPHI = [['10.7.3.13.4 (fixity; verify)', 'C10.7.3.13.4 (depth to fixity)'], ['0.90 composite / 0.95 steel \u2014 verify', '0.90 composite / 0.95 steel'],
+  ['AASHTO LRFD 10th 10.7.3.13.4, verify', 'AASHTO LRFD 10th Ed. C10.7.3.13.4'], ['AASHTO \u03c6 presets (provisional).', 'AASHTO \u03c6 presets.'],
+  ['Status: best-guess starting points for ', 'Status: values of the AASHTO LRFD 10th Ed. (2024); starting points for '],
+  ['Items marked \u26a0 were not confirmed in reference search.', ' \u03c6c 0.90 is the composite value (steel only: 0.95).'],
+  ['\u26a0 Micropile structural', 'Micropile structural'], ['\u26a0 Extreme event', 'Extreme event']];
+const pdphiMask = t => PDPHI_MASK ? PDPHI.reduce((x, [a, b]) => x.split(a).join(b), t) : t;
+const state = async p => ({ text: pdphiMask(await pdlbMask(p, await text(p))), inputs: await p.evaluate(() => localStorage.getItem('micropile_lrfd_inputs_v1')) });
 const change = async p => {   // HDRS: the chip (lib()) leaves the Project rail tab open, which has no number input: the next rail tab (Pile) first
   if (!(await p.evaluate(() => [...document.querySelectorAll('.input-rail input[type=number]')].some(x => x.offsetParent && x.value !== '')))) { await p.evaluate(() => [...document.querySelectorAll('.rail-tabs button')].find(b => !/^Project/.test(b.textContent)).click()); await p.waitForTimeout(400); }
   await p.evaluate(() => { const i = [...document.querySelectorAll('.input-rail input[type=number]')].find(x => x.offsetParent && x.value !== '');
@@ -74,6 +83,7 @@ const same = (a, b, m) => { const eq = JSON.stringify(a) === JSON.stringify(b); 
 console.log(`pile-library: ${FILE}  A = ${REF} (${sha})  B = working tree`);
 PDLB_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDLB (2026-11-10');
 PDRL_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDRL (2026-11-12');
+PDPHI_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDPHI (2026-12-22');
 if (PDLB_MASK) console.log('  (A predates PDLB: L_b,req values, its check and the PDLB note masked in the A vs B text)');
 const A = await run(path.join(ADIR, FILE)), B = await run(path.join(REPO, FILE));
 const a0 = await state(A.p), b0 = await state(B.p); same(a0, b0, 'on load: page text and autosaved inputs identical');

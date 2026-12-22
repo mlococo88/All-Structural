@@ -419,3 +419,29 @@ test('MBE A12.8.1: M4 Whitmore buckling (A 2 x 2031) and partial planes (A 2568 
   const r = rf(a12, 'SP3-Y'); near(r[0], -0.087, 5e-4, 'Inventory, tool'); near(r[1], -0.113, 5e-4, 'Operating, tool');
   near(r[0], -0.09, 0.006, 'Inventory vs published'); near(r[1], -0.11, 0.005, 'Operating vs published');
 });
+
+// LRIV (2026-12-22): LFR rivet shear source. Std. Spec. Table 10.56A (30 / 38 ksi; unknown 25, engineer's M6; x 0.80 above 50 in) or the MBE table (4th Ed. Table 6B.5.3.1-1,
+// p. 6-181, = Table 6A.6.12.5.1-1, p. 6-82, which Table L6B.2.6.1-1 refers rivets to: 27 / 32 / 43 ksi x (1 - 0.25 L/50), 0.75 above 50 in), or the lower of the two.
+// Hand values, one 7/8 in rivet: A_b = pi(0.875)^2/4 = 0.601320 in^2.
+const rivP = (src, grade, nR, p) => { const P = GPR.defaults(); P.method = 'lfr'; if (src === undefined) delete P.rivL; else P.rivL = src; const m = P.members[2]; m.fast.grade = grade; m.fast.nR = nR; m.fast.p = p; if (nR * p > 20) P.plates.poly = P.plates.poly.map(([x, y]) => [x * 3, y * 3]); return GPR.compute(JSON.parse(JSON.stringify(P))); };
+test('LRIV: MBE and Std. Spec. rivet shear by hand (Grade 1, 2, unknown; L_j 15, 45 and 54 in), each source and the lower of the two', () => {
+  const Ab = Math.PI * 0.875 ** 2 / 4;
+  // [grade, rows, pitch, L_j, Std. Spec. ksi x factor, MBE ksi x factor]
+  const H = [['r1', 6, 3, 15, 30, 32 * (1 - 0.25 * 15 / 50)], ['r2', 6, 3, 15, 38, 43 * 0.925], ['r0', 6, 3, 15, 25, 27 * 0.925], ['r1', 10, 5, 45, 30, 32 * 0.775], ['r2', 10, 5, 45, 38, 43 * 0.775], ['r0', 10, 5, 45, 25, 27 * 0.775], ['r1', 10, 6, 54, 30 * 0.8, 32 * 0.75], ['r2', 10, 6, 54, 38 * 0.8, 43 * 0.75], ['r0', 10, 6, 54, 25 * 0.8, 27 * 0.75]];
+  for (const [g, nR, pt, Lj, fs, fm] of H) { const N = nR * 4 * 2 /* 4 lines, 2 plates */;
+    for (const [src, f] of [['std', fs], ['mbe', fm], ['min', Math.min(fs, fm)]]) { const R = rivP(src, g, nR, pt), c = chk(R, 'L2-U1-FS'), q = c.cap.lfr['+'];
+      near(q.C, N * f * Ab, 1e-6, `${g} L_j ${Lj} ${src}`); near(q.rivC.std.C, N * fs * Ab, 1e-6, 'std side'); near(q.rivC.mbe.C, N * fm * Ab, 1e-6, 'mbe side'); near(q.rivC.Lj, Lj, 1e-9, 'L_j'); } }
+  // the crossover joint lengths of the note: 50(1 - 30/32)/0.25 = 12.5, 50(1 - 25/27)/0.25 = 14.8, 50(1 - 38/43)/0.25 = 23.3 in; at 50 in Grade 1: 24 against 30 ksi
+  near(50 * (1 - 30 / 32) / 0.25, 12.5, 0.01, 'G1'); near(50 * (1 - 25 / 27) / 0.25, 14.8, 0.02, 'unknown'); near(50 * (1 - 38 / 43) / 0.25, 23.3, 0.05, 'G2'); near(32 * 0.75, 24, 1e-9, '50 in');
+});
+test('LRIV: a project saved without the field keeps the Std. Spec. values with a warning where the MBE table gives less; new projects use the lower; LRFR unchanged', () => {
+  assert.equal(GPR.defaults().rivL, 'min'); const Q = GPR.normalize((() => { const P = GPR.defaults(); delete P.rivL; return P; })()); assert.equal(Q.rivL, 'std'); assert.equal(GPR.normalize({ ...GPR.defaults(), rivL: 'zz' }).rivL, 'std');
+  const w = R => R.warnings.map(x => String(x.text || x)).filter(x => /^LFR rivet shear, the MBE table gives less/.test(x));
+  const A = GPR.compute(Q), B = GPR.compute(GPR.defaults()), rf = (R, id, lvl) => chk(R, id).rf[R.cases.findIndex(c => c.meth === 'lfr' && c.lvl === lvl)].RF, lr = R => R.checks.flatMap(c => c.cap.lrfr ? Object.values(c.cap.lrfr).map(q => q.C) : []);
+  // chord group, continuous chord: 48 rivets x 2 plates = 96 planes, L_j = 43 in, unknown rivets: 96(25)(0.60132) = 1443.2; 96(27)(1 - 0.25(43)/50 = 0.785)(0.60132) = 1223.5 kip
+  near(chk(A, 'CH-FS').cap.lfr['+'].C, 1443.2, 0.05, 'CH-FS std'); near(chk(B, 'CH-FS').cap.lfr['+'].C, 1223.5, 0.05, 'CH-FS lower');
+  // dF: DC 192.8 + DW 30.9 = 223.7, LL 192.8 kip (chord forces 700/507.2, 110/79.1, 560/367.2): (1443.2 - 1.3(223.7))/(2.17(192.8)) = 2.754 ... HS20 is the second column, LL 147.8: 3.593 / 2.908
+  near(rf(A, 'CH-FS', 'Inventory'), (1443.17 - 1.3 * 223.7) / (2.17 * 147.8), 0.002, 'RF std'); near(rf(B, 'CH-FS', 'Inventory'), (1223.52 - 1.3 * 223.7) / (2.17 * 147.8), 0.002, 'RF lower');
+  assert.equal(w(A).length, 1); assert.match(w(A)[0], /CH-FS: L_j 43\.00 in, 1443\.2 kip used, 1223\.5 kip by MBE/); assert.equal(w(B).length, 0);
+  assert.deepEqual(lr(A), lr(B));
+});
