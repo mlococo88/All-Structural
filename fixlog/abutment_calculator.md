@@ -18038,3 +18038,9 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Saved data (§5):** additive `frCalc.basis` ("unf" | "fac"; absent = "unf"). **Other copies:** none.
 - **Also (pending log):** the independent wingwall → Retaining Wall Designer hand-off is closed as not built (engineer decision 2026-12-13).
 - **Open items:** whether the factored basis should become the default for new projects (engineer).
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/abutment_calculator.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; ABPUB), both copies of the ABFR / ABWSS / ABCUT / ABKEY follow-up note ((3) the keeper block is drawn since ABKEYDW, #2064; (5) the Input ID remark is in the ABKEY entry), and the keeper defaults (engineer 2026-12-15; ABCORB).
+- **Hand-offs decided (engineer 2026-12-13):** no independent-wingwall → Retaining Wall Designer hand-off; the FR and WS-on-substructure forces are not sent to or read from Bridge Substructure Loading; no FR vertical couple. The "Hand-offs" item is removed from the pending log.
+- **ABPUB, items not compared and why (from the deleted note):** the backwall self-weight (the example's backwall has a corbel and a stepped seat); the stem's vertical-load and TU terms (the example enters per-foot loads from its girder program and the 2nd Ed. γ_TU = 0.50; the app builds them from per-girder reactions and the pad shear, with γ_TU = 1.00 by decision TUCR); the pile forces (the example's Design Step P); wind (2nd Ed. base pressures). Bearing at 1.13 ft from the stem centroid: matched.
