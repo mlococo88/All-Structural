@@ -47,7 +47,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     t = await p.evaluate(() => { const d = document.querySelector('[data-pdhu]'); return d ? d.innerText || d.textContent : ''; });
     assert.match(t, /Z = 40\.0 ft/); assert.match(t, /9 × 19\.4 = 174\.6 kip/); assert.match(t, /Single piles govern/); ok('ticked: Module 11 works the block and the single piles (174.6 kip against 225 kip)');
     let r = await o.report(); assert.match(r.t, /Group uplift/); assert.match(r.t, /Block weight, soil only/); assert.match(r.t, /AASHTO 10\.7\.3\.11/); assert.equal(r.bad, 0); ok('Report: worked steps, summary row, no unresolved text');
-    const f = await p.evaluate(k => { const v = JSON.parse(localStorage.getItem(k)); return [v.hpGrpUpl, v.hpGrpTu, v.hpGrpGam]; }, o.KEY); assert.deepEqual(f, [true, 0, 'eff']); ok('saved with the project');
+    const f = await p.evaluate(k => { const v = JSON.parse(localStorage.getItem(k)); return [v.hpGrpUpl, v.hpGrpTu ?? null, v.hpGrpGam ?? null]; }, o.KEY); assert.deepEqual(f, [true, null, null]); ok('saved with the project; the untouched fields are not written');
     assert.deepEqual(o.errs, []); console.log(`${n} checks passed`);
   } finally { await o.b.close(); }
 }

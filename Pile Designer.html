@@ -10079,10 +10079,8 @@ const DEFAULT_INPUTS = {
   // load at the pile head, kip; missing / 0 = largest drag load); hpNPTip (tip resistance mobilized, %; missing = 100, the deepest neutral
   // plane); hpNPzS (bottom of the settling soil, ft below grade; missing / 0 = to the toe); hpNPBias (bias on the static side resistance,
   // C10.7.3.3; missing = 1.0); hpNPRigid (the toe cannot move: neutral plane at the bottom of the settling soil)
-  // PDHU (2026-12-22): H-pile group uplift (10.7.3.11), optional: check on / off, factored group uplift (kip, 0 = n x T_u), block unit weight
-  hpGrpUpl: false,
-  hpGrpTu: 0,
-  hpGrpGam: "eff",        // "eff": the layer gamma as entered (effective below water) | "sub": gamma - 62.4 pcf throughout
+  // PDHU (2026-12-22): H-pile group uplift (10.7.3.11), optional saved fields, written only when set (missing = off): hpGrpUpl (check on),
+  // hpGrpTu (factored group uplift, kip; missing / 0 = n x T_u), hpGrpGam ("eff": the layer gamma as entered | "sub": gamma - 62.4 pcf)
   // materials
   fc: 4000,
   fcGrout: 4000,
