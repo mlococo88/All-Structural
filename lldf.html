@@ -899,8 +899,10 @@ function bridgeWarnings(p,geo,Kg){
     warn("Type (b/c): concrete deck on spread box beams (Tables 4.6.2.2.2b/3a-1). Where S > 18 ft the lever rule is used automatically.","info");
     if(p.skew>0) warn("Skew: moment ×(1.05−0.25 tanθ)≤1.0; shear ×[1+(√(Ld/12)/6S)·tanθ] (Table 4.6.2.2.3c-1 range 6≤S≤11.5).","info");
     /* LLWD (2026-12-01, I7): the shear skew correction of Table 4.6.2.2.3c-1 (b, c) applies for 6.0 ≤ S ≤ 11.5 ft (AASHTO LRFD 10th Ed.) */
-    if(Math.max(p.skew||0,p.skewV||0)>0&&(geo.Savg<6.0||geo.Savg>11.5)) warn(`Spacing S = ${f2(geo.Savg)} ft is outside the range 6.0 ≤ S ≤ 11.5 ft of the skew shear correction for spread boxes (Table 4.6.2.2.3c-1). The correction is extrapolated.`,undefined,
-      [`S = ${f2(geo.Savg)} ft outside 6.0–11.5 ft for the skew shear correction (Table 4.6.2.2.3c-1)`,[["Used:","the correction is extrapolated."]]]);
+    /* CTBC (2026-12-22): checked at each girder's own S (memberSpacing), the S its shear skew correction uses since SHLL-A; was S_avg only */
+    if(Math.max(p.skew||0,p.skewV||0)>0){ const out=[]; for(let j=0;j<p.Nb;j++){ const S=memberSpacing(p,j); if(S<6.0||S>11.5) out.push(`B${j+1} (${f2(S)} ft)`); }
+      if(out.length) warn(`Spacing S is outside the range 6.0 ≤ S ≤ 11.5 ft of the skew shear correction for spread boxes (Table 4.6.2.2.3c-1) at ${out.join(", ")}. The correction is extrapolated.`,undefined,
+        [`S outside 6.0–11.5 ft for the skew shear correction (Table 4.6.2.2.3c-1) at ${out.length} girder${out.length>1?"s":""}`,[["Girders:",out.join(", ")+" (each girder's own S, as in its correction)."],["Used:","the correction is extrapolated."]]]); }
   } else if(p.type==="d"){
     const Nc=Math.max(1,p.Nb-1);
     const chk=(key,val)=>{const r=CELLR[key]; if(val<r.min||val>r.max){const hi=r.max===Infinity?"∞":r.max;

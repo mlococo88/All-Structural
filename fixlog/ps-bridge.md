@@ -12624,3 +12624,94 @@ on paper D and B, fill off / color / hatch / both (same entity counts, e.g. stee
 
 ## 2026-12-21 — SHLL-IJ — The PS35-D4 rule (I or J out of range) from the shared engine (no result changes)
 - `engine/lldf-fg.js` compute: `IJout`, `gV` from `SharedLLDF.boxShear` (was written here). Bit-identical on 40,000 random inputs. fixlog/shared-lldf.md SHLL-IJ.
+
+## 2026-12-22 — TS0 — no deck slab (t_s = 0) on a skewed bridge: no negative moment distribution factor   [§4 CALCULATION CHANGE: type (k) girders with t_s = 0 and skew > 0]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"), the pending note of 2026-12-12 from the MIDAS Beam add-in chat.
+- **Problem:** `engine/pbd-lldf-flexure.js` `distFactors` guards `ts3 = Math.max(ts**3, 1e-6)`, so with t_s = 0 the term K_g / (12 L t_s³) is about 10⁹. c₁ = 0.25 (K_g / (12 L t_s³))^0.25 (S/L)^0.5 is then about 13 in the check case below and r_M = 1 − c₁ tan^1.5 θ is **negative** from θ = 30°: DF_M, the LL+IM moments and the stresses have the wrong sign (**unconservative**). At every skew c_V = 1 + 0.20 (12 L t_s³ / K_g)^0.3 tanθ was about 1.0000: the shear increase of a skewed bridge was lost (**unconservative**, not in the note). The PCI, NEBT and NEDBT I-girders and the MassDOT spread boxes with t_s = 0 are affected; NEXT and types (f) / (g) are not.
+- **Where:**
+  - `apps/ps-bridge/engine/lldf-shared.js`: new `noSlabOn(inp)`, `noSlab(df, inp, g)`, `nsNote(df)`; `adjust`: `if (!applies(df0, inp, g)) return noSlab(df0, inp, g);` (was `return df0;`). `noSlab`: `skM = 1, skV = 1 + 0.20 * kv * Math.tan(θ)`, `kv = SharedLLDF.KG_SIMPLE_BY.k.v` (0.85); `df.ns = { kv, rM0, cV0 }`. Innermost, so the lever rule, the rigid section, the LL-O options, RIDOT's cases and the pier factors take it.
+  - `engine/lldf-lever.js` `wantsRun`: `|| !!(W.PSBLldfShared && W.PSBLldfShared.noSlabOn(inp))`, so a project without the complete cross-section record takes it too.
+  - `engine/worked.js` (anchor `// TS0 (2026-12-22)`): steps `ld.skM`, `ld.skV` for `df.ns`; no `ld.c1` step then. `ui/loads.js` `#ts0Note`. `engine/sections.js` `noTopText`: "(on a skewed bridge no skew reduction r_M is taken on it)".
+- **Before:** r_M = 1 − 0.25 (K_g / (12 L 10⁻⁶))^0.25 (S/L)^0.5 tan^1.5 θ; c_V = 1 + 0.20 (12 L 10⁻⁶ / K_g)^0.3 tanθ.
+- **After:** r_M = 1.0; c_V = 1 + 0.20 (0.85) tanθ. The factors before skew are not changed: PS-42 (engineer 2026-11-14) keeps the type (k) equations with t_s = 0, flagged as likely very conservative.
+- **Decisions (stated in the tool, `#ts0Note` and the worked steps):** (1) r_M is a reduction and its coefficient has no value without a slab, so it is not taken; (2) the shear correction is an increase, so it is kept, with the constant the specification gives for the stiffness term.
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table 4.6.2.2.2e-1 (r_M, types a, e, k), Table 4.6.2.2.3c-1 (c_V), Table 4.6.2.2.1-3 (constant values, type (k): (12 L t_s³ / K_g)^0.3 = 0.85).
+- **Check case:** interior girder, S 8 ft, L 100 ft, I 260,741 in⁴, A 789 in², y_b 24.73 in, h 54 in, haunch 2 in, E_cg/E_cd 1.25, t_s = 0. e_g = 54 + 2 − 24.73 = 31.27 in; K_g = 1.25 (260,741 + 789 × 31.27²) = 1,290,300 in⁴; g_M2 = 4.430 (not changed); g_V2 = 0.2 + 8/12 − (8/35)² = 0.8144.
+  - θ = 30°: r_M −4.617 → 1.0, DF_M −20.45 → **4.430**; c_V 1.0002 → 1 + 0.17 (0.57735) = 1.0981, DF_V 0.8146 → **0.8944**.
+  - θ = 45°: r_M −11.80 → 1.0, DF_M −52.29 → **4.430**; c_V 1.0004 → 1.1700, DF_V 0.8147 → **0.9529**.
+  - θ = 0: no change. t_s = 8 in, 30°: DF_M 0.646, no change.
+- **How verified:** new `tests/engine/psbridge-ts0.test.mjs` (NEDBT and BT, interior and exterior, 20° / 30° / 45°, with and without `inputs.lever`; a slab, NEXT D and a box beam not changed; the steps and the note). Full psbridge engine suite.
+- **Other copies:** the MIDAS Beam Excel add-in ports `distFactors` (its own repository, not checked here).
+
+## 2026-12-22 — HOLF — the void of a hollow section is no longer counted as concrete in the flexural stress block   [§4 CALCULATION CHANGE: box beams and voided slabs whose stress block goes below the top slab]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"); found while adding the PCI Northeast box deck beams, which are placed with no topping.
+- **Problem:** `engine/pbd-lldf-flexure.js` `flexure()` takes the compression zone as b_eff × h_f and, below it, the girder's top flange width b_w = b_tf. For a box beam or a voided slab b_tf is the full beam width, so a stress block deeper than the top slab counted the void as concrete: c too small, ε_t and φ too high, M_n too high (**unconservative**). `engine/strcomp.js` (strain compatibility) had the same block. The negative-moment block has its own check (PS-34) and is not changed.
+- **Where:**
+  - new `apps/ps-bridge/engine/hollowflex.js` (`window.PSBHollowFlex`), loaded in `index.html` just before `engine/strcomp.js`. It wraps the global `flexure()` (`wrap`): the engine's result object itself is returned when the section has no void or β₁c and a stay above the top of the void; else c is solved again (bisection) with the void out. `after(inp, R)` puts the midspan record on `R.fMid.hol` for the worked steps (`engine/holddown.js`, anchor `const holF`).
+  - `engine/strcomp.js` `makeFlexure` `at(c)`: `const v = zv != null && a > zv + 1e-9 ? HF.voidOf(g, cp, a) : null; if (v) { C -= k * v.A; MC -= k * v.S; }` (was C and MC of the full width only).
+  - `engine/worked-strength.js` `flexure()`: `else if (f.hol && window.PSBHollowFlex) window.PSBHollowFlex.steps(…)`: steps z_v, c, a, A_v, A_c, S_v, S_c, f_ps, M_n. `ui/flexure.js`: `#fxHolNote`, "into the void" beside c / a. `report/builders.js` `holNotes`: the assumption in the report.
+- **Before:** C = 0.85 f′c [(b − b_w) h_f + b_w a]; M_n = A_ps f_ps (d_p − a/2) + 0.85 f′c (b − b_w) h_f (a/2 − h_f/2) with b_w = the full beam width.
+- **After:** C = 0.85 f′c A_c, A_c = (b − b_w) h_f + b_w a − A_v; M_n = A_ps f_ps d_p − 0.85 f′c S_c, S_c = [(b − b_w) h_f² + b_w a²]/2 − S_v, with A_v and S_v the area of the void within the depth a and its first moment about the top. One rectangular cell w_v wide from the depth z_v: c = [A_ps f_pu − 0.85 f′c ((b − b_w) h_f + w_v z_v)] / [0.85 f′c β₁ (b_w − w_v) + k A_ps f_pu / d_p]. f_ps, d_p, ε_t and φ as before, at the new c.
+- **Decisions (stated in the tool, `#fxHolNote` and the report):** the void as the app draws it, without its corner chamfers (a little less concrete, conservative). d_v keeps d_p − a/2 with the deeper a (the compression resultant is higher than a/2, so this is conservative; 0.9 d_e usually governs).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) 5.6.2.2 (the stress block acts over the concrete in compression), 5.6.3.1.1 (Eq. 5.6.3.1.1-1, -3), 5.6.3.2.2, 5.5.4.2 (φ), 5.6.3.2.5 (strain compatibility).
+- **Check case:** MassDOT B48-36 adjacent box, b = 47.5 in, h = 36 in, top slab 5.5 in, cell 37.5 × 25 in, no topping, f′c 8 ksi (β₁ 0.65), 42 strands of 0.6 in, 270 ksi low-relaxation: 22 at 2.25 in, 20 at 4.25 in, fully developed. A_ps = 9.114 in², d_p = 36 − 3.202 = 32.798 in.
+  - Before: c = 9.114(270) / [0.85(8)(0.65)(47.5) + 0.28(9.114)(270)/32.798] = 10.655 in, a = 6.926 in (below the 5.5 in slab), f_ps = 245.4 ksi, M_n = 5,468 kip-ft, ε_t = 0.00650, φ = 1.00, **φM_n = 5,468 kip-ft**.
+  - After: c = [9.114(270) − 0.85(8)(37.5)(5.5)] / [0.85(8)(0.65)(10) + 0.28(9.114)(270)/32.798] = 16.229 in, a = 10.549 in; A_v = 37.5(10.549 − 5.5) = 189.3 in², A_c = 47.5(10.549) − 189.3 = 311.7 in²; f_ps = 270(1 − 0.28(16.229)/32.798) = 232.6 ksi; A_ps f_ps = 2,120 kip = 0.85(8)(311.7). S_c = 47.5(10.549²)/2 − 37.5(10.549² − 5.5²)/2 = 1,123.6 in³; M_n = [2,120(32.798) − 6.8(1,123.6)]/12 = 5,157 kip-ft; ε_t = 0.003(33.75/16.229 − 1) = 0.00324, φ = 0.853, **φM_n = 4,400 kip-ft** (−19.5 %).
+  - The same beam with 32 strands (22 + 10): a = 5.40 in, above the cell: no change; with 36: φM_n −1.9 %. With an 8 in deck: no change up to 36 strands, −0.9 % with 42.
+- **How verified:** new `tests/engine/psbridge-hollowflex.test.mjs` (the hand check; A_v, S_v, C = T and M_n against a strip integration for rectangular cells and round voids, with and without a topping, both methods, and with the strand not fully developed; every library shape with no void or a block above it identical to the engine without the module; the worked steps). Full psbridge engine suite.
+- **Other copies:** a design made earlier with a box beam or a voided slab and a shallow or no topping should be recomputed. The MIDAS Beam Excel add-in ports parts of this engine (its own repository, not checked here).
+
+## 2026-12-22 — PR: claude/ps-cad (CADPS) — drawings: 0.125 in minimum text, numbered sections, fuller sheets; two drawing errors fixed   [display / export only: no computed value changes]
+### Request
+Engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"): the open part of MDSTY in `pending/ps-bridge.md` (text 0.125 in minimum, section bubbles, better sheet fill), as the Steel Bridge app's CAD-2 to CAD-5.
+### Drawing errors fixed (please note)
+1. **Deck sheet, top bars drawn too low** (`ui/sheets.js` `deck()`, anchor `const yT =`). The engine's `R.deck.neg.dEff` = t_s − cover − d_b/2 (`engine/pbd-handling-deck.js` `const dEff=ts-cover-dbar/2`) is the depth from the **soffit**, the
+   compression face for negative moment. The sheet took it from the top of the slab.
+   - Before: `const yT = ts - +Dk.neg.dEff` (above the soffit) and `D.dimV(lD, yT, ts, …, 'D TOP = <>')`.
+   - After: `const yT = +Dk.neg.dEff` and `D.dimV(lD, 0, yT, …, 'D TOP = <>')`; the note says "D TOP FROM THE SOFFIT, D BOT FROM THE TOP OF THE SLAB".
+   - Check case: t_s 8 in, top cover 2.5 in, 0.31 in² bars (d_b = √(4 × 0.31/π) = 0.628 in): d_top = 8 − 2.5 − 0.314 = 5.186 in. The top bars were drawn 8 − 5.186 = 2.814 in above the soffit (5.2 in below the top of the slab); now 5.186 in above it, 2.5 in clear below the top.
+     The printed dimension (5 3/16 in), the design and the Deck tab were right. The Steel Bridge app has no such figure.
+2. **Notes cut short.** `X_().str(asc(t))` cuts a text at 250 characters (the DXF limit of one TEXT) and the notes were cut there before they were broken into lines, so a longer note lost its end (e.g. "THE ENTERED HAUNCH 2.00 IN IS THE MINI").
+   New `noteS(t)` (anchor `const noteS`) converts word by word; used in the three `wrap(notes.map(…))` and in the numbered notes (`wrap([noteS(s)], wc)`).
+### Text and layout (`apps/ps-bridge/ui/sheets.js`)
+- **Minimum text** (anchor `TMIN = 0.125`): `floorD(D)` wraps `D.text` so a text is at least 0.125 in high plotted, in the drawings, tables and title block, on paper D and B. Before: 0.06 to 0.10 in for most texts.
+- **What no longer fitted beside its line is in the sheet's notes:** the deck thickness and haunch (section), the bays (plan, only where the chain's texts would touch: then `W_cc = …` is dimensioned), the girder section (where wider than the spacing).
+  The camber midspan labels, the elevation's strand row labels (leaders) and the plot legends were moved apart.
+- **Sections numbered** (MassDOT Bridge Manual Part I 4.2.1.1): `bubble`, `cutMark`, `secNumbers`. The strand pattern's two sections are cut on the girder elevation at ℄ bearing and midspan. On the elevation the circle gives the section number over the sheet it is drawn on, with a
+  triangle in the direction of sight; beside the title, the number over the sheet it is cut on. No detail bubbles, as in the Steel Bridge app.
+- **Sheet fill:** `girderSheets`: girder types whose drawing is the same share one sheet, its title and note naming each type and the camber listed per type. `combine`: on paper D, consecutive small sheets of one kind share a sheet where they fit at the scale each would have alone.
+  On paper B: the camber, end zone and deck tables on their own sheets (`cambt`, `endzt`, `deckt`), a wide table continued by columns (`colSplit`), a long one by rows (`blockPages`).
+
+| Bridge | Paper D before → after | Paper B now |
+|---|---|---|
+| new project (1 span, 2 types) | 17 → 11 | 18 |
+| 3 spans, 6 types, diaphragms, deck | 42 → 21 | 39 |
+
+### Drawings tab (`ui/drawings.js`)
+A sheet's `ids` lists the drawings on it. The index links are those of every drawing on the sheet (`srcOf(s)`), a saved sheet choice that is now part of a combined sheet shows that sheet, and the ticked sheets are kept by drawing (`ticked`, `tickSheet`): a drawing ticked on
+paper B stays ticked on the paper D sheet that holds it. The note above the index states the text height, the section numbering, the shared sheets and, per paper, the combined sheets or separate tables.
+### Governing provision
+MassDOT CAD standard (0.125 in minimum text) and Bridge Manual Part I 4.2.1.1 (section numbering), as the Steel Bridge app's CAD-2 to CAD-5. No design provision is involved.
+### Saved data
+None changed (`psb2.ui` `dwg.sheet` read as before).
+### Tests
+- New `tests/engine/psbridge-cad.test.mjs`: four bridges on both papers: every text at least 0.125 in, every sheet fits, no two texts overlap; the section numbers and sheet numbers of each cut and title agree; every number of the one-drawing-a-sheet set (`combine: false`) is in the combined set; the deck bars; no note cut.
+- The tests that look sheets up by girder type build with `combine: false` (`psbridge-drawings`, `-drawings-h`, `-dimarrows`), with the paper B tables read from their own sheets; the four drawings smokes have the new sheet lists.
+
+## 2026-12-22 — PR: claude/ps-pier-opt (LLSH-OPT) — the pier distribution factors also with a live-load distribution option on   [§4 CALCULATION CHANGE: spans made continuous with "Exterior not less than interior" or "Shear skew correction: Exterior girders only" chosen on the Cross-section tab]
+- **Request:** engineer, 2026-12-22 ("Do them all, use your judgements to answer questions"); found while preparing the shear skew taper option (SHLL).
+- **Problem:** `engine/lldf-opt.js` `run()` called the engine itself, `W.computeAll(inp)`, not the function it was given. LLSH-PIER (2026-12-11) and LLSH-PIER2 (2026-12-17) are applied in that function (`engine/holddown.js` `engine0`), so with either option on
+  the negative moment near an interior support and the live-load reaction there took the span's factors, not those at L = ½(L₁ + L₂). Unconservative for the longer span of a pier (its span factor is the smaller), conservative for the shorter one. Both options off (the default): never affected.
+- **Where:** `apps/ps-bridge/engine/lldf-opt.js`, anchor `// LLSH-OPT (2026-12-22`.
+- **Before:** `try { return W.computeAll(inp); } finally { W.distFactors = base; }`
+- **After:** `const eng = i => W.computeAll(i); try { return W.PSBLldfPier ? W.PSBLldfPier.run(inp, eng) : eng(inp); } finally { W.distFactors = base; }`: the pier factors come from the same wrapped chain, so the options act on them too. In `adjust`, the interior girder of
+  "Exterior not less than interior" is computed at the length of the call: `ii = Object.assign({}, src, { L: inp.L, S: o.Sint, …` (`L: inp.L` new; it matters only where the interior line has another girder type, whose own inputs held the span length).
+- **Governing provision:** AASHTO LRFD 10th Ed. (2024) Table C4.6.2.2.1-1 (negative moment near an interior support and the interior reaction of a continuous span: the average of the two adjacent spans), Art. 4.6.2.2.1.
+- **Check case:** 80-110-80 ft made continuous, PCI BT-72, 5 girders at 9 ft, t_s 8 in, K_g 2,229,523 in⁴, skew 30°, "Exterior not less than interior: Yes", interior girder of span 2 (the option itself does not touch it). L_pier = ½(80 + 110) = 95 ft.
+  K_g/(12 L t_s³) = 2,229,523/(12 × 95 × 512) = 3.820; g_M2 = 0.075 + (9/9.5)^0.6 (9/95)^0.2 (3.820)^0.1 = 0.7659; r_M = 1 − 0.25(3.820)^0.25 (9/95)^0.5 tan^1.5 30° = 0.9528; DF_M,pier = **0.7298**. M_LL+IM per lane at the pier 2,004.05 kip-ft.
+  - Before: DF_M (L = 110 ft) 0.7051: M_LL,n = 1,413.0 kip-ft, M_u = 3,388.8 kip-ft.
+  - After: 0.7298: M_LL,n = 1,462.5 kip-ft, M_u = 3,388.8 + 1.75(1,462.5 − 1,413.0) = **3,475.5 kip-ft** (+2.6 %), the same as with no option.
+  - The interior girder of span 1 (L = 80 ft): 3,594.0 → 3,490.2 kip-ft (−2.9 %).
+- **How verified:** new `tests/engine/psbridge-llshopt.test.mjs` (the hand check; interior girders the same with and without an option; exterior girders the larger of the two factors at L_pier; the reactions; a simple span unchanged). `psbridge-lldfopt`, `-llshpier`, `-llshpier2`, `-mixed`, `-psmix` pass unchanged.
+- **Assumption stated in the tool:** none new: the pier note (Loads & LLDF and Analysis tabs, report) now also shows with an option on.
+- **Other copies:** none. A continuous design with one of the two options on should be recomputed.

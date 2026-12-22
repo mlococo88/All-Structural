@@ -1840,3 +1840,8 @@ errors). Screenshot of Cranes & setups after Add setup checked by eye.
 - **Test changed deliberately:** `tests/smoke/crane-drawings.mjs` clicked the first `#dwgIdx tr:nth-child(3) [data-dgr]`; each link now exists twice (the column and its folded copy, one of them hidden), so it clicks the visible one (`>> visible=true`).
 - **How verified:** new `tests/smoke/crane-drawings-index.mjs`; `crane-drawings.mjs` (with the selector above), `crane-drawings-select.mjs`, `crane-sheets.mjs` pass; screenshots at 1440 and 390 px checked (no overlapping text, no sideways scroll).
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/crane-pick.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** verification against published worked examples (X-4, engineer 2026-12-13), sheet index beside the preview (CRDWIDX, #2057), output pop-out windows (OPOP, #2066).
+- **Sources looked for on 2026-12-08 and not reachable (for a later comparison):** ITI "Ground bearing pressure – practical applications" slides; the CICA / CANZ guidance note (its sample outrigger reaction); an engrXiv paper on HDPE mats; a CSCE 2017 paper. Wanted: a worked outrigger-reaction example (rigid-body float loads from crane weights and CGs, e.g. a manufacturer's outrigger-load printout) and a Boussinesq stress-at-depth example.

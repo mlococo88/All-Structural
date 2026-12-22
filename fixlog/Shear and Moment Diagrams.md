@@ -2064,3 +2064,8 @@ Review of 2026-11-07, LOW findings. L7 (closed-form FER) is a separate PR. Every
 - **Check case:** `node tests/smoke/smd-popout.mjs`: an arrow after every output tab; the Report window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/Shear and Moment Diagrams.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; SMVER), output pop-out windows (OPOP, #2061).
+- **Local references searched on 2026-12-08 (from the deleted note):** the AASHTO LRFD Design Examples and FHWA-NHI-15-047 hold no closed beam-diagram example with all its inputs. Their only continuous-beam tables are the deck-strip dead load moments (FHWA steel example Design Step 2.5, Table 2-1; NHI-15-047 Table 7.3.2.4-1; four 9'-9" bays with 3'-11 1/4" overhangs), from an analysis program on an "equivalent span" model; the parapet load and position, the wearing-surface extent and the support model are not given, so they cannot be entered here. A textbook unequal-span example is still wanted.
