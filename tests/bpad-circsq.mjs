@@ -34,7 +34,8 @@ const ready = p => p.waitForFunction(() => typeof S !== 'undefined' && typeof co
 
 /* page-side builder of the hand case (runs in the page). m: conc.circModel, or null = a save without the field */
 const BUILD = `(function(o){
-  const s=defaultState(); s.plate.B=18; s.plate.N=18; s.plate.t=1.5; s.anchor.dia=1; s.anchor.grade='f1554_55'; s.anchor.hef=o.hef||12;
+  const s=defaultState(); s.col={shapeType:'W',shape:'W12X65',custom:false,d:12.1,b:12.0};   /* BPDEF (2026-12-22): the old default column, for a like-for-like comparison with origin/main */
+  s.plate.B=18; s.plate.N=18; s.plate.t=1.5; s.anchor.dia=1; s.anchor.grade='f1554_55'; s.anchor.hef=o.hef||12;
   s.anchor.nx=2; s.anchor.ny=2; s.anchor.edx=3; s.anchor.edy=3; s.anchor.head='hvyhexhead'; s.anchor.torqued=false;
   s.conc.fc=4; s.conc.shape='circle'; s.conc.D=36; s.conc.Bx=36; s.conc.By=36; s.conc.H=60; s.conc.cracked=true; s.grout.present=false;
   s.forceModel.method='elastic'; s.conc.plate_off_x=o.ox||0; s.conc.plate_off_y=o.oy||0;
@@ -60,7 +61,8 @@ async function calc(src, specs) {
       const strip = o => JSON.parse(JSON.stringify(o, (k, v) => (k === 'steps' || typeof v === 'function') ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v)));
       for (const sp of specs) { S = mergeState(build(sp)); S.proj.date = '2026-01-01'; try { refreshAll(); } catch (e) { out[sp.id + '.refreshErr'] = String(e); }
         CC = computeAll();
-        out[sp.id] = { cc: strip(CC), caps: CC.combos.map(c => strip(comboCapacities(CC, c))), checks: strip(allChecks()), validation: strip(VALIDATION) }; }
+        out[sp.id] = { cc: strip(CC), caps: CC.combos.map(c => strip(comboCapacities(CC, c))), checks: strip(allChecks()),
+          validation: strip(Object.assign({}, VALIDATION, { warns: (VALIDATION.warns || []).filter(t => !/ the column .* in plan/.test(t)) })) }; }   /* BPDEF: without the new overlap warning (display only; tests/smoke/bpad-default.mjs) */
       return out; }, { specs, BUILD });
     return { R, errs };
   } finally { await b.close(); }

@@ -1091,7 +1091,9 @@ function defaultState(){
     plate:{ B:18, N:18, t:1.5, exc_x:0, exc_y:0, grade:"a36", holeDia:0,
             shape:"rect", D:24 },   /* BC-1 (2026-11-01): shape "rect" (B × N, every save before BC-1) | "circle" (diameter D; double-nut pole base) */   /* B along x (width), N along y (length); holeDia 0 = AISC DG1 Table 2.3 oversized hole; holeType (BPHT, stored once picked; absent = from holeDia): see bpHoleTypeOf */
     /* column footprint — for schematic + DG1 bearing interface */
-    col:{ shapeType:"W", shape:"W12X65", custom:false, d:12.1, b:12.0 },   /* d along y, b along x */
+    /* BPDEF (2026-12-22): was W12X65 (b 12.0, d 12.1), whose flange tips lie under the default anchors at ±6 in. W10X33 leaves 0.52 in
+       between the 3 in plate washers and the flange tips. A save without a column field keeps the old one (mergeState). */
+    col:{ shapeType:"W", shape:"W10X33", custom:false, d:9.73, b:7.96 },   /* d along y, b along x */
     /* anchors: layout by faces */
     anchor:{ dia:1.0, grade:"f1554_36", hef:12,
              nx:2, ny:2,           /* bolts along each direction (grid) */
@@ -1295,6 +1297,9 @@ function mergeState(st){
   out.print.combos=(st&&st.print&&st.print.combos)||{};
   if(!Array.isArray(out.combos)||!out.combos.length) out.combos=defaultCombos();
   if(oldHead) out.anchor.head=oldHead;
+  /* BPDEF (2026-12-22): the default column changed; a save (anything but a new project, {}) that lacks a column field was designed with the old one */
+  if(st && Object.keys(st).length){ const oc={shapeType:"W",shape:"W12X65",custom:false,d:12.1,b:12.0}, sc=(st.col&&typeof st.col==="object")? st.col : {};
+    Object.keys(oc).forEach(k=>{ if(sc[k]===undefined) out.col[k]=oc[k]; }); }
   /* BC-6 migration (2026-11-02): the default of conc.circHefReduce changed from applied (true) to not applied (false).
      A save without the field (every save before BC-6, the active design and each anchor group's data) was designed
      with the old default: set it to true explicitly, so it keeps its results. A stored choice is kept.
@@ -14197,6 +14202,18 @@ function installLimits(){
 }
 
 /* ---------------- VALIDATION ---------------- */
+/* BPDEF (2026-12-22): anchors whose nut or washer overlaps the column in plan (it cannot be installed). The washer over the hole as bpHw()
+   chooses it: a square plate washer (sides along x and y in a grid; its inscribed circle on a bolt circle) or a round one. The column: a W as
+   its two flanges and web (an anchor between the flanges is fine); a tube or a custom outline as the whole outline, inside included.
+   Geometry only: no result uses it. Returns the anchor numbers. */
+function bpColClash(){
+  const hw=bpHw(), r=hw.top.W/2, sq=hw.top.kind==="plate" && !bpCircPattern(), cd=colDims(), ex=+S.plate.exc_x||0, ey=+S.plate.exc_y||0, w=wshapeOf(S.col.shape), isW=!S.col.custom && S.col.shapeType==="W", q=isW? ((w.tf&&w.tw)? [w.tf,w.tw] : BPFEA_W8[w.name]) : null;
+  const round=!S.col.custom && !isW && hssOf(S.col.shape).kind==="HSSround", rects=q? [[-cd.b/2,cd.b/2,cd.d/2-q[0],cd.d/2],[-cd.b/2,cd.b/2,-cd.d/2,-cd.d/2+q[0]],[-q[1]/2,q[1]/2,-cd.d/2,cd.d/2]] : [[-cd.b/2,cd.b/2,-cd.d/2,cd.d/2]], tol=1e-6;
+  /* distance from (x, y) to a rectangle or, for a square washer, whether the two rectangles overlap */
+  const hit=(x,y,[x0,x1,y0,y1])=>{ const dx=Math.max(x0-x,0,x-x1), dy=Math.max(y0-y,0,y-y1); return sq? dx<r-tol && dy<r-tol : Math.hypot(dx,dy)<r-tol; };
+  return anchorCoords().map((p,i)=>{ const x=p.x-ex, y=p.y-ey; if(!round) return rects.some(k=>hit(x,y,k))? i+1 : 0;
+    const nx=sq? Math.max(Math.abs(x)-r,0) : 0, ny=sq? Math.max(Math.abs(y)-r,0) : 0; return (sq? Math.hypot(nx,ny) : Math.hypot(x,y)-r)<cd.b/2-tol? i+1 : 0; }).filter(n=>n);
+}
 let VALIDATION={errs:[],warns:[],blockers:[]};
 function validateInputs(){
   const warns=[],errs=[]; const P=S.plate,A=S.anchor,C=S.conc,sp=anchorSpec(A.dia),g=anchorGeom();
@@ -14281,6 +14298,8 @@ function validateInputs(){
     }
     if(S.tRebar.present || S.vRebar.present) errs.push({block:true, code:"model", msg:"Anchor reinforcement (tension or shear rebar) is not available with the bolt-circle layout in this version: the rebar layouts are built on anchor rows of a rectangular grid. Turn off Tension / Shear Reinforcement (concrete breakout is then checked as plain concrete, Condition B)."});
   }
+  { const cl=bpColClash(), hw=bpHw();   /* BPDEF */
+    if(cl.length) warns.push("Anchor"+(cl.length>1?"s ":" ")+cl.join(", ")+" with "+(cl.length>1?"their ":"its ")+fmt(hw.top.W,2)+" in "+(hw.top.kind==="plate"?"plate washer":"washer")+" overlap"+(cl.length>1?"":"s")+" the column ("+colDims().label+") in plan"+(S.col.custom||S.col.shapeType!=="W"?", or stand"+(cl.length>1?"":"s")+" inside its outline":"")+": it cannot be installed like this. Move the anchors (edge distances), enlarge the plate or change the column. The calculations do not account for it."); }
   if(Math.min(g.ca_x_pos,g.ca_x_neg,g.ca_y_pos,g.ca_y_neg)<1.5*A.dia) warns.push("Anchor edge distance to concrete is small; splitting/blowout may govern (§17.9).");   /* BPL3: all four edges */
   if(standoffParams().hasStandoff && standoffParams().z>8*S.anchor.dia) warns.push("Exposed stand-off length exceeds 8·d; bending may govern and lateral stability should be verified.");
   /* ---- ACI 318-19 §17.9 installation limits (cast-in), BP-T1 (2026-10-21) ----

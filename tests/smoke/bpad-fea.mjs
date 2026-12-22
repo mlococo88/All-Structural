@@ -21,7 +21,7 @@ const off = await set(() => ({ fea: CC.fea, tab: !!document.querySelector('[data
 ok(!off.keys.includes('fea') && !off.tab && off.n === 3 && off.fm.fea === undefined && !off.saved, 'off by default: no tab, no "(FEA)" combinations, nothing in the result object or the saved data');
 
 // ---- the base case: 22 x 22 x 1.5 A36, W12X65, 4 anchors 1 in F1554-36 at +-8.5, hef 12, P = -20 kip, Mx = 1200 kip-in
-const base = () => { Object.assign(S.plate, { B: 22, N: 22, t: 1.5, grade: 'a36', shape: 'rect', exc_x: 0, exc_y: 0 }); Object.assign(S.anchor, { edx: 2.5, edy: 2.5, nx: 2, ny: 2, dia: 1, hef: 12, pattern: 'grid' }); Object.assign(S.conc, { Bx: 40, By: 40 }); S.combos = [{ name: 'A', P: -20, Vx: 5, Vy: 0, Mx: 1200, My: 0 }]; S.detailCombo = 0; delete S.forceModel.fea; };
+const base = () => { Object.assign(S.plate, { B: 22, N: 22, t: 1.5, grade: 'a36', shape: 'rect', exc_x: 0, exc_y: 0 }); Object.assign(S.anchor, { edx: 2.5, edy: 2.5, nx: 2, ny: 2, dia: 1, hef: 12, pattern: 'grid' }); Object.assign(S.conc, { Bx: 40, By: 40 }); Object.assign(S.col, { shapeType: 'W', shape: 'W12X65', custom: false }); S.combos = [{ name: 'A', P: -20, Vx: 5, Vy: 0, Mx: 1200, My: 0 }]; S.detailCombo = 0; delete S.forceModel.fea; };
 await p.addScriptTag({ content: 'window.__base=' + base.toString() });
 const before = await set(() => { __base(); refreshAll(); return { T: CC.combos[0].perAnchor.map(q => q.t), ch: allChecks().map(c => [c.label, c.dcr]), sum: (S.ui.tab = 'tabSummary', buildTabs(), document.getElementById('page_tabSummary').innerText) }; });
 near(Math.max(...before.T), 27.68, 0.01, 'option off: rigid-plate anchor tension, kip');
