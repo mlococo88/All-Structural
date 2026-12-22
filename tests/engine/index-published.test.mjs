@@ -84,8 +84,8 @@ test('[2A] Section 2, steel only (constructibility, App. A6): lambda_f, lambda_p
 //   y = 8(2444)/2611 = 7.49 in, M_p = 77,016 kip-in = 6418 kip-ft; D_t = 8 + 2 + 42 + 1.25 = 53.25 in, D_p = 7.49 > 0.1D_t, M_n = 6418(1.07 - 0.7(7.49)/53.25)
 //   = 6235 kip-ft; 0.42D_t = 22.37 in. The zone with b_eff = 96 in reproduces these; with 102 in it gives M_p 6462.4, M_n 6316.1 kip-ft.
 // [NHI] Steps 3.8 and 3.10: Y = 6.26 in, M_p 7538 kip-ft (exact 7535.4 from unrounded forces), D_p <= 0.1D_t, M_n = M_p but <= 1.3R_hM_y = 6080 kip-ft.
-//   The zone's M_n is 7535.4: it does not apply Eq. 6.10.7.1.2-3 (stated in the tool, IXASM_ZN.comp; fixlog/index.md "Needs engineer" N7, open;
-//   [CALC] note in pending/index.md). Its D_t counts the haunch above the steel (66.375 in; the example's 63.625 leaves it out), same M_n here.
+//   The zone's plastic M_n is 7535.4; with the staged moments entered it applies Eq. 6.10.7.1.2-3 (IXMY, 2026-12-22; next test). Its D_t
+//   counts the haunch above the steel (66.375 in; the example's 63.625 leaves it out), same M_n here.
 test('[2A] / [NHI] composite zone, positive Mp, Dp, Dt and Mn (6.10.7.1.2)', () => {
   const C2A = { ...S1, Fy: 50, fc: 4, ts: 8, th: 1.25 };
   const p96 = X.compPlasticPos({ ...C2A, bEff: 96 }), p102 = X.compPlasticPos({ ...C2A, bEff: 102 });
@@ -96,7 +96,70 @@ test('[2A] / [NHI] composite zone, positive Mp, Dp, Dt and Mn (6.10.7.1.2)', () 
   const n = X.compPlasticPos({ Fy: 50, fc: 4, bEff: 117, ts: 8, th: 2.75, d: 55.625, tw: 0.5, bfTop: 14, tfTop: 0.75, bfBot: 14, tfBot: 0.875 });
   near(n.yPNA, 6.26, 0.01, 'NHI D_p'); near(n.Mp, 7535.4, 1e-9, 'NHI M_p (published 7538 from rounded arms)'); rel(n.Mp, 7538, 0.0005, 'NHI M_p vs published');
   near(n.Dt, 66.375, 1e-9, 'NHI D_t with the haunch above the steel (63.625 in the example)'); assert.equal(n.redDpDt, 1);
-  near(n.Mn, 7535.4, 1e-9, 'NHI zone M_n: no 1.3R_hM_y cap (example 6080 kip-ft; N7 / [CALC] note)');
+  near(n.Mn, 7535.4, 1e-9, 'NHI plastic M_n, before the 1.3R_hM_y limit (compPosLimit)');
+});
+
+// IXMY (2026-12-22): staged M_y (Art. D6.2.2) and M_n <= 1.3R_hM_y (Eq. 6.10.7.1.2-3), 10th Ed. = 5th / 7th Ed. on this point.
+// [NHI] Table 3-4 and Step 3.10 (pp. 3-16, 3-46, 3-47): M_DC1 1208, M_DC2 192, M_DW 233 kip-ft; bottom flange S_NC 877.6, S_LT 1208.2, S_ST 1316.2 in^3; top
+//   821.7, 3907.1, 17775.1 in^3; M_D1 1510, M_D2 590, M_AD 2577, M_ybot 4677, M_ytop 40,814 kip-ft; M_n = 1.3(1.0)(4677) = 6080 kip-ft (governs).
+// [2A] Sec. 8.1.1.4 (pp. 36-37), b = 102 in: M_DC1 738, M_DC2 147, M_DW 120 kip-ft; S_NC 887.7, S_LT 1159, S_ST 1248 in^3; M_AD = 42,136 kip-in = 3511 kip-ft.
+//   Its sum prints M_AD as 3489 and M_y = 4776 kip-ft; with its own 3511 the sum is 922.5 + 363.75 + 3511.3 = 4797.6 kip-ft, which the zone matches (4795.3).
+//   Its positive section is not limited (moment redistribution example: the exception of Art. B6.2 is met): zone with posSpan 'contB6' keeps 6235 kip-ft at b = 96 in.
+const NHI = { type: 'composite', Fy: 50, fc: 4, bEff: 117, ts: 8, th: 2.75, d: 55.625, tw: 0.5, bfTop: 14, tfTop: 0.75, bfBot: 14, tfBot: 0.875, Lb: 20 };
+const NHIM = { myDC1: 1208, myDC2: 192, myDW: 233 };
+test('[NHI] / [2A] staged yield moment (D6.2.2) and Mn <= 1.3RhMy (6.10.7.1.2-3)', () => {
+  const y = X.compYieldPos({ ...NHI, ...NHIM }); assert.equal(y.ok, true); assert.equal(y.n, 8);
+  near(y.s.Sbot, 877.6, 0.05, 'S_NC bottom'); near(y.lt.Sbot, 1208.2, 0.05, 'S_LT bottom'); near(y.st.Sbot, 1316.2, 0.05, 'S_ST bottom');
+  near(y.s.Stop, 821.7, 0.05, 'S_NC top'); near(1 / y.lt.invStop, 3907.1, 0.05, 'S_LT top'); near(1 / y.st.invStop, 17775.1, 0.5, 'S_ST top');
+  near(y.lt.I, 51331.2, 0.5, 'I (3n)'); near(y.st.I, 68167.2, 0.5, 'I (n)');
+  near(y.MD1 / 12, 1510, 1e-9, 'M_D1'); near(y.MD2 / 12, 589.5, 1e-9, 'M_D2 (590)'); near(y.MADb / 12, 2577, 0.5, 'M_AD'); near(y.Myb / 12, 4677, 0.5, 'M_ybot'); rel(y.Myt / 12, 40814, 1e-4, 'M_ytop');
+  const z = X.steelZoneCaps({ ...NHI, ...NHIM, posSpan: 'cont' });
+  near(z.MnPos, 6080, 0.05, 'zone M_n+ = published 6080 kip-ft (7535.4 before)'); assert.equal(z.warn.length, 0);
+  assert.ok(z.basis.pos.endsWith('; Mn ≤ 1.3·Rh·My = 6080.0 ft·k (Eq. 6.10.7.1.2-3) governs'), z.basis.pos);
+  assert.ok(z.basis.posW.at(-1).endsWith('1.3·Rh·My = 1.3×1.0×4676.9 = 6080.0 ft·k; Mn⁺ = min(7535.4, 6080.0) = 6080.0 ft·k.'), z.basis.posW.at(-1));
+  const a2 = { type: 'composite', ...S1, fc: 4, ts: 8, th: 1.25, Lb: 20, myDC1: 738, myDC2: 147, myDW: 120 }, y2 = X.compYieldPos({ ...a2, bEff: 102 });
+  near(y2.s.Sbot, 887.7, 0.25, '[2A] S_NC'); near(y2.lt.Sbot, 1159, 1, '[2A] S_LT'); near(y2.st.Sbot, 1248, 1, '[2A] S_ST'); rel(y2.MADb, 42136, 0.001, '[2A] M_AD (kip-in)'); rel(y2.My / 12, 4797.6, 0.001, '[2A] M_y');
+  near(X.steelZoneCaps({ ...a2, bEff: 96, posSpan: 'contB6' }).MnPos, 6235.2, 1e-9, '[2A] exception: not limited');
+});
+test('IXMY: when the limit applies, what is said without the inputs, noncompact sections', () => {
+  const caps = o => X.steelZoneCaps({ ...NHI, ...o }), W = c => c.warn.join('\n');
+  // saved zones (no new field): same Mn, and a plain warning
+  const old = caps({}); near(old.MnPos, 7535.4, 1e-9, 'without inputs: unchanged'); assert.equal(old.warn.length, 1);
+  assert.match(W(old), /1\.3·Rh·My .*has NOT been checked.*If the span is continuous, Mn⁺ = 7535\.4 ft·k may be too high/);
+  assert.match(W(caps({ posSpan: 'cont' })), /has NOT been checked.*This is a continuous span, so Mn⁺ = 7535\.4 ft·k may be too high/);
+  assert.match(W(caps({ posSpan: 'cont', myDC1: 1208, myDC2: 192 })), /Enter M_DC1, M_DC2 and M_DW/);                         // one moment missing: not applied
+  for (const s of ['simple', 'contB6']) { const c = caps({ ...NHIM, posSpan: s }); near(c.MnPos, 7535.4, 1e-9, s); assert.equal(c.warn.length, 0); }
+  const un = caps(NHIM); near(un.MnPos, 6080, 0.05, 'span not stated, moments entered: limit applied'); assert.ok(un.basis.pos.includes('span type not stated'));
+  near(caps({ ...NHIM, posSpan: 'cont', bfTop: 0 }).MnPos, 0, 1e-9, 'no plates and no Zx: nothing computed');
+  assert.match(W(X.steelZoneCaps({ type: 'composite', Fy: 50, d: 24, tw: 0.44, ZxPos: 200, fc: 4, bEff: 96, ts: 8, ...NHIM, posSpan: 'cont' })), /has NOT been checked.*flange plates/);
+  // the limit does not raise a lower Dp/Dt-reduced value
+  const small = { ...NHI, bEff: 30, myDC1: 100, myDC2: 0, myDW: 0, posSpan: 'cont' }, pp = X.compPlasticPos(small); assert.ok(pp.redDpDt < 1);
+  assert.equal(X.steelZoneCaps(small).MnPos, Math.min(pp.Mn, +(1.3 * X.compYieldPos(small).My / 12).toFixed(1)));
+  // noncompact web: first yield with the inputs, flagged without
+  const nc = { Fy: 70, tw: 0.3, bEff: 40, posSpan: 'cont' }, n0 = caps(nc), n1 = caps({ ...nc, ...NHIM });
+  near(n0.MnPos, 6450.3, 1e-9, 'noncompact, no inputs: unchanged'); assert.match(W(n0), /unconservative/); near(n1.MnPos, 5513.2, 1e-9, 'noncompact: RhMy'); assert.ok(n1.basis.pos.includes('6.10.7.2.2'));
+  assert.match(W(caps({ Fy: 100 })), /Fy above 70 ksi, not a compact section/);
+  // factored dead load alone yields the flange
+  assert.match(W(caps({ myDC1: 4000, myDC2: 0, myDW: 0, posSpan: 'cont' })), /factored dead load alone yields/);
+});
+// Independent check of the transformed sections: strips 0.001 in deep, neutral axis by bisection on the first moment of area (no code shared
+// with the tool), one case with the neutral axis in the steel and one with it in the deck (concrete below it not counted).
+test('IXMY: transformed sections and My against a strip integration', () => {
+  const strip = (z, nn) => { const yT = z.ts + z.th, H = yT + z.d, h = 0.001, st = [];
+    const bs = y => { const q = y - yT; return q < 0 ? 0 : q < z.tfTop ? z.bfTop : q > z.d - z.tfBot ? z.bfBot : z.tw; };
+    for (let y = h / 2; y < H; y += h) st.push([y, y < z.ts ? z.bEff / nn : 0, bs(y)]);
+    const Q = c => st.reduce((s, [y, bc, b]) => s + ((y < c ? bc : 0) + b) * (y - c) * h, 0);
+    let lo = 0, hi = H; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Q(m) > 0) lo = m; else hi = m; }
+    const c = (lo + hi) / 2, I = st.reduce((s, [y, bc, b]) => s + ((y < c ? bc : 0) + b) * (y - c) ** 2 * h, 0);
+    return { c, I, yT, H }; };
+  const beam = { type: 'composite', Fy: 50, fc: 4, bEff: 120, ts: 10, th: 0, d: 20.99, tw: 0.35, bfTop: 6.53, tfTop: 0.535, bfBot: 6.53, tfBot: 0.535, myDC1: 50, myDC2: 10, myDW: 10 };
+  for (const z of [{ ...NHI, ...NHIM }, beam]) {
+    const y = X.compYieldPos(z), a = strip(z, 24), b = strip(z, 8), s = strip(z, 1e12);
+    for (const [u, v, k] of [[y.lt, a, '3n'], [y.st, b, 'n']]) { near(u.yb, v.c, 0.002, 'neutral axis ' + k); rel(u.I, v.I, 2e-4, 'I ' + k); }
+    const Sn = s.I / (s.H - s.c), Sl = a.I / (a.H - a.c), Ss = b.I / (b.H - b.c), D1 = 1.25 * z.myDC1 * 12, D2 = (1.25 * z.myDC2 + 1.5 * z.myDW) * 12;
+    rel(y.My, D1 + D2 + Ss * (z.Fy - D1 / Sn - D2 / Sl), 3e-4, 'M_y');
+  }
+  assert.ok(X.compYieldPos(beam).st.yb < 10 && X.compYieldPos(beam).Myt === null, 'neutral axis in the deck');
 });
 
 // [NHI] Step 3.11, pier web 54 x 1/2 (D/t_w = 108): unstiffened C = 0.390, V_n = 305.6 kip; interior panel d_o = 120 in, k = 6.0, C = 0.469,
