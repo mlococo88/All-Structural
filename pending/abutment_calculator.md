@@ -22,12 +22,10 @@ Checked against the code 2026-12-03. Done since the 2026-10-20 review and remove
 - **Scour, settlement and global stability** (10.6.2.4, 11.6.3.7; MassDOT EE II check flood, CTDOT Extreme Event III): flags and references to the evaluation by others only.
   - Proposed (overnight run 2026-12-08, awaiting engineer): keep as flags and references (evaluation by others): global stability 11.6.3.4 / 11.6.2.3 and settlement 10.6.2.4 need a geotechnical model the tool does not have. Reason: outside the tool's scope.
   - Engineer 2026-12-08: stays as proposed (flags and references only).
-- **FR basis (ABFR, 2026-12-08).** FR = μ·(DC + DW) uses the unfactored permanent reactions with γ_FR = 1.00; 14.6.3.1 (H_u = μP_u with the factored reaction) would give a larger force, and Table 14.7.2.5-1 is titled for the service limit state (14.7.2.5: μ at the stress level of the load combination considered). The table values were checked against the 10th Ed. 2026-12-08 (fix log ABPTFE: woven rows corrected, coldest row −49 °F).
-  - Engineer 2026-12-08: FR from the factored load is a FUTURE UPDATE.
+- **FR basis (built 2026-12-22 as an option, fix log ABFRB; one point for the engineer).** Panel I-10 now offers μ·(DC + DW) unfactored (default, engineer decision 2026-12-08) or μ·P_u with the factored reaction of each combination. AASHTO LRFD 10th Ed. 14.6.3.1 (Eq. 14.6.3.1-1) asks for the factored one at the strength and extreme event limit states, so the default is below the code force (default project, Strength I: 23.28 kip against 59.22 kip, stem M_u 119.5 against 130.9 kip-ft/ft). Tab 1 §1.6b shows both. For the engineer: should "factored" become the default for new projects?
 - **Wind on the substructure: pressure entered (ABWSS, 2026-12-08).** WS on the abutment (3.8.1.2.4) is built (off by default, panel I-8) with the design pressure p_WS entered at the Strength III wind speed (default 0.040 ksf, the proposal's value). Open: whether the tool should compute p_WS by Eq. 3.8.1.2.1-1 (P_z = 2.56×10⁻⁶ V² K_z G C_D, C_D for the substructure) from V_III, and whether the backwall / footing / wing faces should be loaded automatically (now through the added area).
   - Engineer 2026-12-08: computed p_WS is a FUTURE UPDATE.
-- **Hand-offs:** independent wingwall → Retaining Wall Designer hand-off not built. (The site class and owner from SubLoads: built 2026-12-08, engineer decision; fix log ABSC.)
-  - Proposed (overnight run 2026-12-08, awaiting engineer): the independent-wingwall → Retaining Wall Designer hand-off as a new channel.
+- **Hand-offs:** closed. The independent wingwall → Retaining Wall Designer hand-off is not built, by engineer decision 2026-12-13 ("No wingwall → RW hand-off"). (The site class and owner from SubLoads: built 2026-12-08, fix log ABSC.)
 
 ## Notes from other chats
 

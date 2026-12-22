@@ -959,7 +959,7 @@ function defaultState(){
     iab:iabDefault(),               // IAB (2026-10-20): abutment type, panel I-0a (conventional by default; a saved project without it opens as conventional)
     apSlab:apDefault(false),        // APS (2026-10-20): approach slab, panel I-0b (off by default; owner defaults turn it on)
     wing:wingDefault(true),         // WING (2026-10-20): wingwall module, panel I-13 (on with typical dimensions for a new project; a saved project without it opens with the wingwalls off)
-    frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06 },   // ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
+    frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06, basis:"unf" },   // ABFRB (2026-12-22): basis "unf" = μ·(DC + DW) unfactored (default, as before) or "fac" = μ·P_u of each combination [14.6.3.1]; ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
     wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
     keeper:{ on:0, b:18, L:24, bar:"5", n:6, nk:1, prep:"roughened", Vu:0, h:15, ha:6, nT:0, cov:2, endB:"hook", emb:18, endS:"hook" },   // AB-4 (2026-12-13): h block height above the seat (in, 0 = not entered; new projects 15 in, so the default block opens passing, engineer decision 2026-12-08), ha height of the force above the interface (0 = at the top; new projects 6 in, about the bearing level), ha height of the force above the interface (0 = at the top, h), nT bars on each tension face (0 = n/2), cov clear cover (in), endB / endS bar end in the block / seat ("hook" | "straight"), emb embedment below the interface (in, 0 = not entered)   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none); ABKEYDEF (2026-12-08): default 18 × 24 in, 6 #5 (was 12 × 24 in, 4 #5) so a new project passes; a saved keeper keeps its own values
@@ -2650,11 +2650,12 @@ function buildInputs(){
     ${inpRow("Seat mat spacing (both directions)","bearing.seatSp","in")}
     <div class="in-note">AASHTO gives no closed-form seat-steel demand; a reinforcement mat under each bearing is a prescriptive detailing requirement, with strut-and-tie [5.8] for heavy/edge cases. The tool confirms the provided mat against the prescriptive minimum and flags when an STM evaluation is warranted.</div>
     <div class="subhead">Bearing friction FR from μ (sliding bearings) [3.13, 14.6.3, T.14.7.2.5-1]</div>
-    ${selRow("Compute FR = μ·(DC + DW) at this abutment","frCalc.on",[[0,"Off (FR from the reaction rows, panel I-5)"],[1,"On (sliding bearings here)"]],{rebuild:true})}
-    ${+S.frCalc.on?`${selRow("Sliding surface","frCalc.type",Object.keys(PTFE_MU).map(k=>[k,PTFE_MU[k].lbl+" (T.14.7.2.5-1)"]).concat([["user","μ entered"]]),{rebuild:true})}
+    ${selRow("Compute FR from μ at this abutment","frCalc.on",[[0,"Off (FR from the reaction rows, panel I-5)"],[1,"On (sliding bearings here)"]],{rebuild:true})}
+    ${+S.frCalc.on?`${selRow("Bearing reaction used","frCalc.basis",[["unf","μ·(DC + DW), unfactored (default)"],["fac","μ·P_u, factored reaction of each combination (14.6.3.1)"]],{rebuild:true})}
+    ${selRow("Sliding surface","frCalc.type",Object.keys(PTFE_MU).map(k=>[k,PTFE_MU[k].lbl+" (T.14.7.2.5-1)"]).concat([["user","μ entered"]]),{rebuild:true})}
     ${S.frCalc.type==="user"?inpRow("Coefficient of friction μ","frCalc.mu","–"):`${selRow("Temperature","frCalc.temp",Object.keys(PTFE_TLBL).map(k=>[k,PTFE_TLBL[k]+" °F"]))}
     ${inpRow("Average bearing pressure on the PTFE","frCalc.p","ksi",{title:"Columns 0.5, 1.0, 2.0 and ≥ 3.0 ksi of Table 14.7.2.5-1; linear between them."})}`}
-    <div class="in-note">FR = μ × (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>) of this abutment, unfactored, toward the toe at the seat, γ = 1.00 (Tab 1 §1.6b); it replaces the FR rows of panel I-5. Turn on only where the bearings here slide (PTFE / stainless steel); elastomeric pads are TU / CR·SH (panel I-6b).</div>`:""}
+    <div class="in-note">${S.frCalc.basis==="fac"?"FR = μ × P<sub>u</sub>, P<sub>u</sub> = the factored bearing reaction of each load combination, live load included [AASHTO LRFD 10th Ed. Eq. 14.6.3.1-1]":"FR = μ × (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>) of this abutment, unfactored"}, toward the toe at the seat, γ = 1.00; it replaces the FR rows of panel I-5. ${S.frCalc.basis==="fac"?"":"14.6.3.1 asks for the factored reaction at the strength and extreme event limit states, which is larger. "}Both are worked and compared in Tab 1 §1.6b. Turn on only where the bearings here slide (PTFE / stainless steel); elastomeric pads are TU / CR·SH (panel I-6b).</div>`:""}
     ${iabType()==="integral"?"":`<div class="subhead">Keeper block / shear key on the seat (transverse) [5.7.4.3, 14.6.3, 3.10.9]</div>
     ${selRow("Design the keeper block by shear friction","keeper.on",[[0,"Off (detailed by others / standard sheet)"],[1,"On"]],{rebuild:true})}
     ${+S.keeper.on?`${inpRow("Block width b (across the shear direction)","keeper.b","in")}${inpRow("Block length L (along the shear direction)","keeper.L","in")}
@@ -3942,10 +3943,21 @@ function computeAll(){
       const perG=S.rx.DC.map((r,i)=>mu.mu*((+r.P||0)+(+S.rx.DW[i].P||0)+WdiaAdd/nB));
       R.frCalc=Object.assign({}, mu, {DC:agg.DC.P, Wdia:WdiaAdd, DW:agg.DW.P, W, H, perG, rowsIgnored:rxAny("FR")});
       groups.FR={cls:"FR", V:0, Mv:0, Hx:H, Mh:H*zB, Hy:0, Mt:0, desc:"Bearing friction FR = μ·(DC + DW), computed (μ = "+fmt(mu.mu,3)+"; γ = 1.00)", calc:true};
+      R.frCalc.basis=fc0.basis==="fac"?"fac":"unf";   // ABFRB
+      if(R.frCalc.basis==="fac") groups.FR.desc="Bearing friction FR = μ·P_u of the combination [14.6.3.1] (μ = "+fmt(mu.mu,3)+"); base μ·(DC + DW), the factor shown is P_u / (DC + DW)";
       if(R.frCalc.rowsIgnored) warn("Bearing friction FR is computed from μ (panel I-10): the FR reaction rows of panel I-5 are not used (one FR, not both).");
       if(mu.pLow) warn("Bearing friction: the average bearing pressure "+fmt(+fc0.p,2)+" ksi is below 0.5 ksi, the lowest column of Table 14.7.2.5-1; the 0.5 ksi coefficient is used (μ rises as the pressure falls): confirm μ with the bearing supplier.");
       if(!(W>0)) warn("Bearing friction FR from μ (panel I-10): ΣP_DC + ΣP_DW = 0 at this abutment, so FR = 0. Enter the DC and DW reactions (panel I-5)."); }
     else if(+fc0.on) warn("Bearing friction FR from μ (panel I-10) is not used by the integral abutment design (Tab 10), as BR and TU."); }
+  /* ABFRB (2026-12-22): basis of the computed FR (panel I-10). "unf" (default, engineer decision 2026-12-08): μ·(DC + DW), unfactored, × γ_FR = 1.00.
+     "fac": the sliding friction force of 14.6.3.1 (Eq. 14.6.3.1-1), H_bu = μ·P_u, P_u = the compressive force on the bearings from the same load
+     combination: Σ γ·V of the superstructure groups in that permutation (DC, DW, LL + IM, the vertical BR / CE couples, WS, WL; the approach slab when it
+     sits on the end diaphragm), its γp max / min, live load on / off and η included, so no further η; not below 0 (uplift). LL + IM at the bearing also
+     where the foundation checks take LL without IM (the bearing force makes the friction). Service I and Extreme Event I: the same rule with their
+     own factors. Carried as gset.FR = P_u/(DC + DW) on the base group, so every load, factor and force × arm table stays consistent. */
+  const frFac=!!(R.frCalc&&R.frCalc.basis==="fac"&&R.frCalc.W>0);
+  const FR_PU=["DCsup","DW","LL","BR","CE","WS","WL"].concat(iabType()==="semi"?["APdc","APdw","APev","APll"]:[]);
+  function frPuOf(gset){ let P=0; FR_PU.forEach(k=>{ const gr=groups[k]; if(gr&&gset[k]) P+=gset[k]*(gr.Vim!==undefined?gr.Vim:gr.V); }); return Math.max(0,P); }
   /* ABWSS (2026-12-08, engineer decision): wind on the substructure WS [3.8.1.2.4], opt-in (panel I-8; off by default: a saved project is unchanged).
      Transverse (along the abutment) on the exposed end face of the stem over h_exp below the seat, plus an entered exposed area A_add (e.g. the
      windward wingwall face): H_y = p_WS·A at its centroid, class WS (γ_WS of Strength III; Strength V and Service I × (V/V_III)² as the WS reactions).
@@ -4073,6 +4085,7 @@ function computeAll(){
     const gset={};
     for(const [k,gr] of Object.entries(groups)){
       let gamma;
+      if(k==="FR"&&frFac){ gset[k]=0; continue; }   // ABFRB: from the other factors, below
       if(["DC","DW","EV","ES"].includes(gr.cls)) gamma = L.perm ? GP[gr.cls][perm[gr.cls]??1] : 1.0;
       else if(gr.cls==="EH") gamma = (L.eq && eqEHfixed()!==null) ? eqEHfixed() : (L.perm ? GP.EH[perm.EH] : 1.0);
       else if(gr.cls==="LL") gamma = liveOn ? (((liveOn===2&&(k==="LL"||k==="APll"))||(liveOn===3&&k==="APll"))? 0 : L.LL*((k==="LL"||k==="BR"||k==="CE"||k==="APll")&&L.mLL?L.mLL:1)) : 0;   // liveOn 2: LS and BR on, girder LL reaction off [C11.5.6]; OWNB: m on the LL reaction and BR; APS: the slab LL goes with the LL reaction (off in liveOn 2), liveOn 3 = slab LL off
@@ -4095,6 +4108,7 @@ function computeAll(){
       V+=gamma*gr.V; Mv+=gamma*gr.Mv; Hx+=gamma*gr.Hx; Mh+=gamma*grMh(gr,perm);
       Hy+=gamma*gr.Hy; Mt+=gamma*gr.Mt;
     }
+    if(frFac&&!L.noSuper){ const gF=frPuOf(gset)/R.frCalc.W*(perm.rev?-1:1); gset.FR=gF; Hx+=gF*groups.FR.Hx; Mh+=gF*groups.FR.Mh; }   // ABFRB: H_bu = μ·P_u [14.6.3.1]
     const esOn=(+S.soil.esQ||0)>0, ceT=groups.CE?",CE":"";   // ABCF: CE goes with BR in the label (absent: the label is unchanged)
     const revT=perm.rev?(groups.TUr?(groups.FR?" (BR, FR reversed, TU rise: toward the backfill)":" (BR reversed, TU rise: toward the backfill)"):(groups.FR?" (BR, TU, FR reversed: toward the backfill)":" (BR, TU reversed: toward the backfill)")):"";
     const gq=(cl,i)=>L.perm?GP[cl][i]:1.0;   // EEP: Extreme Event I (perm false, eq) labels its permanent loads at 1.00
@@ -4103,7 +4117,7 @@ function computeAll(){
         +(esOn?` + ${gq("ES",perm.ES??1).toFixed(2)}·ES`:"")
         +(groups.WA&&!L.noSuper?` + ${(L.perm?eta:1).toFixed(2)}·WA`:"")   // ABM6
         +(liveOn&&L.LL?(L.mLL&&L.mLL!==1&&!L.noSuper?(liveOn===2?` + ${L.LL.toFixed(2)}·LS + ${(L.LL*L.mLL).toFixed(2)}·${ceT?"(BR,CE)":"BR"}, LL reaction off`:` + ${(L.LL*L.mLL).toFixed(2)}·(LL,BR${ceT}) + ${L.LL.toFixed(2)}·LS`):(liveOn===2?` + ${L.LL.toFixed(2)}·(BR${ceT},LS), LL reaction off`:` + ${L.LL.toFixed(2)}·(LL,BR${ceT},LS)`)):"")
-        +(groups.FR&&!L.noSuper?` + ${(L.perm?eta:1).toFixed(2)}·FR`:"")   // ABCF
+        +(groups.FR&&!L.noSuper?(frFac?" + FR(μ·P_u)":` + ${(L.perm?eta:1).toFixed(2)}·FR`):"")   // ABCF; ABFRB
         +(L.WS?` + ${L.WS.toFixed(2)}·WS`:"")+(L.WL?` + ${L.WL.toFixed(2)}·WL`:"")
         +(L.TU&&(groups.TU.Hx||groups.CRSH.Hx)&&!L.noSuper?` + ${L.TU.toFixed(2)}·TU/CR/SH`:"")
         +(L.EQ?` + ${(+L.EQ).toFixed(2)}·EQ`:"")
@@ -4150,6 +4164,15 @@ function computeAll(){
     }
     R.permTables[lsName]=rows;
   }
+  /* ABFRB: the largest P_u over the permutations of each limit state, and FR on both bases (Tab 1 §1.6b) */
+  if(R.frCalc&&R.frCalc.W>0){ const FC=R.frCalc; FC.cmp={};
+    for(const lsName of Object.keys(LIMITS)){ const L=LIMITS[lsName]; if(L.noSuper) continue;
+      let b=null; for(const r of R.permTables[lsName]){ const Pu=frPuOf(r.gset); if(!b||Pu>b.Pu+1e-9) b={Pu, r}; }
+      const terms=FR_PU.filter(k=>groups[k]&&b.r.gset[k]&&Math.abs(groups[k].Vim??groups[k].V)>1e-9).map(k=>({k, g:b.r.gset[k], P:groups[k].Vim??groups[k].V}));
+      const Hun=FC.mu*FC.W*(L.perm?eta:1), Hfa=FC.mu*b.Pu; FC.cmp[lsName]={Pu:b.Pu, terms, Hun, Hfa, ratio:Hun>0?Hfa/Hun:NaN}; } }
+  // the FR factor of a limit state for the element designs: γ_FR (× η) on the unfactored basis, max P_u/(DC + DW) on the factored one
+  const frGam=lsName=>{ const L=LIMITS[lsName]; return !L||L.noSuper? 0 : frFac? R.frCalc.cmp[lsName].Pu/R.frCalc.W : (L.perm?eta:1); };
+  R.frGam=frGam;
 
   const STR_LIMITS=["Strength I","Strength III","Strength V","Constr — Str I"].concat(S.seismic.on&&LIMITS["Extreme Event I"]?["Extreme Event I"]:[]);
   // EE-I eccentricity limit [11.6.5.1]: B·(1/3 + (0.4 − 1/3)·γEQ), soil and rock; γEQ = 0 for a permutation without live load [10.6.4.2]
@@ -4216,7 +4239,9 @@ function computeAll(){
     let brg={dc:-1}, brgOut=false, brgBxBad=false, qnBad=false;
     const qnSoilOn=fn.matl==="soil" && fn.qnMode==="soil";
     // ABCHK: unfactored loads of the groups present in a permutation (γ > 0 → 1.0): H and V of the inclination factors [10.6.3.1.2a]
-    function unfactoredOf(c){ let V=0,Hx=0,Hy=0; for(const [k,gr] of Object.entries(groups)){ if((c.gset[k]||0)>0){ V+=gr.V; Hx+=gr.Hx; Hy+=gr.Hy; } } return {V,Hx,Hy}; }
+    function unfactoredOf(c){ let V=0,Hx=0,Hy=0; for(const [k,gr] of Object.entries(groups)){ if((c.gset[k]||0)>0){ V+=gr.V; Hx+=gr.Hx; Hy+=gr.Hy; } }
+      if(frFac&&(c.gset.FR||0)>0){ const one={}; FR_PU.forEach(k=>{ if((c.gset[k]||0)>0) one[k]=1; }); Hx+=R.frCalc.mu*frPuOf(one)-groups.FR.Hx; }   // ABFRB: μ × the unfactored reaction of the loads present
+      return {V,Hx,Hy}; }
     /* ABCHK: theoretical nominal bearing resistance of a soil layer [10.6.3.1.2a, Eqs. 10.6.3.1.2a-1 to -10, Tables 10.6.3.1.2a-1 to -3],
        on the effective footing B′ × L′ [10.6.1.3]. N_q = e^(π tanφ)·tan²(45° + φ/2), N_c = (N_q − 1)·cot φ (5.14 at φ = 0), N_γ = 2(N_q + 1)·tan φ
        (the Prandtl / Reissner / Vesić expressions of Table 10.6.3.1.2a-1). B = the smaller effective dimension; θ = load direction in plan
@@ -4950,7 +4975,7 @@ function computeAll(){
     const qCl=(L.noSuper&&L.CL)? R.constrC.qC : 0, MCS_ls=qCl>0? L.CL*kah*qCl*Hs_ls*Hs_ls/2 : 0, VCS_ls=qCl>0? L.CL*kah*qCl*Hs_ls : 0;   // OWNB: construction surcharge
     const HgirdPerFt=ns*( (L.LL? L.LL*(L.mLL||1)*groups.BR.Hx:0) + L.TU*groups.TU.Hx + L.CR*groups.CRSH.Hx
                       + L.WS*groups.WS.Hx + L.WL*groups.WL.Hx
-                      + ((L.LL&&groups.CE)? L.LL*(L.mLL||1)*groups.CE.Hx : 0) + ((groups.FR&&!L.noSuper)? (L.perm?eta:1)*Math.abs(groups.FR.Hx) : 0) )/Lab;   // ABCF: + CE (as BR), + FR toward the toe (either direction acts; back-face tension)
+                      + ((L.LL&&groups.CE)? L.LL*(L.mLL||1)*groups.CE.Hx : 0) + ((groups.FR&&!L.noSuper)? frGam(lsName)*Math.abs(groups.FR.Hx) : 0) )/Lab;   // ABFRB: frGam (γ_FR × η, or max P_u/(DC + DW)); ABCF: + CE (as BR), + FR toward the toe (either direction acts; back-face tension)
     // vertical superstructure reactions (factored) act at xBrg → eccentric moment about stem center
     const gDCmx = L.perm? (L.dcMax||GP.DC[1]) : 1.0;   // Strength IV: γDC max 1.50; EEP: Extreme Event I 1.00
     const se=stemEcc(L,ns), Pv=se.Pv, MeccPerFt=se.Mecc, gDCe=se.gDC, gDWe=se.gDW, llE=se.llOn;
@@ -5003,7 +5028,7 @@ function computeAll(){
   }
   R.stemEQ=(stemRecs.find(r=>r.eqT)||{}).eqT||null;   // ABR3: the governing Extreme Event I terms (V&M diagram)
   const HgirdSvc=(groups.BR.Hx*(LIMITS["Service I"].mLL||1)+groups.TU.Hx+groups.CRSH.Hx+wsFsv*groups.WS.Hx+groups.WL.Hx
-                  +(groups.CE? groups.CE.Hx*(LIMITS["Service I"].mLL||1) : 0)+(groups.FR? Math.abs(groups.FR.Hx) : 0))/Lab;   // ABCF: + CE, FR   // OWNB: m on BR (Service I)
+                  +(groups.CE? groups.CE.Hx*(LIMITS["Service I"].mLL||1) : 0)+(groups.FR? frGam("Service I")*Math.abs(groups.FR.Hx) : 0))/Lab;   // ABCF: + CE, FR   // OWNB: m on BR (Service I)
   // Service I: LL reaction on or off, whichever gives the larger back-face moment (LS and BR stay on)
   const seSvc=stemEcc(LIMITS["Service I"],1), PvSvc=seSvc.Pv, MeccSvc=seSvc.Mecc, svcNoLL=!seSvc.llOn;
   const MsStem=Mst_EH+Mst_LS+Mst_ES+HgirdSvc*g.hstem+MeccSvc+(stWA? stWA.M : 0);   // ABM6: + WA   // Service I: EH + LS + ES + girder horizontal + eccentric vertical (as the Service I V&M diagram)
@@ -5583,7 +5608,7 @@ function computeAll(){
     const fWS = isLS?Lst.WS:one("WS");
     const fWL = isLS?Lst.WL:one("WL");
     const fCE = isLS?Lst.LL*(Lst.mLL||1):one("CE");             // ABCF: CE with the LL factor and m (as BR)
-    const fFR = isLS?(Lst.perm?eta:1):one("FR");                // ABCF: γ_FR = 1.00 (× η at strength); ns removes it in the construction stage
+    const fFR = isLS?frGam(lsName):one("FR");   // ABFRB; ABCF: γ_FR = 1.00 (× η at strength); ns removes it in the construction stage
     const fES = isLS?(Lst.perm?GP.ES[1]:1.0):one("ES");
     const ns  = cctx?0:1;                          // construction stage: superstructure absent
     const sh=R.shares, vm={};
@@ -5680,7 +5705,7 @@ function computeAll(){
     const ns=L.noSuper?0:1;
     return { DC:L.perm?(L.dcMax||GP.DC[1]):1, DW:ns*(L.perm?GP.DW[1]:1), LL:ns*L.LL*(L.mLL||1), EV:L.perm?GP.EV[1]:1,
       EH:(L.eq&&eqEHfixed()!==null)? eqEHfixed() : (L.perm?GP.EH[1]:1), LS:L.LL, ES:L.perm?GP.ES[1]:1,
-      BR:ns*L.LL*(L.mLL||1), TU:ns*L.TU, CRSH:ns*L.CR, WS:ns*L.WS, WL:ns*L.WL, CE:ns*L.LL*(L.mLL||1), FR:ns*(L.perm?eta:1), ns };   // ABCF: + CE, FR
+      BR:ns*L.LL*(L.mLL||1), TU:ns*L.TU, CRSH:ns*L.CR, WS:ns*L.WS, WL:ns*L.WL, CE:ns*L.LL*(L.mLL||1), FR:ns*frGam(lsName), ns };   // ABCF: + CE, FR; ABFRB
   };
   R.vmSel = S.ui.vmSel || "ls:Strength I";
   if(R.vmSel.startsWith("ls:")&&!LIMITS[R.vmSel.slice(3)]) R.vmSel="ls:Strength I";   // ABSW: Extreme Event I selected while it is off
@@ -5694,7 +5719,7 @@ function computeAll(){
   {
     const keys=["DC","DW","LL","EV","EH","LS","BR","TU","CRSH","WS","WL","ES"].concat(groups.CE?["CE"]:[],groups.FR?["FR"]:[]);   // ABCF
     let sumStem=0,sumBw=0;
-    keys.forEach(k=>{ const v=buildVM("load:"+k), f=(k==="WS"?wsFsv:1);   // Service I WS factor (V_SI/V_III)² when wind scaling is on
+    keys.forEach(k=>{ const v=buildVM("load:"+k), f=(k==="WS"?wsFsv:k==="FR"?frGam("Service I"):1);   // ABFRB: FR at its Service I factor   // Service I WS factor (V_SI/V_III)² when wind scaling is on
       sumStem+=f*v.stem.M[v.stem.M.length-1]; sumBw+=f*v.backwall.M[v.backwall.M.length-1]; });
     const svc=buildVM("ls:Service I");
     R.superChk={ stemSum:sumStem, stemSvc:svc.stem.M[svc.stem.M.length-1],
@@ -5783,6 +5808,7 @@ function computeAll(){
     if(fpS.wing){ const Tw=wingDefault(false); ["ftBBar","ftBSp","ftTBar","ftTSp"].forEach(k=>{ if(fpS.wing[k]===Tw[k]) delete fpS.wing[k]; }); if(fpS.wing.ftBBar==="0") delete fpS.wing.ftBBar; if(fpS.wing.ftTBar==="0") delete fpS.wing.ftTBar; }   // ABM3   // ABR2: the new input at its default                                   // WING: wingwalls off leave the Input ID unchanged
     if(fpS.iab&&fpS.iab.type!=="integral"&&fpS.iab.type!=="semi") delete fpS.iab;  // IAB: a conventional abutment leaves the Input ID unchanged
     if(fpS.apSlab&&!fpS.apSlab.on) delete fpS.apSlab;                              // APS: no approach slab leaves the Input ID unchanged
+    if(fpS.frCalc&&fpS.frCalc.basis!=="fac") delete fpS.frCalc.basis;   // ABFRB: the default basis leaves the Input ID unchanged
     ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS, ABCUT, ABKEY: off leaves the Input ID unchanged
     if(fpS.rx) ["CE","FR"].forEach(t=>{ if(Array.isArray(fpS.rx[t])&&fpS.rx[t].every(r=>!(+r.P)&&!(+r.Vx)&&!(+r.Vy))) delete fpS.rx[t]; });   // ABCF: zero CE / FR rows leave the Input ID unchanged
     { const T=defaultState(), dropDef=(o,t,keys)=>{ if(o) keys.forEach(k=>{ if(JSON.stringify(o[k])===JSON.stringify(t[k])) delete o[k]; }); };   // ABCHK: new inputs at their default
@@ -7341,10 +7367,24 @@ function ceFrHTML(R){
     eqs.push(`V_{CE} = \\Sigma P = ${fmtT(G.CE.V,3)}\\ \\text{kip at } x_{brg}\\,, \\quad H_{x,CE} = ${fmtT(G.CE.Hx,3)}\\,, \\quad H_{y,CE} = ${fmtT(G.CE.Hy,3)}\\ \\text{kip at } z_{seat} = ${fmtT(zB)}\\ \\text{ft}\\,, \\quad M_{t,CE} = \\Sigma P y + H_y z_{seat} = ${fmtT(G.CE.Mt,2)}\\ \\text{kip-ft}`,
       `\\gamma_{CE} = \\gamma_{LL}\\,m:\\ \\text{Strength I } ${gl("Strength I")},\\ \\text{Strength III } 0,\\ \\text{Strength V } ${gl("Strength V")},\\ \\text{Service I } ${gl("Service I")}${L["Extreme Event I"]?`,\\ \\text{Extreme Event I } \\gamma_{EQ} = ${fmtT(L["Extreme Event I"].LL,2)}`:""}`); }
   const FC=R.frCalc;
-  if(G.FR&&FC){ rows.push(["FR = μ·(DC + DW), computed",0,FC.H,0,0]);   // ABFR (2026-12-08)
+  let frCmp="";   // ABFRB: FR on both bases, per limit state
+  if(G.FR&&FC){ rows.push(["FR = μ·(DC + DW), computed"+(FC.basis==="fac"?" (base; × P<sub>u</sub>/(DC + DW) below)":""),0,FC.H,0,0]);   // ABFR (2026-12-08)
     eqs.push(...(FC.src==="table"?[`\\mu:\\ \\text{${esc(FC.lbl)}, } T = ${String(PTFE_TLBL[FC.temp]||FC.temp).replace("−","-")}\\ ^{\\circ}\\text{F},\\ p = ${fmtT(FC.p,2)}\\ \\text{ksi} \\;\\Rightarrow\\; `+(FC.i0>=0?`\\mu = ${fmtT(FC.row[FC.i0],3)} + \\dfrac{${fmtT(FC.p,2)} - ${fmtT(PTFE_P[FC.i0],1)}}{${fmtT(PTFE_P[FC.i0+1],1)} - ${fmtT(PTFE_P[FC.i0],1)}}(${fmtT(FC.row[FC.i0+1],3)} - ${fmtT(FC.row[FC.i0],3)}) = ${fmtT(FC.mu,4)}`:`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{column } ${FC.p<=PTFE_P[0]?"0.5":"\\ge 3.0"}\\ \\text{ksi})`)]:[`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{entered})`]),
       `FR = \\mu\\,(\\Sigma P_{DC}${FC.Wdia>0?" + W_{dia}":""} + \\Sigma P_{DW}) = ${fmtT(FC.mu,4)}\\,(${fmtT(FC.DC)}${FC.Wdia>0?` + ${fmtT(FC.Wdia)}`:""} + ${fmtT(FC.DW)}) = ${fmtT(FC.H,3)}\\ \\text{kip}\\,, \\quad M_{h,FR} = FR\\,z_{seat} = (${fmtT(FC.H,3)})(${fmtT(zB)}) = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
-      `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
+      FC.basis==="fac"? `\\text{In each combination: } H_{bu} = \\mu P_u,\\ P_u = \\Sigma\\gamma_i P_i \\ge 0 \\text{ at the bearings (the factors of that combination}${eta!==1?`,\\ \\eta = ${fmtT(eta,2)}\\text{ included}`:""});\\ \\gamma_{FR} = 1.00;\\ 0 \\text{ in the construction stage}`
+      : `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`);
+    if(FC.cmp){ const LB={DCsup:"DC",DW:"DW",LL:"LL+IM",BR:"BR",CE:"CE",WS:"WS",WL:"WL",APdc:"DC_{ap}",APdw:"DW_{ap}",APev:"EV_{ap}",APll:"LL_{ap}"}, fac=FC.basis==="fac", K=Object.keys(FC.cmp);
+      frCmp=`<table class="rtbl" data-frcmp="1"><tr><th>Limit state</th><th>P<sub>u,max</sub> (kip)</th><th>μ·(DC + DW)${eta!==1?"·η":""} (kip)${fac?"":"<br>used"}</th><th>μ·P<sub>u,max</sub> [14.6.3.1] (kip)${fac?"<br>used":""}</th><th>Ratio</th><th>Larger by, at the seat (kip)</th><th>Larger by, stem base moment (kip·ft/ft)</th></tr>`
+        +K.map(k=>{ const c=FC.cmp[k], d=c.Hfa-c.Hun; return `<tr><td class="lft">${k}</td><td>${fmt(c.Pu,1)}</td><td>${fmt(c.Hun,2)}</td><td>${fmt(c.Hfa,2)}</td><td>${isFinite(c.ratio)?fmt(c.ratio,2):"—"}</td><td>${fmt(d,2)}</td><td>${fmt(d*S.geom.hstem/S.geom.Lab,2)}</td></tr>`; }).join("")+"</table>"
+        +eqB("Friction from the factored reaction of each combination","AASHTO LRFD 10th Ed. Eq. 14.6.3.1-1 (H_bu = μP_u), Table 3.4.1-1",K.map(k=>{ const c=FC.cmp[k];
+          return `\\text{${k}: } P_{u,max} = ${c.terms.map(x=>`${fmtT(x.g,3)}(${fmtT(x.P,1)})_{${LB[x.k]||x.k}}`).join(" + ")} = ${fmtT(c.Pu,1)}\\ \\text{kip}\\,,\\quad \\mu P_u = ${fmtT(FC.mu,4)}(${fmtT(c.Pu,1)}) = ${fmtT(c.Hfa,2)}\\ \\text{kip vs } ${fmtT(c.Hun,2)}`; }),
+          abNL(fac?"The factored basis is used (panel I-10):":"Shown for comparison; the unfactored basis is used (panel I-10, engineer decision 2026-12-08):",[
+            ["What 14.6.3.1 asks for:","at the strength and extreme event limit states the horizontal force the sliding bearings pass to the substructure is the friction coefficient times the compressive force of the applicable load combination, so it includes the load factors and the live load."],
+            ["Table 3.4.1-1:","γ<sub>FR</sub> = 1.00 in every combination: the load factors are already in P<sub>u</sub> and are not applied again."],
+            ["μ:","Table 14.7.2.5-1 is a service-limit-state table; 14.7.2.5 takes the coefficient at the bearing stress of the load combination considered. The one entered pressure is used for every combination here; a higher factored pressure would give a smaller μ, so this is on the safe side."],
+            ["The table row:","the largest P<sub>u</sub> of the limit state's permutations. "+(fac?"Sliding, eccentricity, bearing and piles take each permutation's own P<sub>u</sub> (γ max / min, live load on / off); the stem takes the largest.":"Choose the factored reaction in panel I-10 to use it.")],
+            ["Service I:","14.6.3.1 names the strength and extreme event limit states; Service I is taken the same way with its own factors."],
+            ["Live load:","with IM at the bearing, also where the foundation checks take the live load without IM [3.6.2.1]."]])); } }
   else if(G.FR){ rows.push(["FR (bearing friction)",a.FR.P,a.FR.Vx,a.FR.Vy,a.FR.MtP]);
     eqs.push(`H_{x,FR} = ${fmtT(G.FR.Hx,3)}\\,, \\quad H_{y,FR} = ${fmtT(G.FR.Hy,3)}\\ \\text{kip at } z_{seat}\\,, \\quad M_{h,FR} = H_{x,FR}\\,z_{seat} = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
       `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
@@ -7353,9 +7393,9 @@ function ceFrHTML(R){
     ${eqB("Load groups and load factors","AASHTO LRFD 10th Ed. 3.6.3, 3.13, Table 3.4.1-1",eqs,
       abNL("From the CE / FR reaction rows (panel I-5), entered or pulled from SubLoads; this abutment's own reactions, no share.",[
         ...(G.CE?[["CE:","in the LL / IM / CE / BR column of Table 3.4.1-1: γ<sub>LL</sub>"+(m!==1?" × m = "+fmt(m,2)+" (owner multiplier, as BR)":"")+", on whenever the live load is (also with the girder LL reaction off, as BR); not reversed (it acts away from the centre of the curve). The couple P is applied at the bearing line with its moment ΣP·y; as for BR, it is not in the stem's eccentric moment (§5.2)."]]:[]),
-        ...(FC?[["FR from μ","(panel I-10, on): FR = μ (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>), the unfactored permanent reactions of this abutment's girders (with the semi-integral end diaphragm when it is added to DC), every bearing here taken as sliding; μ "+(FC.src==="table"?"from AASHTO LRFD 10th Ed. Table 14.7.2.5-1 for "+esc(FC.lbl)+", linear between the pressure columns (outside them, the end column)":"entered")+" [3.13, 14.6.3]. It acts along the girders (V<sub>x</sub>) at the seat and replaces the FR reaction rows of panel I-5. The permanent reactions are taken unfactored with γ<sub>FR</sub> = 1.00 (Table 3.4.1-1); a bearing designed by 14.6.3.1 with the factored reaction gives a larger force."]]:[]),
+        ...(FC?[["FR from μ","(panel I-10, on): "+(FC.basis==="fac"?"base force ":"")+"FR = μ (ΣP<sub>DC</sub> + ΣP<sub>DW</sub>), the unfactored permanent reactions of this abutment's girders (with the semi-integral end diaphragm when it is added to DC), every bearing here taken as sliding; μ "+(FC.src==="table"?"from AASHTO LRFD 10th Ed. Table 14.7.2.5-1 for "+esc(FC.lbl)+", linear between the pressure columns (outside them, the end column)":"entered")+" [3.13, 14.6.3]. It acts along the girders (V<sub>x</sub>) at the seat and replaces the FR reaction rows of panel I-5. "+(FC.basis==="fac"?"Each combination takes μ × its own factored bearing reaction [14.6.3.1], worked below.":"The permanent reactions are taken unfactored with γ<sub>FR</sub> = 1.00 (Table 3.4.1-1); 14.6.3.1 with the factored reaction gives a larger force, worked below.")]]:[]),
         ...(G.FR?[["FR:","in the WA / FR column: 1.00 in every limit state with the superstructure, Extreme Event I included (where TU is not). Friction follows the movement, so it is reversed with BR and TU in the permutations toward the backfill (SubLoads: rise = −fall); the stem (§5.2) takes |H<sub>x,FR</sub>| toward the toe."]]:[]),
-        ["Seat:","both at the bridge seat (x<sub>brg</sub> = "+fmt(xB,3)+" ft, z<sub>seat</sub> = "+fmt(zB)+" ft), as BR and WS; in the load-group summary (<span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>)."]]))}`);
+        ["Seat:","both at the bridge seat (x<sub>brg</sub> = "+fmt(xB,3)+" ft, z<sub>seat</sub> = "+fmt(zB)+" ft), as BR and WS; in the load-group summary (<span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>)."]]))}${frCmp}`);
 }
 /* ================= APS (2026-10-20): APPROACH SLAB — output panels =================
    §1.4a loads on the abutment (Tab 1); §5.8 / §10.7 shelf as a bracket; §5.9 / §10.8 slab design. Every value from computeAll() (R.ap,
@@ -10094,7 +10134,7 @@ function perBearingLoads(R, sel){
   const fDC=isLS?(L.perm?GP.DC[1]:1):one("DC"), fDW=isLS?(L.perm?GP.DW[1]:1):one("DW");
   const fLL=isLS?L.LL*(L.mLL||1):one("LL"), fBR=isLS?L.LL*(L.mLL||1):one("BR"), fTU=isLS?L.TU:one("TU");   // OWNB: m
   const fCR=isLS?L.CR:one("CRSH"), fWS=isLS?L.WS:one("WS"), fWL=isLS?L.WL:one("WL");
-  const gR=R.groups||{}, fCE=gR.CE?(isLS?L.LL*(L.mLL||1):one("CE")):0, fFR=gR.FR?(isLS?(L.perm?((R.ownLoad&&R.ownLoad.eta)||1):1):one("FR")):0;   // ABCF: CE, FR (0 when absent)
+  const gR=R.groups||{}, fCE=gR.CE?(isLS?L.LL*(L.mLL||1):one("CE")):0, fFR=gR.FR?(isLS?R.frGam(lsName):one("FR")):0;   // ABFRB: R.frGam; ABCF: CE, FR (0 when absent)
   const ns=(isLS&&L.noSuper)?0:1;
   const out=[];
   for(let i=0;i<S.beams.N;i++){
@@ -12607,7 +12647,7 @@ document.addEventListener("change",ev=>{
   const ownPre=(p==="own.owner"||p==="longit.material"||p==="iab.type"||p==="fnd.branch")?ownDefMap():null;   // OWNB: owner defaults before the change (ABR1: some depend on the abutment type and foundation)
   const raw=el.value;
   const num=Number(raw);
-  const v=(raw!==""&&!isNaN(num)&&!["soil.method","fnd.branch","fnd.matl","beams.mode","piles.mode","dist.model","ui.rxView","reinf.bw.size","reinf.stem.size","reinf.toe.size","reinf.heel.size","reinf.stemH.size","reinf.bwH.size","reinf.ftgL.size","reinf.gammaE","joint.prep","frCalc.type","frCalc.temp","keeper.prep","keeper.bar","piles.pileShape","bearing.seatBar","longit.material","longit.climate","wing.hSize","wing.vSize","wing.ftBBar","wing.ftTBar","iab.capBar","iab.hBar","iab.vBar","iab.stBar","apSlab.sBar","apSlab.hBar","apSlab.aBar","apSlab.dBar","apSlab.tBar"].includes(p))?num:raw;   // APS: bar sizes stay strings
+  const v=(raw!==""&&!isNaN(num)&&!["soil.method","fnd.branch","fnd.matl","beams.mode","piles.mode","dist.model","ui.rxView","reinf.bw.size","reinf.stem.size","reinf.toe.size","reinf.heel.size","reinf.stemH.size","reinf.bwH.size","reinf.ftgL.size","reinf.gammaE","joint.prep","frCalc.type","frCalc.temp","frCalc.basis","keeper.prep","keeper.bar","piles.pileShape","bearing.seatBar","longit.material","longit.climate","wing.hSize","wing.vSize","wing.ftBBar","wing.ftTBar","iab.capBar","iab.hBar","iab.vBar","iab.stBar","apSlab.sBar","apSlab.hBar","apSlab.aBar","apSlab.dBar","apSlab.tBar"].includes(p))?num:raw;   // APS: bar sizes stay strings
   setPath(S,p,p==="reinf.gammaE"?Number(raw):v);
   if(p==="beams.N"){ S.beams.N=+raw; }
   if(p==="piles.nRows") S.piles.nRows=+raw;
