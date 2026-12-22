@@ -156,7 +156,7 @@
 /* Suspension bridge, classical deflection theory (2D: one main cable and the stiffening truss it carries).
    Units: ft, kip, kip-ft; E in ksi, areas in in^2, I in in^4 (converted to kip-ft^2 here). No DOM. */
 const SUS_VERSION = 1;
-const SUS_CALC = '2026-12-22 FVV';   // calculation revision: changed by a PR that changes computed results on purpose (the smokes compare results with main only between equal revisions)
+const SUS_CALC = '2026-12-22 ACC';   // calculation revision: changed by a PR that changes computed results on purpose (the smokes compare results with main only between equal revisions)
 const SUS_OMEGA_DEF = 6.5e-6;
 
 function susDefaultModel() {
@@ -278,18 +278,20 @@ function susUint(c, L, a1, a2) { return ((a2 - a1) - (susShr(c, L, a2 - L / 2) -
 function susG0(L, x, a) { return x <= a ? x * (L - a) / L : a * (L - x) / L; }
 function susG0x(L, x, a, right) { return (x < a || (x === a && !right)) ? (L - a) / L : -a / L; }
 
-/* M at x on a span for a uniform q over [a1, a2] (deflection theory): int q G(x,a) da, Simpson split at x */
+/* M and V at x on a span for a uniform unit load over [a1, a2] (deflection theory): int G(x,a) da and int dG/dx da, exact (ACC, 2026-12-22; Simpson with 24
+   intervals until then). With the load left of the section (x >= a2), s = (a1 + a2)/2 and e = (a2 - a1)/2:
+     int G da = 2 sinh(c(L-x)) sinh(c s) sinh(c e)/(c^2 sinh(cL)),  int dG/dx da = -2 cosh(c(L-x)) sinh(c s) sinh(c e)/(c sinh(cL));
+   load right of the section: the mirror image (V changes sign); section inside the load: the two parts. Exp form, no overflow. */
+function susGpart(c, L, x, a1, a2, sh) { const S = A => -Math.expm1(-2 * c * A), t = c * (L - x); return Math.exp(-c * (x - a2)) * (sh ? 1 + Math.exp(-2 * t) : S(L - x)) * S((a1 + a2) / 2) * S((a2 - a1) / 2) / (2 * S(L)); }
 function susGseg(c, L, x, a1, a2) {
   if (!(a2 > a1)) return 0;
-  const piece = (p, q) => { if (!(q > p)) return 0; const N = 24, h = (q - p) / N; let s = susG(c, L, x, p) + susG(c, L, x, q); for (let i = 1; i < N; i++) s += susG(c, L, x, p + i * h) * (i % 2 ? 4 : 2); return s * h / 3; };
-  if (x > a1 && x < a2) return piece(a1, x) + piece(x, a2);
-  return piece(a1, a2);
+  if (x > a1 && x < a2) return susGseg(c, L, x, a1, x) + susGseg(c, L, x, x, a2);
+  return (x >= a2 ? susGpart(c, L, x, a1, a2, false) : susGpart(c, L, L - x, L - a2, L - a1, false)) / (c * c);
 }
 function susGxseg(c, L, x, a1, a2) {
   if (!(a2 > a1)) return 0;
-  const piece = (p, q, right) => { if (!(q > p)) return 0; const N = 24, h = (q - p) / N; let s = susGx(c, L, x, p, !right) + susGx(c, L, x, q, !right); for (let i = 1; i < N; i++) s += susGx(c, L, x, p + i * h, !right) * (i % 2 ? 4 : 2); return s * h / 3; };
-  if (x > a1 && x < a2) return piece(a1, x, false) + piece(x, a2, true);
-  return piece(a1, a2, x <= a1);   // FVV (2026-12-22): the end ordinate at x = a1 or a2 on the loaded side of the jump (was x >= a2: the other side, V at a span end off by w (a2 - a1)/72)
+  if (x > a1 && x < a2) return susGxseg(c, L, x, a1, x) + susGxseg(c, L, x, x, a2);
+  return (x >= a2 ? -susGpart(c, L, x, a1, a2, true) : susGpart(c, L, L - x, L - a2, L - a1, true)) / c;
 }
 function susM0seg(L, x, a1, a2) { // simple beam M for a uniform unit load on [a1,a2]
   if (!(a2 > a1)) return 0;
@@ -485,7 +487,7 @@ function susEnvAt(m, G, ctx, q, sk, x, o) {
   const xs = [], eta = [];
   const nodes = new Set();
   G.spans.forEach(s => { for (let X = s.x0; X <= s.x0 + s.L + 1e-9; X += Math.min(step, s.L / 200)) nodes.add(+X.toFixed(4)); nodes.add(+(s.x0 + s.L).toFixed(4)); });
-  const st = G.spans.find(s => s.key === sk); if (st && !/^(h|hL|hR|d1|d2)$/.test(q)) { nodes.add(+(st.x0 + x).toFixed(4)); nodes.add(+(st.x0 + x - 1e-6).toFixed(6)); }
+  const st = G.spans.find(s => s.key === sk); if (st && !/^(h|hL|hR|d1|d2)$/.test(q)) { nodes.add(+(st.x0 + x).toFixed(4)); nodes.add(+(st.x0 + x - 1e-6).toFixed(6)); if (q === 'V') nodes.add(+(st.x0 + x + 1e-6).toFixed(6)); }   // ACC: V jumps at the section; the node just right of it closes the lane area there
   [...nodes].sort((a, b) => a - b).forEach(X => { xs.push(X); eta.push(susIL(ctx, q, sk, x, X)); });
   const inSusp = X => G.spans.some(s => X >= s.x0 - 1e-9 && X <= s.x0 + s.L + 1e-9);
   // lane: integral of the positive / negative parts (trapezoid, split where the line crosses zero); only inside suspended spans
@@ -515,7 +517,11 @@ function susEnvAt(m, G, ctx, q, sk, x, o) {
       }
     });
     // refine around the best positions to 0.25 ft
-    ['max', 'min'].forEach(k => { const b = best[k]; if (!b.cfg) return; for (let X = b.cfg.X - dX; X <= b.cfg.X + dX; X += 0.25) { let s = 0; const off = b.cfg.off, dir = b.cfg.dir; for (let i = 0; i < T.ax.length; i++) { const xi = X - dir * off[i]; if (xi >= X0 && xi <= X1) s += T.ax[i] * f(xi); } if (k === 'max' ? s > b.v : s < b.v) best[k] = { v: s, cfg: { X, dir, off } }; } });
+    ['max', 'min'].forEach(k => { const b = best[k]; if (!b.cfg) return; for (let X = b.cfg.X - dX; X <= b.cfg.X + dX; X += 0.25) { let s = 0; const off = b.cfg.off, dir = b.cfg.dir; for (let i = 0; i < T.ax.length; i++) { const xi = X - dir * off[i]; if (xi >= X0 && xi <= X1) s += T.ax[i] * f(xi); } if (k === 'max' ? s > best[k].v : s < best[k].v) best[k] = { v: s, cfg: { X, dir, off } }; } });   // ACC (2026-12-22): against the best so far (was the scan's b.v: the last improved position was kept, not the best)
+    // ACC: each axle exactly at the section too (the peak of the M line; just either side of it for V, which jumps there), whatever the 0.25 ft grid gives
+    if (st && !/^(h|hL|hR|d1|d2)$/.test(q)) sp2.forEach(off => [1, -1].forEach(dir => off.forEach(o1 => (q === 'V' ? [-1e-6, 1e-6] : [0]).forEach(dx => {
+      const X = st.x0 + x + dx + dir * o1; let s = 0; for (let i = 0; i < T.ax.length; i++) { const xi = X - dir * off[i]; if (xi >= X0 && xi <= X1) s += T.ax[i] * f(xi); }
+      if (s > best.max.v) best.max = { v: s, cfg: { X, dir, off } }; if (s < best.min.v) best.min = { v: s, cfg: { X, dir, off } }; }))));
     const tr = { max: best.max.v * DF * IM, min: best.min.v * DF * IM };
     const ln_ = { max: lp * l.lane * DF, min: ln * l.lane * DF };
     return { q, sk, x, max: tr.max + ln_.max, min: tr.min + ln_.min, truck: tr, lane: ln_, cfgMax: best.max.cfg, cfgMin: best.min.cfg, segMax: merge(segP), segMin: merge(segN), il: { X: xs, eta } };
