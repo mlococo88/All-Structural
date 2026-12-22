@@ -18,7 +18,10 @@
    across"): a box per sheet in the sheet index (header box, All / None, a range entry "5-10, 12"), "Print selected (n)" (the ticked sheets
    in sheet order, the same 11 x 17 pages and scales as Print all sheets) and "Download DXF of selected (n)" (subsetDXF: the ticked sheets'
    entity ranges in a new drawing with the same layers, linetypes and dimension styles; the full file unchanged). The selection is kept by
-   sheet id for the session (S.sel, in memory; nothing saved). Display and export only. */
+   sheet id for the session (S.sel, in memory; nothing saved). Display and export only.
+   CADPS (2026-12-22): a sheet can hold several drawings (s.ids, ui/sheets.js: girder types drawn alike; paper D's small sheets of one kind):
+   its index links are those of every drawing on it, a saved sheet choice (ui.dwg.sheet) that is now part of a combined sheet shows that
+   sheet, and the ticked sheets are kept by drawing. */
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -61,7 +64,11 @@
     endz: [['out', 'end', 'End zone & hold-down tab'], ['in', 'gird@card-split', 'Girders & strands input tab (splitting and confinement steel)']],
     diaph: [['in', 'dd', 'Diaphragms / deck input tab'], ['in', 'layout', 'Bridge layout input tab (framing plan)']], diapht: [['in', 'dd', 'Diaphragms / deck input tab'], ['out', 'lds', 'Loads & LLDF tab (DC1 point loads)']],
     deck: [['out', 'deck', 'Deck tab'], ['in', 'dd', 'Diaphragms / deck input tab (deck design)']] };
-  const srcOf = id => SRC[id.replace(/\d+$/, '')] || [];
+  // CADPS (2026-12-22): paper B's table sheets; a sheet that holds several (s.ids: girder types drawn alike, small sheets of one kind) links to each kind's tabs
+  SRC.cambt = SRC.camb; SRC.endzt = SRC.endz; SRC.deckt = SRC.deck;
+  // the selection (SBSEL) by drawing: a combined sheet is ticked with every drawing on it (s.ids), so a tick follows its drawings to the sheets of the other paper
+  const ticked = s => (s.ids || [s.id]).some(id => S.sel.has(id)), tickSheet = (s, on) => (s.ids || [s.id]).forEach(id => (on ? S.sel.add(id) : S.sel.delete(id)));
+  const srcOf = s => { const out = []; (s.ids || [s.id]).forEach(id => (SRC[id.replace(/\d+$/, '')] || []).forEach(w => { if (!out.includes(w)) out.push(w); })); return out; };
 
   function css() {
     if (document.getElementById('dwg-css')) return;
@@ -99,7 +106,7 @@
     const paper = ui.dwg.paper === 'B' ? 'B' : 'D', z = ZOOM.some(q => q[0] === ui.dwg.z) ? ui.dwg.z : 1, SH = window.PSBSheets;
     let B; try { B = SH.build(P, { paper, res: ctx.res, all: ctx.all }); } catch (e) { host.innerHTML = `<div class="alert err" role="alert">The drawings could not be drawn: ${esc(e.message)}</div>`; return; }
     if (B.errors.length) { host.innerHTML = `<section class="sec"><div class="secHead">Drawings</div><div class="secBody"><div class="alert err">${B.errors.map(esc).join('<br>')}</div><p class="note">The drawings need the girder types on the girder lines (Girders &amp; strands tab), the cross-section and the bridge layout.</p></div></section>`; return; }
-    const sh = B.sheets, cur = sh.find(s => s.id === ui.dwg.sheet) || sh[0];
+    const sh = B.sheets, cur = sh.find(s => s.id === ui.dwg.sheet) || sh.find(s => (s.ids || []).includes(ui.dwg.sheet)) || sh[0];
     const link = (w) => `<a class="wk" href="#" data-dg${w[0] === 'out' ? 'o' : 'i'}="${esc(w[1])}">${esc(w[2])}</a>`;
     let h = `<section class="sec"><div class="secHead">Drawings (DXF R12): ${sh.length} sheet${sh.length > 1 ? 's' : ''}</div><div class="secBody">
       <div class="dwg-bar"><label for="dwg_paper">Paper</label><select id="dwg_paper"><option value="D"${paper === 'D' ? ' selected' : ''}>D, 34 × 22 in</option><option value="B"${paper === 'B' ? ' selected' : ''}>B, 17 × 11 in</option></select>
@@ -114,6 +121,7 @@
       <p class="note">${esc(window.SharedDxf.PRINT_NOTE)}${paper === 'B' ? '' : ' Paper D (34 × 22 in): the sheets print <b>half size</b> on 11 × 17, each at half its stated scale; the printed scale cell says "(HALF SIZE)" and the note under the title block gives the printed scale. Choose paper B above for 11 × 17 sheets at full scale.'}</p>
       <p class="note">Section fills (the project's setting; display and export only): ${fillM === 'off' ? 'off: outlines only.' : `${fillM === 'hatch' ? 'every cut part stippled (concrete pattern)' : 'deck and haunch grey, barriers, curbs and sidewalks tan, the precast girder sage green' + (fillM === 'both' ? ', at 30 % under the concrete stipple' : ', 50 % transparent')}, the girder voids left open, on the typical section, the strand pattern and the deck sheet. In the DXF on the layers *-FILL (opaque SOLIDs) and *-HATCH: freeze them or set their transparency in CAD.`}</p>
       <p class="note">Drafting style (MassDOT Bridge Manual Part II Dwg 1.1.1 to 1.1.3, on the 34 × 22 sheet): the title block in the lower right corner (designed by, checked by, date; project, sheet title, scale; SHEET n OF N SHEETS); view titles underlined; the preview and the prints in black, each line as heavy as its layer's pen (borders 0.03 in, girders 0.02 in, deck and diaphragms 0.014 in, strands and bars 0.01 in, text 0.007 in, dimensions and centerlines 0.005 in), CL drawn as ℄; the section fills keep their colours; the DXF keeps the layer colours (plot it with a monochrome pen table by colour) and its text style uses the RomanS font.</p>
+      <p class="note">Text is at least 0.125 in high on the plotted sheet (MassDOT CAD standard minimum), the title block included. The sections of the strand pattern sheet are numbered in sheet order (MassDOT Bridge Manual Part I 4.2.1.1): the circle on the girder elevation gives the section number over the sheet it is drawn on, with a triangle in the direction of sight; the circle beside the section's title gives the number over the sheet it is cut on. Girder types whose drawings are the same share one sheet (its title and note name every type; the camber of each is listed).${paper === 'D' ? ' Small sheets of one kind (typical sections, elevations, camber, end zones, diagrams, tables) share a sheet where they fit together at the scale each would have alone.' : ' On paper B the tables of the camber, end zone and deck sheets are on sheets of their own, and a table wider than the sheet is continued in groups of its columns.'}</p>
       <p class="note">One DXF file (AutoCAD R12, model space, full size in inches): each sheet drawn at its plot scale inside its border and title block (paper ${paper === 'D' ? 'D, 34 × 22' : 'B, 17 × 11'} in), side by side, as the Steel Bridge app's drawing set; plot each sheet at its scale. Layers S-GRDR, S-GRDR-VOID, S-DECK, S-APPR, S-SUPP, S-DIAP, S-CNTR, S-FACE, S-STRD, S-STRD-DEBOND, S-STRD-DRAPE, S-DIAG-AXIS, S-DIAG-DC, S-DIAG-DW, S-DIAG-LL, S-DIAG-STR, S-CAMB-ERECT, S-CAMB-DECK, S-CAMB-SEAT, S-HAUNCH, S-ZONE, S-REBAR, S-TBL, S-DIMS, S-TEXT, S-TBLK, S-BRDR; dimensions are DIMENSION entities. The previews are drawn from the same entities as the file. Every position is the app's own figure geometry: the cross-section of the Loads &amp; LLDF tab, the framing plan of the Bridge layout tab, and for each girder type its engine result (the strand pattern of the Girders &amp; strands tab, the draped profile and hold-down points, the camber of the Camber &amp; deflection tab) on its first line. The cover lists every sheet; the general notes name the specifications and the materials and loads entered; the design summary is the Summary tab's governing check of each group per girder type; the analysis diagrams are each type's Analysis tab envelopes on its first line; the bearing reactions are every line's, as the Project tab sends them to Bridge Substructure Loading; the camber and haunch, end zone and deck sheets are the Camber &amp; deflection, End zone &amp; hold-down and Deck tabs' values; the diaphragm sheets the entered diaphragms as the framing plan places them.</p></div></section>`;
     /* DWIDX (2026-12-10; the Steel Bridge app's, engineer: "move the sheet index to the left in a 1/3 screen width panel"): the sheet index and
        the preview side by side, the index left (a third of the panel's width, its list scrolling in the preview's height), the preview right;
@@ -125,7 +133,7 @@
         <label for="dwg_rng">Sheets</label><input type="text" class="dwg-rng" id="dwg_rng" placeholder="e.g. 5-10, 12" value="${esc(S.rng)}" title="Sheet numbers or ranges, separated by commas; Enter or Tick ticks them (added to the sheets already ticked)"><button type="button" id="dwg_rngGo">Tick</button>
         <button type="button" class="dwg-psel">Print selected (<span class="dwg-nsel">0</span>)</button><button type="button" class="dwg-xsel">Download DXF of selected (<span class="dwg-nsel">0</span>)</button><span class="nt" id="dwg_rngMsg"></span></div>
       <div class="tscroll"><table class="tbl dwg-idx"><thead><tr><th class="ck"><input type="checkbox" id="dwg_selAll" title="Tick all sheets / none" aria-label="Select all sheets"></th><th>No.</th><th class="lft">Title</th><th>Scale</th><th class="lft dwg-wc">Entered and worked on</th></tr></thead><tbody>
-      ${sh.map(s => `<tr data-dsheet="${esc(s.id)}"${s === cur ? ' class="on"' : ''}><td class="ck"><label class="dwg-ck" title="Select this sheet for Print selected / Download DXF of selected"><input type="checkbox" data-dsel="${esc(s.id)}"${S.sel.has(s.id) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label></td><td>${s.n}</td><td class="lft">${esc(s.title)}${srcOf(s.id).length ? `<div class="dwg-wo">${srcOf(s.id).map(link).join(' · ')}</div>` : ''}</td><td class="dwg-sc">${esc(SH.SCALE_NAME[s.k] || '1:' + s.k)}</td><td class="lft dwg-wc">${srcOf(s.id).map(link).join(' · ') || '—'}</td></tr>`).join('')}</tbody></table></div>
+      ${sh.map(s => `<tr data-dsheet="${esc(s.id)}"${s === cur ? ' class="on"' : ''}><td class="ck"><label class="dwg-ck" title="Select this sheet for Print selected / Download DXF of selected"><input type="checkbox" data-dsel="${esc(s.id)}"${ticked(s) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label></td><td>${s.n}</td><td class="lft">${esc(s.title)}${srcOf(s).length ? `<div class="dwg-wo">${srcOf(s).map(link).join(' · ')}</div>` : ''}</td><td class="dwg-sc">${esc(SH.SCALE_NAME[s.k] || '1:' + s.k)}</td><td class="lft dwg-wc">${srcOf(s).map(link).join(' · ') || '—'}</td></tr>`).join('')}</tbody></table></div>
       <p class="note">Tick sheets (the boxes, All / None, or sheet numbers such as 5-10, 12) to print or download only those: Print selected prints them in sheet order on the same 11 × 17 in pages as Print all sheets; Download DXF of selected writes a file of those sheets only, each at the same place in model space and with the same layers, linetypes and dimension styles as the full file (Download DXF is unchanged). The ticks are kept while the page is open (not saved with the project).</p>
       ${B.miss.length ? `<p class="note"><b>Not in this set:</b> ${B.miss.map(([w, r]) => `${esc(w.toLowerCase())} (${esc(r.toLowerCase())})`).join('; ')}.</p>` : ''}</div></section>`;
     h += `<div class="dwg-wrap"><div class="dwg-split">${hi}${hp}</div></div>`;
@@ -150,20 +158,20 @@
     host.querySelectorAll('[data-dsheet]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, label, input')) return; set('sheet', tr.dataset.dsheet); }));
     /* SBSEL: the sheets ticked (S.sel: sheet ids, kept for the session across redraws; ids not in the current set are kept but not counted,
        printed or written), updated in place (no redraw: the preview's view stays) */
-    const selList = () => sh.filter(s => S.sel.has(s.id));
+    const selList = () => sh.filter(ticked), byId = new Map(sh.map(q => [q.id, q]));
     const refreshSel = () => { const n = selList().length, all = host.querySelector('#dwg_selAll');
       host.querySelectorAll('.dwg-nsel').forEach(el => { el.textContent = n; });
       host.querySelectorAll('.dwg-psel, .dwg-xsel').forEach(b => { b.disabled = !n; });
-      host.querySelectorAll('[data-dsel]').forEach(cb => { cb.checked = S.sel.has(cb.dataset.dsel); });
+      host.querySelectorAll('[data-dsel]').forEach(cb => { cb.checked = ticked(byId.get(cb.dataset.dsel)); });
       if (all) { all.checked = n === sh.length; all.indeterminate = n > 0 && n < sh.length; } };
-    const selAll = on => { sh.forEach(s => (on ? S.sel.add(s.id) : S.sel.delete(s.id))); refreshSel(); };
-    host.querySelectorAll('[data-dsel]').forEach(cb => cb.addEventListener('change', () => { if (cb.checked) S.sel.add(cb.dataset.dsel); else S.sel.delete(cb.dataset.dsel); refreshSel(); }));
+    const selAll = on => { sh.forEach(s => tickSheet(s, on)); refreshSel(); };
+    host.querySelectorAll('[data-dsel]').forEach(cb => cb.addEventListener('change', () => { tickSheet(byId.get(cb.dataset.dsel), cb.checked); refreshSel(); }));
     host.querySelector('#dwg_selAll').addEventListener('change', e => selAll(e.target.checked));
     host.querySelector('#dwg_selAllL').addEventListener('click', e => { e.preventDefault(); selAll(true); });
     host.querySelector('#dwg_selNone').addEventListener('click', e => { e.preventDefault(); S.sel.clear(); refreshSel(); });
     const rng = host.querySelector('#dwg_rng'), rmsg = host.querySelector('#dwg_rngMsg');
-    const tick = () => { S.rng = rng.value; const r = parseRange(rng.value), byN = new Map(sh.map(q => [q.n, q.id])), none = r.nums.filter(k => !byN.has(k));
-      r.nums.forEach(k => byN.has(k) && S.sel.add(byN.get(k))); refreshSel();
+    const tick = () => { S.rng = rng.value; const r = parseRange(rng.value), byN = new Map(sh.map(q => [q.n, q])), none = r.nums.filter(k => !byN.has(k));
+      r.nums.forEach(k => byN.has(k) && tickSheet(byN.get(k), true)); refreshSel();
       rmsg.textContent = [r.bad.length ? `not read: ${r.bad.join(' ')}` : '', none.length ? `no sheet ${runsOf(none)} (sheets 1 to ${sh.length})` : ''].filter(Boolean).join('; '); };
     rng.addEventListener('input', () => { S.rng = rng.value; });
     rng.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tick(); } });
@@ -182,7 +190,7 @@
        paper D half size, built for the print with opt.half */
     const prt = all => {   // all: true every sheet, false the sheet shown, 'sel' the ticked sheets in sheet order (SBSEL)
       let PB = B; if (paper === 'D') { try { PB = SH.build(P, { paper: 'D', half: true, res: ctx.res, all: ctx.all }); } catch (e) { alert(`The sheets could not be drawn: ${e.message}`); return; } }
-      const list = all === 'sel' ? PB.sheets.filter(s => S.sel.has(s.id)) : all ? PB.sheets : PB.sheets.filter(s => s.id === cur.id);
+      const list = all === 'sel' ? PB.sheets.filter(ticked) : all ? PB.sheets : PB.sheets.filter(s => s.id === cur.id);
       if (all === 'sel' && !list.length) return;
       window.SharedDxf.printSheets((list.length ? list : PB.sheets.slice(0, 1)).map(s => ({ svg: window.SharedDxf.sheetSVG(PB.D, s, { pen: SH.pen(s) }), title: s.title })), { paper: SH.PAPER.B });
     };

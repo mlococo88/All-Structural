@@ -88,7 +88,7 @@ test('the page: classic scripts by relative path (file://), no modules or fetch,
   SAVE.push('../../shared/bridge-suite-boot.js');
   for (const f of ['index.html', ...list.filter(f => !pbd.includes(f) && !SAVE.includes(f))]) {
     const c = code(fs.readFileSync(path.join(APP, f), 'utf8'));
-    assert.ok(!/sbd2[.:]|window\.SBD|\bSBD[A-Z]/.test(c), `${f}: a steel key or namespace is used`);
+    assert.ok(!/sbd2[.:]|window\.SBD|\bSBD(?!B(?!\w))[A-Z]/.test(c), `${f}: a steel key or namespace is used`);   // PCINE-BOX (2026-12-22): SBDB is PCI Northeast's name of a spread box deck beam (sheet DB 05), not a namespace
     // PR 2f: engine/legacy.js reads the old app's keys (psbeam.*, bridgeSuite.v1.projects / currentProjectId) and never writes a key
     if (f === 'engine/legacy.js') assert.ok(!/\.\s*(setItem|removeItem|clear)\s*\(/.test(c), `${f}: writes storage`);
     else [...c.matchAll(/'((?:psb2|psbeam)\.[\w.]+)'/g)].forEach(m => assert.ok(m[1].startsWith('psb2.'), `${f}: ${m[1]}`));
