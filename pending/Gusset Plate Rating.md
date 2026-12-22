@@ -2,10 +2,15 @@
 
 Open items, decisions for the engineer and notes from other chats for `Gusset Plate Rating.html`. Rules and format: [README.md](README.md).
 
+## Questions for the engineer
+
+Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log for each and we will address later". The tool runs as described until answered.
+
+1. **[CALC] LFR rivet shear: which table (LRIV)?** The tool now has both, side by side in every rivet shear check: Std. Spec. Table 10.56A (30 / 38 ksi, 25 unknown, no reduction up to 50 in) or the MBE 4th Ed. table L6B refers to (32 / 43 / 27 ksi × (1 − 0.25L/50)), which is lower for joints longer than 12.5 in (Grade 1), 14.8 in (unknown) and 23.3 in (Grade 2), e.g. 24 against 30 ksi at 50 in, Grade 1. New projects use the lower of the two; projects saved before keep the Std. Spec. with a warning. Confirm, or name one table for all. Default project, chord group: 1,443 kip (Std. Spec.) against 1,224 kip (MBE), Inventory rating factor 3.59 against 2.91. Recommended: the lower of the two for new projects, as now.
+
 ## Open
 
 - **[CALC] Basic corner check, Eq. 6A.6.12.6.7b-17 (GPR-1, 2026-12-13): confirm the reading.** The printed K_lbs = 4.6 − 6.4 ln(a/b) + 4.3 ln(a/b)² − ln(a/b)³ is read with the powers on the logarithm, 4.3[ln(a/b)]² − [ln(a/b)]³ (the natural-log best-fit curve the commentary describes; ln[(a/b)ⁿ] would make it a straight line in ln(a/b)). Please confirm against the printed MBE 4th Ed. It matters only for a long buckling span with a/b ≥ 0.75 (Eq. -16); MBE App. A A12.8.2 and A13.7.2 both have a/b < 0.75 and match. Code: `bccOf`, anchor `Klbs = 4.6 - 6.4 * x`.
-- **[CALC] LFR rivet shear: which table (LRIV, 2026-12-22)?** The tool now has both, side by side in every rivet shear check: Std. Spec. Table 10.56A (30 / 38 ksi, 25 unknown, no reduction up to 50 in) or the MBE 4th Ed. table L6B refers to (32 / 43 / 27 ksi × (1 − 0.25L/50)), which is lower for joints longer than 12.5 in (Grade 1), 14.8 in (unknown) and 23.3 in (Grade 2), e.g. 24 against 30 ksi at 50 in, Grade 1. New projects use the lower of the two; projects saved before keep the Std. Spec. with a warning. Confirm, or name one table for all.
 - **[CALC] LFR Whitmore buckling factor (GLFR Q3), held by the engineer (kept pending 2026-12-15).** Eq. L6B.2.6.4-1 is printed as φ_cg(0.58)A_sF_cr, while Example A11B.5 and A11B.6 compute φ_cg(0.85F_crA_g), the Std. Spec. 10.54.1.1 form, with φ_cg = 1.00. The tool keeps 0.85, which reproduces the example. Confirm 0.85, or a printing error the other way?
 
 ## Notes from other chats
