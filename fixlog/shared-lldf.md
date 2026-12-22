@@ -340,3 +340,30 @@ Engineer's rules 2026-12-11 to 2026-12-17 (pending/steel-bridge.md "SHLL"), AASH
   fixlog/steel-bridge.md SHLL-E [CALC]. `apps/ps-bridge/` (`engine/lldf-pier.js`): the same rule as before, no result change. `lldf.html`: not used,
   unchanged.
 - **Check case:** `tests/engine/sb-pier-lldf.test.mjs` (fixlog/steel-bridge.md SHLL-E). Saved data: none.
+
+## 2026-12-22 — NXLL — NEXT F as a cross-section type of the shared engine (`memberDF` type `'next'`)   [CALC: a new type; no existing result changes]
+Engineer, 2026-12-22: "add the NEXT beam type to lldf": NEXT F only, the shared per-stem method as Prestressed Bridge Design (`nextDF`).
+- **New, exported:** `nextMember(p, geo, Kg, j)`, before `inputErrors`; anchor `function nextMember(p,geo,Kg,j){`. It calls `nextDF` (SHLL-D, unchanged)
+  with S_b = `memberSpacing(p, j)` (the girder line's own spacing), K_g,beam = `Kg` (the whole beam), c = `p.nextCC`/2 in (default 60/2),
+  d_e = `geo.deL` / `geo.deR`, the beam lines `geo.pos`, θ_M = |skew| for r_M and θ_V = |skewV| (else |skew|) for c_V, each ≤ 60°. Design factors per beam:
+  g_M = r_M · (interior 2 g_M,int; exterior g_M,ext + g_M,int), g_V = c_V · (likewise); one design lane (N_L = 1): the one-lane values `nx.one`;
+  fatigue: interior 2 g_M1 r_M / 1.2, exterior (max(lever, R_1) + g_M1) r_M / 1.2 (shear: g_V1, c_V). The record carries `nx` (`nxV` when θ_V ≠ θ_M), `sk`
+  {scfM, scfV, thM, thV, c1}, rawM, rawV, gM, gV, fatOneM/V, fatM/V, method.
+- **Changed lines:**
+  - `memberDF0`, after `if(p.type==="sdb") return sdbDF(p,geo,j);`: added `if(p.type==="next") return nextMember(p,geo,Kg,j);`.
+  - `computeBridge`: before `const Kg=BEAM_SLAB.has(p.type)?p.n*(p.I+p.A*p.eg*p.eg):null;`, after `const Kg=BEAM_SLAB.has(p.type)||p.type==="next"?p.n*(p.I+p.A*p.eg*p.eg):null;`.
+  - `inputErrors`: a `p.type==="next"` block: t_s > 0 ("NEXT F: slab thickness …"), K_g = n(I + A e_g²) > 0 ("NEXT F: K_g …"), N_b ≥ 2.
+  - `FAMILY.next = "NEXT F beam (per stem)"`; the header's type list names `'next'` (input `nextCC`); `nextMember` exported.
+- **Governing provisions:** AASHTO LRFD 10th Ed. Table 4.6.2.2.1-1 type (k) per stem; Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1, 4.6.2.2.3b-1,
+  4.6.2.2.2e-1, 4.6.2.2.3c-1; Eq. C4.6.2.2.2d-1; Arts. 3.6.1.1.1, 3.6.1.4.3b; MassDOT LRFD Bridge Manual 3.5.4.3 (a beam = the sum of its two stems).
+- **Check case** (`tests/engine/lldf-next.test.mjs`, hand values): 4 beams at 10 ft, L = 70 ft, t_s = 8 in, K_g,beam = 860,160 in⁴ (stem 430,080 =
+  12 L t_s³, stiffness term 1.0), overhangs 6 ft, barrier 1.5 ft (d_e = 4.5 ft), stems 60 in apart, N_L = 3, no skew.
+  Stem S = 5 ft: g_M1 = 0.06 + (5/14)^0.4 (5/70)^0.3 = 0.3602, g_M2 = 0.4763, g_V1 = 0.36 + 5/25 = 0.5600, g_V2 = 0.5963.
+  Interior beam: g_M = 2(0.4763) = 0.9527, g_V = 2(0.5963) = 1.1925, fatigue 2(0.3602)/1.2 = 0.6002.
+  Exterior: d_e,st = 4.5 − 2.5 = 2.0 ft; lever 1.2 × 0.5(5 + 0)/5 = 0.600; e_M g_M2 = (0.77 + 2/9.1)(0.4763) = 0.4715; rigid (8 stems, X_ext = 17.5,
+  Σx² = 1,050) two lanes 2/8 + 17.5(14.5 + 2.5)/1050 = 0.5333, one lane 1.2(1/8 + 17.5(14.5)/1050) = 0.4400. g_M = 0.600 + 0.4763 = 1.0763,
+  g_V = 0.600 + 0.5963 = 1.1963, fatigue (0.600 + 0.3602)/1.2 = 0.8001. Before: type `next` did not exist (no result).
+- **How verified:** `tests/engine/lldf-next.test.mjs` (6 tests: the hand case, parity with `nextDF` on unequal bays with θ 35° / θ_V 45°, skew 40°, one lane,
+  input errors) with `psbridge-lldf-next` (18 passed); `tests/engine/lldf-hash.mjs` (0 results differ: every other type unchanged).
+- **Who loads it (§3):** `lldf.html` (uses the new type, fixlog/lldf.md NXLL); `apps/steel-bridge/`, `apps/ps-bridge/`: unchanged (they never pass
+  type `'next'` to `memberDF` / `computeBridge`; PS Bridge calls `nextDF` itself). Saved data: none here.

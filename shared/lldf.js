@@ -19,7 +19,7 @@
    Code: AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024): Art. 3.6.1.1.1 (N_L), Table 3.6.1.1.2-1 (m), Art. 4.6.2.2
    (Tables 4.6.2.2.1-1 … 4.6.2.2.3c-1, Eq. 4.6.2.2.1-1, Eq. C4.6.2.2.2d-1), Art. 4.6.2.3 (slab strips), C3.6.1.1.2 (fatigue).
 
-   p (the page's readInputs()): { type: 'a'|'e'|'k'|'f'|'g'|'bc'|'d'|'slab'|'sdb', L, spans, ts, depth, skew (moment θ), skewV (shear θ,
+   p (the page's readInputs()): { type: 'a'|'e'|'k'|'f'|'g'|'bc'|'d'|'slab'|'sdb'|'next' (NXLL: nextCC, the stem ℄ spacing in), L, spans, ts, depth, skew (moment θ), skewV (shear θ,
      null = θ), OL, OR (overhangs), rL, rR (deck edge to the interior railing face), Nb, spacings [Nb − 1], I, A, eg, n, boxB, boxI,
      boxJ, truckGaps [ft, ≥ 4], kgSimple (optional) }.
    computeBridge(p) → { geo, Kg, skew, members: [memberDF(...) per girder] }; throws on inputErrors(p).
@@ -65,7 +65,7 @@ const CELLR={S:{min:7.0,max:13.0,label:"S",unit:"ft",name:"Web spacing"},
   d:{min:35,max:110,label:"d",unit:"in",name:"Box depth"},
   Nc:{min:3,max:Infinity,label:"N_c",unit:"",name:"Number of cells"}};
 const FAMILY={a:"Steel I-girder",k:"Precast I / bulb-tee",e:"Concrete T-beam",bc:"Spread box beam",d:"CIP multicell box",
-  f:"Precast box beam + deck",g:"Precast box beam (integral)",slab:"Cast-in-place slab",sdb:"PCI Northeast solid / box deck beams"};
+  f:"Precast box beam + deck",g:"Precast box beam (integral)",slab:"Cast-in-place slab",sdb:"PCI Northeast solid / box deck beams",next:"NEXT F beam (per stem)"};
 
 /* ---------- design span length per Table C4.6.2.2.1-2 ---------- */
 function designL(spans,region){
@@ -512,6 +512,8 @@ function memberDF0(p,geo,Kg,skewB,j){
 
   // PCINE-SDB (2026-12-10): PCI Northeast solid deck beams and box deck beams, PCINER-25-DB sheet DB 06 (equivalent strip, per beam)
   if(p.type==="sdb") return sdbDF(p,geo,j);
+  // NXLL (2026-12-22): NEXT F beams per stem, each stem a type (k) stringer (nextDF, as PS Bridge)
+  if(p.type==="next") return nextMember(p,geo,Kg,j);
   // cast-in-place slab: equivalent strip
   /* Art. 4.6.2.3 (AASHTO LRFD 10th Ed.), Eqs. 4.6.2.3-1 / -2: W = the physical edge-to-edge width of the bridge (geo.Wdeck),
      W1 = the lesser of W and 30 ft (one lane) or 60 ft (multiple lanes); N_L from the clear roadway (3.6.1.1.1). Engineer's decision
@@ -562,6 +564,30 @@ function sdbDF(p,geo,j){
   return {j,label,type,S:r.w,E,gM:g,gV:g,fatM:fat(g1),fatV:fat(g1),fatOneM:g1,fatOneV:g1,method:"PCI DB 06 strip",r};
 }
 
+/* NXLL (2026-12-22, engineer: "add the NEXT beam type to lldf", NEXT F only, as PS Bridge; CLAUDE.md §4): a NEXT F beam (two stems, a
+   cast-in-place deck on its flange) of the page's bridge, per stem through nextDF (the equations: its header above and PS Bridge
+   engine/lldf-next.js). The page's inputs: S_b = memberSpacing(p, j) (the girder line's own spacing: interior, the mean of its two bays;
+   exterior, its bay; SHLL-A), K_g,beam = n (I + A e_g²) of the whole beam (computeBridge; nextDF takes half per stem), c = p.nextCC / 2
+   (stem ℄ spacing of one beam, in; default 60 in, PS Bridge's stemCC), d_e = the side's beam ℄ to the traffic face (geo.deL / deR), the
+   beam lines geo.pos, N_L = geo.NL, one = (N_L = 1, NL1). Skew: θ_M = p.skew and θ_V = p.skewV (else θ_M), each limited to 60° as PS Bridge;
+   nextDF is called with θ_M for r_M and with θ_V for c_V (PS Bridge has one θ, the larger skew, for both). Design factors per beam:
+   g_M = r_M g_M,raw, g_V = c_V g_V,raw, raw = the two stems' sum (one design lane: nx.one). Fatigue (one truck, m = 1.2 removed, with r_M /
+   c_V as every type here): interior 2 g_M1,st / 1.2 and 2 g_V1,st / 1.2; exterior (max(g_lever, R_1) + g_M1,st) / 1.2 and (… + g_V1,st) / 1.2,
+   PS Bridge's fatigue factor (pbd-compute.js with lever1 / rigid1). Returns the memberDF record with nx (every stem value), qV (the shear
+   call, when θ_V differs), sk { scfM, scfV, thM, thV }, method "NEXT F per stem (k)". */
+function nextMember(p,geo,Kg,j){
+  const type=memberType(p,j), label="B"+(j+1), ext=type==="ext", Nb=p.Nb, Sb=memberSpacing(p,j);
+  const cIn=(+p.nextCC>0?+p.nextCC:60)/2, de=j===0?geo.deL:geo.deR, g=j===0?0:Nb-1, one=geo.NL===1;
+  const thM=Math.min(Math.abs(+p.skew||0),60), thV=Math.min(Math.abs(p.skewV!=null&&isFinite(p.skewV)?+p.skewV:(+p.skew||0)),60);
+  const o={Sb,L:p.L,ts:p.ts,Nb,cIn,KgB:Kg,ext,de,NL:geo.NL,X:geo.pos.slice(),g,one};
+  const qM=nextDF({...o,th:thM}), qV=thV===thM?qM:nextDF({...o,th:thV}), nx=qM.nx, skM=qM.skM, skV=qV.skV;
+  const rawM=one?nx.one.gM:qM.gM, rawV=one?nx.one.gV:qM.gV;
+  const one1=ext?Math.max(nx.lever,nx.rigid1):0, fat1M=ext?one1+nx.m1:2*nx.m1, fat1V=ext?one1+nx.v1:2*nx.v1;
+  return {j,label,type,S:Sb,...(one?{nl1:true}:{}),nx,...(qV!==qM?{nxV:qV.nx}:{}),sk:{scfM:skM,scfV:skV,thM,thV,c1:nx.c1},
+    rawM,rawV,gM:rawM*skM,gV:rawV*skV,fatOneM:fat1M*skM,fatOneV:fat1V*skV,fatM:fat1M*skM/1.2,fatV:fat1V*skV/1.2,
+    method:ext?"NEXT F per stem (k): exterior + interior stem":"NEXT F per stem (k): 2 interior stems"};
+}
+
 /* Inputs that make the equations divide by zero or go non-finite. Blank fields read as 0.
    computeBridge refuses to run with any of these, and run() lists them for the user. */
 function inputErrors(p){
@@ -571,6 +597,11 @@ function inputErrors(p){
   if(BEAM_SLAB.has(p.type)){
     if(bad(p.ts)) e.push("Slab thickness t_s is blank, zero or negative — enter t_s > 0 in.");
     if(!(p.kgSimple&&p.kgSimpleType)&&bad(p.n*(p.I+p.A*p.eg*p.eg))) e.push("K_g = n(I + A·e_g²) is zero or negative — check n, I, A and e_g.");
+  }
+  if(p.type==="next"){   // NXLL (2026-12-22): NEXT F per stem needs the deck (K_g / 12 L t_s³) and the beam's K_g
+    if(bad(p.ts)) e.push("NEXT F: slab thickness t_s is blank, zero or negative — the per-stem type (k) factors need the cast-in-place deck (t_s > 0 in).");
+    if(bad(p.n*(p.I+p.A*p.eg*p.eg))) e.push("NEXT F: K_g = n(I + A·e_g²) of the beam is zero or negative — enter n, I, A and e_g of the NEXT beam (the simplified K_g basis is not used).");
+    if(!(p.Nb>=2)) e.push("NEXT F: at least two beams.");
   }
   if((p.type==="bc"||p.type==="d"||(BOX.has(p.type)&&(p.skew>0||p.skewV>0)))&&bad(p.depth)) e.push("Beam depth d is blank, zero or negative — enter d > 0 in.");
   if(BOX.has(p.type)){
@@ -585,7 +616,7 @@ function computeBridge(p){
   const inErr=inputErrors(p);
   if(inErr.length){ const er=new Error("Input error:\n"+inErr.join("\n")); er.inputErrors=inErr; throw er; }
   const geo=geometry(p);
-  const Kg=BEAM_SLAB.has(p.type)?p.n*(p.I+p.A*p.eg*p.eg):null;
+  const Kg=BEAM_SLAB.has(p.type)||p.type==="next"?p.n*(p.I+p.A*p.eg*p.eg):null;   // NXLL: the NEXT beam's K_g (whole beam)
   const skew=skewFactors(p,geo,Kg);
   const members=[]; for(let j=0;j<p.Nb;j++) members.push(memberDF(p,geo,Kg,skew,j));
   return {geo,Kg,skew,members};   // lldf.html adds warnings: bridgeWarnings(p,geo,Kg)
@@ -890,5 +921,5 @@ const STEPS=(function(){
 
 window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,useL,pierRun,supportG,skewTaper,spreadDF,multicellDF,geometry,
   memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,boxE,boxSkew,boxShear,nextStems,nextDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
-  rigidMethod,memberSkew,memberDF,stripE,sdbDF,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
+  rigidMethod,memberSkew,memberDF,stripE,sdbDF,nextMember,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();
