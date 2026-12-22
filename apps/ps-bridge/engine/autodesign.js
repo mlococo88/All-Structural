@@ -183,13 +183,21 @@
     if (why) { if (o.stdOnly && window.PSBMDStrands && !window.PSBMDStrands.of(cur)) return { list: [], why: `owner standard patterns only: the current section (${why}) has none in the app` };
       return { list: [one(cur)], why: `the current section only (${why})` }; }
     const owner = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(b) : 'AASHTO';
+    /* PCINE-BOX (2026-12-22; WAS: the PCI Northeast sections were not searched): the current shape is a PCI Northeast deck beam: whatever the
+       owner, the beams of the same kind (solid, box or spread box) are searched, the solid and box beams of the same width. A spread box of
+       another width changes the closure joint: only where every joint of the line keeps the least width of sheet DB 09. */
+    const SCp = window.PSBSections, pcN = n => !!(SCp && SCp.isPcine && SCp.isPcine(n)), secFam = n => SCp.MD[n].src.fam;
+    const pcJointOK = n => { if (secFam(n) !== 'spread' || !window.PSBPcine) return true;
+      return BR.typeLines(P, k0).every(g => { let pc = null; try { pc = lineInputs(P, k0, g, Object.assign(J(b), { girder: n })).pcine; } catch (e) { return false; } const m = pc ? window.PSBPcine.lim(pc).min : 0; return !pc || [pc.jl, pc.jr].filter(Boolean).every(q => q.J >= m - 1e-9); }); };
     const names = Object.keys(GIRDERS).filter(n => { if (n === cur) return true; const q = family(n); if (q.fam !== f.fam) return false;
       if (f.width != null && Math.abs(q.width - f.width) > 1e-9) return false;
-      return owner === 'MassDOT' ? isMD(n) && window.PSBSections.MD[n].src.owner === 'MassDOT' : !isMD(n); });   // PCINE-SDB: the PCI Northeast sections are not searched
+      if (pcN(cur)) return pcN(n) && secFam(n) === secFam(cur) && pcJointOK(n);   // PCINE-BOX: the PCI Northeast beams of the same kind
+      return owner === 'MassDOT' ? isMD(n) && window.PSBSections.MD[n].src.owner === 'MassDOT' : !isMD(n); });   // PCINE-SDB: else the PCI Northeast sections are not searched
     const std = o.stdOnly && window.PSBMDStrands ? n => !!window.PSBMDStrands.of(n) : null;   // PSAD-I: owner standard patterns only
     const L = names.filter(n => !std || std(n)).map(one).filter(q => isNum(q.A) && isNum(q.h)), ord = n => names.indexOf(n);
     if (std && !L.length) return { list: [], why: 'owner standard patterns only: no section of this family has an owner standard strand pattern in the app (the MassDOT deck beams S36 / S48 have)' };
     L.sort((a, c) => o.objective === 'depth' ? (a.h - c.h || a.A - c.A || ord(a.name) - ord(c.name)) : (a.A - c.A || a.h - c.h || ord(a.name) - ord(c.name)));
+    if (pcN(cur)) return { list: L, why: `the PCI Northeast ${({ solid: 'solid deck beams', adj: 'box deck beams', spread: 'spread box deck beams' })[secFam(cur)]}${f.width != null ? `, ${f.width} in wide (the girder lines are set by the width)` : ' whose closure joints keep the least width of sheet DB 09'}` };   // PCINE-BOX
     return { list: L, why: `${owner === 'MassDOT' ? 'the MassDOT sections' : 'the library sections other than MassDOT\'s'} of the ${({ I: 'I-girder and bulb tee', dbt: 'deck bulb tee', next: 'NEXT F', nextd: 'NEXT D', spread: 'spread box beam', adj: 'adjacent box beam', slab: 'deck slab' })[f.fam]} family${f.width != null ? `, ${f.width} in wide (the girder lines are set by the width)` : ''}` };
   }
 
@@ -359,7 +367,7 @@
      without the limit the rows reached the top of the beam and "every row full" was not the most capacity (Strength I flexure falls with
      strands high in the stems). */
   function rowsOf(P, k, eff, ctx) {
-    const std = stdOf(ctx, eff.girder);   // PSAD-E: the MassDOT standard pattern option
+    const SCp = window.PSBSections, std = stdOf(ctx, eff.girder) || (SCp && SCp.pcineRows ? SCp.pcineRows(eff.girder) : null);   // PSAD-E: the MassDOT standard pattern option; PCINE-BOX: the two rows of PCI sheet DB 08 (the most strands it allows)
     const key = JSON.stringify(['rows', eff.girder, window.PSBBridge.typeLines(P, k)[0], window.PSBBridge.types(P)[k].span].concat(std ? ['std'] : [], eff.str && eff.str.size !== '0.6 in' ? [eff.str.size] : []));
     if (ctx.rows.has(key)) return ctx.rows.get(key);
     const gr = rowGrid(eff.girder), h = window.PSBInputCheck.depthOf(eff), out = [], nx = !!nextOf(P, k, eff);
@@ -850,9 +858,11 @@
   const ND_FAM = { slab: 'deck beams', next: 'NEXT F beams', nextd: 'NEXT D beams' };
   function noDrape(P, k, girder) {
     const b = window.PSBBridge.effBase(P, k), own = window.PBD && window.PBD.ownerOf ? window.PBD.ownerOf(b) : 'AASHTO';
-    const f = family(girder || b.girder).fam;
+    const f = family(girder || b.girder).fam, SCp = window.PSBSections;
+    if (SCp && SCp.isPcine && SCp.isPcine(girder || b.girder)) return `the ${girder || b.girder} (PCI Northeast deck beams): straight strands with debonding only (${PC_NOTE})`;   // PCINE-BOX: any owner
     return own === 'MassDOT' && ND_FAM[f] ? `the ${girder || b.girder} (${ND_FAM[f]}): straight strands with debonding only (${MD_NOTE})` : '';
   }
+  const PC_NOTE = 'PCI Northeast PCINER-25-DB sheet DB 08, strand layout note 1: straight strands only, draped strands are not permitted';   // PCINE-BOX
   const MD_NOTE = 'MassDOT Bridge Manual Part I 3.7.2.2: no draped strands in deck beams or NEXT F / NEXT D beams';
   /* searchFor(P, k, girder, o, ctx, log): the design of type k on the section in 'new' mode: straight only where noDrape() applies (res.md =
      its note), else the pattern setting (search(), as before, for 'draped'; searchPat() otherwise) */
@@ -1201,5 +1211,5 @@
   }
   const countOf = b => (Array.isArray(b.rows) ? b.rows : []).reduce((a, q) => a + (+q.n || 0), 0) + (+(b.harp || {}).n || 0);
 
-  window.PSBAutoDesign = { mixedOf, H_LO, H_HI, haunchOf, haunchChecks, CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
+  window.PSBAutoDesign = { mixedOf, H_LO, H_HI, haunchOf, haunchChecks, CHANGES, CH_TXT, changed, overR, SIZES, searchStr, shipWhy, shipOf, COST, costModel, costOf, rankCost, worstFail, reason, topRow, searchTop, evalFinal, stdOf, REL_N, noDrape, searchFor, ND_FAM, MD_NOTE, PC_NOTE, DEF, FRACS, GROW, RULE, settings, refine, distance, cmpDist, modRows, over, counts, nbLock, applyLayout, layoutFor, S_LO, S_HI, debCaps, debRows, withDeb, searchStraight, searchPat, DEB_W, transfer, summary, cost, family, sections, conc, rowsOf, fill, drapes, lineInputs, fitErrors, evalCand, search, run, runSync, apply, countOf, hdOf, stacked, nextOf };
 })();

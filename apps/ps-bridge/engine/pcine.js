@@ -51,6 +51,13 @@
         A_req  = (pct / 100) A_main            (in²/ft of span)
         A_prov = A_b (12 / s)                  (in²/ft)  bar #n at s (blank: #5 at 6 in), f_y 60 ksi (the equation's basis)
         A_prov ≥ A_req.
+   PCINE-BOX (2026-12-22): the box deck beams (BDB, sheet DB 04) take all of the above as the solid ones (DB 06 is "for solid deck beams and box
+   deck beams"; DB 09 draws the same joint for both). The spread box deck beams (SBDB, sheet DB 05), pc.fam 'spread':
+     closure joint (DB 09 "Spread box beam connections"): as deep as the 8½ in flange, between the faces recessed ¾ in over it,
+        J = 12 S − (b/2 − ¾) − (b_n/2 − ¾),  A_j = 8.5 J (shared/pcine-deckbeams.js jointSpread); conventional 13½ in or more, UHPC 7 to 12 in
+     live load: AASHTO type (b) / (c), spread box beams (engine/lldf-shared.js adjustBC; the guide's FAQ), not DB 06: strip(inp) is false
+     bars: no 5.12.2.1 check (bars() null): the closure concrete spans between the beams as a cast-in-place deck, whose transverse
+        reinforcement is a deck design (the guide's FAQ), not done by this app for these beams; the lap check of the joint width applies.
    forInputs(P, g, o) (engine/design.js one()): inputs.pcine of the girder line, or null (not a PCI Northeast beam, or no bridge geometry).
    on(inp), df(inp, g, cp, df0) (engine/lldf-fg.js run's wrapper), bars(inp, R), warnText(inp, R), steps(add, inp, R, h) (ld.pc.*: the joint
    load and the bars), dfSteps(add, inp, R, h) (ld.pc.df.*: the distribution factors), notes(inp) (the assumptions, for the UI and the
@@ -75,12 +82,14 @@
   /* joint(S, b, h, bn, hn): one closure joint of a bay of spacing S (ft) between this beam (width b, depth h, in) and its neighbour (bn, hn;
      blank: the same as this beam): J = 12 S − b/2 − b_n/2, h_j = min(h, h_n), c = b/2 + J/2 (PCINE-FD): shared/pcine-deckbeams.js (PCINE-SH) */
   const joint = SP.joint;
+  const wOf = e => (e ? +e.w || (e.src && +e.src.w) || 0 : 0), famOf = e => (e && e.src && e.src.fam === 'spread' ? 'spread' : e && e.src && e.src.fam === 'adj' ? 'box' : 'solid');   // PCINE-BOX
+  const lim = pc => (pc.fam === 'spread' ? SP.JOINT_SPREAD : JOINT)[pc.kind], limTxt = (J, f) => (J.max == null ? `${f(J.min)} in or more` : `${f(J.min)} to ${f(J.max)} in`);
   /* nbrOf(P, s, g): the beam on line g of span s: { name, b, h } (a deck or box beam of the library with a width), or null */
   function nbrOf(P, s, g) {
     const BR = W_().PSBBridge; if (!BR || !BR.typeAt || !BR.effBase) return null;
     let n = null; try { const k = BR.typeAt(P, s, g); if (k < 0) return null; const b = BR.effBase(P, k); n = b && b.girder; } catch (e) { return null; }
     const G = typeof GIRDERS !== 'undefined' ? GIRDERS[n] : null, e = entry(n) || G;
-    return e && +e.w > 0 && (e.deck || e.box || entry(n)) ? { name: n, b: +e.w, h: +e.h } : null;
+    return e && wOf(e) > 0 && (e.deck || e.box || entry(n)) ? { name: n, b: wOf(e), h: +e.h } : null;
   }
   /* forInputs(P, g, o): inputs.pcine of girder line g of project P (o = the line's engine inputs, built by engine/design.js one()) */
   function forInputs(P, g, o, s0) {
@@ -88,10 +97,11 @@
     const x = P && P.xs; if (!x) return null;
     const nb = +x.nb, B = (x.bays || []).map(Number);
     if (!(nb >= 2) || B.length !== nb - 1 || !B.every(v => v > 0) || !(g >= 1 && g <= nb)) return null;
-    const ld = o.loads || {}, m = o.mat || {}, b = +e.w, h = +e.h, kind = ld.pcjUhpc === true ? 'uhpc' : 'conv';
+    const ld = o.loads || {}, m = o.mat || {}, b = wOf(e), fam = famOf(e), h = +e.h, kind = ld.pcjUhpc === true ? 'uhpc' : 'conv';
     const wcE = opt(ld.pcjWc), wcD = +m.wcdLoad || +m.wcd, wc = wcE != null && wcE > 0 ? wcE : kind === 'uhpc' ? UHPC_WC : wcD;
     const sp = s0 || ((P.design || {}).s) || 1, nL = g > 1 ? nbrOf(P, sp, g - 1) : null, nR = g < nb ? nbrOf(P, sp, g + 1) : null;   // PCINE-FD: each neighbour's own width
-    const jl = g > 1 ? joint(B[g - 2], b, h, nL && nL.b, nL && nL.h) : null, jr = g < nb ? joint(B[g - 1], b, h, nR && nR.b, nR && nR.h) : null;
+    const jnt = (S, n) => (fam === 'spread' ? SP.jointSpread(S, b, n && n.b) : joint(S, b, h, n && n.b, n && n.h));   // PCINE-BOX
+    const jl = g > 1 ? jnt(B[g - 2], nL) : null, jr = g < nb ? jnt(B[g - 1], nR) : null;
     if (jl) jl.nb = nL ? nL.name : null; if (jr) jr.nb = nR ? nR.name : null;
     const w = ((jl ? jl.A : 0) + (jr ? jr.A : 0)) / 2 / 144 * wc;
     const ext = g === 1 || g === nb, S1 = g === 1 ? B[0] : B[B.length - 1], j1 = g === 1 ? jr : g === nb ? jl : null, c1 = j1 ? j1.c / 12 : null;   // c1: the first joint's centerline (ft)
@@ -111,11 +121,13 @@
     const hk = !(LE != null && LE > 0) && bar !== 5 && kind === 'conv' && SH && isNum(fcJ) ? Object.assign(SH.ldh({ db: dbJ, Ab: BAR_A[bar], barNum: bar, fc: fcJ, fc4: Math.pow(fcJ, 0.25), fy: 60, excess: 1, lambda: 1, lamRl: 1,
       coated: false, lamRc: rc, lamRcRaw: rcRaw, lamRc0: rc, lamRc0Raw: rcRaw, confined: false, R: '' }), { fc: fcJ, bar, db: dbJ, cov, covSrc: covE != null && covE >= 0 ? 'entered' : 'default', sJ, cb: cbJ }) : null;
     const Ls = LE != null && LE > 0 ? LE : bar === 5 ? (kind === 'uhpc' ? SPL.uhpc5 : SPL.conv5) : hk ? hk.ldh : null, LsSrc = LE != null && LE > 0 ? 'entered' : bar === 5 && Ls != null ? 'pci' : hk ? 'aashto' : null;
-    return { name: o.girder, beam: e.src.beam, g, nb, ext, side: g === 1 ? 'L' : g === nb ? 'R' : null, b, h, kind, wc, wcSrc: wcE != null && wcE > 0 ? 'entered' : kind === 'uhpc' ? 'uhpc' : 'deck',
+    return { name: o.girder, beam: e.src.beam, fam, g, nb, ext, side: g === 1 ? 'L' : g === nb ? 'R' : null, b, h, kind, wc, wcSrc: wcE != null && wcE > 0 ? 'entered' : kind === 'uhpc' ? 'uhpc' : 'deck',
       jl, jr, w, S, Sa, Sb, S1, c1, W, ohL: +x.ohL || 0, ohR: +x.ohR || 0, bays: B, bar, Ab: BAR_A[bar], s, Ls, LsSrc, hk };
   }
   /* on(inp): the engine inputs are a PCI Northeast beam of a bridge (inputs.pcine set by engine/design.js) */
   const on = inp => !!(inp && inp.pcine && entry(inp.girder));
+  /* strip(inp): PCI sheet DB 06 gives its factors (the solid and box deck beams; not the spread boxes, PCINE-BOX) */
+  const strip = inp => on(inp) && inp.pcine.fam !== 'spread';
   /* df(inp, g, cp, df0): the DB 06 factors in the engine's distFactors record (df0: the type (f) / (g) factors these beams had before, kept in df.pci.engine for comparison) */
   function df(inp, g, cp, df0) {
     const pc = inp.pcine, ld = inp.loads || {}, L = +inp.L, NL = Math.max(1, Math.round(+ld.NL || 1));
@@ -133,7 +145,7 @@
   }
   /* bars(inp, R): the distribution reinforcement check (needs the engine's f_pe and the midspan strands) */
   function bars(inp, R) {
-    const pc = inp && inp.pcine; if (!pc || !R || R.error || !R.ss || !isNum(+R.fpe)) return null;
+    const pc = inp && inp.pcine; if (!pc || pc.fam === 'spread' || !R || R.error || !R.ss || !isNum(+R.fpe)) return null;
     const L = +inp.L, fpe = +R.fpe, Aps = +R.ss.at(L / 2).Aps, raw = 100 * (fpe / 60) / Math.sqrt(L), pct = Math.min(raw, 50);
     const Am = Aps / (pc.b / 12), Areq = pct / 100 * Am, Aprov = pc.Ab * 12 / pc.s;
     return { L, fpe, Aps, raw, pct, capped: raw > 50, b: pc.b, Am, Areq, Aprov, bar: pc.bar, Ab: pc.Ab, s: pc.s, ok: Aprov >= Areq - 1e-12, ratio: Areq / Aprov };
@@ -147,12 +159,18 @@
   /* warns(inp, R): the PCI checks outside the guide (each a string) */
   function warns(inp, R) {
     const pc = inp && inp.pcine; if (!pc) return [];
-    const out = [], J = JOINT[pc.kind], f = (v, d) => (+v).toFixed(d);
-    [pc.jl, pc.jr].filter(Boolean).forEach(j => { if (j.J < J.min - 1e-9 || j.J > J.max + 1e-9) out.push(`PCI Northeast closure joint ${f(j.J, 2)} in wide (spacing ${f(j.S, 3)} ft − beam ${f(pc.b, 2)} in) is outside the ${f(J.min, 1)}–${f(J.max, 1)} in DB 09 gives for ${J.name}; its dead load is computed all the same (Loads & LLDF tab §ld.pc).`); });
+    const out = [], J = lim(pc), f = (v, d) => (+v).toFixed(d);
+    [pc.jl, pc.jr].filter(Boolean).forEach(j => { if (j.J < J.min - 1e-9 || (J.max != null && j.J > J.max + 1e-9)) out.push(`PCI Northeast closure joint ${f(j.J, 2)} in wide (spacing ${f(j.S, 3)} ft − beam ${f(pc.b, 2)} in) is outside the ${J.max == null ? `${f(J.min, 1)} in or more` : `${f(J.min, 1)}–${f(J.max, 1)} in`} DB 09 gives for ${J.name}; its dead load is computed all the same (Loads & LLDF tab §ld.pc).`); });
     if (R && R.df && R.df.pci) { const p = R.df.pci;
       if (p.ext && p.X0 <= 1e-9) out.push(`PCI Northeast fascia beam: the traffic face is at or beyond the centerline of the first closure joint (X = d_e + S_1/2 = ${f(p.X0, 3)} ft): its live-load distribution factor is 0 (DB 06). Check d_e and the barriers.`);
       const lo = (inp.loads || {}).dfAuto !== false ? fasciaLow(p) : null; if (lo) out.push(`PCI Northeast fascia beam: the PCI sheet DB 06 factor g = ${f(p.g, 4)} (moment and shear), used as the guide gives it, is below the AASHTO type (g) factors DF_M ${f(lo.m, 4)} / DF_V ${f(lo.v, 4)} (${lo.pm} % / ${lo.pv} % lower). Concern: the equivalent strip of Art. 4.6.2.3 was made for slab moment (5.12.2.1 deems such slabs satisfactory for shear), so the fascia shear above all is lower than the AASHTO beam methods give; the engineer of record may enter other factors (Loads tab: Distribution factors, Entered) (Loads & LLDF tab §ld.pc.df.g).`);
       if (p.th > 45 + 1e-9) out.push(`Skew ${f(p.th, 1)}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB FAQ); the DB 06 factors take no skew factor.`); }
+    // PCINE-BOX: sheet DB 08 strand layout notes: the pattern drawn is the most strands allowed (note 6), straight strands only (note 1); the
+    // strands in the top (note 9: nominally tensioned) are not counted: the rows in the lower half
+    const S0 = SC(), pr = S0 && S0.pcineRows ? S0.pcineRows(inp.girder) : null, low = (inp.rows || []).filter(r => r && +r.y <= pc.h / 2).reduce((a, r) => a + (+r.n || 0), 0);
+    if (pr && low > pr[0].cap + pr[1].cap) out.push(`PCI Northeast strand pattern: ${low} straight strands in the lower half of the beam are more than the ${pr[0].cap} + ${pr[1].cap} = ${pr[0].cap + pr[1].cap} sheet DB 08 allows for this width (strand layout note 6).`);
+    if (+((inp.harp || {}).n) > 0) out.push(`PCI Northeast deck beams: ${+inp.harp.n} draped strands are entered; sheet DB 08 does not permit draped strands (strand layout note 1): use straight strands, debonded where needed.`);
+    const th = Math.abs(+(inp.loads || {}).skew || 0); if (pc.fam === 'spread' && th > 45 + 1e-9) out.push(`Skew ${f(th, 1)}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB FAQ).`);
     const sp = splice(pc); if (sp && sp.L == null) out.push(`PCI Northeast closure joints: the bar lap is not checked: #${pc.bar} bars have no sample length on DB 09; enter the ${pc.kind === 'uhpc' ? 'UHPC splice length L2 (AASHTO Guide Specifications for ABC)' : 'hook development length L1 (AASHTO 5.10.8.2.4)'} on the Loads tab.`);
     else if (sp && !sp.ok) out.push(`PCI Northeast closure joints: a ${f(sp.jmin.J, 2)} in joint is narrower than DB 09 needs for the bar lap, W_min = L + T + 1.5 = ${f(sp.L, 2)} + 0.5 + 1.5 = ${f(sp.Wmin, 2)} in (Loads & LLDF tab §ld.pc.Wmin).`);
     const q = bars(inp, R); if (q && !q.ok) out.push(`PCI Northeast closure joints: distribution reinforcement #${q.bar} at ${f(q.s, 1)} in (A = ${f(q.Aprov, 3)} in²/ft) is less than ${f(q.pct, 1)} % of the main reinforcement, ${f(q.Areq, 3)} in²/ft (AASHTO 5.12.2.1; Loads & LLDF tab §ld.pc.Areq).`);
@@ -175,12 +193,18 @@
   }
   /* steps(add, inp, R, h): the closure-joint dead load and the distribution reinforcement, ids ld.pc.* */
   function steps(add, inp, R, h) {
-    const pc = inp.pcine; if (!pc) return; const n = h.n, J = JOINT[pc.kind];
+    const pc = inp.pcine; if (!pc) return; const n = h.n, J = lim(pc), spr = pc.fam === 'spread', rng = limTxt(J, v => n(v, 1));
     const R9 = `${DOC} sheet DB 09`, ref3 = A10 + 'Art. 3.5.1';
     const jStep = (j, s) => {
-      const same = Math.abs(j.bn - pc.b) < 1e-9;
+      const same = Math.abs(j.bn - pc.b) < 1e-9, tk = SP.BOXG.key;
+      if (spr) {   // PCINE-BOX: a spread box deck beam's joint
+        add({ id: `pc.J${s}`, label: `Closure joint ${s === 'L' ? 'on the left' : 'on the right'} of the beam: width between the recessed faces`, sym: `J_{${s}}`, eq: '12\\,S - \\left(\\frac{b}{2} - t_{k}\\right) - \\left(\\frac{b_{n}}{2} - t_{k}\\right)', sub: `12(${n(j.S, 3)}) - \\left(\\frac{${n(pc.b, 2)}}{2} - ${n(tk, 2)}\\right) - \\left(\\frac{${n(j.bn, 2)}}{2} - ${n(tk, 2)}\\right)`, value: j.J, unit: 'in', d: 2, ref: R9,
+          note: `t_k = ¾ in, the recess of the beam sides over the 8½ in flange (sheets DB 01, DB 09). b_n = the neighbouring beam's width, ${n(j.bn, 2)} in (${same ? 'the same as this beam' : j.nb ? j.nb : 'its line\'s girder'}). DB 09 recommends ${rng} for ${J.name}.` }, 12 * j.S - (pc.b / 2 - tk) - (j.bn / 2 - tk));
+        add({ id: `pc.A${s}`, label: `Closure joint ${s === 'L' ? 'left' : 'right'}: area (the depth of the flange)`, sym: `A_{j,${s}}`, eq: 't_{f}\\,J', sub: `${n(SP.BOXG.top, 2)}(${n(j.J, 2)})`, value: j.A, unit: 'in^{2}', d: 1, ref: R9, note: 'The closure concrete is as deep as the 8½ in flange, on a form between the beams.' }, SP.BOXG.top * j.J);
+        return;
+      }
       add({ id: `pc.J${s}`, label: `Closure joint ${s === 'L' ? 'on the left' : 'on the right'} of the beam: width at the top`, sym: `J_{${s}}`, eq: '12\\,S - \\frac{b}{2} - \\frac{b_{n}}{2}', sub: `12(${n(j.S, 3)}) - \\frac{${n(pc.b, 2)}}{2} - \\frac{${n(j.bn, 2)}}{2}`, value: j.J, unit: 'in', d: 2, ref: R9,
-        note: `b_n = the neighbouring beam's width, ${n(j.bn, 2)} in (${same ? 'the same as this beam' : j.nb ? j.nb : 'its line\'s girder'}; each line's own beam). DB 09 recommends ${n(J.min, 1)} to ${n(J.max, 1)} in for ${J.name}.` }, 12 * j.S - pc.b / 2 - j.bn / 2);
+        note: `b_n = the neighbouring beam's width, ${n(j.bn, 2)} in (${same ? 'the same as this beam' : j.nb ? j.nb : 'its line\'s girder'}; each line's own beam). DB 09 recommends ${rng} for ${J.name}.` }, 12 * j.S - pc.b / 2 - j.bn / 2);
       add({ id: `pc.A${s}`, label: `Closure joint ${s === 'L' ? 'left' : 'right'}: area (full depth plus the two shear-key recesses)`, sym: `A_{j,${s}}`, eq: 'J\\,h + 2\\,t_{k}(h - a_{t} - a_{b} - t_{k})',
         sub: `${n(j.J, 2)}(${n(j.h, 2)}) + 2(${n(KEY.t, 2)})(${n(j.h, 2)} - ${n(KEY.top, 3)} - ${n(KEY.bot, 2)} - ${n(KEY.t, 2)})`, value: j.A, unit: 'in^{2}', d: 1, ref: R9,
         note: `h = the shallower of the two beams, ${n(j.h, 2)} in. DB 09 section: the recess t_k = ¾ in deep from a_t = 3⅛ in below the top to a_b = 3¾ in above the bottom, with ¾ in chamfers at its corners; the beams' other ¾ in chamfers ignored (< 1 in² a joint).` }, j.J * j.h + 2 * KEY.t * (j.h - KEY.top - KEY.bot - KEY.t));
@@ -246,7 +270,11 @@
       note: 'Loads tab option (PCI Northeast closure joints card): the deck beams emulate a slab bridge (DB 06), so the slab bridge\'s skew reduction of the longitudinal moment is taken; DF_M = r g (§ld.dfm); the shear is not reduced (DF_V = g). PCI Northeast recommends a skew of not more than 45° (FAQ).' }, Math.min(1, 1.05 - 0.25 * Math.tan(p.th * Math.PI / 180)));
   }
   /* notes(): the assumptions of this file, for the Loads & LLDF tab and the Report (CLAUDE.md §6): [[lead, text]] */
-  function notes() {
+  function notes(inp) {
+    // PCINE-BOX: the spread box deck beams
+    if (inp && inp.pcine && inp.pcine.fam === 'spread') return [['Closure joints (DC1):', 'each beam carries half of each closure joint beside it, on the bare beams (added to w_NC). The joint is as deep as the 8½ in flange, between the beam sides recessed ¾ in (PCI sheet DB 09, spread box beam connections): J = 12 S − (b/2 − ¾) − (b_n/2 − ¾), area 8.5 J. Unit weight: conventional concrete, the deck concrete w_c,d,DL; UHPC 0.155 kcf; or entered. A joint outside DB 09\'s widths (conventional 13½ in or more, no maximum; UHPC 7–12 in) is flagged. The closure concrete is not counted in the section of the beam (conservative).'],
+      ['Live-load distribution:', 'AASHTO cross-section type (b) / (c), spread box beams (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1 and the exterior and skew tables): PCI sheet DB 06 covers the solid and box deck beams only, and the guide\'s FAQ sends spread deck beams to the AASHTO beam-slab provisions. The 8½ in flange and the closure concrete are the deck.'],
+      ['Closure concrete between the beams:', 'it spans between the beams as a cast-in-place deck (the guide\'s FAQ); its transverse reinforcement is a deck design by the strip method (AASHTO 4.6.2.1) and is not checked here, nor is the distribution reinforcement of 5.12.2.1 (for beams that act as a slab). The joint width is checked for the bar lap, W ≥ L + 0.5 + 1.5 in (DB 09).']];
     return [['Closure joints (DC1):', 'each beam carries half of each closure joint beside it, on the bare beams (added to w_NC). Joint width J = 12 S − b/2 − b_n/2 (b_n the neighbouring line\'s own beam width); its area J h (h the shallower beam) plus the two ¾ in shear-key recesses of PCI sheet DB 09 (from 3⅛ in below the top to 3¾ in above the bottom, ¾ in chamfers at their corners); the beams\' other chamfers ignored. Unit weight: conventional concrete, the deck concrete w_c,d,DL; UHPC 0.155 kcf; or entered. A joint outside DB 09\'s 13½–18 in (conventional) or 7–12 in (UHPC) is flagged.'],
       ['Live-load distribution (PCI sheet DB 06):', 'the equivalent strip of AASHTO Art. 4.6.2.3 per beam: interior g = 12 S / E with S the larger of the two adjacent spacings; fascia g = 12 X / E with X = d_e + S_1/2 (traffic face to the centerline of the first joint); g = the larger of the one-lane and the two-or-more-lane strips; the same factor for moment and shear; no skew factor unless the Loads tab option applies the slab bridge\'s Eq. 4.6.2.3-3 (r = 1.05 − 0.25 tan θ ≤ 1.0) to the moment and the fatigue moment (not to the shear); W = the deck\'s edge-to-edge width; X to the first joint\'s centerline (half the fascia beam plus half the joint). It replaces the AASHTO type (g) equations used for these beams before. The rigid-section, lever-rule and one-lane-roadway adjustments are not applied. DB 06 is followed as the guide gives it (engineer, 2026-12-10), also for a fascia beam whose DB 06 factor is below the AASHTO type (g) factors; that case is noted with the concern (design warnings, the Loads & LLDF tab), and entered distribution factors (Loads tab) replace DB 06.'],
       ['Distribution reinforcement (AASHTO 5.12.2.1; DB 08, DB 09):', 'the bars across the closure joints are the distribution reinforcement of a cast-in-place solid slab: 100 (f_pe/60)/√L ≤ 50 % of the main reinforcement (the strands at midspan per foot of beam width; mild bars not counted), f_y 60 ksi; bars at 6 in on centers (#5 by default). The joint width is checked for the bar lap, W ≥ L + 0.5 + 1.5 in (DB 09): L the DB 09 sample length for #5 bars (hooked 11½ in, UHPC 5 in) or entered; other bars without an entered length are flagged, not checked.']];
@@ -257,5 +285,5 @@
     const S = SC(), e = S && S.MD ? S.MD[name] : null;
     return e && e.deck && e.src && e.src.owner === 'MassDOT' ? 'MassDOT deck beam: the AASHTO type (f) / (g) equations of Table 4.6.2.2.1-1 are used (engineer, 2026-12-10); the equivalent-strip method of PCI Northeast sheet DB 06 is used for the PCI Northeast deck beams only.' : '';
   }
-  window.PSBPcine = { KEY, JOINT, SPL, splice, UHPC_WC, BAR_A, fasciaLow, mdDeckNote, nbrOf, joint, forInputs, on, df, bars, warns, after, steps, dfSteps, notes };
+  window.PSBPcine = { KEY, JOINT, lim, limTxt, strip, SPL, splice, UHPC_WC, BAR_A, fasciaLow, mdDeckNote, nbrOf, joint, forInputs, on, df, bars, warns, after, steps, dfSteps, notes };
 })();

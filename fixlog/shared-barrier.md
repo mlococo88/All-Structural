@@ -38,3 +38,12 @@
 
 ## 2026-12-09 — SBRAIL: header pointer to shared/railings.js   [comment only; no code or result change]
 - `shared/barrier.js` header, after "No owner (DOT) standard barrier dimensions are kept here: …", adds: "Owner standard railings and barriers (MassDOT, 2026-12-09) are in shared/railings.js (window.SharedRailings), not here." The rule of this file (parametric only) is unchanged: the owner presets live in their own file.
+
+## 2026-12-22 — PR: claude/ps-fence (FENCE-PS) — new display function `fenceParts` (moved from the Steel Bridge app)   [display only; no result changes]
+### Where
+- `shared/barrier.js`: `fenceParts(a)` with `a = { k: 'rail' | 'fence', sd: 'L' | 'R', h (in) }`, exported on `window.SharedBarrier`; the header names it. The body is the
+  function `fenceParts` of `apps/steel-bridge/engine/drawings.js` (FENCE, 2026-12-14) character for character: base plate 6 × 3/4 in, post 2 in, three rails
+  1 3/8 × 2 in on the deck side, and for a fence two zigzags out of step. All schematic, none from the design. Nothing else in the file changed.
+### Tools that load it, and their tests (run for this PR)
+- Steel Bridge Design (`apps/steel-bridge/index.html`): `barrier`, `sb-barrier`, `sb-railing`, `sb-fence-on-barrier`, `drawings`, `sheets`; smokes `steel-bridge-barrier`, `-railing`, `-drawings*`, `-dxf-unchanged`, `-massdot-curb`.
+- PS Bridge (`apps/ps-bridge/index.html`): `psbridge-barrier`, `psbridge-fence-*`, `psbridge-xsfig`, `psbridge-drawings*`, `psbridge-view3d`, `psbridge-3d*`; smokes `ps-bridge-barrier`, `-drawings*`, `-3d*`, `-figures`, `-fills`, `-revit`.

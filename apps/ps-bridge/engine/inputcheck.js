@@ -151,6 +151,9 @@
      thicknesses, not entered: PS28-D1, pending engineer review). Only inputs are read: nothing is written, so a pattern that does not fit
      (an imported old-app design too) is kept as entered and shows this error until it is fixed. */
   const COVER = 2, VOID = 1.25;   // PS-28: exterior faces 2 in; PS-39 (was 1.5 in, PS-33): void faces 1.25 in (strand centre)
+  /* voidMin(g): PCINE-BOX (2026-12-22): VOID, but 1 in for the PCI Northeast box and spread box deck beams (engine/sections.js voidMin: the
+     strand pattern of PCINER-25-DB sheet DB 08 has its second row 1 in below the void) */
+  const voidMin = g => { const S = window.PSBSections, v = g && g.std && S && S.voidMin ? S.voidMin(g.std) : null; return v != null ? v : VOID; };
   const fx = v => { const s = (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, ''); return s === '-0' ? '0' : s; };
   function insidePoly(poly, x, y) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j];
     if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
@@ -163,7 +166,7 @@
     if (vs.some(v => v.type === 'rect' ? Math.abs(q.x - v.x) < v.w / 2 && Math.abs(q.y - v.y) < v.h / 2 : Math.hypot(q.x - v.x, q.y - v.y) < v.d / 2)) return 'is inside a void';
     const de = edgeDist(poly, q.x, q.y); if (de < COVER - 1e-9) return `is ${fx(de)} in from the edge of the concrete (less than ${COVER} in)`;
     const dv = vs.reduce((m, v) => Math.min(m, v.type === 'rect' ? Math.hypot(Math.max(Math.abs(q.x - v.x) - v.w / 2, 0), Math.max(Math.abs(q.y - v.y) - v.h / 2, 0)) : Math.hypot(q.x - v.x, q.y - v.y) - v.d / 2), Infinity);
-    if (dv < VOID - 1e-9) return `is ${fx(dv)} in from a void (less than ${VOID} in)`;
+    const vm = voidMin(g); if (dv < vm - 1e-9) return `is ${fx(dv)} in from a void (less than ${vm} in)`;
     return '';
   }
   /* spacingOf(b, L, S, E): RSP (engineer 2026-12-01: "an input error on every shape for rows closer than the AASHTO minimum strand
@@ -219,7 +222,7 @@
     const pos = (rows, harp, cg) => { const inp = Object.assign({}, base, { rows, harp }); return SG.xy({ g, ss: strandSys(inp, g) }, cg); };
     const bad = pts => { for (const q of pts) { const w = misfit(g, poly, q); if (w) return { q, w }; } return null; };
     const at = q => (q.h ? `(x, y) = (${fx(q.x)}, ${fx(q.y)}) in` : `x = ${fx(q.x)} in`);
-    const RULE = `each strand centre must be inside the concrete, outside the voids, at least ${COVER} in from the edges of the concrete and at least ${VOID} in from the edges of the voids (the positions the strand pattern draws)`;
+    const RULE = `each strand centre must be inside the concrete, outside the voids, at least ${COVER} in from the edges of the concrete and at least ${voidMin(g)} in from the edges of the voids (the positions the strand pattern draws)`;
     const noHarp = { n: 0, yEnd: 0, yMid: 0, frac: 0.4 };
     const RP = window.PSBRowPos;
     (Array.isArray(b.rows) ? b.rows : []).forEach((r, i) => {
@@ -259,5 +262,5 @@
       } catch (e) { /* as above */ }
     });
   }
-  window.PSBInputCheck = { collect, ruleMsg, depthOf, COVER, VOID, misfit, mdDrape, MIN_SP };
+  window.PSBInputCheck = { collect, ruleMsg, depthOf, COVER, VOID, voidMin, misfit, mdDrape, MIN_SP };
 })();

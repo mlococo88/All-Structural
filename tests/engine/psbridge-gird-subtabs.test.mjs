@@ -87,6 +87,10 @@ test('GSUB: every field of tab gird (engine/fields.js and the strand-row table) 
     const pc = JSON.parse(JSON.stringify(all)); pc.base.girder = 'PCINE SDB48-15'; if (k >= 0) pc.types[k].ovr = Object.assign({}, pc.types[k].ovr, { girder: 'PCINE SDB48-15' });
     const pn2 = panels(GS().pane(pc, uiOf(pc, k, 'sec'), viewOf(pc, k), k));
     for (const s in pn2) paths(pn2[s].html).filter(p => p === 'base.pcjGrind').forEach(p => { (where[p] = where[p] || new Set()).add(s); });
+    // PCINE-BOX (2026-12-22): base.pcjT65 likewise, for a PCI Northeast box deck beam only
+    const bx = JSON.parse(JSON.stringify(all)); bx.base.girder = 'PCINE BDB48-24'; if (k >= 0) bx.types[k].ovr = Object.assign({}, bx.types[k].ovr, { girder: 'PCINE BDB48-24' });
+    const pn3 = panels(GS().pane(bx, uiOf(bx, k, 'sec'), viewOf(bx, k), k));
+    for (const s in pn3) paths(pn3[s].html).filter(p => p === 'base.pcjT65').forEach(p => { (where[p] = where[p] || new Set()).add(s); });
     const fields = F().ALL().filter(f => f.card.tab === 'gird');
     assert.ok(fields.length >= 30, `fields of gird: ${fields.length}`);
     fields.forEach(f => {
