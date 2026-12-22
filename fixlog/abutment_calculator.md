@@ -18111,3 +18111,24 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-heel-slab-overlap.mjs` (the hand values, the table against two separate runs, old save, stem shelf, equivalent dead load only, Report); `tests/smoke/abutment-stem-shelf.mjs`.
 - **Saved data (§5):** additive `apSlab.evNet` (absent or false: Input ID unchanged). **Other copies:** none.
 - **Open items:** whether the deduction should become the default (engineer; pending log).
+
+## 2026-12-22 — ABWSP: wind pressure on the substructure computed by Eq. 3.8.1.2.1-1, a choice beside the entered pressure; article number corrected to 3.8.1.2.3b [CALC]   [§4: new option, off by default; no existing result changes; one code reference corrected; additive saved fields]
+- **Request (engineer 2026-12-22, open items; pending item "Wind on the substructure", computed p_WS marked future update 2026-12-08):** compute p_WS from Eq. 3.8.1.2.1-1 with the Strength III wind speed, beside today's entered pressure (default stays entered).
+- **What:** panel I-8, with the wind on the abutment on: "Pressure p_WS": entered (default) or computed: P_Z = 2.56×10⁻⁶ V² K_Z G C_D.
+  - V: the Strength III wind speed of panel I-8 (`factors.vWS3`) when entered; otherwise its own input, so that using it does not rescale the WS reactions.
+  - K_Z = [2.5 ln(Z/z₀) + c]²/d: B 0.9834, 6.87, 345.6; C 0.0984, 7.35, 478.4; D 0.0164, 7.65, 616.1 (Eqs. 3.8.1.2.1-2 to -4); Z not below 33 ft (default 33); exposure default C.
+  - G = 1.00 (Table 3.8.1.2.1-1, all structures but sound barriers), C_D = 1.6 (Table 3.8.1.2.1-2, bridge substructure), both editable.
+  - Strength V and Service I: their own speeds (80, 70 mph as in panel I-8) with K_Z = G = 1.0 (3.8.1.2.1), not (V/V_III)² × the Strength III pressure. γ_WS and η as before.
+  - No wind speed anywhere: an error flag, and the entered pressure is used.
+  - Tab 1 §1.6c (and the Report) works it; with the entered pressure and V_III known, the computed value is shown for comparison.
+- **Code reference corrected:** wind on the substructure was cited as 3.8.1.2.4. In the 10th Ed. that article is wind on sound barriers; loads applied directly to the substructure are 3.8.1.2.3b. Before → after: "3.8.1.2.4" → "3.8.1.2.3b" (panel I-8 heading, §1.6c title and reference, comments). No number depends on it.
+- **Where (anchors):** `wsSub:{ …, mode:"user", V:0, exp:"C", Z:33, G:1.0, CD:1.6 }`; `WS_KZ`, `wsKz`, `wsCalcP`; `computeAll` ABWSS block (`R.wsSub.pc`); `wsK` after `R.wsScale` and its factor on `WSsub` in `comboEffects`; panel I-8; `wsSubHTML`.
+- **Governing provision:** AASHTO LRFD 10th Ed. Arts. 3.8.1.2.1 (Eqs. 3.8.1.2.1-1 to -4, Tables 3.8.1.2.1-1, -2), 3.8.1.2.3b, 3.8.1.1.2 (Table 3.8.1.1.2-1), Table 3.4.1-1.
+- **Check case (default project: end face 14 × 4.5 = 63 ft² at 10 ft; V = 115 mph, exposure C, Z = 33 ft):**
+  - K_Z = [2.5 ln(33/0.0984) + 7.35]²/478.4 = (14.5381 + 7.35)²/478.4 = 1.0014.
+  - Strength III: p = 2.56×10⁻⁶(115²)(1.0014)(1.0)(1.6) = **0.05425 ksf** (entered default 0.040); H_y = 0.05425(63) = 3.418 kip (2.52 entered); M_t = 34.18 kip-ft.
+  - Strength V: 2.56×10⁻⁶(80²)(1.6) = 0.02621 ksf, 1.652 kip. Service I: 2.56×10⁻⁶(70²)(1.6) = 0.02007 ksf, 1.264 kip.
+- **Existing results:** unchanged. 219 projects (as ABFRB, some with the wind on): `LAST_R` and warnings identical to main with the entered pressure.
+- **How verified:** new `tests/smoke/abutment-wind-pressure.mjs` (K_Z for B, C, D against the rounded values of Table C3.8.1.2.1-1 at 33 to 300 ft; the hand values; own speed and panel I-8 speed; no speed; old save); `abutment-fr-ws-sub.mjs` unchanged.
+- **Saved data (§5):** additive fields in `wsSub` (entered pressure: Input ID unchanged). **Other copies:** Bridge Substructure Loading has its own K_Z code with the same constants (not changed).
+- **Open items:** loading the backwall, footing and wing faces automatically (pending log).

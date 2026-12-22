@@ -856,6 +856,14 @@ function bwOffGeo(){
   const A=S.apSlab, apOn=!!(A&&A.on), dIn=(+g.shD>0)? +g.shD : (apOn? Math.max(0,+A.t||0)*12 : 0), d=dIn/12, hbw=+g.hbw;
   const hSh=Math.max(0,hbw-d), zSeat=(+g.tf)+(+g.hstem), xb=(+g.Ltoe)+(+g.tsb);
   return {e, eIn:e*12, dIn, d, dAuto:!(+g.shD>0), apOn, hSh, hC:Math.min(hbw,d), zSeat, zSh:zSeat+hSh, xStemBack:xb, xBwBack:xb-e, xBwFront:xb-e-(+g.tbw), xSh:xb-e/2}; }
+/* ABWSP (2026-12-22): design wind pressure on the substructure, AASHTO LRFD 10th Ed. Eq. 3.8.1.2.1-1: P_Z = 2.56×10⁻⁶ V² K_Z G C_D (ksf, mph).
+   K_Z (Eqs. 3.8.1.2.1-2 to -4, exposure B, C, D) = [2.5 ln(Z/z_0) + c]²/d, Z not below 33 ft; K_Z and G apply to Strength III (and Service IV), 1.0 at
+   Strength V and Service I, whose speeds are the constants of Table 3.8.1.1.2-1. C_D = 1.6 for a bridge substructure (Table 3.8.1.2.1-2). */
+const WS_KZ={B:[0.9834,6.87,345.6], C:[0.0984,7.35,478.4], D:[0.0164,7.65,616.1]};
+function wsKz(Z,e){ const c=WS_KZ[e]||WS_KZ.C, z=Math.max(33,+Z||0); return Math.pow(2.5*Math.log(z/c[0])+c[1],2)/c[2]; }
+function wsCalcP(){ const w=S.wsSub||{}, F=S.factors, V=(+F.vWS3>0)? +F.vWS3 : Math.max(0,+w.V||0); if(!(V>0)) return null;
+  const e=WS_KZ[w.exp]?w.exp:"C", Z=Math.max(33,+w.Z||0), Kz=wsKz(Z,e), G=(+w.G>0)?+w.G:1, CD=(+w.CD>0)?+w.CD:1.6, V5=+F.vWS5||80, Vs=+F.vWSsvc||70, k=v=>2.56e-6*v*v*CD;
+  return {V, src:+F.vWS3>0?"I":"own", e, Z, Zin:+w.Z||0, Kz, G, CD, V5, Vs, p3:k(V)*Kz*G, p5:k(V5), ps:k(Vs)}; }
 /* ABEVN (2026-12-22): the volume over the heel that the soil weight EV (full height h_soil) and the approach slab both take: the slab, top level
    with the top of the backwall (stem shelf: from the shelf up, with the fill on it), within h_soil, over the heel and the slab's length along
    the abutment, at the moist unit weight. null: no slab, an equivalent dead load only, an integral abutment, or no overlap. */
@@ -1002,7 +1010,7 @@ function defaultState(){
     surch:{ on:0, nu:0.49, n:1, list:[] },   // ABSTS (2026-12-22): strip, line and point surcharges behind the wall [3.11.6.2] as ES, opt-in (panel I-3): list {type "strip"|"line"|"point", x (ft from the wall back face), b (strip width, ft), q (ksf | kip/ft | kip), y (point: ft from the abutment CL)}
     permit:{ on:0, name:"", gLL:1.35, rx:[] },   // ABS2 (2026-12-22): Strength II, owner permit vehicle [T.3.4.1-1], opt-in (panel I-5): unfactored permit reactions of this abutment per girder {P (LL + IM), Vx, Vy}, γ_LL
     frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06, basis:"unf" },   // ABFRB (2026-12-22): basis "unf" = μ·(DC + DW) unfactored (default, as before) or "fac" = μ·P_u of each combination [14.6.3.1]; ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
-    wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
+    wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0, mode:"user", V:0, exp:"C", Z:33, G:1.0, CD:1.6 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
     keeper:{ on:0, b:18, L:24, bar:"5", n:6, nk:1, prep:"roughened", Vu:0, h:15, ha:6, nT:0, cov:2, endB:"hook", emb:18, endS:"hook" },   // AB-4 (2026-12-13): h block height above the seat (in, 0 = not entered; new projects 15 in, so the default block opens passing, engineer decision 2026-12-08), ha height of the force above the interface (0 = at the top; new projects 6 in, about the bearing level), ha height of the force above the interface (0 = at the top, h), nT bars on each tension face (0 = n/2), cov clear cover (in), endB / endS bar end in the block / seat ("hook" | "straight"), emb embedment below the interface (in, 0 = not entered)   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none); ABKEYDEF (2026-12-08): default 18 × 24 in, 6 #5 (was 12 × 24 in, 4 #5) so a new project passes; a saved keeper keeps its own values
     bwLL:{ mode:"wheel" },          // ABCHK: live load on top of the backwall (FHWA LRFD steel girder example, Design Step 7.5): "wheel" (design truck wheels on an equivalent strip) | "off"
@@ -2675,9 +2683,15 @@ function buildInputs(){
     ${inpRow("γ TU (force effects)","factors.gTU","–",{title:"1.00 for force effects; 1.20 applies to displacements [T.3.4.1-6]. A reduction of TU force effects belongs in the stiffness (pad G, h_rt), not in this factor (C3.4.1)."})}
     ${inpRow("γ CR/SH","factors.gCR","–",{title:"1.0 for a concrete substructure supporting a non-segmental superstructure [T.3.4.1-3]. Under a segmental superstructure use γp for DC [T.3.4.1-3]."})}
     <div class="in-note">All factors are editable constants for state-DOT overrides; the engineer of record is responsible for confirming values against the governing edition. Service I uses γ = 1.0 throughout.</div>
-    <div class="subhead">Wind on the substructure [3.8.1.2.4]</div>
+    <div class="subhead">Wind on the substructure [3.8.1.2.3b]</div>
     ${selRow("Wind on the abutment (transverse)","wsSub.on",[[0,"Off"],[1,"On"]],{rebuild:true})}
-    ${+S.wsSub.on?`${inpRow("Design wind pressure on the substructure p<sub>WS</sub> (at the Strength III wind speed)","wsSub.p","ksf")}
+    ${+S.wsSub.on?`${selRow("Pressure p<sub>WS</sub>","wsSub.mode",[["user","Entered (default)"],["calc","Computed, Eq. 3.8.1.2.1-1"]],{rebuild:true})}
+    ${S.wsSub.mode==="calc"?`${(+S.factors.vWS3>0)?`<div class="in-note">V = ${fmt(+S.factors.vWS3,0)} mph, the Strength III wind speed entered above.</div>`:inpRow("Strength III wind speed V","wsSub.V","mph",{title:"3-second gust, Figure 3.8.1.1.2-1 or the Owner. Used for this pressure only; the wind speed for the WS inputs above also rescales the WS reactions."})}
+    ${selRow("Wind exposure category","wsSub.exp",[["B","B"],["C","C"],["D","D"]])}
+    ${inpRow("Structure height Z above the ground or water (min. 33)","wsSub.Z","ft",{title:"3.8.1.2.1: for a substructure not extending above the superstructure, the height used for the superstructure (average height of its top). Not less than 33 ft."})}
+    ${inpRow("Gust effect factor G","wsSub.G","–",{title:"1.00 for all structures but sound barriers, Table 3.8.1.2.1-1."})}
+    ${inpRow("Drag coefficient C<sub>D</sub>","wsSub.CD","–",{title:"1.6 for a bridge substructure, Table 3.8.1.2.1-2."})}`
+    :inpRow("Design wind pressure on the substructure p<sub>WS</sub> (at the Strength III wind speed)","wsSub.p","ksf")}
     ${inpRow("Exposed stem height below the seat (0 = h<sub>stem</sub>)","wsSub.hExp","ft")}
     ${inpRow("Added exposed area, transverse (e.g. windward wing face)","wsSub.Aadd","ft²")}
     ${inpRow("&nbsp;&nbsp;its centroid above the footing base (0 = the stem's)","wsSub.zAdd","ft")}
@@ -4053,17 +4067,19 @@ function computeAll(){
   const frFac=!!(R.frCalc&&R.frCalc.basis==="fac"&&R.frCalc.W>0);
   const FR_PU=["DCsup","DW","LL","PMv","BR","CE","WS","WL"].concat(iabType()==="semi"?["APdc","APdw","APev","APll"]:[]);
   function frPuOf(gset){ let P=0; FR_PU.forEach(k=>{ const gr=groups[k]; if(gr&&gset[k]) P+=gset[k]*(gr.Vim!==undefined?gr.Vim:gr.V); }); return Math.max(0,P); }
-  /* ABWSS (2026-12-08, engineer decision): wind on the substructure WS [3.8.1.2.4], opt-in (panel I-8; off by default: a saved project is unchanged).
+  /* ABWSS (2026-12-08, engineer decision): wind on the substructure WS [3.8.1.2.3b], opt-in (panel I-8; off by default: a saved project is unchanged).
      Transverse (along the abutment) on the exposed end face of the stem over h_exp below the seat, plus an entered exposed area A_add (e.g. the
      windward wingwall face): H_y = p_WS·A at its centroid, class WS (γ_WS of Strength III; Strength V and Service I × (V/V_III)² as the WS reactions).
      The longitudinal component on the stem front face pushes toward the backfill (the backfill shields the back face) and relieves every check:
      it is not applied. */
 
   { const w0=S.wsSub||{};
-    if(+w0.on&&iabType()!=="integral"){ const p=Math.max(0,+w0.p||0), hs=+g.hstem, hE=(+w0.hExp>0)? Math.min(hs,+w0.hExp) : hs, zl=hs-hE;
+    if(+w0.on&&iabType()!=="integral"){ const pc=w0.mode==="calc"? wsCalcP() : null;   // ABWSP: p_WS computed at each limit state's own speed
+      if(w0.mode==="calc"&&!pc) warn("Wind on the substructure (panel I-8): the pressure is to be computed but no Strength III wind speed is entered; the entered pressure "+fmt(+w0.p||0,3)+" ksf is used.","err");
+      const p=pc? pc.p3 : Math.max(0,+w0.p||0), hs=+g.hstem, hE=(+w0.hExp>0)? Math.min(hs,+w0.hExp) : hs, zl=hs-hE;
       const tz=z=>g.tsb-(g.tsb-g.tst)*z/hs, a=tz(zl), b=g.tst, Ast=hE*(a+b)/2, ybar=(a+b)>0? hE*(a+2*b)/(3*(a+b)) : hE/2, zSt=g.tf+zl+ybar;
       const Aad=Math.max(0,+w0.Aadd||0), zAd=(+w0.zAdd>0)? +w0.zAdd : zSt, A=Ast+Aad, Hy=p*A, Mt=p*(Ast*zSt+Aad*zAd), z=Hy>0? Mt/Hy : zSt;
-      R.wsSub={p, hE, hExpIn:+w0.hExp||0, zl, a, b, Ast, ybar, zSt, Aad, zAd, A, Hy, Mt, z};
+      R.wsSub={p, hE, hExpIn:+w0.hExp||0, zl, a, b, Ast, ybar, zSt, Aad, zAd, A, Hy, Mt, z, ...(pc?{pc}:{})};
       if(Hy>0) groups.WSsub={cls:"WS", V:0,Mv:0, Hx:0,Mh:0, Hy, Mt, desc:"Wind on the substructure (transverse, exposed end face"+(Aad>0?" + added area":"")+")"}; }
     else if(+w0.on) warn("Wind on the substructure (panel I-8) is not used by the integral abutment design (Tab 10)."); }
   /* APS: approach slab reaction (conventional: at the shelf / deck end over the backwall; semi-integral: on the end diaphragm, to the
@@ -4180,6 +4196,8 @@ function computeAll(){
   // WS reactions are entered for Strength III (wind speed V_III); Strength V / Service I use (V_LS/V_III)² when V_III is given [T.3.8.1.1.2-1]
   const vW3=+F.vWS3||0, wsF5=vW3>0?Math.pow((+F.vWS5||80)/vW3,2):1, wsFsv=vW3>0?Math.pow((+F.vWSsvc||70)/vW3,2):1;
   R.wsScale={vW3,wsF5,wsFsv};
+  // ABWSP: the computed substructure pressure has its own Strength V and Service I values (K_Z = G = 1.0), not (V/V_III)² × the Strength III one
+  const wsPc=R.wsSub&&R.wsSub.pc, wsK=wsPc? {"Strength V":wsPc.p5/wsPc.p3/wsF5, "Service I":wsPc.ps/wsPc.p3/wsFsv} : null;
   // OWNB: owner load rules — η (strength: γ max ×η, γ min ×1/η [1.3.2.1]; RIDOT 1.3.3), design load multiplier m on the LL reaction and BR
   // (Strength and Service; RIDOT 3.4.1.2), construction surcharge factor γ_c. AASHTO owner: η = 1, m = 1 (every factor unchanged).
   const OL=abutOwnLoad(), eta=OL.eta, etaMin=OL.etaMin, mLL=OL.m, qCf=Math.max(0,+S.constr.qC||0);
@@ -4226,6 +4244,7 @@ function computeAll(){
       else if(gr.cls==="WA") gamma = L.perm? eta : 1.0;   // ABM6: γ_WA = 1.00 (× η at the strength limit states) [T.3.4.1-1]
       else if(gr.cls==="FR") gamma = L.perm? eta : 1.0;   // ABCF: γ_FR = 1.00 in every limit state (× η at the strength limit states) [T.3.4.1-1]
       else gamma = L[gr.cls]; // TU, CR, WS, WL
+      if(wsK&&k==="WSsub"&&wsK[lsName]!==undefined) gamma*=wsK[lsName];   // ABWSP
       if(gr.cls==="DC" && L.perm && L.dcMax && (perm.DC??1)===1) gamma = L.dcMax;   // Strength IV γDC max
       if(perm.rev && (k==="BR"||k==="PMx"||k==="FR"||(k==="TU"&&!groups.TUr))) gamma = -gamma;   // ABCF: + FR (friction follows the movement: rise = −fall)   // ABL7: reversed (toward the backfill)
       if(groups.TUr&&(k==="TU"||k==="TUr")&&!!perm.rev===(k==="TU")) gamma = 0;   // ABXC: the imported TU rise is the reversed case
@@ -5955,6 +5974,7 @@ function computeAll(){
     if(fpS.apSlab&&!fpS.apSlab.evNet) delete fpS.apSlab.evNet;                     // ABEVN: the default leaves the Input ID unchanged
     if(fpS.apSlab&&!fpS.apSlab.on) delete fpS.apSlab;                              // APS: no approach slab leaves the Input ID unchanged
     if(fpS.frCalc&&fpS.frCalc.basis!=="fac") delete fpS.frCalc.basis;   // ABFRB: the default basis leaves the Input ID unchanged
+    if(fpS.wsSub&&fpS.wsSub.mode!=="calc") ["mode","V","exp","Z","G","CD"].forEach(k=>delete fpS.wsSub[k]);   // ABWSP: the entered pressure leaves the Input ID unchanged
     ["frCalc","wsSub","stemCut","keeper","permit","surch"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS, ABCUT, ABKEY: off leaves the Input ID unchanged
     if(fpS.rx) ["CE","FR"].forEach(t=>{ if(Array.isArray(fpS.rx[t])&&fpS.rx[t].every(r=>!(+r.P)&&!(+r.Vx)&&!(+r.Vy))) delete fpS.rx[t]; });   // ABCF: zero CE / FR rows leave the Input ID unchanged
     { const T=defaultState(), dropDef=(o,t,keys)=>{ if(o) keys.forEach(k=>{ if(JSON.stringify(o[k])===JSON.stringify(t[k])) delete o[k]; }); };   // ABCHK: new inputs at their default
@@ -7491,20 +7511,27 @@ function brCoupleHTML(R){
       `${basis} Not × the BR share (${fmt(R.shares.shBR*100,0)}%): the couple does not depend on which supports take H<sub>BR</sub>. Applied with BR in the load-group summary (<span class="xlink" data-jump="tab-loads|o-groups">§1.9</span>): ${rv[0]} at this abutment when BR acts ${rv[1]} (the usual permutations), ${rv[2]} when BR acts ${rv[3]} (the reversed permutations, <span class="xlink" data-jump="tab-comb|o-perm-StrengthI">Tab 2 §2.3</span>): both braking directions, with BR's load factors (γ<sub>LL</sub>·m). It enters sliding, eccentricity, bearing, the pile reactions and the foundation hand-off. ${AB5_TXT("P<sub>BR</sub>/N = "+fmt(c.P,3)+"/"+S.beams.N+" = "+fmt(c.P/Math.max(1,S.beams.N),3)+" kip per girder")}${c.hhBlank?` Haunch h<sub>h</sub> not entered: taken as 0 (engineer decision 2026-11-12).`:""}`)}
   `);
 }
-/* ABWSS (2026-12-08, engineer decision): Tab 1 §1.6c, wind on the substructure [3.8.1.2.4] */
+/* ABWSS (2026-12-08, engineer decision): Tab 1 §1.6c, wind on the substructure [3.8.1.2.3b] (ABWSP 2026-12-22: the article was printed as 3.8.1.2.4, which is sound barriers in the 10th Ed.) */
 function wsSubHTML(R){
   const W=R.wsSub, g=S.geom, L=R.LIMITS, sc=R.wsScale||{}, t=fmtT;
   const gS=k=>L[k]? t(L[k].WS,2) : "—";
-  return panel("o-wssub","1.6c","Wind on the Substructure (WS) [AASHTO 3.8.1.2.4]",`
-    ${eqB("Exposed area and force along the abutment","AASHTO LRFD 10th Ed. 3.8.1.2.4, Table 3.4.1-1",[
+  const Q=W.pc, C=Q||wsCalcP(), c0=C?WS_KZ[C.e]:null;   // ABWSP
+  const pH=C? eqB((Q?"":"For comparison: ")+"Design wind pressure","AASHTO LRFD 10th Ed. Eqs. 3.8.1.2.1-1 to -4, Tables 3.8.1.1.2-1, 3.8.1.2.1-1, 3.8.1.2.1-2",[
+      `K_Z(${C.e}) = \\dfrac{\\left[2.5\\ln\\left(\\dfrac{Z}{${c0[0]}}\\right) + ${c0[1]}\\right]^2}{${c0[2]}} = \\dfrac{\\left[2.5\\ln\\left(\\dfrac{${t(C.Z)}}{${c0[0]}}\\right) + ${c0[1]}\\right]^2}{${c0[2]}} = ${t(C.Kz,4)}\\quad(Z ${C.Zin<33?"\\text{ taken as }33\\ \\text{ft, the minimum}":"= "+t(C.Z)+"\\ \\text{ft}"})`,
+      `\\text{Strength III: } P_Z = 2.56\\times10^{-6}V^2K_ZGC_D = 2.56\\times10^{-6}(${t(C.V,0)})^2(${t(C.Kz,4)})(${t(C.G)})(${t(C.CD)}) = ${t(C.p3,4)}\\ \\text{ksf}${Q?"":`\\quad(\\text{entered: } ${t(W.p,4)})`}`,
+      ...(Q?[`\\text{Strength V}\\ (K_Z = G = 1.0): 2.56\\times10^{-6}(${t(C.V5,0)})^2(${t(C.CD)}) = ${t(C.p5,4)}\\ \\text{ksf}\\,; \\quad \\text{Service I: } 2.56\\times10^{-6}(${t(C.Vs,0)})^2(${t(C.CD)}) = ${t(C.ps,4)}\\ \\text{ksf}`]:[])],
+      Q? "The pressure of Strength V and Service I is computed at their own wind speeds with K<sub>Z</sub> = G = 1.0 (3.8.1.2.1), not scaled from Strength III. C<sub>D</sub> = 1.6 for a bridge substructure (Table 3.8.1.2.1-2)." : `The entered pressure is used. Eq. 3.8.1.2.1-1 at V = ${fmt(C.V,0)} mph (panel I-8), exposure ${C.e}, gives ${C.p3>W.p+1e-9?"<b>a larger</b>":C.p3<W.p-1e-9?"a smaller":"the same"} pressure; choose "Computed" in panel I-8 to use it.`) : "";
+  return panel("o-wssub","1.6c","Wind on the Substructure (WS) [AASHTO 3.8.1.2.3b]",`
+    ${pH}${eqB("Exposed area and force along the abutment","AASHTO LRFD 10th Ed. 3.8.1.2.3b, Table 3.4.1-1",[
       `t(z) = t_{sb} - (t_{sb} - t_{st})\\dfrac{z}{h_{stem}}\\,, \\quad h_{exp} = ${W.hExpIn>0?t(W.hE):"h_{stem} = "+t(W.hE)}\\ \\text{ft}\\,, \\quad z_{low} = h_{stem} - h_{exp} = ${t(+g.hstem)} - ${t(W.hE)} = ${t(W.zl)}\\ \\text{ft}`,
       `A_{st} = h_{exp}\\dfrac{t(z_{low}) + t_{st}}{2} = ${t(W.hE)}\\dfrac{${t(W.a,3)} + ${t(W.b,3)}}{2} = ${t(W.Ast,3)}\\ \\text{ft}^2\\,, \\quad \\bar y = h_{exp}\\dfrac{t(z_{low}) + 2t_{st}}{3(t(z_{low}) + t_{st})} = ${t(W.ybar,3)}\\ \\text{ft}`,
       `z_{st} = t_f + z_{low} + \\bar y = ${t(+g.tf)} + ${t(W.zl)} + ${t(W.ybar,3)} = ${t(W.zSt,3)}\\ \\text{ft above the footing base}`,
       ...(W.Aad>0?[`A_{add} = ${t(W.Aad,2)}\\ \\text{ft}^2 \\text{ at } z_{add} = ${t(W.zAd,3)}\\ \\text{ft}`]:[]),
       `H_{y,WS,sub} = p_{WS}\\,(A_{st}${W.Aad>0?" + A_{add}":""}) = ${t(W.p,3)}\\,(${t(W.Ast,3)}${W.Aad>0?` + ${t(W.Aad,2)}`:""}) = ${t(W.Hy,3)}\\ \\text{kip}`,
       `M_{t,WS,sub} = p_{WS}\\,(A_{st}z_{st}${W.Aad>0?" + A_{add}z_{add}":""}) = ${t(W.Mt,2)}\\ \\text{kip-ft} \\quad (\\bar z = ${t(W.z,3)}\\ \\text{ft})`,
-      `\\gamma_{WS}:\\ \\text{Strength III } ${gS("Strength III")},\\ \\text{Strength V } ${gS("Strength V")},\\ \\text{Service I } ${gS("Service I")}${sc.vW3>0?"\\ (\\text{with } (V/V_{III})^2)":""};\\ 0 \\text{ in Strength I, Extreme Event I and the construction stage}`],
-      abNL("Wind on the abutment itself (panel I-8, on):",[["Pressure:","p<sub>WS</sub> as entered, at the Strength III wind speed of the WS reactions; Strength V and Service I take (V<sub>V</sub>/V<sub>III</sub>)² and the Service I speed as the WS reactions when V<sub>III</sub> is entered (panel I-8)."],
+      `\\gamma_{WS}:\\ \\text{Strength III } ${gS("Strength III")},\\ \\text{Strength V } ${gS("Strength V")},\\ \\text{Service I } ${gS("Service I")}${sc.vW3>0?"\\ (\\text{with } (V/V_{III})^2)":""}${Q?`\\ \\text{on the WS reactions}`:""};\\ 0 \\text{ in Strength I, Extreme Event I and the construction stage}`,
+      ...(Q?[`\\gamma_{WS}H_{y,WS,sub}:\\ \\text{Strength III } ${t(L["Strength III"].WS)}(${t(Q.p3,4)})(${t(W.A)}) = ${t(L["Strength III"].WS*Q.p3*W.A,3)}\\,,\\ \\text{Strength V } ${t(L["Strength V"].WS/(sc.wsF5||1))}(${t(Q.p5,4)})(${t(W.A)}) = ${t(L["Strength V"].WS/(sc.wsF5||1)*Q.p5*W.A,3)}\\,,\\ \\text{Service I } ${t(Q.ps*W.A,3)}\\ \\text{kip}`]:[])],
+      abNL("Wind on the abutment itself (panel I-8, on):",[Q?["Pressure:","p<sub>WS</sub> computed by Eq. 3.8.1.2.1-1 at each limit state's wind speed (above)."]:["Pressure:","p<sub>WS</sub> as entered, at the Strength III wind speed of the WS reactions; Strength V and Service I take (V<sub>V</sub>/V<sub>III</sub>)² and the Service I speed as the WS reactions when V<sub>III</sub> is entered (panel I-8)."],
         ["Area:","the end face of the stem over the exposed height below the seat (the wind blowing along the abutment), plus the added area entered (e.g. the windward wingwall face); the backwall and the footing are not loaded unless included in the added area."],
         ["Longitudinal:","wind on the stem front face pushes toward the backfill, which shields the back face; it relieves the sliding, eccentricity and stem checks and is not applied."],
         ["Applied","in the WS group with the superstructure wind (load-group summary, <span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>): H<sub>y</sub> and M<sub>t</sub> enter the sliding resultant, the eccentricity along the footing, the bearing and the pile reactions; the per-foot stem design is not affected."]]))}`);
