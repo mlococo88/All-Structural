@@ -27,6 +27,16 @@
          I-girder / bulb tee (type k) or a NEXT beam:   DF_V = g_V   (the correction c_V of Table 4.6.2.2.3c-1 not applied; before: c_V g_V).
          Exterior lines: unchanged. Box beams and deck slabs (types f / g, adjacent beams): NOT changed by this option (the correction
          stays on every beam; decision pending engineer review, fixlog LL-O). The moment skew reduction r_M is not touched.
+     (c) skewVx 'taper' (P.xs.lldf.skewVx === 'taper'; SHLL taper, 2026-12-22, engineer's decision of 2026-12-18; the Steel Bridge app's name and
+         values): "Shear skew correction along the girder: Tapered". Art. 4.6.2.2.3c applies the correction between the support at the obtuse corner
+         and mid-span and permits decreasing it linearly to 1.0 at mid-span, regardless of end condition. DF_V stays the value at the supports
+         (and of the reactions); at a station x of the span the live-load shear takes
+             DF_V(x) = DF_V [1 + (c_V − 1)(1 − t)]/c_V,   t = min(x, L − x)/(L/2)   (shared/lldf.js skewTaper),
+         c_V: the correction contained in the DF_V used (cVof: 1.0 for an interior girder under (b); the interior girder's where (a) raised
+         DF_V). Taken full at both supports of every span (the obtuse corner is at one end for one exterior girder and at the other end for the
+         other). 'whole' / absent (the default): DF_V over the whole span, as before. engine/pl.js channels() applies it to the engine's three
+         live-load shear functions (V_LL envelope, + and −), which every shear check, the diagrams and the shear rating read. RIDOT's two
+         live-load cases: each case with its own c_V. The pedestrian part has no correction and is not touched.
    Entered distribution factors (loads.dfAuto false) and imported live load (a MIDAS file or a custom table, with its DF per effect): the
    options change nothing (the factors are the entered ones); of() returns null.
 
@@ -42,6 +52,7 @@
    adjust(df, inp, g, cp, base) -> df with df.opt = { skewV, extMin, ext, fgKeep, skewOff, cV (the shear skew factor applied), dfv0, dfm0,
      int: { S, m1, m2, v1, v2, gM, gV, skM, skV (applied), skVtab, dfm, dfv }, policyM, policyV } (df.dfm, df.dfv: the factors used)
    run(inp, inner) -> the engine result (inner(inp) when no option applies)
+   taperOn(inp); taper(c) -> null | { cV, na, f(x) } (engine/pl.js); taperAt(R, x) -> DF_V(x)/DF_V of a result; taperTxt(R): the note
    steps(add, inp, R, h): the worked steps (kit 'ld': ids ld.lo.*; Loads & LLDF tab and Report). label(R): the method text. */
 (function () {
   'use strict';
@@ -49,14 +60,16 @@
   const A10 = 'AASHTO LRFD 10th Ed. ';
   const isNum = v => typeof v === 'number' && isFinite(v);
   /* the wording of the Steel Bridge app's two selects (apps/steel-bridge/ui/loads.js, card "Distribution") */
-  const TXT = { skewV: 'Shear skew correction', all: 'All girders', ext: 'Exterior girders only', extMin: 'Exterior not less than interior' };
-  /* ofProject(P): the options of the project { skewExt, extMin } (absent: both false) */
-  function ofProject(P) { const q = P && P.xs && P.xs.lldf; return { skewExt: !!(q && q.skewV === 'ext'), extMin: !!(q && q.extMin === true) }; }
-  /* forInputs(P, g, lineS): inputs.lldf of girder line g, or null when both options are off (engine/design.js one()) */
+  const TXT = { skewV: 'Shear skew correction', all: 'All girders', ext: 'Exterior girders only', extMin: 'Exterior not less than interior',
+    skewVx: 'Shear skew correction along the girder', whole: 'Whole length', taper: 'Tapered: full at the support, 1.0 at mid-span' };
+  /* ofProject(P): the options of the project { skewExt, extMin, taper } (absent: all false) */
+  function ofProject(P) { const q = P && P.xs && P.xs.lldf; return { skewExt: !!(q && q.skewV === 'ext'), extMin: !!(q && q.extMin === true), taper: !!(q && q.skewVx === 'taper') }; }
+  /* forInputs(P, g, lineS): inputs.lldf of girder line g, or null when every option is off (engine/design.js one()) */
   function forInputs(P, g, lineS) {
-    const o = ofProject(P); if (!o.skewExt && !o.extMin) return null;
+    const o = ofProject(P); if (!o.skewExt && !o.extMin && !o.taper) return null;
     const out = {}, nb = P.xs.nb;
     if (o.skewExt) out.skewV = 'ext';
+    if (o.taper) out.skewVx = 'taper';
     if (o.extMin) { out.extMin = true;
       if ((g === 1 || g === nb) && nb >= 3) { let S = -Infinity; for (let j = 2; j <= nb - 1; j++) { const s = +lineS(P, j); if (isNum(s) && s > S) S = s; } if (isNum(S)) out.Sint = S; } }
     return out;
@@ -78,7 +91,7 @@
     if (o.extMin && ext && fg) info.extMinOff = true;   // PSMIX (engineer, 2026-12-03): adjacent box beams / deck slabs (types f / g) are not raised to the interior's
     else if (o.extMin && ext && o.Sint && typeof base === 'function') {
       // PSMIX (engineer 2026-12-05): the interior line of another girder type: its own inputs, section and composite section (engine/design.js mix)
-      const X = o.int, src = X ? X.inp : inp, ii = Object.assign({}, src, { S: o.Sint, loads: Object.assign({}, src.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
+      const X = o.int, src = X ? X.inp : inp, ii = Object.assign({}, src, { L: inp.L, S: o.Sint, loads: Object.assign({}, src.loads, { pos: 'interior' }) }); delete ii.rigidX; delete ii.lldf;
       const gi = X ? W.girderGross(ii) : g, cpi = X ? W.compositeProps(ii, gi) : cp;
       const RGi = W.PSBRigid, di = RGi && RGi.oneLane ? RGi.oneLane(base(ii, gi, cpi), ii) : base(ii, gi, cpi);   // NL1: the interior comparison with one design lane too
       if (di && isNum(di.dfm) && isNum(di.dfv)) {
@@ -95,23 +108,52 @@
     if (!of(inp)) return inner(inp);
     const base = W.distFactors, RG = W.PSBRigid;
     W.distFactors = function (i, g, cp) { const d0 = base(i, g, cp); return adjust(RG && i && (i.rigidX || i.nl1 || (RG.oneLaneOn && RG.oneLaneOn(i))) ? RG.adjust(d0, i) : d0, i, g, cp, base); };   // NL1: RG.adjust also applies the one-lane rule
-    try { return W.computeAll(inp); } finally { W.distFactors = base; }
+    // LLSH-OPT (2026-12-22, §4 correction): the pier regions of a continuous unit take their factors at L = ½(L₁ + L₂) here too (engine/lldf-pier.js),
+    // from this wrapped chain, so the options act on them; WAS W.computeAll(inp), which left LLSH-PIER / LLSH-PIER2 out when an option was on
+    const eng = i => W.computeAll(i);
+    try { return W.PSBLldfPier ? W.PSBLldfPier.run(inp, eng) : eng(inp); } finally { W.distFactors = base; }
+  }
+  /* (c) the shear skew correction along the girder. taperOn(inp): the option is chosen. cVof(df): the correction contained in the shear factor
+     df.dfv used: raised to the interior girder's (a, also by RIDOT's case 2 with a pedestrian lane, engine/ridotsw.js pedAdjust): that girder's;
+     not applied (b): 1; else df.skV */
+  const taperOn = inp => !!(inp && inp.lldf && inp.lldf.skewVx === 'taper');
+  function cVof(df) {
+    const q = df && df.opt; if (q) { const pol = df.ped && df.ped.pol ? !!df.ped.pol.V : !!q.policyV; if (pol && q.int) return q.int.skV; if (q.skewOff) return 1; }
+    return df && isNum(df.skV) ? df.skV : 1;
+  }
+  /* taper(c): engine/pl.js channels(c, ch) (c: the engine's inp, L, useExt, useFE, df): null (not chosen) or { cV, L, na, f }, f(x) the ratio
+     DF_V(x)/DF_V. na: why nothing is tapered: 'ext' imported live load, 'df' entered factors, 'll' an entered V_LL: no known correction */
+  function taper(c) {
+    if (!c || !taperOn(c.inp)) return null;
+    const ld = c.inp.loads || {}, na = c.useExt ? 'ext' : !ld.dfAuto ? 'df' : !ld.llAuto && !c.useFE ? 'll' : '', cV = na ? 1 : cVof(c.df), out = { cV, L: c.L };
+    if (na) out.na = na; else Object.defineProperty(out, 'f', { value: x => W.SharedLLDF.skewTaper(cV, x, 0, c.L), enumerable: false });
+    return out;
+  }
+  const taperAt = (R, x) => { const q = R && R.skVx; return q && !q.na ? W.SharedLLDF.skewTaper(q.cV, x, 0, q.L) : 1; };
+  const TNA = { ext: 'the live load is imported', df: 'the distribution factors are entered', ll: 'the live-load shear is entered' };
+  const taperNa = q => `${TXT.skewVx}: "Tapered" is chosen, but ${TNA[q.na]}, so its skew correction is not known: the shear is used as given over the whole span (not tapered).`;
+  /* taperTxt(R): the note of the output tabs and the Report ('' when the option is off) */
+  function taperTxt(R) {
+    const q = R && R.skVx; if (!q) return ''; if (q.na) return taperNa(q);
+    if (!(q.cV > 1)) return `${TXT.skewVx}: tapered (AASHTO LRFD 10th Ed. 4.6.2.2.3c); this girder's DF_V contains no skew correction (c_V = 1.0), so nothing is tapered.`;
+    return `${TXT.skewVx}: tapered (AASHTO LRFD 10th Ed. 4.6.2.2.3c). DF_V = ${(+R.dfv).toFixed(4)} is the value at the supports; the skew correction in it, c_V = ${q.cV.toFixed(4)}, decreases linearly to 1.0 at mid-span: DF_V(x) = DF_V [1 + (c_V − 1)(1 − x/(L/2))]/c_V, x from the nearer support. The reactions keep the support value.`;
   }
   /* label(R): what the options did to this girder's factors, for the tables ('' when nothing) */
   function label(R) {
-    const q = R && R.df && R.df.opt; if (!q) return '';
-    const t = [];
+    const q = R && R.df && R.df.opt, tp = R && R.skVx && !R.skVx.na && R.skVx.cV > 1 ? 'shear skew correction tapered to mid-span' : ''; if (!q) return tp;
+    const t = tp ? [tp] : [];
     if (q.skewOff) t.push('no shear skew correction (exterior girders only)');
     if (q.policyM || q.policyV) t.push(`${q.policyM && q.policyV ? 'DF_M and DF_V' : q.policyM ? 'DF_M' : 'DF_V'} raised to interior (policy)`);
     return t.join('; ');
   }
-  /* noteHTML(P): the Cross-section tab's note under the two selects (HTML) */
+  /* noteHTML(P): the Cross-section tab's note under the three selects (HTML) */
   function noteHTML(P) {
     const o = ofProject(P);
     return `<b>${TXT.skewV}</b> (AASHTO LRFD 10th Ed. Art. 4.6.2.2.3c, Table 4.6.2.2.3c-1). <b>${TXT.all}</b> (default): the correction c<sub>V</sub> on the shear distribution factor of every girder line. <b>${TXT.ext}</b>: on the exterior girder lines only; an interior I-girder, bulb tee or NEXT beam takes DF<sub>V</sub> = g<sub>V</sub> (no correction). Box beams and deck slabs (adjacent beams, types f / g) keep the correction on every beam with either choice. `
       + `<b>${TXT.extMin}</b> (owner / engineer policy; default No): Yes: an exterior girder's DF<sub>M</sub> and DF<sub>V</sub> are not taken less than the interior girder's, computed by the interior equations (4.6.2.2.2b, 4.6.2.2.3a) with the exterior girder type's own section and the largest interior girder spacing (where the interior line of that spacing nearest the exterior girder carries another girder type: that type's own section, slab and materials); the fatigue factor is not raised; adjacent box beams and deck slabs (types f / g) are not raised either: each keeps its own factors, so the exterior beams may be smaller or narrower than the interior ones. `
-      + `Both as the Steel Bridge app (its Loads tab, Distribution). They apply to the factors this app computes: not to entered factors, nor to imported live load. Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a> (steps "Distribution factors used").`
-      + (o.skewExt || o.extMin ? ` <b>On now:</b> ${[o.skewExt ? `${TXT.skewV}: ${TXT.ext}` : '', o.extMin ? TXT.extMin : ''].filter(Boolean).join('; ')}.` : '');
+      + `<b>${TXT.skewVx}</b> (4.6.2.2.3c: the correction may be decreased linearly to 1.0 at mid-span, regardless of end condition): <b>${TXT.whole}</b> (default): the corrected DF<sub>V</sub> at every section. <b>Tapered</b>: DF<sub>V</sub> is the value at both supports of the span, and the correction c<sub>V</sub> in it decreases linearly to 1.0 at mid-span, for the live-load shear of the shear, interface shear and longitudinal tie checks, the diagrams and the shear rating; the reactions keep the support value. It is taken full at both supports of every span because the obtuse corner is at one end for one exterior girder and at the other end for the other. `
+      + `All as the Steel Bridge app (its Loads tab, Distribution). They apply to the factors this app computes: not to entered factors, nor to imported live load. Worked on the <a href="#" data-gotab="lds">Loads &amp; LLDF tab</a> (steps "Distribution factors used").`
+      + (o.skewExt || o.extMin || o.taper ? ` <b>On now:</b> ${[o.skewExt ? `${TXT.skewV}: ${TXT.ext}` : '', o.extMin ? TXT.extMin : '', o.taper ? `${TXT.skewVx}: tapered` : ''].filter(Boolean).join('; ')}.` : '');
   }
   /* steps(add, inp, R, h): the worked steps of the options (ids ld.lo.*), placed before the two "distribution factor used" steps */
   function steps(add, inp, R, h) {
@@ -158,6 +200,16 @@
       }
     }
   }
+  /* taperSteps(add, inp, R, h): the worked step of (c) (kit 'ld': ld.lo.cVx), after the shear distribution factor: the value at the quarter point */
+  function taperSteps(add, inp, R, h) {
+    const q = R && R.skVx; if (!q) return; const n = h.n, ref = A10 + 'Art. 4.6.2.2.3c';
+    if (q.na || !(q.cV > 1)) { add({ id: 'lo.cVx', label: `Option "${TXT.skewVx}: tapered": nothing is tapered for this girder`, sym: 'c_{V}(x)', value: 1, unit: '', d: 4, ref, note: taperTxt(R) }); return; }
+    const x = q.L / 4, c = 1 + (q.cV - 1) * (1 - x / (q.L / 2)), L = n(q.L, 2);
+    add({ id: 'lo.cVx', label: 'Shear skew correction along the girder: full at each support, 1.0 at mid-span (shown at the quarter point, x = L/4)', sym: 'c_{V}(x)', eq: '1 + (c_{V} - 1)\\left(1 - \\frac{x}{L/2}\\right)', sub: `1 + (${n(q.cV, 4)} - 1)\\left(1 - \\frac{${n(x, 2)}}{${L}/2}\\right)`, value: R.skVx.cV * taperAt(R, x), unit: '', d: 4, ref,
+      note: `Option "${TXT.skewVx}: tapered" (Cross-section tab). x: the distance from the nearer support of the span. The article applies the correction between the support at the obtuse corner and mid-span and permits decreasing it linearly to 1.0 at mid-span, whatever the end condition. Here it is full at both supports of every span (the obtuse corner is at one end for one exterior girder and at the other end for the other).${R.df && R.df.opt && R.df.opt.policyV ? ' c_V here is the interior girder\'s, whose shear factor this exterior girder takes (step DF_V,int).' : ''}` }, c);
+    add({ id: 'lo.dfvx', label: 'Shear distribution factor at the quarter point', sym: 'DF_{V}(x)', eq: 'DF_{V}\\,\\frac{c_{V}(x)}{c_{V}}', sub: `${n(R.dfv, 4)}\\,\\frac{${n(c, 4)}}{${n(q.cV, 4)}}`, value: R.dfv * taperAt(R, x), unit: 'lanes', d: 4, ref,
+      note: `At the supports DF_V(0) = ${n(R.dfv, 4)} (also the reactions); at mid-span ${n(R.dfv / q.cV, 4)}. The live-load shear at each station takes DF_V(x): the shear, interface shear and longitudinal tie checks, the Analysis tab's shears and the shear rating.` }, R.dfv * c / q.cV);
+  }
   /* used(inp, R, n): the last two steps' equation and substitution ("distribution factor used") with the options, or null (engine/worked.js) */
   function used(inp, R, n) {
     const df = R && R.df, q = df && df.opt; if (!q) return null;
@@ -167,5 +219,5 @@
       : q.skewV === 'ext' ? { eq: 'c_{V,used}\\,g_{V}', sub: `${n(q.cV, 4)}(${n(df.dfvRaw, 4)})`, shown: q.cV * df.dfvRaw, note: `Option "${TXT.skewV}: ${TXT.ext}" (§ld.lo.cV).` } : null;
     return o;
   }
-  W.PSBLldfOpt = { TXT, ofProject, forInputs, of, adjust, run, label, noteHTML, steps, used };
+  W.PSBLldfOpt = { TXT, ofProject, forInputs, of, adjust, run, label, noteHTML, steps, used, taperOn, cVof, taper, taperAt, taperTxt, taperSteps };
 })();

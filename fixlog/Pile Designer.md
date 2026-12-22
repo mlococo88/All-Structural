@@ -22168,3 +22168,204 @@ index c74202e..b092352 100644
 - **Where:** `Pile Designer.html`, the PDPDF comment and `pdpdfAttach()`. **Before:** `function pdpdfText(v) { if (typeof v === "string") return v.replace(/\u1d67/g, "y"); … }` and `SharedReportPdf.attach(box, pdpdfText(model), {`. **After:** `pdpdfText` removed; `SharedReportPdf.attach(box, model, {`; the comment says the stand-in moved to the shared file (fixlog/shared-report-pdf.md YSUB: FALLBACK ᵧ → y).
 - **Check case:** `node tests/smoke/pile-report-pdf.mjs --keep <dir>`: the three PDFs' text identical to the PD-3 PDFs (Fyc, Fyb, Fy·A; 25 / 19 / 8 pages), 0 warnings.
 - **Governing provision / formulas / units / saved data:** none changed.
+
+## 2026-12-22 — PR: claude/pile-group-uplift (PDHU) — H-pile group uplift, AASHTO LRFD 10.7.3.11   [new optional check, §4; off by default: no saved or new project's result changes]
+### What
+- Optional check for driven H-pile groups: "check group uplift (10.7.3.11)" in Checks → Group options. The micropile module has had its own since PDA-M6a; this uses the same method on the H-pile's resistance.
+- With the box off, a group with an uplift demand gets a note that group uplift isn't checked. No result changes.
+- **Inputs (new fields):** `hpGrpUpl` (missing = off); `hpGrpTu`, the factored net uplift of the group, kip (0 = n × T_u); `hpGrpGam`, the block's unit weight, "eff" (default) or "sub".
+### Governing provision (AASHTO LRFD 10th Ed.)
+- Art. 10.7.3.11, Eqs. 10.7.3.11-1 and -2, Figs. 10.7.3.11-1 and -2. R_ug is the lesser of the sum of the single-pile uplift resistances and the block's.
+- Resistance factors, Table 10.5.5.2.3-1: φ_ug = 0.50 for the block in all soils, φ_up (0.25) for the sum. Both × 0.80 for a small group (C10.5.5.2.3) when that box is ticked.
+### Method and choices
+- **Cohesive soil:** R_ug = (2XZ + 2YZ)·S̄_u + W_g, with the X × Y × Z prism.
+- **Cohesionless soil:** R_ug = W_g of the block spreading 1H:4V upward from the toe.
+- X, Y = c/c + B, and Z = grade (or buried head, or scour) to the toe, as the 10.7.3.9 block.
+- **W_g:** soil only, layer by layer; piles and cap neglected (conservative).
+- **Unit weight:** "eff" takes the layer γ as entered, which the tool defines as effective below the water table (as C_N does). "sub" takes γ − 62.4 pcf in every layer, the micropile module's rule. A layer without γ gets 57.6 pcf.
+- **Mixed profile:** the lesser of the two blocks. The article has no rule for mixed soil.
+- **Demand:** n × T_u by default, every pile at the governing pile's uplift (conservative).
+- **Extreme Event:** φ_ug stays 0.50 (10.5.5.3 allows 0.80 or less).
+### Check cases (`tests/engine/pile-group-uplift.test.mjs`)
+HP14×117 (14.2 × 14.9 in), 3 × 3 at 48 in, toe 40 ft: X = Y = (96 + 14.9)/12 = 9.242 ft, box perimeter 4.85 ft.
+- **Sand,** N1,60 = 20, γ 120 pcf to 10 ft and 60 pcf below, T_u 25 kip:
+  - single pile φ_up R_s = 0.25 × (20/50) × 4.85 × 40 = 19.40 kip, × 9 = 174.6 kip;
+  - block W_g by a slice integration of the 1H:4V block (0.001 ft slices), which equals the tool's; it does not govern;
+  - demand 9 × 25 = 225 kip: **NG** (D/C 1.29). Before: not checked.
+- **Clay,** S_u 0.30 ksf, γ 50 pcf:
+  - side 4 × 9.242 × 40 × 0.30 = 443.6 kip; W_g = 0.050 × 9.242² × 40 = 170.8 kip;
+  - block 0.50 × (443.6 + 170.8) = 307.2 kip; sum of the piles 104.8 kip governs.
+- **Stiff clay,** S_u 2.0 ksf, 5 × 5 at 30 in: block 0.50 × (3597.3 + 303.3) = 1950.3 kip; sum 1940.0 kip. At 6 × 6 the block governs.
+### Where and code
+- Engine, before `/* F51 (O51, 2026-10-12): ADVISORY only`:
+```js
+/* PDHU (2026-12-22): uplift resistance of a driven H-pile group, AASHTO LRFD 10th Ed. Art. 10.7.3.11 (Eqs. 10.7.3.11-1, -2), optional
+   (I.hpGrpUpl; off by default). R_ug = the lesser of the sum of the single-pile uplift resistances (at phi_up, Module 01) and the block
+   (phi_ug = 0.50, Table 10.5.5.2.3-1, all soils; x 0.80 for a small group, as phi_up). Block, zTop (grade, buried head or scour) to the toe:
+     cohesive soil:     (2XZ + 2YZ) S_u,avg + W_g, W_g of the X x Y x Z prism (Fig. 10.7.3.11-2);
+     cohesionless soil: W_g of the block spreading 1H:4V upward from the toe (Fig. 10.7.3.11-1).
+   Class: the predominant type (hpGroupAashto); a mixed profile takes the lesser of the two blocks (conservative; the article has no rule).
+   W_g: soil only (piles and cap neglected, conservative), layer by layer. Unit weight: gamMode "eff" = the layer gamma as entered (the tool
+   defines it as effective below the water table, as sptSigmaV uses it); "sub" = gamma - 62.4 pcf everywhere (gamma entered as total, all
+   soil below water: the micropile module's rule). A layer without gamma: 57.6 pcf (120 - 62.4).
+   Demand: TuGrp (factored net uplift of the group, kip) or n T_u (every pile at the governing pile's uplift, conservative). */
+function hpGroupUplift({ layers, zTop, zToe, X, Y, nPiles, ga, phiRup, phiFac, Tu, TuGrp, gamMode }) {
+  const Z = Math.max(zToe - zTop, 0), srt = (layers || []).slice().sort((a, b) => (a.topDepth || 0) - (b.topDepth || 0)), parts = [];
+  const Vfr = (z1, z2) => { const A = z => (X + (zToe - z) / 2) * (Y + (zToe - z) / 2); return (z2 - z1) / 6 * (A(z1) + 4 * A((z1 + z2) / 2) + A(z2)); };   // exact (area is quadratic in z)
+  srt.forEach((ly, i) => {
+    const t = Math.max(i === 0 ? 0 : (ly.topDepth || 0), zTop), b = Math.min(i + 1 < srt.length ? (srt[i + 1].topDepth || 0) : zToe, zToe), h = b - t;
+    if (!(h > 0)) return;
+    const gIn = ly.gamma > 0 ? ly.gamma : null, gam = gIn == null ? 57.6 : (gamMode === "sub" ? Math.max(gIn - 62.4, 0) : gIn);
+    parts.push({ i: i + 1, t, b, h, gIn, gam, Vp: X * Y * h, Vf: Vfr(t, b) });
+  });
+  const blk = coh => { const V = parts.reduce((q, r) => q + (coh ? r.Vp : r.Vf), 0), Wg = parts.reduce((q, r) => q + r.gam / 1000 * (coh ? r.Vp : r.Vf), 0);
+    const Rside = coh ? (2 * X * Z + 2 * Y * Z) * ga.SuAvg : 0; return { coh, Vblk: V, Wg, Rside, Rug: Rside + Wg }; };
+  let b0 = blk(!!ga.cohesive), alt = null;
+  if (ga.mixed) { alt = blk(!ga.cohesive); if (alt.Rug < b0.Rug) { const q = b0; b0 = alt; alt = q; } }
+  const phiUg = 0.50 * (phiFac > 0 ? phiFac : 1), phiSum = nPiles * phiRup, phiBlk = phiUg * b0.Rug, phiR = Math.min(phiSum, phiBlk);
+  const byGrp = TuGrp > 0, demand = byGrp ? TuGrp : nPiles * Tu;
+  return { hp: true, Z, X, Y, Xt: X + Z / 2, Yt: Y + Z / 2, coh: b0.coh, parts, gamMode: gamMode === "sub" ? "sub" : "eff", gamB: b0.Vblk > 0 ? b0.Wg / b0.Vblk : 0,
+    Vblk: b0.Vblk, Wg: b0.Wg, Rside: b0.Rside, SuAvg: b0.coh ? ga.SuAvg : null, Rug_blk: b0.Rug, mixed: !!ga.mixed, alt, phiUg, phiBlk, phiSum, phiRup,
+    phiR, blockGoverns: phiBlk < phiSum, demand, byGrp, Tu, pass: phiR >= demand };
+}
+```
+- `computeAll`, H-pile group block, after the block-failure branch:
+```js
+      // PDHU (2026-12-22): group uplift, 10.7.3.11 (optional, I.hpGrpUpl; missing / false = not checked, as before)
+      if (grpOn && enableTension && nPiles > 1) {
+        if (I.hpGrpUpl) g.upl = hpGroupUplift({ layers: Array.isArray(I.soilLayers) ? I.soilLayers : [], zTop: Math.min(Math.max(embedTop_ft, I.scourDepth || 0), toe_ft), zToe: toe_ft,
+          X: Math.min(g.Bx_ft, g.By_ft), Y: Math.max(g.Bx_ft, g.By_ft), nPiles, ga, phiRup: geo.phiRn_up, phiFac: geo.grpFac, Tu, TuGrp: I.hpGrpTu, gamMode: I.hpGrpGam });
+        else inputNotes.push("Pile group uplift (AASHTO LRFD 10th Ed. Art. 10.7.3.11) is not checked: there is an uplift demand and more than one pile. Turn on \"check group uplift\" in Group options (Module 11).");
+      }
+```
+- `R.allPass` (H-pile): `&& (!R.group.upl || R.group.upl.pass)` added inside the group term.
+- Display: `hpGrpUplSteps`, `hpGrpUplLines`, `hpGrpUplNotes` (before `hpWeakBelowText`); Module 11 (`data-pdhu`), Report section 11 and summary, printed report section 11, check summary (`grpRows`), input echo.
+### Hand-off
+- `pileResults.group.uplift` (HANDOFF.md §4.10) is filled for an H-pile group when the check is on, so a receiver applies `reduceUp`. With the check off it stays null, as before.
+### Saved data
+- Three new optional fields, written only when set (as `hpCapContact`), so an untouched project saves the same data as before; none changes an existing one.
+### How verified
+- The engine test above; smoke `tests/smoke/pile-group-uplift.mjs` (4 checks).
+- `computeAll` main against branch on 400 random H-pile, micropile and integral-abutment inputs, through the defaults and through `mergeSavedInputs` (800 runs): 0 results differ.
+- `node tests/check-syntax.mjs`.
+- **Other copies:** none.
+
+## 2026-12-22 — PR: claude/pile-neutral-plane (PDNP) — H-pile neutral plane and drag load, AASHTO LRFD 3.11.8, 10.7.3.7   [new optional calculation, §4; off by default: no saved or new project's result changes]
+### What
+- Optional block "Neutral plane and drag load" in the Pile Section panel, after the typed drag load DR. It finds the neutral plane and the drag load from the Module 01 unit side resistances. Three choices:
+  - **Off** (default): as before; DR is the one typed.
+  - **Compute and show only.**
+  - **Compute and use:** the computed DR replaces the typed one in the structural check φ_c·P_o ≥ STL + γ_DR·DR. Under the CTDOT owner rule the side resistance above the neutral plane replaces the typed "downdrag side resistance" in R_ndr.
+- **Inputs (new optional fields):** `hpNP`; `hpNPQd`, nominal permanent load at the head; `hpNPTip`, tip mobilized, % (100); `hpNPzS`, bottom of the settling soil (0 = toe); `hpNPBias`, bias on q_s (1.0); `hpNPRigid`, toe that cannot move.
+### Governing provisions
+- AASHTO LRFD 10th Ed. Art. 3.11.8 with C3.11.8 (neutral plane method; group: the greater of the single-pile drag and the group perimeter shear).
+- Art. 10.7.1.6.2 (static analysis side resistance; DR = 0 at the geotechnical strength limit state). C10.7.2.3.1 (load = resistance at the neutral plane). Art. 10.7.3.7 (toe that cannot move: resist DR structurally).
+- Table 3.4.1-1 note: γ_DR = 1.10 for structural strength, 0.00 for geotechnical strength.
+- CTDOT BDM (02/24), Ultimate Pile Capacity = factored load/φ + scour + downdrag, with downdrag = the side resistance above the neutral point.
+### Method and limits
+- S(z) = bias·Σq_s·p·h from the top of the soil contact, all soil present (scour not removed, C10.7.3.7).
+- Neutral plane: Q_d + S(z) = [R_s − S(z)] + t·R_p, so S(z_NP) = (R_s + t·R_p − Q_d)/2. DR = S(z_NP).
+- It isn't deeper than the settling soil. With a toe that cannot move, it is at the bottom of the settling soil, or at the toe.
+- **This is the simplified method** (side resistance fully mobilized above and below). C3.11.8 calls it less accurate and recommends t-z / q-z; the procedure's reference (Hannigan et al. 2016, GEC 12) isn't in the local library. The tool says so.
+- **Defaults give the largest DR:** Q_d = 0, 100 % of the tip, all soil settling.
+- **Not computed:** settlement at the service limit state (10.7.2.5), liquefaction drag load (Extreme Event I).
+- **Driving resistance:** the AASHTO rule has no drag term, so R_ndr doesn't change. With scour under the CTDOT rule, the part of the side resistance above the scour depth is counted once, in the scour term.
+### Check case (`tests/engine/pile-neutral-plane.test.mjs`)
+HP14×117 (p = 4.85 ft, A_p = 1.4693 ft²), toe 60 ft. Clay to 30 ft, S_u 0.5 ksf, α 0.8 (q_s 0.40 ksf); sand below, N1,60 = 30 (q_s 0.60 ksf). STL 250 kip, Q_d 120 kip, 30 % of the tip.
+- R_s = 4.85 × (0.40 × 30 + 0.60 × 30) = 145.5 kip. R_p = 8 × 30 × 1.4693 = 352.6 kip; mobilized 0.30 × 352.6 = 105.8 kip.
+- S = (145.5 + 105.8 − 120)/2 = 65.6 kip. z_NP = 30 + (65.6 − 58.2)/(4.85 × 0.60) = 32.56 ft. DR = 65.6 kip.
+- Structural demand: 250.0 → 250 + 1.10 × 65.6 = 322.2 kip. φR_n geotechnical unchanged.
+- R_ndr (φ_dyn 0.65): AASHTO rule 384.6 kip before and after; CTDOT rule 384.6 → 450.3 kip.
+- 3 × 3 group at 48 in: perimeter shear 36.97 × (0.5 × 30 + 0.6 × 2.56)/9 = 67.9 kip per pile, greater than 65.6, used.
+### Where and code
+- Before `/* PDA-IAB (2026-10-21): the H-pile static axial resistance (Module 01)`:
+```js
+/* PDNP (2026-12-22): neutral plane and drag load of a driven H-pile, AASHTO LRFD 10th Ed. Arts. 3.11.8, 10.7.1.6.2 and 10.7.3.7,
+   optional (I.hpNP: "off" | "show" | "use"; missing = off). Simplified form of the neutral plane method: force equilibrium with the side
+   resistance fully mobilized above and below (C3.11.8 notes that this is less accurate than a t-z / q-z analysis, which this tool does
+   not run). With S(z) = bias x sum of q_s p dz from the top of the soil contact to z (Module 01 unit side resistances, 10.7.1.6.2; all
+   layers, no scour removed):
+     load      Q(z) = Q_d + S(z)               Q_d = nominal (unfactored) permanent load at the head
+     resistance R(z) = [S(toe) - S(z)] + t R_p  t = part of the tip resistance mobilized (1.0 = the toe does not yield: deepest neutral plane)
+     neutral plane: Q = R (C10.7.2.3.1) -> S(z) = [S(toe) + t R_p - Q_d]/2, kept between the top and the toe.
+   zSettle > 0: no drag below the settling soil, the neutral plane is not deeper than it. rigid: the toe cannot move (rock, very dense soil;
+   10.7.3.7): the neutral plane is at the bottom of the settling soil (or the toe). DR = S(neutral plane). */
+function hpNeutralPlane({ rows, top, toe, perim, Rp, Qd, t, zSettle, bias, rigid, clayTau }) {
+  const b = bias > 0 ? bias : 1, tm = Math.min(Math.max(t, 0), 1), R0 = rows.filter(r => r.h > 0);
+  const S = z => R0.reduce((q, r) => q + b * r.qs * perim * Math.max(Math.min(z, r.zBot) - r.zTop, 0), 0);
+  const Rs = S(toe), Rt = tm * Rp, Q0 = Math.max(Qd || 0, 0), Sreq = (Rs + Rt - Q0) / 2;
+  const zLim = zSettle > 0 ? Math.min(Math.max(zSettle, top), toe) : toe;
+  let zEq;
+  if (Sreq <= 0) zEq = top; else if (Sreq >= Rs) zEq = toe;
+  else { zEq = toe; let acc = 0; for (const r of R0) { const q = b * r.qs * perim, dS = q * r.h; if (acc + dS >= Sreq && q > 0) { zEq = r.zTop + (Sreq - acc) / q; break; } acc += dS; } }
+  const z = rigid ? zLim : Math.min(zEq, zLim), DR = S(z), lay = R0.findIndex(r => z <= r.zBot + 1e-9);
+  const pts = [...new Set([top, ...R0.map(r => r.zBot), z, toe])].sort((x, y) => x - y).map(q => ({ z: q, Q: Q0 + S(q), R: Rs - S(q) + Rt, np: Math.abs(q - z) < 1e-9 }));
+  return { z, zEq, zLim, limited: !rigid && zEq > zLim + 1e-9, rigid: !!rigid, zSettle: zSettle > 0 ? zSettle : 0, top, toe, Qd: Q0, t: tm, Rp, Rt, Rs, Sreq, bias: b, perim, DR, Q: Q0 + DR, Rbelow: Rs - DR + Rt,
+    over: Q0 >= Rs + Rt, layer: lay >= 0 ? R0[lay].i + 1 : null, layerType: lay >= 0 ? R0[lay].type : "", zero: R0.filter(r => !(r.qs > 0)).map(r => r.i + 1), pts,
+    parts: R0.map(r => ({ i: r.i + 1, type: r.type, qs: r.qs, h: Math.max(Math.min(z, r.zBot) - r.zTop, 0) })).filter(r => r.h > 0),
+    tau: R0.reduce((q, r) => q + b * (clayTau && clayTau[r.i] != null ? clayTau[r.i] : r.qs) * Math.max(Math.min(z, r.zBot) - r.zTop, 0), 0), S };
+}
+```
+- `hpGeoAxial`, before the resistance determination method (`drv`):
+```js
+  // PDNP (2026-12-22): neutral plane and drag load (optional, H-pile mode only; hpNeutralPlane). Side resistance with all soil present (no scour).
+  const np = (I.pileType === "hpile" && (I.hpNP === "show" || I.hpNP === "use")) ? (() => {
+    const lays = Array.isArray(I.soilLayers) ? I.soilLayers : [], srt = lays.slice().sort((a, b) => a.topDepth - b.topDepth);
+    const g0 = (scour || 0) > 0 ? hpileGeoCapacity({ layers: lays, d, bf, embedTop: embedTop_ft, embedLen: embedLen_ft, smallGroup: !!I.hpSmallGroup, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis }) : geo;
+    const n = hpNeutralPlane({ rows: g0.rows, top: embedTop_ft, toe: toe_ft, perim: g0.boxPerim_ft, Rp: g0.Rp, Qd: I.hpNPQd, t: (I.hpNPTip != null && isFinite(I.hpNPTip) ? I.hpNPTip : 100) / 100, zSettle: I.hpNPzS, bias: I.hpNPBias, rigid: !!I.hpNPRigid,
+      clayTau: srt.map(l => hpStaticIsClay(l) ? (l.Su != null ? l.Su : 0) : null) });
+    n.scourCut = Math.min(Math.max(scour || 0, 0), n.z) > embedTop_ft ? n.S(Math.min(scour, n.z)) : 0;
+    n.Rdd = Math.max(n.DR - n.scourCut, 0); n.DRp = n.DR; n.use = I.hpNP === "use"; delete n.S;
+    return n;
+  })() : null;
+```
+- `hpGeoAxial`, `drv`. Before: `const Rdd = own === "ctdot" ? Math.max(I.hpRsDD || 0, 0) : 0;` After: `const Rdd = own === "ctdot" ? (np && np.use ? np.Rdd : Math.max(I.hpRsDD || 0, 0)) : 0;`
+- `computeAll`, H-pile: `np.grp` / `np.DRp` after the `hpGeoAxial` call; `DRin = npU ? npU.DRp : <the typed DR as before>` in the drag load check.
+- Display: `hpNPLines`, `hpNPNotes`, `hpNPBlock` (inputs), `hpNPModule` (Module 01, `data-pdnp`), the steps `np*` and the table in `pdrGeoSub`, the printed report section 01.
+### Saved data
+- Six new optional fields, written only when set; an untouched project saves the same data as before.
+### How verified
+- The engine test above, with a bisection on 0.001 ft strips that shares no code with the tool; smoke `tests/smoke/pile-neutral-plane.mjs` (5 checks).
+- `computeAll` main against branch, 800 runs on random H-pile, micropile and integral-abutment inputs: 0 results differ.
+- **Other copies:** none.
+
+## 2026-12-22 — PR: claude/pile-resistance-depth (PDRD) — H-pile resistance against depth, figure   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+### What
+- Module 01 (Geotechnical tab) gets a figure of the static resistance against toe depth: nominal R_n, factored φ_stat·R_n and side resistance R_s, with STL, R_n,req = STL/φ_dyn (when a field method is chosen), the modelled toe and the soil layers. The pointer reads the values at a depth; a table gives them every 5 ft.
+- When the neutral plane is computed (PDNP), a second figure shows the nominal load and resistance along the pile with the neutral plane.
+- The Report has both: Figure 1-1 (resistance against depth) and Figure 1-2 (neutral plane).
+### Where and code
+- Before `/* Soil profile input tab (rail)`: `HPRD_COL`, `hpResVsDepth`, `HpDepthChart`, `hpRDSeries`, `hpRDCaption`, `HpResDepthFig`, `HpNPFig`, `HpResDepthModule`.
+- Module 01 body: `React.createElement(HpResDepthModule, { I: I, g: r.hpileGeo })` after `hpNPModule(I, r.hpileGeo)`.
+- Printed report, section 01: two `GfxRptFig`. Report tab: `pdrRDFig` (before `pdrGeoSub`) takes them from there, as the other figures.
+- `hpResVsDepth` calls `hpileGeoCapacity` with the same layers, section, φ, scour and SPT basis as Module 01, for toe depths every 0.5 ft and at the layer boundaries, to 10 ft (or 15 %) below the modelled toe. The last layer is assumed to continue, as in Module 01; the caption says so.
+### Governing provision
+- None changed (AASHTO LRFD 10th Ed. Art. 10.7.3.8.6, Table 10.5.5.2.3-1, as Module 01).
+### Check case (`tests/engine/pile-resistance-depth.test.mjs`)
+- HP14×117, four layers, toe 45 ft: the figure's values at 45 ft are Module 01's exactly. At 20, 29.5, 38 and 52.5 ft they equal `computeAll` with the toe modelled there. Three set-ups: N60; N1,60 with scour and small group; a buried head in Extreme Event.
+### How verified
+- The engine test; smoke `tests/smoke/pile-resistance-depth.mjs`; `node tests/check-syntax.mjs`.
+- **Other copies:** none.
+
+## 2026-12-22 — PCLN: pending-log clean-up   [docs only; no tool code, result or saved data changes]
+- **Why:** notes closed on 2026-12-13 had come back into `pending/Pile Designer.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
+- **Closed:** the Save PDF note (PD-3, #2049, and YSUB) and the verification note (PD-4, #2048; engineer decision X-4 of 2026-12-13).
+- **HP h/t_w spot check settled (PD-2, #2046; kept pending on 2026-12-15).** The h/t_w in `HP_AISC` of HP10X42 to HP14X117 (10 shapes; HP12X89 is not in that copy) equal the AISC shapes database held in a local 15th Ed. design spreadsheet. The HP16 and HP18 rows are not in that copy either, but h/t_w × t_w gives one clear web height h per family, as it must for one roll set: HP16 11.86 to 11.93 in, HP18 13.57 to 13.67 in (the spread is the rounding of h/t_w and t_w), and HP12X89 9.79 in against 9.70 to 9.74 in for the other HP12. The largest h/t_w of the 22 shapes is 22.6 (HP14X73), below λ_r = 1.49√(E/F_y) = 1.49√(29000/50) = 35.9 at F_y = 50 ksi (AASHTO LRFD 10th Ed. Table 6.9.4.2.1-1), so every tabulated HP web is nonslender. No value changed.
+- **Sources looked for on 2026-12-08 and not reachable (for a later comparison):** FHWA LRFD steel girder superstructure design example, Design Step P (pile foundation, P.7 nominal axial geotechnical resistance with the SPT overburden correction; fhwa.dot.gov/bridge/lrfd/us_dsp.cfm); FHWA-NHI-16-009 (GEC 12) Vol. 3 comprehensive design examples (AASHTO LRFD 7th Ed. 2014 with 2015 interims); Iowa DOT LRFD pile design guide Vol. IV, Track 1 H-pile examples in cohesive, mixed and sandy soil (cwims.intrans.iastate.edu). To pin them: enter the soil layers into `hpileGeoCapacity` in `tests/engine/pile-published.test.mjs`.
+
+## 2026-12-22 — PDPHI: φ presets and "verify" citations checked against the AASHTO LRFD 10th Ed.   [text only; no φ value or computed result changes]
+- **Why:** five φ entries were marked "⚠ unverified" and several AASHTO citations said "verify". All were read in the local 10th Ed. (2024).
+- **Where:** `PHI_PRESETS`, `PHI_INFO`, the "AASHTO φ presets" panel text, and the citation strings listed below.
+- **Values confirmed (none changed; preset value → provision):**
+  - φ_geo 0.70 with a load test → Table 10.5.5.2.5-1: the value of Table 10.5.5.2.3-1 (static load test 0.75, with dynamic testing 0.80), not more than 0.70. φ_geo 0.55 presumptive → same table, preliminary design only. φ_up 0.60 / 0.55 → uplift static load test 0.60; presumptive 0.55.
+  - φ_CC = φ_CU 0.75, φ_TC = φ_TU 0.80 → Table 10.5.5.2.5-2.
+  - φ_f 1.00, φ_v 1.00, φ_c 0.95 steel only, 0.90 composite → 6.5.4.2.
+  - φ_b 0.70 → 5.5.4.2, bearing on concrete (was "verify", with the article given as 6.5.4.2 / 5.6.5; now 5.5.4.2 / 5.6.5). φ_v,punch 0.90 → 5.5.4.2.
+  - Extreme event 1.0 → 1.3.2.1, 6.5.5, 10.5.5.3.2 (scour), 10.5.5.3.3 (other); uplift 0.80 or less.
+- **Citations confirmed, "verify" removed:** 10.7.3.9 (group in a strong layer over a weaker one) and 10.7.2.3 (settlement); 10.5.5.3.3 / 6.5.5; 10.7.5; Eqs. 6.9.2.2.1-1 / -2. The depth-to-fixity equations 1.4(E_pI_w/E_s)^0.25 with E_s = 0.465S_u and 1.8(E_pI_w/n_h)^0.2 are in the commentary, so the citation is now C10.7.3.13.4.
+- **Two stale words in the biaxial note:** it now names Eq. 6.9.2.2.1-3 (used since PDA-D6 where an element is not compact) and M_r = φ_f·M_n (was φ_f·F_y·S).
+- **Added to the φ_geo notes:** 10.5.5.2.5 asks for a 20 % reduction of the Table 10.5.5.2.5-1 factors in potentially creeping or highly plastic soils, weak rock or other marginal ground. The tool does not apply it (note only).
+- **Listed for the engineer, not changed (value lower than the code allows):** the presets seed φ_c = 0.90 also for a steel-only member (0.95), and the app default is 0.80.
+- **Check case:** `PHI_PRESETS` and `PHI_INFO` numbers extracted from main and from this branch: identical.
+- **How verified:** `node tests/engine/run.mjs pile projects handoffs` (54 pass), `node tests/check-syntax.mjs`.
+- **Saved data (§5):** none. A project that stored "⚠ unverified" with its last applied preset keeps that label until a preset is applied again. **Other copies:** none.

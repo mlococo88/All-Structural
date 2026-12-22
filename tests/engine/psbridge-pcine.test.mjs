@@ -8,7 +8,7 @@
 //       the worked Section properties steps = the engine; the check case SDB48-15 (listed in the PR);
 //   (4) the notes stated in the tool (CLAUDE.md §6): the Section properties note (sheet, interior beam, not drawn, the ½ in grinding
 //       allowance not deducted, the SDB48-21 weight), the Loads & LLDF note (the guide's 4.6.2.3 equivalent strip against type (f)/(g)),
-//       the Girders & strands note, the Report assumptions; the strand grid (DB 08: 2½ in, every 2 in); Auto design does not search them;
+//       the Girders & strands note, the Report assumptions; the strand grid (DB 08: 2½ in, every 2 in); Auto design (PCINE-BOX: searches the same kind and width);
 //   (5) every existing section: the girder object and outline unchanged (the same as without the PCINE entries).
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -56,7 +56,7 @@ function projOf(n, L) {
 }
 
 test('PCINE-SDB (1): the library = sheet DB 03; the printed columns agree (SDB48-21 weight flagged); after MassDOT, before Custom; own group', () => {
-  assert.deepEqual(J(S.ORDER_MD.filter(n => S.MD[n].src.owner === 'PCINE')), NAMES);
+  assert.deepEqual(J(S.ORDER_MD.filter(n => S.MD[n].src.owner === 'PCINE' && S.MD[n].src.fam === 'solid')), NAMES);   // PCINE-BOX: the box and spread box beams after them (psbridge-pcine-box.test.mjs)
   DB03.forEach(([b, w, h, A, I, yb, yt, St, Sb, plf]) => {
     const n = `PCINE ${b}`, e = G[n], m = S.MD[n]; assert.ok(e && m, n);
     assert.deepEqual([e.h, e.w, e.A, e.I, e.yb, e.bw, e.deck, e.solid], [h, w, A, I, yb, w, true, true], n);
@@ -67,7 +67,7 @@ test('PCINE-SDB (1): the library = sheet DB 03; the printed columns agree (SDB48
   });
   const keys = Object.keys(G), iC = keys.indexOf('Custom');
   assert.ok(NAMES.every(n => keys.indexOf(n) > keys.indexOf('MassDOT S48-21') && keys.indexOf(n) < iC), 'after the MassDOT deck beams, before Custom');
-  assert.equal(keys[iC - 1], 'PCINE SDB36-21');
+  assert.equal(keys.indexOf('PCINE BDB48-24') - keys.indexOf('PCINE SDB36-21'), 1); assert.equal(keys[iC - 1], 'PCINE SBDB36-42');
 });
 
 test('PCINE-SDB (2): drawn as the W × D rectangle; the sheet\'s A 1.4–2.9 % below it (keys, chamfers), I within 1.3 %, y_b within 0.2 %', () => {
@@ -96,7 +96,7 @@ test('PCINE-SDB (3): every PCINE beam computes with the sheet\'s A, I, y_b; DB 0
   console.log(`    check case ${n}: A 700 in², I 13,292 in⁴, y_b 7.49 in, y_t ${g.yt} in, S_b ${g.Sb.toFixed(1)} in³, S_t ${g.St.toFixed(1)} in³; w_c,DL ${wcL} kcf; w_g ${g.wsw.toFixed(4)} klf; DF_M ${R.df.dfm}, DF_V ${R.df.dfv} (PCI DB 06; type (g) ${R.df.pci.engine.dfm})`);
 });
 
-test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & strands, Report); the DB 08 strand grid; Auto design does not search them', () => {
+test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & strands, Report); the DB 08 strand grid; Auto design searches the beams of the same kind and width (PCINE-BOX)', () => {
   const n = 'PCINE SDB48-15', P = projOf(n), inp = W.PSBDesign.inputs(P), R = W.PSBHoldDown.compute(J(inp));
   const note = S.mdNote(R.g);
   assert.ok(note.startsWith('PCINE SDB48-15: A, I and y<sub>b</sub> from PCI Northeast, Northeast Deck Beam Guide Details PCINER-25-DB, sheet DB 03 (issue date 12/15/2025), SDB48-15, interior beam'), note);
@@ -104,7 +104,7 @@ test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & st
   assert.match(note, /½ in concrete grinding allowance[\s\S]*"Deck grinding allowance": off \(default\)/); assert.ok(!/1,051/.test(note), 'no weight flag on SDB48-15');
   assert.match(S.pcineSec('PCINE SDB48-21'), /prints a weight of 1,051 plf for SDB48-21; A × 150 pcf = 1,017 plf/);
   const df = S.pcineDf(n); assert.match(df, /sheet DB 06/); assert.match(df, /Art\. 4\.6\.2\.3/); assert.match(df, /interior g = 12 S \/ E/); assert.match(df, /12 X \/ E/); assert.match(df, /type \(f\) \/ \(g\) equations are not used/); assert.match(df, /Art\. 5\.12\.2\.1/);   // PCINE-SDB-2: DB 06 used (before: the guide's method against type (f) / (g), PS-36)
-  assert.equal(S.pcineNote('MassDOT S48-15'), ''); assert.equal(S.pcineDf('MassDOT S48-12'), ''); assert.match(S.pcineNote(n), /Auto design does not search the PCI Northeast sections\./);
+  assert.equal(S.pcineNote('MassDOT S48-15'), ''); assert.equal(S.pcineDf('MassDOT S48-12'), ''); assert.match(S.pcineNote(n), /Auto design searches the PCI Northeast beams of the same kind only \(and of the same width\), with straight strands only/);
   // the Section properties tab: the source line and the note
   const html = W.PSBUiSection.output({ P, inp, R, W: { section: W.PSBWorked.section(inp, R) }, ui: {} });
   assert.ok(html.includes('PCINE SDB48-15: A, I and y<sub>b</sub> from PCI Northeast'), 'Section properties note');
@@ -118,7 +118,7 @@ test('PCINE-SDB (4): the notes in the tool (sections, Loads & LLDF, Girders & st
   assert.ok(gs.includes('id="secPcineNote"') && gs.includes('Grinding allowance') && gs.includes('data-gotab="lds"'), 'Girders & strands note');
   assert.ok(!W.PSBInputsUI.cards('gird', P2, R2, id => id === 'shape').includes('secPcineNote'), 'not on a MassDOT deck beam');
   const B = W.PSBReportData.compute(P, null), asm = W.PSBReportBuild.model(B).sections.find(q => q.id === 'proj').subs.find(q => /Assumptions/.test(q.title)), at = JSON.stringify(asm);
-  assert.ok(at.includes('PCINE SDB48-15: Grinding allowance') && at.includes('sheet DB 06') && at.includes('Auto design does not search the PCI Northeast sections'), 'Report assumptions');
+  assert.ok(at.includes('PCINE SDB48-15: Grinding allowance') && at.includes('sheet DB 06') && at.includes('Auto design searches the PCI Northeast beams of the same kind only (and of the same width)'), 'Report assumptions');
   // the strand grid (DB 08): bottom row 2½ in, every 2 in; a section chosen from the group moves the rows (counts kept)
   assert.deepEqual(J(S.rowGrid(n)), { first: 2.5, step: 2, dwg: 'DB 08', owner: 'PCINE', extrap: false });
   const b = { girder: n, rows: [{ n: 10, y: 2, nd: 0 }, { n: 6, y: 5, nd: 2 }] }, t = S.applyRows(b);
