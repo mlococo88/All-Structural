@@ -79,7 +79,7 @@
     { k: 'xs.dl.fws', l: 'Future wearing surface (DW)', w: DIST + ', entered as a weight', b: 'The owner sets a usual value, but each bridge’s overlay can differ.' },
     { k: 'base.tsSeparate', l: 'Separate deck thickness for the dead load', b: 'Depends on the deck of this bridge.' }]);
   add('sdl', 'Sharing dead load between girders', 'xsec', [{ k: 'xs.dl.mode', l: 'DC2 and DW per girder' }, { k: 'xs.dl.method', l: 'Distribution method', w: DIST }]);
-  add('lldf', 'Distribution factors', 'xsec', [{ k: 'xs.lldf.skewV', l: 'Shear skew correction' }, { k: 'xs.lldf.extMin', l: 'Exterior not less than interior' }]);
+  add('lldf', 'Distribution factors', 'xsec', [{ k: 'xs.lldf.skewV', l: 'Shear skew correction' }, { k: 'xs.lldf.skewVx', l: 'Shear skew correction along the girder' }, { k: 'xs.lldf.extMin', l: 'Exterior not less than interior' }]);
   // RSW (2026-12-01): the mountable sidewalk curb height of owner RIDOT (the Steel Bridge app's xs.sidewalks.mountH), drawn on the Cross-section tab
   add('lldf', 'Mountable sidewalk (RIDOT two live-load cases)', 'xsec', [{ k: 'xs.dl.mountH', l: 'Mountable sidewalk curb height (RIDOT; blank = 8 in)', w: 'when the owner is RIDOT and DC2 / DW are distributed' }]);
   add('lldf', 'Distribution factors', 'loads', [
