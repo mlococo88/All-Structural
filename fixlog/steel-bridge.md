@@ -15555,5 +15555,7 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
   replaced by the pier region's g_V: text corrected, no value changes.
 - **Check case** (`tests/engine/sb-pier-lldf.test.mjs`): built-in example, contraflexure at 78.61 ft (uniform load), permanent-load moment negative from 78 ft. At
   x = 78 ft, M⁻ per lane before 1,511.8 (two trucks), after 1,442.3 kip-ft (one truck + lane); × g_M 0.7080: 1,070.4 → 1,021.2 kip-ft (−4.6 %).
+- Tests: `tests/smoke/steel-bridge-dxf-unchanged.mjs`: while origin/main predates SHLL-E / LLTW, its app is run with this tree's calculation files: every tab
+  graphic's DXF is then byte-identical (only the results changed the analysis diagram).
 - **Survey:** 6 bridges: 2 of 361 stations change in the built-in example, none in the 5 with a constant section; pier moments, M⁺, shears, reactions identical.
 - Saved data: none.
