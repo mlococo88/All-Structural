@@ -2,6 +2,10 @@
 
 Open items, decisions for the engineer and notes from other chats for `index.html`. Rules and format: [README.md](README.md).
 
+## To check in past work (engineer)
+
+- 2026-12-22: composite sections in continuous spans keep the old moment capacity until their staged moments are entered; then M_n is limited to 1.3·R_h·M_y (#2126). FHWA example: 7,535 → 6,080 kip-ft. The zone shows a warning until then.
+
 ## Open
 
 ## Notes from other chats
