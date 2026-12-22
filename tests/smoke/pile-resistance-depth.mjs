@@ -13,8 +13,8 @@ try {
   const s = await p.evaluate(() => { const m = document.querySelector('[data-pdrd=module]'); return { charts: m.querySelectorAll('svg[data-pdrd-plot]').length, lines: [...m.querySelectorAll('svg[data-pdrd-plot]')].map(v => v.querySelectorAll('polyline').length), t: m.innerText, bad: /NaN/.test(m.innerHTML) }; });
   assert.deepEqual([s.charts, s.lines, s.bad], [2, [2, 3], false]); assert.match(s.t, /toe modelled, 60\.0 ft/); assert.match(s.t, /STL 250 kip/); ok('Module 01: the neutral plane diagram and the resistance figure, no NaN');
   const v = await p.$$('[data-pdrd=module] svg[data-pdrd-plot]'); await v[1].scrollIntoViewIfNeeded(); const b = await v[1].boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height * 0.5); await p.waitForTimeout(200);
-  const rd = await p.evaluate(() => [...document.querySelectorAll('[data-pdrd-read]')].pop().textContent); assert.match(rd, /^\d+\.\d ft: R\S* [\d,.]+; φR\S* [\d,.]+; R\S* [\d,.]+ kip$/); ok('pointer over the figure: ' + rd);
-  if (SH) await (await p.$('[data-pdrd=module]')).screenshot({ path: SH + '/rd.png' });
+  const rd = await p.evaluate(() => [...document.querySelectorAll('[data-pdrd-read]')].pop().textContent); assert.match(rd, /^\d+\.\d ft: R\S* [\d,.]+; φR\S* [\d,.]+; R\S* [\d,.]+ kip$/); ok("pointer over the figure: " + rd);
+  if (SH) await v[0].screenshot({ path: SH + '/rd.png' });
   const r = await o.report(); assert.match(r.t, /Figure 1-1: resistance against depth/); assert.match(r.t, /Figure 1-2: neutral plane/); assert.equal(r.bad, 0);
   assert.equal(await p.evaluate(() => document.querySelectorAll('#pd-report-tab .rp-doc svg[data-pdrd-plot]').length), 2); ok('Report: Figures 1-1 and 1-2');
   if (SH) { const h = await p.$('#pd-report-tab .rp-doc svg[data-pdrd-plot]'); await h.screenshot({ path: SH + '/rd2.png' }); }
