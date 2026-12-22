@@ -7549,7 +7549,7 @@ function evBoth(R){ if(!R.EV.ov) return null; const S0=S, W0=WARNINGS; let q=nul
 function evBothHTML(R){ const q=evBoth(R); if(!q) return ""; const u=R.EV.net;
   return `<div style="overflow-x:auto"><table class="rtbl" data-evboth="1"><tr><th>Soil over the heel, with the approach slab</th><th>Full height${u?"":" (used)"}</th><th>Slab volume deducted${u?" (used)":""}</th><th>Deducting it</th></tr>
     <tr><td class="lft">W<sub>EV</sub> (kip)</td><td>${fmt(q.W[0],1)}</td><td>${fmt(q.W[1],1)}</td><td>${fmt(q.W[1]-q.W[0],1)} kip</td></tr>`
-    +q.rows.map(r=>{ const d=r.b.dc-r.a.dc, n=Math.abs(d)<5e-5; return `<tr${!r.a.pass||!r.b.pass?' class="failrow"':""}><td class="lft">D/C, ${r.a.name}</td><td>${fmt(r.a.dc,3)}</td><td>${fmt(r.b.dc,3)}</td><td>${n?"no change":(d>0?"D/C rises ":"D/C falls ")+fmt(Math.abs(d),3)}</td></tr>`; }).join("")
+    +q.rows.map(r=>{ const d=r.b.dc-r.a.dc, n=Math.abs(d)<1e-9, sm=Math.abs(d)<5e-4; return `<tr${!r.a.pass||!r.b.pass?' class="failrow"':""}><td class="lft">D/C, ${r.a.name}</td><td>${fmt(r.a.dc,3)}</td><td>${fmt(r.b.dc,3)}</td><td>${n?"no change":sm?(d>0?"rises":"falls")+" by less than 0.001":(d>0?"D/C rises ":"D/C falls ")+fmt(Math.abs(d),3)}</td></tr>`; }).join("")
     +`</table></div><div class="eq-note">Both columns are the same calculation with only the soil weight over the heel changed. A check governed by the construction stage (no approach slab yet) does not change.</div>`; }
 /* ABSTS (2026-12-22): Tab 1 §1.4b, strip, line and point surcharges [3.11.6.2] */
 function scHTML(R){
