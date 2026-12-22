@@ -7469,7 +7469,7 @@ function buildDcrMatrix(pg){
     M.modes.forEach(m=>{
       let best=-1,who=null;
       M.rows.forEach(r=>{ const v=r.dcr[m.key];
-        if(v!==undefined && isFinite(v) && v>best){ best=v; who=r.combo; } });
+        if(v!==undefined && !isNaN(v) && v>best){ best=v; who=r.combo; } });   /* BPZC: an infinite ratio governs its column (before, left out) */
       colMax[m.key]={val:best,combo:who};
     });
 
@@ -7488,11 +7488,11 @@ function buildDcrMatrix(pg){
       M.modes.forEach(m=>{
         const v=r.dcr[m.key];
         const td=el("td",null, v===undefined? "—" : (isFinite(v)? fmt(v,2) : "∞"));
-        if(v!==undefined && isFinite(v)){
+        if(v!==undefined && !isNaN(v)){
           if(v>1.0001){ td.style.color="var(--fail)"; td.style.fontWeight="bold"; }
           else if(v>0.9){ td.style.color="var(--warn)"; }
           /* outline the governing combination for this mode */
-          if(colMax[m.key] && Math.abs(v-colMax[m.key].val)<1e-9 && v>1e-9){
+          if(colMax[m.key] && (v===colMax[m.key].val || Math.abs(v-colMax[m.key].val)<1e-9) && v>1e-9){
             td.style.outline="2px solid var(--ink)"; td.style.outlineOffset="-2px";
             td.title="Governs "+m.label+" (§"+m.ref.replace(/^§/,"")+")";
           }
@@ -7501,7 +7501,7 @@ function buildDcrMatrix(pg){
         }
         tr.appendChild(td);
       });
-      const wd=el("td",null, isFinite(r.worst)? fmt(r.worst,2) : "—");
+      const wd=el("td",null, (isFinite(r.worst)||r.worst===Infinity)? fmtDCR(r.worst,2) : "—");   /* BPZC */
       wd.style.fontWeight="bold";
       if(r.worst>1.0001) wd.style.color="var(--fail)";
       tr.appendChild(wd);
@@ -7835,7 +7835,7 @@ function buildCompare(pg){
     const fr=el("tr");
     const fl=el("td","lft","Worst DCR"); fl.style.fontWeight="bold"; fr.appendChild(fl);
     const wcell=(e,isCur)=>{
-      const td=el("td",null, e.ok? fmt(e.worst,2) : "error");
+      const td=el("td",null, e.ok? fmtDCR(e.worst,2) : "error");   /* BPZC */
       td.style.fontWeight="bold";
       if(isCur) td.style.background="#f7fafd";
       if(e.ok && e.worst>1.0001) td.style.color="var(--fail)";
