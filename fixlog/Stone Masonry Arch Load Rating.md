@@ -1888,3 +1888,11 @@ function transDisp(w,n,c,cap){
 - **Check case:** `node tests/smoke/arch-popout.mjs`: an arrow after every output tab; the Dead Load window hides the inputs, shows that tab, makes 0 real localStorage writes, reloads and reads the main window's new value after a change there; 0 console errors.
 - **How verified:** the smoke above; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-22 — ARMOD: input-error text for the masonry modulus no longer cites the MBE for a range   [text only; no computed result changes]
+- **Problem:** the error shown when E ≤ 0 said the MBE 6B.5.2.6 commentary puts stone masonry in the hundreds to thousands of ksi. MBE 4th Ed. (2026) Art. 6B.5.2.6 and C6B.5.2.6 (pp. 6-176 to 6-177) give allowable stresses and their basis, not a modulus (open item of 2026-11-10).
+- **Where:** the `emod` input check, anchor `The masonry modulus E is`.
+- **Before:** "… MBE 6B.5.2.6 commentary and the AASHTO masonry literature put stone masonry in the hundreds-to-thousands of ksi; enter a positive value."
+- **After:** "… The MBE gives no modulus for masonry (Art. 6B.5.2.6 covers allowable stresses only); stone masonry is normally hundreds to thousands of ksi. Enter a positive value and state its basis."
+- **How verified:** article and commentary read in the local MBE 4th Ed.; `node tests/check-syntax.mjs`. No formula, limit, factor or default changed: the check is still E > 0.
+- **Saved data (§5):** none. **Other copies:** none.

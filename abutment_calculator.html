@@ -959,6 +959,7 @@ function defaultState(){
     iab:iabDefault(),               // IAB (2026-10-20): abutment type, panel I-0a (conventional by default; a saved project without it opens as conventional)
     apSlab:apDefault(false),        // APS (2026-10-20): approach slab, panel I-0b (off by default; owner defaults turn it on)
     wing:wingDefault(true),         // WING (2026-10-20): wingwall module, panel I-13 (on with typical dimensions for a new project; a saved project without it opens with the wingwalls off)
+    permit:{ on:0, name:"", gLL:1.35, rx:[] },   // ABS2 (2026-12-22): Strength II, owner permit vehicle [T.3.4.1-1], opt-in (panel I-5): unfactored permit reactions of this abutment per girder {P (LL + IM), Vx, Vy}, γ_LL
     frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06, basis:"unf" },   // ABFRB (2026-12-22): basis "unf" = μ·(DC + DW) unfactored (default, as before) or "fac" = μ·P_u of each combination [14.6.3.1]; ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
     wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
@@ -1853,6 +1854,8 @@ function migrate(){
     S.rx[t].length=N;
     S.rx[t].forEach(r=>{r.P=+r.P||0; r.Vx=+r.Vx||0; r.Vy=+r.Vy||0;});
   });
+  // ABS2 (2026-12-22): the permit reactions follow the number of girders
+  permitSync();
   // AB-4 (2026-12-13): a keeper saved before AB-4 keeps its results: its block height, force height and seat embedment open as "not entered" (0), not as the new-project defaults (15 / 6 / 18 in)
   if(S.keeper&&typeof S.keeper==="object"&&S.keeper.h===undefined){ S.keeper.h=0; S.keeper.ha=0; S.keeper.emb=0; }
   { const T0=defaultState(); ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(!S[k]||typeof S[k]!=="object") S[k]=T0[k]; else Object.keys(T0[k]).forEach(q=>{ if(S[k][q]===undefined) S[k][q]=T0[k][q]; }); }); }   // ABFR, ABWSS (2026-12-08): additive, off
@@ -2157,6 +2160,21 @@ function rxGridHTML(){
   return h;
 }
 
+/* ABS2 (2026-12-22): owner permit vehicle for Strength II (panel I-5), opt-in */
+function permitSync(){ const N=S.beams.N, T0=defaultState().permit; if(!S.permit||typeof S.permit!=="object") S.permit=T0; const q=S.permit; if(!Array.isArray(q.rx)) q.rx=[]; if(q.gLL===undefined) q.gLL=T0.gLL; if(q.name===undefined) q.name="";
+  if(+q.on||q.rx.length){ while(q.rx.length<N) q.rx.push({P:0,Vx:0,Vy:0}); q.rx.length=N; q.rx.forEach((r,i)=>{ q.rx[i]={P:+(r&&r.P)||0,Vx:+(r&&r.Vx)||0,Vy:+(r&&r.Vy)||0}; }); } }
+function permitInHTML(){
+  permitSync(); const q=S.permit, on=+q.on;
+  let h=`<div class="subhead">Owner permit vehicle: Strength II [3.4.1, T.3.4.1-1]</div>
+    ${selRow("Run Strength II with permit reactions","permit.on",[[0,"Off (no Strength II)"],[1,"On"]],{rebuild:true})}`;
+  if(!on) return h;
+  h+=`<div class="in-row"><label title="Printed with the results">Permit vehicle</label><input type="text" data-path="permit.name" value="${esc(String(q.name||""))}" placeholder="name / reference"><span class="unit">&nbsp;</span></div>
+    ${inpRow("γ<sub>LL</sub>, Strength II","permit.gLL","–",{title:"1.35 in AASHTO LRFD 10th Ed. Table 3.4.1-1 (LL, IM, CE, BR, LS). Applied to the permit reactions and to the live-load surcharge."})}
+    <table class="itbl" id="permitTbl"><tr><th>Beam</th><th>P (kip)</th><th>V<sub>x</sub> (kip)</th><th>V<sub>y</sub> (kip)</th></tr>`;
+  (q.rx||[]).slice(0,S.beams.N).forEach((r,i)=>{ h+=`<tr><td class="ro">${i+1}</td>${["P","Vx","Vy"].map(c=>`<td><input type="number" step="any" data-path="permit.rx.${i}.${c}" value="${r[c]}"></td>`).join("")}</tr>`; });
+  return h+`</table>
+    <div class="in-note">Unfactored reactions of this abutment from the owner's permit vehicle, with its distribution, dynamic load allowance and any routine traffic beside it [4.6.2.2.5] already in them: P + downward (LL + IM); V<sub>x</sub> + toward the toe (its braking); V<sub>y</sub> along the abutment (its centrifugal force, curved bridge). No share and no owner multiplier m is applied. In Strength II they replace the girder LL + IM, BR and CE of the matrix above; the live-load surcharge stays at the same γ. Worked in Tab 1 §1.6d.</div>`;
+}
 /* ============ BUILD THE INPUT COLUMN ============ */
 function buildInputs(){
   if(S.geom.HsupMode==="user"&&(S.geom.HsupUser==null||!isFinite(+S.geom.HsupUser))) S.geom.HsupUser=+(S.geom.hstem+S.geom.hbw).toFixed(2);   // optional field, set only when "Entered value" is picked
@@ -2446,6 +2464,7 @@ function buildInputs(){
     ${CEFR_NOTE}
     ${rxTbl}
     <button class="mini-btn" id="btnRxApplyAll">Copy beam 1 values to all beams (this load type)</button>`}
+    ${permitInHTML()}
   `);
 
   /* ---- I-6 Longitudinal distribution ---- */
@@ -3933,6 +3952,21 @@ function computeAll(){
     if(rxAny("FR")) groups.FR={cls:"FR", V:agg.FR.P, Mv:agg.FR.P*xBrg, Hx:agg.FR.Vx, Mh:agg.FR.Vx*zB, Hy:agg.FR.Vy, Mt:agg.FR.MtP+agg.FR.Vy*zB, desc:"Bearing friction FR (this abutment's reactions; γ = 1.00)"};
     if(groups.CE&&Math.abs(agg.CE.Vy)+Math.abs(agg.CE.Vx)>1e-9&&!(Math.abs(agg.CE.MtP)>1e-9)) warn("REVIEW — CE (panel I-5) has a horizontal force and no vertical couple P: the centrifugal force acts 6 ft above the deck [3.6.3], so the girder reactions carry a couple (outer girders down, inner up). Enter it as P per girder, or confirm it is negligible.");
   } else if(rxAny("CE")||rxAny("FR")) warn("CE / FR reactions (panel I-5) are not used by the integral abutment design (Tab 10), as BR and TU.");
+  /* ABS2 (2026-12-22): Strength II, the owner's permit vehicle [3.4.1, Table 3.4.1-1], opt-in (panel I-5; off by default: no group, no limit state).
+     The permit reactions of this abutment per girder: P (LL + IM) at the bearing line, V_x along the span (its braking), V_y along the abutment (its
+     centrifugal force), at the seat; no share, no owner multiplier m (m is the owner's multiplier of the HL-93 design load). In Strength II they replace
+     the girder HL-93 reaction, BR and CE; the live-load surcharge LS (and the approach-slab live load) stays, at the same γ_LL. P keeps its IM on the
+     foundation too (the HL-93 IM share f_IM is not the permit vehicle's). V_x is reversed with BR / TU toward the backfill. Not for the integral design. */
+  { const q=S.permit||{};
+    if(+q.on){ let P=0,Vx=0,Vy=0,MtP=0; (q.rx||[]).forEach((r,i)=>{ P+=+r.P||0; Vx+=+r.Vx||0; Vy+=+r.Vy||0; MtP+=(+r.P||0)*pos[i]; });
+      const any=(q.rx||[]).some(r=>Math.abs(+r.P||0)+Math.abs(+r.Vx||0)+Math.abs(+r.Vy||0)>1e-12);
+      if(iabType()==="integral") warn("Strength II (permit vehicle, panel I-5) is not used by the integral abutment design (Tab 10), which takes the HL-93 reactions at Strength I.");
+      else if(!any) warn("Strength II (permit vehicle, panel I-5) is on with no permit reaction entered: the limit state is not run.");
+      else{ R.permit={name:String(q.name||"").trim(), P, Vx, Vy, MtP, gLL:Math.max(0,+q.gLL||0)};
+        groups.PMv={cls:"PM", V:P, Mv:P*xBrg, Hx:0,Mh:0,Hy:0, Mt:MtP, desc:"Permit vehicle reactions, LL + IM (Strength II only)"};
+        if(Math.abs(Vx)>1e-12) groups.PMx={cls:"PM", V:0,Mv:0, Hx:Vx, Mh:Vx*zB, Hy:0,Mt:0, desc:"Permit vehicle V_x, along the span (Strength II only)"};
+        if(Math.abs(Vy)>1e-12) groups.PMy={cls:"PM", V:0,Mv:0, Hx:0,Mh:0, Hy:Vy, Mt:Vy*zB, desc:"Permit vehicle V_y, along the abutment (Strength II only)"};
+        if(!(Math.abs(Vx)>1e-12)&&Math.abs(groups.BR.Hx)>1e-9) warn("Strength II (permit vehicle, panel I-5): no V_x entered, so no braking force acts with the permit vehicle; Table 3.4.1-1 has BR with the live load. Enter the permit braking of this abutment, or confirm that the owner waives it."); } } }
   /* ABFR (2026-12-08, engineer decision): bearing friction FR computed from the friction coefficient, FR = μ·(ΣP_DC + W_dia + ΣP_DW) [3.13; 14.6.3;
      μ per Table 14.7.2.5-1 (PTFE type, average bearing pressure, temperature) or entered], toward the toe, at the seat; opt-in (panel I-10, off by
      default: a saved project keeps its groups and results). When on it replaces the FR reaction rows of panel I-5 (one FR, not both); the same
@@ -3956,7 +3990,7 @@ function computeAll(){
      where the foundation checks take LL without IM (the bearing force makes the friction). Service I and Extreme Event I: the same rule with their
      own factors. Carried as gset.FR = P_u/(DC + DW) on the base group, so every load, factor and force × arm table stays consistent. */
   const frFac=!!(R.frCalc&&R.frCalc.basis==="fac"&&R.frCalc.W>0);
-  const FR_PU=["DCsup","DW","LL","BR","CE","WS","WL"].concat(iabType()==="semi"?["APdc","APdw","APev","APll"]:[]);
+  const FR_PU=["DCsup","DW","LL","PMv","BR","CE","WS","WL"].concat(iabType()==="semi"?["APdc","APdw","APev","APll"]:[]);
   function frPuOf(gset){ let P=0; FR_PU.forEach(k=>{ const gr=groups[k]; if(gr&&gset[k]) P+=gset[k]*(gr.Vim!==undefined?gr.Vim:gr.V); }); return Math.max(0,P); }
   /* ABWSS (2026-12-08, engineer decision): wind on the substructure WS [3.8.1.2.4], opt-in (panel I-8; off by default: a saved project is unchanged).
      Transverse (along the abutment) on the exposed end face of the stem over h_exp below the seat, plus an entered exposed area A_add (e.g. the
@@ -4070,6 +4104,9 @@ function computeAll(){
   };
   // EEP (2026-10-20): Extreme Event I takes the permanent loads DC, DW, EV, EH, ES at 1.00, no γp max/min permutation
   // (AASHTO LRFD 10th Ed. Table 3.4.1-1, C3.4.1; was perm:true, i.e. the Strength γp). The "agency policy" fixed γEH still applies.
+  // ABS2: Strength II between Strength I and III (only with permit reactions); mLL 1: the owner multiplier is for the HL-93 load
+  if(R.permit){ const L0=Object.entries(LIMITS); L0.forEach(([k])=>delete LIMITS[k]);
+    L0.forEach(([k,v])=>{ LIMITS[k]=v; if(k==="Strength I") LIMITS["Strength II"]={LL:R.permit.gLL*eta, WS:0, WL:0, TU:+F.gTU*eta, CR:+F.gCR*eta, perm:true, liveOpt:true, mLL:1, permit:true}; }); }
   if(S.seismic.on) LIMITS["Extreme Event I"]={LL:+S.seismic.gEQll, WS:0, WL:0, TU:0, CR:0, EQ:1.0, perm:false, liveOpt:(+S.seismic.gEQll)>0, eq:true};
   R.LIMITS=LIMITS;
   // γp max/min of the strength limit states (×η / ×1/η, OWNB); at-rest earth pressure takes γEH max 1.35 [T.3.4.1-2]
@@ -4077,7 +4114,7 @@ function computeAll(){
             EV:[+F.gpEVmin*etaMin,+F.gpEVmax*eta], EH:[+F.gpEHmin*etaMin,(kEff==="atrest"?+F.gpEHmaxR:+F.gpEHmax)*eta], ES:[0.75*etaMin,1.50*eta]};
   R.GP=GP;
 
-  const SUPER_GROUPS=["DCsup","DW","LL","BR","TU","TUr","CRSH","WS","WL","CE","FR","APdc","APdw","APll","APev"]; // zeroed for the construction stage (APS: the approach slab too)
+  const SUPER_GROUPS=["DCsup","DW","LL","BR","TU","TUr","CRSH","WS","WL","CE","FR","PMv","PMx","PMy","APdc","APdw","APll","APev"]; // zeroed for the construction stage (APS: the approach slab too)
   function comboEffects(lsName, perm, liveOn, exclLSv){
     // perm = {DC,DW,EV,EH,ES: 0|1}  (0=min,1=max); ignored for Service
     const L=LIMITS[lsName];
@@ -4086,6 +4123,8 @@ function computeAll(){
     for(const [k,gr] of Object.entries(groups)){
       let gamma;
       if(k==="FR"&&frFac){ gset[k]=0; continue; }   // ABFRB: from the other factors, below
+      if(gr.cls==="PM") gamma = (L.permit&&liveOn)? ((k==="PMv"&&liveOn===2)?0:L.LL) : 0; else   // ABS2: liveOn 2 = the permit reaction off, V_x, V_y and LS on [C11.5.6]
+      if(L.permit&&(k==="LL"||k==="BR"||k==="CE")) gamma = 0; else   // ABS2: the HL-93 reaction, BR and CE are replaced by the permit vehicle's
       if(["DC","DW","EV","ES"].includes(gr.cls)) gamma = L.perm ? GP[gr.cls][perm[gr.cls]??1] : 1.0;
       else if(gr.cls==="EH") gamma = (L.eq && eqEHfixed()!==null) ? eqEHfixed() : (L.perm ? GP.EH[perm.EH] : 1.0);
       else if(gr.cls==="LL") gamma = liveOn ? (((liveOn===2&&(k==="LL"||k==="APll"))||(liveOn===3&&k==="APll"))? 0 : L.LL*((k==="LL"||k==="BR"||k==="CE"||k==="APll")&&L.mLL?L.mLL:1)) : 0;   // liveOn 2: LS and BR on, girder LL reaction off [C11.5.6]; OWNB: m on the LL reaction and BR; APS: the slab LL goes with the LL reaction (off in liveOn 2), liveOn 3 = slab LL off
@@ -4097,7 +4136,7 @@ function computeAll(){
       else if(gr.cls==="FR") gamma = L.perm? eta : 1.0;   // ABCF: γ_FR = 1.00 in every limit state (× η at the strength limit states) [T.3.4.1-1]
       else gamma = L[gr.cls]; // TU, CR, WS, WL
       if(gr.cls==="DC" && L.perm && L.dcMax && (perm.DC??1)===1) gamma = L.dcMax;   // Strength IV γDC max
-      if(perm.rev && (k==="BR"||k==="FR"||(k==="TU"&&!groups.TUr))) gamma = -gamma;   // ABCF: + FR (friction follows the movement: rise = −fall)   // ABL7: reversed (toward the backfill)
+      if(perm.rev && (k==="BR"||k==="PMx"||k==="FR"||(k==="TU"&&!groups.TUr))) gamma = -gamma;   // ABCF: + FR (friction follows the movement: rise = −fall)   // ABL7: reversed (toward the backfill)
       if(groups.TUr&&(k==="TU"||k==="TUr")&&!!perm.rev===(k==="TU")) gamma = 0;   // ABXC: the imported TU rise is the reversed case
       if(k==="LSv" && exclLSv) gamma=0;
       if((k==="LSvC"||k==="CSvC") && exclLSv) gamma=0;
@@ -4116,7 +4155,8 @@ function computeAll(){
       ? `${(L.perm&&perm.DC===1&&L.dcMax?L.dcMax:gq("DC",perm.DC)).toFixed(2)}·DC + ${L.noSuper?"":gq("DW",perm.DW).toFixed(2)+"·DW + "}${gq("EV",perm.EV).toFixed(2)}·EV + ${((L.eq&&eqEHfixed()!==null)?eqEHfixed():gq("EH",perm.EH)).toFixed(2)}·EH`
         +(esOn?` + ${gq("ES",perm.ES??1).toFixed(2)}·ES`:"")
         +(groups.WA&&!L.noSuper?` + ${(L.perm?eta:1).toFixed(2)}·WA`:"")   // ABM6
-        +(liveOn&&L.LL?(L.mLL&&L.mLL!==1&&!L.noSuper?(liveOn===2?` + ${L.LL.toFixed(2)}·LS + ${(L.LL*L.mLL).toFixed(2)}·${ceT?"(BR,CE)":"BR"}, LL reaction off`:` + ${(L.LL*L.mLL).toFixed(2)}·(LL,BR${ceT}) + ${L.LL.toFixed(2)}·LS`):(liveOn===2?` + ${L.LL.toFixed(2)}·(BR${ceT},LS), LL reaction off`:` + ${L.LL.toFixed(2)}·(LL,BR${ceT},LS)`)):"")
+        +(liveOn&&L.LL&&L.permit?(liveOn===2?` + ${L.LL.toFixed(2)}·(permit V,LS), permit reaction off`:` + ${L.LL.toFixed(2)}·(permit,LS)`)   // ABS2
+        :liveOn&&L.LL?(L.mLL&&L.mLL!==1&&!L.noSuper?(liveOn===2?` + ${L.LL.toFixed(2)}·LS + ${(L.LL*L.mLL).toFixed(2)}·${ceT?"(BR,CE)":"BR"}, LL reaction off`:` + ${(L.LL*L.mLL).toFixed(2)}·(LL,BR${ceT}) + ${L.LL.toFixed(2)}·LS`):(liveOn===2?` + ${L.LL.toFixed(2)}·(BR${ceT},LS), LL reaction off`:` + ${L.LL.toFixed(2)}·(LL,BR${ceT},LS)`)):"")
         +(groups.FR&&!L.noSuper?(frFac?" + FR(μ·P_u)":` + ${(L.perm?eta:1).toFixed(2)}·FR`):"")   // ABCF; ABFRB
         +(L.WS?` + ${L.WS.toFixed(2)}·WS`:"")+(L.WL?` + ${L.WL.toFixed(2)}·WL`:"")
         +(L.TU&&(groups.TU.Hx||groups.CRSH.Hx)&&!L.noSuper?` + ${L.TU.toFixed(2)}·TU/CR/SH`:"")
@@ -4137,7 +4177,7 @@ function computeAll(){
     const esB=(+S.soil.esQ||0)>0?[0,1]:[1];
     // ABL7 (2026-11-07): BR and TU act in either direction (braking both ways; temperature rise pushes toward the backfill): each permutation is also
     // run with them reversed when they are present (CR/SH shortening acts toward the span only)
-    const revs=(!L.noSuper&&((groups.BR&&(Math.abs(groups.BR.Hx)>1e-9||Math.abs(groups.BR.V)>1e-9))||(groups.TU&&Math.abs(groups.TU.Hx)>1e-9)||(groups.TUr&&Math.abs(groups.TUr.Hx)>1e-9)||(groups.FR&&Math.abs(groups.FR.Hx)+Math.abs(groups.FR.Hy)>1e-9)))? [false,true] : [false];   // AB-1: also a BR couple with no H_x here (share 0): both braking directions
+    const revs=(!L.noSuper&&((groups.BR&&(Math.abs(groups.BR.Hx)>1e-9||Math.abs(groups.BR.V)>1e-9))||(groups.TU&&Math.abs(groups.TU.Hx)>1e-9)||(groups.TUr&&Math.abs(groups.TUr.Hx)>1e-9)||(groups.FR&&Math.abs(groups.FR.Hx)+Math.abs(groups.FR.Hy)>1e-9)||(L.permit&&groups.PMx)))? [false,true] : [false];   // AB-1: also a BR couple with no H_x here (share 0): both braking directions
     for(const rv of revs){   // the reversed permutations follow the usual ones (whose order is unchanged)
     if(!L.perm){ const xs=L.eq? eqSubCases() : [{}];   // ABR3: Extreme Event I — the 11.6.5.1 cases × the two directions of 3.10.8
       for(const lv of lives) for(const x of xs) yield {perm:Object.assign({DC:0,DW:0,EV:0,EH:0,ES:1},x,rv?{rev:true}:{}), liveOn:lv}; continue; }
@@ -4174,7 +4214,7 @@ function computeAll(){
   const frGam=lsName=>{ const L=LIMITS[lsName]; return !L||L.noSuper? 0 : frFac? R.frCalc.cmp[lsName].Pu/R.frCalc.W : (L.perm?eta:1); };
   R.frGam=frGam;
 
-  const STR_LIMITS=["Strength I","Strength III","Strength V","Constr — Str I"].concat(S.seismic.on&&LIMITS["Extreme Event I"]?["Extreme Event I"]:[]);
+  const STR_LIMITS=["Strength I"].concat(LIMITS["Strength II"]?["Strength II"]:[],["Strength III","Strength V","Constr — Str I"],S.seismic.on&&LIMITS["Extreme Event I"]?["Extreme Event I"]:[]);
   // EE-I eccentricity limit [11.6.5.1]: B·(1/3 + (0.4 − 1/3)·γEQ), soil and rock; γEQ = 0 for a permutation without live load [10.6.4.2]
   function eFracEQfor(liveOn){ const s=S.seismic; if(s.eLimEQmode==="user") return +s.eFracEQ;
     const gq=(liveOn===1||liveOn===3)? Math.min(1,Math.max(0,+s.gEQll||0)) : 0; return 1/3+(0.4-1/3)*gq; }   // APS: liveOn 3 (slab LL off) carries the girder LL
@@ -4947,7 +4987,7 @@ function computeAll(){
     const evs=groups.APev? (L.perm?[GP.EV[1],GP.EV[0]]:[1]) : [null];   // ABFL: the fill on the slab, γEV max / min (none: one pass, as before)
     let r=null;
     for(const gDC of dcs) for(const gDW of dws) for(const llOn of lls) for(const apL of aps) for(const gEV of evs){
-      const Pv = ns*( gDC*groups.DCsup.V + gDW*groups.DW.V + (llOn?L.LL*(L.mLL||1)*groups.LL.Vim:0)   // ABR3: the stem keeps IM
+      const Pv = ns*( gDC*groups.DCsup.V + gDW*groups.DW.V + (llOn?L.LL*(L.mLL||1)*(L.permit?groups.PMv.V:groups.LL.Vim):0)   // ABR3: the stem keeps IM; ABS2: the permit reaction at Strength II
                + L.WS*groups.WS.V + L.WL*groups.WL.V );
       const Map = apSG? ns*( (groups.APdc? gDC*(groups.APdc.V*xSc-groups.APdc.Mv) : 0) + (groups.APdw? gDW*(groups.APdw.V*xSc-groups.APdw.Mv) : 0)
                + (apL? L.LL*(L.mLL||1)*groups.APll.Vim*(xSc-R.ap.x) : 0) + (gEV!==null? gEV*(groups.APev.V*xSc-groups.APev.Mv) : 0) ) : 0;   // ABFL
@@ -4973,9 +5013,9 @@ function computeAll(){
     const MLS_ls=stLS(heq_ls,Hs_ls,cL).M, VLS_ls=stLS(heq_ls,Hs_ls,cL).V;
     const MES_ls=stQ(esQ,Hs_ls,cL).M, VES_ls=stQ(esQ,Hs_ls,cL).V;
     const qCl=(L.noSuper&&L.CL)? R.constrC.qC : 0, MCS_ls=qCl>0? L.CL*kah*qCl*Hs_ls*Hs_ls/2 : 0, VCS_ls=qCl>0? L.CL*kah*qCl*Hs_ls : 0;   // OWNB: construction surcharge
-    const HgirdPerFt=ns*( (L.LL? L.LL*(L.mLL||1)*groups.BR.Hx:0) + L.TU*groups.TU.Hx + L.CR*groups.CRSH.Hx
+    const HgirdPerFt=ns*( (L.LL? (L.permit? L.LL*(groups.PMx? Math.abs(groups.PMx.Hx) : 0) : L.LL*(L.mLL||1)*groups.BR.Hx):0) + L.TU*groups.TU.Hx + L.CR*groups.CRSH.Hx
                       + L.WS*groups.WS.Hx + L.WL*groups.WL.Hx
-                      + ((L.LL&&groups.CE)? L.LL*(L.mLL||1)*groups.CE.Hx : 0) + ((groups.FR&&!L.noSuper)? frGam(lsName)*Math.abs(groups.FR.Hx) : 0) )/Lab;   // ABFRB: frGam (γ_FR × η, or max P_u/(DC + DW)); ABCF: + CE (as BR), + FR toward the toe (either direction acts; back-face tension)
+                      + ((L.LL&&groups.CE&&!L.permit)? L.LL*(L.mLL||1)*groups.CE.Hx : 0) + ((groups.FR&&!L.noSuper)? frGam(lsName)*Math.abs(groups.FR.Hx) : 0) )/Lab;   // ABFRB: frGam (γ_FR × η, or max P_u/(DC + DW)); ABCF: + CE (as BR), + FR toward the toe (either direction acts; back-face tension)
     // vertical superstructure reactions (factored) act at xBrg → eccentric moment about stem center
     const gDCmx = L.perm? (L.dcMax||GP.DC[1]) : 1.0;   // Strength IV: γDC max 1.50; EEP: Extreme Event I 1.00
     const se=stemEcc(L,ns), Pv=se.Pv, MeccPerFt=se.Mecc, gDCe=se.gDC, gDWe=se.gDW, llE=se.llOn;
@@ -5018,7 +5058,7 @@ function computeAll(){
     const eccMin=(gDCe!==gDCmx||gDWe!==(L.perm?GP.DW[1]:1.0)||llE!==!!L.LL);   // a minimum-factor / no-LL permutation governs M_ecc
     const rec={Mu,Vu,HgirdPerFt,MeccPerFt,Pv,Meq,ls:lsName,...(gWA?{gWA}:{}),gDCe,gDWe,llE,eccMin,gEH:gEH_ls,MCS:MCS_ls,...(se.Map!==undefined?{Map:se.Map,apL:se.apL}:{}),...(se.gEV!==undefined?{gEVe:se.gEV}:{}),   // APS; ABFL
       Veq,eqT,cL,hwL,MEH:MEH_ls,VEH:VEH_ls,MLS:MLS_ls,VLS:VLS_ls,MES:MES_ls,VES:VES_ls,VCS:VCS_ls,gES:gES_ls,gLL:L.LL||0,HsL:Hs_ls,heqL:heq_ls,   // ABSW: worked terms (display only)
-      lbl:`${gEH_ls.toFixed(2)}·EH${esQ>0?` + ${gES_ls.toFixed(2)}·ES`:""}${L.LL?(L.mLL&&L.mLL!==1&&!L.noSuper?` + ${L.LL.toFixed(2)}·LS + ${(L.LL*L.mLL).toFixed(2)}·BR`:` + ${L.LL.toFixed(2)}·(LS,BR)`):""}${qCl>0?` + ${L.CL.toFixed(2)}·CS`:""}${L.WS?` + ${L.WS.toFixed(2)}·WS`:""}${L.TU?` + ${L.TU.toFixed(2)}·TU/CR/SH`:""}${L.eq?" + 1.00·EQ"+(eqT&&eqT.nc?` (11.6.5.1 case ${eqT.nc})`:""):""} + P·e_brg`+(eccMin?` [${gDCe.toFixed(2)}·DC, ${gDWe.toFixed(2)}·DW${L.LL?(llE?", LL reaction on":", no LL reaction"):""}]`:"")+(se.Map!==undefined&&L.LL&&!se.apL?" [approach-slab LL off]":"")+` (${lsName})`};
+      lbl:`${gEH_ls.toFixed(2)}·EH${esQ>0?` + ${gES_ls.toFixed(2)}·ES`:""}${L.LL?(L.mLL&&L.mLL!==1&&!L.noSuper?` + ${L.LL.toFixed(2)}·LS + ${(L.LL*L.mLL).toFixed(2)}·BR`:` + ${L.LL.toFixed(2)}·(LS,${L.permit?"permit V_x":"BR"})`):""}${qCl>0?` + ${L.CL.toFixed(2)}·CS`:""}${L.WS?` + ${L.WS.toFixed(2)}·WS`:""}${L.TU?` + ${L.TU.toFixed(2)}·TU/CR/SH`:""}${L.eq?" + 1.00·EQ"+(eqT&&eqT.nc?` (11.6.5.1 case ${eqT.nc})`:""):""} + P·e_brg`+(eccMin?` [${gDCe.toFixed(2)}·DC, ${gDWe.toFixed(2)}·DW${L.LL?(llE?", LL reaction on":", no LL reaction"):""}]`:"")+(se.Map!==undefined&&L.LL&&!se.apL?" [approach-slab LL off]":"")+` (${lsName})`};
     if(gWA) rec.lbl+=` + ${gWA.toFixed(2)}·WA`;   // ABM6
     stemRecs.push(rec);
     // ABR3: the other 11.6.5.1 case of Extreme Event I, for the shear check (its M_u is the smaller one)
@@ -5086,9 +5126,9 @@ function computeAll(){
         smooth:{c:0.075,mu:0.6,K1:0.20,K2:0.8,name:"against hardened concrete, not roughened"}};
       const pr=PREPK[kp.prep]||PREPK.roughened, bar=BARS[kp.bar]||BARS["5"], nb=Math.max(0,Math.round(+kp.n||0)), nk=Math.max(1,Math.round(+kp.nk||1));
       const bK=Math.max(0,+kp.b||0), LK=Math.max(0,+kp.L||0), Acv=bK*LK, Avf=nb*bar.Ab, fyK=Math.min(+m.fy,60), fc=+m.fc;
-      const supK=new Set(["DCsup","DW","LL","BR","TU","TUr","CRSH","WS","WL","CE","FR","APdc","APdw","APll","APev"]);
+      const supK=new Set(["DCsup","DW","LL","BR","TU","TUr","CRSH","WS","WL","CE","FR","PMx","PMy","APdc","APdw","APll","APev"]);
       let str={V:0, ls:"", lbl:""};
-      ["Strength I","Strength III","Strength V"].forEach(ls=>{ (R.permTables[ls]||[]).forEach(row=>{ let Hy=0; Object.keys(row.gset||{}).forEach(k=>{ if(supK.has(k)&&groups[k]) Hy+=row.gset[k]*groups[k].Hy; });
+      ["Strength I","Strength II","Strength III","Strength V"].forEach(ls=>{ (R.permTables[ls]||[]).forEach(row=>{ let Hy=0; Object.keys(row.gset||{}).forEach(k=>{ if(supK.has(k)&&groups[k]) Hy+=row.gset[k]*groups[k].Hy; });
         if(Math.abs(Hy)>str.V+1e-12) str={V:Math.abs(Hy), ls, lbl:row.lbl}; }); });
       const eeT=(S.seismic.on&&R.seis&&isFinite(R.seis.EQtSup))? R.seis.EQtSup : 0, fC=R.seismic? (R.seismic.lon? R.seismic.lon.FconnT : R.seismic.Fconn) : 0, ent=Math.max(0,+kp.Vu||0);
       const Vraw=pr.c*Acv+pr.mu*(Avf*fyK), Vcap=Math.min(pr.K1*fc*Acv, pr.K2*Acv), Vn=Math.min(Vraw,Vcap), AvfMin=0.05*Acv/fyK;
@@ -5466,11 +5506,15 @@ function computeAll(){
       const pbr=(R.brCouple&&R.brCouple.pg&&R.brCouple.pg[i])||0;   // AB-5 (2026-11-12, engineer decision): BR vertical couple, downward case, with BR's γ_LL·m [3.6.4]
       if(pbr){ SI+=L1.LL*L1.mLL*pbr; SV+=L5.LL*L5.mLL*pbr; }
       let P=SI, ls="Strength I"; if(SV>P){P=SV;ls="Strength V";}
+      // ABS2: Strength II with the permit reaction of this girder in place of LL + IM and BR
+      const L2=LIMITS["Strength II"], pm2=L2? +S.permit.rx[i].P||0 : 0;
+      if(L2){ let S2=GP.DC[1]*S.rx.DC[i].P+GP.DW[1]*S.rx.DW[i].P+L2.LL*pm2; if(apG) S2+=GP.DC[1]*apG.DC+GP.DW[1]*apG.DW+L2.LL*apG.LL; if(WdiaAdd>0) S2+=GP.DC[1]*WdiaAdd/Math.max(1,S.beams.N); if(S2>P){P=S2;ls="Strength II";} }
       const PG=P; P=PG/nBg;
       const mi=seatM(i), dci=(P/A1)/(phiB*0.85*m.fc*mi.m);
       if(dci>dcB+1e-12){ dcB=dci; Pu=P; PuG=PG; pgirder=i+1; pls=ls; sm=mi;
         puT={DC:S.rx.DC[i].P, DW:S.rx.DW[i].P, LL:S.rx.LL[i].P, WS:S.rx.WS[i].P, WL:S.rx.WL[i].P, gDC:GP.DC[1], gDW:GP.DW[1],
-          gLL:(ls==="Strength I"?L1.LL*L1.mLL:L5.LL*L5.mLL), gWS:ls==="Strength V"?L5.WS:0, gWL:ls==="Strength V"?L5.WL:0, y:posB[i]||0, ...(apG?{ap:apG}:{}), ...(WdiaAdd>0?{dia:WdiaAdd/Math.max(1,S.beams.N)}:{}), ...(pbr?{br:pbr}:{})}; }   // ABSW: worked P_u (display only); APS: slab share
+          ...(ls==="Strength II"?{LL:pm2, pm:true}:{}),
+          gLL:(ls==="Strength I"?L1.LL*L1.mLL:ls==="Strength II"?L2.LL:L5.LL*L5.mLL), gWS:ls==="Strength V"?L5.WS:0, gWL:ls==="Strength V"?L5.WL:0, y:posB[i]||0, ...(apG?{ap:apG}:{}), ...(WdiaAdd>0?{dia:WdiaAdd/Math.max(1,S.beams.N)}:{}), ...(pbr&&ls!=="Strength II"?{br:pbr}:{})}; }   // ABSW: worked P_u (display only); APS: slab share
     }
     const mSpread=sm?sm.m:1, qR=phiB*0.85*m.fc*mSpread;   // ksi
     const qb=Pu/A1;                                       // ksi
@@ -5568,11 +5612,11 @@ function computeAll(){
   }
   // ----- superposition helpers for individual-load footing effects -----
   const GRP_OF={EH:["EHh","EHv","WGh"],LS:["LSh","LSv","WGls"],EV:["EV","APev"],DC:["DCsub","DCsup","WGv","APdc"],DW:["DW","APdw"],   // ABR2: + the attached wingwalls; APS: + the approach slab
-                LL:["LL","APll"],BR:["BR"],TU:["TU"],CRSH:["CRSH"],WS:["WS"],WL:["WL"],CE:["CE"],FR:["FR"],ES:["ESh","ESv"]};   // ABCF: + CE, FR
+                LL:["LL","APll"],BR:["BR"],TU:["TU"],CRSH:["CRSH"],WS:["WS"],WL:["WL"],CE:["CE"],FR:["FR"],PM:["PMv","PMx","PMy"],ES:["ESh","ESv"]};   // ABCF: + CE, FR; ABS2: + PM
   const GRP_OF_C={EH:["EHhC","EHvC"],LS:["LShC","LSvC"],EV:["EVC"],DC:["DCsub"],ES:["EShC","ESv"]}; // construction context
   function singleLoadEffect(key,isC){
     let V=0,Mv=0,Mh=0,Mt=0;
-    const map=(isC&&GRP_OF_C[key])?GRP_OF_C[key]:(isC&&["DW","LL","BR","TU","CRSH","WS","WL","CE","FR"].includes(key))?[]:(GRP_OF[key]||[]);
+    const map=(isC&&GRP_OF_C[key])?GRP_OF_C[key]:(isC&&["DW","LL","BR","TU","CRSH","WS","WL","CE","FR","PM"].includes(key))?[]:(GRP_OF[key]||[]);
     map.forEach(k=>{const gp=groups[k]; if(gp){V+=gp.V;Mv+=gp.Mv;Mh+=gp.Mh;Mt+=gp.Mt;}});
     return {V,Mv,Mh,Mt};
   }
@@ -5600,14 +5644,16 @@ function computeAll(){
     const fDCmin = isLS?(Lst.perm?GP.DC[0]:1.0):one("DC");
     const fDW = isLS?(Lst.perm?GP.DW[1]:1.0):one("DW");
     const fLS = isLS?Lst.LL:one("LS");
-    const fLL = isLS?Lst.LL*(Lst.mLL||1):one("LL");   // OWNB: m on the LL reaction and BR
-    const fBR = isLS?Lst.LL*(Lst.mLL||1):one("BR");
+    const pm2 = isLS&&!!Lst.permit;                 // ABS2: Strength II, the permit vehicle in place of LL, BR and CE
+    const fLL = isLS?(pm2?0:Lst.LL*(Lst.mLL||1)):one("LL");   // OWNB: m on the LL reaction and BR
+    const fBR = isLS?(pm2?0:Lst.LL*(Lst.mLL||1)):one("BR");
+    const fPM = isLS?(pm2?Lst.LL:0):one("PM");
     const fCS = (isLS&&Lst.noSuper)?(Lst.CL||0):0, qCv=R.constrC.qC;   // OWNB: construction surcharge
     const fTU = isLS?Lst.TU:one("TU");
     const fCR = isLS?Lst.CR:one("CRSH");
     const fWS = isLS?Lst.WS:one("WS");
     const fWL = isLS?Lst.WL:one("WL");
-    const fCE = isLS?Lst.LL*(Lst.mLL||1):one("CE");             // ABCF: CE with the LL factor and m (as BR)
+    const fCE = isLS?(pm2?0:Lst.LL*(Lst.mLL||1)):one("CE");             // ABCF: CE with the LL factor and m (as BR)
     const fFR = isLS?frGam(lsName):one("FR");   // ABFRB; ABCF: γ_FR = 1.00 (× η at strength); ns removes it in the construction stage
     const fES = isLS?(Lst.perm?GP.ES[1]:1.0):one("ES");
     const ns  = cctx?0:1;                          // construction stage: superstructure absent
@@ -5626,9 +5672,9 @@ function computeAll(){
       const Mtop=fEH*kah*lTop.M + (fLS*kah*gam*heqL+fES*kah*esQv+(fCS>0?fCS*kah*qCv:0))*hAbove*hAbove/2;
       const Hg=ns*( fBR*agg.BR.Vx*sh.shBR + fTU*agg.TU.Vx*sh.shTU + fCR*agg.CRSH.Vx*sh.shCR
                + fWS*agg.WS.Vx*sh.shWS + fWL*agg.WL.Vx*sh.shWS
-               + (groups.CE? fCE*groups.CE.Hx : 0) + (groups.FR? fFR*Math.abs(groups.FR.Hx) : 0) )/Lab;   // ABCF: as the stem design (§5.2)
+               + (groups.CE? fCE*groups.CE.Hx : 0) + (groups.FR? fFR*Math.abs(groups.FR.Hx) : 0) + (groups.PMx? fPM*Math.abs(groups.PMx.Hx) : 0) )/Lab;   // ABCF: as the stem design (§5.2); ABS2
       // vertical-reaction eccentricity moment (constant down the stem): P_v·e_brg + self-weight taper
-      const Pv=ns*( fDCmax*groups.DCsup.V + fDW*groups.DW.V + fLL*groups.LL.Vim + fWS*groups.WS.V + fWL*groups.WL.V );   // ABR3: the stem keeps IM
+      const Pv=ns*( fDCmax*groups.DCsup.V + fDW*groups.DW.V + fLL*groups.LL.Vim + fWS*groups.WS.V + fWL*groups.WL.V + (groups.PMv? fPM*groups.PMv.V : 0) );   // ABR3: the stem keeps IM; ABS2
       const Mecc=(isLS&&(Lst.perm||Lst.eq))? stemEcc(Lst,ns).Mecc   // strength / EE: the permutation used by the stem design (γDC, γDW max/min, LL reaction on/off)
                 : apSG? ( Pv*(R.geo.xStemCenter-R.geo.xBrg) + fDCmax*MselfEccTot + ns*( (groups.APdc? fDCmax*(groups.APdc.V*R.geo.xStemCenter-groups.APdc.Mv) : 0)   // APS: approach slab
                       + (groups.APdw? fDW*(groups.APdw.V*R.geo.xStemCenter-groups.APdw.Mv) : 0) + (groups.APll? fLL*groups.APll.Vim*(R.geo.xStemCenter-R.ap.x) : 0)
@@ -5703,9 +5749,10 @@ function computeAll(){
   R.vmGamma = function(lsName){            // demand-side factor per load class, as used by the wall/diagram models
     const L=LIMITS[lsName]; if(!L) return null;
     const ns=L.noSuper?0:1;
-    return { DC:L.perm?(L.dcMax||GP.DC[1]):1, DW:ns*(L.perm?GP.DW[1]:1), LL:ns*L.LL*(L.mLL||1), EV:L.perm?GP.EV[1]:1,
+    const lv=L.permit?0:1;   // ABS2: Strength II has PM in place of LL, BR and CE
+    return { ...(L.permit?{PM:ns*L.LL}:{}), DC:L.perm?(L.dcMax||GP.DC[1]):1, DW:ns*(L.perm?GP.DW[1]:1), LL:lv*ns*L.LL*(L.mLL||1), EV:L.perm?GP.EV[1]:1,
       EH:(L.eq&&eqEHfixed()!==null)? eqEHfixed() : (L.perm?GP.EH[1]:1), LS:L.LL, ES:L.perm?GP.ES[1]:1,
-      BR:ns*L.LL*(L.mLL||1), TU:ns*L.TU, CRSH:ns*L.CR, WS:ns*L.WS, WL:ns*L.WL, CE:ns*L.LL*(L.mLL||1), FR:ns*frGam(lsName), ns };   // ABCF: + CE, FR; ABFRB
+      BR:lv*ns*L.LL*(L.mLL||1), TU:ns*L.TU, CRSH:ns*L.CR, WS:ns*L.WS, WL:ns*L.WL, CE:lv*ns*L.LL*(L.mLL||1), FR:ns*frGam(lsName), ns };   // ABCF: + CE, FR; ABFRB
   };
   R.vmSel = S.ui.vmSel || "ls:Strength I";
   if(R.vmSel.startsWith("ls:")&&!LIMITS[R.vmSel.slice(3)]) R.vmSel="ls:Strength I";   // ABSW: Extreme Event I selected while it is off
@@ -5809,7 +5856,7 @@ function computeAll(){
     if(fpS.iab&&fpS.iab.type!=="integral"&&fpS.iab.type!=="semi") delete fpS.iab;  // IAB: a conventional abutment leaves the Input ID unchanged
     if(fpS.apSlab&&!fpS.apSlab.on) delete fpS.apSlab;                              // APS: no approach slab leaves the Input ID unchanged
     if(fpS.frCalc&&fpS.frCalc.basis!=="fac") delete fpS.frCalc.basis;   // ABFRB: the default basis leaves the Input ID unchanged
-    ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS, ABCUT, ABKEY: off leaves the Input ID unchanged
+    ["frCalc","wsSub","stemCut","keeper","permit"].forEach(k=>{ if(fpS[k]&&!+fpS[k].on) delete fpS[k]; });   // ABFR, ABWSS, ABCUT, ABKEY: off leaves the Input ID unchanged
     if(fpS.rx) ["CE","FR"].forEach(t=>{ if(Array.isArray(fpS.rx[t])&&fpS.rx[t].every(r=>!(+r.P)&&!(+r.Vx)&&!(+r.Vy))) delete fpS.rx[t]; });   // ABCF: zero CE / FR rows leave the Input ID unchanged
     { const T=defaultState(), dropDef=(o,t,keys)=>{ if(o) keys.forEach(k=>{ if(JSON.stringify(o[k])===JSON.stringify(t[k])) delete o[k]; }); };   // ABCHK: new inputs at their default
       dropDef(fpS.mat,T.mat,["coverExp","coverCat","coverWcm","rebar"]); dropDef(fpS.fnd,T.fnd,["qnMode","qnC","qnPhi","qnGam","qnDw","qnIncl","qnDepth","SuSl","settleRef","globalRef"]);
@@ -7061,7 +7108,7 @@ function renderTabLoads(R){
     <li><b>5.</b> <b class="abNLk">Groundwater:</b> balanced condition assumed (equal water both sides — no net hydrostatic thrust); buoyant unit weights below the modeled water table.</li>
     <li><b>6.</b> <b class="abNLk">Load factors and limit states:</b><ul class="abNLu">
       <li><b class="abNLk">γ<sub>p</sub> permutation:</b> every permanent class factored at both bounds; each check takes its own worst permutation — no single global case [3.4.1].</li>
-      <li><b class="abNLk">Limit states:</b> Strength I, III, V, construction, Service I and (when on) Extreme Event I, which takes DC, DW, EV, EH and ES at 1.00 with no max/min permutation [T.3.4.1-1, C3.4.1].</li>
+      <li><b class="abNLk">Limit states:</b> Strength I, ${R.permit?"II (owner permit vehicle, §1.6d), ":""}III, V, construction, Service I and (when on) Extreme Event I, which takes DC, DW, EV, EH and ES at 1.00 with no max/min permutation [T.3.4.1-1, C3.4.1].</li>
       <li><b class="abNLk">Strength IV:</b> not checked (3.4.1 defines it for superstructures; C3.4.1 excludes substructures, earth-retaining systems and bearing design).</li></ul></li>
     <li><b>7.</b> <b class="abNLk">Foundation:</b> <b>${S.fnd.branch==="spread"?("spread footing on "+S.fnd.matl+" — effective-width (soil) / linear (rock) design bearing distribution [10.6]"):"pile group — elastic rigid-cap biaxial distribution, vertical piles; lateral resistance is an LPILE hand-off [10.7]"}</b>.</li>
     <li><b>8.</b> <b class="abNLk">V&amp;M diagrams:</b> limit states use the design bearing distribution; individual loads use elastic (tension-allowed) superposition — the two intentionally differ for the footing.</li>
@@ -7264,6 +7311,7 @@ function renderTabLoads(R){
   }
   if(R.brCouple) h+=brCoupleHTML(R);   // AB-1 (2026-11-12)
   if(R.groups&&(R.groups.CE||R.groups.FR)) h+=ceFrHTML(R);   // ABCF (2026-12-03)
+  if(R.permit) h+=permitHTML(R);   // ABS2 (2026-12-22)
   if(R.wsSub) h+=wsSubHTML(R);   // ABWSS (2026-12-08)
   if(LG&&(LG.on.TU||LG.on.CRSH)){
     const mLT=bearingMLT(), mT=mLT!==1;   // EGM: low-temperature multiplier [14.7.5.2] shown when it is not 1 (×1: the step as before)
@@ -7359,6 +7407,32 @@ function wsSubHTML(R){
         ["Longitudinal:","wind on the stem front face pushes toward the backfill, which shields the back face; it relieves the sliding, eccentricity and stem checks and is not applied."],
         ["Applied","in the WS group with the superstructure wind (load-group summary, <span class=\"xlink\" data-jump=\"tab-loads|o-groups\">§1.9</span>): H<sub>y</sub> and M<sub>t</sub> enter the sliding resultant, the eccentricity along the footing, the bearing and the pile reactions; the per-foot stem design is not affected."]]))}`);
 }
+/* ABS2 (2026-12-22): Tab 1 §1.6d, the owner permit vehicle and the Strength II combination [3.4.1, Table 3.4.1-1] */
+function permitHTML(R){
+  const q=R.permit, G=R.groups, L=R.LIMITS["Strength II"], L1=R.LIMITS["Strength I"], GP=R.GP, eta=(R.ownLoad||{}).eta||1, zB=R.geo.zSeat, xB=R.geo.xBrg, Hp=G.PMx?G.PMx.Hx:0, Hy=G.PMy?G.PMy.Hy:0;
+  const Vd=GP.DC[1]*G.DCsup.V+GP.DW[1]*G.DW.V, V2=Vd+L.LL*q.P, V1=Vd+L1.LL*(L1.mLL||1)*G.LL.Vim, H2=L.LL*Hp, H1=L1.LL*(L1.mLL||1)*G.BR.Hx;
+  let t=`<table class="rtbl"><tr><th>Girder</th><th>y (ft)</th><th>P (kip)</th><th>V<sub>x</sub> (kip)</th><th>V<sub>y</sub> (kip)</th></tr>`;
+  S.permit.rx.forEach((r,i)=>{ t+=`<tr><td>${i+1}</td><td>${fmt(R.beamPos[i]||0)}</td><td>${fmt(+r.P)}</td><td>${fmt(+r.Vx)}</td><td>${fmt(+r.Vy)}</td></tr>`; });
+  t+=`<tr class="gov"><td>Σ</td><td></td><td>${fmt(q.P)}</td><td>${fmt(q.Vx)}</td><td>${fmt(q.Vy)}</td></tr></table>`;
+  return panel("o-permit","1.6d","Owner Permit Vehicle, Strength II [AASHTO 3.4.1, Table 3.4.1-1]",`
+    <div class="eq-note">Permit vehicle: <b>${esc(q.name||"not named")}</b>. Unfactored reactions of this abutment, entered in panel I-5.</div>${t}
+    ${eqB("Permit load groups at the seat","AASHTO LRFD 10th Ed. 3.4.1; statics",[
+      `V = \\Sigma P = ${fmtT(q.P)}\\ \\text{kip at } x_{brg} = ${fmtT(xB,3)}\\ \\text{ft}\\,, \\quad M_t = \\Sigma P\\,y = ${fmtT(q.MtP)}\\ \\text{kip-ft}`,
+      `H_x = \\Sigma V_x = ${fmtT(Hp)}\\ \\text{kip}\\,, \\quad M_h = H_x z_{seat} = (${fmtT(Hp)})(${fmtT(zB)}) = ${fmtT(Hp*zB)}\\ \\text{kip-ft}\\,; \\quad H_y = \\Sigma V_y = ${fmtT(Hy)}\\ \\text{kip}\\,, \\quad M_t = H_y z_{seat} = ${fmtT(Hy*zB)}\\ \\text{kip-ft}`])}
+    ${eqB("Strength II combination","AASHTO LRFD 10th Ed. Table 3.4.1-1 (Strength II row), Tables 3.4.1-2, -3, -6",[
+      `\\gamma_p(DC, DW, EV, EH, ES) + ${fmtT(q.gLL)}\\,(LL_{permit} + IM + BR_{permit} + CE_{permit} + LS)${G.WA?" + 1.00\\,WA":""}${G.FR?" + 1.00\\,FR":""} + ${fmtT(+S.factors.gTU)}\\,TU + ${fmtT(+S.factors.gCR)}\\,(CR, SH)\\,; \\quad WS = WL = 0`,
+      ...(eta!==1?[`\\text{each}\\times\\eta = ${fmtT(eta)}\\ (\\gamma_{p,min}/\\eta)\\,; \\quad \\eta\\,\\gamma_{LL} = ${fmtT(eta)}(${fmtT(q.gLL)}) = ${fmtT(L.LL,4)}`]:[]),
+      `\\text{Vertical at the bearings, largest: } ${fmtT(GP.DC[1],3)}(${fmtT(G.DCsup.V)}) + ${fmtT(GP.DW[1],3)}(${fmtT(G.DW.V)}) + ${fmtT(L.LL,3)}(${fmtT(q.P)}) = ${fmtT(V2)}\\ \\text{kip} \\quad(\\text{Strength I: } ${fmtT(V1)})`,
+      `\\text{Braking at the seat: } ${fmtT(L.LL,3)}(${fmtT(Hp)}) = ${fmtT(H2)}\\ \\text{kip} \\quad(\\text{Strength I: } ${fmtT(H1)})`],
+      abNL("How Strength II is run:",[
+        ["Replaced:","the girder LL + IM reaction, BR (with its vertical couple) and CE of the HL-93 load; the permit reactions act instead. No wind (WS, WL) acts with the permit vehicle."],
+        ["Kept:","the live-load surcharge LS"+(G.APll?" and the live load on the approach slab":"")+" at the same γ<sub>LL</sub>, since Table 3.4.1-1 has LS in the live-load column."],
+        ["Permutations:","as Strength I: every γ<sub>p</sub> max / min, live load on and off, LS with V<sub>x</sub>, V<sub>y</sub> and the permit reaction off [C11.5.6], and V<sub>x</sub> reversed with TU toward the backfill."],
+        ["IM:","the permit reaction keeps its IM on the footing and piles too (the IM share of 3.6.2.1 in the tool is for HL-93)."],
+        ["Used in:","sliding, eccentricity, bearing and piles (Tabs 3 and 4), the stem, toe and heel, the bearing seat and the keeper block (Tab 5), the diagrams and tables (Tabs 6 and 8), and the foundation hand-off."],
+        ["Not covered:","a permit axle on the backwall or on the approach slab (HL-93 is used there at Strength I), and the integral abutment design (Tab 10)."],
+        ["Load groups:",'<span class="xlink" data-jump="tab-loads|o-groups">§1.9</span>; every permutation: <span class="xlink" data-jump="tab-comb|o-perm-StrengthII">Tab 2 §2.3</span>.']]))}`);
+}
 /* ABCF (2026-12-03, engineer request): Tab 1 §1.6b, centrifugal force CE [3.6.3] and bearing friction FR [3.13] from the reaction rows */
 function ceFrHTML(R){
   const G=R.groups, a=R.agg, L=R.LIMITS, own=R.ownLoad||{}, m=own.m||1, eta=own.eta||1, zB=R.geo.zSeat, xB=R.geo.xBrg, rows=[], eqs=[];
@@ -7372,8 +7446,8 @@ function ceFrHTML(R){
     eqs.push(...(FC.src==="table"?[`\\mu:\\ \\text{${esc(FC.lbl)}, } T = ${String(PTFE_TLBL[FC.temp]||FC.temp).replace("−","-")}\\ ^{\\circ}\\text{F},\\ p = ${fmtT(FC.p,2)}\\ \\text{ksi} \\;\\Rightarrow\\; `+(FC.i0>=0?`\\mu = ${fmtT(FC.row[FC.i0],3)} + \\dfrac{${fmtT(FC.p,2)} - ${fmtT(PTFE_P[FC.i0],1)}}{${fmtT(PTFE_P[FC.i0+1],1)} - ${fmtT(PTFE_P[FC.i0],1)}}(${fmtT(FC.row[FC.i0+1],3)} - ${fmtT(FC.row[FC.i0],3)}) = ${fmtT(FC.mu,4)}`:`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{column } ${FC.p<=PTFE_P[0]?"0.5":"\\ge 3.0"}\\ \\text{ksi})`)]:[`\\mu = ${fmtT(FC.mu,3)}\\ (\\text{entered})`]),
       `FR = \\mu\\,(\\Sigma P_{DC}${FC.Wdia>0?" + W_{dia}":""} + \\Sigma P_{DW}) = ${fmtT(FC.mu,4)}\\,(${fmtT(FC.DC)}${FC.Wdia>0?` + ${fmtT(FC.Wdia)}`:""} + ${fmtT(FC.DW)}) = ${fmtT(FC.H,3)}\\ \\text{kip}\\,, \\quad M_{h,FR} = FR\\,z_{seat} = (${fmtT(FC.H,3)})(${fmtT(zB)}) = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
       FC.basis==="fac"? `\\text{In each combination: } H_{bu} = \\mu P_u\\,, \\quad P_u = \\Sigma\\gamma_i P_i \\ge 0${eta!==1?`\\ (\\eta = ${fmtT(eta,2)}\\text{ in the } \\gamma_i)`:""}\\,, \\quad \\gamma_{FR} = 1.00\\,; \\quad 0 \\text{ in the construction stage}`
-      : `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`);
-    if(FC.cmp){ const LB={DCsup:"DC",DW:"DW",LL:"LL+IM",BR:"BR",CE:"CE",WS:"WS",WL:"WL",APdc:"DC_{ap}",APdw:"DW_{ap}",APev:"EV_{ap}",APll:"LL_{ap}"}, fac=FC.basis==="fac", K=Object.keys(FC.cmp);
+      : `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, ${R.permit?"II, ":""}III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`);
+    if(FC.cmp){ const LB={DCsup:"DC",DW:"DW",LL:"LL+IM",PMv:"permit",BR:"BR",CE:"CE",WS:"WS",WL:"WL",APdc:"DC_{ap}",APdw:"DW_{ap}",APev:"EV_{ap}",APll:"LL_{ap}"}, fac=FC.basis==="fac", K=Object.keys(FC.cmp);
       frCmp=`<div style="overflow-x:auto"><table class="rtbl" data-frcmp="1"><tr><th>Limit state</th><th>P<sub>u,max</sub> (kip)</th><th>μ·(DC + DW)${eta!==1?"·η":""} (kip)${fac?"":"<br>used"}</th><th>μ·P<sub>u,max</sub> [14.6.3.1] (kip)${fac?"<br>used":""}</th><th>Ratio</th><th>Larger by, at the seat (kip)</th><th>Larger by, stem base moment (kip·ft/ft)</th></tr>`
         +K.map(k=>{ const c=FC.cmp[k], d=c.Hfa-c.Hun; return `<tr><td class="lft">${k}</td><td>${fmt(c.Pu,1)}</td><td>${fmt(c.Hun,2)}</td><td>${fmt(c.Hfa,2)}</td><td>${isFinite(c.ratio)?fmt(c.ratio,2):"—"}</td><td>${fmt(d,2)}</td><td>${fmt(d*S.geom.hstem/S.geom.Lab,2)}</td></tr>`; }).join("")+"</table></div>"
         +eqB("Friction from the factored reaction of each combination","AASHTO LRFD 10th Ed. Eq. 14.6.3.1-1 (H_bu = μP_u), Table 3.4.1-1",K.map(k=>{ const c=FC.cmp[k];
@@ -7387,7 +7461,7 @@ function ceFrHTML(R){
             ["Live load:","with IM at the bearing, also where the foundation checks take the live load without IM [3.6.2.1]."]])); } }
   else if(G.FR){ rows.push(["FR (bearing friction)",a.FR.P,a.FR.Vx,a.FR.Vy,a.FR.MtP]);
     eqs.push(`H_{x,FR} = ${fmtT(G.FR.Hx,3)}\\,, \\quad H_{y,FR} = ${fmtT(G.FR.Hy,3)}\\ \\text{kip at } z_{seat}\\,, \\quad M_{h,FR} = H_{x,FR}\\,z_{seat} = ${fmtT(G.FR.Mh,2)}\\ \\text{kip-ft}`,
-      `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
+      `\\gamma_{FR} = 1.00${eta!==1?`\\ (\\times\\,\\eta = ${fmtT(eta,2)}\\text{ at the strength limit states})`:""} \\text{ in Strength I, ${R.permit?"II, ":""}III, V, Service I}${L["Extreme Event I"]?"\\text{, Extreme Event I}":""};\\ 0 \\text{ in the construction stage}`); }
   let t=`<table class="rtbl"><tr><th>Load</th><th>ΣP (kip)</th><th>ΣV<sub>x</sub> (kip)</th><th>ΣV<sub>y</sub> (kip)</th><th>ΣP·y (kip·ft)</th></tr>`+rows.map(r=>`<tr><td class="lft">${r[0]}</td><td>${fmt(r[1],3)}</td><td>${fmt(r[2],3)}</td><td>${fmt(r[3],3)}</td><td>${fmt(r[4],2)}</td></tr>`).join("")+"</table>";
   return panel("o-cefr","1.6b","Centrifugal Force (CE) and Bearing Friction (FR) [AASHTO 3.6.3, 3.13]",`${t}
     ${eqB("Load groups and load factors","AASHTO LRFD 10th Ed. 3.6.3, 3.13, Table 3.4.1-1",eqs,
@@ -8670,7 +8744,7 @@ function renderTabStruct(R){
   h+=panel("o-str-bearing","5.6","Bearing on Concrete — Bridge Seat [AASHTO 5.6.5]",`
     ${govNote("Governing single-bearing factored vertical — girder "+bs.pgirder+", "+bs.pls)}
     ${eqB("Factored bearing demand & resistance","AASHTO 5.6.5 (Eq. 5.6.5-1, -2), 5.5.4.2",[
-      ...(bs.puT?[`P_{u,girder} = \\gamma_{DC}P_{DC} + \\gamma_{DW}P_{DW} + \\gamma_{LL}P_{LL}${bs.puT.gWS?" + \\gamma_{WS}P_{WS} + \\gamma_{WL}P_{WL}":""}${bs.puT.ap?" + (\\gamma_{DC}P_{DC,ap} + \\gamma_{DW}P_{DW,ap} + \\gamma_{LL}P_{LL,ap})":""}${bs.puT.dia?" + \\gamma_{DC}W_{dia}/N":""}${bs.puT.br?" + \\gamma_{LL}P_{BR,i}":""} = ${fmtT(bs.puT.gDC)}(${fmtT(bs.puT.DC)}) + ${fmtT(bs.puT.gDW)}(${fmtT(bs.puT.DW)}) + ${fmtT(bs.puT.gLL)}(${fmtT(bs.puT.LL)})${bs.puT.gWS?` + ${fmtT(bs.puT.gWS)}(${fmtT(bs.puT.WS)}) + ${fmtT(bs.puT.gWL)}(${fmtT(bs.puT.WL)})`:""}${bs.puT.ap?` + (${fmtT(bs.puT.gDC)}(${fmtT(bs.puT.ap.DC)}) + ${fmtT(bs.puT.gDW)}(${fmtT(bs.puT.ap.DW)}) + ${fmtT(bs.puT.gLL)}(${fmtT(bs.puT.ap.LL)}))`:""}${bs.puT.dia?` + ${fmtT(bs.puT.gDC)}(${fmtT(bs.puT.dia,2)})`:""}${bs.puT.br?` + ${fmtT(bs.puT.gLL)}(${fmtT(bs.puT.br,3)})`:""} = ${fmtT(bs.PuG)}\\ \\text{kip} \\quad(\\text{girder ${bs.pgirder}, ${esc(bs.pls)}; reactions from panel I-5}${bs.puT.ap?";\\ \\text{approach slab on the end diaphragm: an equal share per girder, §1.4a}":""})`]:[]),
+      ...(bs.puT?[`P_{u,girder} = \\gamma_{DC}P_{DC} + \\gamma_{DW}P_{DW} + \\gamma_{LL}P_{${bs.puT.pm?"permit":"LL"}}${bs.puT.gWS?" + \\gamma_{WS}P_{WS} + \\gamma_{WL}P_{WL}":""}${bs.puT.ap?" + (\\gamma_{DC}P_{DC,ap} + \\gamma_{DW}P_{DW,ap} + \\gamma_{LL}P_{LL,ap})":""}${bs.puT.dia?" + \\gamma_{DC}W_{dia}/N":""}${bs.puT.br?" + \\gamma_{LL}P_{BR,i}":""} = ${fmtT(bs.puT.gDC)}(${fmtT(bs.puT.DC)}) + ${fmtT(bs.puT.gDW)}(${fmtT(bs.puT.DW)}) + ${fmtT(bs.puT.gLL)}(${fmtT(bs.puT.LL)})${bs.puT.gWS?` + ${fmtT(bs.puT.gWS)}(${fmtT(bs.puT.WS)}) + ${fmtT(bs.puT.gWL)}(${fmtT(bs.puT.WL)})`:""}${bs.puT.ap?` + (${fmtT(bs.puT.gDC)}(${fmtT(bs.puT.ap.DC)}) + ${fmtT(bs.puT.gDW)}(${fmtT(bs.puT.ap.DW)}) + ${fmtT(bs.puT.gLL)}(${fmtT(bs.puT.ap.LL)}))`:""}${bs.puT.dia?` + ${fmtT(bs.puT.gDC)}(${fmtT(bs.puT.dia,2)})`:""}${bs.puT.br?` + ${fmtT(bs.puT.gLL)}(${fmtT(bs.puT.br,3)})`:""} = ${fmtT(bs.PuG)}\\ \\text{kip} \\quad(\\text{girder ${bs.pgirder}, ${esc(bs.pls)}; reactions from panel I-5}${bs.puT.ap?";\\ \\text{approach slab on the end diaphragm: an equal share per girder, §1.4a}":""})`]:[]),
       `P_u =\\dfrac{P_{u,girder}}{n_b} = \\dfrac{${fmtT(bs.PuG)}}{${bs.nBg}} = ${fmtT(bs.Pu)}\\ \\text{kip per bearing}`,
       `A_1 = L_{pad}\\,W_{pad} = ${fmtT(bg.padL,1)}\\times${fmtT(bg.padW,1)} = ${fmtT(bs.A1,0)}\\ \\text{in}^2\\,, \\qquad q_b = \\dfrac{P_u}{A_1} = \\dfrac{${fmtT(bs.Pu)}}{${fmtT(bs.A1,0)}} = ${fmtT(bs.qb,3)}\\ \\text{ksi}`,
       `c = \\min(c_{front},\\,c_{back},\\,c_{trans}) = \\min(${fmtT(bs.cFront,1)},\\,${fmtT(bs.cBack,1)},\\,${fmtT(bs.cT,1)}) = ${fmtT(bs.c,1)}\\ \\text{in} \\quad(\\text{${esc(bs.cBy)}})`,
@@ -8753,7 +8827,7 @@ function renderTabStruct(R){
         `V_{str} = \\max_{\\text{Str I, III, V}} \\left|\\Sigma\\,\\gamma_i H_{y,i}\\right|_{\\text{superstructure}} = ${t(K.str.V,3)}\\ \\text{kip}${K.str.ls?`\\ (${esc(K.str.ls)})`:""}`,
         `V_{EE} = EQ_{sup,t} = ${S.seismic.on?t(K.eeT,3)+"\\ \\text{kip}":"\\text{— (Extreme Event I off)}"}\\,, \\quad F_{conn,T} = ${K.fC>0?t(K.fC,3)+"\\ \\text{kip}":"\\text{—}"}\\,, \\quad V_{ent} = ${t(K.ent,2)}\\ \\text{kip}`,
         `\\text{governing: }\\max\\left(\\dfrac{V_{str}}{0.90},\\ \\dfrac{V_{EE}}{1.0},\\ \\dfrac{F_{conn,T}}{1.0},\\ \\dfrac{V_{ent}}{0.90}\\right) \\Rightarrow\\ V_u = \\dfrac{${t(K.VuT,3)}}{${K.nk}} = ${t(K.Vu,3)}\\ \\text{kip per block}\\,, \\quad \\varphi = ${t(K.phiK,2)}`],
-        abNL("Force:",[["Strength:","the transverse force the bearings bring to the seat: γ·H<sub>y</sub> of WS, WL, BR, TU, CR·SH, CE and FR (the superstructure groups, every permutation of Strength I, III and V; Tab 2); the whole of it to the keeper (no share to the bearings' shear stiffness)."],
+        abNL("Force:",[["Strength:","the transverse force the bearings bring to the seat: γ·H<sub>y</sub> of WS, WL, BR, TU, CR·SH, CE and FR (the superstructure groups, every permutation of Strength I, "+(R.permit?"II, ":"")+"III and V; Tab 2); the whole of it to the keeper (no share to the bearings' shear stiffness)."],
           ["Extreme Event I:","the transverse superstructure inertia A<sub>s</sub>(DC + DW)·s<sub>EQ,t</sub> (or the analysis force), Tab 3 <span class=\"xlink\" data-jump=\"tab-stab|o-mo\">§3.6a</span>."],
           ["Minimum:","the connection force of 3.10.9 (Tab 3 <span class=\"xlink\" data-jump=\"tab-stab|o-seis\">§3.6</span>), transverse."]]))}
       ${eqB("Interface shear resistance of the block on the seat","AASHTO LRFD 10th Ed. 5.7.4.3 (Eqs. 5.7.4.3-3, -4, -5), 5.7.4.4, 5.5.4.2, 1.3.2.1",[
@@ -8883,8 +8957,9 @@ const VM_SEL_GROUPS=[
     ["load:ES","ES — permanent earth surcharge"]]]
 ];
 /* ABCF: the individual CE / FR loads are offered only when the project has them (the list is unchanged otherwise) */
-function vmSelGroups(R){ const g=(R&&R.groups)||{}, x=[]; if(g.CE) x.push(["load:CE","CE — centrifugal force"]); if(g.FR) x.push(["load:FR","FR — bearing friction"]);
-  return x.length? VM_SEL_GROUPS.map(([gr,o],i)=>[gr,i===1?o.concat(x):o]) : VM_SEL_GROUPS; }
+function vmSelGroups(R){ const g=(R&&R.groups)||{}, x=[]; if(g.CE) x.push(["load:CE","CE — centrifugal force"]); if(g.FR) x.push(["load:FR","FR — bearing friction"]); if(g.PMv) x.push(["load:PM","Permit vehicle (Strength II)"]);
+  const s2=R&&R.LIMITS&&R.LIMITS["Strength II"]? [["ls:Strength II","Strength II (owner permit vehicle)"]] : [];   // ABS2
+  return x.length||s2.length? VM_SEL_GROUPS.map(([gr,o],i)=>[gr,i===1?o.concat(x):o.slice(0,1).concat(s2,o.slice(1))]) : VM_SEL_GROUPS; }
 function renderTabVM(R){
   if(R.iab&&R.iab.integ) return renderIntVM(R);   // ABT2
   const vm=R.vm||{}, sel=R.vmSel||"ls:Strength I";
@@ -8960,7 +9035,7 @@ function renderTabTables(R){
   const lsNames=Object.keys(R.LIMITS).filter(k=>!(R.LIMITS[k]&&R.LIMITS[k].eq));
   // precompute: unfactored per-load (normal + construction-context), and per-LS combination diagrams
   const unf={}, unfC={}, combo={};
-  const TBL_LOADS=TBL_LOADS0.concat(R.groups&&R.groups.CE?[["CE","CE — centrifugal"]]:[], R.groups&&R.groups.FR?[["FR","FR — bearing friction"]]:[]);   // ABCF: only when present
+  const TBL_LOADS=TBL_LOADS0.concat(R.groups&&R.groups.CE?[["CE","CE — centrifugal"]]:[], R.groups&&R.groups.FR?[["FR","FR — bearing friction"]]:[], R.groups&&R.groups.PMv?[["PM","Permit vehicle (Strength II)"]]:[]);   // ABCF: only when present; ABS2
   TBL_LOADS.forEach(([k])=>{ unf[k]=R.buildVM("load:"+k); unfC[k]=R.buildVM("cload:"+k); });
   lsNames.forEach(ls=>{ combo[ls]=R.buildVM("ls:"+ls); });
   let h="";
@@ -10080,7 +10155,7 @@ function drawChartsFor(tabId,R){
   }
   if(tabId==="tab-found" && vis("pilePlot") && R.pile && R.pile.perLS){
     const nAll=S.piles.coords.length, act=activePiles();
-    const traces=[]; const colors={"Strength I":"#1f3a5f","Strength III":"#7c6a46","Strength IV":"#8a5a2b","Strength V":"#5b7fa6","Service I":"#1a7f37"};
+    const traces=[]; const colors={"Strength I":"#1f3a5f","Strength II":"#a23b5a","Strength III":"#7c6a46","Strength IV":"#8a5a2b","Strength V":"#5b7fa6","Service I":"#1a7f37"};
     for(const [ls,rr] of Object.entries(R.pile.perLS)){
       if(!rr.best.loads) continue;
       const xs=[],ys=[];
@@ -10128,14 +10203,15 @@ let D3={};
 
 // per-bearing factored (or unfactored) reactions for a selection, using stored R.LIMITS/GP/shares
 function perBearingLoads(R, sel){
+  if(sel==="ls:Strength II"&&!(R.LIMITS&&R.LIMITS["Strength II"])) sel="ls:Strength I";   // ABS2: the permit load turned off
   const isLS=sel.startsWith("ls:"), lsName=isLS?sel.slice(3):null, key=isLS?null:sel.slice(5);
   const L=isLS?R.LIMITS[lsName]:null, GP=R.GP, sh=R.shares;
   const one=k=> key===k?1:0;
   const fDC=isLS?(L.perm?GP.DC[1]:1):one("DC"), fDW=isLS?(L.perm?GP.DW[1]:1):one("DW");
-  const fLL=isLS?L.LL*(L.mLL||1):one("LL"), fBR=isLS?L.LL*(L.mLL||1):one("BR"), fTU=isLS?L.TU:one("TU");   // OWNB: m
+  const lv=isLS&&L.permit?0:1, fLL=isLS?lv*L.LL*(L.mLL||1):one("LL"), fBR=isLS?lv*L.LL*(L.mLL||1):one("BR"), fTU=isLS?L.TU:one("TU");   // OWNB: m; ABS2: none of the HL-93 at Strength II
   const fCR=isLS?L.CR:one("CRSH"), fWS=isLS?L.WS:one("WS"), fWL=isLS?L.WL:one("WL");
-  const gR=R.groups||{}, fCE=gR.CE?(isLS?L.LL*(L.mLL||1):one("CE")):0, fFR=gR.FR?(isLS?R.frGam(lsName):one("FR")):0;   // ABFRB: R.frGam; ABCF: CE, FR (0 when absent)
-  const ns=(isLS&&L.noSuper)?0:1;
+  const gR=R.groups||{}, fCE=gR.CE?(isLS?lv*L.LL*(L.mLL||1):one("CE")):0, fFR=gR.FR?(isLS?R.frGam(lsName):one("FR")):0;   // ABFRB: R.frGam; ABCF: CE, FR (0 when absent)
+  const ns=(isLS&&L.noSuper)?0:1, pmOn=!!(gR.PMv&&S.permit&&S.permit.rx), pm2=isLS&&!!L.permit, fPM=pmOn?(isLS?(pm2?L.LL:0):one("PM")):0;   // ABS2: the permit reactions at Strength II
   const out=[];
   for(let i=0;i<S.beams.N;i++){
     out.push({
@@ -10144,6 +10220,7 @@ function perBearingLoads(R, sel){
       Vx: ns*(fBR*S.rx.BR[i].Vx*sh.shBR + fTU*S.rx.TU[i].Vx*sh.shTU + fCR*S.rx.CRSH[i].Vx*sh.shCR
         + fWS*S.rx.WS[i].Vx*sh.shWS + fWL*S.rx.WL[i].Vx*sh.shWS),
       Vy: ns*(fWS*S.rx.WS[i].Vy + fWL*S.rx.WL[i].Vy) });
+    if(fPM){ const o=out[i], q=S.permit.rx[i]; o.P+=ns*fPM*q.P; o.Vx+=ns*fPM*q.Vx; o.Vy+=ns*fPM*q.Vy; }   // ABS2
     if(fCE||fFR){ const o=out[i], c=S.rx.CE[i], f=R.frCalc? {P:0, Vx:R.frCalc.perG[i]||0, Vy:0} : S.rx.FR[i];   // ABCF; ABFR: the computed FR per girder
       o.P+=ns*(fCE*c.P+fFR*f.P); o.Vx+=ns*(fCE*c.Vx+fFR*f.Vx); o.Vy+=ns*(fCE*c.Vy+fFR*f.Vy); }
   }
@@ -10542,6 +10619,10 @@ function updateD3Legend(){
     <div style="margin-top:5px;border-top:1px solid #e2e2da;padding-top:4px;">Arrow scale (normalized):<br><b>${fmt(L.refLen)} ft ≙ ${fmt(L.maxF)} ${L.unit}</b></div>`;
 }
 
+/* ABS2: Strength II in the 3D load-case list only while it is run */
+function d3SelPermit(sel,R){ if(!sel) return; const v="ls:Strength II", o=sel.querySelector(`option[value="${v}"]`), on=!!(R&&R.LIMITS&&R.LIMITS["Strength II"]);
+  if(on&&!o){ const n=document.createElement("option"); n.value=v; n.textContent="Strength II (owner permit vehicle)"; sel.querySelector('option[value="ls:Strength I"]').after(n); }
+  else if(!on){ if(o) o.remove(); if(S.ui.d3Sel===v) S.ui.d3Sel="ls:Strength I"; } }
 function renderTab3D(R){
   const host=document.getElementById('tab-3d'); if(!host) return;
   if(!host.querySelector('#d3wrap')){        // build scaffold once
@@ -10577,7 +10658,7 @@ function renderTab3D(R){
         </div>
       </div></div>`;
     // wire controls (local — not via global handlers)
-    const selEl=host.querySelector('select[data-d3sel]'); selEl.value=S.ui.d3Sel||"ls:Strength I";
+    const selEl=host.querySelector('select[data-d3sel]'); d3SelPermit(selEl,R); selEl.value=S.ui.d3Sel||"ls:Strength I";
     selEl.addEventListener('change',()=>{ S.ui.d3Sel=selEl.value; scheduleSave(); if(window.LAST_R) build3D(window.LAST_R); });
     host.querySelectorAll('input[data-d3tog]').forEach(cb=>{ const ap=cb.dataset.d3tog==="ap";   // AB3A: the approach slab layer is a per-browser key, not S.ui.d3Tog
       cb.checked=ap? d3ApShow() : !!S.ui.d3Tog[cb.dataset.d3tog];
@@ -10589,7 +10670,7 @@ function renderTab3D(R){
     });
   } else {
     // scaffold exists — sync control values
-    const selEl=host.querySelector('select[data-d3sel]'); if(selEl) selEl.value=S.ui.d3Sel||"ls:Strength I";
+    const selEl=host.querySelector('select[data-d3sel]'); d3SelPermit(selEl,R); if(selEl) selEl.value=S.ui.d3Sel||"ls:Strength I";
     host.querySelectorAll('input[data-d3tog]').forEach(cb=>{ cb.checked=cb.dataset.d3tog==="ap"? d3ApShow() : !!S.ui.d3Tog[cb.dataset.d3tog]; });   // AB3A
   }
   { const cb=host.querySelector('input[data-d3tog="ap"]'); if(cb){ const on=apOn()&&!(S.apSlab&&+S.apSlab.qEq>0); cb.disabled=!on;   // AB3A: no slab drawn (off, or the equivalent dead load only)
