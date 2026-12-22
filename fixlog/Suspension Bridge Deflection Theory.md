@@ -135,3 +135,26 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **Check case:** example bridge, k_T = 1,000 kip/ft, lane 0.64 kip/ft on the main span only: h_L = h_R = 1,137.56, h_M = 1,395.31 kip, δ1 = −δ2 = 0.2578 ft (3.09 in), F = 257.8 kip; independent finite-difference script (PR body) gives the same to 0.01 kip. k_T → 0: 1,369.90 kip in every span (= none); k_T → ∞: side h → 0. Cantilever 3(29,000·144)(2,000)/300³ = 928.0 kip/ft.
 - **How verified:** tests/engine/sus-deflection.test.mjs (19 passed); tests/smoke/sus-tower.mjs; sus-thermal, sus-stages, sus-profile, sus-save (none = main).
 - **Saved data:** new field `tower` with defaults only.
+
+## 2026-12-22 — PR: claude/sus-fullVv-1222 (FVV) — shear, deflection and truss member forces re-solved by the full deflection theory at the governing placements, as the moments; shear at the end of a loaded length corrected   [§4 calculation change]
+
+- **Request:** pending item of 2026-12-17 (only the moment placements were re-solved); overnight run 2026-12-22.
+- **Engine — where:**
+  - `susSolve`, `susSolveT`: new option `hOnly` (`const out = opts.hOnly ? [] : per.map(…)`): the cable pull only, without the grids.
+  - New `susValX(m, G, loads, r, sk, x, q)`: M, V or v at one station in closed form, the expressions of `susSolve`'s grid, each span with its own h when the tower spring is on.
+  - New `susFull(m, G, e, o)`: `max` / `min` (linearized), `maxX` / `minX` (the same placement by the full theory), `maxG` / `minG` (the value used: the larger of the two for `il.gov` 'max', the full value for 'full').
+  - `susEnvelope`. Before: `r.V = { max: eV.max, min: eV.min }; r.v = { max: ev.max, min: ev.min };`. After: `r.V = susFull(m, G, eV, …); r.v = susFull(m, G, ev, …)`.
+  - `susMembers`: `lin(a, e)` returns the linearized, full and used member forces from `e.f = susFull(…)` (before: linearized only). `susReactions`: the truss end shears are the values used.
+  - `susGxseg` (shear of a uniform load). Before: `return piece(a1, a2, x >= a2);` After: `return piece(a1, a2, x <= a1);`. With the section exactly at the end of the loaded length, the end ordinate of the influence line was taken on the wrong side of its jump (0 instead of 1), so V there was off by w·(a₂ − a₁)/72. Inside the span and away from the ends of the load nothing changes; M, v and h do not use it.
+- **Model:** `il.gov: 'max'` (old saves merge to it). Input: Analysis tab, "Shear, deflection and member forces: value used".
+- **UI:** Truss envelope: V and v linearized and full side by side, the value used in bold; the charts plot the value used, with the linearized shear dashed. Truss members: linearized and full tension / compression, temperature, and the value used. The worked member steps say which M or V is used. Influence lines: full-theory row for V. Summary, Report §6, §8a, assumptions and notes follow. `SUS_CALC` (calculation revision, on `window.__sus.calc`) lets the smokes compare results with main only between equal revisions.
+- **Basis:** classical deflection theory, as for the moments (Steinman 1929; Timoshenko 1930): M″ − (H/EI)M = −(p − h·k), H = H_w + h, h from the cable-length condition for the placement itself. Live load AASHTO LRFD 10th Ed. 3.6.1.2, 3.6.1.3.1 (unchanged).
+- **Check case (example bridge, V at the left tower, main span):** axles 42.56, 42.56, 10.64 kip at 1.75, 15.75, 29.75 ft, lane 0.64 kip/ft from 0 to 463.34 ft; h = 184.61 kip.
+  - H = 24,184.6 kip, λ = √(906.25×10⁶/24,184.6) = 193.58 ft (L/λ = 10.3, so the shear line is e^(−a/λ)).
+  - Axles: 42.177 + 39.234 + 9.124 = 90.53 kip. Lane: 0.64(193.58)(1 − e^(−2.3936)) = 112.58 kip. Relief: h·k·λ·tanh(L/2λ) = 184.61(0.0004)(193.58)(0.9999) = 14.29 kip.
+  - V = 90.53 + 112.58 − 14.29 = **188.82 kip** (linearized, before: 186.27).
+- **Before → after on the example (linearized → value used):** V max 186.3 → 188.8 kip (tower), 104.5 → 105.3 (midspan), side-span peak 202.5 → 206.1; v down 27.23 → 27.59 in (L/4), 25.26 → 25.30 in (midspan), 17.19 → 17.80 in (side midspan), peak 28.13 → 28.43; v up 15.11 → 15.49 in. Governing members, main span: top chord 814.7 → 833.4 kip, diagonal 248.1 → 250.7 kip, vertical 175.4 → 177.3 kip; side spans: top chord 973.4 → 1,005.8, diagonal 270.3 → 274.4 kip. Full below linearized (by up to 0.5 %) at some stations: V min, and v up in the side spans; there the linearized value stays.
+- **Elevation tab, load case of the example:** V at the left tower −11.61 → 6.17 kip (`susGxseg`, lane on the whole main span: 0.64 × 2,000/72 = 17.78 kip).
+- **How verified:** an independent finite-difference solution (Node, 1/8 ft grid, no code shared with the tool; three spans, saddles free and k_T = 1,000 kip/ft): 18 values of V and v agree within 0.001 %, and h to 0.01 kip. Engine tests: 23 passed (four new). Linearized values, moments and h of `susEnvelope` and `susMembers` on the example, L = 2,150 ft and the tower spring: identical to main. Run time unchanged (envelope 3.0 s, members 2.2 s in Node, before and after). Smokes sus-stages, sus-tower, sus-thermal, sus-profile, sus-save.
+- **Saved data (§5):** new field `il.gov` with a default only; keys and file format unchanged.
+- **Other copies:** none.

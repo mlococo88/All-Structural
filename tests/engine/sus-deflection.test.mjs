@@ -262,3 +262,47 @@ test('truss members (TMEM): method of sections from the envelope M and V', () =>
   assert.ok(Ly.members.find(x => x.id === 'L60-U61'), 'right-half diagonal direction');
   void G; void ctx;
 });
+
+// FVV (2026-12-22): shear, deflection and member forces: the governing linearized placements re-solved by the full theory. Reference values: an independent finite-difference
+// solution (1/8 ft grid, M'' - (H/EI) M = -(p - h k), v = (M0 - h y - M)/H, h from the cable-length condition per segment; script in the PR, no code shared with the tool).
+test('FVV: full-theory V and v at the envelope placements against finite differences, saddles free and tower spring k_T = 1,000 kip/ft', () => {
+  const FD = { free: { h: 184.61, V: [['main', 0, 'max', 188.820], ['main', 500, 'max', 100.651], ['main', 500, 'min', -101.164], ['main', 2000, 'min', -189.557], ['s1', 375, 'max', 91.009]], v: [['main', 1000, 'max', 25.297], ['main', 500, 'max', 27.593], ['main', 1000, 'min', -10.569], ['s1', 375, 'max', 17.798]] },
+    spring: { h: 186.03, V: [['main', 0, 'max', 188.547], ['main', 500, 'max', 100.549], ['main', 500, 'min', -101.148], ['main', 2000, 'min', -189.284], ['s1', 375, 'max', 91.061]], v: [['main', 1000, 'max', 23.113], ['main', 500, 'max', 26.499], ['main', 1000, 'min', -9.144], ['s1', 375, 'max', 15.852]] } };
+  for (const k of ['free', 'spring']) {
+    const m = E.susDefaultModel(); if (k === 'spring') { m.tower.kmode = 'k'; m.tower.k = 1000; }
+    const G = E.susGeom(m), Href = E.susEnvelope(m, G, { nPts: 2, step: 40, tstep: 200, exact: false }).Href, ctx = E.susILctx(m, G, Href);
+    for (const q of ['V', 'v']) for (const [sk, x, w, ref] of FD[k][q]) {
+      const xx = q === 'V' && x === 2000 ? x - 1e-6 : x, e = E.susEnvAt(m, G, ctx, q, sk, xx, {});
+      // the reference is for the placement found when it was written; the placement may improve later, so solve the pinned one's successor and compare with 0.6 %
+      const f = E.susFull(m, G, e); rel(f[w + 'X'] * (q === 'v' ? 12 : 1), ref, 0.006, `${k} ${q} ${sk} ${x} ${w}`);
+    }
+  }
+});
+test('FVV: one fixed case against finite differences: truck and lane at the left tower, V at the support', () => {
+  // main span, x = 0: axles 42.56, 42.56, 10.64 kip at 1.75, 15.75, 29.75 ft, lane 0.64 kip/ft from 0 to 463.3402 ft: FD V = 188.820 kip, h = 184.61 kip
+  const m = E.susDefaultModel(), G = E.susGeom(m), x0 = G.sMain.x0, L = [{ t: 'P', X: x0 + 29.75, P: 10.64 }, { t: 'P', X: x0 + 15.75, P: 42.56 }, { t: 'P', X: x0 + 1.75, P: 42.56 }, { t: 'w', X1: x0, X2: x0 + 463.3402, w: 0.64 }];
+  const r = E.susSolve(m, G, L, { N: 80 }), a = E.susSolve(m, G, L, { hOnly: true }), sp = r.spans.find(s => s.key === 'main');
+  close(a.h, r.h, 1e-9, 'hOnly h'); close(r.h, 184.61, 0.01, 'h'); close(E.susValX(m, G, L, a, 'main', 0, 'V'), 188.820, 0.002, 'V at the support'); close(sp.V[0], 188.820, 0.002, 'susSolve grid, V[0]');
+  // mirrored case at the right tower: -V
+  const L2 = L.map(l => l.t === 'P' ? { ...l, X: 2 * x0 + G.L - l.X } : { ...l, X1: 2 * x0 + G.L - l.X2, X2: 2 * x0 + G.L - l.X1 }), r2 = E.susSolve(m, G, L2, { N: 80 });
+  close(r2.spans.find(s => s.key === 'main').V.at(-1), -188.820, 0.002, 'mirrored, V at the right support');
+  // susValX = the grid of susSolve at every station
+  for (const i of [10, 33, 60]) for (const q of ['M', 'V', 'v']) close(E.susValX(m, G, L, a, 'main', sp.x[i], q), sp[q][i], 1e-9 * Math.max(1, Math.abs(sp[q][i])), q + ' station ' + i);
+});
+test('FVV: shear of a uniform load with the section at the end of the loaded length (susGxseg): the closed form on both sides of the jump', () => {
+  // int_0^L sinh(c(L-a))/sinh(cL) da = (cosh(cL) - 1)/(c sinh(cL)) = tanh(cL/2)/c at x = 0, and -tanh(cL/2)/c at x = L; before, the end ordinate counted 0 instead of 1: off by L/72
+  const c = 0.005, L = 1000, V0 = Math.tanh(c * L / 2) / c;
+  rel(E.susGxseg(c, L, 0, 0, L), V0, 2e-5, 'x = 0'); rel(E.susGxseg(c, L, L, 0, L), -V0, 2e-5, 'x = L');
+  rel(E.susUx(c, L, 0), V0, 1e-12, 'dU/dx at x = 0');
+});
+test('FVV: value used = the larger of linearized and full (default, old saves) or the full value; members and truss end reactions take it', () => {
+  const o = { nPts: 4, step: 10, tstep: 10 }, m = E.susDefaultModel(), G = E.susGeom(m), env = E.susEnvelope(m, G, o);
+  assert.equal(m.il.gov, 'max');
+  const r = env.rows.filter(r => r.sk === 'main'); r.forEach(z => { close(z.V.maxG, Math.max(z.V.max, z.V.maxX), 1e-12, 'V max'); close(z.V.minG, Math.min(z.V.min, z.V.minX), 1e-12, 'V min'); });
+  const mem = E.susMembers(m, G, env.ctx, o).find(l => l.sk === 'main'), u = mem.members.find(b => b.id === 'U20-U21'), d = mem.members.find(b => b.id === 'U20-L21');
+  // chord = -M/d: the largest M gives the largest compression; diagonal = V/sin(theta)
+  const e = mem.Mn[21].f; close(u.min, -e.max / 25, 1e-9, 'chord lin'); close(u.minX, -e.maxX / 25, 1e-9, 'chord full'); close(u.minG, -Math.max(e.max, e.maxX) / 25, 1e-9, 'chord used');
+  const v = mem.Vp[20].f; close(d.maxG, Math.max(v.max, v.maxX) / Math.SQRT1_2, 1e-3, 'diagonal used');
+  const m2 = E.susDefaultModel(); m2.il.gov = 'full'; const e2 = E.susEnvelope(m2, E.susGeom(m2), o); e2.rows.forEach((z, i) => { if (z.V.maxX != null) close(z.V.maxG, z.V.maxX, 1e-12, 'full'); close(z.V.max, env.rows[i].V.max, 1e-12, 'lin unchanged'); });
+  const rx = E.susReactions(m, G, env), t1 = rx.rows.find(q => q.key === 't1'); close(t1.truss, r[0].V.maxG - env.rows.filter(z => z.sk === 's1').at(-1).V.minG, 1e-9, 'tower: end shears of the two spans');
+});
