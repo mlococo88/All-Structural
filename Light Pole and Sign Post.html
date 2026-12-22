@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><!-- LPSV (2026-11-02): the sign 3D view (Geometry tab); the suite's pinned r128 -->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><!-- LPSV (2026-11-02), LPV3 (2026-12-22): the sign / pole 3D view (Geometry tab); the suite's pinned r128 -->
 <script src="shared/steps.js"></script><!-- LPRP: worked steps and the shared report viewer (Report tab) -->
 <script src="shared/report.js"></script>
 <script src="shared/report-pdf.js"></script><!-- LPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
@@ -440,7 +440,7 @@
   .lts-dev{font-family:var(--font-ui);font-size:9pt;color:#78350F;background:#FFFBEB;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:4px;padding:5px 9px;margin:0 0 8px}
   .lts-flag{font-family:var(--font-ui);font-size:8pt;font-weight:600;color:#92400E;background:#FEF3C7;border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}
   #codeSeg{margin-bottom:8px}
-  /* LPSV (2026-11-02): sign views — the Drawings card also in the LRFDLTS sign mode; the 3D card (Geometry tab, sign mode, both code modes) */
+  /* LPSV (2026-11-02): sign views — the Drawings card also in the LRFDLTS sign mode; the 3D card (Geometry tab, both code modes; LPV3 2026-12-22: also the light pole) */
   body.lts-mode .tabpage > section.lpdCard.lpdLtsOn{display:block!important}
   body.lts-mode .tabpage > #lp3dCard{display:block!important}
   .lp3dBar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
@@ -9026,6 +9026,36 @@ function lpsvData(){
   return Object.assign({}, ctx, {code:'ibc', wind:{deg:g.phi||0, short:`GOVERNING ASD ${g.name||''}, CASE ${g.case||'A'}${two?' (POST 1)':''}`.toUpperCase(),
     long:`governing ASD ${g.name||''}, case ${g.case||'A'}${two?', post 1':''} (embedment)`}});
 }
+// LPV3 (2026-12-22): the light pole in the same 3D view (engineer request), both code modes. lpv3Data(): the pole context of the active
+// code mode ({mode:'pole', inp, stacks, wind, fixtures, cables}); values as lpsvData: IBC — LPP_SUMCTX (embedment d, ACI cage, the ASD
+// combination that governs the embedment and its wind azimuth); LRFDLTS — lppLtsLast (Broms L, ACI cage, the governing row). Cables: IBC only.
+function lpv3Data(){
+  if($('lppInErr')&&$('lppInErr').classList.contains('on')) return {error:'correct the input errors first.'};
+  const fx=fixtures.map(x=>({hf:+x.hf||0, th:+x.th||0, a:+x.a||0, epa:+x.epa||0, armD:+x.armD||0}));
+  if(codeMode==='lts'){
+    const X=lppLtsLast; if(!X||!X.mc||!X.inp||X.g.mode!=='pole') return {error:'no LRFDLTS results yet (correct any input errors first).'};
+    const fd=X.fd, base={code:'lts', mode:'pole', inp:X.inp, fixtures:fx, cables:[]};
+    if(!fd||!fd.gov||!fd.reo) return Object.assign(base,{error:'select the Broms soil model (Shaft & soil inputs): in the LRFDLTS mode the shaft embedment comes from Broms (Shaft tab).'});
+    const q=fd.gov.r;
+    return Object.assign(base,{stacks:[{found:{d:fd.gov.br.L, reo:fd.reo}}],
+      wind:{deg:((Math.atan2(q.Vy,q.Vx)/RAD)%360+360)%360, long:`${q.name}, ${q.lcName} — the row that governs the Broms embedment L`}});
+  }
+  const ctx=LPP_SUMCTX; if(!ctx||ctx.mode!=='pole'||!ctx.stacks||!ctx.stacks.length) return {error:'no results yet (correct any input errors first).'};
+  const g=ctx.stacks[0].asd||{}, f=COMBOS[g.key]||{}, blows=!!(f.W||f.Wi);   // no arrow when a combination without wind (D + 0.7Di) governs
+  return {code:'ibc', mode:'pole', inp:ctx.inp, stacks:ctx.stacks, fixtures:fx, cables:cablesEnabled?cables:[],
+    wind:blows&&isFinite(g.phi)?{deg:g.phi, long:`governing ASD ${g.name||''} (embedment)`}:null, noWind:blows?'':(g.name||'')};
+}
+function lp3dData(){ return appMode==='sign'?lpsvData():lpv3Data(); }
+function lpv3PoleTxt(inp){ const w=(a,b,d)=>fmt(a,d)+(Math.abs(a-b)>1e-9?' → '+fmt(b,d):'');
+  return (inp.poleShape==='round'?'Ø':inp.poleShape==='square'?'square ':'rect. ')+w(inp.poleDiaBase,inp.poleDiaTop,2)+(inp.poleShape==='rect'?' × '+w(inp.poleDepthBase,inp.poleDepthTop,2)+' (depth along x)':'')
+    +' in, wall '+w(inp.poleTwBase,inp.poleTwTop,4)+' in'; }
+// the pole geometry in the shape lpsvGeom gives for a sign (inches); B = the width spanned by the arms, for the extents and the labels
+function lpv3Geom(d){
+  const G=lpsvGeom(Object.assign({},d,{inp:Object.assign({},d.inp,{signPosts:1})})), i=d.inp;
+  const amax=Math.max(0,...d.fixtures.map(f=>Math.abs(f.a)+Math.max(Math.sqrt(Math.max(f.epa,0)),0.5)/2));
+  return Object.assign(G,{B:24*amax, s:0, clr:0, H:i.H*12+G.Pz, wY:i.poleDiaBase, wX:i.poleShape==='rect'?i.poleDepthBase:i.poleDiaBase,
+    wYt:i.poleDiaTop, wXt:i.poleShape==='rect'?i.poleDepthTop:i.poleDiaTop, tPan:0});
+}
 function lpsvGeomNote(inp){ return 'SIGN PANEL '+fmt(inp.signB,2)+' FT x '+fmt(inp.signS,2)+' FT, CLEARANCE '+fmt(inp.signClr,2)+' FT GRADE TO PANEL BOTTOM; '+(inp.signPosts===2?'TWO POSTS AT '+fmt(inp.signSpacing,2)+' FT, PANEL CENTERED':'ONE POST')+'; '+lpsvPostTxt(inp).replace(/^POST: /,'POST ')+'.'; }
 function lpsvLtsNotes(ctx){
   const strip=t=>String(t).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
@@ -9033,14 +9063,17 @@ function lpsvLtsNotes(ctx){
     'L ON THE ELEVATIONS = REQUIRED EMBEDMENT BY BROMS FOR THE GOVERNING ROW (SHAFT TAB); THE SHAFT CAGE IS THE ACI 318-19 DESIGN OF THE LRFDLTS RUN.',
     'SEE THE LRFDLTS CALCULATION REPORT (REPORT TAB) FOR THE DESIGN; THESE DRAWINGS SHOW THE GEOMETRY AS ENTERED AND THE SHAFT AS DESIGNED / CHECKED BY THE TOOL.']);
 }
+// LPV3 (2026-12-22): sign and light pole.
 // ---- 3D view (three.js r128, the suite's pinned copy). Feet; three axes X = eng. x (panel normal), Y = up, Z = −eng. y ----
-const LPSV={r:null, scene:null, cam:null, root:null, orb:null, home:null, raf:0, lay:{panel:true,post:true,rods:true,shaft:true,cage:true,ground:true,wind:true,labels:true}};
+const LPSV={r:null, scene:null, cam:null, root:null, orb:null, home:null, raf:0, lay:{panel:true,arms:true,cables:true,post:true,rods:true,shaft:true,cage:true,ground:true,wind:true,labels:true}};
 const LPSV_LAYERS=[['panel','Sign panel'],['post','Posts & base plates'],['rods','Anchor rods'],['shaft','Shaft concrete'],['cage','Reinforcement'],['ground','Grade & soil'],['wind','Wind arrow'],['labels','Labels']];
-function lpsvCardSync(){   // the 3D card exists in sign mode only (the pole views are unchanged)
+const LPV3_LAYERS=[['post','Pole & base plate'],['arms','Arms & fixtures'],['cables','Cables']].concat(LPSV_LAYERS.slice(2));   // LPV3
+const lp3dLayers=()=>appMode==='sign'?LPSV_LAYERS:LPV3_LAYERS.filter(l=>l[0]!=='cables'||codeMode!=='lts');   // no cables in the LRFDLTS mode
+function lpsvCardSync(){   // LPV3 (2026-12-22): sign and pole modes; the card is rebuilt when the mode changes (its layers and views differ)
   let c=$('lp3dCard'); const sign=appMode==='sign';
-  if(!sign){ if(c){ lpsvDispose(); c.remove(); } return null; }
-  if(!c){ c=document.createElement('section'); c.className='card'; c.id='lp3dCard';
-    c.innerHTML='<div class="card-h"><span class="num">3D</span><h2>Sign structure and foundations — 3D</h2><span class="hint">values from the design · three.js</span></div><div class="card-body" id="lp3dHost"></div>'; }
+  if(c&&c.dataset.mode!==appMode+codeMode){ lpsvDispose(); c.remove(); c=null; }
+  if(!c){ c=document.createElement('section'); c.className='card'; c.id='lp3dCard'; c.dataset.mode=appMode+codeMode;
+    c.innerHTML='<div class="card-h"><span class="num">3D</span><h2>'+(sign?'Sign structure and foundations':'Light pole and foundation')+' — 3D</h2><span class="hint">values from the design · three.js</span></div><div class="card-body" id="lp3dHost"></div>'; }
   const pg=$('page-geometry'); if(!pg) return c;
   const ref=codeMode==='lts'?$('ltsGeoCard'):($('elevDraw')&&$('elevDraw').closest('section'));
   if(ref&&ref.parentElement===pg){ if(ref.nextSibling!==c) ref.after(c); } else if(c.parentElement!==pg) pg.insertBefore(c, pg.firstChild);
@@ -9053,20 +9086,20 @@ function lpsvRefresh(){
   if(dc) dc.classList.toggle('lpdLtsOn', sign&&codeMode==='lts');
   lpsvCardSync();
   if(sign&&codeMode==='lts'&&typeof lpdActive==='function'&&lpdActive()) lpdRender();
-  if(sign&&lpsvGeoActive()) lpsv3dRender();
+  if(lpsvGeoActive()) lpsv3dRender();   // LPV3: both modes
 }
 function lpsvDispose(){ if(LPSV.root){ LPSV.root.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.map) m.map.dispose(); m.dispose(); }); } }); }
   if(LPSV.r){ LPSV.r.dispose(); } LPSV.r=null; LPSV.scene=null; LPSV.root=null; }
 function lpsv3dRender(){
   const host=$('lp3dHost'); if(!host) return;
-  const d=lpsvData();
+  const d=lp3dData(), sign=appMode==='sign';
   if(!d||(d.error&&!d.inp)){ lpsvDispose(); host.innerHTML='<div class="flag bad">No 3D view: '+lppEsc(d?d.error:'no results yet')+'</div>'; return; }
   if(typeof THREE==='undefined'&&document.readyState!=='complete'){ host.innerHTML='<div class="tbl-note">Loading the 3D library…</div>'; window.addEventListener('load',()=>{ if(lpsvGeoActive()) lpsv3dRender(); },{once:true}); return; }
   if(typeof THREE==='undefined'){ lpsvDispose(); host.innerHTML='<div class="flag">The 3D view needs the three.js library, loaded from the internet (cdnjs, r128) like the equation library: open the tool with a connection. The 2D drawings (Drawings tab) and every result work without it.</div>'; return; }
   if(!host.querySelector('#lp3dCanvas')||!LPSV.r){
-    host.innerHTML='<div class="lp3dBar">'+['reset:Reset view','front:Front','side:Side','top:Plan','png:Save PNG'].map(x=>{ const [k,t]=x.split(':'); return '<button type="button" class="btn mini ghost" data-v3="'+k+'">'+t+'</button>'; }).join('')+'</div>'
-      +'<div class="lp3dLay">'+LPSV_LAYERS.map(([k,t])=>'<label><input type="checkbox" data-l3="'+k+'"'+(LPSV.lay[k]?' checked':'')+'> '+t+'</label>').join('')+'</div>'
-      +'<div class="lp3dWrap"><canvas id="lp3dCanvas" aria-label="3D view of the sign structure and its foundations"></canvas><div class="lp3dHint"><span class="lp3dWide">drag: orbit · right-drag, shift-drag or two fingers: pan · wheel or pinch: zoom · double-click: reset</span><span class="lp3dNarrow">drag: orbit · two fingers: pan, zoom</span></div></div>'
+    host.innerHTML='<div class="lp3dBar">'+['reset:Reset view'].concat(sign?['front:Front','side:Side']:['side:Elevation x–z','front:Elevation y–z'],['top:Plan','png:Save PNG']).map(x=>{ const [k,t]=x.split(':'); return '<button type="button" class="btn mini ghost" data-v3="'+k+'">'+t+'</button>'; }).join('')+'</div>'
+      +'<div class="lp3dLay">'+lp3dLayers().map(([k,t])=>'<label><input type="checkbox" data-l3="'+k+'"'+(LPSV.lay[k]?' checked':'')+'> '+t+'</label>').join('')+'</div>'
+      +'<div class="lp3dWrap"><canvas id="lp3dCanvas" aria-label="3D view of the '+(sign?'sign structure and its foundations':'light pole and its foundation')+'"></canvas><div class="lp3dHint"><span class="lp3dWide">drag: orbit · right-drag, shift-drag or two fingers: pan · wheel or pinch: zoom · double-click: reset</span><span class="lp3dNarrow">drag: orbit · two fingers: pan, zoom</span></div></div>'
       +'<div class="tbl-note" id="lp3dInfo"></div>';
     try{ LPSV.r=new THREE.WebGLRenderer({canvas:host.querySelector('#lp3dCanvas'), antialias:true, preserveDrawingBuffer:true}); }
     catch(e){ LPSV.r=null; host.innerHTML='<div class="flag">The 3D view could not start WebGL in this browser ('+lppEsc(e&&e.message)+'). The 2D drawings (Drawings tab) show the same geometry.</div>'; return; }
@@ -9080,18 +9113,24 @@ function lpsv3dRender(){
 }
 function lpsvInfo(d){
   const el=$('lp3dInfo'); if(!el) return;
-  const inp=d.inp, lts=d.code==='lts', st=d.stacks, sh=st?lpdShaft(st[0],inp):null, two=inp.signPosts===2;
+  const pole=d.mode==='pole', inp=d.inp, lts=d.code==='lts', st=d.stacks, sh=st?lpdShaft(st[0],inp):null, two=!pole&&inp.signPosts===2;
   const same=st&&st.every(s=>Math.abs(s.found.d-st[0].found.d)<1e-9);
   // LPNL (2026-11-08): a lead line and one list item per fact (same words)
-  const it=[['Panel:',fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft at '+fmt(inp.signClr,2)+' ft clearance; '+lppEsc(lpsvPostTxt(inp).replace(/^POST: /,'post '))+(two?', two posts at '+fmt(inp.signSpacing,2)+' ft':'')+'.']];
+  const cabs=pole?d.cables:[], it=pole?[['Pole:',lppEsc(lpv3PoleTxt(inp))+', H = '+fmt(inp.H,2)+' ft.'],   // LPV3
+    ['Fixtures:',d.fixtures.length?d.fixtures.map((f,i)=>'F'+(i+1)+' at '+fmt(f.hf,1)+' ft, arm '+fmt(f.a,1)+' ft toward '+fmt(f.th,0)+'°').join('; ')+'.':'none.']]
+    .concat(cabs.length?[['Cables:',cabs.map((c,i)=>'C'+(i+1)+' at '+fmt(c.hc,1)+' ft toward '+fmt(c.th,0)+'°, span '+fmt(c.L,0)+' ft, sag '+fmt(c.s,1)+' ft').join('; ')+'. Only the first '+fmt(lpv3Stub(d),1)+' ft of each span (at most half of it) is drawn, on the entered sag, y = 4s(x/L)(1 − x/L).']]:[])
+    :[['Panel:',fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft at '+fmt(inp.signClr,2)+' ft clearance; '+lppEsc(lpsvPostTxt(inp).replace(/^POST: /,'post '))+(two?', two posts at '+fmt(inp.signSpacing,2)+' ft':'')+'.']];
   if(st) it.push(['Shaft'+(two?(same?'s (each)':'s')+'':'')+':',(inp.shaftShape==='square'?'':'Ø')+fmt(inp.b,2)+' ft'+(inp.shaftShape==='square'?' square':'')+' × '+(lts?'L':'d')+' = '+st.map(s=>fmt(s.found.d,2)).filter((v,i,a)=>!same||i===0).join(' / ')+' ft'+(lts?' (Broms)':' (IBC §1807.3)')
     +', ('+sh.n+') '+lppEsc(sh.bar.n)+' vertical, '+lppEsc(sh.tie.n)+' ties @ '+fmt(sh.s,0)+' in ('+fmt(sh.sTop,0)+' in o.c. within the top '+fmt(sh.zoneH,0)+' in), '+fmt(sh.cover,1)+' in cover — <a href="#" data-l3go="shaft">Shaft tab</a>.']);
   else it.push(['Shafts not drawn:',lppEsc(d.error)]);
   if(d.wind) it.push(['Wind arrow:','toward '+fmt(d.wind.deg,0)+'°, '+lppEsc(d.wind.long)+' (<a href="#" data-l3go="'+(lts?'shaft':'loading')+'">'+(lts?'Shaft':'Loading')+' tab</a>).']);
-  if(inp.pProj>0) it.push(['Projection:','the shaft projects p = '+fmt(inp.pProj,2)+' ft above grade (plate on the shaft top; the post runs from there to the top of the panel).']);   // LPPJ
-  it.push(['Soil:',lppEsc(lpsvSoilTxt(inp))+'.'],['Not inputs, drawn nominal:','panel thickness 1 in, rod projection 2.5 d<sub>b</sub> above the plate, plate on the shaft top (no standoff); ties start 3 in below the top.']);
+  else if(d.noWind) it.push(['No wind arrow:','the governing ASD combination, '+lppEsc(d.noWind)+', has no wind.']);
+  if(inp.pProj>0) it.push(['Projection:','the shaft projects p = '+fmt(inp.pProj,2)+' ft above grade (plate on the shaft top; '+(pole?'the pole, fixture and cable heights are measured from there':'the post runs from there to the top of the panel')+').']);   // LPPJ
+  it.push(['Soil:',lppEsc(lpsvSoilTxt(inp))+'.'],['Not inputs, drawn nominal:',(pole?'fixtures as a box of side √EPA (6 in minimum) hung from the arm, arms horizontal'+(d.fixtures.some(f=>f.a&&!(f.armD>0))?' (2 in diameter where none is entered)':'')+(cabs.length?', cables thickened to be visible':'')+', wind arrow at 0.6 H, ':'panel thickness 1 in, ')+'rod projection 2.5 d<sub>b</sub> above the plate, plate on the shaft top (no standoff); ties start 3 in below the top.']);
   el.classList.add('lpNL'); el.innerHTML=lpNL((lts?'AASHTO LRFDLTS':'IBC 2021 · ASCE 7-16')+' results.',it);
 }
+// LPV3: the length of cable drawn (ft) before the half-span limit: a quarter of the pole height, 8 ft or more
+function lpv3Stub(d){ return Math.max(8, 0.25*d.inp.H); }
 function lpsvSoilTxt(inp){
   const bs=inp.bromsSoil, br=bs==='cohesive'?`Broms cohesive, c = ${fmt(inp.bromsC,2)} ksf`:bs==='cohesionless'?`Broms cohesionless, φ = ${fmt(inp.bromsPhi,0)}°, γ = ${fmt(inp.bromsGam,3)} k/ft³`:'';
   if(codeMode==='lts') return br||'no Broms soil model';
@@ -9107,11 +9146,11 @@ function lpsvLabel(text,hFt,color){   // a text sprite, hFt feet tall
   sp.scale.set(hFt*w/(fs+8), hFt*h/(fs+8), 1); return sp;
 }
 function lpsvBuild(d){
-  const T=THREE, inp=d.inp, G=lpsvGeom(d), f=1/12, lay=LPSV.lay;
+  const T=THREE, inp=d.inp, pole=d.mode==='pole', G=pole?lpv3Geom(d):lpsvGeom(d), f=1/12, lay=LPSV.lay;   // LPV3: pole
   if(LPSV.root){ LPSV.root.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.map) m.map.dispose(); m.dispose(); }); } }); }
   const sc=new T.Scene(), root=new T.Group(); sc.add(root); LPSV.scene=sc; LPSV.root=root;
   sc.add(new T.AmbientLight(0xffffff,0.62)); const dl=new T.DirectionalLight(0xffffff,0.62); dl.position.set(-30,50,25); sc.add(dl); const dl2=new T.DirectionalLight(0xffffff,0.25); dl2.position.set(30,20,-30); sc.add(dl2);
-  const grp={}; LPSV_LAYERS.forEach(([k])=>{ grp[k]=new T.Group(); grp[k].visible=!!lay[k]; root.add(grp[k]); }); LPSV.grp=grp;
+  const grp={}; lp3dLayers().forEach(([k])=>{ grp[k]=new T.Group(); grp[k].visible=!!lay[k]; root.add(grp[k]); }); LPSV.grp=grp;
   const M=(c,o)=>new T.MeshLambertMaterial(Object.assign({color:c}, o<1?{transparent:true, opacity:o, depthWrite:false}:{}));
   const V=(x,y,z)=>new T.Vector3(x,z,-y);   // eng → three
   const add=(g,geo,mat,x,y,z)=>{ const m=new T.Mesh(geo,mat); m.position.copy(V(x,y,z)); g.add(m); return m; };
@@ -9121,11 +9160,12 @@ function lpsvBuild(d){
   const narrow=(LPSV.cam&&LPSV.r&&LPSV.r.domElement.clientWidth<600);   // phone: fewer, larger labels
   const ys=G.posts.map(p=>p*f), dEst=st0d(d), hL=Math.max(0.5, Math.min(2.4, Math.max(B, H+dEst)/24))*(narrow?1.5:1);   // label height (ft)
   // sign panel (the face toward −x) with edges; posts; plates; rods
-  const xPan=-wX/2-tPan/2, pg=new T.BoxGeometry(tPan, s, B);
+  const xPan=-wX/2-tPan/2;
+  if(!pole){ const pg=new T.BoxGeometry(tPan, s, B);
   add(grp.panel, pg, [0xb0b8c2,0x1f7a46,0x9aa3af,0x9aa3af,0x9aa3af,0x9aa3af].map(c=>M(c,1)), xPan, 0, clr+s/2);   // box faces +x, −x, … : the −x face is the front
-  edges(grp.panel, pg, 0xffffff, xPan, 0, clr+s/2);
+  edges(grp.panel, pg, 0xffffff, xPan, 0, clr+s/2); }
   ys.forEach((y,pi)=>{
-    const len=H-pz-tP, pgeo=inp.poleShape==='round'?new T.CylinderGeometry(wX/2,wX/2,len,28):new T.BoxGeometry(wX,len,wY);
+    const len=H-pz-tP, pgeo=pole?lpv3PoleGeo(inp,G,len):inp.poleShape==='round'?new T.CylinderGeometry(wX/2,wX/2,len,28):new T.BoxGeometry(wX,len,wY);
     add(grp.post, pgeo, M(0x8d99a8,1), 0, y, pz+tP+len/2);
     if(bp>0){ add(grp.post, G.bpSq? new T.BoxGeometry(bp,Math.max(tP,0.02),bp) : new T.CylinderGeometry(bp/2,bp/2,Math.max(tP,0.02),40), M(0x5b6676,1), 0, y, pz+tP/2); }   // LPAS: square plate
     G.ang.forEach(a=>{ const rx=Rb*Math.cos(a), ry=y+Rb*Math.sin(a), L=hef+tP+up;
@@ -9133,6 +9173,7 @@ function lpsvBuild(d){
       add(grp.rods, new T.CylinderGeometry(rd*0.85,rd*0.85,rd*0.9,6), M(0x2b3440,1), rx, ry, pz+tP+rd*0.45);
       add(grp.rods, new T.CylinderGeometry(rd*0.85,rd*0.85,rd*0.9,6), M(0x2b3440,1), rx, ry, pz-hef+rd*0.45); });
   });
+  if(pole) lpv3Attach(d,{T,V,M,add,grp,pz,hL,narrow});   // LPV3: arms, fixtures, cables
   // shafts and cages (from the design results)
   const st=d.stacks; let dmax=0, bft=inp.b;
   if(st) ys.forEach((y,pi)=>{
@@ -9159,24 +9200,51 @@ function lpsvBuild(d){
   gp.rotation.x=-Math.PI/2; gp.renderOrder=2; grp.ground.add(gp);
   const sb=new T.BoxGeometry(2*ext,soilD,2*ext); add(grp.ground, sb, M(0x9c7a4b,0.07), 0,0,-soilD/2); edges(grp.ground, sb, 0xb59a70, 0,0,-soilD/2);
   const gl=lpsvLabel('GRADE', hL*0.7, '#3f5a2a'); gl.position.copy(V(-ext*0.9, -ext*0.9, hL*0.5)); grp.labels.add(gl);
-  if(!narrow){ const sl=lpsvLabel('SOIL: '+lpsvSoilTxt(inp), hL*0.6, '#6b4f2a'); sl.position.copy(V(ext*0.3, ext, -soilD*0.35)); grp.labels.add(sl); }
+  if(!narrow){ const sl=lpsvLabel('SOIL: '+lpsvSoilTxt(inp), hL*0.6, '#6b4f2a'); if(pole) sl.center.set(0,0.5); sl.position.copy(pole?V(-ext,-ext,-soilD*0.4):V(ext*0.3, ext, -soilD*0.35)); grp.labels.add(sl); }
   // wind arrow of the governing case, toward the structure, at the panel centroid
-  if(d.wind){ const a=d.wind.deg*RAD, u=new T.Vector3(Math.cos(a),0,-Math.sin(a)), Lw=Math.max(3,Math.min(0.6*H,0.35*Math.max(B,s))), zc=clr+s/2;
+  if(d.wind){ const a=d.wind.deg*RAD, u=new T.Vector3(Math.cos(a),0,-Math.sin(a)), Lw=Math.max(3,Math.min(0.6*H,0.35*Math.max(B,s))), zc=pole?pz+0.6*inp.H:clr+s/2;
     const tip=V(0,0,zc).add(u.clone().multiplyScalar(-(Math.max(wX/2+tPan,0.5)+0.6))), org=tip.clone().add(u.clone().multiplyScalar(-Lw));
     const hl=Lw*0.28, rs=Math.max(0.06,Lw*0.035), wm=M(0xd22222,1), q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),u);
     const sh1=new T.Mesh(new T.CylinderGeometry(rs,rs,Lw-hl,12),wm); sh1.quaternion.copy(q); sh1.position.copy(org.clone().add(u.clone().multiplyScalar((Lw-hl)/2))); grp.wind.add(sh1);
     const cn=new T.Mesh(new T.ConeGeometry(rs*3,hl,16),wm); cn.quaternion.copy(q); cn.position.copy(org.clone().add(u.clone().multiplyScalar(Lw-hl/2))); grp.wind.add(cn);
     const wl=lpsvLabel('WIND TOWARD '+fmt(d.wind.deg,0)+'°'+(narrow?'':'\n'+d.wind.long), hL*0.6, '#a11'); wl.position.copy(org.clone().add(new T.Vector3(0,-hL*1.9,0))); grp.labels.add(wl); }
+  if(pole){   // LPV3: pole and azimuth labels
+    const pt=lpsvLabel('POLE '+lpv3PoleTxt(inp).replace(/, wall.*$/,'').replace(' (depth along x)','')+'\nH = '+fmt(inp.H,2)+' ft', hL*0.8, '#334155'); pt.position.copy(V(-hL*3,-hL*3,pz+0.35*inp.H)); grp.labels.add(pt);   // right of the pole in the home view
+    [['+x (0°)',ext,0],['+y (90°)',0,ext]].forEach(([s1,x,y])=>{ const l=lpsvLabel(s1,hL*0.6,'#475569'); l.position.copy(V(x,y,hL*0.4)); grp.labels.add(l);
+      grp.labels.add(new T.Line(new T.BufferGeometry().setFromPoints([V(0,0,0.02),V(x,y,0.02)]), new T.LineBasicMaterial({color:0x64748b}))); });
+  } else {
   // labels: panel, clearance, post
   const pl=lpsvLabel('SIGN '+fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft', hL, '#14532d'); pl.position.copy(V(xPan, 0, H+hL*1.0)); grp.labels.add(pl);
   const cyy=-B/2-0.6; const cl=new T.Line(new T.BufferGeometry().setFromPoints([V(xPan,cyy,0),V(xPan,cyy,clr)]), new T.LineBasicMaterial({color:0x1f4fc4})); grp.labels.add(cl);
   const ct=lpsvLabel('CLR '+fmt(inp.signClr,2)+' ft', hL*0.8, '#1f4fc4'); ct.position.copy(V(xPan, cyy-hL*1.6, clr/2)); grp.labels.add(ct);
   if(!narrow){ const pt=lpsvLabel(lpsvPostTxt(inp).replace(/, Fy.*$/,'').replace(/^POST: /,'')+(G.two?' (2)':''), hL*0.7, '#334155'); pt.position.copy(V(wX+hL*2.5, ys[ys.length-1], clr*0.45)); grp.labels.add(pt); }
+  }
   LPSV.ext={B, H, dmax:Math.max(dmax, hef), ext, hL};
   if(!LPSV.orb||LPSV.orb.sig!==lpsvSig(d)){ LPSV.home=lpsvHome(); LPSV.orb=Object.assign({}, LPSV.home, {sig:lpsvSig(d)}); }
 }
+// LPV3: the tapered pole (inches in G, ft here): a truncated cone, or a box whose top corners move to the top dimensions
+function lpv3PoleGeo(inp,G,len){
+  const T=THREE, f=1/12; if(inp.poleShape==='round') return new T.CylinderGeometry(G.wXt/2*f,G.wX/2*f,len,28);
+  const g=new T.BoxGeometry(1,len,1), p=g.attributes.position;
+  for(let i=0;i<p.count;i++){ const top=p.getY(i)>0; p.setX(i,p.getX(i)*(top?G.wXt:G.wX)*f); p.setZ(i,p.getZ(i)*(top?G.wYt:G.wY)*f); }
+  p.needsUpdate=true; g.computeVertexNormals(); return g;
+}
+// LPV3: arms and fixtures (as the drawings: the arm at h_f, the fixture hung below it), and the first length of each cable on its sag
+function lpv3Attach(d,o){
+  const {T,V,M,add,grp,pz,hL,narrow}=o, inp=d.inp;
+  d.fixtures.forEach((x,i)=>{ const c=Math.cos(x.th*RAD), s=Math.sin(x.th*RAD), z=x.hf+pz, w=Math.max(Math.sqrt(Math.max(x.epa,0)),0.5), r=(x.armD>0?x.armD:2)/24;
+    if(x.a>0){ const m=add(grp.arms, new T.CylinderGeometry(r,r,x.a,12), M(0x8d99a8,1), c*x.a/2, s*x.a/2, z); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), new T.Vector3(c,0,-s)); }
+    const b=add(grp.arms, new T.BoxGeometry(w,w,w), M(0xe0a526,1), c*x.a, s*x.a, z-w/2); b.rotation.y=x.th*RAD;
+    const l=lpsvLabel('F'+(i+1), hL*0.6, '#7a5200'); l.position.copy(V(c*x.a, s*x.a, z+hL*0.7)); grp.labels.add(l); });
+  const stub=lpv3Stub(d);
+  d.cables.forEach((x,i)=>{ if(!(x.L>0)) return; const c=Math.cos(x.th*RAD), s=Math.sin(x.th*RAD), z=x.hc+pz, L=Math.min(stub,x.L/2), at=u=>V(c*u, s*u, z-4*(x.s||0)*(u/x.L)*(1-u/x.L));
+    const cv=new T.CatmullRomCurve3(Array.from({length:9},(_,j)=>at(L*j/8)));
+    grp.cables.add(new T.Mesh(new T.TubeGeometry(cv,16,Math.max((x.D||0)/24,0.05),8), M(0x1f4fc4,1)));
+    const l=lpsvLabel('C'+(i+1)+(narrow?'':' · '+fmt(x.th,0)+'°'), hL*0.6, '#1f4fc4'); l.position.copy(at(L)).add(new T.Vector3(c*hL,0,-s*hL)); grp.labels.add(l); });
+}
 function st0d(d){ return d.stacks?Math.max(...d.stacks.map(s=>s.found.d)):0; }
-function lpsvSig(d){ const i=d.inp; return [i.signB,i.signS,i.signClr,i.signPosts,i.signSpacing,i.b,d.code].join('|')+(i.pProj>0?'|'+i.pProj:''); }   // the view resets when the geometry changes
+function lpsvSig(d){ const i=d.inp; if(d.mode==='pole') return ['pole',i.H,i.b,d.code,i.pProj||0,Math.max(0,...d.fixtures.map(f=>f.a))].join('|');   // LPV3
+  return [i.signB,i.signS,i.signClr,i.signPosts,i.signSpacing,i.b,d.code].join('|')+(i.pProj>0?'|'+i.pProj:''); }   // the view resets when the geometry changes
 function lpsvHome(){ const e=LPSV.ext, tv=Math.tan(17.5*RAD), asp=(LPSV.cam&&LPSV.cam.aspect)||1.6, top=e.H+2.6*e.hL, bot=-e.dmax-2.6*e.hL;
   const r=Math.max((top-bot)/2/tv*1.12, e.ext*1.45/(tv*asp));   // the height (or the grade width, seen obliquely) fills the view
   return {az:-Math.PI/2-0.75, el:0.22, r, tx:0, ty:(top+bot)/2, tz:0}; }
@@ -9192,7 +9260,7 @@ function lpsvRenderNow(){ if(!LPSV.r||!LPSV.scene) return; const o=LPSV.orb, c=L
   LPSV.r.render(LPSV.scene,c); }
 function lpsvWire(host){
   host.querySelectorAll('[data-v3]').forEach(b=>b.addEventListener('click',()=>{ const k=b.dataset.v3;
-    if(k==='png'){ lpsvRenderNow(); const a=document.createElement('a'); a.href=$('lp3dCanvas').toDataURL('image/png'); a.download=(activeProject||'sign').replace(/[^\w.-]+/g,'_')+'_3d.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
+    if(k==='png'){ lpsvRenderNow(); const a=document.createElement('a'); a.href=$('lp3dCanvas').toDataURL('image/png'); a.download=(activeProject||(appMode==='sign'?'sign':'light_pole')).replace(/[^\w.-]+/g,'_')+'_3d.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
     lpsvView(k==='reset'?'home':k); }));
   host.querySelectorAll('[data-l3]').forEach(cb=>cb.addEventListener('change',()=>{ LPSV.lay[cb.dataset.l3]=cb.checked; if(LPSV.grp&&LPSV.grp[cb.dataset.l3]) LPSV.grp[cb.dataset.l3].visible=cb.checked; lpsvDraw(); }));
   host.addEventListener('click',e=>{ const a=e.target.closest('[data-l3go]'); if(!a) return; e.preventDefault(); switchTab(a.dataset.l3go); lppOutToTop(); });
@@ -9209,7 +9277,7 @@ function lpsvWire(host){
   cv.addEventListener('wheel',e=>{ e.preventDefault(); const o=LPSV.orb; o.r=Math.max(1,Math.min(o.r*Math.exp(Math.max(-300,Math.min(300,e.deltaMode===1?e.deltaY*33:e.deltaY))*0.0012), 4*LPSV.home.r)); lpsvDraw(); },{passive:false});
   cv.addEventListener('dblclick',()=>lpsvView('home'));
 }
-window.addEventListener('resize',()=>{ if(LPSV.r&&lpsvGeoActive()&&appMode==='sign'){ lpsvSize(); lpsvDraw(); } });
+window.addEventListener('resize',()=>{ if(LPSV.r&&lpsvGeoActive()){ lpsvSize(); lpsvDraw(); } });
 
 // ================= ANCHORAGE APP HAND-OFF (anchorGroup, HANDOFF.md §4.11; added 2026-11-01) =================
 // "Send anchors to the Anchorage app" publishes bridgeSuite.v1.anchorGroup with BridgeXfer (click only) and offers the same payload as a
@@ -10086,7 +10154,7 @@ function switchTab(name,noSave){
   if(name==='report' && typeof lprRender==='function') lprRender();   // LPRP: the shared Report tab is built when shown
   if(name==='report' && codeMode==='lts' && typeof ltsReportRender==='function') ltsReportRender();   // LTS-9: the LRFDLTS report
   if(name==='drawings' && typeof lpdRender==='function') lpdRender(); // LPDW: the Drawings tab is built when shown
-  if(name==='geometry' && appMode==='sign' && typeof lpsv3dRender==='function') lpsv3dRender();   // LPSV: the sign 3D view is built when shown
+  if(name==='geometry' && typeof lpsv3dRender==='function') lpsv3dRender();   // LPSV, LPV3: the 3D view is built when shown
 }
 document.querySelectorAll('#tabBar button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 
