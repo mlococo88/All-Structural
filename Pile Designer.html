@@ -2262,11 +2262,10 @@ function pyEffDepth(z, prm) { return Math.max((prm.zeOff || 0) + (z - (prm.zTop 
 /* Static A/B digitization calibrated against LPILE 2022 node-level (y,p)
    output (Waterbury benchmark): B back-fitted at z/b = 0.75/2.2/3.7/6.0. */
 // ============================================================
-// AASHTO LRFD resistance-factor presets (PROVISIONAL — verify).
+// AASHTO LRFD resistance-factor presets. PDPHI (2026-12-22): every value checked against the 10th Ed. (2024); none changed.
 // These SEED editable fields only; they never lock a value or govern a
-// result. Values are best-guess starting points compiled from published
-// AASHTO LRFD references and must be confirmed against the project's
-// controlling edition + any agency amendment before any sealed use.
+// result. Confirm them against the project's controlling edition + any
+// agency amendment before any sealed use.
 // `v` = verification status: 'cited' (found in a published source) or
 // 'guess' (reasonable but not confirmed in search — verify first).
 // ============================================================
@@ -2274,11 +2273,11 @@ const PHI_PRESETS = {
   // Geotechnical bond (single factor: phiGeo). AASHTO 10.5.5.2.5 / Table 10.5.5.2.5-1.
   geo: {
     label: "Geotechnical bond (φgeo)",
-    ref: "AASHTO 10.5.5.2 / Table 10.5.5.2.5-1; Extreme per 10.5.5.3.2",
+    ref: "AASHTO 10.5.5.2.5 / Table 10.5.5.2.5-1; Extreme per 10.5.5.3.2 (scour), 10.5.5.3.3 (other)",
     options: [
-      { name: "Strength — verified by load test", set: { phiGeo: 0.70 }, v: "cited", note: "Static load-test-verified geotechnical axial compression." },
-      { name: "Strength — presumptive bond (no test)", set: { phiGeo: 0.55 }, v: "cited", note: "Preliminary/presumptive bond values, not load-test verified." },
-      { name: "Extreme event", set: { phiGeo: 1.00 }, v: "cited", note: "Extreme limit state, geotechnical axial compression (10.5.5.3.2)." }
+      { name: "Strength — verified by load test", set: { phiGeo: 0.70 }, v: "cited", note: "Load test: the value of Table 10.5.5.2.3-1, not more than 0.70. Reduce by 20 % in potentially creeping or highly plastic soils, weak rock or other marginal ground (10.5.5.2.5)." },
+      { name: "Strength — presumptive bond (no test)", set: { phiGeo: 0.55 }, v: "cited", note: "Presumptive bond values, preliminary design only. Reduce by 20 % in potentially creeping or highly plastic soils, weak rock or other marginal ground (10.5.5.2.5)." },
+      { name: "Extreme event", set: { phiGeo: 1.00 }, v: "cited", note: "Extreme limit state, geotechnical axial compression: 1.0 (10.5.5.3.2 scour, 10.5.5.3.3 other)." }
     ]
   },
   // Structural steel/composite member factors. Two families: micropile-specific
@@ -2288,11 +2287,11 @@ const PHI_PRESETS = {
     ref: "AASHTO 10.9.3.10.2a/b (micropile axial); 6.5.4.2 (steel members)",
     options: [
       { name: "Micropile structural — Strength", set: { phiCC: 0.75, phiCU: 0.75, phiC: 0.90, phiF: 1.00, phiB: 0.70, phiV: 1.00 },
-        v: "guess", note: "φcc/φcu = 0.75: AASHTO LRFD 10th Ed. Table 10.5.5.2.5-2 (verified). φc seeded at 0.90 (6.5.4.2 composite); steel-only axial compression is 0.95 (6.5.4.2, 8th Ed.+). φf=1.00, φv=1.00 (steel) per 6.5.4.2 (cited); φv does not apply to cap punching. φb bearing = 0.70 (verify)." },
+        v: "cited", note: "φcc/φcu = 0.75: AASHTO LRFD 10th Ed. Table 10.5.5.2.5-2 (verified). φc seeded at 0.90 (6.5.4.2 composite); steel-only axial compression is 0.95 (6.5.4.2, 8th Ed.+). φf=1.00, φv=1.00 (steel) per 6.5.4.2; φv does not apply to cap punching. φb = 0.70, bearing on concrete (5.5.4.2, 5.6.5)." },
       { name: "General steel member — 6.5.4.2", set: { phiC: 0.90, phiF: 1.00, phiV: 1.00 },
         v: "cited", note: "Steel: axial compression φc seeded at 0.90 (steel-only is 0.95 (6.5.4.2, 8th Ed.+); 0.90 is the composite value), flexure φf=1.00, shear φv=1.00 (6.5.4.2)." },
       { name: "Extreme event (all → 1.0)", set: { phiCC: 1.00, phiCU: 1.00, phiC: 1.00, phiF: 1.00, phiB: 1.00, phiV: 1.00, phiVpunch: 1.00 },
-        v: "guess", note: "Extreme limit state commonly takes structural φ = 1.0 — verify per project." }
+        v: "cited", note: "Extreme limit state: φ = 1.0 (1.3.2.1; steel 6.5.5; piles 10.5.5.3.3). Uplift is not in this preset: 0.80 or less (10.5.5.3.3). Bolts and concrete columns in Seismic Zones 2 to 4 have their own values (6.5.5, 5.11.3)." }
     ]
   },
   // Tension / uplift factors.
@@ -2312,12 +2311,12 @@ const PHI_PRESETS = {
 // gives with what each means. Values flagged 'guess' remain to be verified.
 const PHI_INFO = {
   phiGeo: { key: "phiGeo", sym: "φ_geo", title: "Geotechnical bond (grout-to-ground)",
-    art: "AASHTO 10.5.5.2.5 / Table 10.5.5.2.5-1; Extreme per 10.5.5.3.2",
+    art: "AASHTO 10.5.5.2.5 / Table 10.5.5.2.5-1; Extreme per 10.5.5.3.2 (scour), 10.5.5.3.3 (other)",
     what: "Applied to the nominal grout-to-ground bond resistance (bond stress × hole perimeter × bond length) to get the factored geotechnical axial capacity.",
     options: [
       { v: "0.70", who: "Strength — verified by load test", mean: "Bond value confirmed by project static load testing; the higher factor reflects reduced uncertainty.", cited: true },
       { v: "0.55", who: "Strength — presumptive (no test)", mean: "Bond taken from presumptive/tabulated values without project load testing; lower factor for the added uncertainty.", cited: true },
-      { v: "1.00", who: "Extreme event", mean: "Extreme limit state (e.g. seismic, scour + flood); geotechnical axial compression per 10.5.5.3.2.", cited: true }
+      { v: "1.00", who: "Extreme event", mean: "Extreme limit state (e.g. seismic, scour + flood); geotechnical axial compression per 10.5.5.3.2 (scour) and 10.5.5.3.3 (other).", cited: true }
     ] },
   phiCC: { key: "phiCC", sym: "φ_cc", title: "Micropile structural — cased compression",
     art: "AASHTO 10.9.3.10.2a; Table 10.5.5.2.5-2",
@@ -2348,10 +2347,10 @@ const PHI_INFO = {
       { v: "0.80", who: "App current default", mean: "The app currently defaults to 0.80 (conservative). It differs from 6.5.4.2: 0.95 steel-only (8th Ed.+), 0.90 composite — resolve which applies to your basis before sealing.", cited: false }
     ] },
   phiB: { key: "phiB", sym: "φ_b", title: "Bearing (pile head on concrete)",
-    art: "AASHTO 6.5.4.2 / 5.6.5",
+    art: "AASHTO 5.5.4.2 / 5.6.5",
     what: "Applied to the nominal bearing resistance where the pile head bears on the cap concrete (Module 06).",
     options: [
-      { v: "0.70", who: "Bearing on concrete", mean: "Bearing resistance factor — verify against the controlling article for your bearing check (5.6.5 concrete bearing vs 6.5.4.2 steel bearing).", cited: false }
+      { v: "0.70", who: "Bearing on concrete", mean: "AASHTO LRFD 10th Ed. 5.5.4.2, bearing on concrete; nominal resistance by 5.6.5.", cited: true }
     ] },
   phiV: { key: "phiV", sym: "φ_v", title: "Shear (steel members)",
     art: "AASHTO 6.5.4.2",
@@ -2364,7 +2363,7 @@ const PHI_INFO = {
     what: "Applied to the nominal two-way (punching) shear resistance of the cap concrete around the pile (Module 07).",
     options: [
       { v: "0.90", who: "Shear, normal-weight concrete", mean: "AASHTO 5.5.4.2 resistance factor for shear in normal-weight concrete.", cited: true },
-      { v: "1.00", who: "Extreme event", mean: "Extreme limit state (1.3.2.1) — verify per project.", cited: false }
+      { v: "1.00", who: "Extreme event", mean: "AASHTO LRFD 10th Ed. 1.3.2.1: 1.0 at the extreme event limit state.", cited: true }
     ] },
   phiUp: { key: "phiUp", sym: "φ_up", title: "Geotechnical uplift (tension bond)",
     art: "AASHTO LRFD 10th Ed. Table 10.5.5.2.5-1",
@@ -2757,7 +2756,7 @@ function hpileSection({ d, bf, tf, tw, Fy, E, shape }) {
      d' = d - 2 delta,  b_f' = b_f - 2 delta,  t_f' = t_f - 2 delta,  t_w' = t_w - 2 delta
    (the flange centroid stays at (d - t_f)/2; the clear web h_w' = d' - 2 t_f' grows by 2 delta).
    Basis: AASHTO LRFD 10th Ed. Art. 10.7.5 (corrosion and deterioration of driven piles: consider the
-   effect; the loss itself comes from the geotechnical / corrosion report -- verify the article); FHWA
+   effect; the loss itself comes from the geotechnical / corrosion report); FHWA
    GEC 12 (FHWA-NHI-16-009) for corrosion allowances on steel piles (verify the section).
    Zone: I.hpCorrTop to I.hpCorrBot, ft below the pile head (bottom 0 / blank = the pile toe, so the
    default zone is the full length). The structural checks are not depth-specific, so the corroded
@@ -3223,7 +3222,7 @@ function hpGroupAashto({ layers, zTop, zToe, s_dia, capContact }) {
    the bearing layer at the toe (S_u lower than the toe layer's S_u; any cohesive layer when the
    toe is in a cohesionless layer) starting below the toe within 2 B_g (B_g = the group width,
    the smaller plan dimension X of the block) -- the "strong layer over a weaker compressible
-   layer" case of AASHTO LRFD 10th Ed. Art. 10.7.3.9 (and group settlement, 10.7.2.3; verify),
+   layer" case of AASHTO LRFD 10th Ed. Art. 10.7.3.9 (and group settlement, 10.7.2.3),
    which the tool does not check. Returns { zLim, layers: [{ i, top, Su }] } or null. */
 function hpWeakBelowToe(layers, zToe, Bg) {
   if (!(Bg > 0)) return null;
@@ -3248,7 +3247,7 @@ function hpWeakBelowText(w) {
   return "Advisory (not checked): softer cohesive soil below the toe within 2Bɡ = " + fmt(2 * w.Bg, 1) + " ft (to " + fmt(w.zLim, 1) + " ft below grade): " +
     w.layers.map(l => "layer " + l.i + " from " + fmt(l.top, 1) + " ft, Sᵤ = " + fmt(l.Su, 2) + " ksf").join("; ") +
     (w.toeClay ? " < Sᵤ = " + fmt(w.SuToe, 2) + " ksf at the toe" : " under a cohesionless bearing layer") +
-    ". A group in a strong layer over a weaker compressible layer: check the bearing resistance of the weaker layer and group settlement (AASHTO 10.7.3.9 / 10.7.2.3; verify) with the geotechnical engineer.";
+    ". A group in a strong layer over a weaker compressible layer: check the bearing resistance of the weaker layer and group settlement (AASHTO 10.7.3.9 / 10.7.2.3) with the geotechnical engineer.";
 }
 function hpBlockNc(Z, X, Y) { return (Z / X <= 2.5) ? 5 * (1 + Z / (5 * X)) * (1 + X / (5 * Y)) : 7.5 * (1 + X / (5 * Y)); }
 
@@ -4059,7 +4058,8 @@ function biaxDistributeHP({ nR, nC, VxP, VyP, fmX, fmY, mod, solveX, solveY }) {
    Rx / Ry: computeAll about the x-load axis at V_x / the y-load axis at V_y; okX / okY: the
    p-y solve of that axis converged and was used; yX / yY: head deflections (in); STL: P_u.
    AASHTO LRFD 10th Ed. Art. 6.9.2.2.1, Eq. 6.9.2.2.1-1 / -2 (biaxial form; numbered
-   6.9.2.2-1 / -2 in editions before the article was subdivided -- verify):
+   6.9.2.2-1 / -2 in editions before the article was subdivided;
+   -3, the additive form, where an element is not compact for flexure: hpInteract):
      P_u/P_r < 0.2:  P_u/(2 P_r) + (M_ux/M_rx + M_uy/M_ry) <= 1.0
      P_u/P_r >= 0.2: P_u/P_r + 8/9 (M_ux/M_rx + M_uy/M_ry) <= 1.0
    P_r = phi_c,comb x min(P_n,x, P_n,y) (the tool's combined-check phi, as the uniaxial check);
@@ -4205,7 +4205,7 @@ function belowTipSrcText(gc) {
   }
 }
 /* F44 (O35, 2026-10-12): Extreme Event resistance factors. phi = 1.0, uplift 0.80
-   (AASHTO LRFD 10th Ed. Art. 10.5.5.3.3 geotechnical, Art. 6.5.5 structural steel; verify).
+   (AASHTO LRFD 10th Ed. Art. 10.5.5.3.3 geotechnical, Art. 6.5.5 structural steel).
    Applied by "Run all cases" to every Extreme row and, through computeAll(opts.extremePhi),
    to the modules when an Extreme case is the active case. Micropile keys as before F44;
    the H-pile keys added by F44 (before F44 the H-pile Extreme rows used the strength phi).
@@ -4247,7 +4247,7 @@ function computeAll(I, opts = {}) {
   }
   if (blankInputs.length) R.blankInputs = blankInputs;
   // F44 (O35): label the modules / report when the active case is an Extreme Event case
-  if (R.extremePhi) inputNotes.push("Extreme Event: φ = 1.0 (uplift 0.80). The active load case is an Extreme Event case, so every resistance factor in the modules is 1.0 (uplift 0.80), as in \"Run all cases\" (AASHTO LRFD 10th Ed. Art. 10.5.5.3.3 / 6.5.5; verify). The φ inputs keep their strength values.");
+  if (R.extremePhi) inputNotes.push("Extreme Event: φ = 1.0 (uplift 0.80). The active load case is an Extreme Event case, so every resistance factor in the modules is 1.0 (uplift 0.80), as in \"Run all cases\" (AASHTO LRFD 10th Ed. Art. 10.5.5.3.3 / 6.5.5). The φ inputs keep their strength values.");
   if (I.pileType !== "hpile" && I.pileType !== "iab") {
     if (!(I.OD > 0)) inputErrors.push("Casing OD must be greater than 0 (it is " + fmt(I.OD, 3) + " in). Bond, area and capacity results are not meaningful.");
     if (!(I.phiGeo > 0)) inputErrors.push("Geotechnical \u03c6geo must be greater than 0 (it is " + fmt(I.phiGeo, 2) + "). The required bond length divides by it.");
@@ -10758,12 +10758,12 @@ function pileRefs(I) {
     ["AISC SCM", "AISC Steel Construction Manual (published HP section properties; Z \u2264 1.5S); edition: verify"],
     ["p-y models", "Reese et al. (1974) sand; Matlock (1970) soft clay; Welch & Reese (1972) stiff clay (Tier 2 nonlinear p-y check)"], geo];
   if (I.pileType === "hpile") return [
-    ["AASHTO LRFD", ed + ": Art. 10.7.3.8.6 (static resistance), Table 10.5.5.2.3-1 (\u03c6 geotechnical), 10.7.3.9 (group), 10.7.5 (corrosion), 10.7.3.13.4 (fixity; verify), Table 10.7.2.4-1 (p-multipliers), 6.5.4.2 (\u03c6), 6.8 (tension), 6.9.2.2.1 (combined), 6.9.4.1\u20136.9.4.2 (compression, local buckling), 6.10.9 / 6.12.1.2.3a (shear), 6.12 (flexure)"],
+    ["AASHTO LRFD", ed + ": Art. 10.7.3.8.6 (static resistance), Table 10.5.5.2.3-1 (\u03c6 geotechnical), 10.7.3.9 (group), 10.7.5 (corrosion), C10.7.3.13.4 (depth to fixity), Table 10.7.2.4-1 (p-multipliers), 6.5.4.2 (\u03c6), 6.8 (tension), 6.9.2.2.1 (combined), 6.9.4.1\u20136.9.4.2 (compression, local buckling), 6.10.9 / 6.12.1.2.3a (shear), 6.12 (flexure)"],
     ["FHWA-NHI-16-009", "FHWA GEC 12, Design and Construction of Driven Pile Foundations (corrosion allowance); edition: verify"],
     ["AISC SCM", "AISC Steel Construction Manual; edition: verify"],
     py, geo];
   return [
-    ["AASHTO LRFD", ed + ": Art. 10.9.3.5 and Table C10.9.3.5.2-1 (bond), 10.9.3.10 (micropile structural), 10.5.5.2.5 (uplift), 10.7.3.13.4 (fixity; verify), Table 10.7.2.4-1 (p-multipliers), 6.5.4.2 (\u03c6), 6.9.2.2.1 (combined), 6.9.4 (compression, buckling), 6.9.6 (CFST), 6.12.2.2.3 (casing flexure), 5.6.5 (bearing), 5.12.8.6.3 (punching)"],
+    ["AASHTO LRFD", ed + ": Art. 10.9.3.5 and Table C10.9.3.5.2-1 (bond), 10.9.3.10 (micropile structural), 10.5.5.2.5 (uplift), C10.7.3.13.4 (depth to fixity), Table 10.7.2.4-1 (p-multipliers), 6.5.4.2 (\u03c6), 6.9.2.2.1 (combined), 6.9.4 (compression, buckling), 6.9.6 (CFST), 6.12.2.2.3 (casing flexure), 5.6.5 (bearing), 5.12.8.6.3 (punching)"],
     ["FHWA NHI-05-039", "Micropile Design and Construction Reference Manual, FHWA, December 2005"],
     ["FHWA-SA-97-070", "Micropile Design and Construction Guidelines Implementation Manual, FHWA, June 2000"],
     py, geo];
@@ -11575,7 +11575,7 @@ function PrintReport({
       ["\u03c6 cased compression", I.phiCC, "", ""],
       ["\u03c6 uncased compression", I.phiCU, "", ""],
       ["\u03c6 flexure", I.phiF, "", ""],
-      ["\u03c6 axial (column/buckling)", I.phiC, "", I.phiC < 0.90 ? "conservative; AASHTO 6.5.4.2 gives 0.90 composite / 0.95 steel \u2014 verify" : "AASHTO 6.5.4.2: 0.90 composite / 0.95 steel \u2014 verify"],
+      ["\u03c6 axial (column/buckling)", I.phiC, "", I.phiC < 0.90 ? "conservative; AASHTO 6.5.4.2 gives 0.90 composite / 0.95 steel" : "AASHTO 6.5.4.2: 0.90 composite / 0.95 steel"],
       ["\u03c6 bearing", I.phiB, "", ""],
       ["\u03c6 shear (steel)", I.phiV, "", "not used by any check"],
       ["\u03c6 punching shear (cap concrete)", r.punch ? r.punch.phi_v : null, "", "5.5.4.2"],
@@ -12100,7 +12100,7 @@ function PrintReport({
     eq: `P_n = ${r.comb.ratio <= 2.25 ? `0.658^{(P_o/P_e)}P_o` : `0.877P_e`} = ${fmt(r.comb.Pn_col, 1)}\\ \\text{kip}`,
     cite: "Eq. 6.9.4.1.1-1/-2"
   }), /*#__PURE__*/React.createElement(Calc, {
-    label: r.comb.phi_c < 0.90 ? "Factored axial resistance (\u03c6c conservative; AASHTO 6.5.4.2: 0.90 composite / 0.95 steel \u2014 verify)" : "Factored axial resistance",
+    label: r.comb.phi_c < 0.90 ? "Factored axial resistance (\u03c6c conservative; AASHTO 6.5.4.2: 0.90 composite / 0.95 steel)" : "Factored axial resistance",
     eq: `P_{r,L_c} = \\phi_c P_n = ${fmt(r.comb.phi_c, 2)}(${fmt(r.comb.Pn_col, 1)})`,
     result: `= ${fmt(r.comb.Pr_Lc != null ? r.comb.Pr_Lc : r.comb.Pr_col, 1)}\\ \\text{kip}`
   }), r.comb.prM10 != null && /*#__PURE__*/React.createElement(Calc, {   // PDA-H1
@@ -13599,7 +13599,7 @@ function latDavisson(r, s) {
     : "L_f measured below the bottom of the unsupported length L_u = " + latFmt(Lu, 1) + " ft from the head (Module 10), so " + latFmt(z, 1) + " ft below grade";
   const eqs = "z_f = " + latFmt(m, 1) + sym + " = " + latFmt(m, 1) + " \u00d7 " + latFmt(b.davissonChar, 2) + " = " + latFmt(Lf, 1) + " ft";
   return { k: "dav", z, col: "#0f766e", dash: "solid",
-    name: "Davisson & Robinson z_f = " + latFmt(m, 1) + sym + " = " + latFmt(Lf, 1) + " ft" + (Math.abs(z - Lf) < 1e-9 ? "" : "<br>" + latFmt(z, 1) + " ft below grade") + "<br>AASHTO LRFD 10th 10.7.3.13.4, verify",
+    name: "Davisson & Robinson z_f = " + latFmt(m, 1) + sym + " = " + latFmt(Lf, 1) + " ft" + (Math.abs(z - Lf) < 1e-9 ? "" : "<br>" + latFmt(z, 1) + " ft below grade") + "<br>AASHTO LRFD 10th Ed. C10.7.3.13.4",
     short: "Davisson z_f " + latFmt(z, 1) + " ft",
     lbl: "Davisson & Robinson (1965) depth to fixity " + eqs + ", " + form + "; " + basis + "; " + datum + ". " + LAT_DAV_REF + ". Independent of the p-y solve.",
     keyVal: eqs + ", " + form + "; " + datum + " (Module 10 value; " + LAT_DAV_REF + ")" };
@@ -15020,7 +15020,7 @@ function PmBiaxHpTable({ info, print }) {
       rowsTxt(b.eqX, b.fmX, b.nR, Math.abs(b.VxP), "Vₓ over the x-rows (grid columns)", b.nC) +
       rowsTxt(b.eqY, b.fmY, b.nC, Math.abs(b.VyP), "V_y over the y-rows (grid rows)", b.nR) +
       "Row 1 = the leading row in the direction of that load component. Each pile: two p-y solves and two section checks — its x-row share Vₓ about the " + axS(H.axX) + " axis with p-multiplier fₘ,x × modifier, its y-row share V_y about the " + axS(H.axY) + " axis with fₘ,y × modifier (" + fmt(info.mod || 1, 2) + "); the case's axial load, head moment and head condition. " +
-      "Biaxial interaction, AASHTO LRFD 10th Ed. 6.9.2.2.1 (Eq. 6.9.2.2.1-1 / -2; verify): P_r = φ_c·min(P_n,x, P_n,y); M_ux and M_uy = the maximum moment of each solve (they may occur at different depths, so their sum is conservative); M_r = φ_f·F_y·S per axis. " +
+      "Biaxial interaction, AASHTO LRFD 10th Ed. 6.9.2.2.1 (Eq. 6.9.2.2.1-1 / -2, or -3 where an element is not compact for flexure): P_r = φ_c·min(P_n,x, P_n,y); M_ux and M_uy = the maximum moment of each solve (they may occur at different depths, so their sum is conservative); M_r = φ_f·M_n per axis (Module 04). " +
       "Flexure D/C = the larger M_u/φM_n of the two axes; shear, stability and head fixity are checked per axis (both must pass); either axis not converging is NG. y₀ = √(yₓ² + y_y²); the large-deflection warning compares it with the smaller p-y width. " +
       "Governing pile = largest D/C of flexure / biaxial interaction (a pile that did not converge governs, NG; ties → larger Mₘₐₓ); when any pile's lateral status is NG, the failing pile with the largest D/C governs. " +
       "Modules 02 / 04 / 05 / 07, the graphs and the report show the governing pile about its governing axis (" + (gp.govAx === "x" ? "the Vₓ share, " + axS(H.axX) : "the V_y share, " + axS(H.axY)) + " axis: the larger M_u/M_r), with the biaxial values. fₘ from " + info.srcLabel + ". " + b.nSolves + " p-y solves."));
@@ -16664,7 +16664,7 @@ function pdrModel(I, r, pyRes, pcr, sel) {
         pdrS("Pe", "Elastic critical (Euler) load", "P_{e}", "\\frac{\\pi^{2}E}{(KL_{c}/r)^{2}}A", "\\frac{\\pi^{2}(" + pdrN(I.E, 0) + ")}{" + pdrN(C.slender, 1) + "^{2}}(" + pdrN(C.Acas, 2) + ")", C.Pe, "kip", 0, { ref: AA("Eq. 6.9.4.1.2-1") }),
         pdrS("Po", "Squash load", "P_{o}", "f_{yc}A", pdrN(I.fyc, 0) + "(" + pdrN(C.Acas, 2) + ")", C.Po, "kip", 1),
         pdrS("Pn", "Nominal compressive resistance", "P_{n}", C.ratio <= 2.25 ? "0.658^{(P_{o}/P_{e})}P_{o}" : "0.877P_{e}", "", C.Pn_col, "kip", 1, { ref: AA("Eq. 6.9.4.1.1-1/-2") }),
-        pdrS("Pr", "Factored axial resistance" + (C.phi_c < 0.90 ? " (\u03c6_c conservative; AASHTO 6.5.4.2: 0.90 composite / 0.95 steel \u2014 verify)" : ""), "P_{r,L_{c}}", "\\phi_{c}P_{n}", pdrN(C.phi_c, 2) + "(" + pdrN(C.Pn_col, 1) + ")", C.Pr_Lc != null ? C.Pr_Lc : C.Pr_col, "kip", 1),
+        pdrS("Pr", "Factored axial resistance" + (C.phi_c < 0.90 ? " (\u03c6_c conservative; AASHTO 6.5.4.2: 0.90 composite / 0.95 steel)" : ""), "P_{r,L_{c}}", "\\phi_{c}P_{n}", pdrN(C.phi_c, 2) + "(" + pdrN(C.Pn_col, 1) + ")", C.Pr_Lc != null ? C.Pr_Lc : C.Pr_col, "kip", 1),
         ...(C.prM10 != null ? [   // PDA-H1: the column over the unsupported length (Module 10)
           pdrS("Pr10", "Column over the unsupported length (Module 10, " + C.m10.src + "): L = L_u + L_f = " + fmt(C.Lu, 1) + " + " + fmt(C.m10.Lf, 1) + " ft, KL/r = " + fmt(C.m10.slender, 1), "P_{r,10}", "\\phi_{c}P_{n}", pdrN(C.m10.phi_c, 2) + "(" + pdrN(C.m10.Pn, 1) + ")", C.prM10, "kip", 1, { ref: AA("Art. 10.9.3.10.2, 10.7.3.13.4") }),
           pdrS("PrGov", "Governing factored axial resistance", "P_{r}", "\\min(P_{r,L_{c}}, P_{r,10})", "\\min(" + pdrN(C.Pr_Lc, 1) + ", " + pdrN(C.prM10, 1) + ")", C.Pr_col, "kip", 1)] : [])] },
@@ -19453,10 +19453,9 @@ function App() {
     /*#__PURE__*/React.createElement("p", { className: "text-[8.5px] text-slate-400 mt-1 leading-snug" }, "Layered p-y soil model used by the lateral analysis (Module 02) and the buckling fixity estimate. Same workspace as the button in Module 02."))), /*#__PURE__*/(I.pileType !== "iab") && /*#__PURE__*/React.createElement(PdLatInPanel, { I: I, set: set }), /*#__PURE__*/(I.pileType === "micropile") && /*#__PURE__*/React.createElement(Panel, {
     title: "Resistance Factors"
   },
-  /*#__PURE__*/React.createElement("div", { className: "mb-2 p-2 rounded-sm text-[9px] leading-snug pdNL", style: { background: "rgba(138,90,31,0.09)", color: "#7a4d15", border: "1px solid rgba(138,90,31,0.28)" } }, pdNL("AASHTO φ presets (provisional).", [
+  /*#__PURE__*/React.createElement("div", { className: "mb-2 p-2 rounded-sm text-[9px] leading-snug pdNL", style: { background: "rgba(138,90,31,0.09)", color: "#7a4d15", border: "1px solid rgba(138,90,31,0.28)" } }, pdNL("AASHTO φ presets.", [
     ["Use:", "pick a condition to ", /*#__PURE__*/React.createElement("b", null, "seed"), " the fields below — values stay fully editable."],
-    ["Status:", "best-guess starting points for ", /*#__PURE__*/React.createElement("b", null, "sanity-check"), " use only."],
-    ["Items marked", /*#__PURE__*/React.createElement("span", { style: { color: "#b23b3b", fontWeight: 700 } }, "⚠"), " were not confirmed in reference search."]], { act: ["Verify every value against your controlling AASHTO edition and any agency amendment before sealed use."] })),
+    ["Status:", "values of the AASHTO LRFD 10th Ed. (2024); starting points for ", /*#__PURE__*/React.createElement("b", null, "sanity-check"), " use only. φc 0.90 is the composite value (steel only: 0.95)."]], { act: ["Verify every value against your controlling AASHTO edition and any agency amendment before sealed use."] })),
   /*#__PURE__*/React.createElement("div", { className: "space-y-1.5 mb-2.5" },
     Object.entries(PHI_PRESETS).map(([grpKey, grp]) =>
       /*#__PURE__*/React.createElement("div", { key: grpKey, className: "flex items-center gap-1.5" },
@@ -19490,7 +19489,7 @@ function App() {
         className: "absolute top-0 right-0 text-[9px] w-4 h-4 flex items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-[var(--blueprint2)] hover:text-[var(--blueprint2)]" }, "\u24d8")))),
     // F50 part b (O20): display only -- the phi_c default 0.80 is kept; the engineer picks 0.90 / 0.95
     /*#__PURE__*/React.createElement("p", { className: "text-[9.5px] leading-snug mt-2", style: { color: "#7a4d15" } },
-      "\u03c6c = ", fmt(I.phiC, 2), I.phiC < 0.90 ? ": conservative; " : ": ", "AASHTO 6.5.4.2 gives 0.90 composite / 0.95 steel \u2014 verify.")), /*#__PURE__*/(I.pileType === "hpile") && /*#__PURE__*/React.createElement(Panel, {
+      "\u03c6c = ", fmt(I.phiC, 2), I.phiC < 0.90 ? ": conservative; " : ": ", "AASHTO 6.5.4.2 gives 0.90 composite / 0.95 steel.")), /*#__PURE__*/(I.pileType === "hpile") && /*#__PURE__*/React.createElement(Panel, {
     title: "Head fixity",
     sub: "fixed-head cap embedment criterion (06)"
   }, /*#__PURE__*/React.createElement(Field, { ck: "hpCapEmbedK", label: "Embedment criterion k", sub: "required embedment = k \u00d7 d (d or b\u1da0 by axis)", unit: "\u00d7 d", step: 0.5,
@@ -20997,7 +20996,7 @@ function App() {
     label: "Nominal compressive",
     tex: `P_n=${r.comb.ratio <= 2.25 ? `0.658^{P_o/P_e}P_o` : `0.877P_e`}=${fmt(r.comb.Pn_col, 1)}\\text{ kip}`
   }), /*#__PURE__*/React.createElement(DerivLine, {
-    label: r.comb.phi_c < 0.90 ? "Factored axial resistance (\u03c6c conservative; 6.5.4.2: 0.90 composite / 0.95 steel \u2014 verify)" : "Factored axial resistance",
+    label: r.comb.phi_c < 0.90 ? "Factored axial resistance (\u03c6c conservative; 6.5.4.2: 0.90 composite / 0.95 steel)" : "Factored axial resistance",
     tex: `P_{r,L_c}=\\phi_c P_n=${fmt(r.comb.phi_c, 2)}(${fmt(r.comb.Pn_col, 1)})=${fmt(r.comb.Pr_Lc != null ? r.comb.Pr_Lc : r.comb.Pr_col, 1)}\\text{ kip}`
   }), r.comb.prM10 != null && /*#__PURE__*/React.createElement(DerivLine, {   // PDA-H1
     label: "Column over the unsupported length (Module 10, " + r.comb.m10.src + "; 10.9.3.10.2, 10.7.3.13.4)",
