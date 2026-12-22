@@ -246,3 +246,12 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Change (`TOOLS.sbridge`):** before reading the Loads tab, `#ld-c1s` and `#ld-nl1` are removed, anchor `// SHLL-A, SHLL-C (2026-12-21)`.
   Every number and all other text are compared as before.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.
+
+## 2026-12-22 — SHLL-E, LLTW (Steel Bridge, the pier region, §4) — RLI17: sbridge part re-baselined on its own (tests only)
+- **Why:** SHLL-E and LLTW change Steel Bridge results on purpose at the ends of the pier regions (fixlog/steel-bridge.md).
+- **Checked first:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` against 8a2ea89bdd, the readouts of A and B compared character by character:
+  default project: x = 78, 282 ft: M_LL+IM min −1081.9 → −1021.2, g_M min 0.716 → 0.708; 142, 218 ft: −786.7 → −729.8; 143, 217 ft: −775.4 → −719.3,
+  g_M min 0.716 → 0.664; the station note, the steps M.cf.p1, p2 and the notes of M.LL.p1, p2. Custom project: the same 6 stations. Nothing else.
+- **Change (`TOOLS.sbridge`, anchor `// re-baselined on its own 2026-12-22 (SHLL-E, LLTW`):** `base: '40a852127a'` (was `'8a2ea89bdd'`); the PR is merged with a merge
+  commit so the commit stays in main's history. No change to the readout.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.

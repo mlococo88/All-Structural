@@ -415,7 +415,10 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // commit, so it stays in main's history): against 6a11c8e3 the only differences were SHLL-1's own (fixlog/shared-list-input.md, RLI15):
   // the Analysis tab's M_LL+IM max and g_M in the pier-region rows, the interior LL+IM reactions of the skewed custom project, the g_M
   // max / min columns and the pier-region note. Every other result, input and saved field identical.
-  base: '8a2ea89bdd',
+  // re-baselined on its own 2026-12-22 (SHLL-E, LLTW, CLAUDE.md §4) to 40a852127a, their code commit (merged with a merge commit, so it stays in main's
+  // history): against 8a2ea89bdd the only differences were theirs (fixlog/shared-list-input.md, RLI17): M_LL+IM min and g_M min at the 6 stations
+  // between the two pier regions, the new contraflexure steps and the notes. Every other result, input and saved field identical.
+  base: '40a852127a',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,
