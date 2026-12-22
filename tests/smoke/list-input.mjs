@@ -372,7 +372,8 @@ const BPAD_WORDING = [   // [text now, text at the baseline]
 ];
 TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vDepths, text "3, 6.5, 10"), committed when the focus leaves
   file: 'BasePlateAnchorDesigner.html', a: '0cea448', values: '3, 6.5, 10',
-  setup: async p => { await p.waitForTimeout(3000); },
+  // RLI18 (BPDEF, 2026-12-22): the default column of a new project changed from W12X65 to W10X33: both sides are set to the new one, so the results compare
+  setup: async p => { await p.waitForTimeout(3000); await p.evaluate(() => { S.col = { shapeType: 'W', shape: 'W10X33', custom: false, d: 9.73, b: 7.96 }; refreshAll(); }); await p.waitForTimeout(800); },
   template: async p => { await p.evaluate(() => { Object.assign(S.vRebar, { present: true, layoutMode: 'group', pieceType: 'hairpin', vStack: 3 }); refreshAll();
       const r = [...document.querySelectorAll('.fRow')].find(e => /Depths of the stacked pieces/.test(e.textContent));
       const pn = r.closest('.bpadInPane'); document.getElementById(pn.id.replace('bpadInPane_', 'bpadInTab_')).click(); }); await p.waitForTimeout(800); },

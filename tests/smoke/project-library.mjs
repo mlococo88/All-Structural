@@ -278,6 +278,8 @@ export const TOOLS = {
   },
   baseplate: {
     file: 'BasePlateAnchorDesigner.html', list: 'bpad_projects_v1', auto: 'bpad_autosave_v1',
+    // BPDEF (2026-12-22): the default column of a new project changed; A and B start from a save that names it, so the results compare
+    seed: { bpad_autosave_v1: JSON.stringify({ col: { shapeType: 'W', shape: 'W10X33', custom: false, d: 9.73, b: 7.96 } }) },
     ready: p => p.waitForFunction(() => typeof computeAll === 'function' && document.querySelector('#inputPanel input')),
     results: p => p.evaluate(() => { const seen = new WeakSet(); return JSON.parse(JSON.stringify(computeAll(), (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
     change: p => bump(p, '#inputPanel input[type=number]', 0.5),

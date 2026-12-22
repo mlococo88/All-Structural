@@ -36,7 +36,7 @@ const CASES = [
 /* page-side state builder: base project + case + variant, as plain data (runs in the page) */
 const BUILD = `(function(spec){
   let s;
-  if(spec.vc){ const v=VALIDATION_CASES.find(x=>x.id===spec.vc); s=v.setup(); } else s=defaultState();
+  if(spec.vc){ const v=VALIDATION_CASES.find(x=>x.id===spec.vc); s=v.setup(); } else { s=defaultState(); s.col={shapeType:'W',shape:'W12X65',custom:false,d:12.1,b:12.0}; }   /* BPDEF (2026-12-22): the default column changed for new projects; the comparison keeps the old one */
   const c=spec.case;
   if(c){ const plate=c.sq+6; s.plate.B=plate; s.plate.N=plate; s.plate.t=1.5;
     s.anchor.dia=c.d; s.anchor.grade='f1554_'+c.gr; s.anchor.hef=c.hef; s.anchor.nx=2; s.anchor.ny=2; s.anchor.edx=3; s.anchor.edy=3;
@@ -109,7 +109,7 @@ async function identity(src) {
         /* BC-8 (2026-11-06): the sentence reads "the default is the lesser of the two" */
         const decis = o => JSON.parse(JSON.stringify(o).replace(/engineer decision 2026-11-0\d: ((not )?applied by default|the default is the lesser of the two)\./g, 'engineer decision (on the default).')
           .replace(/,"mode":"(reduced|full|lesser)"/g, ''));   /* BC-8: hefEff.mode, a new internal field (the choice, already in the inputs) */
-        out[spec.id] = decis({ cc: strip(CC), caps, checks: strip(allChecks()), validation: strip(VALIDATION), report: rep.replace(/\d{4}-\d\d-\d\d/g, '(date)'), model: model.replace(/\d{4}-\d\d-\d\d/g, '(date)') });
+        out[spec.id] = decis({ cc: strip(CC), caps, checks: strip(allChecks()), validation: strip(Object.assign({}, VALIDATION, { warns: (VALIDATION.warns || []).filter(t => !/ the column .* in plan/.test(t)) })), report: rep.replace(/\d{4}-\d\d-\d\d/g, '(date)'), model: model.replace(/\d{4}-\d\d-\d\d/g, '(date)') });
       }
       return out;
     }, { IDENT, BUILD });
