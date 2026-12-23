@@ -1970,6 +1970,13 @@ function rwHpEq(r, stem) {   // '' at h_p = 0
 // RWHP: the results seen from the retained grade, for drawing the retained side: H → H_ret, wt_d → wt_r (wt_d_top keeps the depth from the
 // top of the wall, for labels). The results object itself at h_p = 0 (drawings unchanged).
 function rwHpView(r) { return r && r.h_p > 0 ? Object.assign(Object.create(r), { H: r.H_ret, wt_d: r.wt_r, wt_d_top: r.wt_d }) : r; }
+// RVWG (2026-12-23): the results on the vertical plane through the heel end, for drawing the lateral pressures on a sloped backfill: the
+// plane's height H′ = H_ret + ΔH, the water depth on it, and the earth ordinates of the active thrust P_a (the model's h_1, h_2). β = 0: rwHpView.
+function rwPlaneView(r) {
+  const v = rwHpView(r); if (!v || !(r.dH_slope > 0)) return v;
+  const Kg = r.Ka * r.inp.gamma_s, p_wt = Kg * r.h_above + r.p_top;
+  return Object.assign(Object.create(v), { H: r.Hp, wt_d: (r.hasWT ? v.wt_d : r.H_ret) + r.dH_slope, p_wt, p_ftg_base: p_wt + r.Ka * r.gamma_s_sub * r.h_below });
+}
 // If a title starts with "N.N " or "Step N —", render the leading number in accent color
 function fmtEqTitle(title) {
   const m = title.match(/^(\d+(?:\.\d+)?\s+|Step\s+\d+\s*[—-]\s*|[A-Za-z]+\s+Step\s+\d+\s*[—-]\s*)(.*)$/);
@@ -4177,6 +4184,14 @@ function calcAll(inp) {
     const dc = dcAt(setsAt(zb), zb); if (dc > s13_dc) { s13_dc = dc; s13_dc_z = zb; } }
   const s13_Mu_at  = Math.max(MuS(s13_dc_z), MuE(s13_dc_z), MuQ(s13_dc_z)), s13_Mn_at = MnOf(setsAt(s13_dc_z), s13_dc_z);
   const s13_ok     = s13_dc <= 1 + 1e-9;
+  // RVWG (2026-12-23): the stem demand of each limit state and the φM_n of the bars present, over the height, for the Stem tab chart (exposure
+  // only; the same functions as the checks above). z from the stem top (ft); moments lb·ft/ft, shears lb/ft
+  const stemProf = [...Array(61).keys()].map(i => inp.Hs * i / 60).concat(zKey).sort((a, b) => b - a).map(zb => {
+    const z = inp.Hs - zb, sd = stemDemand(z), zr = Math.max(0, z - h_p), q = stemSeis(z), sc = secAt(setsAt(zb), zb);
+    return { z, MS: MuS(zb), ME: MuE(zb), MQ: q ? q.M : 0,
+      VS: etaMx * (gEH*sd.V_soil + gWA*sd.V_hyd + gES*Ka*inp.q_sur*zr + gLS*Ka*q_ll_stem*zr),
+      VE: ctR ? sd.V_soil + sd.V_hyd + Ka*inp.q_sur*zr + 0.5*Ka*q_ll_stem*zr + ctAt(z) : 0, VQ: q ? q.V : 0,
+      Mn: sc ? sc.Mn / 12 : 0, phiMn: sc ? sc.phi * sc.Mn / 12 : 0 }; });
   if (!s13_ok) warnings.push(`Stem back-face bars: M_u exceeds φM_n of the bars present at ${f(s13_dc_z,2)} ft above the joint (D/C ${f(s13_dc,2)}) — increase S3 or extend S1.`);
 
   // ── ACI 318-19 §24.3.2 crack-control spacing (ACI basis; AASHTO uses §5.6.7 below) ──
@@ -4647,7 +4662,7 @@ function calcAll(inp) {
     aci_ecc_limit, ecc_lim_aci, ecc_ok_aci,   // RWEC
     ld_S3, s13_ld_a1, s13_ld_a3, s13_lst1, s13_lst3, s13_ratio, s13_diff, s13_big, s13_ld_big, s13_lst_sm, s13_lst,   // RWS13
     z_req, s1_ext_d, s1_ext_db, s1_ext_L, s1_ext, z_s1_lap, z_s1_ext, z_s1_need, s1_full, z_s1_end, s13_lap_prov, s13_lap_ok, s1_end_ok,
-    s13_dc, s13_dc_z, s13_Mu_at, s13_Mn_at, s13_ok,
+    s13_dc, s13_dc_z, s13_Mu_at, s13_Mn_at, s13_ok, stemProf, hasEE2: !!ctR, wu_heel_max: hcMax.wu, gHeel_max: hcMax.g,   // RVWG: for the charts
     // Stem mid-height (top-half) section
     Hs_mid, ts_mid, Mu_stemT_lbft, Mu_stemT_soil, Mu_stemT_ct, Mu_stemT_ee2, Vu_stemT,   // RVWB: + Mu_stemT_ee2
     // Barrier
@@ -4943,13 +4958,19 @@ function pltLayout(overrides = {}) {
     font: { family: 'Public Sans, Arial, sans-serif', size: 12, color: '#4a5562' },
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: '#fafbfd',
-    margin: { l: 62, r: 24, t: 34, b: 48 },
+    margin: { l: 62, r: 24, t: 34, b: 80 },   // RVWG: room for the axis title and, below it, the legend (they overprinted)
     hovermode: 'closest',
     showlegend: true,
-    legend: { orientation: 'h', y: -0.22, x: 0.5, xanchor: 'center', font: { size: 11 } },
+    legend: { orientation: 'h', yref: 'container', y: 0.01, yanchor: 'bottom', x: 0.5, xanchor: 'center', font: { size: 11 } },
     xaxis: { gridcolor: '#e9ece8', zerolinecolor: '#5d6874', zerolinewidth: 1.4 },
     yaxis: { gridcolor: '#e9ece8', zerolinecolor: '#5d6874', zerolinewidth: 1.4 },
   }, overrides);
+}
+// RVWG: height and bottom margin for the axis title plus the legend rows (Plotly sets the legend in equal columns once it does not fit on one row)
+function pltRoom(el, T, h, extra) {
+  const W = (el.clientWidth || 1000) - 86, iw = T.map(t => String(t.name || '').replace(/<[^>]+>/g, '').length * 5.2 + 40);
+  const rows = iw.reduce((a, b) => a + b, 0) <= W ? 1 : Math.ceil(T.length / Math.max(1, Math.floor(W / Math.max(...iw))));
+  return { height: h + 19 * (rows - 1), margin: { l: 62, r: 24, t: 34, b: 62 + (extra || 0) + 19 * rows } };
 }
 const PLT_CFG = { responsive: true, displaylogo: false,
   modeBarButtonsToRemove: ['lasso2d','select2d','autoScale2d'] };
@@ -4978,25 +4999,25 @@ window.flushPlots = flushPlots;
 window.activeTab  = activeTab;
 
 // ── Bearing pressure (stability tab) ───────────────────────────
+// RVWG (2026-12-23): the pressures are the combinations of the block above it (rwbpCombos, rwbpZone): a triangle in partial contact, and in AASHTO
+// mode the factored pressure over B′ against q_R. Was: q_toe to q_heel as one line over B in every case, against q_a in both modes.
 function plotBearing(r) {
   const el = document.getElementById('plt-bearing'); if (!el) return;
-  const xs = [0, r.B];
-  Plotly.react(el, [
-    { x: xs, y: [r.q_toe, r.q_heel], name: 'Service bearing q(x)',
-      mode: 'lines', line: { color: PLT.blue, width: 2.5 },
-      fill: 'tozeroy', fillcolor: PLT.blueFill,
-      hovertemplate: 'x = %{x:.2f} ft<br>q = %{y:,.0f} psf<extra></extra>' },
-    { x: xs, y: [r.inp.qa, r.inp.qa], name: 'Allowable qₐ',
-      mode: 'lines', line: { color: PLT.pass, width: 2, dash: 'dash' },
-      hovertemplate: 'qₐ = %{y:,.0f} psf<extra></extra>' },
-    { x: xs, y: [r.qu_toe, r.qu_heel], name: 'Factored qᵤ(x)',
-      mode: 'lines', line: { color: PLT.warn, width: 2, dash: 'dot' },
-      hovertemplate: 'x = %{x:.2f} ft<br>qᵤ = %{y:,.0f} psf<extra></extra>' },
-  ], pltLayout({
-    title: { text: 'Bearing Pressure Distribution (toe → heel)', font: { size: 13 } },
+  const C = rwbpCombos(r), by = k => C.list.find(c => c.key === k), g = by(C.gov), A = r.isAASHTO, T = [];
+  const zone = (c, name, line, fill) => { const z = rwbpZone(r, c); if (z.none) return;
+    T.push(Object.assign({ x: [0, z.x0, z.x0, z.x1, z.x1, r.B], y: [0, 0, z.q0, z.q1, 0, 0], name, mode: 'lines', line,
+      hovertemplate: 'x = %{x:.2f} ft<br>q = %{y:,.0f} psf<extra></extra>' }, fill ? { fill: 'tozeroy', fillcolor: fill } : {})); };
+  const short = n => n.replace(/ — .*$/, '');
+  zone(g, (A ? 'Factored' : 'Service') + ' bearing q(x)' + (A || C.gov !== 'svc' ? ', ' + short(g.name) : ''), { color: PLT.blue, width: 2.5 }, PLT.blueFill);
+  if (g.lim) T.push({ x: [0, r.B], y: [g.lim, g.lim], name: A ? 'Factored bearing resistance q<sub>R</sub>' : 'Allowable qₐ', mode: 'lines', line: { color: PLT.pass, width: 2, dash: 'dash' },
+    hovertemplate: (A ? 'q<sub>R</sub>' : 'qₐ') + ' = %{y:,.0f} psf<extra></extra>' });
+  zone(by(A ? 's1t' : 'u12'), 'Factored q<sub>u</sub>(x) for the footing design, ' + (A ? 'Strength I' : 'U = 1.2D + 1.6H'), { color: PLT.warn, width: 2, dash: 'dot' });
+  if (A) zone(by('svc'), 'Service (reference)', { color: PLT.dim, width: 1.5, dash: 'dash' });
+  Plotly.react(el, T, pltLayout({
+    title: { text: 'Bearing Pressure Distribution (toe → heel)' + (r.pile ? ', as if on soil: not a check on piles' : ''), font: { size: 13 } },
     xaxis: { title: 'Distance from toe (ft)', range: [0, r.B], gridcolor:'#e8edf5' },
     yaxis: { title: 'Bearing pressure (psf)', rangemode: 'tozero', gridcolor:'#e8edf5' },
-    height: 300,
+    ...pltRoom(el, T, 330),
     shapes: [
       { type:'line', x0:r.inp.Lt, x1:r.inp.Lt, y0:0, y1:1, yref:'paper',
         line:{ color:PLT.dim, width:1, dash:'dot' } },
@@ -5004,10 +5025,10 @@ function plotBearing(r) {
         line:{ color:PLT.dim, width:1, dash:'dot' } },
     ],
     annotations: [
-      { x:r.inp.Lt+r.ts_bot_ft/2, y:1.03, yref:'paper', text:'stem', showarrow:false,
+      { x:r.inp.Lt+r.ts_bot_ft/2, y:1, yanchor:'bottom', yref:'paper', text:'stem', showarrow:false,
         font:{ size:10, color:PLT.dim } },
-      { x:r.x_R, y:0, text:`R at x̄=${f(r.x_R,2)} ft`, showarrow:true, arrowhead:2,
-        ay:-32, font:{ size:10, color:PLT.fail } },
+      ...(isFinite(g.xR) && g.xR >= 0 && g.xR <= r.B ? [{ x:g.xR, y:0, text:`R at x̄ = ${f(g.xR,2)} ft`, showarrow:true, arrowhead:2,
+        ax:0, ay:-32, font:{ size:10, color:PLT.fail } }] : []),
     ],
   }), PLT_CFG);
 }
@@ -5021,10 +5042,11 @@ function plotStemPressure(r) {
   // RWHP (2026-11-07): with a stem projection h_p the soil, water and surcharge start at the retained grade (z = h_p); zw = the WT depth
   // used by the analysis, from the stem top (= d_WT at h_p = 0).
   const hp = r.h_p || 0, zw = hp + r.wt_r;
-  const hasWTstem = r.hasWT && zw < inp.Hs;
+  const hasWTstem = r.hasWT && zw < inp.Hs, qLS = r.isAASHTO ? r.aashtoR.q_ll_aashto : 0;   // RVWG: + the live load surcharge LS (AASHTO), which the stem is designed for
   const N = 60, zs = [], soil = [], sur = [], tot = [], hyd = [];
-  for (let i = 0; i <= N; i++) {
-    const z = i/N * inp.Hs, zr = Math.max(0, z - hp);
+  const zz = [...Array(N + 1).keys()].map(i => i / N * inp.Hs).concat(hp > 0 ? [hp - 1e-6, hp] : [], hasWTstem ? [zw] : []).sort((a, b) => a - b);   // RVWG: the breaks at the grade and the water table exactly
+  for (const z of zz) {
+    const zr = Math.max(0, z - hp);
     zs.push(z);
     // Effective soil pressure honoring the WT break
     let ps;
@@ -5033,7 +5055,7 @@ function plotStemPressure(r) {
     } else {
       ps = r.Ka * inp.gamma_s * zr;
     }
-    const pq = z >= hp ? r.Ka * inp.q_sur : 0;
+    const pq = z >= hp ? r.Ka * (inp.q_sur + qLS) : 0;
     const ph = hasWTstem && z > zw ? r.gamma_w * (z - zw) : 0;
     soil.push(ps); sur.push(pq); hyd.push(ph); tot.push(ps + pq + ph);
   }
@@ -5046,11 +5068,11 @@ function plotStemPressure(r) {
     traces.push({ x: hyd, y: zs, name: 'Hydrostatic γ_w·(z−z_wt)', mode: 'lines',
       line: { color: '#1f7fd6', width: 2 }, fill: 'tozerox', fillcolor: 'rgba(31,127,214,0.10)',
       hovertemplate: 'z = %{y:.2f} ft<br>u = %{x:,.0f} psf<extra>water</extra>' });
-    traces.push({ x: tot, y: zs, name: 'Total (soil+water+qs)', mode: 'lines',
+    traces.push({ x: tot, y: zs, name: 'Total (soil + water' + (inp.q_sur + qLS > 0 ? ' + surcharge' : '') + ')', mode: 'lines',
       line: { color: '#7a3ab0', width: 2, dash: 'dot' },
       hovertemplate: 'z = %{y:.2f} ft<br>p = %{x:,.0f} psf<extra>total</extra>' });
-  } else if (inp.q_sur > 0) {
-    traces.push({ x: tot, y: zs, name: 'Total (soil + surcharge)', mode: 'lines',
+  } else if (inp.q_sur + qLS > 0) {
+    traces.push({ x: tot, y: zs, name: qLS > 0 ? 'Total (soil + ' + (inp.q_sur > 0 ? 'surcharge + ' : '') + 'live load surcharge LS)' : 'Total (soil + surcharge)', mode: 'lines',
       line: { color: PLT.warn, width: 2, dash: 'dash' },
       hovertemplate: 'z = %{y:.2f} ft<br>p = %{x:,.0f} psf<extra>total</extra>' });
   }
@@ -5067,44 +5089,43 @@ function plotStemPressure(r) {
     annotations.push({ xref:'paper', x:0.98, y:hp, text:'Retained grade (h_p = ' + f(hp,2) + ' ft)', showarrow:false, font:{ color:'#7a5a2a', size:10 }, yshift:8, xanchor:'right' });
   }
   Plotly.react(el, traces, pltLayout({
-    title: { text: 'Lateral Pressure on Stem — p(z)' + (hasWTstem?' · water-table aware':''), font: { size: 13 } },
+    title: { text: 'Lateral Pressure on Stem — p(z), unfactored' + (hasWTstem?' · water-table aware':''), font: { size: 13 } },
     xaxis: { title: 'Pressure (psf)', rangemode: 'tozero', gridcolor:'#e8edf5' },
-    yaxis: { title: 'Depth from top of stem (ft)', autorange: 'reversed', gridcolor:'#e8edf5' },
+    yaxis: { title: 'Depth from top of stem (ft)', range: [inp.Hs, 0], gridcolor:'#e8edf5' },
     shapes, annotations,
-    height: 320,
+    ...pltRoom(el, traces, 350),
   }), PLT_CFG);
 }
 
 // ── Stem V & M (vertical, side-by-side) (stem tab) ──────────────
+// RVWG (2026-12-23): M_u and V_u of each limit state the stem is designed for (r.stemProf, from the analysis), with the φM_n of the bars present over the
+// height, and one depth scale for both panels. Was: 1.6(earth + q_s) in both modes, without water, live load surcharge, collision or seismic.
 function plotStemSM(r) {
   const el = document.getElementById('plt-stem-sm'); if (!el) return;
-  const { inp } = r;
-  const N = 50, zs = [], Vs = [], Ms = [];
-  for (let i = 0; i <= N; i++) {
-    const z = i/N * inp.Hs, zr = Math.max(0, z - (r.h_p || 0));   // RWHP: the earth and surcharge below the retained grade (zr = z at h_p = 0)
-    zs.push(z);
-    Vs.push(1.6*(0.5*r.Ka*inp.gamma_s*zr*zr + r.Ka*inp.q_sur*zr)/1000);
-    Ms.push(1.6*(r.Ka*inp.gamma_s*zr**3/6 + r.Ka*inp.q_sur*zr*zr/2)/1000);
-  }
+  const { inp } = r, P = r.stemProf, zs = P.map(p => p.z), A = r.isAASHTO, eq = !!r.sq_base;
   const cut = r.s1_full ? null : inp.Hs - r.z_s1_end;   // RWS13: depth from the top where S1 ends (S3–S1 lap above mid-height); was the alternate-bar cut-off
-  Plotly.react(el, [
-    { x: Ms, y: zs, name: 'M(z)', xaxis:'x1', yaxis:'y1', mode:'lines',
-      line:{ color: PLT.fail, width: 2.5 }, fill:'tozerox', fillcolor: PLT.failFill,
-      hovertemplate:'z = %{y:.2f} ft<br>M = %{x:.2f} k·ft/ft<extra></extra>' },
-    { x: Vs, y: zs, name: 'V(z)', xaxis:'x2', yaxis:'y2', mode:'lines',
-      line:{ color: PLT.blue, width: 2.5 }, fill:'tozerox', fillcolor: PLT.blueFill,
-      hovertemplate:'z = %{y:.2f} ft<br>V = %{x:.2f} k/ft<extra></extra>' },
-    { x: [r.phiVc_stem/1000, r.phiVc_stem/1000], y: [0, inp.Hs], name:'φVc',
-      xaxis:'x2', yaxis:'y2', mode:'lines', line:{ color: PLT.pass, width:2, dash:'dash' },
-      hovertemplate:'φVc = %{x:.2f} k/ft<extra></extra>' },
-  ], pltLayout({
+  const sN = A ? 'Strength I' : 'U = 1.6H', qN = A ? 'Extreme Event I' : 'U = 1.2D + 1.0E + 1.6H', T = [];
+  const tr = (k, name, p, line, fill) => T.push(Object.assign({ x: P.map(o => o[k] / 1000), y: zs, name, xaxis: 'x' + p, yaxis: 'y' + p, mode: 'lines', line,
+    hovertemplate: 'z = %{y:.2f} ft<br>' + (p === 1 ? '%{x:.2f} k·ft/ft' : '%{x:.2f} k/ft') + '<extra>' + name + '</extra>' }, fill ? { fill: 'tozerox', fillcolor: fill } : {}));
+  tr('MS', 'M<sub>u</sub>, ' + sN, 1, { color: PLT.fail, width: 2.5 }, PLT.failFill);
+  if (r.hasEE2) tr('ME', 'M<sub>u</sub>, Extreme Event II', 1, { color: PLT.fail, width: 2, dash: 'dash' });
+  if (eq) tr('MQ', 'M<sub>u</sub>, ' + qN, 1, { color: PLT.fail, width: 2, dash: 'dot' });
+  tr('phiMn', 'φM<sub>n</sub> of the back-face bars' + (A && (r.hasEE2 || eq) ? ' (Strength)' : ''), 1, { color: PLT.pass, width: 2, dash: 'dash' });
+  if (A && (r.hasEE2 || eq)) tr('Mn', 'M<sub>n</sub> (φ = 1.0, extreme events)', 1, { color: PLT.pass, width: 1.6, dash: 'dot' });
+  tr('VS', 'V<sub>u</sub>, ' + sN, 2, { color: PLT.blue, width: 2.5 }, PLT.blueFill);
+  if (r.hasEE2) tr('VE', 'V<sub>u</sub>, Extreme Event II', 2, { color: PLT.blue, width: 2, dash: 'dash' });
+  if (eq) tr('VQ', 'V<sub>u</sub>, ' + qN, 2, { color: PLT.blue, width: 2, dash: 'dot' });
+  T.push({ x: [r.phiVc_stemT / 1000, r.phiVc_stem / 1000], y: [inp.Hs - r.Hs_mid, inp.Hs], name: 'φV<sub>c</sub>, checked at mid-height and at the base',
+    xaxis: 'x2', yaxis: 'y2', mode: 'lines+markers', line: { color: PLT.pass, width: 2, dash: 'dash' }, marker: { size: 7 }, cliponaxis: false, hovertemplate: 'z = %{y:.2f} ft<br>φV<sub>c</sub> = %{x:.2f} k/ft<extra></extra>' });
+  const yr = [inp.Hs, 0];
+  Plotly.react(el, T, pltLayout({
     grid: { rows: 1, columns: 2, pattern: 'independent' },
     title: { text: 'Stem — Factored Moment & Shear vs Height (base at bottom)', font:{ size: 13 } },
     xaxis:  { title: 'M (kip·ft/ft)', domain: [0, 0.46], rangemode:'tozero', gridcolor:'#e8edf5' },
-    yaxis:  { title: 'Depth from top (ft)', autorange: 'reversed', gridcolor:'#e8edf5' },
+    yaxis:  { title: 'Depth from top (ft)', range: yr, gridcolor:'#e8edf5' },
     xaxis2: { title: 'V (kip/ft)', domain: [0.54, 1], rangemode:'tozero', gridcolor:'#e8edf5' },
-    yaxis2: { autorange: 'reversed', gridcolor:'#e8edf5' },
-    height: 380,
+    yaxis2: { range: yr, matches: 'y', gridcolor:'#e8edf5' },
+    ...pltRoom(el, T, 430, 14),
     shapes: (cut > 0 && cut < inp.Hs) ? [
       { type:'line', xref:'paper', x0:0, x1:0.46, y0:cut, y1:cut, yref:'y1',
         line:{ color: PLT.info, width: 1.6, dash:'dashdot' } },
@@ -5112,36 +5133,46 @@ function plotStemSM(r) {
         line:{ color: PLT.info, width: 1.6, dash:'dashdot' } },
     ] : [],
     annotations: (cut > 0 && cut < inp.Hs) ? [
-      { xref:'paper', x:0.02, y:cut, yref:'y1', text:`S1 ends ${f(cut,1)} ft below top`,
-        showarrow:false, yshift:-9, font:{ size:10, color: PLT.info } },
+      { xref:'paper', x:0.98, xanchor:'right', y:cut, yref:'y2', text:`S1 ends ${f(cut,1)} ft below top`,
+        showarrow:false, yshift:9, font:{ size:10, color: PLT.info } },
     ] : [],
   }), PLT_CFG);
 }
 
 // ── Generic horizontal cantilever V & M (heel / toe) ────────────
-function plotCantSM(elId, title, xTitle, xs, Vs, Ms, phiVc, faceLabel, tipLabel) {
+// RVWG (2026-12-23): d = { phiMn (k·ft/ft), Vu, Mu: the design values at the face }; both axes start at the face
+function plotCantSM(elId, title, xTitle, xs, Vs, Ms, phiVc, faceLabel, tipLabel, d) {
   const el = document.getElementById(elId); if (!el) return;
-  Plotly.react(el, [
-    { x: xs, y: Vs, name: 'V(x)', xaxis:'x1', yaxis:'y1', mode:'lines',
+  const X = [xs[0], xs[xs.length-1]], xr = [X[0] - 0.02 * X[1], X[1]];
+  const T = [
+    { x: xs, y: Vs, name: 'V<sub>u</sub>(x)', xaxis:'x1', yaxis:'y1', mode:'lines',
       line:{ color: PLT.blue, width: 2.5 }, fill:'tozeroy', fillcolor: PLT.blueFill,
       hovertemplate:'x = %{x:.2f} ft<br>V = %{y:.2f} k/ft<extra></extra>' },
-    { x: [xs[0], xs[xs.length-1]], y: [phiVc, phiVc], name:'φVc',
+    { x: X, y: [phiVc * (d.sV || 1), phiVc * (d.sV || 1)], name:'φV<sub>c</sub>',
       xaxis:'x1', yaxis:'y1', mode:'lines', line:{ color: PLT.pass, width:2, dash:'dash' },
-      hovertemplate:'φVc = %{y:.2f} k/ft<extra></extra>' },
-    { x: xs, y: Ms, name: 'M(x)', xaxis:'x2', yaxis:'y2', mode:'lines',
+      hovertemplate:'φV<sub>c</sub> = %{y:.2f} k/ft<extra></extra>' },
+    { x: xs, y: Ms, name: 'M<sub>u</sub>(x)', xaxis:'x2', yaxis:'y2', mode:'lines',
       line:{ color: PLT.fail, width: 2.5 }, fill:'tozeroy', fillcolor: PLT.failFill,
       hovertemplate:'x = %{x:.2f} ft<br>M = %{y:.2f} k·ft/ft<extra></extra>' },
-  ], pltLayout({
+    { x: X, y: [d.phiMn, d.phiMn], name:'φM<sub>n</sub>',
+      xaxis:'x2', yaxis:'y2', mode:'lines', line:{ color: PLT.pass, width:2, dash:'dot' },
+      hovertemplate:'φM<sub>n</sub> = %{y:.2f} k·ft/ft<extra></extra>' },
+    { x: [X[0]], y: [d.Vu], name:'Design V<sub>u</sub>' + (Math.abs(d.Vu) > Math.abs(Vs[0]) + 0.005 ? ' (largest of the combinations)' : ''), xaxis:'x1', yaxis:'y1', mode:'markers', cliponaxis: false, marker:{ color: PLT.blue, size: 9 },
+      hovertemplate:'design V<sub>u</sub> = %{y:.2f} k/ft<extra></extra>' },
+    { x: [X[0]], y: [d.Mu], name:'Design M<sub>u</sub>', xaxis:'x2', yaxis:'y2', mode:'markers', cliponaxis: false, marker:{ color: PLT.fail, size: 9 },
+      hovertemplate:'design M<sub>u</sub> = %{y:.2f} k·ft/ft<extra></extra>' },
+  ];
+  Plotly.react(el, T, pltLayout({
     grid: { rows: 2, columns: 1, pattern: 'independent' },
     title: { text: title, font:{ size: 13 } },
-    xaxis:  { title: '', matches:'x2', showticklabels:false, gridcolor:'#e8edf5' },
-    yaxis:  { title: 'V (kip/ft)', domain:[0.58,1], rangemode:'tozero', gridcolor:'#e8edf5' },
-    xaxis2: { title: xTitle, gridcolor:'#e8edf5' },
-    yaxis2: { title: 'M (kip·ft/ft)', domain:[0,0.42], rangemode:'tozero', gridcolor:'#e8edf5' },
-    height: 400,
+    xaxis:  { title: '', range: xr, matches:'x2', showticklabels:false, gridcolor:'#e8edf5' },
+    yaxis:  { title: 'V (kip/ft)', domain:[0.56,1], rangemode:'tozero', gridcolor:'#e8edf5' },
+    xaxis2: { title: xTitle, range: xr, gridcolor:'#e8edf5' },
+    yaxis2: { title: 'M (kip·ft/ft)' + (d.note ? '<br><span style="font-size:10px">' + d.note.trim() + '</span>' : ''), domain:[0,0.44], rangemode:'tozero', gridcolor:'#e8edf5' },
+    ...pltRoom(el, T, 430, 6),
     annotations: [
-      { xref:'x2', x:xs[0], yref:'paper', y:-0.10, text:faceLabel, showarrow:false, font:{size:10,color:PLT.warn} },
-      { xref:'x2', x:xs[xs.length-1], yref:'paper', y:-0.10, text:tipLabel, showarrow:false, font:{size:10,color:PLT.dim} },
+      { xref:'paper', x:0, xanchor:'left', yref:'paper', y:0.5, text:faceLabel, showarrow:false, font:{size:10,color:PLT.warn} },
+      { xref:'paper', x:1, xanchor:'right', yref:'paper', y:0.5, text:tipLabel, showarrow:false, font:{size:10,color:PLT.dim} },
     ],
   }), PLT_CFG);
 }
@@ -5174,29 +5205,39 @@ function rwPileWaterEq(w, mem, F) {   // RW2H3: the Footing tab step for the upl
      {sym:'F_{w}', desc:'uplift force on the ' + mem, val:F(w.F,1), unit:'lb/ft'},
      {sym:'M_{w}', desc:'uplift moment about the face', val:F(w.M,1), unit:'lb·ft/ft'}]);
 }
+// RVWG (2026-12-23): the downward load of the case the heel is designed for: the governing combination less the bearing, the full downward load without
+// relief, or the MassDOT dead load rule (was always the first). { wu (psf), gw: backfill slope (psf/ft), Pv at the heel end (lb/ft), relief, name }
+function rwHeelLoad(r) {
+  const gT = r.V_wedge_heel > 0 ? r.inp.gamma_s * Math.tan(r.inp.beta * Math.PI / 180) : 0;
+  if (r.heel_md_governs) return { wu: r.w_soil_col + r.inp.gamma_c * r.tf_ft, gw: gT, Pv: 0, relief: false, name: 'MassDOT rule: dead load at 1.0, no bearing relief' };
+  if (r.heel_case === 'norelief') return { wu: r.wu_heel_max, gw: r.gHeel_max[0] * r.etaMx * gT, Pv: r.Pv_heel_max || 0, relief: false, name: 'full downward load, no bearing relief' };
+  return { wu: r.wu_heel, gw: r.gHeel[0] * r.etHeel * gT, Pv: r.Pv_heel || 0, relief: true, name: '' };
+}
 function plotHeelSM(r) {
   const { inp } = r;
   const N = 40, xs=[], Vs=[], Ms=[];
   // RVWA (2026-12-23): the backfill wedge beyond the section and P_a,V at the heel end (were left out of the diagram, so it did not end at M_u, V_u)
-  const gw = r.gHeel[0] * r.etHeel * (r.V_wedge_heel > 0 ? inp.gamma_s * Math.tan(inp.beta * Math.PI / 180) : 0), dT = r.ts_bot_ft - r.ts_top_ft, Pv = r.Pv_heel || 0;
+  const HL = rwHeelLoad(r), gw = HL.gw, dT = r.ts_bot_ft - r.ts_top_ft, Pv = HL.Pv;   // RVWG
   for (let i=0;i<=N;i++) {
     const t=i/N, x=t*inp.Lh;
     const L = inp.Lh - x;                              // remaining cantilever beyond section
     const Vd = gw * ((dT + x) * L + L * L / 2) + Pv, Md = gw * ((dT + x) * L * L / 2 + L * L * L / 3) + Pv * L;
+    if (!HL.relief) { Vs.push((HL.wu * L + Vd) / 1000); Ms.push((HL.wu * L * L / 2 + Md) / 1000); xs.push(x); continue; }   // RVWG
     if (r.heelPile) {   // RWPL 8d: pile-row line loads beyond the section
       const pr = r.heelPile.rows.filter(rw => rw.a > x + 1e-9), ww = rwPileWaterBeyond(r.heelPile.water, x);   // RW2H3
-      Vs.push(Math.abs(r.wu_heel*L + Vd - pr.reduce((t2, rw) => t2 + rw.q, 0) - ww.F)/1000); Ms.push(Math.abs(r.wu_heel*L*L/2 + Md - pr.reduce((t2, rw) => t2 + rw.q*(rw.a - x), 0) - ww.M)/1000); xs.push(x); continue;
+      Vs.push((r.wu_heel*L + Vd - pr.reduce((t2, rw) => t2 + rw.q, 0) - ww.F)/1000); Ms.push((r.wu_heel*L*L/2 + Md - pr.reduce((t2, rw) => t2 + rw.q*(rw.a - x), 0) - ww.M)/1000); xs.push(x); continue;
     }
     const q_at = r.q0h + (r.qLh - r.q0h)*t;           // upward bearing at section x
     // Loads on free side (x → tip): uniform wu down, trapezoid q_at→qLh up
     const ub = r.hcG_up ? rwUpBeyond(r.hcG_up, x) : null;   // RWUP: soil + water pieces (ACI with water)
     const V = (r.wu_heel*L + Vd - (ub ? ub.F : (q_at + r.qLh)/2*L))/1000;
     const M = (r.wu_heel*L*L/2 + Md - (ub ? ub.M : (q_at*L*L/2 + (r.qLh - q_at)*L*L/3)))/1000;
-    Vs.push(Math.abs(V)); Ms.push(Math.abs(M)); xs.push(x);
+    Vs.push(V); Ms.push(M); xs.push(x);   // RVWG: signed (+ down, tension on top); was the absolute value, which folded a reversal up
   }
-  plotCantSM('plt-heel-sm', 'Heel — Factored Shear & Moment (from back face)',
+  const sg = v => v < 0 ? -1 : 1;
+  plotCantSM('plt-heel-sm', 'Heel — Factored Shear & Moment (from back face)' + (HL.name ? ' · ' + HL.name : ''),
     'Distance from back face of stem (ft)', xs, Vs, Ms, r.phiVc_heel/1000,
-    '◀ face of stem (critical)', 'heel tip');
+    '◀ face of stem (critical)', 'heel end ▶', { phiMn: sg(r.Mu_heel_net) * r.phiMn_heel / 12000, Vu: sg(Vs[0]) * r.Vu_heel / 1000, Mu: r.Mu_heel_net / 1000, sV: sg(Vs[0]), note: ' (+ tension on top)' });
 }
 
 function plotToeSM(r) {
@@ -5221,7 +5262,7 @@ function plotToeSM(r) {
   }
   plotCantSM('plt-toe-sm', 'Toe — Factored Shear & Moment (from front face)',
     'Distance from front face of stem (ft)', xs, Vs, Ms, r.phiVc_toe/1000,
-    '◀ face of stem (critical)', 'toe tip');
+    '◀ face of stem (critical)', 'toe end ▶', { phiMn: r.phiMn_toe / 12000, Vu: r.Vu_toe / 1000, Mu: Math.max(0, r.Mu_toe_net) / 1000 });
 }
 
 // ── Footing net load diagram (footing tab) ──────────────────────
@@ -5231,30 +5272,45 @@ function plotFootingLoads(r) {
   const xf = inp.Lt, xb = inp.Lt + r.ts_bot_ft;
   // RWPL 8d: on piles the upward load is the pile rows (line loads, lb/ft per ft of wall), drawn as spikes; the bearing trapezoid is not used
   const pf = r.pileFtg ? r.heel_col ? r.pileFtg.col.find(o => o.c === r.heel_col).heel : (r.heel_min_governs ? (r.pileFtg.heelMin || r.pileFtg.cmin) : (r.pileFtg.heelMax || r.pileFtg.cmax)) : null;   // RW2H3: rows of the heel set (water split out)
-  Plotly.react(el, [
-    pf ? { x: [].concat(...pf.rows.map(rw => [rw.x, rw.x, null])), y: [].concat(...pf.rows.map(rw => [0, rw.q, null])), name: 'Pile-row reactions qᵢ = Pᵢ/sᵢ (up, lb/ft; ' + pf.label + ')',
+  // RVWG (2026-12-23): the factored bearing of the combination that governs the heel and of the one that governs the toe, each as its trapezoid or
+  // partial-contact triangle (was U = 1.2D + 1.6H / Strength I as one line over B); the heel load with the backfill slope and P_a,V
+  const HL = rwHeelLoad(r), dT = r.ts_bot_ft - r.ts_top_ft, up = [];
+  const set = (col, min) => { const A = r.isAASHTO;
+    if (col) { const V = col.ftg.V, xR = V > 0 ? col.ftg.M / V : r.B / 2, e = r.B / 2 - xR, B = r.B;
+      const qt = !(V > 0) || xR <= 0 || xR >= B ? 0 : Math.abs(e) <= B / 6 ? V / B * (1 + 6 * e / B) : e > 0 ? 2 * V / (3 * xR) : 0;
+      const qh = !(V > 0) || xR <= 0 || xR >= B ? 0 : Math.abs(e) <= B / 6 ? V / B * (1 - 6 * e / B) : e < 0 ? 2 * V / (3 * (B - xR)) : 0;
+      return { key: 'col_' + col.key, name: col.name, z: rwbpZone(r, { kind: 'lin', xR, qt, qh }) }; }
+    const c = rwbpCombos(r).list.find(o => o.key === (A ? (min ? 's1at' : 's1t') : (min ? 'u09' : 'u12')));
+    return { key: c.key, name: A ? (min ? 'Strength Ia' : 'Strength I') : (min ? 'U = 0.9D + 1.6H' : 'U = 1.2D + 1.6H'), z: rwbpZone(r, c) }; };
+  if (!pf) { const h = set(r.heel_col, r.heel_min_governs), t = set(r.toe_col, r.toe_min_governs), same = h.key === t.key;
+    const tr = (o, who, line, fill) => o.z.none || up.push(Object.assign({ x: [0, o.z.x0, o.z.x0, o.z.x1, o.z.x1, r.B], y: [0, 0, o.z.q0, o.z.q1, 0, 0], name: 'Factored bearing q<sub>u</sub> (up), ' + o.name + ': ' + who,
+      mode: 'lines', line, hovertemplate: 'x = %{x:.2f} ft<br>q<sub>u</sub> = %{y:,.0f} psf<extra></extra>' }, fill ? { fill: 'tozeroy', fillcolor: fill } : {}));
+    tr(h, same ? 'heel and toe' : 'heel', { color: PLT.pass, width: 2.5 }, PLT.passFill);
+    if (!same) tr(t, 'toe', { color: PLT.pass, width: 2, dash: 'dash' }); }
+  const T = [
+    ...(!pf ? [] : [{ x: [].concat(...pf.rows.map(rw => [rw.x, rw.x, null])), y: [].concat(...pf.rows.map(rw => [0, rw.q, null])), name: 'Pile-row reactions qᵢ = Pᵢ/sᵢ (up, lb/ft; ' + pf.label + ')',
       mode:'lines+markers', line:{ color: PLT.pass, width: 4 }, marker:{ size: 7 },
-      hovertemplate:'pile row at x = %{x:.2f} ft<br>q = %{y:,.0f} lb/ft<extra></extra>' } :
-    { x: [0, r.B], y: [r.qu_toe, r.qu_heel], name: 'Factored bearing qᵤ (up)',
-      mode:'lines', line:{ color: PLT.pass, width: 2.5 }, fill:'tozeroy', fillcolor: PLT.passFill,
-      hovertemplate:'x = %{x:.2f} ft<br>qᵤ = %{y:,.0f} psf<extra></extra>' },
-    { x: [xb, r.B], y: [-r.wu_heel, -r.wu_heel], name: 'Heel load wᵤ (down)',
+      hovertemplate:'pile row at x = %{x:.2f} ft<br>q = %{y:,.0f} lb/ft<extra></extra>' }]),
+    ...(pf ? [] : up),
+    { x: [xb, xb, r.B, r.B], y: [0, -(HL.wu + HL.gw * dT), -(HL.wu + HL.gw * (dT + inp.Lh)), 0], name: 'Heel load w<sub>u</sub> (down)' + (HL.name ? ', ' + HL.name : ''),
       mode:'lines', line:{ color: PLT.fail, width: 2.5 }, fill:'tozeroy', fillcolor: PLT.failFill,
-      hovertemplate:'wᵤ = %{y:,.0f} psf<extra></extra>' },
+      hovertemplate:'x = %{x:.2f} ft<br>w<sub>u</sub> = %{y:,.0f} psf<extra></extra>' },
     { x: [0, xf], y: [-r.wu_toe_down, -r.wu_toe_down], name: 'Toe self-wt (down)',
       mode:'lines', line:{ color: PLT.warn, width: 2, dash:'dot' },
       hovertemplate:'w = %{y:,.0f} psf<extra></extra>' },
-  ], pltLayout({
+  ];
+  Plotly.react(el, T, pltLayout({
     title: { text: 'Factored Loads on Footing (up +, down −)', font:{ size: 13 } },
     xaxis: { title: 'Distance from toe (ft)', range:[0, r.B], gridcolor:'#e8edf5' },
     yaxis: { title: pf ? 'psf (distributed) · lb/ft (pile rows)' : 'Pressure (psf)', gridcolor:'#e8edf5' },
-    height: 300,
+    ...pltRoom(el, T, 340),
     shapes: [
       { type:'rect', x0:xf, x1:xb, y0:0, y1:1, yref:'paper',
         fillcolor:'rgba(90,106,128,0.10)', line:{ width:0 } },
     ],
     annotations: [
-      { x:(xf+xb)/2, y:1.04, yref:'paper', text:'stem', showarrow:false, font:{size:10,color:PLT.dim} },
+      { x:(xf+xb)/2, y:1, yanchor:'bottom', yref:'paper', text:'stem', showarrow:false, font:{size:10,color:PLT.dim} },
+      ...(HL.Pv > 0 ? [{ x: r.B, y: -(HL.wu + HL.gw * (dT + inp.Lh)), text: 'γP<sub>a,V</sub> at the heel end = ' + f(HL.Pv, 0) + ' lb/ft (down)', showarrow: true, arrowhead: 2, ax: -130, ay: -22, font: { size: 10, color: PLT.fail } }] : []),
     ],
   }), PLT_CFG);
 }
@@ -6979,7 +7035,8 @@ function renderStem(r) {
   <div class="card" style="margin-bottom:16px;">
     <div class="card-hd"><span class="card-title">Factored Shear &amp; Moment Diagrams — V(z), M(z)</span>
       <span class="card-ref">vertical orientation matches structure · blue dashes = end of S1 (S3–S1 lap)</span></div>
-    <div class="card-body"><div id="plt-stem-sm"></div></div>
+    <div class="card-body"><div id="plt-stem-sm"></div>
+      <p style="margin:6px 0 0;font-size:11.5px;color:var(--muted);">M<sub>u</sub> and V<sub>u</sub> are plotted for each limit state the stem is designed for. φM<sub>n</sub> is that of the back-face bars present at each height, their stress in proportion to the embedment beyond the section up to ℓ<sub>d</sub> (as in Mid Step 3). φV<sub>c</sub> is checked at the base and at mid-height only.</p></div>
   </div>`;
 
   clearPlots('stem');
@@ -9026,7 +9083,7 @@ function buildCrossSection(r) {
   const PGAP = 10, PP_W = 55;                                            // RWPS: passive zero line in front of the toe; its largest ordinate
   const ML  = Math.max(60, PGAP + PP_W + 16 + FS.d + 8, PGAP + 9.5 * FS.s + 8);   // left: passive diagram + its labels, D_f dimension   (was 60)
   const ACT_W = 160;                                                     // RWPS: lateral diagrams' width (= the former ACT_MAX_W)
-  const MR  = 6 + FS.d + FS.b + 10 + 16 + ACT_W + 8 + 10.5 * FS.s + 8;    // right: dimensions, lateral diagrams, label column   (was 190)
+  const MR  = 6 + FS.d + FS.b + 10 + 16 + (r.dH_slope > 0 ? FS.b + 10 : 0) + ACT_W + 8 + 10.5 * FS.s + 8;    // right: dimensions, lateral diagrams, label column   (was 190)
   const SVG_W = ML + drawW + MR;                                         // RWPS: was 820
 
   const Hs_px    = inp.Hs      * SCALE;
@@ -9046,8 +9103,8 @@ function buildCrossSection(r) {
   const off_c   = 7 + bar_hpx;                     // critical-section tag baseline above the stem top
   const off_d   = off_c + FS.s + 8;                // stem-top width dimension line
   const off_col = off_d + FS.d + 12;               // column-load arrow tail
-  const rise0   = inp.beta > 0 ? Lh_px * 0.6 * Math.tan(toRad(inp.beta)) : 0;
-  const MT = 10 + Math.max(off_d + FS.d + 4, r.q_sur_eff > 0 ? 22 + FS.m : 0,
+  const rise0   = (r.dH_slope || 0) * SCALE;       // RVWG: the whole slope, to the heel end (was 0.6 L_h of it)
+  const MT = 10 + Math.max(off_d + FS.d + 4, r.q_sur_eff > 0 ? rise0 + 22 + FS.m : 0,
     r.hasCol ? off_col + 9 + FS.m + 4 : 0, rise0 > 0 ? rise0 + FS.s + 6 : 0);
   // RWTS-2: rows below the footing (shear key + its tag, bearing ordinates + their labels, two dimension rows, scale bar)
   const brg_ord = 50 / Math.max(Math.max(r.q_toe, r.q_heel, inp.qa) * 1.15, 50);   // = BRG_SCALE below
@@ -9073,6 +9130,10 @@ function buildCrossSection(r) {
   // RWHP (2026-11-07): the retained grade h_p below the stem top; the retained side (soil, water, surcharge, active pressure) is drawn
   // from it with rS (H → H_ret, wt_d → wt_r); r and y_top unchanged at h_p = 0
   const rS = rwHpView(r), hp_px = (r.h_p || 0) * SCALE, y_gr = y_top + hp_px, Hsr_px = Hs_px - hp_px, Hr_px = H_px - hp_px;
+  // RVWG (2026-12-23): the backfill between the stem back face and the vertical plane through the heel end, its surface rising at β from the
+  // back face at the grade to H′ on that plane (was a level block, a short sloped line, and the pressures over H)
+  const dHs_px = (r.dH_slope || 0) * SCALE, tanB = Math.tan(toRad(inp.beta || 0)), xBk = y => x_btop + (x_bbot - x_btop) * Math.max(0, Math.min(1, (y - y_top) / Math.max(Hs_px, 1e-9)));   // back face at y
+  const x_g = xBk(y_gr), y_sl = x => y_gr - Math.max(0, x - x_g) * tanB, y_hp = y_gr - dHs_px, rP = rwPlaneView(r);
 
 
   // Pressure scales — RWPS: the lateral and passive diagrams are drawn by rwpsLateral / rwpsPassive (off the structure)
@@ -9101,32 +9162,28 @@ function buildCrossSection(r) {
     <marker id="cs-ag" markerWidth="6" markerHeight="5" refX="6" refY="2.5" orient="auto">
       <polygon points="0 0,6 2.5,0 5" fill="#0f7a5a"/>
     </marker>
-    <marker id="cs-dn" markerWidth="5" markerHeight="5" refX="2.5" refY="5" orient="auto">
-      <polygon points="0 0,5 0,2.5 5" fill="#b96400"/>
+    <marker id="cs-dn" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto">
+      <polygon points="0 0,5 2.5,0 5" fill="#b96400"/>
     </marker>
-    <marker id="cs-col" markerWidth="7" markerHeight="7" refX="3.5" refY="7" orient="auto">
-      <polygon points="0 0,7 0,3.5 7" fill="#8b0000"/>
+    <marker id="cs-col" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0,7 3.5,0 7" fill="#8b0000"/>
     </marker>
   </defs>`;
 
   { const y_top = y_gr, r = rS, Hs_px = Hsr_px;   // RWHP: retained side from the grade
   // ── Ground lines ─────────────────────────────────────────────
-  s += `<line x1="${x_bbot-4}" y1="${y_top}" x2="${x_heel+4}" y2="${y_top}"
-    stroke="#7a6030" stroke-width="0.9" stroke-dasharray="5,4"/>`;
+  s += `<line x1="${x_g}" y1="${y_top}" x2="${x_heel+4}" y2="${y_sl(x_heel+4)}"
+    stroke="#7a6030" stroke-width="${dHs_px > 0 ? 1.4 : 0.9}"${dHs_px > 0 ? '' : ' stroke-dasharray="5,4"'}/>`;   // RVWG: along the slope
   s += `<line x1="${x_toe}" y1="${y_grdetoe}" x2="${x_ftoe+4}" y2="${y_grdetoe}"
     stroke="#7a6030" stroke-width="0.9" stroke-dasharray="5,4"/>`;   // RWPS: from the toe (was 16 in front of it, over the passive diagram)
   s += `<text x="${x_toe-PGAP}" y="${y_grdetoe-4}" font-size="8" fill="#7a6030" text-anchor="end">GL (toe)</text>`;   // RWPS: above the passive diagram's zero point
 
   // ── Soil — retained (heel side) ──────────────────────────────
   s += `<g data-layer="soil">`;
-  s += `<rect x="${x_bbot}" y="${y_top}" width="${Lh_px}" height="${Hs_px+tf_px}"
+  s += `<polygon points="${x_g},${y_top} ${x_heel},${y_hp} ${x_heel},${y_ftop} ${x_bbot},${y_ftop}"
     fill="url(#cs-h1)" stroke="${SC}" stroke-width="0.5" stroke-opacity="0.3"
-    data-tip="<b>Retained backfill</b><br>γ = ${f(inp.gamma_s,0)} pcf · φ = ${f(inp.phi,0)}°<br>Kₐ = ${f(r.Ka,4)} · β = ${f(inp.beta,0)}°<br>Height ${r.h_p > 0 ? 'H_ret' : 'H'} = ${f(r.H,2)} ft"/>`;
-  if (inp.beta > 0) {
-    const run = Lh_px*0.6, rise = run*Math.tan(toRad(inp.beta));
-    s += `<line x1="${x_bbot}" y1="${y_top}" x2="${x_bbot+run}" y2="${y_top-rise}" stroke="${SC}" stroke-width="1.3"/>`;
-    s += `<text x="${x_bbot+run+3}" y="${y_top-rise+4}" font-size="8" fill="${SC}">β=${inp.beta}°</text>`;
-  }
+    data-tip="<b>Retained backfill</b><br>γ = ${f(inp.gamma_s,0)} pcf · φ = ${f(inp.phi,0)}°<br>Kₐ = ${f(r.Ka,4)} · β = ${f(inp.beta,0)}°<br>Height ${r.h_p > 0 ? 'H_ret' : 'H'} = ${f(r.H,2)} ft${dHs_px > 0 ? `<br>On the plane through the heel end H′ = ${f(r.Hp,2)} ft` : ''}"/>`;
+  if (dHs_px > 0) s += `<text x="${x_g + 0.4 * (x_heel - x_g)}" y="${y_sl(x_g + 0.4 * (x_heel - x_g) - 2.4 * FS.s) + FS.s + 4}" font-size="8" fill="${SC}" text-anchor="middle" font-weight="700">β = ${inp.beta}°</text>`;
   s += `</g>`;
 
   // ── Water table (retained side) ──────────────────────────────
@@ -9135,23 +9192,25 @@ function buildCrossSection(r) {
     const y_wt  = y_top + wt_px;                  // y of water surface
     const wtip = `<b>Water table</b><br>Depth = ${f(r.wt_d_top ?? r.wt_d,2)} ft below top${inp.wt_mode==='elev'?` (El ${f(inp.el_gw,1)})`:''}<br>Water head at base h_w = ${f(r.hw,2)} ft<br>γ_sat = ${f(r.gamma_sat,0)} pcf · γ′ = ${f(r.gamma_s_sub,1)} pcf<br>F_hyd = ${f(r.F_hyd,0)} lb/ft · Uplift = ${f(r.F_uplift,0)} lb/ft`;
     s += `<g data-layer="water">`;
-    // Saturated zone: from WT down to base of footing, tinted blue over the soil
-    s += `<rect x="${x_bbot}" y="${y_wt}" width="${Lh_px}" height="${(y_fbot - y_wt)}"
+    // Saturated zone: from WT down to the footing, tinted blue over the soil
+    const xw0 = xBk(y_wt);   // RVWG: from the back face at the water level, over the footing (was over the footing concrete too)
+    if (y_wt < y_ftop) s += `<polygon points="${xw0},${y_wt} ${x_heel},${y_wt} ${x_heel},${y_ftop} ${x_bbot},${y_ftop}"
       fill="rgba(51,153,255,0.16)" data-tip="${wtip}"/>`;
     // Water table line + triangle symbol
-    s += `<line x1="${x_bbot}" y1="${y_wt}" x2="${x_heel+8}" y2="${y_wt}"
+    s += `<line x1="${xw0}" y1="${y_wt}" x2="${x_heel+8}" y2="${y_wt}"
       stroke="#1f7fd6" stroke-width="1.4"/>`;
     // ▽ groundwater symbol at right end
     const tx = x_heel + 2, ty = y_wt;
     s += `<path d="M ${tx-5} ${ty-1} L ${tx+5} ${ty-1} L ${tx} ${ty+6} Z" fill="#1f7fd6"/>`;
     s += `<line x1="${tx-7} " y1="${ty+3}" x2="${tx+7}" y2="${ty+3}" stroke="#1f7fd6" stroke-width="0.9"/>`;
     s += `<line x1="${tx-4}" y1="${ty+5}" x2="${tx+4}" y2="${ty+5}" stroke="#1f7fd6" stroke-width="0.9"/>`;
-    s += `<text x="${x_heel-14}" y="${y_wt+FS.s+3}" font-size="8" fill="#1f7fd6" font-weight="600" text-anchor="end">W.T. (${inp.wt_mode==='elev'?'El '+f(inp.el_gw,1):'−'+f(r.wt_d_top ?? r.wt_d,1)+' ft'})</text>`;
-    s += `<text x="${x_heel-14}" y="${y_wt+2*FS.s+7}" font-size="7.5" fill="#1f7fd6" text-anchor="end" opacity="0.85">saturated γ'=${f(r.gamma_s_sub,0)} pcf</text>`;
+    const yl = y_wt + 2*FS.s + 8 > y_ftop ? Math.min(y_wt, y_ftop) - 2*FS.s - 13 : y_wt;   // RVWG: above the line when there is no room over the footing (was over the footing bars)
+    s += `<text x="${x_heel-14}" y="${yl+FS.s+3}" font-size="8" fill="#1f7fd6" font-weight="600" text-anchor="end">W.T. (${inp.wt_mode==='elev'?'El '+f(inp.el_gw,1):'−'+f(r.wt_d_top ?? r.wt_d,1)+' ft'})</text>`;
+    s += `<text x="${x_heel-14}" y="${yl+2*FS.s+7}" font-size="7.5" fill="#1f7fd6" text-anchor="end" opacity="0.85">saturated γ'=${f(r.gamma_s_sub,0)} pcf</text>`;
     s += `</g>`;
   }
   // RWTS-2: ground-line label inside the backfill under the line at the heel end (was beside the heel, on the dimension lines)
-  s += `<text x="${x_heel-4}" y="${y_top+FS.s+3}" font-size="8" fill="#7a6030" text-anchor="end">GL (back)</text>`;
+  s += `<text x="${x_heel-4}" y="${y_sl(x_heel - 4 - 5 * FS.s) + FS.s + 3}" font-size="8" fill="#7a6030" text-anchor="end">GL (back)</text>`;
 
   // Toe soil
   if (Df_px > 1) {
@@ -9164,24 +9223,24 @@ function buildCrossSection(r) {
   if (r.q_sur_eff > 0) {
     const stip = (r.isAASHTO && r.q_ll_aashto > 0)
       ? `<b>Live-load surcharge (LS)</b><br>h_eq = ${f(r.heq,2)} ft (AASHTO ${r.inp.aashto.heq_mode==='manual'?'manual':heqCols(r.H, r.aashtoR.ls_dir).tbl})<br>q_LS = γ·h_eq = ${f(r.q_ll_aashto,0)} psf${inp.q_sur>0?`<br>+ dead qs = ${f(inp.q_sur,0)} psf`:''}<br>Lateral: Kₐ·q = ${f(r.Ka*r.q_sur_eff,0)} psf (uniform)`
-      : `<b>Surcharge</b><br>qs = ${f(inp.q_sur,0)} psf<br>Lateral: Kₐ·qs = ${f(r.Ka*inp.q_sur,0)} psf (uniform)<br>P_sur = ${f(r.Pa_sur_h,0)} lb/ft at H/2`;
+      : `<b>Surcharge</b><br>qs = ${f(inp.q_sur,0)} psf<br>Lateral: Kₐ·qs = ${f(r.Ka*inp.q_sur,0)} psf (uniform)<br>P_sur = ${f(r.Pa_sur_h,0)} lb/ft at H${r.dH_slope > 0 ? '′' : ''}/2`;
     s += `<g data-layer="surcharge">`;
     const na = Math.min(6, Math.max(3, Math.floor(Lh_px/18)));
     for (let i=0;i<na;i++) {
-      const ax = x_bbot+(i+0.5)/na*Lh_px;
-      s += `<line x1="${ax}" y1="${y_top-16}" x2="${ax}" y2="${y_top}"
+      const ax = x_bbot+(i+0.5)/na*Lh_px, ya = y_sl(ax);   // RVWG: on the slope
+      s += `<line x1="${ax}" y1="${ya-16}" x2="${ax}" y2="${ya}"
         stroke="#b96400" stroke-width="1.2" marker-end="url(#cs-dn)"/>`;
     }
-    s += `<rect x="${x_bbot}" y="${y_top-18}" width="${Lh_px}" height="20" fill="transparent" data-tip="${stip}"/>`;
-    s += `<line x1="${x_bbot+2}" y1="${y_top-16}" x2="${x_bbot+Lh_px-2}" y2="${y_top-16}"
+    s += `<polygon points="${x_bbot},${y_sl(x_bbot)-18} ${x_heel},${y_hp-18} ${x_heel},${y_hp+2} ${x_bbot},${y_sl(x_bbot)+2}" fill="transparent" data-tip="${stip}"/>`;
+    s += `<line x1="${x_bbot+2}" y1="${y_sl(x_bbot+2)-16}" x2="${x_bbot+Lh_px-2}" y2="${y_sl(x_bbot+Lh_px-2)-16}"
       stroke="#b96400" stroke-width="1.3"/>`;
     const lbl = (r.isAASHTO && r.q_ll_aashto > 0)
       ? (inp.q_sur > 0
           ? `q = ${f(r.q_sur_eff,0)} psf (qs + γ·h_eq)`
           : `q_LS = γ·h_eq = ${f(r.q_ll_aashto,0)} psf`)
       : `qs = ${inp.q_sur} psf`;
-    s += `<text x="${x_bbot+Lh_px/2}" y="${y_top-20}" font-size="8" fill="#b96400"
-      text-anchor="middle" font-weight="700">${lbl}</text>`;
+    s += `<text x="${dHs_px > 0 ? x_heel : x_bbot+Lh_px/2}" y="${y_hp-20}" font-size="8" fill="#b96400"
+      text-anchor="${dHs_px > 0 ? 'end' : 'middle'}" font-weight="700">${lbl}</text>`;
     s += `</g>`;
   }
 
@@ -9244,8 +9303,8 @@ function buildCrossSection(r) {
   const k1tip = (r.keyR && r.keyR.rf) ? `<b>K1 — shear key</b><br>#${r.keyR.rf.sel.bar.num} @ ${r.keyR.rf.sel.spacing}″ o.c., toe face, hooked into the footing` : '';
 
   // ── ACTIVE / SURCHARGE / WATER and PASSIVE: RWPS, drawn after the text scaling below (rwpsLateral / rwpsPassive) ──
-  const acttip = `<b>Active earth pressure</b><br>Kₐ = ${f(r.Ka,4)} (${inp.beta>0?'sloped backfill':'Rankine, level'})<br>P_a = ${f(r.Pa_tri,0)} lb/ft at H/3 = ${f(r.H/3,2)} ft<br>p at base = ${f(r.p_ftg_base,0)} psf${r.p_top > 0 ? ` (incl. Kₐ·q_s = ${f(r.p_top,0)} psf, drawn as the surcharge band)` : ''}${r.hasWT?`<br>Breaks at W.T.: γ above → γ′ = ${f(r.gamma_s_sub,1)} pcf below`:''}<br>M_OT = ${f(r.Mo/1000,1)} kip·ft/ft`;
-  const striptip = r.q_sur_eff > 0 ? `<b>Surcharge lateral band</b><br>Kₐ·q = ${f(r.Ka * r.q_sur_eff,0)} psf (uniform over H)<br>P_sur = ${f(r.Pa_sur_h,0)} lb/ft at H/2<br>M = ${f(r.Mo_sur/1000,2)} kip·ft/ft` : '';
+  const acttip = `<b>Active earth pressure</b><br>Kₐ = ${f(r.Ka,4)} (${inp.beta>0?'sloped backfill':'Rankine, level'})<br>P_a = ${f(r.Pa_tri,0)} lb/ft at y = ${f(r.y_Pa,2)} ft above the base${r.hasWT ? '' : r.dH_slope > 0 ? ' (H′/3)' : r.h_p > 0 ? ' (H_ret/3)' : ' (H/3)'}${r.dH_slope > 0 ? `<br>On the plane through the heel end, H′ = ${f(r.Hp,2)} ft` : ''}<br>p at base = ${f(rP.p_ftg_base,0)} psf${r.p_top > 0 ? ` (incl. Kₐ·q_s = ${f(r.p_top,0)} psf, drawn as the surcharge band)` : ''}${r.hasWT?`<br>Breaks at W.T.: γ above → γ′ = ${f(r.gamma_s_sub,1)} pcf below`:''}<br>M_OT = ${f(r.Mo/1000,1)} kip·ft/ft`;
+  const striptip = r.q_sur_eff > 0 ? `<b>Surcharge lateral band</b><br>Kₐ·q = ${f(r.Ka * r.q_sur_eff,0)} psf (uniform over H${r.dH_slope > 0 ? '′' : r.h_p > 0 ? '_ret' : ''} = ${f(rP.H,2)} ft)<br>P = ${f(r.Ka * r.q_sur_eff * rP.H,0)} lb/ft at half that height` : '';
   const hytip = `<b>Hydrostatic pressure</b><br>u = γ_w·h_w = ${f(r.p_hyd_base,0)} psf at base<br>F_hyd = ${f(r.F_hyd,0)} lb/ft at h_w/3<br>Uplift on base U = ${f(r.F_uplift,0)} lb/ft ↑<br>Acts <i>in addition to</i> effective earth pressure`;
   const ptip = `<b>Passive resistance</b><br>K_p = ${f(r.Kp,4)} · D_f = ${f(r.Df,2)} ft<br>p at base = ${f(p_pass_base,0)} psf<br>P_p = ${f(r.Pp_full,0)} lb/ft (computed)<br>${inp.inclPassive?'<b style=&#39;color:#7fd6a8&#39;>Included</b> in sliding &amp; O.T.':'<b style=&#39;color:#ffb84d&#39;>Neglected</b> (toggle off) — conservative'}`;
   const pktip = `<b>Passive on the shear key</b><br>D_f → D_f + d_k<br>P_p,key = ${f(r.Pp_key,0)} lb/ft`;
@@ -9285,8 +9344,8 @@ function buildCrossSection(r) {
 
   // RWPS: lateral diagrams beyond the heel dimensions, passive in front of the toe (text at the drawing's sizes)
   const vx1 = x_heel+6+FS.d, vx2 = vx1+FS.b+10;   // RWTS-2: room for the text along each line (was x_heel+14, +30)
-  const x_a0 = vx2 + 16;
-  s += rwpsLateral(rS, { x0: x_a0, yTop: y_gr, yBot: y_fbot,   // RWHP: from the retained grade (rS: H_ret, wt_r)
+  const x_a0 = vx2 + 16 + (dHs_px > 0 ? FS.b + 10 : 0);   // RVWG: + the H′ dimension
+  s += rwpsLateral(rP, { x0: x_a0, yTop: y_hp, yBot: y_fbot,   // RVWG: on the plane through the heel end, H′ high (RWHP: from the retained grade)
     sc: SCALE, W: ACT_W, xLab: x_a0 + ACT_W + 8, fs: FS.s, mk: 'cs-ar',
     tipSoil: acttip, tipSur: striptip, tipWat: hytip });
   const PAS = r.Df > 0 ? rwpsPassive(r, { xToe: x_toe, yFbot: y_fbot, sc: SCALE, gap: PGAP, W: PP_W, fs: FS.s, mk: 'cs-ag', tip: ptip, tipKey: pktip }) : null;
@@ -9308,10 +9367,12 @@ function buildCrossSection(r) {
   s += dV(vx1, y_ftop, y_fbot,  `tf=${inp.tf}"`, false, FS.d);
   s += dV(vx1, y_top,  y_ftop,  `Hs=${f(inp.Hs,1)}'`, false, FS.d);
   s += dV(vx2, y_top,  y_fbot,  `H=${f(r.H,2)}'`, true, FS.b);
+  if (dHs_px > 0) { s += dV(vx2 + FS.b + 10, y_hp, y_fbot, `H′=${f(r.Hp,2)}'`, true, FS.b);
+    s += `<line x1="${x_heel+4}" y1="${y_hp}" x2="${x_a0}" y2="${y_hp}" stroke="#5a6a80" stroke-width="0.7" stroke-dasharray="2,3"/>`; }   // RVWG: the pressure plane's height
   const xDf = PAS ? PAS.xMin - 14 : x_toe - 14;   // RWPS: left of the passive diagram (was through it); the key depth under D_f
   if (r.Df > 0.05) s += dV(xDf, y_grdetoe, y_fbot, `Df=${f(r.Df,2)}'`, false, FS.d);
   if (PAS && PAS.key) s += dV(xDf, y_fbot, PAS.yK, `dk=${f(inp.dk,0)}"`, false, FS.d);
-  if (hp_px > 0) s += dV(x_bbot + 6 + FS.d, y_top, y_gr, `hp=${f(r.h_p,2)}'`, false, FS.d);   // RWHP: the stem projection above the retained grade
+  if (hp_px > 0) s += `<line x1="${x_ftoe-9}" y1="${y_gr}" x2="${x_g}" y2="${y_gr}" stroke="#7a6030" stroke-width="0.8" stroke-dasharray="3,3"/>` + dV(x_ftoe - 9, y_top, y_gr, `hp=${f(r.h_p,2)}'`, false, FS.d);   // RWHP: the stem projection above the retained grade; RVWG: in front of the stem (was in the backfill, over the bar labels)
 
   s += dL(x_ftoe, x_btop, y_top-off_d, `${f(inp.ts_top,0)}" top`, false, FS.d);
   s += `</g>`;
@@ -9975,8 +10036,8 @@ function buildOverviewSVG(r) {
 
   // RWTS: room above the stem top for what is drawn there (stem-top dimension, barrier, surcharge, column load, backfill slope)
   const bar_px  = r.hasBarrier ? r.bar_h_ft * SCALE : 0;
-  const rise_px = inp.beta > 0 ? Lh_px * 0.55 * Math.tan(toRad(inp.beta)) : 0;
-  const needTop = Math.max(24 + bar_px, r.q_sur_eff > 0 ? 36 : 0, r.hasCol ? 62 : 0, rise_px > 0 ? rise_px + 16 : 0);
+  const rise_px = (r.dH_slope || 0) * SCALE;   // RVWG: the whole slope, to the heel end (was 0.55 L_h of it)
+  const needTop = Math.max(24 + bar_px, r.q_sur_eff > 0 ? rise_px + 36 : 0, r.hasCol ? 62 : 0, rise_px > 0 ? rise_px + 16 : 0);
   const MT = 58 + needTop;   // title + two subtitle lines, then needTop
 
   const OX = ML;
@@ -9996,6 +10057,9 @@ function buildOverviewSVG(r) {
   const y_grade_toe  = OY - Df_add_px;
   // RWHP (2026-11-07): the retained side drawn from the grade h_p below the stem top (rS: H → H_ret, wt_d → wt_r); unchanged at h_p = 0
   const rS = rwHpView(r), hp_px = (r.h_p || 0) * SCALE, y_gr = y_top + hp_px, Hsr_px = Hs_px - hp_px, Hr_px = H_px - hp_px;
+  // RVWG (2026-12-23): the backfill, its slope and the pressure plane H′ as on the Analysis diagram (buildCrossSection)
+  const dHs_px = (r.dH_slope || 0) * SCALE, tanB = Math.tan(toRad(inp.beta || 0)), xBk = y => x_btop + (x_bbot - x_btop) * Math.max(0, Math.min(1, (y - y_top) / Math.max(Hs_px, 1e-9)));   // back face at y
+  const x_g = xBk(y_gr), y_sl = x => y_gr - Math.max(0, x - x_g) * tanB, y_hp = y_gr - dHs_px, rP = rwPlaneView(r);
 
   // ── Vertical dim line positions (right of heel) ───────────────
   const vdim_x1 = x_heel + 14;
@@ -10045,8 +10109,8 @@ function buildOverviewSVG(r) {
     <pattern id="oc"  width="9" height="9" patternUnits="userSpaceOnUse">
       <line x1="0" y1="4.5" x2="9" y2="4.5" stroke="#5070a0" stroke-width="0.4" stroke-opacity="0.2"/>
     </pattern>
-    <marker id="m-dn"  markerWidth="5" markerHeight="5" refX="2.5" refY="5" orient="auto">
-      <polygon points="0 0,5 0,2.5 5" fill="#b96400"/>
+    <marker id="m-dn"  markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto">
+      <polygon points="0 0,5 2.5,0 5" fill="#b96400"/>
     </marker>
     <marker id="m-lft" markerWidth="6" markerHeight="5" refX="6" refY="2.5" orient="auto">
       <polygon points="0 0,6 2.5,0 5" fill="#c42121"/>
@@ -10057,8 +10121,8 @@ function buildOverviewSVG(r) {
     <marker id="m-lft-blu" markerWidth="6" markerHeight="5" refX="6" refY="2.5" orient="auto">
       <polygon points="0 0,6 2.5,0 5" fill="#0055c4"/>
     </marker>
-    <marker id="m-col" markerWidth="7" markerHeight="7" refX="3.5" refY="7" orient="auto">
-      <polygon points="0 0,7 0,3.5 7" fill="#8b0000"/>
+    <marker id="m-col" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0,7 3.5,0 7" fill="#8b0000"/>
     </marker>
   </defs>`;
 
@@ -10074,21 +10138,16 @@ function buildOverviewSVG(r) {
 
   { const y_top = y_gr, r = rS, Hs_px = Hsr_px;   // RWHP
   // ── Ground lines ──────────────────────────────────────────────
-  s += `<line x1="${x_bbot-4}" y1="${y_top}" x2="${x_heel+4}" y2="${y_top}"
-    stroke="#7a6030" stroke-width="0.8" stroke-dasharray="5,4"/>`;
+  s += `<line x1="${x_g}" y1="${y_top}" x2="${x_heel+4}" y2="${y_sl(x_heel+4)}"
+    stroke="#7a6030" stroke-width="${dHs_px > 0 ? 1.3 : 0.8}"${dHs_px > 0 ? '' : ' stroke-dasharray="5,4"'}/>`;
   s += `<line x1="${x_toe}" y1="${y_grade_toe}" x2="${x_ftoe+4}" y2="${y_grade_toe}"
     stroke="#7a6030" stroke-width="0.8" stroke-dasharray="5,4"/>`;   // RWPS: from the toe (was 24 in front of it, over the passive diagram)
   s += `<text x="${x_toe-PGAP}" y="${y_grade_toe-4}" font-size="${FS.s}" fill="#7a6030" text-anchor="end" ${HALO}>GL(toe)</text>`;
 
   // ── Retained soil (heel side) ─────────────────────────────────
-  s += `<rect x="${x_bbot}" y="${y_top}" width="${Lh_px}" height="${Hs_px+tf_px}"
+  s += `<polygon points="${x_g},${y_top} ${x_heel},${y_hp} ${x_heel},${y_ftop} ${x_bbot},${y_ftop}"
     fill="url(#oh)" stroke="${C_SOIL}" stroke-width="0.5" stroke-opacity="0.3"/>`;
-  if (inp.beta > 0) {
-    const run=Lh_px*0.55, rise=run*Math.tan(toRad(inp.beta));
-    s += `<line x1="${x_bbot}" y1="${y_top}" x2="${x_bbot+run}" y2="${y_top-rise}"
-      stroke="${C_SOIL}" stroke-width="1.3"/>`;
-    s += `<text x="${x_bbot+run+3}" y="${y_top-rise+4}" font-size="${FS.s}" fill="${C_SOIL}" ${HALO}>β=${inp.beta}°</text>`;
-  }
+  if (dHs_px > 0) s += `<text x="${x_g + 0.4 * (x_heel - x_g)}" y="${y_sl(x_g + 0.4 * (x_heel - x_g) - 2.4 * FS.s) + FS.s + 4}" font-size="${FS.s}" fill="${C_SOIL}" text-anchor="middle" font-weight="700" ${HALO}>β = ${inp.beta}°</text>`;
 
   // ── Toe soil (passive side) ───────────────────────────────────
   if (Df_px > 1) {
@@ -10100,12 +10159,12 @@ function buildOverviewSVG(r) {
   if (r.q_sur_eff > 0) {
     const na = Math.min(6, Math.max(3, Math.floor(Lh_px/18)));
     for (let i=0; i<na; i++) {
-      const ax = x_bbot+(i+0.5)/na*Lh_px;
-      s += `<line x1="${ax}" y1="${y_top-15}" x2="${ax}" y2="${y_top}"
+      const ax = x_bbot+(i+0.5)/na*Lh_px, ya = y_sl(ax);
+      s += `<line x1="${ax}" y1="${ya-15}" x2="${ax}" y2="${ya}"
         stroke="#b96400" stroke-width="1.2" marker-end="url(#m-dn)"/>`;
     }
     // Load line across arrow tails
-    s += `<line x1="${x_bbot+2}" y1="${y_top-15}" x2="${x_bbot+Lh_px-2}" y2="${y_top-15}"
+    s += `<line x1="${x_bbot+2}" y1="${y_sl(x_bbot+2)-15}" x2="${x_bbot+Lh_px-2}" y2="${y_sl(x_bbot+Lh_px-2)-15}"
       stroke="#b96400" stroke-width="1.3"/>`;
     let lbl;
     if (r.isAASHTO && r.q_ll_aashto > 0 && inp.q_sur > 0)
@@ -10114,8 +10173,8 @@ function buildOverviewSVG(r) {
       lbl = `q_LS = γ·h_eq = ${f(r.q_ll_aashto,0)} psf (h_eq=${f(r.heq,2)} ft)`;
     else
       lbl = `qs = ${inp.q_sur} psf`;
-    s += `<text x="${x_bbot+Lh_px/2}" y="${y_top-20}" font-size="${FS.m}" fill="#b96400"
-      text-anchor="middle" font-weight="700" ${HALO}>${lbl}</text>`;
+    s += `<text x="${dHs_px > 0 ? x_heel : x_bbot+Lh_px/2}" y="${y_hp-20}" font-size="${FS.m}" fill="#b96400"
+      text-anchor="${dHs_px > 0 ? 'end' : 'middle'}" font-weight="700" ${HALO}>${lbl}</text>`;
   }
 
   }   // RWHP
@@ -10131,7 +10190,7 @@ function buildOverviewSVG(r) {
   s += `<polygon points="${x_ftoe},${y_top} ${x_btop},${y_top} ${x_bbot},${y_ftop} ${x_ftoe},${y_ftop}"
     fill="url(#oc)"/>`;
   // RWTS: ground-line label inside the backfill, under the line at the heel end (was beside the heel, over the dimension lines)
-  s += `<text x="${x_heel-4}" y="${y_gr+13}" font-size="${FS.s}" fill="#7a6030" text-anchor="end" ${HALO}>GL(back)</text>`;
+  s += `<text x="${x_heel-4}" y="${y_sl(x_heel - 4 - 5 * FS.s) + 13}" font-size="${FS.s}" fill="#7a6030" text-anchor="end" ${HALO}>GL(back)</text>`;
 
   // ── Barrier on top of stem (retains no soil) ──
   if (r.hasBarrier) {
@@ -10155,12 +10214,12 @@ function buildOverviewSVG(r) {
   // ── Water table ───────────────────────────────────────────────
   if (r.hasWT) {
     const y_wt = y_gr + rS.wt_d * SCALE;   // RWHP: = y_top + d_WT at h_p = 0
-    s += `<line x1="${x_bbot-6}" y1="${y_wt}" x2="${x_heel+4}" y2="${y_wt}"
+    s += `<line x1="${xBk(y_wt)}" y1="${y_wt}" x2="${x_heel+4}" y2="${y_wt}"
       stroke="#0055c4" stroke-width="1.0" stroke-dasharray="7,4"/>`;
-    s += `<text x="${x_heel-4}" y="${Math.max(y_wt+13, y_gr+28)}" font-size="${FS.s}" fill="#0055c4" text-anchor="end" ${HALO}>▼ WT (${f(r.wt_d,1)} ft)</text>`;
+    s += `<text x="${x_heel-4}" y="${y_wt+18 > y_ftop ? Math.min(y_wt, y_ftop)-5 : Math.max(y_wt+13, y_gr+28)}" font-size="${FS.s}" fill="#0055c4" text-anchor="end" ${HALO}>▼ WT (${f(r.wt_d,1)} ft)</text>`;
   }
 
-  { const y_top = y_gr, r = rS, H_px = Hr_px;   // RWHP: the pressure diagrams from the grade
+  { const y_top = y_hp, r = rP;   // RVWG: the pressure diagrams on the plane through the heel end (RWHP: from the grade)
   // ════════════════════════════════════════════════════════════
   //  PRESSURE DIAGRAMS
   // ════════════════════════════════════════════════════════════
@@ -10208,7 +10267,9 @@ function buildOverviewSVG(r) {
   s += ovDimV(vdim_x1, y_top,  y_ftop,  `Hs=${f(inp.Hs,1)}'`,   'rot', '#5a6a80', false, FS.d);
   s += ovDimV(vdim_x2, y_top,  y_fbot,  `H=${f(r.H,2)}'`,        'rot', '#2155c4', true, FS.b);
 
-  if (hp_px > 0) s += ovDimV(x_bbot + 8 + FS.d, y_top, y_gr, `hp=${f(r.h_p,2)}'`, 'rot', '#7a6030', false, FS.d);   // RWHP: projection above the retained grade
+  if (dHs_px > 0) s += `<line x1="${x_heel+4}" y1="${y_hp}" x2="${act_left+ACT_W+4}" y2="${y_hp}" stroke="#5a6a80" stroke-width="0.7" stroke-dasharray="2,3"/>
+    <text x="${act_left+4}" y="${y_hp-5}" font-size="${FS.s}" fill="#5a6a80" ${HALO}>plane through the heel, H′=${f(r.Hp,2)}'</text>`;   // RVWG
+  if (hp_px > 0) s += `<line x1="${x_ftoe-9}" y1="${y_gr}" x2="${x_g}" y2="${y_gr}" stroke="#7a6030" stroke-width="0.8" stroke-dasharray="3,3"/>` + ovDimV(x_ftoe - 9, y_top, y_gr, `hp=${f(r.h_p,2)}'`, 'rot', '#7a6030', false, FS.d);   // RWHP: projection above the retained grade
   // Toe embedment dim
   // RWPS: left of the passive diagram when it is drawn (was 14 in front of the toe, through the diagram); the key depth under it
   const xDf = PAS ? PAS.xMin - 14 : x_toe - 14;
@@ -10510,6 +10571,9 @@ function rwpsLateral(r, o) {
     for (const c of [ym, ym + 3 * fs, ym - 3 * fs, ym + 6 * fs, ym - 6 * fs]) if (!busy(c) && c > yT + 3 * fs && c < yB - 2 * fs) { ym = c; break; }
     rows.push([ym, 'Active Ka·γ·z', R, false, 'active']);
   }
+  rows.sort((a, b) => a[0] - b[0]);   // RVWG: a line apart from the top down, then up from the base (a water table near the base wrote its rows over the base values)
+  for (let i = 1; i < rows.length; i++) rows[i][0] = Math.max(rows[i][0], rows[i - 1][0] + fs + 2);
+  for (let i = rows.length - 1, lim = yB - 3; i >= 0; i--) { if (rows[i][0] > lim) rows[i][0] = lim; lim = rows[i][0] - fs - 2; }
   rows.forEach(([y, txt, c, b, ly]) => { t += `<g data-layer="${ly}"><text x="${o.xLab}" y="${y}" font-size="${fs}" fill="${c}"${b ? ' font-weight="600"' : ''} ${h}>${txt}</text></g>`; });   // RWGR: each label in its diagram's layer (the Analysis diagram's layer toggles)
   return t;
 }
@@ -10665,6 +10729,7 @@ function rwResultRows(r) {
 // 3D VIEW TAB — Three.js interactive model
 // ================================================================
 let _3d = null;  // persistent scene state
+const RW3_OP = 0.45;   // RVWG (2026-12-23): the concrete opens translucent, so the bars show in the first view (was opaque)
 
 function render3D(r) {
   const el = document.getElementById('tab-threed');
@@ -10706,8 +10771,8 @@ function render3D(r) {
                 <input type="checkbox" id="c3d-spin"> Auto-rotate
               </label>
               <div style="color:#fff;display:flex;flex-direction:column;gap:2px;background:rgba(0,0,0,0.3);padding:5px 8px;border-radius:4px;font-family:var(--cond);font-size:10px;min-width:118px;">
-                <span style="letter-spacing:.04em;">Concrete opacity <span id="c3d-op-val" style="color:#9db4e0;font-weight:700;">100%</span></span>
-                <input type="range" id="c3d-opacity" min="10" max="100" value="100" step="5" style="width:100%;accent-color:#8899bb;cursor:pointer;">
+                <span style="letter-spacing:.04em;">Concrete opacity <span id="c3d-op-val" style="color:#9db4e0;font-weight:700;">${RW3_OP * 100}%</span></span>
+                <input type="range" id="c3d-opacity" min="10" max="100" value="${RW3_OP * 100}" step="5" style="width:100%;accent-color:#8899bb;cursor:pointer;">
               </div>
             </div>
             <div id="c3d-readout" class="c3d-panel" style="position:absolute;bottom:10px;left:12px;color:#aab;font-size:10px;font-family:var(--mono);background:rgba(0,0,0,0.35);padding:4px 9px;border-radius:4px;"></div>
@@ -10739,6 +10804,7 @@ function render3D(r) {
     sun.shadow.mapSize.set(1024,1024);
     sun.shadow.camera.left=-30; sun.shadow.camera.right=30;
     sun.shadow.camera.top=30; sun.shadow.camera.bottom=-30;
+    sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.05;   // RVWG: no shadow stripes on the lit faces
     scene.add(sun);
     const fill = new THREE.DirectionalLight(0x8899cc, 0.3);
     fill.position.set(-15, 8, -12); scene.add(fill);
@@ -10748,7 +10814,7 @@ function render3D(r) {
       groups[k] = new THREE.Group(); scene.add(groups[k]);
     });
 
-    _3d = { renderer, scene, camera, controls, groups, sun, wpx, spin:false, clip:null };
+    _3d = { renderer, scene, camera, controls, groups, sun, wpx, spin:false, clip:null, concreteOpacity: RW3_OP };
 
     // Layer toggles
     ['concrete','soil','water','rebar','pressure','passive','bearing'].forEach(k => {
@@ -10840,11 +10906,12 @@ function rw3Cases(r) {
   const hz = (P, y, txt, col, x0, dir, tag) => ({ kind: 'h', P, x: x0 == null ? B : x0, y, dir: dir || -1, txt, col, tag });
   const vt = (P, x, yTop, txt, col, tag) => ({ kind: 'v', P, x, y: yTop, txt, col, tag });
   const yArm = (M, P) => P > 0 ? M / P : 0;
+  const tb = Math.tan(toRad(inp.beta || 0)), gy = x => Hg + (r.dH_slope > 0 ? Math.max(0, r.dH_slope - (B - x) * tb) : 0);   // RVWG: the backfill surface at x (sloped backfill)
   if (A) {
     add('EH', 'EH — horizontal earth pressure', [hz(a.P_EH, a.y_EH, `EH = ${rw3K(a.P_EH)} @ y = ${f(a.y_EH, 2)} ft`, '#e05050', null, null, 'EH'),
-      r.Pa_tri_v > 0.5 ? vt(r.Pa_tri_v, B, Hg, `EH,v = ${rw3K(r.Pa_tri_v)} @ x = B`, '#e05050', 'EHv') : null]);
+      r.Pa_tri_v > 0.5 ? vt(r.Pa_tri_v, B, gy(B), `EH,v = ${rw3K(r.Pa_tri_v)} @ x = B`, '#e05050', 'EHv') : null]);
     add('LS', 'LS — live-load surcharge (lateral' + (a.V_LS_v > 0.5 ? ', and vertical on the heel' : '') + ')', [hz(a.P_LS, a.y_LS, `LS = ${rw3K(a.P_LS)} @ y = ${f(a.y_LS, 2)} ft`, '#e0a030', null, null, 'LS'),
-      a.V_LS_v > 0.5 ? vt(a.V_LS_v, a.x_LSv, Hg, `LS,v = ${rw3K(a.V_LS_v)} @ x = ${f(a.x_LSv, 2)} ft`, '#e0a030', 'LSv') : null]);
+      a.V_LS_v > 0.5 ? vt(a.V_LS_v, a.x_LSv, gy(a.x_LSv), `LS,v = ${rw3K(a.V_LS_v)} @ x = ${f(a.x_LSv, 2)} ft`, '#e0a030', 'LSv') : null]);
     add('ES', 'ES — dead-load surcharge (lateral)', [hz(a.P_ES, r.Hp / 2, `ES = ${rw3K(a.P_ES)} @ y = ${f(r.Hp / 2, 2)} ft`, '#d08a20', null, null, 'ES')]);
     add('WA', 'WA — water (hydrostatic, uplift)', [hz(a.P_hyd, r.hw / 3, `WA = ${rw3K(a.P_hyd)} @ y = ${f(r.hw / 3, 2)} ft`, '#3fa9f5', null, null, 'WA'),
       { kind: 'up', P: r.F_uplift, x: r.x_uplift, y: 0, txt: `U = ${rw3K(r.F_uplift)} (uplift) @ x = ${f(r.x_uplift, 2)} ft`, col: '#3fa9f5', tag: 'UP' }]);
@@ -10852,19 +10919,21 @@ function rw3Cases(r) {
     if (ct) add('CT', 'CT — vehicular collision (Extreme Event II)', [hz(ct.CT_h * 1000, ct.y_CT, `CT = ${f(ct.CT_h, 3)} k/ft @ y = ${f(ct.y_CT, 2)} ft`, '#ff6060', inp.Lt + r.ts_bot_ft, null, 'CT')]);
   } else {
     add('EH', 'H — earth pressure (lateral)', [hz(r.Pa_tri_h, r.y_Pa, `H (earth) = ${rw3K(r.Pa_tri_h)} @ y = ${f(r.y_Pa, 2)} ft`, '#e05050', null, null, 'EH'),
-      r.Pa_tri_v > 0.5 ? vt(r.Pa_tri_v, B, Hg, `P_a,v = ${rw3K(r.Pa_tri_v)} @ x = B`, '#e05050', 'EHv') : null]);
+      r.Pa_tri_v > 0.5 ? vt(r.Pa_tri_v, B, gy(B), `P_a,v = ${rw3K(r.Pa_tri_v)} @ x = B`, '#e05050', 'EHv') : null]);
     add('LS', 'Surcharge (lateral)', [hz(r.Pa_sur_h, yArm(r.Mo_sur, r.Pa_sur_h), `Surcharge = ${rw3K(r.Pa_sur_h)} @ y = ${f(yArm(r.Mo_sur, r.Pa_sur_h), 2)} ft`, '#e0a030', null, null, 'ES')]);
     add('WA', 'Water (hydrostatic, uplift)', [hz(r.F_hyd, yArm(r.Mo_hyd, r.F_hyd), `Water = ${rw3K(r.F_hyd)} @ y = ${f(yArm(r.Mo_hyd, r.F_hyd), 2)} ft`, '#3fa9f5', null, null, 'WA'),
       { kind: 'up', P: r.F_uplift, x: r.x_uplift, y: 0, txt: `U = ${rw3K(r.F_uplift)} (uplift) @ x = ${f(r.x_uplift, 2)} ft`, col: '#3fa9f5', tag: 'UP' }]);
     if (r.Pe_inc > 0) add('EQ', 'E — seismic increment (Mononobe-Okabe)', [hz(r.Pe_inc, yArm(r.Mo_seis, r.Pe_inc), `ΔP_AE = ${rw3K(r.Pe_inc)} @ y = ${f(yArm(r.Mo_seis, r.Pe_inc), 2)} ft`, '#c070ff', null, null, 'EQ')]);
   }
-  add('SV', A ? 'Surcharge (vertical, on the heel)' : 'Surcharge (vertical, on the heel)', [vt(r.Wsur, yArm(r.Ms_sur, r.Wsur), Hg, `q·L_h = ${rw3K(r.Wsur)} @ x = ${f(yArm(r.Ms_sur, r.Wsur), 2)} ft`, '#e0a030', 'SV')]);
+  add('SV', A ? 'Surcharge (vertical, on the heel)' : 'Surcharge (vertical, on the heel)', [vt(r.Wsur, yArm(r.Ms_sur, r.Wsur), gy(yArm(r.Ms_sur, r.Wsur)), `q·L_h = ${rw3K(r.Wsur)} @ x = ${f(yArm(r.Ms_sur, r.Wsur), 2)} ft`, '#e0a030', 'SV')]);
   add('DC', A ? 'DC — concrete self-weight' : 'D — concrete self-weight', [
     vt(r.Wstem, r.x_stem, H, `Stem = ${rw3K(r.Wstem)} @ x = ${f(r.x_stem, 2)} ft`, '#aab8d8', 'DC'),
     vt(r.Wftg, r.x_ftg, r.tf_ft, `Footing = ${rw3K(r.Wftg)} @ x = ${f(r.x_ftg, 2)} ft`, '#aab8d8', 'DC'),
     r.W_bar > 0.5 ? vt(r.W_bar, r.x_bar, H + r.bar_h_ft, `Barrier = ${rw3K(r.W_bar)} @ x = ${f(r.x_bar, 2)} ft`, '#aab8d8', 'DC') : null]);
-  add('EV', A ? 'EV — soil weight on the heel' : 'D — soil weight on the heel', [vt(r.Wsoil, r.x_soil, Hg, `Soil = ${rw3K(r.Wsoil)} @ x = ${f(r.x_soil, 2)} ft`, '#c9a96e', 'EV')]);
-  if (r.hasCol) add('COL', 'Column / beam load (service)', [vt(r.W_col, r.x_col, H, `Column = ${rw3K(r.W_col)} @ x = ${f(r.x_col, 2)} ft`, '#ff8080', 'COL')]);
+  add('EV', A ? 'EV — soil weight on the heel' : 'D — soil weight on the heel', [vt(r.Wsoil, r.x_soil, gy(r.x_soil), `Soil = ${rw3K(r.Wsoil)} @ x = ${f(r.x_soil, 2)} ft`, '#c9a96e', 'EV')]);
+  if (r.hasCol) { const wl = (inp.col_WL || 0) * 1000 / inp.col_Ldist, wt = `Column wind W = ${rw3K(Math.abs(wl))}${wl < 0 ? ' (uplift)' : ''} @ x = ${f(r.x_col, 2)} ft`;   // RVWG: + the wind arrow (tag COLW: in the column combinations only, so the factored column arrow holds it)
+    add('COL', 'Column / beam load (service D + L + S' + (wl ? '; wind W' : '') + ')', [vt(r.W_col, r.x_col, H, `Column D + L + S = ${rw3K(r.W_col)} @ x = ${f(r.x_col, 2)} ft`, '#ff8080', 'COL'),
+      wl > 0 ? vt(wl, r.x_col - 0.4, H, wt, '#ffb0e0', 'COLW') : { kind: 'up', top: true, P: -wl, x: r.x_col + 0.4, y: H, txt: wt, col: '#ffb0e0', tag: 'COLW' }]); }
   if (r.Pp > 0.5) add('PP', 'Passive resistance (toe' + (r.Pp_key > 0.5 ? ' + key' : '') + ')', [
     hz(r.Pp_toe, r.Df / 3, `P_p,toe = ${rw3K(r.Pp_toe)} @ y = ${f(r.Df / 3, 2)} ft`, '#30c880', 0, 1, 'PP'),
     r.Pp_key > 0.5 ? hz(r.Pp_key, -r.dk_ft / 2, `P_p,key = ${rw3K(r.Pp_key)}`, '#30c880', inp.Lt + r.ts_bot_ft * 0.3, 1, 'PP') : null]);
@@ -10905,8 +10974,9 @@ function rw3Factors(r, key) {
 function rw3Factored(r, S, F) {
   const out = [], omit = [];
   S.cases.forEach(c => c.items.forEach(o => {
-    const nm = o.kind === 'up' ? 'Water uplift U' : o.txt.split(' = ')[0];
+    const nm = o.tag === 'COL' ? 'Column' : o.kind === 'up' ? 'Water uplift U' : o.txt.split(' = ')[0];
     let g = null, P;
+    if (o.tag === 'COLW') return;   // RVWG: in the factored column arrow
     if (o.tag === 'COL') { if (!F.col || !(Math.abs(F.col.v) > 0.5)) { omit.push(nm); return; } P = F.col.v;
       if (P < 0) { out.push({ ...o, kind: 'up', top: true, P: -P, P0: o.P, g: null, nm: nm + ' uplift' }); return; } }   // RVWC: net uplift
     else { g = F.f[o.tag]; if (!(g > 0)) { omit.push(nm); return; } P = g * o.P; }
@@ -11030,7 +11100,8 @@ function rw3Arrow(g, from, to, color) {
 // arrows + labels of the selection into the 'loads' group; bearing layer = the combination's distribution
 function rw3Build(r) {
   if (!_3d || !_3d.groups.loads) return;
-  const G = _3d.groups, g = G.loads, B = r.B, H = r.H, WL = wallLen3D(r), z = WL + 0.05;
+  const G = _3d.groups, g = G.loads, B = r.B, H = r.H, WL = wallLen3D(r), ZE = _3d.clip ? WL / 2 : WL, z = ZE + 0.05;   // RVWG: the arrows stand at the front end of what is drawn (the cut face with the section cut)
+  const yB = r.dk_ft > 0 && r.inp.useShearKey ? -r.dk_ft - 0.3 : -0.15;        // RVWG: the bearing block clear under the footing and the key (was in the plane of the footing base, through the key)
   while (g.children.length) { const c = g.children[0]; g.remove(c); if (c.material && c.material.map) c.material.map.dispose(); }
   RW3.labels = [];
   const S = rw3Selected(r), La = Math.max(B, H) * 0.22, V3 = (x, y) => new THREE.Vector3(x, y, z);
@@ -11061,12 +11132,12 @@ function rw3Build(r) {
   } else if (c) {
     const zn = rwbpZone(r, c), qm = Math.max(zn.q0, zn.q1, 1), bS = Math.max(B, H) * 0.16 / qm;
     if (!zn.none && zn.x1 > zn.x0) {
-      const sh = new THREE.Shape(); sh.moveTo(zn.x0, 0); sh.lineTo(zn.x0, -zn.q0 * bS); sh.lineTo(zn.x1, -zn.q1 * bS); sh.lineTo(zn.x1, 0); sh.closePath();
-      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: WL, bevelEnabled: false }),
-        new THREE.MeshLambertMaterial({ color: 0xc0a020, transparent: true, opacity: 0.34, side: THREE.DoubleSide }));
+      const sh = new THREE.Shape(); sh.moveTo(zn.x0, yB); sh.lineTo(zn.x0, yB - zn.q0 * bS); sh.lineTo(zn.x1, yB - zn.q1 * bS); sh.lineTo(zn.x1, yB); sh.closePath();
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: ZE, bevelEnabled: false }),
+        new THREE.MeshLambertMaterial({ color: 0xc0a020, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
       G.bearing.add(m);
     }
-    const yb = -Math.max(zn.q0, zn.q1) * bS - 0.3, xr = Math.max(-1, Math.min(B + 1, c.xR));
+    const yb = yB - Math.max(zn.q0, zn.q1) * bS - 0.3, xr = Math.max(-1, Math.min(B + 1, c.xR));
     rw3Arrow(g, V3(xr, yb - La * 0.8), V3(xr, yb + 0.25), '#ffd040');
     rw3Label(g, `R = ΣV = ${rw3K(c.V)} @ x̄ = ${f(c.xR, 2)} ft, e = ${f(c.e, 2)} ft`, V3(xr, yb - La * 0.8), '#c0a020');
     S.rInfo = zn.none ? 'the resultant is outside the base (no contact)' : `contact length ${f(zn.x1 - zn.x0, 2)} ft, q_max = ${f(Math.max(zn.q0, zn.q1), 0)} psf`;
@@ -11112,6 +11183,26 @@ function rw3Set(v) { RW3.sel = v; if (_3d && window._R) rw3Build(window._R); }
 function rw3Fac(on) { RW3.fac = !!on; if (_3d && window._R) rw3Build(window._R); }   // RW3F: session only, no storage key
 window.rwbpOnPick = sel => { RW3.sel = sel === 'GOV' ? 'GOV' : 'C:' + sel; if (_3d && window._R && document.getElementById('c3d')) rw3Build(window._R); };   // one-way: the bearing selector sets the 3D view
 
+// RVWG (2026-12-23): the bars of the 3D view from the Drawings' bar model (rwdwBars; inches, x from the toe, y from the footing base):
+// lines = bars in the plane of the section (repeated along the wall at their spacing), dots = bars along the wall. Lapped bars lie side by side.
+const RW3_BAR = { S1: 0xe05050, S1D: 0xff9040, S3: 0xe070c0, S4: 0xf5a0b0, S2: 0xff8a8a, F1: 0xd04040, F2: 0x30b890, F3: 0x5090e0, K1: 0xa880f0 };
+function rw3Bars(r, G, BR) {
+  const d1 = BR.S1.s.bar.db, d2 = BR.S2.s.bar.db, d3 = r.sel_stemT ? r.sel_stemT.bar.db : 0, dF = BR.F3.s.bar.db;
+  const s1 = y => G.xb(y) - BR.cs - d1 / 2, s3 = y => s1(y) - (d1 + d3) / 2, xd = s1(G.tf) - d1, top = G.H - BR.cs, lines = [], dots = [];
+  const ln = (m, s, pts) => lines.push({ m, s, pts });
+  ln('S1', BR.S1.s, [[s1(G.tf), G.tf], [s1(BR.S1.to), BR.S1.to]]);
+  ln('S1D', BR.S1.s, [[xd, Math.min(G.tf + BR.S1D.lap, top)], [xd, BR.S1D.yHook], [xd - BR.S1D.hook, BR.S1D.yHook]]);
+  if (d3 && BR.S3.to > BR.S3.from) ln('S3', r.sel_stemT, [[s3(BR.S3.from), BR.S3.from], [s3(BR.S3.to), BR.S3.to]]);
+  if (BR.S4) { const x = G.xf + BR.cs + BR.S4.s.bar.db / 2; ln('S4', BR.S4.s, [[x, G.tf], [x, top]]); }
+  if (BR.K1) { const k = BR.K1; ln('K1', k.s, [...(k.hb ? [[k.x + k.hb, k.y0]] : []), [k.x, k.y0], [k.x, k.y1], [k.x + k.hk, k.y1]]); }
+  ln('F1', BR.F1.s, [[BR.F1.x0, BR.F1.y], [BR.F1.x1, BR.F1.y]]);
+  ln('F2', BR.F2.s, [...(BR.F2.hook ? [[BR.F2.x0, BR.F2.y + BR.F2.hook]] : []), [BR.F2.x0, BR.F2.y], [BR.F2.x1, BR.F2.y]]);
+  const s2 = [], f3 = [];
+  for (let y = G.tf + BR.S2.s.spacing / 2; y < top; y += BR.S2.s.spacing) s2.push([s1(y) - (d1 + d2) / 2 - (d3 && y >= BR.S3.from ? d3 : 0), y], [G.xf + BR.cs + (BR.S4 ? BR.S4.s.bar.db : 0) + d2 / 2, y]);
+  for (let x = BR.cf; x <= G.B - BR.cf + 1e-6; x += BR.F3.s.spacing) f3.push([x, BR.F1.y - (BR.F1.s.bar.db + dF) / 2], [x, BR.F2.y + (BR.F2.s.bar.db + dF) / 2]);
+  dots.push({ m: 'S2', s: BR.S2.s, at: s2 }, { m: 'F3', s: BR.F3.s, at: f3 });
+  return { lines, dots };
+}
 function buildGeometry3D(r) {
   const r0 = r;   // RWHP
   if (!_3d) return;
@@ -11119,56 +11210,31 @@ function buildGeometry3D(r) {
   const G = _3d.groups;
   Object.values(G).forEach(g => { while (g.children.length) g.remove(g.children[0]); });
 
-  const mat = (c, o=1, flat=false) => new THREE.MeshLambertMaterial({
-    color:c, transparent:o<1, opacity:o, side:THREE.DoubleSide,
-    clippingPlanes: _3d.clip ? [_3d._plane] : null
-  });
+  const mat = (c, o=1) => new THREE.MeshLambertMaterial({ color:c, transparent:o<1, opacity:o, side:THREE.DoubleSide, depthWrite: o >= 1 });   // RVWG: translucent parts do not hide each other
 
   // Geometry from real results (feet)
-  const Lt=inp.Lt, Lh=inp.Lh, ts_bot=r.ts_bot_ft, ts_top=r.ts_top_ft;
-  const tf=r.tf_ft, Hs=inp.Hs, Df=r.Df, B=r.B, H=r.H, WL=wallLen3D(r);
-
-  // Section-cut plane (cuts at mid-length to reveal rebar)
-  _3d._plane = new THREE.Plane(new THREE.Vector3(0,0,-1), WL/2 + 0.01);
+  const tf=r.tf_ft, Df=r.Df, B=r.B, H=r.H, WL=wallLen3D(r);
+  /* RVWG (2026-12-23): the concrete, the backfill and the bars are the Drawings' own (rwdwGeo, rwdwBars; was a stem tapered on both faces, a
+     level backfill block over the footing, and straight bars without the dowels, hooks, S3, S4 and K1). The section cut draws the half of the
+     wall behind mid-length, closed at the cut (was a clipping plane that left the shells hollow and the arrows on the removed half). */
+  const GD = rwdwGeo(r), BR = rwdwBars(r, GD), ft = p => p.map(([x, y]) => [x / 12, y / 12]);
+  const ZE = _3d.clip ? WL / 2 : WL;                       // front end of what is drawn
+  const e3 = 0.02;                                          // ft: soil and water kept off the faces they touch (faces in one plane show as stripes)
+  const shape = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return s; };
+  const prism = (pts, m, z0 = 0, z1 = ZE) => { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(pts), { depth: z1 - z0, bevelEnabled: false }), m); o.position.z = z0; return o; };
 
   // ── Grid floor ──
   const grid = new THREE.GridHelper(Math.max(40, B*3), Math.max(40,Math.round(B*3)), 0x334466, 0x252b48);
-  grid.position.set(B/2, 0, WL/2);
+  grid.position.set(B/2, -e3, WL/2);
   G.helpers.add(grid);
 
-  // ── FOOTING ──
-  const ftg = new THREE.Mesh(new THREE.BoxGeometry(B, tf, WL), mat(0x8899bb));
-  ftg.position.set(B/2, tf/2, WL/2); ftg.castShadow = ftg.receiveShadow = true;
-  G.concrete.add(ftg);
-
-  // ── STEM (tapered, extruded) ──
-  const stemShape = new THREE.Shape();
-  stemShape.moveTo(0, 0);
-  stemShape.lineTo(ts_bot, 0);
-  stemShape.lineTo(ts_bot - (ts_bot-ts_top)/2, Hs);
-  stemShape.lineTo((ts_bot-ts_top)/2, Hs);
-  stemShape.closePath();
-  const stemGeo = new THREE.ExtrudeGeometry(stemShape, { depth: WL, bevelEnabled:false });
-  const stem = new THREE.Mesh(stemGeo, mat(0x7788aa));
-  stem.position.set(Lt, tf, 0); stem.castShadow = true;
-  G.concrete.add(stem);
-
-  // ── Barrier on top of stem (retains no soil) ──
-  if (r.hasBarrier) {
-    const bw3 = Math.max(0.4, ts_top * 0.85);   // ft
-    const bar3 = new THREE.Mesh(new THREE.BoxGeometry(bw3, r.bar_h_ft, WL), mat(0x69788c));
-    const xTopCtr = Lt + ts_bot/2 + inp.bar_ecc/12;   // stem-top centreline
-    bar3.position.set(xTopCtr, tf + Hs + r.bar_h_ft/2, WL/2);
-    bar3.castShadow = true;
-    G.concrete.add(bar3);
-  }
-
-  // ── Shear key ──
-  if (inp.useShearKey && r.dk_ft > 0) {
-    const key = new THREE.Mesh(new THREE.BoxGeometry((inp.key_bk || 12) / 12, r.dk_ft, WL), mat(0x7788aa));
-    key.position.set(Lt + ts_bot*0.5, -r.dk_ft/2, WL/2); key.castShadow = true;
-    G.concrete.add(key);
-  }
+  // ── CONCRETE: footing, stem and shear key in one outline (vertical front face, battered back face), with its edges ──
+  const conc = (pts, c) => { const m = prism(pts, mat(c)); m.castShadow = m.receiveShadow = true; G.concrete.add(m);
+    G.concrete.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0xc8d4ee }))); };
+  conc(ft([[0, 0], ...(GD.dk > 0 ? [[GD.kx, 0], [GD.kx, -GD.dk], [GD.kx + GD.kw, -GD.dk], [GD.kx + GD.kw, 0]] : []),
+    [GD.B, 0], [GD.B, GD.tf], [GD.xbb, GD.tf], [GD.xbt, GD.H], [GD.xf, GD.H], [GD.xf, GD.tf], [0, GD.tf]]), 0x8899bb);
+  // Barrier on top of the stem (retains no soil)
+  if (GD.bar) { const b = GD.bar; conc(ft([[b.xc - b.w / 2, GD.H], [b.xc + b.w / 2, GD.H], [b.xc + b.w / 2, GD.H + b.h], [b.xc - b.w / 2, GD.H + b.h]]), 0x69788c); }
 
   // RWPL (2026-11-07): pile rows under a pile-supported footing (display; length drawn nominal, 0.6 H, at least 4 ft)
   if (inp.fnd && inp.fnd.type === 'pile') {
@@ -11176,144 +11242,44 @@ function buildGeometry3D(r) {
     const geo = (P.shape === 'pipe' || P.shape === 'round') ? new THREE.CylinderGeometry(d / 2, d / 2, top + Lp, 16) : new THREE.BoxGeometry(d, top + Lp, d);
     const pm = mat(steel ? 0x5a6470 : 0x8a8f96);
     P.rows.forEach(rw => { if (!(rw.s > 0)) return;
-      for (let z = rw.s / 2; z < WL - 1e-6; z += rw.s) { const m = new THREE.Mesh(geo, pm); m.position.set(rw.x, (top - Lp) / 2, z); m.castShadow = true; G.concrete.add(m); } });
+      for (let z = rw.s / 2; z < ZE - 1e-6; z += rw.s) { const m = new THREE.Mesh(geo, pm); m.position.set(rw.x, (top - Lp) / 2, z); m.castShadow = true; G.concrete.add(m); } });
   }
 
-  { const r = rwHpView(r0), H = r.H;   // RWHP (2026-11-07): the retained side to the grade (H_ret, wt_r); unchanged at h_p = 0
-  // Retained soil (heel side)
-  const soilH = new THREE.Mesh(new THREE.BoxGeometry(Lh, H, WL), mat(0xc9a96e, 0.40));
-  soilH.position.set(Lt + ts_bot + Lh/2, H/2, WL/2);
-  G.soil.add(soilH);
-  // Toe soil cover (only over toe length, from footing top up to grade)
-  const toeCover = Df - tf;  // Df_add equivalent
-  if (toeCover > 0.05 && Lt > 0.2) {
-    const toeSoil = new THREE.Mesh(new THREE.BoxGeometry(Lt, toeCover, WL), mat(0xa8864a, 0.38));
-    toeSoil.position.set(Lt/2, tf + toeCover/2, WL/2);
-    G.soil.add(toeSoil);
-  }
+  // ── BACKFILL over the heel, from the stem back face to the heel end, up to the (sloped) grade; toe soil cover ──
+  const xg = GD.xg / 12, yg = GD.Hg / 12, yh = GD.Hp / 12, xbb = GD.xbb / 12;
+  if (yg > tf + 0.05) G.soil.add(prism([[xg + e3, yg], [B - e3, yh], [B - e3, tf + e3], [xbb + e3, tf + e3]], mat(0xc9a96e, 0.40)));
+  if (Df - tf > 0.05 && inp.Lt > 0.2) G.soil.add(prism([[0, tf + e3], [inp.Lt - e3, tf + e3], [inp.Lt - e3, Df], [0, Df]], mat(0xa8864a, 0.38)));
 
-  // ── WATER TABLE (retained side) ──
+  // ── WATER TABLE: the saturated backfill and the water surface (carried past the heel end when it is below the footing top) ──
   if (r.hasWT) {
-    const yWT   = H - r.wt_d;              // world y of water surface (soil top at y=H)
-    const wCol  = H - r.wt_d;              // height of saturated column (WT down to base y=0)
-    // Saturated pore-water volume within the retained soil block
-    const waterMat = new THREE.MeshLambertMaterial({
-      color: 0x3fa9f5, transparent: true, opacity: 0.34, side: THREE.DoubleSide,
-      depthWrite: false, clippingPlanes: _3d.clip ? [_3d._plane] : null
-    });
-    const waterBox = new THREE.Mesh(new THREE.BoxGeometry(Lh, wCol, WL), waterMat);
-    waterBox.position.set(Lt + ts_bot + Lh/2, wCol/2, WL/2);
-    G.water.add(waterBox);
-    // Water surface plane (slightly wider, brighter) to read as the WT line
-    const surfMat = new THREE.MeshBasicMaterial({
-      color: 0x1f7fd6, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
-      depthWrite: false, clippingPlanes: _3d.clip ? [_3d._plane] : null
-    });
-    const surf = new THREE.Mesh(new THREE.PlaneGeometry(Lh, WL), surfMat);
-    surf.rotation.x = -Math.PI/2;
-    surf.position.set(Lt + ts_bot + Lh/2, yWT + 0.02, WL/2);
-    G.water.add(surf);
-    // Edge line along the back face to mark the WT level on the wall
-    const wtLineGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(Lt + ts_bot, yWT, 0),
-      new THREE.Vector3(Lt + ts_bot, yWT, WL)
-    ]);
-    G.water.add(new THREE.Line(wtLineGeo, new THREE.LineBasicMaterial({ color: 0x0a5fa8 })));
+    const yw = Math.max(0, GD.wt / 12), xw = yw > tf + e3 ? GD.xb(GD.wt) / 12 + 2 * e3 : B + 2 * e3, xe = yw > tf + e3 ? B - 2 * e3 : B + 2;
+    if (yw > tf + 0.05) G.water.add(prism([[xw, yw], [xe, yw], [xe, tf + 2 * e3], [xbb + 2 * e3, tf + 2 * e3]], mat(0x3fa9f5, 0.34), e3, ZE - e3));
+    const surf = new THREE.Mesh(new THREE.PlaneGeometry(xe - xw, ZE - 2 * e3), new THREE.MeshBasicMaterial({ color: 0x1f7fd6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    surf.rotation.x = -Math.PI/2; surf.position.set((xw + xe) / 2, yw + e3, ZE / 2); G.water.add(surf);
+    G.water.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(xw, yw, 0), new THREE.Vector3(xw, yw, ZE)]), new THREE.LineBasicMaterial({ color: 0x0a5fa8 })));
   }
 
-  }   // RWHP
+  // ── REBAR: every bar mark at its size, spacing, cover and extent, with its hooks (bends drawn square) ──
+  const RB = rw3Bars(r, GD, BR), zs = s => { const o = []; for (let z = (WL / 2) % s; z < Math.min(ZE + 1e-6, WL - 0.1); z += s) if (z > 0.1) o.push(z); return o; };   // one bar at mid-length, so the section cut goes through it
+  RB.lines.forEach(b => { const R = Math.max(b.s.bar.db / 24, 0.02), m = mat(RW3_BAR[b.m]), P = ft(b.pts);
+    P.slice(1).forEach((q, i) => { const p0 = P[i], dx = q[0] - p0[0], dy = q[1] - p0[1], len = Math.hypot(dx, dy); if (!(len > 1e-6)) return;
+      const geo = new THREE.CylinderGeometry(R, R, len + (P.length > 2 ? 2 * R : 0), 8);
+      zs(b.s.spacing / 12).forEach(z => { const c = new THREE.Mesh(geo, m); c.rotation.z = -Math.atan2(dx, dy); c.position.set((p0[0] + q[0]) / 2, (p0[1] + q[1]) / 2, z); G.rebar.add(c); }); }); });
+  RB.dots.forEach(b => { const R = Math.max(b.s.bar.db / 24, 0.02), m = mat(RW3_BAR[b.m]), L = ZE - 0.17 + (_3d.clip ? 0.2 : -0.17), geo = new THREE.CylinderGeometry(R, R, L, 8);   // 2 in from the ends; past the face at the cut
+    ft(b.at).forEach(([x, y]) => { const c = new THREE.Mesh(geo, m); c.rotation.x = Math.PI/2; c.position.set(x, y, 0.17 + L / 2); G.rebar.add(c); }); });
 
-  // ── REBAR ──
-  const cyl = (rad,len,c) => new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,len,8), mat(c));
-  const cover_s = inp.cov_stem/12;
-  const rebarR  = 0.035;
-
-  // S1 — vertical back-face bars — follow the sloped (battered) back face.
-  // Back face runs from local x=ts_bot at y=0 to x=ts_bot-(ts_bot-ts_top)/2 at y=Hs.
-  const spc_s1 = r.sel_stem.spacing/12;
-  const backDX = (ts_bot - ts_top)/2;              // horizontal inset of back face over full height
-  const batter = Math.atan2(backDX, Hs);           // lean angle of back face from vertical
-  const barLen_s1 = Math.sqrt(Hs*Hs + backDX*backDX); // true length along the slope
-  // Midpoint of back face (local), then offset inward (−x) by cover measured ⊥ to face
-  const backMidX_local = ts_bot - backDX/2;
-  const barMidX_local  = backMidX_local - cover_s*Math.cos(batter);
-  const barMidY        = tf + Hs/2 + 0;            // vertical centre
-  for (let zi=spc_s1/2; zi<WL; zi+=spc_s1) {
-    const bar = cyl(rebarR, barLen_s1, 0xe05050);
-    bar.rotation.z = batter;                       // lean to match back-face batter
-    bar.position.set(Lt + barMidX_local, tf + Hs/2, zi);
-    G.rebar.add(bar);
+  const gap3 = Math.max(B, H) * 0.02;   // RWPS (2026-11-07): diagrams on the planes through the heel and the toe face, a gap off the concrete
+  { const r = rwPlaneView(r0), H = r.H;   // RVWG: the pressures on the plane through the heel end, H′ high (RWHP: from the retained grade)
+  // ── ACTIVE PRESSURE behind the heel end: earth, then the surcharge band, then the water, each outside the last ──
+  // Y is up: the earth profile breaks at the water table (slope Ka·γ above → Ka·γ' below)
+  const wet = r.hasWT && r.wt_d < H, yW = wet ? H - r.wt_d : 0, pE = r.p_ftg_base - r.p_top, pEw = wet ? r.p_wt - r.p_top : pE, pQ = r.Ka * r.q_sur_eff, pU = r.hasWT ? r.p_hyd_base : 0;   // p_top = Ka·q_s is in the band
+  const PW = Math.max(B, H) * 0.28 / Math.max(pE + pQ + pU, 1), x0 = B + gap3, ea = [[0, H], ...(wet ? [[pEw * PW, yW]] : []), [pE * PW, 0]];
+  const band = (inn, out, m) => G.pressure.add(prism([...inn, ...out.slice().reverse()].map(([x, y]) => [x0 + x, y]), m));
+  band([[0, 0]], ea, mat(0x3399ff, 0.32));
+  const es = ea.map(([x, y]) => [x + pQ * PW, y]);
+  if (pQ > 0) band(ea.slice().reverse(), es.slice().reverse(), mat(0xe0a030, 0.22));
+  if (wet && pU > 0) band([[es[2][0], 0], [es[1][0], yW]], [[es[2][0] + pU * PW, 0]], mat(0x1f7fd6, 0.42));
   }
-  // S2 — horizontal T&S in stem (back face) — x tracks the sloped face at each height
-  const spc_s2 = r.sel_temp.spacing/12;
-  for (let yi=spc_s2/2; yi<Hs; yi+=spc_s2) {
-    const backX_here = ts_bot - backDX*(yi/Hs);          // local back-face x at this height
-    const bar = cyl(rebarR*0.7, WL, 0xff8a8a); bar.rotation.x = Math.PI/2;
-    bar.position.set(Lt + backX_here - cover_s - 0.06, tf+yi, WL/2);
-    G.rebar.add(bar);
-  }
-  // F1 — heel top transverse
-  const spc_f1 = r.sel_heel.spacing/12;
-  for (let zi=spc_f1/2; zi<WL; zi+=spc_f1) {
-    const bar = cyl(rebarR, Lh, 0xe05050); bar.rotation.z = Math.PI/2;
-    bar.position.set(Lt+ts_bot+Lh/2, tf-0.12, zi);
-    G.rebar.add(bar);
-  }
-  // F2 — toe bottom transverse
-  if (Lt > 0.4) {
-    const spc_f2 = r.sel_toe.spacing/12;
-    for (let zi=spc_f2/2; zi<WL; zi+=spc_f2) {
-      const bar = cyl(rebarR, Lt, 0xe08030); bar.rotation.z = Math.PI/2;
-      bar.position.set(Lt/2, 0.12, zi);
-      G.rebar.add(bar);
-    }
-  }
-  // F3 — longitudinal both faces
-  const spc_f3 = r.sel_ftg_long.spacing/12;
-  for (let xi=0.15; xi<B; xi+=spc_f3) {
-    [tf-0.10, 0.10].forEach(yy => {
-      const bar = cyl(rebarR*0.7, WL, 0x5090e0); bar.rotation.x = Math.PI/2;
-      bar.position.set(xi, yy, WL/2); G.rebar.add(bar);
-    });
-  }
-
-  const gap3 = Math.max(B, H) * 0.02;   // RWPS (2026-11-07): diagrams on the planes through the heel and the toe face, a gap off the concrete (RWHP: declared outside the block below, on the full H)
-  { const r = rwHpView(r0), H = r.H;   // RWHP: the pressure prisms from the grade
-  // ── ACTIVE PRESSURE (triangular prism behind back face) ──
-  // Y is up: max pressure at base (y=0), min/zero at top (y=H)
-  // Profile breaks at the water table (slope Ka·γ above → Ka·γ' below)
-  const maxP = Math.max(r.p_ftg_base + (r.hasWT ? r.p_hyd_base : 0), 1);
-  const PW = Math.max(B, H) * 0.28 / maxP;  // scale
-  const pShape = new THREE.Shape();
-  pShape.moveTo(0, 0);
-  pShape.lineTo(r.p_ftg_base*PW, 0);           // max soil pressure at base
-  if (r.hasWT && r.wt_d < H) {
-    const yWTp = H - r.wt_d;                   // world y of water table
-    pShape.lineTo(r.p_wt*PW, yWTp);            // break vertex at WT
-  }
-  pShape.lineTo(r.p_top*PW, H);                // min pressure at top
-  pShape.lineTo(0, H);
-  pShape.closePath();
-  const pGeo = new THREE.ExtrudeGeometry(pShape, { depth: WL, bevelEnabled:false });
-  const pMesh = new THREE.Mesh(pGeo, mat(0x3399ff, 0.32));
-  pMesh.position.set(B + gap3, 0, 0);   // RWPS: was Lt + ts_bot (the stem back face: inside the backfill and the heel)
-  G.pressure.add(pMesh);
-
-  // Hydrostatic prism (stacked beyond the soil pressure, below WT only)
-  if (r.hasWT && r.hw > 0) {
-    const yWTp = H - r.wt_d;
-    const hShape = new THREE.Shape();
-    hShape.moveTo(r.p_wt*PW, yWTp);                       // apex at WT on the soil profile
-    hShape.lineTo(r.p_ftg_base*PW + r.p_hyd_base*PW, 0);  // soil+hydro at base
-    hShape.lineTo(r.p_ftg_base*PW, 0);                    // soil-only at base
-    hShape.closePath();
-    const hGeo = new THREE.ExtrudeGeometry(hShape, { depth: WL, bevelEnabled:false });
-    const hMesh = new THREE.Mesh(hGeo, mat(0x1f7fd6, 0.30));
-    hMesh.position.set(B + gap3, 0, 0);   // RWPS: as the earth prism
-    G.pressure.add(hMesh);
-  }
-
-  }   // RWHP
 
   // ── PASSIVE PRESSURE (toe side) ──
   // Y is up: max pressure at base (y=0), zero at grade (y=Df)
@@ -11327,7 +11293,7 @@ function buildGeometry3D(r) {
     if (dk3 > 0) ppShape.lineTo(-pp*ppW, 0);   // at the footing base
     ppShape.lineTo(0, Df);         // zero at grade
     ppShape.closePath();
-    const ppGeo = new THREE.ExtrudeGeometry(ppShape, { depth: WL, bevelEnabled:false });
+    const ppGeo = new THREE.ExtrudeGeometry(ppShape, { depth: ZE, bevelEnabled:false });
     const ppMesh = new THREE.Mesh(ppGeo, mat(0x30c880, 0.32));
     ppMesh.position.set(-gap3, 0, 0);   // RWPS: in front of the toe face (was Lt, the stem front face: over the toe and the footing)
     G.passive.add(ppMesh);
@@ -11337,16 +11303,10 @@ function buildGeometry3D(r) {
   //    trapezoid q_toe → q_heel over the full B, also when the service resultant was outside the middle third)
   rw3Build(r);
 
-  // Apply section-cut clipping to concrete + soil + water if enabled
-  if (_3d.clip) {
-    [G.concrete, G.soil, G.water].forEach(grp => grp.children.forEach(m => {
-      if (m.material) { m.material.clippingPlanes = [_3d._plane]; m.material.needsUpdate = true; }
-    }));
-  }
-
   // Readout
-  document.getElementById('c3d-readout').textContent =
-    `B=${f(B,2)}ft · H=${f(H,2)}ft · run=${f(WL,0)}ft · S1 #${r.sel_stem.bar.num}@${r.sel_stem.spacing}"`;
+  const seen = {}, hex = c => '#' + c.toString(16).padStart(6, '0');   // RVWG: the bar marks in their colours
+  document.getElementById('c3d-readout').innerHTML = `B=${f(B,2)}ft · H=${f(H,2)}ft · run=${f(WL,0)}ft${_3d.clip ? ', cut at mid-length' : ''}<br>`
+    + [...RB.lines, ...RB.dots].filter(b => !seen[b.m] && (seen[b.m] = 1)).map(b => `<span style="color:${hex(RW3_BAR[b.m])};font-weight:700;">${b.m} #${b.s.bar.num}@${b.s.spacing}"</span>`).join(' · ');
 
   // Re-apply concrete opacity if the user had set it translucent
   if (_3d.concreteOpacity !== undefined && _3d.concreteOpacity < 1)
@@ -12320,8 +12280,8 @@ function rwovSnap3D(r) {
     const G = _3d.groups, names = Object.keys(G);
     const keep = { sel: RW3.sel, fac: RW3.fac, vis: names.map(k => G[k].visible), clip: _3d.clip, op: _3d.concreteOpacity, rot: _3d.scene.rotation.y };
     const setAll = (sel, fac, vis, clip, op, rot) => { RW3.sel = sel; RW3.fac = fac; names.forEach((k, i) => { G[k].visible = vis[i]; }); _3d.clip = clip; _3d.scene.rotation.y = rot;
-      buildGeometry3D(r); if (typeof applyConcreteOpacity3D === 'function') applyConcreteOpacity3D(op == null ? 1 : op); };
-    setAll('GOV', false, names.map(() => true), false, 1, 0);
+      buildGeometry3D(r); if (typeof applyConcreteOpacity3D === 'function') applyConcreteOpacity3D(op == null ? RW3_OP : op); };
+    setAll('GOV', false, names.map(() => true), false, RW3_OP, 0);
     try {
       const W = 1000, H = 600, c2 = document.createElement('canvas');
       rr = new THREE.WebGLRenderer({ canvas: c2, antialias: true, preserveDrawingBuffer: true }); rr.setSize(W, H, false); rr.setPixelRatio(1); rr.localClippingEnabled = true; rr.setClearColor(0xffffff, 1);
@@ -12424,7 +12384,7 @@ function rwrAddPlots(M, im) {
   const fig = (id, cap) => im[id] ? { type: 'figure', svg: '<img src="' + im[id] + '" alt="" style="max-width:100%;height:auto">', caption: cap } : null;
   const put = (secRe, subRe, items) => { const s = M.sections.find(x => secRe.test(x.title)); const q = s && s.subs.find(x => subRe.test(x.title)); if (q) q.items.push(...items.filter(Boolean)); };
   put(/^Stability/, /Step 6/, [fig('plt-bearing', 'Bearing pressure distribution, toe to heel (Stability tab chart)')]);
-  put(/^Stem design/, /^Base section/, [fig('plt-stem-press', 'Lateral pressure distribution on the stem (Stem design tab chart)'), fig('plt-stem-sm', 'Factored shear and moment diagrams V(z), M(z) of the stem (Stem design tab chart)')]);
+  put(/^Stem design/, /^Base section/, [fig('plt-stem-press', 'Lateral pressure distribution on the stem (Stem design tab chart)'), fig('plt-stem-sm', 'Factored shear and moment diagrams V(z), M(z) of the stem for each limit state, with φM_n of the back-face bars present (Stem design tab chart)')]);
   put(/^Footing design/, /^Heel/, [fig('plt-ftg-loads', 'Factored loads on the footing (Footing design tab chart)'), fig('plt-heel-sm', 'Heel shear and moment diagrams (Footing design tab chart)')]);
   put(/^Footing design/, /^Toe/, [fig('plt-toe-sm', 'Toe shear and moment diagrams (Footing design tab chart)')]);
 }
@@ -12814,7 +12774,7 @@ const RWMAN_PARTS = [
 { id: 'drawings', title: 'Drawings, DXF, bar schedule, 3D model and analysis diagram', go: [['tab:drawings', 'Drawings tab'], ['tab:rebar', 'Rebar schedule tab']], blocks: [
   { h: 'Drawing sheets' },
   { ul: [
-    '**1. Typical wall section** (to scale, dimensioned), **2. Reinforcement details and bar schedule**, **3. Loads and bearing pressure diagram**, **4. Elevation and general notes**, and on piles **5. Pile layout plan and pile schedule**.',
+    '**1. Typical wall section** (to scale, dimensioned), **2. Reinforcement details and bar schedule**, **3. Loads and bearing pressure diagram** (on piles, loads and pile reactions), **4. Elevation and general notes**, and on piles **5. Pile layout plan and pile schedule**.',
     'Each sheet is 11 × 17 landscape at its plot scale with a title block from the Project tab. **Print sheet** / **Print all sheets** print through the browser (Tabloid, landscape, margins none, scale 100 %). **Download DXF** writes one AutoCAD R12 file with every sheet side by side, full size in inches, on named layers (RW-CONC, RW-REBAR, RW-DIMS, …).',
     'Tick sheets in the sheet list (or **All**) to print or download only those: **Print selected** prints the ticked sheets in sheet order, **Download DXF of selected** writes them alone, each at its place in model space. The ticks are kept while the page is open, not saved.',   // RWSEL (2026-12-08)
     '**Section fills** (Drawings tab): the concrete of sheets 1 and 2 in Color (default), Hatch, Color + hatch or Off; this browser remembers the choice. Dimensions are in feet and inches to 1/16 in with filled arrowheads; callout leaders end in a filled arrowhead on the bar.',   // RWFL, RWD16, RWLA
@@ -12825,7 +12785,7 @@ const RWMAN_PARTS = [
     '**S2** horizontal temperature and shrinkage bars (both faces);', '**S4** front-face verticals (AASHTO);', '**F1** heel top bars;', '**F2** toe bottom bars;', '**F3** longitudinal footing bars (both faces);',
     '**K1** shear-key bars when the key is reinforced ([[go:man:bars|bar layout part]]).'] },
   { h: '3D model and analysis diagram' },
-  { p: 'The [[go:tab:threed|3D model]] shows one load case or one combination at a time (the governing bearing or pile combination by default); in a combination view the arrows can be unfactored or factored, and the base reaction (or the pile reactions) is the combination’s. The [[go:tab:diagram|Analysis diagram]] shows the section with the service-load pressure diagrams to scale. Both are display only.' } ] },
+  { p: 'The [[go:tab:threed|3D model]] shows one load case or one combination at a time (the governing bearing or pile combination by default); in a combination view the arrows can be unfactored or factored, and the base reaction (or the pile reactions) is the combination’s. The model shows the backfill to its slope, the lateral pressures on the vertical plane at the heel end, and the bars of the bar schedule; **Section cut** shows the rear half. The [[go:tab:diagram|Analysis diagram]] shows the section with the service-load pressure diagrams to scale, on the same plane. Both are display only.' } ] },
 
 { id: 'report', title: 'The Report and printing', go: [['tab:report', 'Report tab']], blocks: [
   { ul: [
@@ -13020,7 +12980,9 @@ const RWDW_SUPPORT = {
   piles: {
     label: 'PILE-SUPPORTED FOOTING',
     section(c) {
-      const { D, L, G, k, r } = c, P = r.inp.fnd, d = P.D, em = P.embed, yb = -1.6 * k, hid = D.ltype('HIDDEN');
+      // RVWG (2026-12-23): short stubs (0.5 in on paper below the footing or key; c.stub on the loads sheet) with the dimensions below them (were 1.6 in,
+      // through the dimensions, their text and the scale bar)
+      const { D, L, G, k, r } = c, P = r.inp.fnd, d = P.D, em = P.embed, yb = c.stub ? -c.stub : -G.dk - 0.5 * k, hid = D.ltype('HIDDEN');
       if (G.dk > 0) { D.line(L.soil, -0.15 * k, 0, G.kx, 0); D.line(L.soil, G.kx + G.kw, 0, G.B + 0.15 * k, 0); } else D.line(L.soil, -0.15 * k, 0, G.B + 0.15 * k, 0);
       P.rows.forEach((rw, i) => {
         const x = rw.x * 12, x0 = x - d / 2, x1 = x + d / 2;
@@ -13028,16 +12990,18 @@ const RWDW_SUPPORT = {
         D.line(L.conc, x0, 0, x0, yb); D.line(L.conc, x1, 0, x1, yb);
         const m = (x0 + x1) / 2, h = 0.06 * k;   // break line
         D.pline(L.conc, [[x0 - 0.03 * k, yb], [m - h / 2, yb], [m - h / 4, yb + h], [m + h / 4, yb - h], [m + h / 2, yb], [x1 + 0.03 * k, yb]], false);
-        D.text(L.txt, x, yb - 0.18 * k, 0.085 * k, 'ROW ' + (i + 1) + ' @ ' + rwdwFI(rw.s * 12) + ' O.C.', 1);
+        if (!c.stub) { D.text(L.txt, x, yb - 0.18 * k, 0.085 * k, 'ROW ' + (i + 1), 1); D.text(L.txt, x, yb - 0.31 * k, 0.075 * k, '@ ' + rwdwFI(rw.s * 12) + ' O.C.', 1); }
       });
     },
     elev(c) {
-      const { D, L, k, r, x0, x1 } = c, P = r.inp.fnd, d = P.D, yb = -1.4 * k, hid = D.ltype('HIDDEN');
+      const { D, L, G, k, r, x0, x1 } = c, P = r.inp.fnd, d = P.D, yb = -G.dk - 0.3 * k, h = 0.06 * k, hid = D.ltype('HIDDEN'), at = [];   // RVWG: short stubs with break lines, the notes below them (were 1.4 in on paper, through the note, the scale bar and the title)
       D.line(L.soil, x0, 0, x1, 0);
       const order = P.rows.map((rw, i) => ({ rw, i })).sort((a, b) => a.rw.x - b.rw.x);   // the toe row is nearest the viewer
       order.forEach(({ rw }, j) => { const s = rw.s * 12; if (!(s > 0)) return;
         for (let x = x0 + s / 2; x < x1 - 1e-6; x += s) { const lt = j ? hid : undefined, l = j ? L.hid : L.conc;
-          D.line(l, x - d / 2, 0, x - d / 2, yb, lt); D.line(l, x + d / 2, 0, x + d / 2, yb, lt); } });
+          if (at.some(q => Math.abs(q - x) < 1e-6)) continue; at.push(x);   // a pile behind one in line is not drawn over it
+          D.line(l, x - d / 2, 0, x - d / 2, yb, lt); D.line(l, x + d / 2, 0, x + d / 2, yb, lt);
+          D.pline(l, [[x - d / 2 - 0.03 * k, yb], [x - h / 2, yb], [x - h / 4, yb + h], [x + h / 4, yb - h], [x + h / 2, yb], [x + d / 2 + 0.03 * k, yb]], false); } });
     },
     /* RWPL (8e): the pile reactions per row (kip per pile) of the governing compression combination, as upward arrows under the
        footing, with the governing uplift / minimum combination below them; values from r.pile (Stability tab, Pile Step 2) */
@@ -13255,11 +13219,11 @@ function rwdwBuild(r, opt) {
   const gradeX1 = () => G.B + Math.max(24, 0.2 * G.Lh);
   const gradeY = x => G.Hg + Math.max(0, x - G.xg) * G.tanb;   // RWHP: from the retained grade at the back face
   /* grades: backfill (level or sloped from the back edge of the stem top), toe grade at the soil cover above the footing */
-  function grades(P, ticks) {
-    const xe = gradeX1(), xs = -Math.max(24, 0.6 * P), yt = G.tf + G.Dfa;
-    D.line(L.grade, G.xg, G.Hg, xe, gradeY(xe)); D.line(L.grade, xs, yt, G.xf, yt);   // RWHP
+  function grades(P, ticks, xs0) {
+    const xe = gradeX1(), xs = xs0 != null ? xs0 : -Math.max(24, 0.6 * P), yt = G.tf + G.Dfa, xt = G.Dfa > 0 ? G.xf : 0;   // RVWG: with no soil over the toe the grade ends at the footing (was drawn over the concrete)
+    D.line(L.grade, G.xg, G.Hg, xe, gradeY(xe)); D.line(L.grade, xs, yt, xt, yt);   // RWHP
     if (ticks) { const tk = (x0, x1, f) => { for (let x = x0 + 0.1 * P; x < x1 - 0.05 * P; x += 0.2 * P) { const y = f(x); D.line(L.soil, x, y, x - 0.08 * P, y - 0.08 * P); } };
-      tk(G.xg, xe, gradeY); tk(xs, G.xf, () => yt); }
+      tk(G.xg, xe, gradeY); tk(xs, xt, () => yt); }
     return { xe, xs, yt };
   }
   function water(P, xe, lab) {
@@ -13288,6 +13252,8 @@ function rwdwBuild(r, opt) {
   const bl = s => '#' + s.bar.num + ' @ ' + s.spacing + '"';
   const s1Pt = y => G.xb(y) - BR.cs - BR.S1.s.bar.db / 2;      // S1 centreline at height y (parallel to the back face)
   const dotR = (db, P) => Math.max(db / 2, 0.018 * P);
+  const s2Dot = (t, P) => { const s2 = BR.S2.s, y = G.tf + s2.spacing * (0.5 + Math.max(0, Math.round((t * G.Hs - s2.spacing / 2) / s2.spacing)));   // RVWG: the front-face S2 bar nearest t·H_s
+    return [G.xf + BR.cs + (BR.S4 ? BR.S4.s.bar.db : 0) + dotR(s2.bar.db, P), y]; };
   /* the reinforcement in section; detail = sheet 2 (hooks, laps labelled) */
   function bars(P, detail) {
     const s1 = BR.S1.s, dbs1 = s1.bar.db;
@@ -13327,7 +13293,7 @@ function rwdwBuild(r, opt) {
       for (let i = 0; i < n; i++) { const x = G.xg + (i + 0.5) * (gr.xe - G.xg) / n, y = gradeY(x); arrowV(D, L.sup, x, y + 0.45 * P, y, P); }
       const yl = gradeY(gr.xe) + 0.45 * P; D.line(L.sup, G.xg + 0.5 * (gr.xe - G.xg) / n, gradeY(G.xg + 0.5 * (gr.xe - G.xg) / n) + 0.45 * P, G.xg + (n - 0.5) * (gr.xe - G.xg) / n, yl);
       const lab = isA && r.q_ll_aashto > 0 ? (inp.q_sur > 0 ? 'SURCHARGE Q_S = ' + rwdwN(inp.q_sur, 0) + ' PSF + LS (H_EQ = ' + rwdwN(r.heq, 2) + ' FT) = ' + rwdwN(r.q_sur_eff, 0) + ' PSF' : 'LIVE-LOAD SURCHARGE LS: H_EQ = ' + rwdwN(r.heq, 2) + ' FT, Q = ' + rwdwN(r.q_ll_aashto, 0) + ' PSF') : 'SURCHARGE Q_S = ' + rwdwN(inp.q_sur, 0) + ' PSF';
-      T(L.sup, (G.xg + gr.xe) / 2, yl + 0.12 * P, h, lab, 1); yTopAnn = Math.max(yTopAnn, yl + 0.3 * P);
+      { const w = lab.length * 0.65 * h, xl = (G.xg + gr.xe) / 2 - w / 2; if (G.bar && xl < G.xbt + 0.1 * P) T(L.sup, G.xbt + 0.1 * P, yl + 0.12 * P, h, lab, 0); else T(L.sup, (G.xg + gr.xe) / 2, yl + 0.12 * P, h, lab, 1); }   // RVWG: clear of the barrier yTopAnn = Math.max(yTopAnn, yl + 0.3 * P);
     }
     // labels in the soil
     const hsB = G.Hg - G.tf;   // RWHP: the backfill height on the stem (= H_s at h_p = 0)
@@ -13335,21 +13301,29 @@ function rwdwBuild(r, opt) {
     T(L.txt, (G.xbb + G.B) / 2, yBF, h, 'BACKFILL', 1);
     T(L.txt, (G.xbb + G.B) / 2, yBF - 0.16 * P, hs, 'GAMMA = ' + rwdwN(inp.gamma_s, 0) + ' PCF, PHI = ' + rwdwN(inp.phi, 0) + '°', 1);
     if (G.beta > 0) { const xm = G.xg + 0.55 * (gr.xe - G.xg); T(L.grade, xm, gradeY(xm) - 0.25 * P, h, 'BACKFILL SLOPE BETA = ' + rwdwN(G.beta, 1) + '°', 1, Math.atan(G.tanb) * 180 / Math.PI); }
-    T(L.grade, gr.xe + 0.05 * P, gradeY(gr.xe) + 0.06 * P, hs, 'FINISHED GRADE', 0);
-    T(L.grade, gr.xs, gr.yt + 0.08 * P, hs, 'FINISHED GRADE (TOE)', 0);
+    if (!(G.hp > 0) || G.beta > 0) T(L.grade, gr.xe + 0.05 * P, gradeY(gr.xe) + 0.06 * P, hs, G.hp > 0 ? 'RETAINED GRADE' : 'FINISHED GRADE', 0);   // RVWG: one label per grade line (level grade with a stem projection: at the stem, below)
+    if (G.xf < 0.6 * P) T(L.grade, G.xf - 0.08 * P, gr.yt + 0.08 * P, hs, 'FINISHED GRADE (TOE)', 2); else T(L.grade, gr.xs, gr.yt + 0.08 * P, hs, 'FINISHED GRADE (TOE)', 0);   // RVWG: short or no toe: the text ends before the stem
     if (G.wt != null) T(L.wat, gr.xe - 0.45 * P, G.wt + 0.22 * P, hs, inp.wt_mode === 'elev' ? 'EL. ' + rwdwN(inp.el_gw, 2) : rwdwFI(r.wt_d * 12) + ' BELOW TOP OF WALL' + (r.h_p > 0 && r.wt_d < r.h_p ? ' (TAKEN AT THE RETAINED GRADE)' : ''), 2);
     if (G.bar) T(L.txt, G.bar.xc - G.bar.w / 2 - 0.1 * P, G.H + G.bar.h / 2, hs, 'BARRIER' + (G.bar.nominalW ? ' (WIDTH NOMINAL)' : ''), 2);
     T(L.cj, G.xbb + 0.08 * P, G.tf + 0.06 * P, 0.065 * P, 'CONST. JT.', 0);
     // bar marks (sheet 2 has the details)
-    const yb1 = -G.dk - 0.55 * P, yb2 = yb1 - 0.65 * P;
-    const s1y = G.tf + 0.7 * G.Hs, xr = G.B + 0.25 * P;
-    callout(s1Pt(s1y), s1y, G.xbb + 0.6 * P, s1y + 0.25 * P, 'S1 ' + bl(r.sel_stem) + ' (BACK FACE)', 0);
-    const s2y = G.tf + 0.35 * G.Hs; callout(G.xf + BR.cs, s2y, G.xf - 0.5 * P, s2y + 0.3 * P, 'S2 ' + bl(r.sel_temp) + ' E.F.', 2);
+    const yb1 = -G.dk - (SUP === RWDW_SUPPORT.piles ? 1.15 : 0.55) * P, yb2 = yb1 - 0.65 * P;
+    // RVWG (2026-12-23): S1, S3 and the dowel S1D each pointed at where that bar alone is (was one S1 callout at 0.7 H_s, on an S3 bar)
+    const yl1 = Math.min(G.tf + BR.S1D.lap, G.H - BR.cs), y1c = (yl1 + Math.max(yl1, Math.min(BR.S1.to, r.sel_stemT ? BR.S3.from : Infinity))) / 2, db1 = r.sel_stem.bar.db, xc = G.xbb + 0.6 * P;
+    const stk = [];
+    if (r.sel_stemT) { const y3 = (Math.min(BR.S1.to, 0.5 * (BR.S3.from + BR.S3.to)) + BR.S3.to) / 2; stk.push([s1Pt(y3) - db1 - 0.03 * P, y3, Math.min(y3 + 0.1 * P, G.Hg - 0.3 * P), 'S3 ' + bl(r.sel_stemT) + ' (BACK FACE, UPPER HALF)']); }
+    stk.push([s1Pt(y1c), y1c, y1c + 0.1 * P, 'S1 ' + bl(r.sel_stem) + ' (BACK FACE' + (r.s1_full ? ', FULL HEIGHT)' : ')')]);
+    { const yd = G.tf + 0.5 * (yl1 - G.tf); stk.push([s1Pt(G.tf) - db1 - 0.03 * P, yd, G.tf + 0.8 * P, 'S1D ' + bl(r.sel_stem) + ' (DOWEL)']); }
+    { let lo = -Infinity; const at = stk.slice().reverse().map(q2 => { let y = Math.max(q2[2], lo + 0.22 * P);   // bottom up, clear of each other and of the backfill label
+        if (y < yBF + 0.2 * P && y > yBF - 0.4 * P && xc + (0.16 + q2[3].length * 0.077) * P > (G.xbb + G.B) / 2 - 1.05 * P) y = q2[2] < yBF ? Math.max(lo + 0.22 * P, yBF - 0.4 * P) : yBF + 0.24 * P; lo = y; return [q2, y]; });
+      at.forEach(([q2, y]) => callout(q2[0], q2[1], xc, y, q2[3], 0)); }
+    if (BR.S4) { const s4y = G.tf + 0.6 * G.Hs; callout(G.xf + BR.cs + BR.S4.s.bar.db / 2, s4y, G.xf - 0.5 * P, s4y + 0.3 * P, 'S4 ' + bl(r.sel_ff) + ' (FRONT FACE)', 2); }
+    const [s2x, s2y] = s2Dot(0.35, P); callout(s2x, s2y, G.xf - 0.5 * P, s2y + 0.3 * P, 'S2 ' + bl(r.sel_temp) + ' E.F.', 2);
     callout((BR.F1.x0 + BR.F1.x1) / 2 + 0.2 * P, BR.F1.y, (BR.F1.x0 + BR.F1.x1) / 2 + 0.6 * P, G.tf + 0.55 * P, 'F1 ' + bl(r.sel_heel) + ' TOP, ' + rwdwIn(BR.cf) + ' CLR.', 0);
     callout((BR.F2.x0 + BR.F2.x1) / 2, BR.F2.y, -0.35 * P, -G.dk - 0.3 * P, 'F2 ' + bl(r.sel_toe) + ' BOT., ' + rwdwIn(BR.cf) + ' CLR.', 2);
-    T(L.bmk, G.B / 2, yb2 - 0.3 * P, hs, 'F3 ' + bl(r.sel_ftg_long) + ' T&B (LONGIT.)  ·  S3 ' + bl(r.sel_stemT) + ' UPPER HALF  ·  DETAILS: SHEET 2', 1);
+    T(L.bmk, G.B / 2, yb2 - 0.3 * P, hs, 'F3 ' + bl(r.sel_ftg_long) + ' T&B (LONGIT.)  ·  ' + (BR.K1 ? 'K1 ' + bl(BR.K1.s) + ' SHEAR KEY  ·  ' : '') + (G.dk > 0 && SUP === RWDW_SUPPORT.piles ? 'SHEAR KEY B_K = ' + rwdwIn(G.kw) + '  ·  ' : '') + 'DETAILS: SHEET 2', 1);
     // covers
-    T(L.txt, s1Pt(G.tf + 0.92 * G.Hs) + 0.1 * P, G.tf + 0.92 * G.Hs, hs, rwdwIn(BR.cs) + ' CLR.', 0);
+    T(L.txt, G.xb(G.tf + 0.92 * G.Hs) + 0.04 * P, G.tf + 0.92 * G.Hs, hs, rwdwIn(BR.cs) + ' CLR.', 0);
     // dimensions
     D.h = 0.09 * P;
     if (G.Lt > 0) dHs(0, G.xf, yb1, 0, 'TOE <>', 'below'); dHs(G.xf, G.xbb, yb1, 0, '<>', 'below'); dHs(G.xbb, G.B, yb1, 0, 'HEEL <>', 'below');
@@ -13357,10 +13331,10 @@ function rwdwBuild(r, opt) {
     const xr1 = gr.xe + 0.5 * P, xr2 = xr1 + 0.55 * P;
     dVs(0, G.tf, xr1, G.B, '<>'); D.dimV(L.dim, G.tf, G.H, xr1, G.B, 'H_S = <>'); D.dimV(L.dim, 0, G.H, xr2, G.B, 'H = <>');
     const yTop = G.H + (G.bar ? G.bar.h : 0) + 0.35 * P; dHs(G.xf, G.xbt, yTop, G.H, 'STEM TOP <>', 'left');
-    if (G.hp > 0) { D.dimV(L.dim, G.Hg, G.H, G.xf - 0.45 * P, G.xf, 'H_P = <>'); T(L.grade, G.xg + 0.08 * P, G.Hg + 0.06 * P, hs, 'RETAINED GRADE', 0); }   // RWHP: stem projection above the retained grade
+    if (G.hp > 0) { D.dimV(L.dim, G.Hg, G.H, G.xf - 0.45 * P, G.xf, 'H_P = <>'); if (!(G.beta > 0)) T(L.grade, G.xg + 0.08 * P, G.Hg + 0.06 * P, hs, 'RETAINED GRADE', 0); }   // RWHP: stem projection above the retained grade
     if (G.Dfa > 0) dVs(G.tf, G.tf + G.Dfa, gr.xs - 0.35 * P, G.xf, '<>', true);
     dVs(0, G.tf + G.Dfa, gr.xs - (G.Dfa > 0 ? 1.3 : 0.35) * P, 0, 'D_F = <>', true);
-    if (G.dk > 0) { dVs(-G.dk, 0, G.kx + G.kw + 0.3 * P, G.kx + G.kw, '<>', false); T(L.txt, G.kx + G.kw + 0.75 * P, -G.dk / 2 - 0.03 * P, hs, 'SHEAR KEY, B_K = ' + rwdwIn(G.kw), 0); }
+    if (G.dk > 0) { dVs(-G.dk, 0, G.kx + G.kw + 0.3 * P, G.kx + G.kw, '<>', false); if (SUP !== RWDW_SUPPORT.piles) T(L.txt, G.kx + G.kw + 0.75 * P, -G.dk / 2 - 0.03 * P, hs, 'SHEAR KEY, B_K = ' + rwdwIn(G.kw), 0); }   // RVWG: on piles in the note under the dimensions
     if (isA && r.coulombThrust && inp.aashto.batter) T(L.txt, G.B / 2, yb2 - 0.48 * P, hs, 'COULOMB BACK-FACE BATTER OMEGA = ' + rwdwN(inp.aashto.batter, 1) + '° IS USED IN K_A; THE SECTION IS DRAWN AS MODELLED (STEM TAPER).', 1);
     const sbK = scaleBar(G.B / 2, yb2 - (isA && r.coulombThrust && inp.aashto.batter ? 0.8 : 0.65) * P, P, 'TYPICAL WALL SECTION  ·  SCALE ' + rwdwScName(P));
     return { known: sbK };
@@ -13369,25 +13343,25 @@ function rwdwBuild(r, opt) {
   /* ================= 2. REINFORCEMENT DETAILS AND BAR SCHEDULE ================= */
   sheet('rebar', 'REINFORCEMENT DETAILS AND BAR SCHEDULE', P => {
     const h = 0.085 * P, hs = 0.072 * P;
-    concrete(P, true, true); grades(P, false);   // RWFL: filled
+    concrete(P, true, true); grades(P, false, -0.3 * P);   // RWFL: filled
     const q = bars(P, true), s1 = r.sel_stem;
     // labels with leaders, on the left (stem front side) and right
     const xL = -0.5 * P, xR = gradeX1() + 0.3 * P;
     const lab = [];
     lab.push([s1Pt(G.tf + 0.3 * G.Hs), G.tf + 0.3 * G.Hs, 'S1 ' + bl(s1) + ' BACK FACE' + (r.s1_full ? ', FULL HEIGHT' : '\nENDS ' + rwdwFI(BR.S1.to - G.tf) + ' ABOVE THE JOINT'), 'R']);
     if (r.sel_stemT) lab.push([s1Pt(G.tf + 0.62 * G.Hs) - s1.bar.db, G.tf + 0.62 * G.Hs, 'S3 ' + bl(r.sel_stemT) + ' UPPER HALF, FROM MID-HEIGHT\nCLASS B TENSION LAP WITH S1 L_ST = ' + rwdwN(r.s13_lst, 1) + '\" (CHECKED)', 'R']);
-    lab.push([q.xd, (G.tf + q.yl) / 2, 'S1D DOWEL ' + bl(s1) + ', LAP ' + rwdwIn(Math.round(BR.S1D.lap)) + '\nCLASS ' + (r.lap_classA ? 'A' : 'B') + ' TENSION LAP L_ST = ' + rwdwN(r.lst_stem, 1) + '" (CHECKED)', 'R']);   // RWDS
-    lab.push([BR.F1.x1 - 0.3 * P, BR.F1.y, 'F1 ' + bl(r.sel_heel) + ' TOP (HEEL)\nL_D = ' + rwdwN(r.ld_heel, 1) + '" PAST THE STEM BACK FACE', 'R']);
-    lab.push([BR.F3.s ? G.B - BR.cf - 0.0 : 0, q.yT3, 'F3 ' + bl(r.sel_ftg_long) + ' T&B, LONGITUDINAL', 'R']);
-    lab.push([G.xf + BR.cs, G.tf + 0.45 * G.Hs, 'S2 ' + bl(r.sel_temp) + ' HORIZ., BOTH FACES', 'L']);
-    lab.push([q.xd - BR.S1D.hook * 0.6, BR.S1D.yHook, 'STD. 90° HOOK, 12 D_B = ' + rwdwIn(BR.S1D.hook) + '\nL_DH = ' + rwdwN(r.ldh_stem, 1) + '", ' + rwdwN(r.ldh_avail, 1) + '" AVAILABLE', 'L']);
-    lab.push([BR.F2.x0 + 0.3 * P, BR.F2.y, 'F2 ' + bl(r.sel_toe) + ' BOT. (TOE)' + (r.toe_hook ? ', 90° HOOK AT THE TOE END (L_DH = ' + rwdwN(r.ldh_toe, 1) + '")' : '') + '\nL_D = ' + rwdwN(r.ld_toe, 1) + '" PAST THE STEM FRONT FACE', 'L']);
+    lab.push([q.xd, (G.tf + q.yl) / 2, 'S1D DOWEL ' + bl(s1) + ', LAP ' + rwdwIn(Math.round(BR.S1D.lap)) + '\nCLASS ' + (r.lap_classA ? 'A' : 'B') + ' TENSION LAP L_ST = ' + rwdwN(r.lst_stem, 1) + '" (CHECKED)', 'R', G.tf + 0.72 * P]);   // RWDS; RVWG: 5th item = the height wanted for the label
+    lab.push([(G.xbb + BR.F1.x1) / 2, BR.F1.y, 'F1 ' + bl(r.sel_heel) + ' TOP (HEEL)\nL_D = ' + rwdwN(r.ld_heel, 1) + '" PAST THE STEM BACK FACE', 'R', G.tf + 0.3 * P]);
+    lab.push([BR.cf + Math.floor((G.B - 2 * BR.cf + 1e-6) / BR.F3.s.spacing) * BR.F3.s.spacing, q.yB3, 'F3 ' + bl(r.sel_ftg_long) + ' T&B, LONGITUDINAL', 'R', -0.3 * P]);   // RVWG: at the last bar of the bottom mat, from below
+    lab.push([...s2Dot(0.45, P), 'S2 ' + bl(r.sel_temp) + ' HORIZ., BOTH FACES', 'L']);
+    lab.push([q.xd - BR.S1D.hook * 0.6, BR.S1D.yHook, 'STD. 90° HOOK, 12 D_B = ' + rwdwIn(BR.S1D.hook) + '\nL_DH = ' + rwdwN(r.ldh_stem, 1) + '", ' + rwdwN(r.ldh_avail, 1) + '" AVAILABLE', 'L', G.tf + G.Dfa + 0.45 * P]);   // RVWG: from above the toe (the leader ran along the bars)
+    lab.push([BR.F2.x0 + 0.3 * P, BR.F2.y, 'F2 ' + bl(r.sel_toe) + ' BOT. (TOE)' + (r.toe_hook ? ', 90° HOOK AT THE TOE END (L_DH = ' + rwdwN(r.ldh_toe, 1) + '")' : '') + '\nL_D = ' + rwdwN(r.ld_toe, 1) + '" PAST THE STEM FRONT FACE', 'L', -0.3 * P]);
     lab.push(BR.S4 ? [G.xf + BR.cs, G.H - 0.15 * G.Hs, 'S4 ' + bl(r.sel_ff) + ' FRONT FACE, VERT.\nT&S, AASHTO 5.10.6', 'L']
       : [G.xf, G.H - 0.15 * G.Hs, 'FRONT-FACE VERTICALS: NOT REQUIRED\n(ACI 318-19 11.7.2.3 / 13.3.6.1)', 'L']);   // RWFF
     // place labels in two stacks without overlap: sorted by height, at least 0.2 in apart
     ['R', 'L'].forEach(side => {
-      const xs = side === 'R' ? xR : xL, list = lab.filter(q2 => q2[3] === side).sort((p1, p2) => p2[1] - p1[1]);
-      let yPrev = Infinity, nPrev = 1; list.forEach(([x, y, s]) => { const yl = Math.min(Math.max(y, -G.dk - 0.2 * P), yPrev - (0.12 + 0.13 * nPrev) * P); yPrev = yl; nPrev = s.split('\n').length; callout(x, y, xs, yl, s, side === 'R' ? 0 : 2, h); });
+      const xs = side === 'R' ? xR : xL, want = q2 => q2[4] != null ? q2[4] : q2[1], list = lab.filter(q2 => q2[3] === side).sort((p1, p2) => want(p2) - want(p1));
+      let yPrev = Infinity, nPrev = 1; list.forEach(([x, y, s, , yw]) => { const yl = Math.min(yw != null ? yw : Math.max(y, -G.dk - 0.2 * P), yPrev - (0.12 + 0.13 * nPrev) * P); yPrev = yl; nPrev = s.split('\n').length; callout(x, y, xs, yl, s, side === 'R' ? 0 : 2, h); });
     });
     T(L.cj, G.xbb + 0.08 * P, G.tf + 0.06 * P, 0.065 * P, 'CONST. JT.', 0);
     if (G.dk > 0 && r.keyR) T(L.txt, G.kx + G.kw / 2, -G.dk - 0.18 * P, hs, r.keyR.plain ? 'SHEAR KEY: PLAIN CONCRETE (ACI 318-19 CH. 14), NO REINFORCEMENT' : 'SHEAR KEY: K1 ' + bl(r.keyR.rf.sel) + ' TOE FACE, HOOKED INTO THE FOOTING', 1);   // RWSK
@@ -13420,9 +13394,11 @@ function rwdwBuild(r, opt) {
   }, [8, 12, 16, 24, 32, 48, 64, 96, 192], [['stemFlex', 'S1'], ['stemDev', 'L_d, hook'], ['stemMid', 'S3'], ['stemTS', 'S2'], ['heelFlex', 'F1'], ['toeFlex', 'F2'], ['ftgTS', 'F3']]);
 
   /* ================= 3. LOADS AND BEARING PRESSURE ================= */
-  sheet('loads', 'LOADS AND BEARING PRESSURE DIAGRAM', P => {
+  const onP = SUP === RWDW_SUPPORT.piles;   // RVWG
+  sheet('loads', onP ? 'LOADS AND PILE REACTIONS' : 'LOADS AND BEARING PRESSURE DIAGRAM', P => {
     const iS = D.mark(), h = 0.08 * P, hs = 0.07 * P;
     concrete(P, false); const gr = grades(P, false); water(P, gr.xe, '');
+    if (onP) SUP.section({ D, L, G, k: P, r, stub: G.dk + 0.18 * P });   // RVWG: the pile rows, as short stubs
     // lateral pressures on the vertical plane through the heel (x = B), height H' (sloped backfill) or H
     const xp = G.B + 0.15 * P, Hp = G.Hp, maxW = 1.45 * P;   // RWPS: zero line 0.15 in (paper) beyond the heel face (was on it); maxW 1.6 → 1.45 P keeps the sheet's extent (and plot scale)
     const Ka = r.Ka, gs = inp.gamma_s, gsub = r.gamma_s_sub;
@@ -13472,9 +13448,11 @@ function rwdwBuild(r, opt) {
     arrowV(D, L.load, xR, G.tf * 0.5 + 0.6 * P, 0, P);
     T(L.lt, xR, G.tf * 0.5 + 0.7 * P, h, 'R', 1);
     // support layer: bearing diagrams
-    D.dimH(L.dim, 0, xR, -G.dk - 0.3 * P, -G.dk - 0.3 * P, 'X_R = <>');
-    const yLow = SUP.loads({ D, L, G, k: P, r, T, y0: -G.dk - 0.6 * P });
-    T(L.lt, G.B / 2, yLow - 0.0 * P, h, 'RESULTANT ' + (isA ? '(STRENGTH I, MAX. EH, MIN. VERTICAL): E = ' + rwdwN(a.e_A, 3) + ' FT, |E| ' + (a.ecc_ok_A ? '<=' : '>') + ' ' + a.e_limit_label + ' = ' + rwdwN(a.e_limit, 3) + ' FT' : '(SERVICE): E = ' + rwdwN(r.e, 3) + ' FT ' + (r.tension_zone ? '> B/6 (PARTIAL CONTACT)' : '<= B/6 = ' + rwdwN(r.B / 6, 3) + ' FT')), 1);
+    const yR = -G.dk - (onP ? 0.55 : 0.3) * P;   // RVWG: under the pile stubs
+    D.dimH(L.dim, 0, xR, yR, yR, 'X_R = <>');
+    const yLow = SUP.loads({ D, L, G, k: P, r, T, y0: yR - (onP ? 0.2 : 0.3) * P });
+    // RVWG: no eccentricity limit on a pile footing (the soil limit was quoted)
+    T(L.lt, G.B / 2, yLow - 0.0 * P, h, onP ? 'RESULTANT ' + (isA ? '(STRENGTH I, MAX. EH, MIN. VERTICAL)' : '(SERVICE)') + ': E = ' + rwdwN(isA ? a.e_A : r.e, 3) + ' FT (CARRIED BY THE PILES)' : 'RESULTANT ' + (isA ? '(STRENGTH I, MAX. EH, MIN. VERTICAL): E = ' + rwdwN(a.e_A, 3) + ' FT, |E| ' + (a.ecc_ok_A ? '<=' : '>') + ' ' + a.e_limit_label + ' = ' + rwdwN(a.e_limit, 3) + ' FT' : '(SERVICE): E = ' + rwdwN(r.e, 3) + ' FT ' + (r.tension_zone ? '> B/6 (PARTIAL CONTACT)' : '<= B/6 = ' + rwdwN(r.B / 6, 3) + ' FT')), 1);
     const sbK = scaleBar(G.B / 2, yLow - 0.4 * P, P, 'LOADS PER FOOT OF WALL  ·  WALL TO SCALE ' + rwdwScName(P) + '; PRESSURE ORDINATES TO THEIR OWN SCALE');
     // loads table to the left at paper size
     const vb = D.bbox(iS); const th = 0.065 * P;
@@ -13547,7 +13525,7 @@ function rwdwBuild(r, opt) {
     if (G.hp > 0) { D.line(L.grade, 0, top(0) - G.hp, Lw, top(Lw) - G.hp, D.ltype('DASHED')); T(L.grade, Lw / 2, top(Lw / 2) - G.hp - 0.12 * P, hs, 'RETAINED GRADE (BEHIND THE WALL), ' + rwdwFI(G.hp) + ' BELOW THE TOP', 1); }   // RWHP
     if (ct) [0, Lw].forEach(x => T(L.txt, x, top(x) + (G.bar ? G.bar.h : 0) + 0.12 * P, hs, 'EXP. JT.', 1));
     D.h = 0.085 * P;
-    const yd = -G.dk - 0.5 * P;
+    const yd = -G.dk - (SUP === RWDW_SUPPORT.piles ? 0.7 : 0.5) * P;   // RVWG: under the pile stubs
     if (Lknown) D.dimH(L.dim, 0, Lw, yd, 0, 'JOINT SPACING <> (COLLISION INPUT)');
     else T(L.txt, Lw / 2, yd, hs, 'WALL LENGTH NOT IN THE MODEL: TYPICAL SEGMENT DRAWN AT A NOMINAL LENGTH (NOT DIMENSIONED)', 1);
     if (vh) {
@@ -13624,7 +13602,7 @@ function rwdwBuild(r, opt) {
     D.h = 0.085 * P;
     D.chainV(L.dim, [0, ...ord.map(o => o.rw.x * 12)], -0.45 * P, 0);
     D.dimV(L.dim, 0, G.B, -0.9 * P, 0, 'B = <>');
-    T(L.txt, -1.05 * P, G.B / 2, hs, 'FROM THE TOE', 1, 90);
+    T(L.txt, -1.25 * P, G.B / 2, hs, 'FROM THE TOE', 1, 90);   // RVWG: clear of the B dimension
     const yd = -0.5 * P;
     if (Lknown) D.dimH(L.dim, 0, Lw, yd, 0, 'JOINT SPACING <> (COLLISION INPUT)');
     else T(L.txt, Lw / 2, yd, hs, 'WALL LENGTH NOT IN THE MODEL: TYPICAL SEGMENT AT A NOMINAL LENGTH; FIRST PILE S/2 FROM THE SEGMENT END', 1);

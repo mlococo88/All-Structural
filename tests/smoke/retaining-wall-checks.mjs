@@ -186,6 +186,8 @@ for (const [name, set] of [['ACI water + seismic + key + passive', { Hs: 14, wt_
 }
 // Audit items (2026-11-07): the new checks, their values on the decisions' check cases, their rows on the dashboard, tab and Report.
 // [name, inputs, [[JS expression on R (window._R) / T (tab texts) / P (Report text), label]]]
+// RVWG: in the page, the traces and layout that a chart function gives to Plotly: GR(f)[element id] = { t, l }
+const GR = '(f => { const G = {}, o = Plotly.react, g = document.getElementById; Plotly.react = (e, t, l) => { G[e.id] = { t, l }; }; document.getElementById = i => /^plt-/.test(i) ? { id: i, clientWidth: 1000 } : g.call(document, i); try { f(R); } finally { Plotly.react = o; document.getElementById = g; } return G; })';
 const AUD = [
   ['RWS13 ACI default: S3–S1 lap 14.8 in, S1 ends 7.23 ft above the joint', {}, [
     ['R.checks.stemS3Lap.ok && R.checks.stemMAlong.ok', 'both new checks pass'], ['Math.abs(R.s13_lst - 14.80) < 0.01', 'ℓst = 14.8 in'],
@@ -426,6 +428,32 @@ const AUD = [
     ['rw3Factors(R, "col_s5mn").col.v === R.colC.L.find(c => c.key === "s5mn").Vcol', '3D factored arrows'], ['/Strength V wind \\(minimum vertical\\)/.test(P)', 'Report']]],
   ['RVWC AASHTO extreme events with the column', { design_basis: 'AASHTO', col_DL: 10, col_LL: 5, kh: 0.15, aashto_ct_enable: true }, [['["ee2c_max", "ee2c_min", "ee1c_c1", "ee1c_c2"].every(k => R.colC.L.some(c => c.key === k) && R.eeFtg.cases.some(c => c.key === k))', 'in the stability and footing checks'],
     ['(c => Math.abs(c.V - (R.aashtoR.ct.ee2.V_ct_max + 10000 + 2500)) < 1e-6)(R.colC.L.find(c => c.key === "ee2c_max"))', 'EE II: + 1.0 D + 0.5 L']]],
+  // RVWG (2026-12-23, display only): the charts end on the design values; the pressures (Analysis diagram, Overview, 3D) on the plane through the heel
+  // end, H′ high; the 3D bars are the Drawings' bars. Stem, H_s 14, water at 6 ft, by hand (lb·ft/ft): soil 1.5[7200 + 7680 + 180.27(8)/2(8/3)] = 25204
+  // + water 62.4(8³)/6 = 5325 + LS 1.75(107)(14²/2) = 18351: 48880 (the chart had 1.6 × the earth moment only, 29.3 k·ft/ft)
+  ['RVWG AASHTO H_s 14, water at 6 ft: the stem chart ends on the design M_u 48.88 k·ft/ft, V_u and φM_n', { design_basis: 'AASHTO', wt_depth: 6, Hs: 14 }, [
+    ['Math.abs(R.Mu_stem_strI - 48879.6) < 1 && (g => { const t = g["plt-stem-sm"].t, e = n => (y => y.x[y.x.length - 1])(t.find(x => x.name.startsWith(n))); return Math.abs(e("M<sub>u</sub>, Strength I") - 48.8796) < 1e-3 && Math.abs(e("V<sub>u</sub>, Strength I") - R.Vu_stem_max / 1000) < 1e-6 && Math.abs(e("φM<sub>n</sub>") - R.secStem.phi * R.secStem.Mn / 12000) < 1e-6; })(' + GR + '(plotStemSM))', 'M_u, V_u, φM_n at the base'],
+    ['(g => { const l = g["plt-stem-sm"].l; return l.yaxis2.matches === "y" && JSON.stringify(l.yaxis.range) === "[14,0]"; })(' + GR + '(plotStemSM))', 'one depth scale for M and V'],
+    ['(g => { const t = g["plt-stem-press"].t; return t.some(x => /surcharge/i.test(x.name)); })(' + GR + '(plotStemPressure))', 'live load surcharge in the pressure chart']]],
+  ['RVWG AASHTO k_h 0.2 and collision: M_u of each limit state on the stem chart', { design_basis: 'AASHTO', kh: 0.2, aashto_ct_enable: true }, [
+    ['(b => Math.abs(b.MS - R.Mu_stem_strI) < 0.5 && Math.abs(b.ME - R.Mu_stem_ee2) < 0.5 && Math.abs(b.MQ - R.Mu_stem_eq) < 0.5)(R.stemProf[R.stemProf.length - 1])', 'Strength I, Extreme Event II, Extreme Event I'],
+    ['(g => ["Strength I", "Extreme Event II", "Extreme Event I"].every(n => g["plt-stem-sm"].t.some(x => x.name === "M<sub>u</sub>, " + n)))(' + GR + '(plotStemSM))', 'three curves']]],
+  ['RVWG ACI, β 10°: H′ 15.00 ft, heel and toe charts end on the design M_u', { beta: 10 }, [
+    ['Math.abs(R.Hp - (13.5 + (8 + 1.5 - R.t_g / 12) * Math.tan(Math.PI / 18))) < 1e-9 && rwPlaneView(R).H === R.Hp && Math.abs(rwPlaneView(R).p_ftg_base - R.Ka * 120 * R.Hp) < 1e-6 && rwHpView(R).H === R.H_ret', 'pressure at the base = K_a γ H′'],
+    ['(s => s.includes("H′=" + R.Hp.toFixed(2)))(buildCrossSection(R))', 'H′ on the Analysis diagram'],
+    ['(g => { const v = (id, i) => Math.abs(g[id].t[i].y[0]); return Math.abs(v("plt-heel-sm", 2) - Math.abs(R.Mu_heel_net) / 1000) < 0.01 && Math.abs(v("plt-toe-sm", 2) - R.Mu_toe_net / 1000) < 0.01; })(' + GR + '(r => { plotHeelSM(r); plotToeSM(r); }))', 'M at the faces']]],
+  ['RVWG level backfill: the plane view is the retained height', {}, [['rwPlaneView(R).H === rwHpView(R).H && rwPlaneView(R).p_ftg_base === rwHpView(R).p_ftg_base', 'as before']]],
+  ['RVWG ACI partial contact: the bearing chart is the triangle over 3(B/2 − e)', { Lt: 1, Lh: 5, Hs: 13, aci_ecc_limit: 'none' }, [
+    ['R.e > R.B / 6 && (g => { const t = g["plt-bearing"].t[0], L = 3 * (R.B / 2 - R.e), a = t.x.map((x, i) => [x, t.y[i]]).filter(q => q[1] != null); return Math.abs(Math.max(...a.map(q => q[1])) - R.q_max) < 0.5 && a.filter(q => q[0] > L + 1e-6).every(q => Math.abs(q[1]) < 1e-9); })(' + GR + '(plotBearing))', 'q_max at the toe, zero beyond the contact length']]],
+  ['RVWG piles: the bearing chart says it is not a check; sheet 3 has the pile rows and no soil limit', { design_basis: 'AASHTO', fnd_type: 'pile' }, [
+    ['/not a check on piles/.test(' + GR + '(plotBearing)["plt-bearing"].l.title.text)', 'chart title'],
+    ['(d => /LOADS AND PILE REACTIONS/.test(d) && /CARRIED BY THE PILES/.test(d) && !/B\\/4|B \\/ 4/.test(d))(rwdwBuild(R).D.toDXF({ ltscale: 1, insunits: 1 }))', 'sheet 3']]],
+  ['RVWG 3D bars = the bar model of the Drawings (S1, S1D, S3, S4, S2, F1, F2, F3, K1)', { design_basis: 'AASHTO', use_shear_key: true }, [
+    ['(G => { const b = rw3Bars(R, G, rwdwBars(R, G)), m = b.lines.concat(b.dots).map(x => x.m); return ["S1", "S1D", "S3", "S4", "S2", "F1", "F2", "F3"].every(k => m.includes(k)) && m.includes("K1") === !!(R.keyR && R.keyR.rf); })(rwdwGeo(R))', 'every bar mark'],
+    ['(G => { const b = rw3Bars(R, G, rwdwBars(R, G)), q = b.lines.find(x => x.m === "S1").pts[0]; return Math.abs(G.xb(q[1]) - R.inp.cov_stem - R.sel_stem.bar.db / 2 - q[0]) < 1e-9; })(rwdwGeo(R))', 'S1 at its cover from the back face'],
+    ['(G => { const b = rw3Bars(R, G, rwdwBars(R, G)); return b.lines.every(l => l.pts.every(([x, y]) => x > 0 && x < G.B && y > -G.dk && y < G.H)) && b.dots.every(d => d.at.every(([x, y]) => x > 0 && x < G.B && y > 0 && y < G.H)); })(rwdwGeo(R))', 'every bar inside the concrete']]],
+  ['RVWG 3D: the column wind has its own arrow with the unfactored loads, none with the factored ones', { col_DL: 6, col_WL: -8 }, [
+    ['(c => c.items.some(i => i.tag === "COLW"))(rw3Cases(R).find(c => c.key === "COL"))', 'arrow P_W']]],
 ];
 for (const [name, set, tests, opt] of AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD))) {
   let ls = null;
