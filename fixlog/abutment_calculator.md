@@ -18200,3 +18200,45 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Saved data (§5):** new optional field `geom.Ljt`, stored only once entered; no migration needed.
 - **Other copies:** none.
 - **Open items:** none.
+
+## 2026-12-23 — ABR10: corrections of the calculation review against AASHTO LRFD 10th Ed.: design lanes, heel, seismic increment, smallest pile reaction, shear friction, punching, service steel stress, k_h   [§4: eight changes, each with its check case]
+- **Request (engineer 2026-12-23):** review of 2026-12-23 against AASHTO LRFD 10th Ed. (pending questions 4 to 10); "Yes fix all the issues you found earlier".
+- **File:** `abutment_calculator.html`. Default project = the built-in example with its reactions (B = 13 ft, L_ab = 44 ft, L_heel = 5 ft, γ = 0.120 kcf, φ = 32°, f_y = 60 ksi).
+
+**1. Design lanes, roadway 20 to 24 ft: AASHTO LRFD 10th Ed. 3.6.1.1.1** (two design lanes, each half the roadway width).
+- New `designLanes(w)` before `mpfLanes`: `(w>=20&&w<24)? 2 : Math.max(1,Math.floor(w/12))`, and `designLanesTex` for the worked line.
+- `computeLongitudinal`: `Math.max(1,Math.floor((+Lg.roadwayW||0)/12))` → `designLanes(Lg.roadwayW)`; `computeAp` (`P.NL`): the same. Worked in Tab 1 §1.6 and the approach slab steps.
+- Check, w = 22 ft, 18 kip a lane: before 1 × 1.20 × 18 = 21.6 kip; after 2 × 1.00 × 18 = 36.0 kip.
+
+**2. Heel: vertical component of the earth pressure (3.11.5; statics).** EH_v acts on the virtual back plane at the heel end. The footing pressure and the pile reactions had it; the downward load of the heel design did not.
+- `heelLoads(c)`: + `vF = γ_EH·EH_v/L_ab` in V and `vF·L_heel` in M, with the γ_EH of the same permutation (`gs.EHv`, or `gs.EHvC` in the construction stage). `R.heelDem.vEH`, `.gEH` only when it is not zero. Service moment the same way. V-M diagram of the heel: the point load at the heel end. Worked in Tab 5 §5.4, note in the Report.
+- No effect with level Rankine backfill (EH_v = 0). Effect with a sloping backfill and with Coulomb pressure (the MassDOT method).
+- Check, β = 20°: P_a = 12.728 kip/ft, v_EH = 12.728 sin 20° = 4.353 kip/ft; γ_EH v_EH L_heel = 1.50 × 4.353 × 5 = 32.65 kip-ft/ft. M_u: before 51.24 − 27.06 = 24.19; after 83.89 − 27.06 = 56.84 kip-ft/ft (φM_n 150.4). V_u 6.93 → 13.46 kip/ft.
+- Others, M_u in kip-ft/ft: β = 26.57° 26.64 → 82.59; Coulomb δ = 17° 9.47 → 27.13; δ = 21° with a 7 ft heel 5.09 → 35.15; β = 20° on piles 26.43 → 59.08.
+- Not changed: the MassDOT 3.3.2.2 dead-load heel case (dead load above the heel only, as that article says).
+
+**3. Seismic increment, sloping backfill with Rankine pressure: 11.6.5.3.** P_AE (Mononobe-Okabe, δ = 0) is horizontal; the static force subtracted from it was the resultant inclined at β.
+- `computeAll`, seismic block: `cA = cos ι / cos δ_MO`; `PaSumA = PaFull·fAct` → `·cA`; `PaAbA = PaSum·fAct` → `·cA`. ΔP_AE, z̄_Δ and case B of 11.6.5.1 follow. cA = 1 for level backfill and for Coulomb (both forces at δ). The stem and backwall already used k_a cos ι.
+- Check, β = 20°, k_h = 0.05: P_AE = 15.420, P_a = 12.728 kip/ft. Before 15.420 − 12.728 = 2.692; after 15.420 − 12.728 cos 20° = 15.420 − 11.960 = 3.459 kip/ft. β = 10°: 1.828 → 1.981; β = 25°: 3.290 → 4.734.
+
+**4. Smallest pile reaction: C11.5.6.** The vertical surcharge over the heel, which holds the piles down, was counted in the minimum and in the uplift check.
+- Pile loop (`worstMin`): each permutation is also evaluated with `comboEffects(…, true)` (without LS_v and the vertical part of strip, line and point surcharges, as sliding) for the minimum only. The maximum is unchanged. Notes in Tab 4 §4.3, §4.4 and the Report; the hand-off to Pile Designer names the case.
+- Check, default project on 24 piles (Σx′² = 289 ft²), Strength I: LS_v = 52.8 kip at 10.5 ft from the toe, 4.0 ft from the pile centroid; heel row x′ = 4.25 ft: 1.75 × 52.8 × (1/24 + 4.0 × 4.25/289) = 3.850 + 5.435 = 9.285 kip. Before 10.58; after 10.58 − 9.29 = 1.30 kip. Strength V 11.97 → 4.81, Service I 49.31 → 44.01 kip.
+
+**5. Shear friction at the stem to footing joint: f_y ≤ 60 ksi, 5.7.4.2.** `fyv = min(f_y, 60)` in V_ni and in A_vf,min = 0.05 A_cv/f_y; `R.checks.shearFric.fyv` only above Grade 60.
+- Check, f_y = 75 ksi, A_vf = 1.333 in²/ft, P_c = 19.95 kip/ft, A_cv = 648 in²/ft, roughened: before 0.24 × 648 + 1.0(1.333 × 75 + 19.95) = 275.47; after 0.24 × 648 + 1.0(1.333 × 60 + 19.95) = 255.47 kip/ft; D/C 0.053 → 0.058. A_vf,min 0.432 → 0.540 in²/ft.
+
+**6. Punching at the piles, every case: 5.12.8.6.** Only the pile loads of the case with the largest pile compression D/C were used. Now every pile, against its own perimeter, in every strength and Extreme Event I permutation. φ = 0.90 in all of them (at the extreme event 1.3.2.1 would allow 1.0; stated in Tab 4 §4.6 and the Report).
+- Check, A_s = 0.30: before V_u = 200.97 kip (Strength I); after 210.02 kip (Extreme Event I); φV_n = 0.90 × 510.0 = 459.0 kip; D/C 0.438 → 0.458. Pile load: 1867.05/24 + 8487.4 × 4.25/289 + 1467.6 × 19.25/3811.5 = 77.79 + 124.82 + 7.41 = 210.02 kip.
+
+**7. Service steel stress above 0.6 f_y: 5.6.7.** Eq. 5.6.7-1 takes at most 0.6 f_y; the stress was capped without a word. The cap stays; the calculated stress is shown (`fssR`), with a REVIEW message, in the worked line, the dashboard row and the Report. No result changes.
+- Check, stem with #5 at 12 in: calculated 57.6 ksi, used 36.0 ksi.
+
+**8. k_h with a wall designed for at-rest pressure: 11.6.5.4.** REVIEW message when K_0 is the design pressure (panel I-3) and k_h is less than 1.0 k_h0 on a spread footing on soil. The k_h ratio is not changed.
+
+- **Also corrected (display):** the worked line of φ printed "0.900.90" for a tension-controlled section; now "0.90".
+- **Existing results:** a one-time notice (`meta.defRev` 12) lists for each saved project what changed. Unchanged, `LAST_R` identical: spread footing with level Rankine backfill (default, seismic, wings, semi-integral, approach slab, water table, rock). The Input ID does not change (`defRev` above 11 is left out of it).
+- **How verified:** new `tests/smoke/abutment-calc-review.mjs` (each check case above, and the heel V-M diagram ending at the design moment); old and new tool compared field by field in 16 cases: only the fields named here differ; all abutment smokes and engine tests. Tests updated: `abutment-br-couple.mjs` (P_min −3.91 → −13.20 kip = −3.913 − 9.285, item 4); `abutment-brg-front.mjs`, `abutment-stem-shelf.mjs` and `abutment-rx-table.mjs`, which compare with main, allow for the new fields.
+- **Saved data (§5):** no new field, no key or format changed; only the notice revision.
+- **Other copies:** none. The other tools already have the 20 to 24 ft lane rule.
+- **Open items:** none from this review, except what was not compared (pending log).

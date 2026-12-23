@@ -62,7 +62,9 @@ check(r.stemMu === noC.stemMu && near(r.seat - noC.seat, 1.75 * 6.64594 / 6, 1e-
 r = await run('S.longit.computeBR=true; S.dist.shBR=10;' + ELEV);
 check(near(r.c.P, 6.64594), 'not x the BR share');
 r = await run('S.fnd.branch="pile"; S.longit.computeBR=true;' + ELEV);
-check(near(r.pc, 122.22212, 1e-3) && near(r.pu, -3.91336, 1e-3), `piles: P_max 122.92 -> ${r.pc.toFixed(2)}, P_min -3.64 -> ${r.pu.toFixed(2)} kip`);
+// ABR10 (2026-12-23): P_min without the vertical LS over the heel [C11.5.6], LS_v = 1.75 x 52.8 kip at 4.0 ft from the pile centroid:
+// -3.91336 - 92.4 (1/24 + 4.0 x 4.25/289) = -3.91336 - 9.28529 = -13.19865 kip (without the couple -3.64 - 9.29 = -12.93)
+check(near(r.pc, 122.22212, 1e-3) && near(r.pu, -13.19865, 1e-3), `piles: P_max 122.92 -> ${r.pc.toFixed(2)}, P_min -12.93 -> ${r.pu.toFixed(2)} kip`);
 r = await run('S.fnd.branch="pile"; S.longit.computeBR=true; S.dist.shBR=0;' + ELEV);
 check(near(r.V1 - r.V0, 2 * 1.75 * 6.64594, 1e-3), 'share 0 (no H_BR here): the reversed permutations still run (P down)');
 

@@ -68,7 +68,12 @@ console.log(`1. e = 0: identical to ${REF} (${sha})`);
 { const [a, b] = await Promise.all([snapAll(FA), snapAll(FB)]);
   // AB-1 (2026-11-12): the BR vertical couple (R.brCouple, its REVIEW warning while the elevation inputs are blank) is new; tests/smoke/abutment-br-couple.mjs
   // ABEVN (2026-12-22): R.EV.ov (the slab volume counted twice, shown for information) and R.EV.net = false (option off) are new, no number changes; tests/smoke/abutment-heel-slab-overlap.mjs
-  for (const nm of [...Object.keys(CASES), 'saved']) { const x = a.out[nm], y = b.out[nm], dR = diff(x.R, y.R).filter(d => !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dW = diff((x.W || []).filter(m => !/Braking vertical couple/.test(m)), (y.W || []).filter(m => !/Braking vertical couple/.test(m)));
+  for (const nm of [...Object.keys(CASES), 'saved']) { const x = a.out[nm], y = b.out[nm];
+    // ABR10 (2026-12-23), compared with a main before it: the calculated f_ss above 0.6f_y (fssR, its text in the crack-control rows, its REVIEW warning) is new;
+    // the heel design takes the vertical component of the earth pressure (Coulomb case); tests/smoke/abutment-calc-review.mjs
+    const hEv = !!(y.R.heelDem && y.R.heelDem.vEH) && !(x.R.heelDem && x.R.heelDem.vEH), hRow = p => { const m = /^\.dash\[(\d+)\]/.exec(p); return !!m && /^Heel/.test(y.R.dash[+m[1]].name); };
+    const NEWF = d => /\.fssR$/.test(d[0]) || (/^\.dash\[\d+\]\.gov$/.test(d[0]) && /REVIEW: calculated f_ss/.test(d[2])) || (hEv && (/^\.(checks\.heelFlex|heelDem|footSvc|vm\.heel)\b/.test(d[0]) || hRow(d[0])));
+    const dR = diff(x.R, y.R).filter(d => !NEWF(d) && !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dW = diff((x.W || []).filter(m => !/Braking vertical couple|REVIEW — Crack control/.test(m)), (y.W || []).filter(m => !/Braking vertical couple|REVIEW — Crack control/.test(m)));
     check(!dR.length && !dW.length && x.fp === y.fp, `${nm}: LAST_R ${dR.length ? dR.length + ' diffs ' + JSON.stringify(dR.slice(0, 2)) : 'identical'} (${JSON.stringify(y.R).length} chars), warnings ${dW.length ? 'DIFF' : 'same'}, Input ID ${y.fp}`); }
   check(b.out.saved.bwOff === 0, 'saved project without geom.bwOff opens with e = 0');
   check(!b.errs.length, `console errors (B): ${b.errs.length} ${b.errs.slice(0, 2).join(' | ')}`); }
