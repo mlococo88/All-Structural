@@ -76,3 +76,10 @@
 - **Past:** search box (titles and text, with a snippet), Rename (title and first line of the text), Delete one, Clear all.
 - **Check:** jsdom mock meeting: People button clicked twice (open, close), Attendees line lists all four names, mark and note in order, search finds "deck joint", rename and delete work.
 - **Engineering calculations:** none.
+
+## 2026-12-23: LocoMeetings notes side panel
+
+- **What:** "📝 Notes" opens a panel (fixed, 380 px, right side; ⇆ moves it left; ✕ Hide returns to the small box) with the controls (★ Mark, Copy, Save .txt, Past, Stop) and tabs: Notes (textarea, ⏱ Time, • Bullet), Actions (done / what / who / due, add and remove), Transcript (live grouped captions, last 300 groups, click a line to quote it into the notes), People (attendees, ↻ read Teams People list, ★ marks with the line before each).
+- **Saved data:** session and Past now keep `notes` and `actions`; the .txt gets MY NOTES and ACTION ITEMS after the Attendees line, then TRANSCRIPT. Notes or action items alone count as content (meeting-end save, Stop, crash recovery).
+- **Check:** jsdom mock: notes typed, one action, a transcript line quoted into the notes, mark, two speakers → saved text has MY NOTES (with the quote), "- [Mario] Send bearing details - due Fri 12/26", TRANSCRIPT; notes and actions cleared for the next meeting; Hide brings back the small box.
+- **Engineering calculations:** none.

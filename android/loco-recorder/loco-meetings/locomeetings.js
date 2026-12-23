@@ -14,6 +14,8 @@
               "button[data-tid='hangup-button'],button[data-tid='anon-hangup-button'],#hangup-button";
   var entries = [];               // {a: speaker, t: text, at: ms}; marks {k:'mark', at}; notes {k:'note', t, at}
   var people = [];                // attendee names (People list + speakers)
+  var myNotes = '';               // the notes panel text
+  var actions = [];               // {who, what, due, done}
   var PEOPLE_BTN = "button[data-tid='calling-toolbar-people-button'],button[id='roster-button']";
   var ROSTER = "[role='tree'][aria-label='Attendees']";
   var ROSTER_ITEM = "[data-tid^='participantsInCall-']";
@@ -34,22 +36,25 @@
 
   try {
     var prev = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (prev && prev.entries && prev.entries.length && Date.now() - prev.saved < 4 * 3600 * 1000 &&
+    var prevHas = prev && ((prev.entries && prev.entries.length) || (prev.notes || '').trim() || (prev.actions && prev.actions.length));
+    if (prevHas && Date.now() - prev.saved < 4 * 3600 * 1000 &&
         confirm('LocoMeetings: carry on with the capture from ' + new Date(prev.started).toLocaleTimeString() +
-                ' (' + prev.entries.length + ' lines)?\nCancel starts a new one (the old one stays under Past).')) {
-      entries = prev.entries; started = prev.started; title = prev.title || title; people = prev.people || []; unsaved = true;
-    } else if (prev && prev.entries && prev.entries.length) {
-      archive(prev.title, prev.started, prev.entries, prev.people || []);
+                ' (' + (prev.entries || []).length + ' lines)?\nCancel starts a new one (the old one stays under Past).')) {
+      entries = prev.entries || []; started = prev.started; title = prev.title || title; people = prev.people || [];
+      myNotes = prev.notes || ''; actions = prev.actions || []; unsaved = true;
+    } else if (prevHas) {
+      archive(prev.title, prev.started, prev.entries || [], prev.people || [], prev.notes || '', prev.actions || []);
       localStorage.removeItem(KEY);
     }
   } catch (e) { /* storage blocked: capture still works */ }
 
   function history() { try { return JSON.parse(localStorage.getItem(HIST) || '[]'); } catch (e) { return []; } }
   /* Keeps a finished capture under Past (newest first; same meeting start replaces the old copy). */
-  function archive(t, st, ents, ppl) {
-    if (!ents || !ents.length) return;
+  function hasContent() { return entries.length > 0 || myNotes.trim() !== '' || actions.length > 0; }
+  function archive(t, st, ents, ppl, nts, acts) {
+    if (!(ents && ents.length) && !(nts || '').trim() && !(acts && acts.length)) return;
     var h = history().filter(function (x) { return x.started !== st; });
-    h.unshift({ title: t, started: st, lines: ents.length, text: build(t, st, ents, ppl) });
+    h.unshift({ title: t, started: st, lines: ents.length, text: build(t, st, ents, ppl, nts, acts) });
     saveHistory(h);
   }
   function saveHistory(h) {
@@ -159,7 +164,7 @@
       inMeetingSeen = true; outSince = 0;
       if (!found && !captionsShowing()) autoCaptions();
       readPeople(false);
-    } else if (inMeetingSeen && entries.length) {
+    } else if (inMeetingSeen && hasContent()) {
       if (!outSince) outSince = now;
       else if (now - outSince > 4000) finishMeeting('Meeting ended');
     }
@@ -170,11 +175,13 @@
   /* Meeting over (or Stop): download the .txt, keep it under Past, start fresh for the next meeting. */
   function finishMeeting(why) {
     var name = fileName(title, started);
-    archive(title, started, entries, people);
+    archive(title, started, entries, people, myNotes, actions);
     if (unsaved) download(name, transcript());
     lastNote = why + ': saved ' + name + ' to Downloads (also under Past).';
     entries = []; map = new WeakMap(); unsaved = false; dirty = false; inMeetingSeen = false; outSince = 0; ccTries = 0; ccNote = '';
-    people = []; peopleTried = false;
+    people = []; peopleTried = false; myNotes = ''; actions = [];
+    if (notesTa) notesTa.value = '';
+    if (drawActions) drawActions();
     started = Date.now();
     try { localStorage.removeItem(KEY); } catch (e) { }
     title = (document.title || 'Teams meeting').replace(/\s*\|\s*Microsoft Teams.*$/i, '').replace(/^\(\d+\)\s*/, '').trim() || 'Teams meeting';
@@ -182,7 +189,7 @@
 
   function persist() {
     dirty = false; lastSaved = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify({ title: title, started: started, saved: lastSaved, entries: entries, people: people })); } catch (e) { }
+    try { localStorage.setItem(KEY, JSON.stringify({ title: title, started: started, saved: lastSaved, entries: entries, people: people, notes: myNotes, actions: actions })); } catch (e) { }
   }
 
   /* Attendees: read Teams' People list whenever it is open; once, 3 minutes into the
@@ -219,14 +226,26 @@
   }
 
   function hm(ms) { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-  function transcript() { return build(title, started, entries, people); }
-  function build(t, st, ents, ppl) {
+  function transcript() { return build(title, started, entries, people, myNotes, actions); }
+  function build(t, st, ents, ppl, nts, acts) {
     var out = [t, 'Teams live captions, ' + new Date(st).toLocaleDateString() + ' ' + hm(st) +
                (ents.length ? ' to ' + hm(ents[ents.length - 1].at) : '')];
     var names = (ppl || []).slice();
     ents.forEach(function (e) { if (!e.k && e.a !== 'Unknown' && names.indexOf(e.a) < 0) names.push(e.a); });
     if (names.length) out.push('Attendees: ' + names.join(', '));
     out.push('');
+    var hasNotes = (nts || '').trim() !== '', hasActs = acts && acts.some(function (a) { return (a.what || '').trim(); });
+    if (hasNotes) out.push('MY NOTES', nts.trim(), '');
+    if (hasActs) {
+      out.push('ACTION ITEMS');
+      acts.forEach(function (a) {
+        if (!(a.what || '').trim()) return;
+        out.push('- ' + (a.done ? '[done] ' : '') + '[' + ((a.who || '').trim() || 'Unassigned') + '] ' + a.what.trim() +
+                 ((a.due || '').trim() ? ' - due ' + a.due.trim() : ''));
+      });
+      out.push('');
+    }
+    if ((hasNotes || hasActs) && ents.length) out.push('TRANSCRIPT', '');
     var cur = null;
     ents.forEach(function (e) {
       if (e.k) {
@@ -254,7 +273,8 @@
   var bCopy = el('button', btnCss, 'Copy'), bSave = el('button', btnCss, 'Save .txt'),
       bPast = el('button', btnCss, 'Past'), bHide = el('button', btnCss, 'Hide'), bStop = el('button', btnCss, 'Stop'),
       bMark = el('button', btnCss + 'background:#7a5c00;', '★ Mark');
-  [bMark, bCopy, bSave, bPast, bHide, bStop].forEach(function (b) { row.appendChild(b); });
+  var bNotes = el('button', btnCss + 'background:#1f5fa8;', '📝 Notes');
+  [bNotes, bMark, bCopy, bSave, bPast, bHide, bStop].forEach(function (b) { row.appendChild(b); });
   var noteIn = el('input', 'all:initial;display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:6px 8px;border-radius:6px;' +
                            'background:#2b3036;color:#fff;font:12px Segoe UI,Arial,sans-serif;border:1px solid #3a3f45;');
   noteIn.placeholder = 'Add a note… (Enter to save)';
@@ -282,6 +302,7 @@
     }
     head.textContent = (stopped ? '■ ' : '● ') + 'LocoMeetings';
     head.style.color = stopped ? '#c9ced4' : '#ff8a80';
+    if (renderPanel) renderPanel();
   }
   function flash(msg) { status.textContent = msg; setTimeout(render, 2500); }
 
@@ -312,13 +333,13 @@
     ta.select(); try { document.execCommand('copy'); } catch (e) { } ta.remove();
   }
   bSave.onclick = function () {
-    if (!entries.length) { flash('Nothing captured yet. Older meetings are under Past.'); return; }
+    if (!hasContent()) { flash('Nothing captured yet. Older meetings are under Past.'); return; }
     var name = fileName(title, started);
     download(name, transcript());
-    archive(title, started, entries, people);
+    archive(title, started, entries, people, myNotes, actions);
     unsaved = false; flash('Saved ' + name);
   };
-  function closePast() { past.style.display = 'none'; bPast.textContent = 'Past'; }
+  function closePast() { past.style.display = 'none'; bPast.textContent = 'Past'; if (pPast) pPast.textContent = 'Past'; }
   var pastQuery = '';
   bPast.onclick = function () {
     if (past.style.display === 'block') { closePast(); return; }
@@ -395,13 +416,222 @@
   bStop.onclick = function () {
     if (!stopped) {
       stopped = true; observer.disconnect(); clearInterval(timer);
-      if (entries.length) finishMeeting('Stopped');
+      if (hasContent()) finishMeeting('Stopped');
       bStop.textContent = 'Close'; render(); return;
     }
     window.removeEventListener('beforeunload', warn);
-    box.remove(); dot.remove(); window.__locoMeetings = null;
+    box.remove(); dot.remove(); panel.remove(); window.__locoMeetings = null;
   };
   function show() { box.style.display = 'block'; dot.style.display = 'none'; }
+
+  /* ---- Notes side panel: Notes, Actions, Transcript, People tabs plus the controls ---- */
+  var inCss = 'all:initial;display:block;box-sizing:border-box;padding:6px 8px;border-radius:6px;background:#2b3036;color:#fff;' +
+              'font:12px Segoe UI,Arial,sans-serif;border:1px solid #3a3f45;';
+  var panel = el('div', 'all:initial;position:fixed;top:64px;bottom:84px;right:12px;width:380px;z-index:2147483647;background:#1f2328;color:#fff;' +
+                        'font:13px Segoe UI,Arial,sans-serif;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none;flex-direction:column;overflow:hidden;');
+  var pHead = el('div', 'all:initial;display:flex;align-items:center;padding:10px 12px 2px;');
+  var pTitle = el('span', 'all:initial;flex:1;font:700 14px Segoe UI,Arial,sans-serif;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;');
+  var pSide = el('button', btnCss + 'margin:0 6px 0 0;', '⇆'); pSide.title = 'Move the panel to the other side';
+  var pHide = el('button', btnCss + 'margin:0;', '✕ Hide');
+  pHead.appendChild(pTitle); pHead.appendChild(pSide); pHead.appendChild(pHide);
+  var pStatus = el('div', 'all:initial;display:block;padding:2px 12px 0;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;');
+  var pCtl = el('div', 'all:initial;display:block;padding:0 12px 8px;');
+  var pMark = el('button', btnCss + 'background:#7a5c00;', '★ Mark'), pCopy = el('button', btnCss, 'Copy'),
+      pSave = el('button', btnCss, 'Save .txt'), pPast = el('button', btnCss, 'Past'), pStop = el('button', btnCss, 'Stop');
+  [pMark, pCopy, pSave, pPast, pStop].forEach(function (b) { pCtl.appendChild(b); });
+  var pPastHolder = el('div', 'all:initial;display:block;padding:0 12px;');
+  var tabBar = el('div', 'all:initial;display:flex;border-bottom:1px solid #3a3f45;padding:0 8px;');
+  var body = el('div', 'all:initial;display:flex;flex-direction:column;flex:1;min-height:0;padding:10px 12px 12px;overflow:auto;');
+  [pHead, pStatus, pCtl, pPastHolder, tabBar, body].forEach(function (x) { panel.appendChild(x); });
+  document.body.appendChild(panel);
+  ['keydown', 'keyup', 'keypress'].forEach(function (ev) { panel.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+
+  var pages = {}, tabBtns = {}, current = 'notes';
+  [['notes', 'Notes'], ['actions', 'Actions'], ['transcript', 'Transcript'], ['people', 'People']].forEach(function (t) {
+    var b = el('button', 'all:initial;cursor:pointer;padding:8px 10px;font:600 12px Segoe UI,Arial,sans-serif;color:#c9ced4;border-bottom:2px solid transparent;', t[1]);
+    b.onclick = function () { showTab(t[0]); };
+    tabBar.appendChild(b); tabBtns[t[0]] = b;
+    var pg = el('div', 'all:initial;display:none;flex-direction:column;flex:1;min-height:0;font:12px Segoe UI,Arial,sans-serif;color:#fff;');
+    body.appendChild(pg); pages[t[0]] = pg;
+  });
+  function showTab(name) {
+    current = name;
+    for (var k in pages) {
+      pages[k].style.display = k === name ? 'flex' : 'none';
+      tabBtns[k].style.color = k === name ? '#fff' : '#c9ced4';
+      tabBtns[k].style.borderBottomColor = k === name ? '#4f9cf0' : 'transparent';
+    }
+    trSig = ''; peopleSig = '';
+    renderPanel();
+    if (name === 'notes') notesTa.focus();
+  }
+
+  /* Notes */
+  var notesTa = el('textarea', inCss + 'flex:1;min-height:180px;width:100%;font:13px/1.45 Segoe UI,Arial,sans-serif;white-space:pre-wrap;overflow:auto;resize:none;padding:8px;');
+  notesTa.placeholder = 'Your notes… They save as you type and go at the top of the .txt.';
+  notesTa.value = myNotes;
+  notesTa.oninput = function () { myNotes = notesTa.value; dirty = unsaved = true; };
+  var nTools = el('div', 'all:initial;display:block;');
+  var nTime = el('button', btnCss, '⏱ Time'), nBullet = el('button', btnCss, '• Bullet');
+  nTime.onclick = function () { insertNote('[' + hm(Date.now()) + '] '); };
+  nBullet.onclick = function () { insertNote((notesTa.value && !/\n$/.test(notesTa.value.slice(0, notesTa.selectionStart)) ? '\n' : '') + '- '); };
+  nTools.appendChild(nTime); nTools.appendChild(nBullet);
+  pages.notes.appendChild(notesTa); pages.notes.appendChild(nTools);
+  function insertNote(text, atEnd) {
+    var v = notesTa.value;
+    var a = atEnd ? v.length : notesTa.selectionStart, b = atEnd ? v.length : notesTa.selectionEnd;
+    notesTa.value = v.slice(0, a) + text + v.slice(b);
+    var pos = a + text.length;
+    notesTa.selectionStart = notesTa.selectionEnd = pos;
+    notesTa.oninput();
+  }
+
+  /* Actions */
+  var actList = el('div', 'all:initial;display:block;');
+  var actAdd = el('button', btnCss + 'background:#1f5fa8;', '+ Add action item');
+  pages.actions.appendChild(actList); pages.actions.appendChild(actAdd);
+  function drawActions() {
+    while (actList.firstChild) actList.removeChild(actList.firstChild);
+    if (!actions.length) actList.appendChild(el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;padding:4px 0;',
+        'No action items yet. They go under ACTION ITEMS at the top of the .txt.'));
+    actions.forEach(function (a, i) {
+      var card = el('div', 'all:initial;display:block;padding:8px 0;border-bottom:1px solid #3a3f45;');
+      var r1 = el('div', 'all:initial;display:flex;align-items:center;');
+      var done = el('input', 'all:initial;width:16px;height:16px;margin:0 8px 0 0;cursor:pointer;appearance:auto;');
+      done.type = 'checkbox'; done.checked = !!a.done; done.title = 'Done';
+      done.onchange = function () { a.done = done.checked; dirty = unsaved = true; };
+      var what = el('input', inCss + 'flex:1;'); what.placeholder = 'What needs doing'; what.value = a.what || '';
+      what.oninput = function () { a.what = what.value; dirty = unsaved = true; };
+      r1.appendChild(done); r1.appendChild(what);
+      var r2 = el('div', 'all:initial;display:flex;align-items:center;margin-top:6px;padding-left:24px;');
+      var who = el('input', inCss + 'flex:1;margin-right:6px;'); who.placeholder = 'Who'; who.value = a.who || '';
+      who.oninput = function () { a.who = who.value; dirty = unsaved = true; };
+      var due = el('input', inCss + 'width:110px;margin-right:6px;'); due.placeholder = 'Due'; due.value = a.due || '';
+      due.oninput = function () { a.due = due.value; dirty = unsaved = true; };
+      var del = el('button', btnCss + 'margin:0;', '✕'); del.title = 'Remove';
+      del.onclick = function () { actions.splice(i, 1); dirty = unsaved = true; drawActions(); };
+      r2.appendChild(who); r2.appendChild(due); r2.appendChild(del);
+      card.appendChild(r1); card.appendChild(r2);
+      actList.appendChild(card);
+    });
+  }
+  actAdd.onclick = function () {
+    actions.push({ who: '', what: '', due: '', done: false }); dirty = unsaved = true; drawActions();
+    var ins = actList.querySelectorAll('input[placeholder="What needs doing"]');
+    if (ins.length) ins[ins.length - 1].focus();
+  };
+  drawActions();
+
+  /* Transcript: live, newest at the bottom; click a line to put it in your notes. */
+  var trHint = el('div', 'all:initial;display:block;font:11px Segoe UI,Arial,sans-serif;color:#c9ced4;margin-bottom:6px;',
+                  'Click a line to add it to your notes.');
+  var trList = el('div', 'all:initial;display:block;flex:1;min-height:0;overflow:auto;');
+  pages.transcript.appendChild(trHint); pages.transcript.appendChild(trList);
+  var trSig = '';
+  function groups() {
+    var out = [], cur = null;
+    entries.forEach(function (e) {
+      if (e.k) { if (cur) out.push(cur); cur = null; out.push({ k: e.k, t: e.t, at: e.at }); return; }
+      if (cur && cur.a === e.a) { cur.t += ' ' + e.t; return; }
+      if (cur) out.push(cur);
+      cur = { a: e.a, t: e.t, at: e.at };
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+  function drawTranscript() {
+    var last = entries[entries.length - 1];
+    var sig = entries.length + ':' + (last ? last.t.length : 0);
+    if (sig === trSig) return;
+    trSig = sig;
+    var atBottom = trList.scrollTop + trList.clientHeight >= trList.scrollHeight - 40;
+    while (trList.firstChild) trList.removeChild(trList.firstChild);
+    var g = groups(), from = Math.max(0, g.length - 300);
+    if (from > 0) trList.appendChild(el('div', 'all:initial;display:block;font:11px Segoe UI,Arial,sans-serif;color:#c9ced4;padding:4px 0;',
+        'Earlier lines are in the saved .txt.'));
+    if (!g.length) trList.appendChild(el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;', 'Nothing captured yet.'));
+    g.slice(from).forEach(function (x) {
+      var line = el('div', 'all:initial;display:block;padding:5px 6px;border-radius:6px;cursor:pointer;font:12px/1.4 Segoe UI,Arial,sans-serif;color:#fff;');
+      if (x.k === 'mark') { line.textContent = '★ Marked as important [' + hm(x.at) + ']'; line.style.color = '#ffd166'; }
+      else if (x.k === 'note') { line.textContent = '[' + hm(x.at) + '] NOTE: ' + x.t; line.style.color = '#9ecbff'; }
+      else {
+        line.appendChild(el('span', 'all:initial;font:600 12px Segoe UI,Arial,sans-serif;color:#9ecbff;', x.a + ' '));
+        line.appendChild(el('span', 'all:initial;font:11px Segoe UI,Arial,sans-serif;color:#c9ced4;', hm(x.at)));
+        line.appendChild(el('div', 'all:initial;display:block;font:12px/1.4 Segoe UI,Arial,sans-serif;color:#fff;', x.t));
+        line.onclick = function () {
+          insertNote((notesTa.value && !/\n$/.test(notesTa.value) ? '\n' : '') + '> [' + hm(x.at) + '] ' + x.a + ': ' + x.t + '\n', true);
+          flash('Added to your notes.');
+        };
+      }
+      line.onmouseenter = function () { line.style.background = '#2b3036'; };
+      line.onmouseleave = function () { line.style.background = 'transparent'; };
+      trList.appendChild(line);
+    });
+    if (atBottom) trList.scrollTop = trList.scrollHeight;
+  }
+
+  /* People and marks */
+  var peopleList = el('div', 'all:initial;display:block;');
+  var peopleBtn = el('button', btnCss, '↻ Read Teams People list');
+  peopleBtn.onclick = function () { peopleTried = false; readPeople(true); flash('Reading the People list…'); };
+  var marksHead = el('div', 'all:initial;display:block;font:700 12px Segoe UI,Arial,sans-serif;color:#fff;margin-top:14px;', 'Marked moments');
+  var marksList = el('div', 'all:initial;display:block;');
+  pages.people.appendChild(el('div', 'all:initial;display:block;font:700 12px Segoe UI,Arial,sans-serif;color:#fff;', 'Attendees'));
+  [peopleList, peopleBtn, marksHead, marksList].forEach(function (x) { pages.people.appendChild(x); });
+  var peopleSig = '';
+  function drawPeople() {
+    var names = people.slice();
+    entries.forEach(function (e) { if (!e.k && e.a !== 'Unknown' && names.indexOf(e.a) < 0) names.push(e.a); });
+    var marks = [];
+    entries.forEach(function (e, i) {
+      if (e.k !== 'mark') return;
+      var before = null;
+      for (var j = i - 1; j >= 0; j--) if (!entries[j].k) { before = entries[j]; break; }
+      marks.push({ at: e.at, ctx: before ? before.a + ': ' + before.t : '' });
+    });
+    var sig = names.join('|') + '#' + marks.length;
+    if (sig === peopleSig) return;
+    peopleSig = sig;
+    while (peopleList.firstChild) peopleList.removeChild(peopleList.firstChild);
+    while (marksList.firstChild) marksList.removeChild(marksList.firstChild);
+    if (!names.length) peopleList.appendChild(el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;padding:4px 0;',
+        'No one yet. Names come from Teams\' People list (read 3 minutes in) and from whoever speaks.'));
+    names.forEach(function (n) { peopleList.appendChild(el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#fff;padding:3px 0;', '• ' + n)); });
+    if (!marks.length) marksList.appendChild(el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;padding:4px 0;', 'No ★ marks yet.'));
+    marks.forEach(function (m) {
+      var d = el('div', 'all:initial;display:block;font:12px/1.4 Segoe UI,Arial,sans-serif;color:#ffd166;padding:4px 0;', '★ ' + hm(m.at));
+      if (m.ctx) d.appendChild(el('div', 'all:initial;display:block;font:11px/1.4 Segoe UI,Arial,sans-serif;color:#c9ced4;', m.ctx.slice(0, 160)));
+      marksList.appendChild(d);
+    });
+  }
+
+  function renderPanel() {
+    if (!panel || panel.style.display === 'none') return;
+    pTitle.textContent = title;
+    pStatus.textContent = status.textContent;
+    pStop.textContent = bStop.textContent;
+    if (current === 'transcript') drawTranscript();
+    if (current === 'people') drawPeople();
+  }
+  function openPanel() {
+    panel.style.display = 'flex'; box.style.display = 'none'; dot.style.display = 'none';
+    notesTa.value = myNotes; drawActions(); showTab(current);
+  }
+  function hidePanel() {
+    closePast(); box.appendChild(past);
+    panel.style.display = 'none'; box.style.display = 'block';
+  }
+  bNotes.onclick = openPanel;
+  pHide.onclick = hidePanel;
+  pSide.onclick = function () {
+    var right = panel.style.left === '' || panel.style.left === 'auto';
+    panel.style.left = right ? '12px' : 'auto'; panel.style.right = right ? 'auto' : '12px';
+  };
+  pMark.onclick = function () { bMark.onclick(); };
+  pCopy.onclick = function () { bCopy.onclick(); };
+  pSave.onclick = function () { bSave.onclick(); };
+  pStop.onclick = function () { bStop.onclick(); renderPanel(); };
+  pPast.onclick = function () { pPastHolder.appendChild(past); bPast.onclick(); pPast.textContent = past.style.display === 'block' ? 'Close past' : 'Past'; };
 
   /* Drag the panel by its title. */
   head.onmousedown = function (ev) {
@@ -411,7 +641,7 @@
     document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); ev.preventDefault();
   };
 
-  function warn(e) { if (unsaved && entries.length) { persist(); e.preventDefault(); e.returnValue = ''; } }
+  function warn(e) { if (unsaved && hasContent()) { persist(); e.preventDefault(); e.returnValue = ''; } }
   window.addEventListener('beforeunload', warn);
 
   /* Watch for caption changes as they happen; the timer is a backup. */
@@ -422,6 +652,7 @@
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   var timer = setInterval(scan, 1500);
-  window.__locoMeetings = { show: show, scan: scan, transcript: transcript, entries: function () { return entries; } };
+  window.__locoMeetings = { show: show, scan: scan, transcript: transcript, entries: function () { return entries; },
+                            openPanel: openPanel, actions: function () { return actions; } };
   scan();
 })();
