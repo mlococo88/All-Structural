@@ -11,6 +11,8 @@
 //   RWSEL tick sheets 1 and 3: "2 of N sheets selected"; Print selected prints those two; Download DXF of selected writes a valid file
 //         with their titles only; the full DXF unchanged; a tick box does not preview its sheet; the ticks kept across a recalculation;
 //         no storage key written by the ticks.
+//   RVWG  (2026-12-23) no text overprints another text on any sheet, and no concrete, pile, bar, grade or water line runs through one,
+//         for the walls below.
 //   0 console / page errors.
 //   node tests/smoke/retaining-wall-drawings.mjs [--file <file or git ref>]
 import { openPage, resolveFile } from '../lib.mjs';
@@ -29,6 +31,13 @@ const CASES = [
   ['pile-supported footing', { fnd_type: 'pile' }],
   ['sloped backfill 20°', { beta: 20, q_sur: 0 }],
   ['AASHTO shear key', { design_basis: 'AASHTO', use_shear_key: true, dk: 12 }],
+  ['short wall, short toe', { Hs: 5, Lt: 1, Lh: 3, tf: 12, ts_bot: 10, ts_top: 10 }],
+  ['no toe', { Lt: 0, Lh: 9 }],
+  ['soil over the toe', { design_basis: 'AASHTO', Df_add: 2, Hs: 20, Lh: 12, Lt: 4, tf: 24, ts_bot: 24 }],
+  ['piles, shear key, stem projection', { fnd_type: 'pile', use_shear_key: true, h_proj: 2 }],
+  ['AASHTO piles, collision, variable height', { design_basis: 'AASHTO', fnd_type: 'pile', aashto_ct_enable: true, bar_enable: true, vh_enable: true }],
+  ['water, slope, column', { beta: 10, wt_depth: 6, Hs: 14, col_DL: 6, col_WL: -8 }],
+  ['AASHTO barrier, surcharge, slope, stem projection', { design_basis: 'AASHTO', aashto_ct_enable: true, bar_enable: true, q_sur: 200, beta: 10, h_proj: 2 }],
 ];
 
 /* in the page: the checks of one wall (the drawing built in each fill mode) */
@@ -75,6 +84,15 @@ const PAGE = async ([set]) => {
           if (e.t === 'DIM') SharedDxf.dimGeo(e).g.forEach(q => { if (q.t === 'TEXT' && String(q.s).trim()) T.push([q.s, box(q.s, q.pts[0][0], q.pts[0][1], q.hh, q.j, q.rot)]); }); });
         Es.filter(e => e.t === 'LINE' && e.l === 'RW-LEADER').forEach(e => T.forEach(([t, b]) => { const Bx = [b[0] + m, b[1] + m, b[2] - m, b[3] - m];
           if (segBox(e.pts[0], e.pts[1], Bx)) o.cross.push(s.id + ': "' + t + '"'); })); });
+      // RVWG: texts over texts (widths at 0.62 of the height per character, about the drawn width), pile lines through texts
+      o.over = [];
+      B.S.forEach(s => { const Es = E.slice(s.i0, s.ic), T = [], tb = (q, a = 0.62) => { const w = String(q.s).length * q.hh * a, r0 = (q.rot || 0) * Math.PI / 180, c = Math.cos(r0), n = Math.sin(r0), sh = q.j === 2 ? -w : q.j === 1 ? -w / 2 : 0, x0 = q.pts[0][0] + sh * c, y0 = q.pts[0][1] + sh * n;
+          const X = [x0, x0 + w * c, x0 - q.hh * n, x0 + w * c - q.hh * n], Y = [y0, y0 + w * n, y0 + q.hh * c, y0 + w * n + q.hh * c]; return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+        Es.forEach(e => { if (e.t === 'TEXT' && String(e.s).trim()) T.push([e.s, tb(e), e.rot % 90]); if (e.t === 'DIM') SharedDxf.dimGeo(e).g.forEach(q => { if (q.t === 'TEXT' && String(q.s).trim()) T.push([q.s, tb(q), 0]); }); });
+        const m = 0.01 * s.k;
+        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const [a, A, ra] = T[i], [b2, C2, rb] = T[j]; if (ra || rb) continue;
+          if (Math.min(A[2], C2[2]) - Math.max(A[0], C2[0]) > m && Math.min(A[3], C2[3]) - Math.max(A[1], C2[1]) > m) o.over.push(s.id + ': "' + a + '" / "' + b2 + '"'); }
+        Es.filter(e => (e.t === 'LINE' || e.t === 'PL') && !e.bg && /^RW-(CONC|HIDDEN|SOIL|GRADE|REBAR|WATER)$/.test(e.l)).forEach(e => e.pts.slice(1).forEach((q, i) => T.forEach(([t, b, ro]) => { if (!ro && segBox(e.pts[i], q, [b[0] + m, b[1] + m, b[2] - m, b[3] - m])) o.over.push(s.id + ': ' + e.l + ' line through "' + t + '"'); }))); });
       o.fi = [rwdwFI(55.2), rwdwFI(11.97), rwdwFI(-55.2)];
       o.s1Ends = (E.find(e => e.t === 'TEXT' && /^ENDS .* ABOVE THE JOINT$/.test(e.s)) || {}).s || '';
     }
@@ -106,6 +124,7 @@ for (const [name, set] of CASES) {
   check(C.heads >= 12 && C.headsOpaque === C.heads && C.headsOnLeader === C.heads, `RWLA: ${C.heads} leader arrowheads, opaque, tip at a leader's start`);
   check(C.loadHeads > 0 && C.loadHeadsOpaque === C.loadHeads, `RWLA: ${C.loadHeads} load arrowheads opaque`);
   check(C.cross.length === 0, `RWLO: no leader starts in or crosses a text${C.cross.length ? ': ' + C.cross.slice(0, 6).join('; ') : ''}`);
+  check(C.over.length === 0, `RVWG: no text over another text, no concrete, pile, bar, grade or water line through a text${C.over.length ? ': ' + [...new Set(C.over)].slice(0, 8).join('; ') : ''}`);
   if (name.startsWith('default')) {
     check(JSON.stringify(C.fi) === JSON.stringify(['4\'-7 3/16"', '1\'-0"', '-4\'-7 3/16"']), `RWD16: rwdwFI(55.2, 11.97, -55.2) = ${C.fi.join(', ')}`);
     check(C.s1Ends === 'ENDS 7\'-2 13/16" ABOVE THE JOINT', `RWD16: ${C.s1Ends}`);

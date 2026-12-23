@@ -7172,3 +7172,130 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 ### 5. Verification
 - **How verified:** cases `RVWC` in `tests/smoke/retaining-wall-checks.mjs`. A separate sum of every load, factor by factor, over 1500 random walls (4106 column cases, soil and piles): no mismatch in V, M_r, H, M_o, x̄, q, FS or D/C. The bearing diagram and the 3D factored arrows balance the same V and x̄. Walls without a column, and ACI walls without wind: no result changes. No footing demand went down.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-23 — RVWG: Analysis diagram, charts, 3D view and drawings (pending items RVW-20 to 24 and 29)   [display only; no computed result changes]
+- **Problem:** the deep review of 2026-12-23 found pictures that did not match the analysis, and texts and lines over each other. Checking each picture turned up more of the same (marked +).
+- **Result check:** 1500 random walls and six full result sets (every field of `window._R`) are the same before and after. `calcAll` returns four more fields for the charts: `stemProf`, `hasEE2`, `wu_heel_max`, `gHeel_max`.
+- **Provisions:** none new. The pictures now show the model as designed: sloped backfill on the vertical plane through the heel end, H′ = H_ret + ΔH; 3(B/2 − e) contact length; AASHTO Art. 11.6.3.2 uniform pressure over B′.
+
+### 1. What changed
+| Where (function) | Before | After |
+|---|---|---|
+| Analysis diagram, Overview figure (`buildCrossSection`, `buildOverviewSVG`; anchor `const dHs_px`) | fill drawn level, with a short sloped line; pressures over H | fill to its slope up to the heel end; pressures on the plane there, H′ high (`rwPlaneView`), H′ dimensioned |
+| + the same, markers `cs-dn`, `cs-col`, `m-dn`, `m-col` | arrowheads turned sideways (`points="0 0,5 0,2.5 5"`, `refX="2.5" refY="5"`) | along the arrow (`points="0 0,5 2.5,0 5"`, `refX="5" refY="2.5"`) |
+| + pressure label rows (`rwpsLateral`, anchor `rows.sort(`) | rows of a low water table over the base values | rows kept one line apart |
+| All charts (`pltLayout`, `pltRoom`) | legend at `y: -0.22`, over the axis title | legend at the bottom of the container, height and margin from its number of rows |
+| Bearing chart (`plotBearing`) | q_toe to q_heel as one line over B in every case; service pressure against q_a in both modes | the combinations of the bearing block (`rwbpCombos`, `rwbpZone`): triangle in partial contact; AASHTO factored pressure over B′ against q_R; on piles the title says it is not a check |
+| + Stem pressure chart (`plotStemPressure`) | no live load surcharge | + LS (AASHTO); breaks exactly at the grade and the water table |
+| + Stem M and V chart (`plotStemSM`) | 1.6(earth + q_s) in both modes, without water, LS, collision or seismic; two depth scales | M_u, V_u of each limit state, φM_n of the bars present, φV_c where it is checked; one depth scale |
+| Heel and toe charts (`plotCantSM`, `plotHeelSM`, `plotToeSM`) | no φM_n line; absolute values, which folded a reversal up | φM_n, the design M_u and V_u as points at the face; signed (+ tension on top) |
+| + Footing loads chart (`plotFootingLoads`, `rwHeelLoad`) | U = 1.2D + 1.6H (Strength I) as one line over B; heel load uniform | the combination governing the heel and the one governing the toe; heel load with the backfill slope and γP_a,V; the no-relief and MassDOT cases |
+| 3D geometry (`buildGeometry3D`) | + stem tapered on both faces; level fill; straight bars without S1D, hooks, S3, S4, K1; stripes on faces in one plane; section cut hollow, with the arrows on the removed half | the Drawings' own outline and bars (`rwdwGeo`, `rwdwBars`, `rw3Bars`): vertical front face; the cut draws the rear half, closed; arrows at the cut |
+| 3D opening view (`RW3_OP`) | concrete opacity 100 %, bars hidden | 45 % (slider as before) |
+| 3D column load (`rw3Cases`, tag `COLW`) | D + L + S only | + a wind arrow P_W with the unfactored loads (`rw3Factors` skips it: the factored arrow has it) |
+| Drawings sheet 1 | "S1" pointing at an S3 bar; no S3, S1D, S4 callouts; toe grade drawn over the footing; pile row labels, dimensions and notes over each other | one callout on each bar where it is alone; grade ends at the footing; piles as 0.5 in stubs with the dimensions below |
+| Sheet 2 | leaders of F1, F3 and the hook along the bars | labels at heights that keep the leaders across the bars |
+| Sheet 3 on piles | B/4 soil limit quoted; no pile rows | title "LOADS AND PILE REACTIONS", pile stubs, "CARRIED BY THE PILES" |
+| + Sheet 4 on piles (`RWDW_SUPPORT.piles.elev`) | pile lines through the note, the scale bar and the title | short stubs with break lines, notes below them |
+| Sheet 5 | "FROM THE TOE" over the B dimension | clear of it |
+| + Sheet 1, stem projection, barrier, no toe | "FINISHED GRADE" and "RETAINED GRADE" on one line; surcharge label over the barrier; toe grade text over the stem | one grade label; label right of the barrier; text ends before the stem |
+
+- **Not changed:** the older SVG chart builders (`buildBearingDiagram`, `buildStemSMDiagram` and five more) are never called; left in place (pending log).
+
+### 2. Code (new functions and the stem chart; the rest carries the tag RVWG in the file)
+  ```js
+  // calcAll, before the warning "Stem back-face bars: M_u exceeds"
+    const stemProf = [...Array(61).keys()].map(i => inp.Hs * i / 60).concat(zKey).sort((a, b) => b - a).map(zb => {
+      const z = inp.Hs - zb, sd = stemDemand(z), zr = Math.max(0, z - h_p), q = stemSeis(z), sc = secAt(setsAt(zb), zb);
+      return { z, MS: MuS(zb), ME: MuE(zb), MQ: q ? q.M : 0,
+        VS: etaMx * (gEH*sd.V_soil + gWA*sd.V_hyd + gES*Ka*inp.q_sur*zr + gLS*Ka*q_ll_stem*zr),
+        VE: ctR ? sd.V_soil + sd.V_hyd + Ka*inp.q_sur*zr + 0.5*Ka*q_ll_stem*zr + ctAt(z) : 0, VQ: q ? q.V : 0,
+        Mn: sc ? sc.Mn / 12 : 0, phiMn: sc ? sc.phi * sc.Mn / 12 : 0 }; });
+  // calcAll, returned object, after s13_ok
+  stemProf, hasEE2: !!ctR, wu_heel_max: hcMax.wu, gHeel_max: hcMax.g,
+
+  function rwPlaneView(r) {
+    const v = rwHpView(r); if (!v || !(r.dH_slope > 0)) return v;
+    const Kg = r.Ka * r.inp.gamma_s, p_wt = Kg * r.h_above + r.p_top;
+    return Object.assign(Object.create(v), { H: r.Hp, wt_d: (r.hasWT ? v.wt_d : r.H_ret) + r.dH_slope, p_wt, p_ftg_base: p_wt + r.Ka * r.gamma_s_sub * r.h_below });
+  }
+
+  function pltRoom(el, T, h, extra) {
+    const W = (el.clientWidth || 1000) - 86, iw = T.map(t => String(t.name || '').replace(/<[^>]+>/g, '').length * 5.2 + 40);
+    const rows = iw.reduce((a, b) => a + b, 0) <= W ? 1 : Math.ceil(T.length / Math.max(1, Math.floor(W / Math.max(...iw))));
+    return { height: h + 19 * (rows - 1), margin: { l: 62, r: 24, t: 34, b: 62 + (extra || 0) + 19 * rows } };
+  }
+
+  function rwHeelLoad(r) {
+    const gT = r.V_wedge_heel > 0 ? r.inp.gamma_s * Math.tan(r.inp.beta * Math.PI / 180) : 0;
+    if (r.heel_md_governs) return { wu: r.w_soil_col + r.inp.gamma_c * r.tf_ft, gw: gT, Pv: 0, relief: false, name: 'MassDOT rule: dead load at 1.0, no bearing relief' };
+    if (r.heel_case === 'norelief') return { wu: r.wu_heel_max, gw: r.gHeel_max[0] * r.etaMx * gT, Pv: r.Pv_heel_max || 0, relief: false, name: 'full downward load, no bearing relief' };
+    return { wu: r.wu_heel, gw: r.gHeel[0] * r.etHeel * gT, Pv: r.Pv_heel || 0, relief: true, name: '' };
+  }
+
+  function plotStemSM(r) {
+    const el = document.getElementById('plt-stem-sm'); if (!el) return;
+    const { inp } = r, P = r.stemProf, zs = P.map(p => p.z), A = r.isAASHTO, eq = !!r.sq_base;
+    const cut = r.s1_full ? null : inp.Hs - r.z_s1_end;   // RWS13: depth from the top where S1 ends (S3–S1 lap above mid-height); was the alternate-bar cut-off
+    const sN = A ? 'Strength I' : 'U = 1.6H', qN = A ? 'Extreme Event I' : 'U = 1.2D + 1.0E + 1.6H', T = [];
+    const tr = (k, name, p, line, fill) => T.push(Object.assign({ x: P.map(o => o[k] / 1000), y: zs, name, xaxis: 'x' + p, yaxis: 'y' + p, mode: 'lines', line,
+      hovertemplate: 'z = %{y:.2f} ft<br>' + (p === 1 ? '%{x:.2f} k·ft/ft' : '%{x:.2f} k/ft') + '<extra>' + name + '</extra>' }, fill ? { fill: 'tozerox', fillcolor: fill } : {}));
+    tr('MS', 'M<sub>u</sub>, ' + sN, 1, { color: PLT.fail, width: 2.5 }, PLT.failFill);
+    if (r.hasEE2) tr('ME', 'M<sub>u</sub>, Extreme Event II', 1, { color: PLT.fail, width: 2, dash: 'dash' });
+    if (eq) tr('MQ', 'M<sub>u</sub>, ' + qN, 1, { color: PLT.fail, width: 2, dash: 'dot' });
+    tr('phiMn', 'φM<sub>n</sub> of the back-face bars' + (A && (r.hasEE2 || eq) ? ' (Strength)' : ''), 1, { color: PLT.pass, width: 2, dash: 'dash' });
+    if (A && (r.hasEE2 || eq)) tr('Mn', 'M<sub>n</sub> (φ = 1.0, extreme events)', 1, { color: PLT.pass, width: 1.6, dash: 'dot' });
+    tr('VS', 'V<sub>u</sub>, ' + sN, 2, { color: PLT.blue, width: 2.5 }, PLT.blueFill);
+    if (r.hasEE2) tr('VE', 'V<sub>u</sub>, Extreme Event II', 2, { color: PLT.blue, width: 2, dash: 'dash' });
+    if (eq) tr('VQ', 'V<sub>u</sub>, ' + qN, 2, { color: PLT.blue, width: 2, dash: 'dot' });
+    T.push({ x: [r.phiVc_stemT / 1000, r.phiVc_stem / 1000], y: [inp.Hs - r.Hs_mid, inp.Hs], name: 'φV<sub>c</sub>, checked at mid-height and at the base',
+      xaxis: 'x2', yaxis: 'y2', mode: 'lines+markers', line: { color: PLT.pass, width: 2, dash: 'dash' }, marker: { size: 7 }, cliponaxis: false, hovertemplate: 'z = %{y:.2f} ft<br>φV<sub>c</sub> = %{x:.2f} k/ft<extra></extra>' });
+    const yr = [inp.Hs, 0];
+    Plotly.react(el, T, pltLayout({
+      grid: { rows: 1, columns: 2, pattern: 'independent' },
+      title: { text: 'Stem — Factored Moment & Shear vs Height (base at bottom)', font:{ size: 13 } },
+      xaxis:  { title: 'M (kip·ft/ft)', domain: [0, 0.46], rangemode:'tozero', gridcolor:'#e8edf5' },
+      yaxis:  { title: 'Depth from top (ft)', range: yr, gridcolor:'#e8edf5' },
+      xaxis2: { title: 'V (kip/ft)', domain: [0.54, 1], rangemode:'tozero', gridcolor:'#e8edf5' },
+      yaxis2: { range: yr, matches: 'y', gridcolor:'#e8edf5' },
+      ...pltRoom(el, T, 430, 14),
+      shapes: (cut > 0 && cut < inp.Hs) ? [
+        { type:'line', xref:'paper', x0:0, x1:0.46, y0:cut, y1:cut, yref:'y1',
+          line:{ color: PLT.info, width: 1.6, dash:'dashdot' } },
+        { type:'line', xref:'paper', x0:0.54, x1:1, y0:cut, y1:cut, yref:'y2',
+          line:{ color: PLT.info, width: 1.6, dash:'dashdot' } },
+      ] : [],
+      annotations: (cut > 0 && cut < inp.Hs) ? [
+        { xref:'paper', x:0.98, xanchor:'right', y:cut, yref:'y2', text:`S1 ends ${f(cut,1)} ft below top`,
+          showarrow:false, yshift:9, font:{ size:10, color: PLT.info } },
+      ] : [],
+    }), PLT_CFG);
+  }
+
+  function rw3Bars(r, G, BR) {
+    const d1 = BR.S1.s.bar.db, d2 = BR.S2.s.bar.db, d3 = r.sel_stemT ? r.sel_stemT.bar.db : 0, dF = BR.F3.s.bar.db;
+    const s1 = y => G.xb(y) - BR.cs - d1 / 2, s3 = y => s1(y) - (d1 + d3) / 2, xd = s1(G.tf) - d1, top = G.H - BR.cs, lines = [], dots = [];
+    const ln = (m, s, pts) => lines.push({ m, s, pts });
+    ln('S1', BR.S1.s, [[s1(G.tf), G.tf], [s1(BR.S1.to), BR.S1.to]]);
+    ln('S1D', BR.S1.s, [[xd, Math.min(G.tf + BR.S1D.lap, top)], [xd, BR.S1D.yHook], [xd - BR.S1D.hook, BR.S1D.yHook]]);
+    if (d3 && BR.S3.to > BR.S3.from) ln('S3', r.sel_stemT, [[s3(BR.S3.from), BR.S3.from], [s3(BR.S3.to), BR.S3.to]]);
+    if (BR.S4) { const x = G.xf + BR.cs + BR.S4.s.bar.db / 2; ln('S4', BR.S4.s, [[x, G.tf], [x, top]]); }
+    if (BR.K1) { const k = BR.K1; ln('K1', k.s, [...(k.hb ? [[k.x + k.hb, k.y0]] : []), [k.x, k.y0], [k.x, k.y1], [k.x + k.hk, k.y1]]); }
+    ln('F1', BR.F1.s, [[BR.F1.x0, BR.F1.y], [BR.F1.x1, BR.F1.y]]);
+    ln('F2', BR.F2.s, [...(BR.F2.hook ? [[BR.F2.x0, BR.F2.y + BR.F2.hook]] : []), [BR.F2.x0, BR.F2.y], [BR.F2.x1, BR.F2.y]]);
+    const s2 = [], f3 = [];
+    for (let y = G.tf + BR.S2.s.spacing / 2; y < top; y += BR.S2.s.spacing) s2.push([s1(y) - (d1 + d2) / 2 - (d3 && y >= BR.S3.from ? d3 : 0), y], [G.xf + BR.cs + (BR.S4 ? BR.S4.s.bar.db : 0) + d2 / 2, y]);
+    for (let x = BR.cf; x <= G.B - BR.cf + 1e-6; x += BR.F3.s.spacing) f3.push([x, BR.F1.y - (BR.F1.s.bar.db + dF) / 2], [x, BR.F2.y + (BR.F2.s.bar.db + dF) / 2]);
+    dots.push({ m: 'S2', s: BR.S2.s, at: s2 }, { m: 'F3', s: BR.F3.s, at: f3 });
+    return { lines, dots };
+  }
+  ```
+
+### 3. Check cases
+- **Stem chart**, AASHTO, H_s 14 ft, water at 6 ft: soil 1.50[240(6)/2(8 + 2) + 240(8)(4) + 180.27(8)/2(8/3)] = 25204; water 1.00(62.4)(8³)/6 = 5325; LS 1.75(107)(14²/2) = 18351; sum **48880** lb-ft/ft, the design M_u. The chart ended at about 29.3 k-ft/ft.
+- **Sloped backfill**, default ACI wall with β 10°: ΔH = (8 + 0.5)tan 10° = 1.499 ft, H′ = **14.999** ft; pressure at the base 0.3495(120)(14.999) = **629** psf (the diagram used H 13.5 ft: 566 psf).
+- **Partial contact**, ACI, L_t 1, L_h 5, H_s 13: the chart is a triangle, q_max at the toe, zero beyond 3(B/2 − e).
+
+### 4. Verification
+- `tests/smoke/retaining-wall-checks.mjs`: cases `RVWG` (charts against the design values, plane view, 3D bars, wind arrow). `tests/smoke/retaining-wall-drawings.mjs`: seven more walls, and a check on every sheet that no text lies over another and no concrete, pile, bar, grade or water line runs through one. Every sheet, chart and 3D view was looked at.
+- **Saved data (§5):** none. **Other copies:** none.
