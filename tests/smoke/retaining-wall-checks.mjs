@@ -11,6 +11,7 @@
 // RWPR (2026-11-07): the Report prints alone, with every section, the overview figures and the input echo; 0 KaTeX errors.
 // RWKX (2026-11-07): the tabs' equations are all set by KaTeX, none in error; MathJax is not loaded.
 // RWPL (2026-11-07): pile-supported footing (Phase 8c) input errors and results are in CASES and AUD.
+// RVWA (2026-12-23): member design of the 2026-12-23 review, in AUD.
 // Audit items (2026-11-07, table AUD): the new checks of the calculation audit on their check cases (RWS13 stem S1/S3 layout, RWEC ACI eccentricity limit, RWFF front-face T&S, RWSK shear key, RWE1 AASHTO Extreme Event I, RWIB ACI/IBC 0.7E, RWSQ stem seismic, RWCV EE II vertical earth thrust, RWUP ACI uplift split, RWPC partial-contact soil block, ...).
 //   node tests/smoke/retaining-wall-checks.mjs [--file <file or git ref>]
 import path from 'path';
@@ -192,7 +193,7 @@ const AUD = [
     ['/Mid Step 3 — S3–S1 Lap/i.test(T.stem) && !/Alternate-bar cutoff/i.test(T.stem)', 'Stem tab: Mid Step 3, no cut-off step'],
     ['/Stem S3–S1 Lap/.test(T.overview) && /Stem M along height/.test(T.overview)', 'dashboard rows'], ['/Mid Step 3 — S3–S1 lap/.test(P)', 'Report: Mid Step 3']]],
   ['RWS13 AASHTO default: S3 #3 / S1 #5, ℓst = max(14.78, 12.0)', { design_basis: 'AASHTO' }, [
-    ['R.s13_diff && R.s13_big === "S1" && Math.abs(R.s13_lst - 14.78) < 0.01', 'ℓst = ℓd(#5) = 14.78 in'], ['Math.abs(R.s1_ext - 13.22) < 0.01', 'extension max(d, 15d_b, L/20) = 13.22 in'],
+    ['R.s13_diff && R.s13_big === "S1" && Math.abs(R.s13_lst - 14.78) < 0.01', 'ℓst = ℓd(#5) = 14.78 in'], ['Math.abs(R.s1_ext - 13.42) < 0.01', 'extension max(d, 15d_b, L/20) = 13.42 in (d at z_req; S3 #3 @ 8 with the T&S floor, RVWA)'],
     ['R.checks.stemS3Lap.ok && R.checks.stemMAlong.ok', 'both new checks pass']]],
   ['RWEC ACI default: middle third by default, e −0.22 ft, D/C 0.105', {}, [
     ['document.getElementById("aci_ecc_limit").value === "b6" && R.checks.ecc && R.checks.ecc.ok', 'select b6, check passes'], ['Math.abs(Math.abs(R.e) / R.ecc_lim_aci - 0.105) < 0.001', 'D/C 0.105'],
@@ -269,8 +270,8 @@ const AUD = [
   ['RWPC ACI L_t 2, L_h 3, t_f 24 (no water, e_u > B/6): soil block 3x̄ — toe 57755 → 13589, heel 5151 → 9396', { Lt: 2, Lh: 3, tf: 24 }, [
     ['Math.abs(R.Mu_toe_net - 13589.1) < 1 && Math.abs(R.Mu_heel_net - 9396) < 1 && R.tcG_up && R.tcG_up.sp.g === 0 && R.tcG_up.sp.kind === "toe"', 'toe 13589, heel 9396'],
     ['/its resultant lies outside the kern/.test(T.footing) && /partial contact: triangular block/.test(T.stability)', 'Footing Step 1 and Stability Step 7']]],
-  ['RWPC AASHTO Rankine β 20° (Strength Ia beyond the kern): heel 36600 → 44966, #6 @ 7', { design_basis: 'AASHTO', beta: 20, aashto_ep_method: 'rankine' }, [
-    ['Math.abs(R.Mu_heel_net - 44966.2) < 1 && R.sel_heel.label === \'#6 @ 7" o.c.\'', 'heel 44966, #6 @ 7']]],
+  ['RWPC AASHTO Rankine β 20° (Strength Ia beyond the kern): heel 36600 → 44966; RVWA: + 0.90(2340.5)(8) = 16852 → 61818, #7 @ 7', { design_basis: 'AASHTO', beta: 20, aashto_ep_method: 'rankine' }, [
+    ['Math.abs(R.Mu_heel_net - 61817.8) < 1 && R.sel_heel.label === \'#7 @ 7" o.c.\'', 'heel 61818, #7 @ 7']]],
   ['RWPC default (full contact): no block', {}, [['R.hcG_up === null && R.tcG_up === null && Math.abs(R.Mu_toe_net - 6572) < 1 && Math.abs(R.Mu_heel_net - 15533) < 1', 'unchanged']]],
   ['RW2H5 AASHTO default + collision TL-4: EE II bearing φ_b 0.8 (Art. 11.5.8): q_R 9000 → 7200, D/C 0.171 → 0.213; sliding φ 1.0', { design_basis: 'AASHTO', aashto_ct_enable: true }, [
     ['Math.abs(R.aashtoR.ct.ee2.q_R_ct - 7200) < 0.5 && R.aashtoR.ct.ee2.phi_b_ct === 0.8 && R.aashtoR.ct.ee2.phi_ct === 1 && Math.abs(R.aashtoR.ct.ee2.q_ult_ct / R.aashtoR.ct.ee2.q_R_ct - 0.213) < 0.001', 'q_R 7200, D/C 0.213'],
@@ -378,6 +379,28 @@ const AUD = [
     ['R.ldhA_stem === null && Math.abs(R.ldh_stem - 23.9183) < 1e-4 && !/hook basis/.test(T.stem)', 'ACI ℓ_dh 23.92 in, no AASHTO note']]],
   ['RWHL ACI toe hook + key: ACI hooks unchanged, no AASHTO notes', { toe_hook: true, use_shear_key: true, incl_passive: true }, [
     ['R.ldhA_toe === null && !/hook basis/.test(T.footing) && isFinite(R.ldh_toe)', 'ACI F2 hook, no note']]],
+  // RVWA (2026-12-23): member design. P_a,V on the heel; φ and f_s from the strain; each limit state with its own φ; Art. 5.10.6 on the main bars; γ3 by grade
+  ['RVWA ACI β 26.565°: P_a,V on the heel, 80919 + 1.2(15795) + 5809(9) − 99561: M_u 21304 → 52593, V_u 3113 → 6381', { Hs: 12, tf: 18, ts_bot: 18, ts_top: 12, Lt: 3.5, Lh: 9, phi: 34, beta: 26.565, qa: 4000, mu_method: 'custom', custom_mu: 0.55 }, [
+    ['Math.abs(R.Pv_heel - 1.6 * 3630.62) < 0.1 && Math.abs(R.Mu_heel_net - 52593.3) < 1 && Math.abs(R.Vu_heel - 6380.9) < 1', 'M_u 52593, V_u 6381'], ['R.sel_heel.bar.num === 6 && R.sel_heel.spacing === 6 && R.checks.heelFlex.ok', '#6 @ 6 (was #4 @ 6, D/C 2.02 on it)'],
+    ['/Factored vertical component of the active thrust/.test(T.footing) && /Vertical thrust on the heel/.test(T.footing)', 'Footing tab: worked and noted'], ['/Factored vertical component of the active thrust/.test(P)', 'Report']]],
+  ['RVWA AASHTO β 26.565° Rankine: heel M_u 18023 → 48723; Service I 0 → 32007', { design_basis: 'AASHTO', Hs: 12, tf: 18, ts_bot: 18, ts_top: 12, Lt: 3.5, Lh: 9, phi: 34, beta: 26.565, aashto_ep_method: 'rankine', aashto_ll_surcharge: false }, [
+    ['Math.abs(R.Mu_heel_net - 48722.8) < 1 && Math.abs(R.Pv_heel - 1.5 * 3630.62) < 0.1', 'M_u 48723'], ['Math.abs(R.aashtoR.serv.M_serv_heel - 32007.1) < 1 && Math.abs(R.aashtoR.serv.svc.Md_heel - 83227.5 - 3630.62 * 9) < 1', 'Service I: + P_a,V L_h']]],
+  ['RVWA AASHTO collision, β 15°, γ_EH "full": the EE II heel carries P_a,V too (M 20381 → 31914)', { design_basis: 'AASHTO', beta: 15, aashto_ep_method: 'rankine', aashto_ct_enable: true, aashto_ct_eh: 'full' }, [
+    ['R.eeFtg.gH.key === "ee2_min" && Math.abs(R.eeFtg.gH.Mh - 31914.3) < 1 && R.eeFtg.gH.Pv > 0', 'M 31914']]],
+  ['RVWA ACI thin stem #8 @ 3: ε_t 0.0014, not tension-controlled: FAIL (was OK, φM_n 62.6 k-ft/ft with f_s = f_y, φ 0.90; now 0.65(58.7) = 38.2 against 56.1)', { Hs: 17, tf: 48, ts_bot: 10, ts_top: 10, Lt: 4, Lh: 10.5, Df_add: 0.5, phi: 37, beta: 5, mu_method: 'custom', custom_mu: 0.45, fc: 3000, kh: 0.15, incl_passive: true }, [
+    ['!R.checks.stemFlex.ok && !R.checks.stemMAlong.ok && Math.abs(R.epst_stem - 0.00144) < 1e-5 && Math.abs(R.secStem.c - 5.069) < 0.001', 'stem flexure FAIL, ε_t 0.0014, c 5.069 in'], ['Math.abs(R.phiMn_stem / 12 - 38176.7) < 1 && Math.abs(R.s13_dc - 1.4694) < 0.0005', 'φM_n 38177, 1.469 along the height'],
+    ['/NOT tension-controlled/.test(T.stem) && /not tension-controlled \\(εt = 0.0014 < 0.0050/.test(rwResultRows(R).find(x => x.label === R.checks.stemFlex.label).note)', 'Stem tab and check summary note'], ['/not tension-controlled/.test(buildScorecard(R))', 'Overview scorecard'], ['/not tension-controlled: not permitted for a one-way slab/.test(P)', 'Report']]],
+  ['RVWA AASHTO TL-5, S1 #10 @ 5: φ 0.823 at ε_t 0.0035 (D/C 1.040); V_u Strength I on φ 0.90, 14927 / 13963 = 1.069 (was φ 1.0, 0.962)', { design_basis: 'AASHTO', Hs: 22, ts_bot: 14, ts_top: 12, tf: 48, phi: 34, Lh: 14, Lt: 4, ovr_bar_s1: 10, ovr_spc_s1: 5, aashto_ct_enable: true, aashto_ct_tl: 'tl5', aashto_ct_h: 80, aashto_ct_wh: 10, aashto_ct_h_app: 34, aashto_ct_ljoint: 30 }, [
+    ['!R.checks.stemFlex.ok && Math.abs(R.secStem.phi - 0.8233) < 0.0002 && Math.abs(R.secStem.dc - 1.0399) < 0.0005', 'φ 0.823, flexure 1.040'], ['!R.checks.stemShear.ok && R.shStem.name === "Strength I" && Math.abs(R.Vu_stem / R.phiVc_stem - 1.0691) < 0.0005', 'shear 1.069, Strength I'],
+    ['/= 0\\.823/.test(T.stem.replace(/\\s+/g, " ")) || /0\\.823/.test(T.stem)', 'φ worked on the Stem tab'], ['/Strength I has the largest V_u/.test(P)', 'Report']], ['/Also failing \\(check summary\\): [^<]*Stem M along height/.test(buildScorecard(R)) && !/Wall section works/.test(buildScorecard(R))', 'scorecard lists the failing check without a bar']],
+  ['RVWA MassDOT heel rule 37.21 (φ 1.0) against Strength I 36.97 (φ 0.90): Strength I governs, #5 @ 7 34.19 FAIL (was OK)', { design_basis: 'AASHTO', Hs: 14, ts_bot: 22, ts_top: 12, tf: 18, Lh: 6.25, Lt: 1.5, phi: 32, massdot_ftg: true, aashto_heq_mode: 'table', aashto_heq_dist: 0, ovr_bar_f1: 5, ovr_spc_f1: 7 }, [
+    ['!R.heel_md_governs && R.phiF_heel === 0.9 && Math.abs(R.phiMn_heel / 12 - 34189.6) < 1 && Math.abs(R.As_heel_des - 0.576) < 0.0005 && !R.checks.heelFlex.ok', 'A_s,des 0.576, F1 #5 @ 7 FAIL']]],
+  ['RVWA AASHTO Art. 5.10.6 on the main bars: S3 0.0733 → 0.22 ≥ 1.30(120)(21)/(2(141)(60)) = 0.1936, F2 0.0733 → 0.1886 ≥ 0.1684', { design_basis: 'AASHTO', Hs: 10, ts_bot: 24, ts_top: 18, Lt: 1.5, tf: 18, Lh: 6 }, [
+    ['Math.abs(R.As_ts_S3 - 1.30 * 120 * 21 / (2 * 141 * 60)) < 1e-9 && R.sel_stemT.As_prov >= R.As_ts_S3 && R.sel_toe.As_prov >= R.As_ts_F && R.checks.tsMain.ok', 'S3, F2 selected for it'], ['R.tsMain.rows.map(x => x.k + x.smax).join() === "S112,S312,F118,F218"', 'spacing 12 in over 18 in thick'],
+    ['/Main bars as T&S steel of their face/i.test(T.stem) && /Main Bars T&S/.test(T.overview)', 'Stem tab Step 6 and dashboard'], ['/S3 as the temperature and shrinkage steel of its face/.test(P)', 'Report']]],
+  ['RVWA same wall, S3 #3 @ 18 entered by the user: Main Bars T&S FAIL 2.63', { design_basis: 'AASHTO', Hs: 10, ts_bot: 24, ts_top: 18, Lt: 1.5, tf: 18, Lh: 6, ovr_bar_s3: 3, ovr_spc_s3: 18 }, [['!R.checks.tsMain.ok && R.tsMain.gov.k === "S3" && Math.abs(R.tsMain.gov.dc - 2.6266) < 0.001', 'FAIL, S3 governs']]],
+  ['RVWA AASHTO f_y 75: γ3 0.75, M_cr 27786 → 31104 = 0.75(1.6)(480)(648)/12', { design_basis: 'AASHTO', fy: 75000 }, [['Math.abs(R.aashtoR.serv.stem.minR.Mcr - 31104) < 0.5 && R.g3_mr === 0.75', 'M_cr 31104']]],
+  ['RVWA ACI default (level backfill, tension-controlled): unchanged', {}, [['Math.abs(R.Mu_heel_net - 15533.31) < 0.01 && Math.abs(R.phiMn_stem - 333847.0588) < 0.001 && !R.checks.tsMain && R.Pv_heel === 0', 'heel 15533, φM_n 333847 lb-in, no new check'], ['!/Vertical thrust on the heel/.test(T.footing)', 'no thrust step']]],
 ];
 for (const [name, set, tests, opt] of AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD))) {
   let ls = null;

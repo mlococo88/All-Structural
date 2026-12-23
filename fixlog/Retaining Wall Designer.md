@@ -7012,3 +7012,80 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
   - Published 4 m wall (GRAVV A): sliding capacity / demand 0.868 → 0.919 (published 0.97; the rest is the horizontal surcharge); e 0.593 → 0.494 m. Crest 0.70 m: 0.919 → 0.970 (published 1.02).
 - **How verified:** `tests/engine/retwall-gravity.test.mjs` (the check case), `retwall-gravity-published.test.mjs`, `tests/smoke/retaining-wall-gravity.mjs` (level backfill still equal to `calcAll`; with a sloping backfill the difference is only this factor).
 - **Saved data (§5):** none. **Other copies:** none (`calcAll` keeps 0.90 by decision).
+
+## 2026-12-23 — RVWA: member design of the cantilever wall: vertical thrust on the heel, φ from the strain, φ per limit state, minimum steel of the main bars   [calculation change (§4); more conservative]
+- **Request (engineer):** "Yes, fix the calculations first, then the drawings and 3D", on the 2026-12-23 review. This entry closes RVW-1, RVW-2, RVW-4, RVW-5 and the γ3 part of RVW-10.
+- **Provisions:** cited from the articles already used in this tool and in the abutment tool; the code books were not available, so confirm the articles named below.
+- **Where:** `calcAll` in `Retaining Wall Designer.html`; search for the tag `RVWA`. The gravity wall (`apps/retaining-wall/gravity.js`) is not changed.
+
+### 1. Heel: vertical component of the active thrust (RVW-1)
+- **Problem:** a sloped backfill (or Coulomb δ) gives the thrust a vertical component P_a,V at x = B. It is in ΣV_u and M_u of the base reaction, but the heel's downward loads left it out, so the heel was not in equilibrium and its top steel was too small.
+- **Anchor:** `function heelCase(`.
+- **Before:**
+  ```js
+  function heelCase(gEVc, gDCc, gESc, gLSc, q0, qL, up, pc, et = 1) {
+    const Md  = wu * inp.Lh ** 2 / 2 + gEVc * M_wedge_heel;
+             Vstd: Math.abs(wu * inp.Lh + gEVc * V_wedge_heel - Fup),
+             Vnr:  wu * inp.Lh + gEVc * V_wedge_heel };
+  const Md_svc_heel = w_dn_svc * inp.Lh ** 2 / 2 + M_wedge_heel;                  // Service I
+  c.Md = c.w * inp.Lh ** 2 / 2 + M_wedge_heel;                                    // extreme-event footing cases (eeFtg)
+  ```
+- **After:**
+  ```js
+  function heelCase(gEVc, gDCc, gESc, gLSc, q0, qL, up, pc, et = 1, Pv = 0) {
+    const Md  = wu * inp.Lh ** 2 / 2 + gEVc * M_wedge_heel + Pv * inp.Lh;
+             Vstd: Math.abs(wu * inp.Lh + gEVc * V_wedge_heel + Pv - Fup),
+             Vnr:  wu * inp.Lh + gEVc * V_wedge_heel + Pv };
+  // hcMax: Pv = isAASHTO ? etaMx * aashtoR.CMB_S1.EH * Pa_tri_v  : CMB_U12.H  * Pa_tri_v     (γ_EH max / 1.6)
+  // hcMin: Pv = isAASHTO ? etaMn * aashtoR.CMB_S1A.EH * Pa_tri_v : CMB_U09.Hv * Pa_tri_v     (0.90 / 0.9)
+  const Md_svc_heel = w_dn_svc * inp.Lh ** 2 / 2 + M_wedge_heel + Pa_tri_v * inp.Lh;
+  c.Md = c.w * inp.Lh ** 2 / 2 + M_wedge_heel + c.Pv * inp.Lh;   // c.Pv = CMB_EE2.EHv * Pa_tri_v in Extreme Event II, 0 in I (as their base reactions)
+  ```
+  The heel diagram (`plotHeelSM`) had also left out the backfill wedge; it now ends at the design moment.
+- **Provision:** statics; load factors of ACI 318-19 §5.3.8 and AASHTO LRFD 10th Ed. Tables 3.4.1-1, -2 as in the base reaction.
+- **Decisions:** P_a,V acts at the heel end, at the full arm L_h; friction on the back of the stem, which could carry part of it, is not counted (conservative). The MassDOT §3.3.2.2 heel rule stays dead load only.
+- **Check case (ACI):** H_s 12, t_f 18 in, stem 18/12 in, L_t 3.5, L_h 9, φ 34°, β 26.565°, γ_s 120, γ_c 150, μ 0.55, q_a 4000. P_a,V 3630.6 lb/ft.
+  - U = 1.2D + 1.6H: w_u 1.2(1440 + 225) = 1998 psf; wedge 120(0.5)(0.5·9²/2 + 9³/3) = 15795 lb-ft; P_v,u 1.6(3630.6) = 5809 lb.
+  - M_down = 1998(81)/2 + 1.2(15795) + 5809(9) = 80919 + 18954 + 52281 = 152154; M_up 99561 (q 2101.9 to 2636.5 psf).
+  - Before: M_u **21304** (0.9D + 1.6H governed), F1 #4 @ 6, φM_n 26021. After: M_u 152154 − 99561 = **52593** lb-ft/ft, V_u 3113 → **6381** lb/ft, F1 **#6 @ 6**, φM_n 55353. The old bars had D/C 2.02.
+- **Check case (AASHTO):** the same wall, Rankine, no LS: M_u 18023 → **48723**; Service I heel moment 0 → **32007** (83227 + 3630.6(9) = 115903 down). β 20° default wall: 44966 + 0.90(2340.5)(8) = **61818**, #6 @ 7 → #7 @ 7.
+
+### 2. φ and bar stress from the strain at nominal strength (RVW-2)
+- **Problem:** φ = 0.90 and f_s = f_y were used for every section; a section below the tension-controlled limit gave a warning only and passed.
+- **Before:** `const phiMn_stem = phiF_stem * sel_stem.As_prov * inp.fy * (d_stem - a_stem / 2);` (S3, F1, F2, K1 and `MnOf` / `dcAt` along the height alike), and `if (epst_stem < 0.005) warnings.push(...)`.
+- **After:** `flexSec(As, d)` gives a, c, ε_t, f_s (strain compatibility 0.85f'c β1 c b = A_s E_s 0.003(d − c)/c when the bars do not yield), φ and M_n; `flexChk` compares the strength moment with φM_n and the extreme-event moment with 1.0M_n:
+  ```js
+  const eTy = fy === 60000 ? 0.002 : fy / Es;                                       // ACI
+  const eCl = isAASHTO ? (fy <= 60000 ? min(0.002, fy/Es) : min(0.004, 0.002 + 0.002(fy - 60000)/40000)) : eTy;
+  const eTl = isAASHTO ? (fy <= 75000 ? 0.005 : min(0.008, 0.005 + 0.003(fy - 75000)/25000)) : eTy + 0.003;
+  phi = et >= eTl ? 0.90 : et <= eCl ? phi_cc : phi_cc + (0.90 - phi_cc)*(et - eCl)/(eTl - eCl);   // phi_cc 0.65 ACI, 0.75 AASHTO
+  ok  = tension-controlled || (isAASHTO && D/C <= 1);
+  ```
+  `stemFlex`, `stemMidFlex`, `heelFlex`, `toeFlex` and `keyFlex` also need `ok`. Their D/C is A_s,des/A_s,prov as before; for a section that is not tension-controlled the larger of it and M_u/φM_n (AASHTO) or ε_t limit / ε_t (ACI).
+- **Provisions:** ACI 318-19 Table 21.2.2, §7.3.3.1 (one-way slabs; the stem by §13.3.6.1, the footing by §13.3.2.1); AASHTO LRFD 10th Ed. Art. 5.5.4.2, 5.6.2.1.
+- **Tension-controlled sections:** the same numbers as before. ACI Grade 80: the limit is now 0.00576 (was 0.005).
+- **Check case (ACI):** H_s 17, stem 10/10 in, t_f 48, L_t 4, L_h 10.5, D_f + 0.5, φ 37°, β 5°, μ 0.45, f'c 3000, k_h 0.15, passive on. S1 #8 @ 3: A_s 3.16, d 7.5.
+  - f_s = f_y: a 6.196, c 7.289, ε_t 0.00009, so the bars do not yield. Compatibility: c **5.069** in, ε_t 0.003(2.431)/5.069 = **0.00144**, f_s 41.7 ksi; C = 0.85(3)(0.85)(5.069)(12) = 131.8 kip = T; M_n 131.8(7.5 − 2.154)/12 = 58.7.
+  - Before: φM_n 62.6 ≥ M_u 56.1 kip-ft/ft, **PASS**. After: not permitted (φM_n 0.65(58.7) = **38.2**), **FAIL**; 1.469 along the height. Thicken the stem.
+
+### 3. φ per limit state (RVW-4)
+- **Problem (AASHTO):** the design state was the one with the largest M_u, and its φ was used for flexure and shear. A Strength I demand (φ 0.90) a little below an extreme-event one (φ 1.0) was not checked on 0.90.
+- **Before:** `stem_ee2_governs = !stem_eq_governs && Mu_stem_ee2 > Mu_stem_strI; Vu_stem = Math.max(Vu_stem_strI, Vu_stem_ee2, Vu_stem_eq); phiV = (stem_ee2_governs || stem_eq_governs) ? 1.00 : 0.90; heel_md_governs = useMassDOTFtg && Mu_heel_md > Math.abs(Mu_heel_base);`
+- **After:** `stem_ee2_governs = !stem_eq_governs && Mu_stem_ee2 > Mu_stem_strI / 0.90;` (Extreme Event I and mid-height alike); shear: `shearGov` takes each state with its own V_u, M_u, V_c and φ, the largest V_u/φV_c governs; `heel_md_governs = useMassDOTFtg && Mu_heel_md > Math.abs(Mu_heel_base) / 0.90;`. `asMin` always with φ 0.90, as the minimum-reinforcement check. The interface shear check keeps the largest V_u of all states.
+- **Provision:** AASHTO LRFD 10th Ed. Art. 1.3.2.1, 5.5.4.2; MassDOT §3.3.2.2 for the heel rule. ACI results: unchanged.
+- **Check cases:**
+  - Heel: H_s 14, stem 22/12, t_f 18, L_h 6.25, L_t 1.5, φ 32°, MassDOT rule, LS at 0 ft, F1 #5 @ 7. MassDOT 37.21 / 1.0 = 37.21; Strength I 36.97 / 0.90 = 41.08 governs. Before: 37.21 ≤ 37.99, **PASS**. After: 36.97 > 0.90(37.99) = 34.19, D/C 1.08, **FAIL**.
+  - Stem shear: H_s 22, stem 14/12, t_f 48, φ 34°, L_h 14, L_t 4, S1 #10 @ 5, TL-5 (80 kip, joint 30 ft). V_c 15515, V_u Strength I 14927. Before: 14927 / 15515 = 0.962, **PASS**. After: 14927 / 0.90(15515) = 14927 / 13963 = **1.069**, FAIL. Its flexure: ε_t 0.00347, φ 0.75 + 0.15(0.00147/0.003) = 0.823, 119.05 / 114.47 = **1.040**.
+
+### 4. AASHTO temperature and shrinkage area of the main bars (RVW-5), γ3 by grade (RVW-10, part)
+- **Problem:** Eq. 5.10.6-1 applies to each face and each direction. It was applied to S2, S4 and F3 only, so S3 or F2 could be #3 @ 18. γ3 of M_cr was 0.67 for every grade.
+- **Before:** `sel_stemT = applyOvr('s3', As_stemT_des, selectBar(As_stemT_des, max_s_stem));` (S1, F1, F2 alike); `max_s = Math.min(1.5 * h, 18)`; `const Mcr = 0.67 * 1.6 * fr_mr * bw * h * h / 6;`, `g3 = 0.67`.
+- **After:** `asTS(b, h) = min(0.60, max(0.11, 1.30·b·h / (2(b + h)·min(fy, 75))))` (0 in ACI mode) sets a floor on the selection, `selectBar(Math.max(As_stemT_des, As_ts_S3), max_s_stemT)`; S1 h = t_bot, S3 h = t_mid (b = stem height), F1 and F2 h = t_f, b = B. Spacing also ≤ 12 in where h > 18 in. New check `tsMain` ("Main Bars T&S"), so an entered bar that is too small fails. `g3_mr` = 0.67 / 0.75 / 0.76 for Gr 60 / 75 / 80. The key bars K1 are not included. S3 spacing limit 1.5h (3h in ACI) now on the mid-height thickness.
+- **Provisions:** AASHTO LRFD 10th Ed. Art. 5.10.6, Eq. 5.10.6-1, -2; Art. 5.6.3.3.
+- **Check cases:** H_s 10, stem 24/18, t_f 18, L_t 1.5, L_h 6. S3: 1.30(120)(21) / (2(141)(60)) = 0.194; #3 @ 18 = 0.073 → **#3 @ 6 = 0.220**. F2: 1.30(114)(18) / (2(132)(60)) = 0.168; #3 @ 18 → **#3 @ 7 = 0.189**. Default wall, f_y 75: M_cr = γ3(1.6)(480)(648)/12 = 27786 → **31104** lb-ft/ft.
+
+### All four
+- **Overview scorecard** (`buildScorecard`): Stem, Heel and Toe Flex take the status and D/C of the check summary, and the verdict and "Governing D/C" now take every check; failing checks without a bar are listed ("Also failing"). Before: "Wall section works" could show while a check without a bar failed (e.g. the moment along the stem, an extreme event).
+- **Shown in the tool:** Stem tab Steps 1, 3, 4, 6 and Mid Steps 1, 2; Footing tab Heel Steps 1 to 3, Toe Step 3, extreme-event card, shear key; Stability Step 9; the check summary; the Report (same steps); the Manual. Notes on each card state the decisions.
+- **How verified:** `tests/smoke/retaining-wall-checks.mjs`, cases `RVWA` (10 cases with the numbers above), and all other cases of that file; the `retaining-wall-*` smokes; `retwall-gravity*.test.mjs`. Old and new `calcAll` on 600 random walls: every ACI wall with level backfill and tension-controlled sections has identical results. Two older expected values changed: the default AASHTO S1 extension 13.22 → 13.42 in (S3 #3 @ 9 → @ 8), and the β 20° heel above.
+- **Saved data (§5):** none. Automatic bars can come out larger; entered bars are kept. **Other copies:** none.
