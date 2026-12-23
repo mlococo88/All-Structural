@@ -4,11 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `Retaining
 
 ## Open
 
-**RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1, 2, 4 to 9 and γ3 are done (fix log RVWA, RVWB). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
-
-Calculations, a wall can pass that should not:
-- RVW-3 [R] **Wind reaction P_WL is not in stability, bearing or the footing (ACI and AASHTO), and there is no warning** (2496). L_h 4, φ 34, μ 0.6, D 4 k/ft, W −12 k/ft: FS sliding 2.70 with or without W; with D + 0.6W, 1.31. ASCE 7 §2.4.1.
-- RVW-10 [1] AASHTO: permanent column load left out of Strength Ia; no column load in Extreme Event II bearing.
+**RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1 to 10 and γ3 are done (fix log RVWA, RVWB, RVWC). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
 
 Decisions for the engineer (not clear errors):
 - RVW-11 [1] ACI seismic: no wall and soil inertia for the cantilever wall (RWSQ); the gravity wall has it. FS 1.36 against 0.96 with 0.7k_hW in one case.
@@ -20,6 +16,7 @@ Decisions for the engineer (not clear errors):
 - RVW-17 [1] U = 1.4D is not in the ACI combinations.
 - RVW-18 [R] Editions: IBC 2018 is cited with ACI 318-19 and both ASCE 7-16 and 7-22. IBC 2018 refers to ACI 318-14; IBC 2021 to ACI 318-19 and ASCE 7-16. The snow factors used are those of 7-16.
 - RVW-19 [1] ACI hook ψ_r = 1.6 always; 1.0 applies to No. 11 and smaller at s ≥ 6d_b (conservative now). Hook depth available does not deduct the F2 bar (3480).
+- RVW-28 AASHTO mode: the stem axial check (Col. Axial) uses the ASCE 7 column combinations and ACI 318-19 §22.4, not the AASHTO load factors (1.25 DC + 1.75 LL is larger than 1.2D + 1.6L) and Art. 5.6.4. Found while fixing RVW-3.
 
 Graphics and drawings:
 - RVW-20 [R] **Analysis diagram, sloped backfill:** the fill is drawn level, and the pressure is taken over H, not H′ (β 10°: 707 psf at the base against 820 on Drawings sheet 3; the tooltip puts P_a at H/3 = 6.75 ft against 7.99 ft in the analysis).
@@ -30,6 +27,7 @@ Graphics and drawings:
 - RVW-25 [R] The gravity wall has no drawings, 3D or Analysis diagram; its one figure has few dimensions.
 - RVW-26 [R] Feet-inches with zero inches and a fraction read 10'-3/4", not 10'-0 3/4" (`shared/dxf.js`, `fmtFtIn16`; used by other tools too).
 - RVW-27 Drawing content to consider: drainage, joints and waterstop details; F1 and F2 at full footing width; larger text and scale; subscripts (H_S, D_F).
+- RVW-29 3D: with unfactored load arrows, the column arrow is D + L + S; the wind reaction P_WL has no arrow (the factored arrows include it).
 
 ## Notes from other chats
 

@@ -11,7 +11,7 @@
 // RWPR (2026-11-07): the Report prints alone, with every section, the overview figures and the input echo; 0 KaTeX errors.
 // RWKX (2026-11-07): the tabs' equations are all set by KaTeX, none in error; MathJax is not loaded.
 // RWPL (2026-11-07): pile-supported footing (Phase 8c) input errors and results are in CASES and AUD.
-// RVWA, RVWB (2026-12-23): member design; collision spread, column arm, bearing and railing force of the 2026-12-23 review, in AUD.
+// RVWA, RVWB, RVWC (2026-12-23): member design; collision spread, column arm, bearing and railing force; column load cases of the 2026-12-23 review, in AUD.
 // Audit items (2026-11-07, table AUD): the new checks of the calculation audit on their check cases (RWS13 stem S1/S3 layout, RWEC ACI eccentricity limit, RWFF front-face T&S, RWSK shear key, RWE1 AASHTO Extreme Event I, RWIB ACI/IBC 0.7E, RWSQ stem seismic, RWCV EE II vertical earth thrust, RWUP ACI uplift split, RWPC partial-contact soil block, ...).
 //   node tests/smoke/retaining-wall-checks.mjs [--file <file or git ref>]
 import path from 'path';
@@ -411,6 +411,21 @@ const AUD = [
   ['RVWB barrier TL-4: F_t 54 on 3.5 ft (was 28 on 5); L_c 7.23, R_w 77.2 OK', { design_basis: 'AASHTO', aashto_ct_enable: true, bar_enable: true, yl_enable: true }, [['(y => y.Ft === 54 && y.Lt_c === 3.5 && Math.abs(y.Lc - (1.75 + Math.sqrt(1.75 ** 2 + 8 * 3 * 18 / 16))) < 1e-9 && Math.abs(y.Rw - 77.1512) < 0.0001 && y.yl_ok)(R.aashtoR.ct.yl) && R.aashtoR.ct.Ft === 28', 'R_w 77.2 ≥ 54; the wall keeps 28 kip'], ['/Table A13\\.2-1/.test(T.stability) && /Table A13\\.2-1 for the test level/.test(P)', 'source stated']]],
   ['RVWB barrier TL-4, M_w 10, M_c 9: R_w 43.2 < 54 FAIL (was 49.4 ≥ 28 OK)', { design_basis: 'AASHTO', aashto_ct_enable: true, bar_enable: true, yl_enable: true, yl_Mw: 10, yl_Mc: 9 }, [['Math.abs(R.aashtoR.ct.yl.Rw - 43.2147) < 0.0001 && !R.checks.ctYield.ok', 'FAIL']]],
   ['RVWB manual test level: the entered force and length', { design_basis: 'AASHTO', aashto_ct_enable: true, aashto_ct_tl: 'manual', aashto_ct_h: 70, aashto_ct_wh: 6, bar_enable: true, yl_enable: true }, [['R.aashtoR.ct.yl.Ft === 70 && R.aashtoR.ct.yl.Lt_c === 6 && R.aashtoR.ct.yl.manual', '70 kip on 6 ft']]],
+  // RVWC (2026-12-23): column load cases: wind (P_WL) and, in AASHTO mode, the permanent column load with the minimum factors
+  ['RVWC ACI wind uplift: D + H + 0.6W FS sliding 0.6(6722.5)/3091.5 = 1.305 FAIL (was 2.70, OK), overturning 3.06', { Lh: 4, phi: 34, mu_method: 'custom', custom_mu: 0.6, col_DL: 4, col_WL: -12 }, [
+    ['(c => Math.abs(c.V - (13922.5 - 7200)) < 0.01 && Math.abs(c.FSs - 1.3047) < 0.0001 && Math.abs(c.FSo - 42543.1 / 13911.7) < 0.0001)(R.colC.L[0]) && !R.checks.colSl.ok && R.checks.colOT.ok && R.checks.sliding.ok', 'colSl FAIL, the check without wind OK'],
+    ['R.heel_col.key === "u12w" && Math.abs(R.Mu_heel_net - 12908.7842) < 0.01', 'heel: 1.2D + 1.0W + 1.6H governs, M_u 6826 → 12909'], ['/Column uplift/.test(R.warnings.join()) && Math.abs(R.colC.net + 8400) < 1e-6', 'net uplift −8.4 kip/ft warned'],
+    ['/Column Load Cases/i.test(T.stability) && /1\\.0W and?|0\\.6W/.test(T.stability) && /U = 1\\.2D \\+ 1\\.0W \\+ 1\\.6H governs Case A/i.test(T.footing)', 'Stability and Footing tabs'], ['/Column load cases/.test(P) && /Sliding \\(wind\\)/.test(P) && (P.match(/no increase of q_a for wind/g) || []).length === 1', 'Report, note printed once'],
+    ['rwbpCombos(R).list.filter(c => /^col_/.test(c.key)).length === 3 && rwbpCombos(R).gov === "svc"', 'bearing diagrams']]],
+  ['RVWC ACI wind down: 0.75L + 0.75S + 0.45W governs the bearing, 5.52 ksf', { col_DL: 10, col_WL: 15, col_LL: 5, col_SL: 3, q_sur: 100 }, [['(c => c.key === "w2" && Math.abs(c.V - 40132.5) < 1 && Math.abs(c.q / 1000 - 5.52) < 0.005)(R.colC.brg) && !R.checks.colSl && !R.checks.colOT && rwbpCombos(R).gov === "col_w2"', 'q_max 5.52; no FS case for a downward wind']]],
+  ['RVWC ACI column without wind: no case, results unchanged', { col_DL: 10, col_LL: 5 }, [['R.colC === null && Math.abs(R.q_max - 3971.208) < 0.001 && Math.abs(R.Mu_toe_net - 21755.8102) < 0.001', 'q_max 3971']]],
+  ['RVWC AASHTO Strength Ia with 0.90 P_DL: V 16076.3 + 9000 = 25076.3, e 1.903 (1.428 without it)', { design_basis: 'AASHTO', col_DL: 10, col_LL: 5 }, [
+    ['(c => c.key === "s1ac" && Math.abs(c.V - 25076.3) < 0.1 && Math.abs(c.e - 1.9026) < 0.0001)(R.colC.ecc) && R.checks.colEcc.ok && Math.abs(R.aashtoR.e_A - 1.4281) < 0.0001', 'eccentricity 1.903 ft'], ['!R.checks.colSl && /sliding stays without the column dead load/.test(T.stability)', 'sliding as before, stated']]],
+  ['RVWC AASHTO wind uplift: Strength V minimum, sliding D/C 7636.3/(9676.3 tan 20°) = 2.17 (1.41 without wind)', { design_basis: 'AASHTO', col_DL: 4, col_LL: 2, col_WL: -10 }, [
+    ['(c => c.key === "s5mn" && Math.abs(c.V - 9676.3) < 0.1 && Math.abs(c.dcS - 7636.3 / (9676.3 * Math.tan(20 * Math.PI / 180))) < 0.001)(R.colC.sl) && !R.checks.colSl.ok', 'D/C 2.17'], ['R.heel_col.key === "s5mn" && Math.abs(R.Mu_heel_net - 28508.6219) < 0.01', 'heel M_u 27580 → 28509'],
+    ['rw3Factors(R, "col_s5mn").col.v === R.colC.L.find(c => c.key === "s5mn").Vcol', '3D factored arrows'], ['/Strength V wind \\(minimum vertical\\)/.test(P)', 'Report']]],
+  ['RVWC AASHTO extreme events with the column', { design_basis: 'AASHTO', col_DL: 10, col_LL: 5, kh: 0.15, aashto_ct_enable: true }, [['["ee2c_max", "ee2c_min", "ee1c_c1", "ee1c_c2"].every(k => R.colC.L.some(c => c.key === k) && R.eeFtg.cases.some(c => c.key === k))', 'in the stability and footing checks'],
+    ['(c => Math.abs(c.V - (R.aashtoR.ct.ee2.V_ct_max + 10000 + 2500)) < 1e-6)(R.colC.L.find(c => c.key === "ee2c_max"))', 'EE II: + 1.0 D + 0.5 L']]],
 ];
 for (const [name, set, tests, opt] of AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD))) {
   let ls = null;

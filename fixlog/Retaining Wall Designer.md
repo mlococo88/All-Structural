@@ -7124,3 +7124,51 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Shown in the tool:** Stability Step 3 (arm), Step 6, Step 7, Step 7c; Stem Mid Step 1 (also the Extreme Event II total at mid-height); the scorecard and check summary; the same steps in the Report; the Manual; notes on the spread and on the source of F_t. Gravity: assumption note.
 - **How verified:** `tests/smoke/retaining-wall-checks.mjs`, cases `RVWB`; `tests/engine/retwall-gravity.test.mjs` (gravity case); the other retaining-wall smokes. Default projects (ACI and AASHTO) have the same results.
 - **Saved data (§5):** none (same option values). **Other copies:** none.
+
+## 2026-12-23 — RVWC: column load cases: wind in stability, bearing, footing and piles; AASHTO permanent column load with the minimum factors   [calculation change (§4); more conservative]
+- **Request (engineer):** "Yes, fix the calculations first, then the drawings and 3D", on the 2026-12-23 review. Closes RVW-3 and RVW-10.
+- **Where:** `calcAll` in `Retaining Wall Designer.html`, tag `RVWC`.
+
+### 1. Problem
+- **Wind (RVW-3, both codes):** the vertical wind reaction P_WL entered only the largest factored ACI column load (`Puf_max`, downward) and the stem axial check. Uplift was in no overturning, sliding, eccentricity, bearing, heel, toe or pile check, and nothing said so.
+- **AASHTO column dead load (RVW-10):** it was only in the Strength I maximum. Strength Ia (0.90 DC), Extreme Event I and Extreme Event II were checked without it.
+
+### 2. Change
+- **Before:** no code. After: one builder, `colC`, placed after the AASHTO block of `calcAll`. Each case is a base set worked elsewhere (V_0, M_0 about the toe) plus its own terms [γ, symbol, P, arm]. The checks, footing, piles, tab, Report, bearing diagram and 3D view all read this list.
+
+| Mode | Case | V, M | Lateral | Checks |
+|---|---|---|---|---|
+| ACI / IBC | D + H + 0.6W | D, + 0.6 P_WL | F_h | overturning and sliding FS ≥ 1.5 (uplift only), eccentricity, q_a |
+| ACI / IBC | D + H + 0.75L + 0.75S + 0.45W (with L, S or q_s) | D, q_s on the heel, + the column terms | F_h | eccentricity, q_a |
+| ACI / IBC | U = 0.9D + 1.0W + 1.6H and 1.2D + 1.0W + 1.6H | Step 7 sets without the column + 0.9 or 1.2 P_DL + 1.0 P_WL | 1.6 F_h | heel and toe design |
+| AASHTO | Strength Ia with the column | Strength Ia + 0.90 P_DL | Strength I | eccentricity, bearing, footing |
+| AASHTO | Strength III and V wind, minimum | Strength Ia + 0.90 P_DL + 1.00 P_WL | EH, ES, WA + 0 or 1.35 LS | the same + sliding (uplift only) |
+| AASHTO | Strength III and V wind, maximum | Strength I without LS + 1.25 P_DL + 1.00 P_WL (V: + 1.35 (LS_v + P_LL + P_SL)) | the same | the same |
+| AASHTO | Extreme Event II, maximum and minimum | the EE II sets + 1.0 P_DL (maximum: + 0.5(P_LL + P_SL)) | EE II | eccentricity, bearing, footing (EE) |
+| AASHTO | Extreme Event I, cases 1 and 2 | the EE I set + 1.0 P_DL | EE I | eccentricity, bearing, footing (EE) |
+
+- **Checks added** (`stabChecks`): ACI `O.T. (wind)`, `Sliding (wind)`, `Bearing (wind)`, `Eccentricity (wind)`; AASHTO `Sliding (col.)`, `Bearing (col.)`, `Eccentricity (col.)`; each is the worst case, named in its reference.
+- **Footing:** `hcCol`, `tcCol` (each case through `rwUpSplit` / `rwUpMember`) join `hcMax`, `hcMin`, `tcMax`, `tcMin`; `hcG` and `tcG` are the largest; V_u is the largest of all. `heel_min_governs` and `toe_min_governs` mean "the governing set has minimum permanent factors".
+- **Piles:** the ACI service cases are pile combinations `s5`, `s6`, the AASHTO cases `col_…`; the pile footing rows and punching take the factored cases. The label of `s3` says 0.6D + 0.6W + H when there is uplift (it already had 0.6 of the uplift).
+- **Warning:** 0.90 P_DL + 1.0 P_WL < 0 (net uplift): anchorage and vertical tension in the stem and at the joint are not designed.
+- **Display only:** the "Column / Beam Load Combinations" card showed P_DL, P_LL and P_SL in lb/ft labelled "kip"; it now shows the entered kip. The 3D view draws the factored column load upward when it is net uplift, and also when the column has wind only.
+
+### 3. Provisions
+- ASCE 7-22 §2.4.1 (0.6W, 0.45W, W at strength level); IBC 2018 §1807.2.3 (FS ≥ 1.5); ACI 318-19 Table 5.3.1, §5.3.8; AASHTO LRFD 10th Ed. Table 3.4.1-1 (WS 1.00 in Strength III and V), Table 3.4.1-2 (DC 0.90 / 1.25), Art. 10.6.3.1, 10.6.3.4, 11.6.3.3, 11.6.5.1. The books were not available: articles as already cited in the tool.
+- **Decisions (stated in the tool, on the card):**
+  - 0.6W in the factors of safety. IBC 2018 §1807.2.3 reads 1.0 on nominal loads; 0.6W is taken as the nominal (service-level) wind. The FS with 1.0W is printed for information.
+  - No increase of q_a for wind.
+  - The same P_WL in Strength V as in Strength III (conservative).
+  - Strength I sliding stays without the column dead load (the wall can be backfilled first).
+  - Extreme events with the column dead load at 1.00, no wind. Wind and earthquake are not combined.
+  - No horizontal wind reaction and no column base moment (no input).
+
+### 4. Check cases
+- **ACI, uplift:** default wall, L_h 4, φ 34°, μ 0.6, P_DL 4, P_WL −12 kip on 1 ft. ΣV 13922.5 − 0.6(12000) = **6722.5** lb/ft; M_r 53743.1 + 4000(3.5) − 7200(3.5) = 42543.1; M_o 3091.5(4.5) = 13911.7. FS sliding 0.6(6722.5)/3091.5 = **1.30**, FAIL (was 2.70, OK); FS overturning 42543.1/13911.7 = **3.06** (was 4.87). Heel M_u 6826 → **12909** lb-ft/ft, U = 1.2D + 1.0W + 1.6H.
+- **ACI, downward:** default wall, q_s 100, P_DL 10, P_LL 5, P_SL 3, P_WL +15. q_max 4.64 → **5.52** ksf (D + H + 0.75L + 0.75S + 0.45W).
+- **AASHTO, dead load:** default wall, P_DL 10, P_LL 5. V 16076.25 + 0.90(10000) = **25076.25**; M_r 121097.8 + 9000(3.5) = 152597.8; M_o 43580.5; x̄ 4.347 ft; e 6.25 − 4.347 = **1.903** ft ≤ 3.125 (1.428 without the column).
+- **AASHTO, uplift:** default wall, P_DL 4, P_LL 2, P_WL −10. V 16076.3 + 3600 − 10000 = 9676.3; H 1.50(3645) + 1.35(1606.5) = 7636.3; sliding 7636.3/(1.0(9676.3) tan 20°) = **2.17**, FAIL (1.41 without wind, also FAIL). Heel M_u 27580 → **28509**.
+
+### 5. Verification
+- **How verified:** cases `RVWC` in `tests/smoke/retaining-wall-checks.mjs`. A separate sum of every load, factor by factor, over 1500 random walls (4106 column cases, soil and piles): no mismatch in V, M_r, H, M_o, x̄, q, FS or D/C. The bearing diagram and the 3D factored arrows balance the same V and x̄. Walls without a column, and ACI walls without wind: no result changes. No footing demand went down.
+- **Saved data (§5):** none. **Other copies:** none.
