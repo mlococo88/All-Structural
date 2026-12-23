@@ -373,7 +373,7 @@ select option { background: #fff; color: var(--text); }
 .tab-btn.active { color: var(--text); font-weight: 600; }
 .tab-btn.active::after { background: var(--blue); }
 
-.tab-panels { flex: 1; overflow-y: auto; overflow-x: hidden; }
+.tab-panels { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }   /* GWSCR (2026-12-23): the scroller holds its absolutely placed content (KaTeX's hidden MathML): it made the page taller than the window, and a jump to a card scrolled the header and the tabs away */
 .tab-panel { display: none; padding: 24px 28px 48px; max-width: 1400px; }
 .tab-panel.active { display: block; }
 

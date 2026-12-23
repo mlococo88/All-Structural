@@ -7411,3 +7411,19 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
   -  window.RWGravityUI = { DEF, on, init, ui, run, model, inputs, dash, go, figure };
   +  window.RWGravityUI = { DEF, on, init, ui, run, model, inputs, dash, go };
   ```
+
+## 2026-12-23 — GWSCR: a click on a summary card scrolled the header and the output tabs out of the window (gravity wall)   [UI only; no computed result changes]
+### Problem
+- Reported by the engineer: after a click on a check summary card the output tabs are cut off at the top and cannot be reached.
+- KaTeX places a hidden MathML copy of each equation with `position: absolute`. In the gravity wall's cards no ancestor is positioned, so the copies were laid out against the page, which grew to 2,248 px in a 750 px window. The body hides its overflow but can still be scrolled by script, and `scrollIntoView` scrolled it by 125 to 459 px. The cantilever wall's equation blocks are positioned, so it was not affected.
+### Where / before / after (Retaining Wall Designer.html, first style block)
+- Before: `.tab-panels { flex: 1; overflow-y: auto; overflow-x: hidden; }`
+- After: `.tab-panels { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }`
+### Governing provision
+- None (screen layout).
+### Check case
+- Gravity wall, 1500 x 750 window: click "Sliding" in the check summary. The Stability tab opens at the Sliding card and the tab row stays at the top (was 107 px above the window).
+### How verified
+- `tests/smoke/retaining-wall-gravity.mjs`, new GWSCR checks: every summary card of a cantilever and two gravity walls clicked; the tab row does not move and the page is no taller than the window. By hand script at 1500 x 750, 1280 x 640 and 1100 x 800, both codes.
+### Other copies
+- None.
