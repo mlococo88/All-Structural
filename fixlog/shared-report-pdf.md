@@ -61,3 +61,43 @@ Tools that load it (2026-12-08): `apps/steel-bridge/index.html`, `apps/ps-bridge
 - **Tests:** `tests/engine/report-pdf.test.mjs` (`FALLBACK['ᵧ']` now `'y'`), `tests/smoke/report-pdf-fixes.mjs` (expects "yy").
 - **Tools that load this file (CLAUDE.md §3), PDF smokes run:** Steel Bridge and PS Bridge (report-pdf.mjs), Abutment, Stone Arch, Base Plate, SubLoads, Crane Pick, Concrete Beam Capacity, Elastomeric, Gusset, Light Pole, lldf, Pile, Retaining Wall, Section Property, Spread Footing, index (MIDAS MCT; no PDF smoke of its own, covered by report-pdf-fixes' shared build).
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-23 — RPLAB: `$…$` notation in step labels, notes, references and topic titles; the white edge of a subscript in figures   [display only]
+- **Problem 1:** as in `fixlog/shared-report.md` (RPLAB): these texts were written as they are.
+- **Problem 2:** a figure's text with a white edge (`paint-order: stroke`) and a subscript `<tspan>` is split into one text per piece. Each piece drew its white edge just before itself, so the edge of the subscript covered the end of the letter before it.
+- **Where / before / after:** in `build`: new `nt(s, base)` and `sumRuns(t, base)`, used in `noteRich`, `stepBlock`, `topicBlock`; in `inlined`: the edges of a split text all go under its letters (`split`):
+```diff
+  @@ -322,0 +323,4 @@
+  +    /* RPLAB (2026-12-23): $…$ notation in step labels and notes, topic titles and their references (shared/report.js nt); other text as before */
+  +    const NT = /(\$(?![\s\d])[^$]+\$)/, nt = (s, base) => { s = String(s == null ? '' : s); return NT.test(s) ? s.split(NT).flatMap((p, i) => (i % 2 ? htmlRuns(lite(p.slice(1, -1)), base) : p ? [{ ...base, t: clean(p) }] : [])) : [{ ...base, t: clean(s) }]; };
+  +    const sumRuns = (t, base) => { const l = t.res.label, k = '\u0001'; if (l == null || !NT.test(l)) return htmlRuns(noKx(() => ST.summary(t, true)), base);   // a topic's result line, its label set the same way
+  +      return noKx(() => ST.summary({ ...t, res: { ...t.res, label: k } }, true)).split(k).flatMap((h, i) => [...(i ? nt(l, base) : []), ...(h ? htmlRuns(h, base) : [])]); };
+  @@ -332 +336 @@
+  -      ps.forEach((p, i) => { if (i % 2 === 0) { if (p) out.push({ ...base, t: clean(p) }); return; }   // the text of a note is plain (shared/report.js noteOf)
+  +      ps.forEach((p, i) => { if (i % 2 === 0) { if (p) out.push(...nt(p, base)); return; }   // the text of a note is plain (shared/report.js noteOf)
+  @@ -404,0 +409 @@
+  +      const split = new Set();
+  @@ -419 +424 @@
+  -        const hi = halo.indexOf(d); if (hi >= 0) halo.splice(hi, 1, ...g.children);
+  +        const hi = halo.indexOf(d); if (hi >= 0) { halo.splice(hi, 1, ...g.children); split.add(g); }
+  @@ -421 +426,2 @@
+  -      halo.forEach(d => { const h = d.cloneNode(true); h.setAttribute('fill', d.getAttribute('stroke')); h.setAttribute('stroke-linejoin', 'round'); d.parentNode.insertBefore(h, d); d.setAttribute('stroke', 'none'); });
+  +      halo.forEach(d => { const h = d.cloneNode(true); h.setAttribute('fill', d.getAttribute('stroke')); h.setAttribute('stroke-linejoin', 'round');
+  +        const g = d.parentNode; g.insertBefore(h, split.has(g) ? g.firstChild : d); d.setAttribute('stroke', 'none'); });   // RPLAB: the halos of a split text all lie under its letters (a subscript's halo covered the letter before it)
+  @@ -525 +531 @@
+  -      const lab = [R(s.label, { z: Z.label })]; if (s.ref) lab.push(R('  ' + s.ref, { z: Z.ref, s: 'italic', c: C.grey }));
+  +      const lab = nt(s.label, R('', { z: Z.label })); if (s.ref) lab.push(...nt('  ' + s.ref, R('', { z: Z.ref, s: 'italic', c: C.grey })));
+  @@ -547,2 +553,2 @@
+  -      const runs = [R(`${k + 1}. `, { s: 'bold', z: Z.body }), R(t.title, { s: 'bold', z: Z.body })];
+  -      if (t.ref) runs.push(R('  ' + t.ref, { s: 'italic', z: Z.ref, c: C.grey }));
+  +      const runs = [R(`${k + 1}. `, { s: 'bold', z: Z.body }), ...nt(t.title, R('', { s: 'bold', z: Z.body }))];
+  +      if (t.ref) runs.push(...nt('  ' + t.ref, R('', { s: 'italic', z: Z.ref, c: C.grey })));
+  @@ -550 +556 @@
+  -      const p1 = para(runs, W - 8), p2 = t.res ? para(htmlRuns(noKx(() => ST.summary(t, true)), R('', { z: Z.note })), W - 8) : null;
+  +      const p1 = para(runs, W - 8), p2 = t.res ? para(sumRuns(t, R('', { z: Z.note })), W - 8) : null;
+```
+- **Unchanged for every other tool:** a text without a `$…$` pair, an amount ($5), a figure text without a subscript.
+- **Governing provision:** none (display only). The model is read, never changed.
+- **Check case:** `tests/smoke/report-pdf-fixes.mjs`, new item 6: the step label and note set as notation, "costs $5 or $6" kept; the text "HALOLETTER" with the subscript "HALOSUB": order in the PDF before edge, letter, edge, letter; after edge, edge, letter, letter.
+- **Tools that load this file:** BasePlateAnchorDesigner, Bridge Substructure Loading, Concrete Beam Capacity, Gusset Plate Rating, Light Pole and Sign Post, Pile Designer, Retaining Wall Designer, Section Property Calculator, Spread Footing, Stone Masonry Arch Load Rating, abutment_calculator, elastomeric_design_module, index (MIDAS), lldf, apps/crane-pick, apps/ps-bridge, apps/steel-bridge.
+- **Other copies:** `shared/report.js` (the same rule on screen and in print).

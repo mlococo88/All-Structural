@@ -11,6 +11,9 @@
 //   4. ⇒ ∥ ↗ ⚠ ℹ ⊕ ∮ ∝ ᵀ ◀ and small subscript letters in text: no "characters not in the embedded fonts" warning, the PDF text has the
 //      stand-ins (→, ||, plain letters) and no "?";
 //   5. a figure <img src="data:image/svg+xml,…"> (URI-encoded and base64): drawn as vectors (its text found in the PDF), no warning;
+//   6. (RPLAB, 2026-12-23) $…$ in a step label and note: set as notation, no "$" in the PDF text, an amount ($5) kept; a figure's <text> with
+//      a white halo (paint-order stroke) and a subscript <tspan>: both halos lie under both letters (before, the subscript's halo covered
+//      the letter before it);
 //   no warnings at all, no console errors.
 //   node tests/smoke/report-pdf-fixes.mjs
 import path from 'path';
@@ -31,6 +34,7 @@ try {
     const long = Array.from({ length: 9 }, (_, i) => `${i + 1}.25\\,(${i + 10}.5)`).join('\\ +\\ ');
     const steps = [
       { id: 'cs', label: 'Control spaces before the split operators', sym: 'R', eq: '\\sum a_i\\,b_i', sub: long + '\\ =\\ 1234.5\\ >\\ 1000\\ \\text{kip}', value: 1234.5, unit: 'kip', d: 1 },
+      { id: 'lb', label: 'RPLABEL $\\phi V_{n}$ of the stem', sym: 'x', eq: '1', value: 1, unit: 'in', d: 1, note: 'RPLNOTE $V_{u}$ costs $5 or $6 END' },
       { id: 'ga', label: 'A gathered step', sym: 't_{req}', eq: '\\sqrt{\\frac{2M}{0.9F_y}}',
         sub: '\\begin{gathered} t_{req} = \\sqrt{\\frac{2(4.50)(12.0)(1.00)(1.00)}{0.90(36.0)(12.0)(1.00)}} + 0.000 + 0.000 + 0.000 + 0.000 \\\\ = 0.5270 + 0.0000 + 0.0000 + 0.0000 + 0.0000 + 0.0000 + 0.0000 + 0.0000 \\end{gathered}', value: 0.527, unit: 'in', d: 3 },
       { id: 'ca', label: 'A cases step', sym: 's', eq: '\\begin{cases} 2d_b + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 & n \\le 4 \\\\ \\lfloor (n-2)/2 \\rfloor + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 + 1.000 & n > 4 \\end{cases}', sub: '3', value: 3, unit: 'in', d: 0 }];
@@ -41,7 +45,8 @@ try {
       sections: [{ id: 's1', title: 'Checks', subs: [
         { id: 'q1', title: 'Steps', items: [{ type: 'steps', scope: 'x', steps }] },
         { id: 'q2', title: 'Glyphs', items: [{ type: 'note', text: 'GLYPHS: a ⇒ b, c ∥ d, ↗ up, ⚠ warn, ℹ info, ⊕ plus, ∮ loop, ∝ prop, Aᵀ, hₕ yᵧ uᵤ lₗ tₜ mₘ eₑ nₙ pₚ sₛ kₖ iᵢ jⱼ vᵥ xₓ rᵣ END' }] },
-        { id: 'q3', title: 'SVG image', items: [{ type: 'figure', svg: fig, caption: 'Two SVG images' }] }] }] };
+        { id: 'q3', title: 'SVG image', items: [{ type: 'figure', svg: fig, caption: 'Two SVG images' }] },
+        { id: 'q4', title: 'Halo', items: [{ type: 'figure', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" width="300" height="60"><text x="20" y="35" font-size="16" fill="#123" stroke="#fff" stroke-width="3" style="paint-order:stroke">HALOLETTER<tspan baseline-shift="sub" font-size="11">HALOSUB</tspan></text></svg>', caption: 'A halo' }] }] }] };
     const res = await SharedReportPdf.build(M);
     const probe = MathJax.tex2svg('x^2 + \\alpha').querySelector('svg');
     return { before, after: MathJax.startup.output.options.fontCache, screenUse: probe.querySelectorAll('use').length, warnings: res.warnings,
@@ -66,6 +71,11 @@ try {
   assert.ok(/RPFIXSVGIMG/.test(text) && /RPFIXBASE64/.test(text), 'the SVG images drawn as vectors (their text in the PDF)');
   assert.ok(/qu ◄/.test(text), 'the SVG image text through the stand-ins (qᵤ → qu, ◀ → ◄)');
   console.log('ok   <img> SVG (URI-encoded and base64) drawn as vectors, their text in the PDF');
+  const lab = /RPLABEL([\s\S]*?)of the stem/.exec(text), nte = /RPLNOTE([\s\S]*?)END/.exec(text);
+  assert.ok(lab && nte && !lab[1].includes('$') && /V\s*n/.test(lab[1]) && !/\$V/.test(nte[1]) && /costs \$5 or \$6/.test(nte[1].replace(/\s+/g, ' ')), `label "${lab && lab[1]}", note "${nte && nte[1]}"`);
+  const hl = [...text.matchAll(/HALOLETTER|HALOSUB/g)].map(m => (m[0] === 'HALOSUB' ? 'S' : 'L')).join('');
+  assert.ok(/^(LS|SL)(LS|SL)$/.test(hl), `the halos of the letters and of their subscript lie under both letters: ${hl}`);
+  console.log(`ok   $…$ in a step label and note set as notation, an amount kept; halos under the letters (${hl})`);
   await doc.destroy();
   assert.deepEqual(errs, [], 'console errors');
   console.log('ok   no console errors\nall passed');

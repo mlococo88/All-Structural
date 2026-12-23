@@ -14,6 +14,7 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const N = (v, d) => (typeof v === 'number' && isFinite(v) ? (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d) : '-');
+  const D0 = v => (Math.abs(v - Math.round(v)) > 1e-9 ? 1 : 0);   // RVTS: decimals of an input printed as a whole number: 32.5° is not 33°, 122.5 pcf not 123 pcf
   const K2 = v => N(v / 1000, 2), G3 = v => (isFinite(v) ? Math.round(v).toLocaleString('en-US') : '-');
 
   /* ---------- results in a form the views share ---------- */
@@ -89,7 +90,7 @@
       const n = Math.max(3, Math.min(8, Math.floor((xe - G.xbt) / (0.45 * P)))), at = i => G.xbt + (i + 0.5) * (xe - G.xbt) / n, a = 0.35 * P;
       for (let i = 0; i < n; i++) arrowV(D, L.sup, at(i), G.grade(at(i)) + a, G.grade(at(i)), P);
       D.line(L.sup, at(0), G.grade(at(0)) + a, at(n - 1), G.grade(at(n - 1)) + a);
-      const t = [g.q > 0 ? 'Q_S = ' + N(g.q, 0) + ' PSF' : '', r.qL > 0 ? 'LS: H_EQ = ' + N(r.heq, 2) + ' FT (' + N(r.qL, 0) + ' PSF)' : ''].filter(Boolean).join(' + ');
+      const t = [g.q > 0 ? 'Q_S = ' + N(g.q, D0(g.q)) + ' PSF' : '', r.qL > 0 ? 'LS: H_EQ = ' + N(r.heq, 2) + ' FT (' + N(r.qL, 0) + ' PSF)' : ''].filter(Boolean).join(' + ');
       T(L.sup, Math.max(at(0), G.bar ? G.bar.xc + G.bar.w / 2 + 0.1 * P : -1e9), G.grade(xe) + a + 0.1 * P, h, lab ? 'SURCHARGE ' + t : t, 0);
     };
     const topLoad = (P, h, text) => { const x = (LD.find(l => l.type === 'PD' || l.type === 'PL') || {}).x; if (x == null) return; const y = G.H + (G.bar ? G.bar.h : 0); arrowV(D, L.load, x * 12, y + 0.45 * P, y, P); if (text) T(L.lt, x * 12 - 0.08 * P, y + 0.38 * P, h, text, 2); };
@@ -117,7 +118,7 @@
       const busy = [[G.tf + 0.1 * P, G.tf + 0.3 * P]]; if (G.wt != null) busy.push([G.wt - 0.12 * P, G.wt + 0.34 * P]);
       const slot = (y0, dn, up) => { const ok = y => y - dn > G.tf && y + up < G.H && busy.every(([a, b]) => y + up <= a || y - dn >= b); let y = y0; for (let i = 0; i < 60; i++) { const d = i * 0.05 * P; if (ok(y0 - d)) { y = y0 - d; break; } if (ok(y0 + d)) { y = y0 + d; break; } } busy.push([y - dn, y + up]); return y; };
       const xm = Math.max((G.xb(0.62 * G.H) + xe) / 2, G.xb(0.62 * G.H) + 1.05 * P), yB = slot(G.tf + 0.62 * G.Hs, 0.22 * P, 0.14 * P);
-      T(L.txt, xm, yB, h, 'BACKFILL', 1); T(L.txt, xm, yB - 0.16 * P, hs, 'GAMMA = ' + N(g.gs, 0) + ' PCF, PHI = ' + N(g.phi, 0) + '°', 1);
+      T(L.txt, xm, yB, h, 'BACKFILL', 1); T(L.txt, xm, yB - 0.16 * P, hs, 'GAMMA = ' + N(g.gs, D0(g.gs)) + ' PCF, PHI = ' + N(g.phi, D0(g.phi)) + '°', 1);
       { const y = slot(G.tf + 0.3 * G.Hs, 0.12 * P, 0.08 * P); callout(G.xb(y - 0.1 * P), y - 0.1 * P, G.xb(y) + 0.3 * P, y, bat(g.xb * 12, 'BACK'), 0, hs); }
       T(L.grade, xe + 0.05 * P, G.grade(xe) + 0.05 * P, hs, 'FINISHED GRADE' + (G.beta > 0 ? ', BETA = ' + N(G.beta, 1) + '°' : ''), 0);
       if (G.toe > 0) T(L.grade, G.xtoe - 0.08 * P, G.toe + 0.07 * P, hs, 'FINISHED GRADE', 2);
@@ -206,11 +207,11 @@
         (g.use === 'existing' ? 'EXISTING WALL: DIMENSIONS AND CONCRETE STRENGTH AS ENTERED; CONFIRM THEM FROM MEASUREMENTS, CORES OR RECORDS.' : 'NEW WALL. LOADS AND RESULTS ARE PER FOOT OF WALL.'),
         'EARTH PRESSURE: ' + (G.coul ? 'COULOMB, ACTIVE, ON THE WALL BACK, DELTA = ' + N(g.delta, 1) + '°' : (g.ep === 'atrest' ? 'AT REST' : 'RANKINE, ACTIVE') + ', ON THE VERTICAL PLANE THROUGH THE HEEL') + '; K = ' + N(r.base.K, 4) + '. PASSIVE IN FRONT ' + (g.passive ? 'INCLUDED: THE SOIL IN FRONT MUST STAY IN PLACE.' : 'NEGLECTED.'),
         ['MATERIALS'],
-        'MASS CONCRETE, UNREINFORCED: F\'C = ' + G3(g.fc) + ' PSI, ' + N(g.gc, 0) + ' PCF.' + (g.loss > 0 ? ' SECTION LOSS OF ' + rwdwIn(g.loss) + ' TAKEN OFF THE FRONT FACE FOR STRENGTH ONLY.' : ''),
+        'MASS CONCRETE, UNREINFORCED: F\'C = ' + G3(g.fc) + ' PSI, ' + N(g.gc, D0(g.gc)) + ' PCF.' + (g.loss > 0 ? ' SECTION LOSS OF ' + rwdwIn(g.loss) + ' TAKEN OFF THE FRONT FACE FOR STRENGTH ONLY.' : ''),
         noT ? 'LIFT JOINTS: NO TENSION IS RELIED ON; SHEAR BY FRICTION, MU = ' + N(g.muj, 2) + '.' : 'LIFT JOINTS AND THE JOINT AT THE FOOTING MUST BE BONDED: CONCRETE TENSION UP TO PHI 5 SQRT(F\'C) IS RELIED ON.',
         ['FOUNDATION, BACKFILL AND WATER'],
         isA ? 'BEARING RESISTANCE PHI_B Q_N = ' + K2(S.qR) + ' KSF (STRENGTH I); BASE FRICTION ' + up(S.fricTxt.replace(/[()]/g, ' ').trim()) + '.' : 'ALLOWABLE BEARING PRESSURE Q_A = ' + K2(g.qa) + ' KSF (SERVICE LOADS); BASE FRICTION MU = ' + N(g.mu, 3) + '.',
-        'BACKFILL: ' + N(g.gs, 0) + ' PCF, PHI = ' + N(g.phi, 1) + '°, SLOPE ' + N(g.beta, 1) + '°' + (g.q > 0 ? '; SURCHARGE ' + N(g.q, 0) + ' PSF' : '') + (r.qL > 0 ? '; LIVE-LOAD SURCHARGE H_EQ = ' + N(r.heq, 2) + ' FT' : '') + '.',
+        'BACKFILL: ' + N(g.gs, D0(g.gs)) + ' PCF, PHI = ' + N(g.phi, 1) + '°, SLOPE ' + N(g.beta, 1) + '°' + (g.q > 0 ? '; SURCHARGE ' + N(g.q, D0(g.q)) + ' PSF' : '') + (r.qL > 0 ? '; LIVE-LOAD SURCHARGE H_EQ = ' + N(r.heq, 2) + ' FT' : '') + '.',
         r.wet ? 'WATER ' + FI(G.H - G.wt) + ' BELOW THE TOP OF WALL, ' + up(g.uplift) + ' UPLIFT ON THE BASE.' : 'NO WATER BEHIND THE WALL IN THE DESIGN: KEEP THE BACKFILL DRAINED.',
         ['SCOPE'],
         'NOT IN THE TOOL: GLOBAL STABILITY, SETTLEMENT, FROST DEPTH, DRAINAGE, CONTRACTION AND ISOLATION JOINTS (ACI 318-19 14.3.4), WALL ENDS' + (G.bar ? ', BARRIER STRENGTH AND ANCHORAGE' : '') + '.',
@@ -280,7 +281,7 @@
     if (P.w > 0) G.pressure.add(prism([[x, 0], [x + P.w * w, 0], [x, hw]].map(([a, y]) => [x0 + a, y]), mat(0x1f7fd6, 0.42)));
     if (r.g.Df > 0) { const k = Math.max(B, H) * 0.18 / Math.max(P.pp, 1), xf = -Math.max(B, H) * 0.02; G.passive.add(prism([[xf, 0], [xf - P.pp * k, 0], [xf, r.g.Df]], mat(0x30c880, 0.32))); }
     loads3D(r);
-    document.getElementById('c3d-readout').innerHTML = `B=${N(B, 2)}ft · H=${N(H, 2)}ft · run=${N(WL, 0)}ft${_3d.clip ? ', cut at mid-length' : ''}<br>Unreinforced mass concrete, f'c = ${N(r.g.fc, 0)} psi`;
+    document.getElementById('c3d-readout').innerHTML = `B=${N(B, 2)}ft · H=${N(H, 2)}ft · run=${N(WL, 0)}ft${_3d.clip ? ', cut at mid-length' : ''}<br>Unreinforced mass concrete, f'c = ${N(r.g.fc, D0(r.g.fc))} psi`;
     if (_3d.concreteOpacity !== undefined && _3d.concreteOpacity < 1) applyConcreteOpacity3D(_3d.concreteOpacity);
     if (!_3d._posed) { resetCam3D(); _3d._posed = true; }
   }
