@@ -18414,3 +18414,50 @@ function pileRowsPm(act,B,dir,to){
 - **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 14) for a saved project on a spread footing.
 - **How verified:** `tests/smoke/abutment-seat-heel-qn.mjs` (M_bot and V_u against an independent integration over every combination, six geometries incl. sloping backfill, semi-integral and seismic; q_n cases; display). `tests/smoke/abutment-wall-carryover.mjs`, `-calc-review`, `-brg-front`, `-stem-shelf`, `-rx-table` follow the change. Every other dashboard row equal to main.
 - **Other copies:** none (Retaining Wall Designer: its own open item, RVW-35).
+
+## 2026-12-23 — ABHV: heel shear, the largest value along the heel   [CALC]
+- **Request (engineer 2026-12-23):** "Yes, fix both gaps"; question 2 of the pending log.
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.7.3.2 (sections near supports), 5.7.3.3, 10.6.5 (linear contact pressure).
+- **Before:** V_u = |V_dn − V_up| at the stem back face only.
+- **After:** V_u = the largest |V_dn(s) − V_up(s)| of the loads beyond any section s, from the stem back face (s = 0) to the heel end, in every strength and extreme combination. Spread footing: 60 stations, refined about the largest. Piles: the face and just in front of / just behind each pile row, a row being a line load at its center line, as for the moments (conservative: 5.7.3.2 permits the section d_v from the pile where its reaction compresses the end region). The resistance is unchanged; with a heel longer than 3d_v the general method takes the new V_u in ε_s.
+- **Code, new after `heelBotOf`:**
+```js
+  function heelShearOf(hl,cc,rows,segs){ const L=g.Lheel;
+    const dn=s=> s<=0? hl.VheelDn : hl.wDn*(L-s)+(cc? 0 : hl.gEV*gam*R.EV.hWedge/L*(L*L-s*s)/2)+(hl.gSc? hl.gSc*R.surch.heel(L-s).V : 0)+(hl.vEH? hl.gEH*hl.vEH : 0);
+    const at=(s,out)=>{ const up=segs? pressForce(segs,xStemBack+s,B) : rows.reduce((a,q)=>a+((out? q.s>s+1e-9 : q.s>s-1e-9)? q.w : 0),0), d=dn(s); return {Vu:Math.abs(d-up), s, dn:d, up, out:!!out}; };
+    let m=at(0); const take=q=>{ if(q.Vu>m.Vu+1e-6) m=q; };
+    if(segs){ const N=60; let i0=0, v0=m.Vu; for(let i=1;i<=N;i++){ const q=at(L*i/N); if(q.Vu>v0+1e-9){ v0=q.Vu; i0=i; } take(q); }
+      let lo=Math.max(0,L*(i0-1)/N), hi=Math.min(L,L*(i0+1)/N); for(let k=0;k<50;k++){ const a=lo+(hi-lo)/3, b=hi-(hi-lo)/3; if(at(a).Vu<at(b).Vu) lo=a; else hi=b; } take(at((lo+hi)/2)); }
+    else rows.forEach(q=>{ take(at(q.s,false)); take(at(q.s,true)); });
+    return m; }
+```
+  Spread branch: `hVu=Math.abs(hl.VheelDn-VheelUp)` → `hS=heelShearOf(hl,!!LIMITS[lsName].noSuper,null,segs), hVu=hS.Vu`. Pile branch: `Vnet=Math.abs(hl.VheelDn-VhU)` → `hS=heelShearOf(hl,…,rows as {s, w}), Vnet=hS.Vu`. `heelDem.hVd` also carries `s`, `out`, `hl`; `VheelDn`, `VheelUp` are those at s. New `heelVdnTex` works V_dn at s.
+- **Check case (hand), default project with toe 2 ft, heel 9 ft (B = 15.5 ft), Strength I** (0.90 DC, 0.65 DW, 1.00 EV, 1.50 EH, surcharge over the heel left out): w_dn = 1.00(2.280) + 0.90(0.450) = 2.685 ksf; contact pressure 9.241 ksf at the toe to 0 at 13.543 ft. |V| is largest where q = w_dn: x = 13.543(1 − 2.685/9.241) = 9.608 ft, s = 9.608 − 6.5 = 3.108 ft. V_dn = 2.685(9 − 3.108) = 15.82, V_up = ½(2.685)(13.543 − 9.608) = 5.28, V_u = 10.54 kip/ft (before 8.77, at the face in another combination). D/C 0.235 → 0.289.
+- **Other cases (D/C before → after):** default project 0.229 (no change); backfill slope 20°, toe 2 ft, heel 9 ft 0.536 → 0.715; two pile rows at 11 ft, heel 6 ft 0.254 → 0.665; three rows at 7 ft, heel 10 ft 0.286 → 0.476; default pile grid 0.297 (no change).
+- **Shown:** Tab 5 §5.4 (section, V_dn and V_up worked at s; note), Report (note in the heel section).
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 15).
+- **How verified:** new `tests/smoke/abutment-heel-shear.mjs` (10 geometries against an independent integration); `-seat-heel-qn`, `-calc-review` (β = 20°: 13.462 → 13.513 kip/ft at s = 0.40 ft), `-wall-carryover` follow the change.
+- **Other copies:** none (Retaining Wall Designer: its own open item, RVW-31).
+
+## 2026-12-23 — ABRPC: piles checked in every load combination   [CALC]
+- **Request (engineer 2026-12-23):** as above; question 1 of the pending log.
+- **File:** `abutment_calculator.html`, `pileCombined`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 6.9.2.2.1, 6.10.9.2, 6.12.1.2.3, 3.4.1 (each limit state in every combination of its load factors), 10.7.2.4.
+- **Before:** each limit state was checked in the one combination with the largest pile reaction.
+- **After:** every pile in every combination of the limit state, with and without the vertical surcharge over the heel. The largest interaction and the largest shear are taken separately. With an entered p-y moment, or one from Pile Designer, the interaction stays on the largest reaction (the moment belongs to it) and the shear takes every combination. A pile in tension is taken with P = 0 in the interaction (its uplift is checked in §4.3).
+- **Code:** `chk=i=>…` → `chk=(k,i)=>…`, with `P=k.best&&i===b.iMax? b.Pmax : Math.max(0,k.loads[i])`, `x=k.gx[i]`, `y=k.gy[i]`, `Hx=k.HxA*x.f`, `Hy=k.HyA*y.f`; then
+```js
+      const ks=[{best:true, c:b.c, loads:b.loads, HxA, HyA, gx, gy}];
+      for(const c of R.combosLS(lsName)){ if(c.V<=0) continue; const My=c.Mv-c.Mh-c.V*R.pile.xgcT, Mx=c.Mt-c.V*R.pile.ygc, hx=c.Hx/n, hy=c.Hy/n;
+        ks.push({c, loads:act.map(q=>pileReaction(c.V,My,Mx,q.x-R.pile.xgc,q.y-R.pile.ygc,R.pile)), HxA:hx, HyA:hy, gx:share("L",hx), gy:share("T",hy)}); }
+      const all=[chk(ks[0],b.iMax)]; ks.forEach(k=>act.forEach((p,i)=>{ if(!(k.best&&i===b.iMax)) all.push(chk(k,i)); }));   // the pile with the largest reaction first (kept on a tie)
+      const q=M? all[0] : all.reduce((a,x)=>x.val>a.val+1e-9?x:a), qV=all.reduce((a,x)=>x.dV>a.dV+1e-9?x:a);
+```
+  Row fields: `HxA`, `HyA`, `gx`, `gy`, `lbl` are those of the combination shown; new `HxB`, `HyB` (H/n of the largest reaction, used by the Pile Designer match), `isP`, `useL`, `useT` (an axis loaded in any combination, for the long-pile check), `nComb`. `V.k` is the combination of the largest shear.
+- **Check case (hand), default project on piles, A_s = 0.20, Extreme Event I:** the combination with the largest reaction gives an interaction of 1.003 and a shear D/C of 0.123; another one, with a larger horizontal load, gives 1.042 and 0.130. The strength limit states do not change (Strength I 1.085 / 0.120).
+  Worked for the second one (case A of 11.6.5.1: P_AE + 0.5P_IR; ΣV = 1867.05 kip, ΣH_x = 808.13, ΣH_y = 81.93 kip, 24 piles, pile 8): P = 1867.05/24 + 6019.66(4.25)/289 + 978.43(19.25)/3811.5 = 77.79 + 88.52 + 4.94 = 171.26 kip (the largest reaction, 171.51 kip, is in case B: ΣH_x = 766.01 kip). H_x = 1.170(808.13/24) = 39.39 kip, H_y = 1.185(81.93/24) = 4.045 kip; M_x = 0.772(39.39)(2.796)(12) = 1020.4, M_y = 0.772(4.045)(3.444)(12) = 129.1 kip-in. Interaction 171.26/769.75 + 1020.4/1324.3 + 129.1/2608.1 = 0.2225 + 0.7705 + 0.0495 = 1.042; shear 39.39/302.8 = 0.130.
+- **Shown:** Tab 4 §4.4b (the permutation shown, a worked block for the largest shear, notes), §4.5, dashboard, Report.
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 15).
+- **How verified:** `tests/smoke/abutment-pile-rows.mjs` (every combination against an independent closed form; Extreme Event I; p-y moment; Pile Designer values). Thirteen setups compared with main: only the heel shear and the pile rows change.
+- **Other copies:** none.

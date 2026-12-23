@@ -2222,6 +2222,14 @@ function migrate(){
       if(add.length) DEFAULTS_NOTICE=(DEFAULTS_NOTICE||[]).concat(add); }
     S.meta.defRev=14;
   }
+  // defRev 15 (ABHV, ABRPC, 2026-12-23): one-time notice where a saved project's results can change (no new input)
+  if(!(S.meta.defRev>=15)){
+    if(defRev0>=1){ const add=[], conv=((S.iab&&S.iab.type)||"conv")!=="integral", pile=S.fnd&&S.fnd.branch==="pile", p=S.piles||{};
+      if(conv) add.push("Heel shear: the largest value at any section between the stem and the heel end now governs"+(pile?", also just beside each pile row":"")+" (was: at the stem back face only); it can be larger with a long heel"+(pile?" or a pile row under the heel":"")+" (Tab 5 §5.4)");
+      if(conv&&pile&&p.pileShape!=="square") add.push("Piles: the axial-flexure interaction and the pile shear are now checked in every load combination (was: the one with the largest pile reaction of each limit state); the change shows mostly at Extreme Event I (Tab 4 §4.4b)");
+      if(add.length) DEFAULTS_NOTICE=(DEFAULTS_NOTICE||[]).concat(add); }
+    S.meta.defRev=15;
+  }
   if(S.seismic&&S.seismic.khRAuto===true) S.seismic.khR=abutKhAuto();   // ABM2: the k_h ratio follows the foundation while it is set automatically
 }
 /* ABM2 (2026-11-07): k_h ratio from the foundation [AASHTO LRFD 10th Ed. 11.6.5.2.2]: k_h may be reduced to 0.5k_h0 only for a wall free to
@@ -4836,17 +4844,24 @@ function computeAll(){
       else if(MuPy>0){ M=Hr>1e-9? [MuPy*Math.abs(HxA)/Hr, MuPy*Math.abs(HyA)/Hr] : [MuPy,0]; src="py"; }
       else src="mr";   // ABR3: elastic (Matlock–Reese) solution, kip-in, per pile
       const phiC=eq? 1.0 : phiCc, Pr=phiC*ps.Pn, MrL=MnL, MrT=MnT;   // φ_f = 1.0 (strength and extreme event)
-      const chk=i=>{   // ABROW: pile i with its own reaction, H share and moment
-        const P=i===b.iMax? b.Pmax : Math.max(0,b.loads[i]), Pu=P+DRu, x=gx[i], y=gy[i], Hx=HxA*x.f, Hy=HyA*y.f;
+      const chk=(k,i)=>{   // ABROW: pile i with its own reaction, H share and moment, in combination k (ABRPC)
+        const P=k.best&&i===b.iMax? b.Pmax : Math.max(0,k.loads[i]), Pu=P+DRu, x=k.gx[i], y=k.gy[i], Hx=k.HxA*x.f, Hy=k.HyA*y.f;
         const ML=M? M[0] : Math.abs(Hx)*x.lat.M1*12, MT=M? M[1] : Math.abs(Hy)*y.lat.M1*12;
         const dL=(G.Lu>0&&src!=="pd")? (Pu<PeL? 1/(1-Pu/PeL) : Infinity) : 1, dT=(G.Lu>0&&src!=="pd")? (Pu<PeT? 1/(1-Pu/PeT) : Infinity) : 1;   // PXR: no δ_s on a Pile Designer moment
         const MuL=ML*dL, MuT=MT*dT, rP=Pu/Pr, mS=MuL/MrL+MuT/MrT;
         const val=!isFinite(mS)? 99 : cmpAll? (rP>=0.2? rP+8/9*mS : rP/2+mS) : rP+mS;
         const eqn=cmpAll? (rP>=0.2?"6.9.2.2.1-2":"6.9.2.2.1-1") : "6.9.2.2.1-3";
-        return {i, pile:actIndexToNo(act,i), P, Pu, Hx, Hy, x, y, ML, MT, dL, dT, MuL, MuT, rP, mS, val, eqn, dV:Math.max(Math.abs(Hx)/VnL, Math.abs(Hy)/VnT)}; };
-      const all=[b.iMax,...act.map((p,i)=>i).filter(i=>i!==b.iMax)].map(chk);   // the pile with the largest reaction first (kept on a tie)
+        return {i, pile:actIndexToNo(act,i), k, P, Pu, Hx, Hy, x, y, ML, MT, dL, dT, MuL, MuT, rP, mS, val, eqn, dV:Math.max(Math.abs(Hx)/VnL, Math.abs(Hy)/VnT)}; };
+      /* ABRPC (2026-12-23, engineer decision): every pile in every combination of the limit state (combosLS: with and without the vertical surcharge over
+         the heel; was: only the combination with the largest pile reaction, now first, so it is kept on a tie). An entered or Pile Designer moment belongs
+         to the largest reaction: with it the interaction stays on that combination and pile, the shear takes every combination. */
+      const ks=[{best:true, c:b.c, loads:b.loads, HxA, HyA, gx, gy}];
+      for(const c of R.combosLS(lsName)){ if(c.V<=0) continue; const My=c.Mv-c.Mh-c.V*R.pile.xgcT, Mx=c.Mt-c.V*R.pile.ygc, hx=c.Hx/n, hy=c.Hy/n;
+        ks.push({c, loads:act.map(q=>pileReaction(c.V,My,Mx,q.x-R.pile.xgc,q.y-R.pile.ygc,R.pile)), HxA:hx, HyA:hy, gx:share("L",hx), gy:share("T",hy)}); }
+      const all=[chk(ks[0],b.iMax)]; ks.forEach(k=>act.forEach((p,i)=>{ if(!(k.best&&i===b.iMax)) all.push(chk(k,i)); }));   // the pile with the largest reaction first (kept on a tie)
       const q=M? all[0] : all.reduce((a,x)=>x.val>a.val+1e-9?x:a), qV=all.reduce((a,x)=>x.dV>a.dV+1e-9?x:a);
-      rows.push({ls:lsName, eq, ...q, Pmax:b.Pmax, pileP:all[0].pile, HxA, HyA, gx, gy, phiC, Pr, dV:qV.dV, V:qV, lbl:b.c.lbl, src, ...(pd?{pd}:{}), ...(PXR_STALE&&pxr0&&pxr0[lsName]?{pdStale:pxr0[lsName]}:{})});   // PXR: pd (only with a Pile Designer moment); PXR2: pdStale (stale, reference only)
+      rows.push({ls:lsName, eq, ...q, Pmax:b.Pmax, pileP:all[0].pile, HxB:HxA, HyB:HyA, isP:q===all[0], HxA:q.k.HxA, HyA:q.k.HyA, gx:q.k.gx, gy:q.k.gy, useL:ks.some(k=>Math.abs(k.HxA)>1e-9), useT:ks.some(k=>Math.abs(k.HyA)>1e-9), nComb:ks.length-1,
+        phiC, Pr, dV:qV.dV, V:qV, lbl:q.k.c.lbl, src, ...(pd?{pd}:{}), ...(PXR_STALE&&pxr0&&pxr0[lsName]?{pdStale:pxr0[lsName]}:{})});   // PXR: pd (only with a Pile Designer moment); PXR2: pdStale (stale, reference only); HxB, HyB: H/n of the largest-reaction combination, as handed to Pile Designer
     }
     if(!rows.length){ out.note="no strength pile reaction"; return out; }
     const gI=rows.reduce((a,x)=>x.val>a.val?x:a), gV=rows.reduce((a,x)=>x.dV>a.dV?x:a);
@@ -4876,8 +4891,8 @@ function computeAll(){
     out.dc=out.req/L;
     const mrRows=pf&&pf.ok? pf.rows.filter(x=>x.src==="mr") : [];
     if(mrRows.length&&pf.latL&&pf.latT){
-      const ax=(Lx,key)=>({T:Lx.T, z:out.Ls/Lx.T, used:mrRows.some(x=>x[key]>1e-9)});
-      out.mr={L:ax(pf.latL,"ML"), T:ax(pf.latT,"MT"), ls:mrRows.map(x=>x.ls)};
+      const ax=(Lx,key)=>({T:Lx.T, z:out.Ls/Lx.T, used:mrRows.some(x=>x[key])});
+      out.mr={L:ax(pf.latL,"useL"), T:ax(pf.latT,"useT"), ls:mrRows.map(x=>x.ls)};
       out.mr.short=["L","T"].filter(k=>out.mr[k].used&&out.mr[k].z<5-1e-9);
       /* AB-4 (2026-11-12, engineer decision): L_s < 5T (5R in clay) on an axis carrying moment is a FAILED check (dashboard "pileShort",
          D/C = 5T/L_s of the axis with the larger T among those that bend; results still shown). L_s ≤ 0: D/C ∞. */
@@ -5482,6 +5497,17 @@ function computeAll(){
     for(let i=1;i<=N;i++){ const v=f(L*i/N); if(v>m){ m=v; i0=i; } }
     let s0=L*i0/N; if(m>0||rows.length||segs){ let lo=Math.max(0,L*(i0-1)/N), hi=Math.min(L,L*(i0+1)/N); for(let k=0;k<50;k++){ const a=lo+(hi-lo)/3, b=hi-(hi-lo)/3; if(f(a)<f(b)) lo=a; else hi=b; } const sr=(lo+hi)/2; if(f(sr)>m+1e-12){ m=f(sr); s0=sr; } }
     return {M:Math.max(0,m), s:m>0?s0:0, face:f(0), rows, hl, cc, ...(segs?{segs}:{})}; }
+  /* ABHV (2026-12-23, engineer decision): the heel shear is the largest |V_dn(s) − V_up(s)| of the loads beyond any section s from the stem back
+     face (s = 0) to the heel end (was: s = 0 only). Contact pressure: 60 stations, then refined about the largest. Piles: the face and just inside /
+     just outside (toward the heel end) each row, a row being a line load at its center line, as in heelMat; between them |V| has no larger value. */
+  function heelShearOf(hl,cc,rows,segs){ const L=g.Lheel;
+    const dn=s=> s<=0? hl.VheelDn : hl.wDn*(L-s)+(cc? 0 : hl.gEV*gam*R.EV.hWedge/L*(L*L-s*s)/2)+(hl.gSc? hl.gSc*R.surch.heel(L-s).V : 0)+(hl.vEH? hl.gEH*hl.vEH : 0);
+    const at=(s,out)=>{ const up=segs? pressForce(segs,xStemBack+s,B) : rows.reduce((a,q)=>a+((out? q.s>s+1e-9 : q.s>s-1e-9)? q.w : 0),0), d=dn(s); return {Vu:Math.abs(d-up), s, dn:d, up, out:!!out}; };
+    let m=at(0); const take=q=>{ if(q.Vu>m.Vu+1e-6) m=q; };
+    if(segs){ const N=60; let i0=0, v0=m.Vu; for(let i=1;i<=N;i++){ const q=at(L*i/N); if(q.Vu>v0+1e-9){ v0=q.Vu; i0=i; } take(q); }
+      let lo=Math.max(0,L*(i0-1)/N), hi=Math.min(L,L*(i0+1)/N); for(let k=0;k<50;k++){ const a=lo+(hi-lo)/3, b=hi-(hi-lo)/3; if(at(a).Vu<at(b).Vu) lo=a; else hi=b; } take(at((lo+hi)/2)); }
+    else rows.forEach(q=>{ take(at(q.s,false)); take(at(q.s,true)); });
+    return m; }
 
   if(fn.branch==="spread" && R.checks.bearing && (R.checks.bearing.dc>=0||R.checks.bearing.out||R.checks.bearing.qn0)){   // ABRW: designed also when every resultant is off the base
     const bc=R.checks.bearing;
@@ -5503,10 +5529,10 @@ function computeAll(){
         if(!tM||tMu>tM.Mu) tM={Mu:tMu,VtoeUp,MtoeUp,MtoeDn,gT,c,ls:lsName,eS,segs};
         if(!tV||tVu>tV.Vu) tV={Vu:tVu,c,ls:lsName,segs,VtoeUp_dv,gT};   // ABSW: segs etc. for the worked V_u (display only)
         const hl=heelLoads(c), MheelUp=pressMoment(segs,xStemBack,B,xStemBack), VheelUp=pressForce(segs,xStemBack,B);
-        const hMu=Math.max(0,hl.MheelDn-MheelUp), hVu=Math.abs(hl.VheelDn-VheelUp);   // ABHBS: also the upward shear, as on piles (was max(0, V_dn − V_up))
+        const hMu=Math.max(0,hl.MheelDn-MheelUp), hS=heelShearOf(hl,!!LIMITS[lsName].noSuper,null,segs), hVu=hS.Vu;   // ABHBS: also the upward shear, as on piles (was max(0, V_dn − V_up)); ABHV: anywhere along the heel
         { const b=heelBotOf(c,null,segs); if(b.M>0.005&&(!hBot||b.M>hBot.M+1e-12)) hBot={...b,c,ls:lsName}; }   // ABHBS: the contact pressure over the heel exceeds the downward loads: bottom tension (moments that round to 0.00 are left out)
         if(!hM||hMu>hM.Mu) hM={Mu:hMu,...hl,MheelUp,VheelUp,c,ls:lsName,eS,segs};
-        if(!hV||hVu>hV.Vu) hV={Vu:hVu,c,ls:lsName,VheelDn:hl.VheelDn,VheelUp,wDn:hl.wDn,segs,gEH:hl.gEH};   // ABSW: worked V_u (display only)
+        if(!hV||hVu>hV.Vu) hV={Vu:hVu,c,ls:lsName,VheelDn:hS.dn,VheelUp:hS.up,s:hS.s,hl,wDn:hl.wDn,segs,gEH:hl.gEH};   // ABSW: worked V_u (display only)
       }
     }
     if(tM){
@@ -5515,7 +5541,7 @@ function computeAll(){
         lbl:tM.c.lbl+" ("+tM.ls+")", src:"bearing"};
       heelDem={Mu:hM.Mu, Vu:hV.Vu, wDn:hM.wDn, gEV:hM.gEV, gDC:hM.gDC, gLS:hM.gLS, gES:hM.gES, ...(hM.gSc?{gSc:hM.gSc,scM:hM.scM,scV:hM.scV}:{}), ...(hM.vEH?{gEH:hM.gEH,vEH:hM.vEH}:{}), MheelDn:hM.MheelDn, VheelDn:hM.VheelDn,
         MheelUp:hM.MheelUp, VheelUp:hM.VheelUp, wedgeM:hM.gEV*wedgeM, eS:hM.eS, ls:hM.ls, lsV:hV.ls, face:"top",
-        segs:hM.segs, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, wDn:hV.wDn, segs:hV.segs, lbl:hV.c.lbl, ...(hM.vEH?{gEH:hV.gEH}:{})}, wedgeV,   // ABSW
+        segs:hM.segs, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, s:hV.s, hl:hV.hl, wDn:hV.wDn, segs:hV.segs, lbl:hV.c.lbl, ...(hM.vEH?{gEH:hV.gEH}:{})}, wedgeV,   // ABSW
         lbl:hM.c.lbl+" ("+hM.ls+") − linear bearing, same permutation", src:"bearing", ...(hM.kvE?{kvE:hM.kvE}:{})};
       if(hBot) R.heelBot={src:"bearing", segs:hBot.segs, Mu:hBot.M, s:hBot.s, face:hBot.face, rows:[], hl:hBot.hl, cc:hBot.cc, ls:hBot.ls, lbl:hBot.c.lbl+" ("+hBot.ls+")", c:hBot.c};   // ABHBS
     }else{ toeDem={Mu:0,Vu:0,lbl:"—",src:"none"}; heelDem={Mu:0,Vu:0,face:"top",lbl:"—",src:"none"}; }
@@ -5564,11 +5590,11 @@ function computeAll(){
         const loads=pileLoadsFor(c); if(!loads) continue;
         let MhU=0,VhU=0; const hRows={};
         act.forEach((pp,i)=>{ const xT=B/2+pp.x; if(xT>xStemBack){ VhU+=loads[i]/Lftg; MhU+=loads[i]/Lftg*(xT-xStemBack); const k=pp.x.toFixed(4); (hRows[k]=hRows[k]||{xT,P:0}).P+=loads[i]; } });
-        const hl=heelLoads(c), Mnet=hl.MheelDn-MhU, Vnet=Math.abs(hl.VheelDn-VhU);
+        const hl=heelLoads(c), Mnet=hl.MheelDn-MhU, hS=heelShearOf(hl,!!LIMITS[lsName].noSuper,Object.values(hRows).map(q=>({s:q.xT-xStemBack, w:q.P/Lftg}))), Vnet=hS.Vu;   // ABHV
         const rec={Mnet,...hl,MheelUp:MhU,VheelUp:VhU,c,ls:lsName,rows:Object.values(hRows)};
         if(!hTop||Mnet>hTop.Mnet) hTop=rec;
         { const b=heelBotOf(c,loads); if(b.M>1e-9&&(!hBot||b.M>hBot.M+1e-12)) hBot={...b,c,ls:lsName}; }   // ABRW: the largest bottom tension anywhere along the heel
-        if(!hV||Vnet>hV.Vu) hV={Vu:Vnet,c,ls:lsName,VheelDn:hl.VheelDn,VheelUp:VhU,wDn:hl.wDn,rows:Object.values(hRows),gEH:hl.gEH};
+        if(!hV||Vnet>hV.Vu) hV={Vu:Vnet,c,ls:lsName,VheelDn:hS.dn,VheelUp:hS.up,s:hS.s,out:hS.out,hl,wDn:hl.wDn,rows:Object.values(hRows).filter(q=>{ const z=q.xT-xStemBack; return hS.out? z>hS.s+1e-9 : z>hS.s-1e-9; }),gEH:hl.gEH};
       }
     }
     // ABRW: top steel for the largest top tension at the stem back face (0 when the pile reactions exceed the downward loads in every permutation); the
@@ -5578,7 +5604,7 @@ function computeAll(){
       heelDem={Mu:Math.max(0,hG.Mnet), Vu:hV.Vu, face:"top",
         wDn:hG.wDn, gEV:hG.gEV, gDC:hG.gDC, gLS:hG.gLS, gES:hG.gES, ...(hG.vEH?{gEH:hG.gEH,vEH:hG.vEH}:{}), MheelDn:hG.MheelDn, VheelDn:hG.VheelDn, MheelUp:hG.MheelUp, VheelUp:hG.VheelUp,
         wedgeM:hG.gEV*wedgeM, ls:hG.ls, lsV:hV.ls, lbl:hG.c.lbl+" ("+hG.ls+") − pile reactions, same permutation", src:"pile",
-        rows:hG.rows, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, wDn:hV.wDn, rows:hV.rows, lbl:hV.c.lbl, ...(hG.vEH?{gEH:hV.gEH}:{})}, wedgeV, ...(hG.kvE?{kvE:hG.kvE}:{})};   // ABSW
+        rows:hG.rows, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, s:hV.s, out:hV.out, hl:hV.hl, wDn:hV.wDn, rows:hV.rows, lbl:hV.c.lbl, ...(hG.vEH?{gEH:hV.gEH}:{})}, wedgeV, ...(hG.kvE?{kvE:hG.kvE}:{})};   // ABSW
       if(hBot) R.heelBot={src:"pile", Mu:hBot.M, s:hBot.s, face:hBot.face, rows:hBot.rows, hl:hBot.hl, cc:hBot.cc, ls:hBot.ls, lbl:hBot.c.lbl+" ("+hBot.ls+")", c:hBot.c};   // ABRW
     }else heelDem={Mu:0,Vu:0,face:"top",lbl:"—",src:"none"};
   }else{
@@ -8631,7 +8657,7 @@ function renderTabFound(R){
           `V_{n,x} = ${t(pf.VnL,1)}\\,, \\quad V_{n,y} = ${t(pf.VnT,1)}\\ \\text{kip}${hp?`\\quad(\\text{web } 0.58F_y(d-2t_f)t_w = ${t(pf.detV.Vweb,1)},\\ \\text{flanges } 0.58F_y(2b_ft_f) = ${t(pf.detV.Vfl,1)})`:`\\quad(V_n = 0.5F_{cr}A_g,\\ F_{cr} = ${t(pf.detV.Fcr,2)}\\ \\text{ksi})`}`]),
           "M<sub>r</sub> = φ<sub>f</sub>M<sub>n</sub>, φ<sub>f</sub> = 1.00; P<sub>r</sub> = φ<sub>c</sub>P<sub>n</sub> with φ<sub>c</sub> = "+fmt(pf.phiCc,2)+" for combined axial and flexure of an undamaged pile [6.5.4.2]; 1.0 at Extreme Event [6.5.5]. φ<sub>v</sub> = 1.0.")}
         ${eqB("Governing interaction — "+esc(r.ls)+" (pile "+r.pile+")","AASHTO LRFD 10th Ed. 6.9.2.2.1 (Eqs. 6.9.2.2.1-1, -2, -3), 4.5.3.2.2b",[
-          `P_u = ${r.pile===r.pileP?"P_{max}":"P_{"+r.pile+"}"}${r.eq?"":" + \\gamma_{DR}DR"} = ${t(r.Pu,1)}\\ \\text{kip}\\,, \\quad P_r = \\varphi_cP_n = (${t(r.phiC,2)})(${t(pf.Pn,1)}) = ${t(r.Pr,1)}\\ \\text{kip}`,
+          `P_u = ${r.isP?"P_{max}":"P_{"+r.pile+"}"}${r.eq?"":" + \\gamma_{DR}DR"} = ${t(r.Pu,1)}\\ \\text{kip}\\,, \\quad P_r = \\varphi_cP_n = (${t(r.phiC,2)})(${t(pf.Pn,1)}) = ${t(r.Pr,1)}\\ \\text{kip}`,
           `H_x = f_x\\dfrac{\\Sigma H_x}{n} = (${t(r.x.f,3)})(${t(r.HxA,3)}) = ${t(r.Hx,3)},\\ H_y = f_y\\dfrac{\\Sigma H_y}{n} = (${t(r.y.f,3)})(${t(r.HyA,3)}) = ${t(r.Hy,3)}\\ \\text{kip}\\quad(\\text{row ${r.x.row} for } H_x,\\ \\text{row ${r.y.row} for } H_y)`, ...Mtxt,
           ...(G.Lu>0&&r.src!=="pd"?[`\\delta_s = \\dfrac{1}{1 - P_u/P_e}:\\ \\delta_x = ${t(r.dL,3)},\\ \\delta_y = ${t(r.dT,3)} \\quad(P_{e,x} = ${t(pf.PeL,1)},\\ P_{e,y} = ${t(pf.PeT,1)}\\ \\text{kip on } K\\ell)`]:[]),
           `M_{ux} = ${t(r.MuL,1)},\\ M_{uy} = ${t(r.MuT,1)}\\ \\text{kip-in}\\,, \\quad M_{rx} = ${t(pf.MnL,1)},\\ M_{ry} = ${t(pf.MnT,1)}\\ \\text{kip-in}`,
@@ -8650,9 +8676,11 @@ function renderTabFound(R){
               ["Check:","with L<sub>u</sub> = 0 it gives C<sub>M</sub> = 0.772 at 1.3T (free head) and 0.927 at the head (fixed head), the published nondimensional coefficients A<sub>m,max</sub> ≈ 0.77 and F<sub>m</sub> ≈ 0.93."],
               ["Override:","a p-y moment entered in panel I-7 overrides it."]]),
             ["Directions:","x = longitudinal (H<sub>x</sub>), y = transverse (H<sub>y</sub>)."],
-            ["Pile:",ex? "every pile is checked with its own reaction, share of ΣH and moment, in the permutation of each limit state with the largest pile reaction; the pile with the largest interaction is shown." : "the pile with the largest reaction of the limit state."]]))}
+            ["Pile:",ex? "every pile is checked with its own reaction, share of ΣH and moment, in every permutation of each limit state (with and without the vertical surcharge over the heel); the largest interaction is shown. A pile in tension is taken with P = 0 here (its uplift is checked in §4.3)." : "the pile with the largest reaction of the limit state, in that permutation: the moment belongs to it. The shear is checked for every pile in every permutation."],
+            ["Permutation shown:",esc(r.lbl||"")+(r.isP?" (the largest pile reaction of the limit state)":" (the largest pile reaction, "+fmt(r.Pmax,1)+" kip on pile "+r.pileP+", is in another pile or permutation)")+"."]]))}
+        ${pileShearEqHTML(pf)}
         ${checkLine("Pile axial + flexure ("+esc(r.ls)+")",`\\text{Eq. ${r.eqn}}`,r.val)}
-        ${checkLine("Pile shear, pile "+gV.V.pile+" ("+esc(gV.ls)+")",`\\max\\!\\left(\\dfrac{|H_x|}{V_{n,x}},\\,\\dfrac{|H_y|}{V_{n,y}}\\right) = \\max\\!\\left(\\dfrac{${t(Math.abs(gV.V.Hx),2)}}{${t(pf.VnL,1)}},\\,\\dfrac{${t(Math.abs(gV.V.Hy),2)}}{${t(pf.VnT,1)}}\\right)`,gV.dV,`<span class="small">H of the pile = its row's f × ΣH/n (above)</span>`)}
+        ${checkLine("Pile shear, pile "+gV.V.pile+" ("+esc(gV.ls)+")",`\\max\\!\\left(\\dfrac{|H_x|}{V_{n,x}},\\,\\dfrac{|H_y|}{V_{n,y}}\\right) = \\max\\!\\left(\\dfrac{${t(Math.abs(gV.V.Hx),2)}}{${t(pf.VnL,1)}},\\,\\dfrac{${t(Math.abs(gV.V.Hy),2)}}{${t(pf.VnT,1)}}\\right)`,gV.dV,`<span class="small">H of the pile worked above</span>`)}
         ${tb}`);
     }else if(pf){ h+=panel("o-pilecf","4.4b","Pile Combined Axial and Flexure, Shear [6.9.2.2.1, 10.7.2.4, 10.7.3.13]",`<div class="checkline fail"><span class="flagchip warn">NOT CHECKED</span><span>${esc(pf.note||"")}</span></div>`); }
     { const PL=R.checks.pileLen; if(PL) h+=pileLenPanelHTML(PL); }   // ABPL (2026-11-12)
@@ -8731,6 +8759,13 @@ function pileRowsHTML(R,pf,r){
       ["Soil:",(sand?"the modulus of the row is P<sub>m</sub>n<sub>h</sub>z":"the modulus of the row is P<sub>m</sub>E<sub>s</sub>")+": the multiplier of the p-y curves applied to the linear springs of the elastic solution. It takes the place of the group factor of C10.7.3.13.4, which stays in D<sub>f</sub>."],
       ["Share:","the footing is rigid and does not rotate in plan, so the pile heads deflect equally and a row takes load in proportion to its stiffness 1/δ (δ = head deflection per kip from the same elastic solution). The passive resistance and friction of the footing are not counted."]])+`</div>`;
 }
+/* ABRPC (2026-12-23): the horizontal load of the pile with the largest shear, worked (its limit state and permutation can differ from the interaction's) */
+function pileShearEqHTML(pf){
+  const x=pf.gV, v=x.V, k=v.k, t=fmtT, L=[], one=(ax,q,HA,Hi)=>{ if(Math.abs(HA)<1e-9) return;
+    L.push(`H_${ax} = f_${ax}\\dfrac{\\Sigma H_${ax}}{n} = (${t(q.f,3)})(${t(HA,3)}) = ${t(Hi,3)}\\ \\text{kip}${isFinite(q.sB)?`\\quad(\\text{${q.single?"single row":"row "+q.row}, } s/B = ${t(q.sB,2)},\\ P_m = ${t(q.pm,3)})`:""}`); };
+  one("x",v.x,k.HxA,v.Hx); one("y",v.y,k.HyA,v.Hy);
+  return L.length? eqB("Largest pile shear — "+esc(x.ls)+" (pile "+v.pile+")","AASHTO LRFD 10th Ed. 10.7.2.4, 6.10.9.2, 6.12.1.2.3",L,"Every pile in every permutation of each limit state. Permutation: "+esc(k.c.lbl||"")+".") : "";
+}
 function toePileShearHTML(td, cT){
   const g=S.geom, D=td.Dp, Din=D*12, tfIn=g.tf*12;
   const rows=(td.vRows||[]).slice().sort((a,b)=>a.xT-b.xT);
@@ -8768,6 +8803,14 @@ function toePileShearHTML(td, cT){
 }
 /* ABSW: worked integration of a linear contact-pressure diagram over [xa, xb] (x from the toe): pressure at the ends of each
    loaded piece, force = ½(q_a + q_b)·ℓ and moment about x_s = rectangle + triangle (as pressForce / pressMoment). Display only. */
+/* ABHV: the downward shear of the governing heel section, worked (s from the stem back face; at the face as before) */
+function heelVdnTex(R,hd){
+  const g=S.geom, q=hd.hVd, L=+g.Lheel, t=fmtT, hl=q.hl, s=q.s||0, l=L-s, face=s<=1e-9, wg=hd.wedgeM>0, sc=hl.gSc? hl.gSc*R.surch.heel(l).V : 0, eh=hl.vEH? hl.gEH*hl.vEH : 0, W=q.VheelDn-hl.wDn*l-sc-eh;   // W: the slope wedge beyond the section
+  return [ face? `\\text{Shear, largest at the stem back face (${esc(hd.lsV||"")}): } s = 0,\\ \\ell = L_{heel} = ${t(L)}\\ \\text{ft}`
+      : `\\text{Shear, largest at } s = ${t(s,3)}\\ \\text{ft behind the stem back face${hd.src==="pile"?(q.out?", just behind the pile row":", just in front of the pile row"):""} (${esc(hd.lsV||"")}): } \\ell = L_{heel} - s = ${t(l,3)}\\ \\text{ft}`,
+    ...(Math.abs(hl.wDn-hd.wDn)>1e-9?[`w_{dn} = ${t(hl.gEV)}w_{soil} + ${t(hl.gDC)}w_{ftg} + ${t(hl.gLS)}w_{LS} + ${t(hl.gES)}q_{ES}${hl.gCS?" + \\ldots":""} = ${t(hl.wDn,3)}\\ \\text{ksf (the factors of this combination)}`]:[]),
+    `V_{dn} = w_{dn}\\ell${wg?(face?" + \\gamma_{EV}\\tfrac{1}{2}\\gamma h_{wedge}L_{heel}":" + \\gamma_{EV}\\gamma h_{wedge}\\dfrac{L_{heel}^2 - s^2}{2L_{heel}}"):""}${sc?" + \\gamma_{ES}V":""}${eh?" + \\gamma_{EH}v_{EH}":""} = (${t(hl.wDn,3)})(${t(l,face?2:3)})${wg?` + ${t(W,3)}`:""}${sc?` + ${t(sc,3)}`:""}${eh?` + (${t(hl.gEH)})(${t(hl.vEH,3)})`:""} = ${t(q.VheelDn,3)}\\ \\text{kip/ft}`];
+}
 function pressWorkTex(segs, xa, xb, xs, Vsym, Msym, withM){
   const out=[]; let F=0, M=0; const fF=[], fM=[];
   (segs||[]).forEach(sg=>{ const a=Math.max(xa,sg.x0), b=Math.min(xb,sg.x1); if(b<=a) return;
@@ -9142,11 +9185,11 @@ function renderTabStruct(R){
       ...(hd.src==="bearing"? pressWorkTex(hd.segs, R.geo.xStemBack, R.geo.B, R.geo.xStemBack, "V_{up}", "M_{up}", true)
         : hd.src==="pile"? (()=>{ const Lf=+g.Lftg||g.Lab, rr=hd.rows||[]; return [`M_{up} = \\Sigma\\dfrac{P_{row}}{L_{ftg}}(x_{row} - x_{back}) = ${rr.length?rr.map(r=>`(${fmtT(r.P/Lf,3)})(${fmtT(r.xT-R.geo.xStemBack,3)})`).join(" + "):"0"} = ${fmtT(hd.MheelUp,3)}\\ \\text{kip-ft/ft}`]; })() : []),
       `M_u = \\max(0,\\ M_{dn}-M_{up}) = \\max(0,\\ ${fmtT(hd.MheelDn)} - ${fmtT(hd.MheelUp)}) = ${fmtT(hd.Mu)}\\ \\text{kip-ft/ft (top tension)}`,
-      ...(hd.hVd? [`\\text{Shear at the stem back face (${esc(hd.lsV||"")}): } V_{dn} = w_{dn}L_{heel}${hd.wedgeM>0?" + \\gamma_{EV}\\tfrac{1}{2}\\gamma h_{wedge}L_{heel}":""}${hd.gSc?" + \\gamma_{ES}V":""}${hd.vEH?" + \\gamma_{EH}v_{EH}":""} = (${fmtT(hd.hVd.wDn,3)})(${fmtT(g.Lheel)})${hd.wedgeM>0||hd.gSc?" + \\ldots":""}${hd.vEH?` + (${fmtT(hd.hVd.gEH)})(${fmtT(hd.vEH,3)})`:""} = ${fmtT(hd.hVd.VheelDn,3)}\\ \\text{kip/ft}`,
-          ...(hd.src==="bearing"? pressWorkTex(hd.hVd.segs, R.geo.xStemBack, R.geo.B, R.geo.xStemBack, "V_{up}", "", false)
+      ...(hd.hVd? [...heelVdnTex(R,hd),
+          ...(hd.src==="bearing"? pressWorkTex(hd.hVd.segs, R.geo.xStemBack+hd.hVd.s, R.geo.B, R.geo.xStemBack+hd.hVd.s, "V_{up}", "", false)
             : [`V_{up} = \\Sigma\\dfrac{P_{row}}{L_{ftg}} = ${(hd.hVd.rows||[]).length?hd.hVd.rows.map(r=>`\\dfrac{${fmtT(r.P,1)}}{${fmtT(+g.Lftg||g.Lab)}}`).join(" + "):"0"} = ${fmtT(hd.hVd.VheelUp,3)}\\ \\text{kip/ft}`]),
           `V_u = |V_{dn} - V_{up}| = |${fmtT(hd.hVd.VheelDn,3)} - ${fmtT(hd.hVd.VheelUp,3)}| = ${fmtT(hd.Vu)}\\ \\text{kip/ft}`] : [`V_u = ${fmtT(hd.Vu)}\\ \\text{kip/ft}`])],
-      (hd.src==="bearing"?"The upward linear (trapezoidal/triangular) contact pressure [10.6.5] reduces the downward heel moment":"Pile rows behind the stem back face reduce the downward heel moment")+(HB?`, or reverse it: the bottom tension is checked with the bottom bars in <span class="xlink" data-jump="tab-struct|o-str-Heel bottom">§5.4a</span>`:"")+"."+kvH+` Every strength permutation is evaluated with its own factors on both the downward loads and the reaction (consistent combination)${hd.vEH?". The vertical component of the earth pressure acts at the heel end, as in the footing pressure and the pile reactions, with the permutation's γ<sub>EH</sub>":""}; governing: ${esc(hd.ls||"")}${hd.lsV&&hd.lsV!==hd.ls?`, V<sub>u</sub> from ${esc(hd.lsV)}`:""}.`);
+      (hd.src==="bearing"?"The upward linear (trapezoidal/triangular) contact pressure [10.6.5] reduces the downward heel moment":"Pile rows behind the stem back face reduce the downward heel moment")+(HB?`, or reverse it: the bottom tension is checked with the bottom bars in <span class="xlink" data-jump="tab-struct|o-str-Heel bottom">§5.4a</span>`:"")+"."+kvH+` Every strength permutation is evaluated with its own factors on both the downward loads and the reaction (consistent combination)${hd.vEH?". The vertical component of the earth pressure acts at the heel end, as in the footing pressure and the pile reactions, with the permutation's γ<sub>EH</sub>":""}; governing: ${esc(hd.ls||"")}${hd.lsV&&hd.lsV!==hd.ls?`, V<sub>u</sub> from ${esc(hd.lsV)}`:""}. V<sub>u</sub> is the largest value at any section from the stem back face to the heel end${hd.src==="pile"?"; a pile row is a line load at its center line, and the sections just beside it are checked (conservative: a section d<sub>v</sub> from the pile is permitted where its reaction compresses the end region [5.7.3.2])":""}.`);
   const hmD=R.checks.heelMass;   // OWNB: MassDOT 3.3.2.2 dead-load heel case
   const heelMassH=hmD? eqB("MassDOT dead-load heel case (top steel) — all dead load above the heel incl. the heel, no live load, γ = φ = 1.0, no upward relief","MassDOT Bridge Manual Part I 3.3.2.2; AASHTO 5.6.3.2",[
       `w_{DL} = w_{soil} + \\gamma_c t_f + q_{ES} = ${fmtT(hmD.wSoil,3)} + ${fmtT(hmD.wFoot,3)} + ${fmtT(hmD.esQ,3)} = ${fmtT(hmD.wDL,3)}\\ \\text{ksf}`,
@@ -12901,7 +12944,7 @@ function abrModel(){
         w2.add({id:"M",label:"Dead-load moment, γ = 1.0 (soil + heel + ES above the heel; no LL, no upward relief)",sym:"M_{DL}",eq:"",sub:"",value:h.MDL,unit:"kip-ft/ft",d:2});
         w2.add({id:"Mn",label:"Flexural resistance, φ = 1.0",sym:"M_{n}",eq:"",sub:"",value:h.Mn,unit:"kip-ft/ft",d:2});
         dcStep(w2,"sx","heelMass","Heel, MassDOT dead-load check","\\frac{M_{DL}}{M_{n}}","\\frac{"+abrN(h.MDL)+"}{"+abrN(h.Mn)+"}","MassDOT LRFD Bridge Manual §3.3.2.2"); }
-      subs.push({title:nm,items:[abrTopics("sx",T,{title:"Worked steps"}),{type:"note",text:"Section h = "+abrN(c.h,1)+" in, cover "+abrN(c.cover,2)+" in, #"+c.bar+" at "+abrN(c.sp,1)+" in; demands and the governing case as on "+abrTab("tab-struct","o-str-"+c.name)+"."}].concat(k==="heel"&&R.heelDem&&R.heelDem.vEH?[{type:"note",text:"The heel moment and shear include the vertical component of the earth pressure, v_EH = EH_v / L_ab = "+abrN(R.heelDem.vEH,3)+" kip/ft, at the heel end: γ_EH·v_EH·L_heel = "+abrN(R.heelDem.gEH,2)+" · "+abrN(R.heelDem.vEH,3)+" · "+abrN(g.Lheel)+" = "+abrN(R.heelDem.gEH*R.heelDem.vEH*g.Lheel)+" kip-ft/ft (worked on "+abrTab("tab-struct","o-str-"+c.name)+" §5.4)."}]:[]).concat(k==="heel"&&R.heelBot?[{type:"note",text:"This section is the top tension at the stem back face; the bottom tension from the "+(R.heelBot.src==="bearing"?"contact pressure":"pile reactions")+" is the next section."}]:[])
+      subs.push({title:nm,items:[abrTopics("sx",T,{title:"Worked steps"}),{type:"note",text:"Section h = "+abrN(c.h,1)+" in, cover "+abrN(c.cover,2)+" in, #"+c.bar+" at "+abrN(c.sp,1)+" in; demands and the governing case as on "+abrTab("tab-struct","o-str-"+c.name)+"."}].concat(k==="heel"&&R.heelDem&&R.heelDem.vEH?[{type:"note",text:"The heel moment and shear include the vertical component of the earth pressure, v_EH = EH_v / L_ab = "+abrN(R.heelDem.vEH,3)+" kip/ft, at the heel end: γ_EH·v_EH·L_heel = "+abrN(R.heelDem.gEH,2)+" · "+abrN(R.heelDem.vEH,3)+" · "+abrN(g.Lheel)+" = "+abrN(R.heelDem.gEH*R.heelDem.vEH*g.Lheel)+" kip-ft/ft (worked on "+abrTab("tab-struct","o-str-"+c.name)+" §5.4)."}]:[]).concat(k==="heel"&&R.heelDem&&R.heelDem.hVd?[{type:"note",text:"V_u is the largest |V_dn − V_up| at any section from the stem back face to the heel end: "+(R.heelDem.hVd.s>1e-9?"at s = "+abrN(R.heelDem.hVd.s,3)+" ft behind the stem back face"+(R.heelDem.src==="pile"?(R.heelDem.hVd.out?", just behind the pile row":", just in front of the pile row"):""):"at the stem back face")+" ("+R.heelDem.lsV+"), |"+abrN(R.heelDem.hVd.VheelDn,3)+" − "+abrN(R.heelDem.hVd.VheelUp,3)+"| = "+abrN(R.heelDem.Vu)+" kip/ft"+(R.heelDem.src==="pile"?"; a pile row is a line load at its center line (conservative: a section d_v from the pile is permitted where its reaction compresses the end region, AASHTO LRFD 10th Ed. 5.7.3.2)":"")+". Worked on "+abrTab("tab-struct","o-str-"+c.name)+" §5.4."}]:[]).concat(k==="heel"&&R.heelBot?[{type:"note",text:"This section is the top tension at the stem back face; the bottom tension from the "+(R.heelBot.src==="bearing"?"contact pressure":"pile reactions")+" is the next section."}]:[])
         .concat(k==="heelBot"&&R.heelBot?[{type:"note",text:(R.heelBot.src==="bearing"?"The linear contact pressure [10.6.5] on the heel exceeds the downward loads beyond the section at s = ":"The pile reactions behind the stem exceed the downward loads beyond the section at s = ")+abrN(R.heelBot.s,3)+" ft behind the stem back face, where the bottom moment is largest (every strength and extreme-event permutation, searched along the heel; worked on "+abrTab("tab-struct","o-str-"+c.name)+" §5.4a). The toe bars (C1) "+(R.heelBot.src==="bearing"?"therefore ":"")+"run the full width of the footing. Development toward the heel end: l_d = "+abrN(R.heelBot.sec.ld,1)+" in, "+abrN(R.heelBot.lAv,1)+" in available"+(R.heelBot.dcLd>1?": hook the bars at the heel end or check the stress they need there [5.10.8.1.2].":".")+" The heel shear is checked in the heel section."}]:[])
         .concat(["bw","stem","toe","heel"].includes(k)&&R.checks.ts?(()=>{ const q=R.checks.ts[k==="bw"?"bwM":k+"M"]; return q?[{type:"note",text:"These main bars are also the shrinkage and temperature steel of their face and direction [5.10.6]: A_s = "+abrN(q.As,3)+" in²/ft against "+abrN(q.req,3)+" in²/ft, s = "+abrN(q.sp,1)+" in against "+abrN(q.sMax,0)+" in, ratio "+abrN(q.dc,3)+" ("+abrTab("tab-struct","o-ts")+" §5.7a)."}]:[]; })():[])
         .concat((k==="toe"||k==="heel")&&R.seis&&R.seis.EQv?[{type:"note",text:"At Extreme Event I the weights of the footing and of the soil over the heel are taken × (1 − k_v), k_v = "+abrN(R.seis.kv,3)+"."}]:[])
@@ -12960,7 +13003,7 @@ function abrModel(){
         if(has("pileV")){ const v=pf.gV; w=topic(T,"pV","Pile shear (φ_v = 1.0)",ABR_AA+"Art. 6.10.9.2, 6.12.1.2.3");
           w.add({id:"VnL",label:"Shear resistance, longitudinal H",sym:"V_{n,L}",eq:"",sub:"",value:pf.VnL,unit:"kip",d:1});
           w.add({id:"VnT",label:"Shear resistance, transverse H",sym:"V_{n,T}",eq:"",sub:"",value:pf.VnT,unit:"kip",d:1});
-          [["x",v.V.x,v.HxA,v.V.Hx,"longitudinal"],["y",v.V.y,v.HyA,v.V.Hy,"transverse"]].forEach(([ax,q,H,Hi,nm])=>{ if(Math.abs(H)>1e-9) w.add({id:"H"+ax,label:"Horizontal load of pile "+v.V.pile+", "+nm+(isFinite(q.sB)?" ("+(q.single?"single row":"row "+q.row)+", s/B = "+abrN(q.sB,2)+", P_m = "+abrN(q.pm,3)+")":""),sym:"H_{"+ax+"}",eq:"f_{"+ax+"} \\frac{\\sum H_{"+ax+"}}{n}",sub:abrN(q.f,3)+"\\cdot "+abrN(H,3),value:Hi,unit:"kip",d:3,ref:ABR_AA+"Table 10.7.2.4-1"}); });   // ABROW
+          [["x",v.V.x,v.V.k.HxA,v.V.Hx,"longitudinal"],["y",v.V.y,v.V.k.HyA,v.V.Hy,"transverse"]].forEach(([ax,q,H,Hi,nm])=>{ if(Math.abs(H)>1e-9) w.add({id:"H"+ax,label:"Horizontal load of pile "+v.V.pile+", "+nm+(isFinite(q.sB)?" ("+(q.single?"single row":"row "+q.row)+", s/B = "+abrN(q.sB,2)+", P_m = "+abrN(q.pm,3)+")":""),sym:"H_{"+ax+"}",eq:"f_{"+ax+"} \\frac{\\sum H_{"+ax+"}}{n}",sub:abrN(q.f,3)+"\\cdot "+abrN(H,3),value:Hi,unit:"kip",d:3,ref:ABR_AA+"Table 10.7.2.4-1"}); });   // ABROW
           dcStep(w,"fd","pileV","Pile shear, "+v.ls+" (pile "+v.V.pile+")","\\max\\left(\\frac{|H_{x}|}{V_{n,L}},\\,\\frac{|H_{y}|}{V_{n,T}}\\right)","\\max\\left(\\frac{"+abrN(Math.abs(v.V.Hx),2)+"}{"+abrN(pf.VnL,1)+"},\\,\\frac{"+abrN(Math.abs(v.V.Hy),2)+"}{"+abrN(pf.VnT,1)+"}\\right)",ABR_AA+"Art. 6.10.9.2"); } }
       const PL=C.pileLen; if(PL&&PL.dc!=null&&has("pileLen")){ const w=topic(T,"pL","Pile length: depth to fixity + 5 ft (engineer decision 2026-11-12)",ABR_AA+"Art. 10.7.6, 10.7.3.12, C10.7.3.13.4");   // ABPL
         w.add({id:"Ls",label:"Length in the soil below the ground (L_pile = "+abrN(PL.L,2)+" ft total, panel I-7; embedment e; unsupported length L_u)",sym:"L_{s}",eq:"L_{pile} \\minus \\frac{e}{12} \\minus L_{u}",sub:abrN(PL.L,2)+" \\minus "+abrN(PL.emb,3)+" \\minus "+abrN(PL.Lu,2),value:PL.Ls,unit:"ft",d:3});
@@ -14769,7 +14812,7 @@ document.addEventListener("DOMContentLoaded",init);
     const R=window.LAST_R, pf=R&&R.checks&&R.checks.pileCF, out=[];
     if(!pf||!pf.ok) return out;
     const cs=(p.cases||[]).filter(c=>c&&c.py&&c.py.ok&&num(c.py.Mmax)&&c.source&&c.type!=="service"&&c.type!=="tension");
-    pf.rows.forEach(x=>{ const lo=lsOut(x.ls), Hr=Math.hypot(x.HxA,x.HyA);   // ABROW: the cases carry the average H/n
+    pf.rows.forEach(x=>{ const lo=lsOut(x.ls), Hr=Math.hypot(x.HxB,x.HyB);   // ABROW: the cases carry the average H/n; ABRPC: of the combination with the largest reaction
       let c=cs.find(q=>q.source.kind==="perPile"&&q.source.caseId===x.ls+":compression"), kind="perPile";
       if(!c){ c=cs.find(q=>q.source.kind==="group"&&typeof q.source.caseName==="string"&&q.source.caseName.indexOf(lo+" — ")===0&&/pile P max/.test(q.source.caseName)); kind="group"; }
       const o={ls:x.ls, pile:x.pileP, P:x.Pmax, V:Hr, Mnow:Math.hypot(x.ML,x.MT)/12, srcNow:x.src, c:c||null, kind:c?kind:null};

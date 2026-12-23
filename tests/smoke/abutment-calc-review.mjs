@@ -40,7 +40,8 @@ check(r.ap && r.ap.NL === 2, 'approach slab: two design lanes at 22 ft');
 console.log('2 heel, vertical earth pressure');
 r = await run('S.geom.beta = 20;', 'tab-struct', 'o-str-Heel');
 check(near(r.hd.vEH, 12.728 * Math.sin(20 * Math.PI / 180), 0.001) && near(r.hd.vEH * r.Lab, r.EHv, 1e-6) && r.hd.gEH === 1.5, `beta 20: v_EH = ${r.hd.vEH.toFixed(3)} kip/ft = EH_v/L_ab, gamma_EH ${r.hd.gEH}`);
-check(near(r.heel.Mu, 24.19 + 1.5 * 4.353 * 5) && near(r.heel.Vu, 6.932 + 1.5 * 4.353, 0.01) && near(r.svc, 30.09), `beta 20: M_u = 24.19 + 32.65 = ${r.heel.Mu.toFixed(2)} kip-ft/ft, V_u ${r.heel.Vu.toFixed(2)} kip/ft, M_s ${r.svc.toFixed(2)}`);
+// ABHV (2026-12-23): V_u = the largest along the heel, 13.513 kip/ft at s = 0.40 ft (6.932 + 1.5(4.353) = 13.462 at the stem back face)
+check(near(r.heel.Mu, 24.19 + 1.5 * 4.353 * 5) && near(r.heel.Vu, 13.513, 0.002) && r.heel.Vu > 6.932 + 1.5 * 4.353 && near(r.svc, 30.09), `beta 20: M_u = 24.19 + 32.65 = ${r.heel.Mu.toFixed(2)} kip-ft/ft, V_u ${r.heel.Vu.toFixed(2)} kip/ft, M_s ${r.svc.toFixed(2)}`);
 check(/v_\{EH\} = \\dfrac\{EH_v\}\{L_\{ab\}\}/.test(r.tex) && /32\.65/.test(r.tex) && r.ke === 0, 'Tab 5 5.4 works the term');
 const same = q => { const M = Math.max(...Object.entries(q.vm).filter(([k, v]) => v && k !== 'Service I').map(([, v]) => Math.abs(v.M))), V = Math.max(...Object.entries(q.vm).filter(([k, v]) => v && k !== 'Service I').map(([, v]) => Math.abs(v.V)));
   return near(M, q.heel.Mu, 1e-6) && Math.abs(Math.abs(q.vm['Service I'].M) - q.svc) < 1e-6 && V <= q.heel.Vu + 1e-6; };
@@ -94,7 +95,7 @@ const nt = await o.p.evaluate(() => { const go = (rev, js) => { S = defaultState
   const js = 'S.geom.beta = 20; S.fnd.branch = "pile"; S.mat.fy = 75; S.longit.roadwayW = 22; S.longit.computeBR = true; S.seismic.on = true;'; return { all: go(11, js), none: go(11, ''), again: go(12, js) }; });
 // revisions 13 (ABRW) and 14 (ABROW, ABHBS; 2026-12-23) add their own lines after these: a project at revision 12 gets only those
 check(nt.all.n.length - nt.again.n.length === 5 && nt.all.rev >= 12, `one-time notice for a saved project: ${nt.all.n.length - nt.again.n.length} lines where its results change`);
-check(nt.none.n.every(x => nt.again.n.includes(x) || /shrinkage and temperature steel|Bearing and footing: also run without|Heel of a spread footing/.test(x)), 'no notice where nothing changes, nor a second time');
+check(nt.none.n.every(x => nt.again.n.includes(x) || /shrinkage and temperature steel|Bearing and footing: also run without|Heel of a spread footing|^Heel shear:/.test(x)), 'no notice where nothing changes, nor a second time');
 check(nt.all.id === nt.again.id && nt.none.id === def.id, 'Input ID independent of the notice revision');
 check(!o.errs.length, `console errors: ${o.errs.length}`);
 await o.b.close();
