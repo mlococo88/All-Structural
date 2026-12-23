@@ -41,6 +41,9 @@ The tools stay single, self-contained HTML files with no build step and no npm (
 ```bash
 # tests/lib.mjs openPage(file, { ls }): the localStorage seed is written once, before the first load (a blank file:// page, then the tool),
 # never again on a reload (SEED1, 2026-11-14: before, an init script re-seeded whenever Chromium had dropped the tab's sessionStorage marker)
+# SEED2 (2026-12-23): Chromium 159 sometimes gives a file:// page an empty localStorage that is not connected to the stored data (35 of 120 runs of this
+# test failed on a loaded machine). openPage starts the browser with CHROMIUM_ARGS (0 of 121 failed) and reads the seed back; a script that launches its own browser passes
+# CHROMIUM_ARGS too. A tool's XMLHttpRequest or fetch of a local file is still refused, as for a user
 node tests/smoke/lib-seed-once.mjs
 
 # GirderDetail: origin/main vs the working tree, built-in project, owner AASHTO (Tier 1)
