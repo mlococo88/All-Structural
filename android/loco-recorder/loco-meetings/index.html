@@ -32,13 +32,14 @@
       <li>Show your favorites/bookmarks bar: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li>
       <li>Drag this button onto the bar:<br><a id="bm" class="bm wait">Loading…</a></li>
     </ol>
+    <p class="note" id="ver"></p>
     <p class="note">Wait until the button turns dark and says <b>LocoMeetings</b> before dragging. Each update needs a fresh drag (delete the old bookmark).</p>
     <p class="note">If dragging doesn't work: <button id="copy" type="button">Copy the bookmark code</button>, then right-click the bar › <b>Add page</b> (Chrome) or <b>Add favorite</b> (Edge), name it <b>LocoMeetings</b>, and paste the code as the URL.</p>
   </div>
 
   <div class="card">
     <h2>If the bookmark does nothing in Teams: use a DevTools snippet</h2>
-    <p class="note">Teams' security settings can stop bookmark scripts without any message. A DevTools snippet runs the same script and can't be blocked.</p>
+    <p class="note">First reload the Teams tab and click the bookmark once: a box or a message should always appear. If nothing does, the bookmark itself is bad; a DevTools snippet runs the same script without it.</p>
     <ol>
       <li><button id="copySnippet" type="button">Copy script for DevTools</button></li>
       <li>In the Teams tab press <kbd>F12</kbd>, open <b>Sources</b> › <b>Snippets</b> (it may be under <b>»</b>), click <b>+ New snippet</b>, name it <b>LocoMeetings</b>, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>) and save (<kbd>Ctrl</kbd>+<kbd>S</kbd>).</li>
@@ -92,6 +93,8 @@
     })
     .then(function (min) {
       script = min;
+      var v = min.match(/Dec \d+ [A-Z]/);
+      document.getElementById('ver').textContent = v ? 'Version on this page: ' + v[0] : '';
       code = toBookmark(min);
       link.href = code;
       link.textContent = 'LocoMeetings';

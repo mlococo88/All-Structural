@@ -5,7 +5,16 @@
  * [data-tid="author"] and [data-tid="closed-caption-text"]; Teams rewrites the newest
  * row as it hears more, and reuses rows as the list scrolls. */
 (function () {
-  if (window.__locoMeetings) { window.__locoMeetings.show(); return; }
+  var VERSION = 'Dec 23 B';
+  var running = window.__locoMeetings;
+  if (running && running.version === VERSION) { running.show(); return; }
+  if (running) {
+    alert('LocoMeetings: an older copy is still running in this tab. Reload the Teams tab (F5), then click the bookmark again. Reloading drops you from the call, so rejoin after.');
+    return;
+  }
+  try { main(); } catch (err) { window.__locoMeetings = null; alert('LocoMeetings could not start: ' + (err && err.message)); }
+
+  function main() {
   // Storage keys keep the old name so existing captures and Past carry over.
   var KEY = 'locoCaptions.session';
   var HIST = 'locoCaptions.history';   // past meetings, newest first
@@ -80,7 +89,7 @@
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function captionsShowing() { return !!document.querySelector(CC_PANEL) || !!document.querySelector('[data-tid="closed-caption-text"]'); }
   /* Menu items by their label, for when Teams changes its internal ids. Skips our own panel. */
-  function ours(x) { return (box && box.contains(x)) || (panel && panel.contains(x)); }
+  function ours(x) { return !!root && root.contains(x); }
   function labelOf(x) { return ((x.getAttribute('aria-label') || '') + ' ' + (x.textContent || '')).replace(/\s+/g, ' ').trim(); }
   function menuItems() {
     return [].slice.call(document.querySelectorAll('[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="switch"]'))
@@ -151,7 +160,7 @@
         if (captionsShowing()) ccNote = '';
         else if (ccTries < 2) { ccNote = ''; setTimeout(autoCaptions, 3000); }
         else ccNote = 'Couldn\'t turn on captions by itself. Turn them on: More › Language and speech › Show live captions.' +
-                      (seen.length ? ' (Menu showed: ' + seen.join(' | ').slice(0, 220) + ')' : '');
+                      (seen.length ? ' (Menu showed: ' + seen.join(' | ').slice(0, 220) + ')' : '') + ' ' + layoutCheck();
         render();
       }, function () { ccBusy = false; closeMenu(); });
   }
@@ -174,15 +183,38 @@
   }
   function textOf(el) { return ((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim(); }
 
+  /* The caption row around a caption text: Teams' row class, else the nearest parent that has the
+     speaker's name and only this one caption. */
+  function rowOf(t) {
+    var row = t.closest('.fui-ChatMessageCompact');
+    for (var x = t.parentElement, i = 0; !row && x && i < 8; x = x.parentElement, i++) {
+      if (x.querySelectorAll('[data-tid="closed-caption-text"]').length > 1) break;
+      if (x.querySelector('[data-tid="author"]')) row = x;
+    }
+    return row || t;
+  }
+  /* What this Teams page calls its caption parts (names only, never what was said), for fixing the script. */
+  function layoutCheck() {
+    var names = {}, frames = document.querySelectorAll('iframe').length;
+    docs().forEach(function (doc) {
+      doc.querySelectorAll('[data-tid*="caption" i],[id*="caption" i],[class*="caption" i]').forEach(function (x) {
+        if (ours(x)) return;
+        var n = x.getAttribute('data-tid') || x.id || (String(x.getAttribute('class')).match(/\S*caption\S*/i) || [''])[0];
+        if (n) names[n] = (names[n] || 0) + 1;
+      });
+    });
+    var list = Object.keys(names).slice(0, 8).map(function (n) { return n + ' x' + names[n]; });
+    return 'Layout check: ' + (list.length ? list.join(', ') : 'nothing named caption') + '; frames ' + frames + '; ' + VERSION;
+  }
+
   function scan() {
     if (stopped) return;
+    raise(false);
     var now = Date.now(), found = 0;
     docs().forEach(function (doc) {
-      var rows = doc.querySelectorAll('.fui-ChatMessageCompact');
-      for (var r = 0; r < rows.length; r++) {
-        var el = rows[r];
-        var tEl = el.querySelector('[data-tid="closed-caption-text"]');
-        if (!tEl) continue;
+      var texts = doc.querySelectorAll('[data-tid="closed-caption-text"]');
+      for (var r = 0; r < texts.length; r++) {
+        var tEl = texts[r], el = rowOf(tEl);
         found++;
         var author = textOf(el.querySelector('[data-tid="author"]')) || 'Unknown';
         var text = textOf(tEl);
@@ -334,14 +366,29 @@
   var dot = el('div', 'all:initial;position:fixed;right:16px;bottom:96px;z-index:2147483647;width:18px;height:18px;border-radius:9px;' +
                       'background:#c62828;cursor:pointer;display:none;box-shadow:0 2px 8px rgba(0,0,0,.4);');
   dot.title = 'LocoMeetings: click to show';
-  document.body.appendChild(box); document.body.appendChild(dot);
+  /* Everything lives in one holder outside <body>, shown as a popover: Teams can redraw its page
+     without removing it, and it stays above Teams' own top-layer windows and full screen. */
+  var root = el('div', 'all:initial;position:fixed;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483647;');
+  try { root.setAttribute('popover', 'manual'); } catch (e) { }
+  root.appendChild(box); root.appendChild(dot);
+  function raise(force) {
+    // Chrome ignores clicks outside the full-screen element, so the holder moves inside it.
+    var full = document.fullscreenElement;
+    var home = full && !/^(VIDEO|IFRAME|IMG|CANVAS)$/.test(full.tagName) ? full : document.documentElement;
+    var missing = root.parentNode !== home || !root.isConnected;
+    if (missing) home.appendChild(root);
+    if (!root.showPopover || !(missing || force)) return;
+    try { if (root.matches(':popover-open')) root.hidePopover(); root.showPopover(); } catch (e) { /* older browser: z-index still applies */ }
+  }
+  function onFull() { raise(true); }
+  document.addEventListener('fullscreenchange', onFull);
 
   function render() {
     var n = entries.length;
     if (stopped) status.textContent = 'Stopped. ' + (lastNote || n + ' lines kept.');
     else if (ccNote && Date.now() - lastFound > 3000) status.textContent = ccNote;
     else if (!n && lastNote) status.textContent = lastNote + ' Waiting for the next meeting…';
-    else if (Date.now() - lastFound > 8000) status.textContent = n + ' lines. No captions on screen: turn on live captions (More › Language and speech › Show live captions) and keep this tab visible.';
+    else if (Date.now() - lastFound > 8000) status.textContent = n + ' lines. No captions on screen: turn on live captions (More › Language and speech › Show live captions) and keep this tab visible. ' + layoutCheck();
     else {
       var marks = 0, notes = 0;
       entries.forEach(function (e) { if (e.k === 'mark') marks++; else if (e.k === 'note') notes++; });
@@ -469,9 +516,20 @@
       bStop.textContent = 'Close'; render(); return;
     }
     window.removeEventListener('beforeunload', warn);
-    box.remove(); dot.remove(); panel.remove(); window.__locoMeetings = null;
+    document.removeEventListener('fullscreenchange', onFull);
+    root.remove(); window.__locoMeetings = null;
   };
-  function show() { box.style.display = 'block'; dot.style.display = 'none'; }
+  /* Bookmark clicked again: bring the box (or the open panel) back to the front, on screen. */
+  function show() {
+    raise(true);
+    if (panel.style.display === 'flex') { flash('LocoMeetings is running.'); renderPanel(); return; }
+    box.style.display = 'block'; dot.style.display = 'none';
+    var r = box.getBoundingClientRect();
+    if (r.right < 40 || r.bottom < 40 || r.left > innerWidth - 40 || r.top > innerHeight - 40) {
+      box.style.left = box.style.top = 'auto'; box.style.right = '16px'; box.style.bottom = '96px';
+    }
+    flash('LocoMeetings is running.');
+  }
 
   /* ---- Notes side panel: Notes, Actions, Transcript, People tabs plus the controls ---- */
   var inCss = 'all:initial;display:block;box-sizing:border-box;padding:6px 8px;border-radius:6px;background:#2b3036;color:#fff;' +
@@ -492,7 +550,7 @@
   var tabBar = el('div', 'all:initial;display:flex;border-bottom:1px solid #3a3f45;padding:0 8px;');
   var body = el('div', 'all:initial;display:flex;flex-direction:column;flex:1;min-height:0;padding:10px 12px 12px;overflow:auto;');
   [pHead, pStatus, pCtl, pPastHolder, tabBar, body].forEach(function (x) { panel.appendChild(x); });
-  document.body.appendChild(panel);
+  root.appendChild(panel);
   ['keydown', 'keyup', 'keypress'].forEach(function (ev) { panel.addEventListener(ev, function (e) { e.stopPropagation(); }); });
 
   var pages = {}, tabBtns = {}, current = 'notes';
@@ -702,6 +760,8 @@
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   var timer = setInterval(scan, 1500);
   window.__locoMeetings = { show: show, scan: scan, transcript: transcript, entries: function () { return entries; },
-                            openPanel: openPanel, actions: function () { return actions; } };
+                            openPanel: openPanel, actions: function () { return actions; }, version: VERSION };
+  raise(true);
   scan();
+  }
 })();

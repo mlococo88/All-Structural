@@ -103,3 +103,11 @@
 - **Why:** in the engineer's Teams the bookmark runs nothing and logs nothing (Teams' page security can block bookmark scripts silently).
 - **What:** setup page gets "Copy script for DevTools" (the minified script, no `javascript:` prefix) and steps to save it as a DevTools snippet and run it with F12 › Ctrl+P › `!LocoMeetings`. Script unchanged.
 - **Engineering calculations:** none.
+
+## 2026-12-23: LocoMeetings clicks that did nothing (version Dec 23 B)
+
+- **Why:** the engineer's bookmark showed nothing and logged nothing, while a one-line test bookmark ran in the same Teams tab, so Teams does not block bookmarks (the DevTools-snippet entry above guessed wrong; so did the "cut off when dragged" entry: real Chrome logs a syntax error for a cut-off script). Reproduced in Chrome 158, each silent: (1) the page removes the box from `<body>`, and a second click only called `show()` on the removed box; (2) a page popover in the browser's top layer covers the box whatever its z-index; (3) an element in full screen covers it. Which one happened in Teams is not confirmed.
+- **What (`locomeetings.js`):** box, dot and panel live in one holder (`root`) on `<html>`, shown as a manual popover; `raise()` puts it back if removed (checked on every scan), brings it to the front on a bookmark click, and moves it inside the full-screen element (Chrome ignores clicks outside it). `show()` also pulls the box back on screen and says "LocoMeetings is running." `VERSION`: a different copy already in the tab gives a message to reload; a start-up error gives a message instead of nothing.
+- **Captions:** `scan()` starts from `[data-tid="closed-caption-text"]` and finds the row with `rowOf()` (Teams' row class, else the nearest parent with the speaker's name), so a renamed row class still works. When no captions are found, the status line adds a "Layout check" with the names of caption parts on the page (never caption text).
+- **Check:** real Chrome: all three cases above visible, Mark clickable in and out of full screen, body wiped, strict page security rules, renamed row class gives both speakers; earlier jsdom tests pass unchanged.
+- **Engineering calculations:** none.
