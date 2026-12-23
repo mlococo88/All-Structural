@@ -63,7 +63,7 @@ for (const [n, js, was] of [['3.5 ft heel', 'S.geom.Lheel = 3.5;', 'none (warnin
   check(near(q.Mu, r.v.ind.M, 0.01) && near(q.Ms, r.v.sv.M, 0.01) && (!q.Mu || (near(q.s, r.v.ind.a, 0.02) && near(q.phiMn, r.v.toe, 1e-9) && r.ke === 0 && r.dash.heelBot && r.dash.heelBotCrack)) && r.v.face === 'top' && !r.warn.some(m => /by hand/.test(m) && /[Hh]eel/.test(m)),
     `${n}: ${was} -> M_bot ${q.Mu.toFixed(2)} kip-ft/ft at ${q.s.toFixed(2)} ft (independent scan ${r.v.ind.M.toFixed(2)}), M_s ${q.Ms.toFixed(2)}`); }
 r = await run('S.fnd.branch = "pile"; S.geom.Lheel = 3.5;', () => null, 'tab-struct', 'o-rebar'); check(/full width/.test(r.txt) && /11\.00/.test(r.txt), 'C1 drawn and scheduled over the full width, 11.50 - 2(3 in) = 11.00 ft');
-r = await run('', R => !!R.heelBot); check(!r.v && !r.dash.heelBot, 'spread footing: no such section');
+r = await run('S.geom.Ltoe = 2; S.geom.Lheel = 9;', R => !!R.heelBot); check(!r.v && !r.dash.heelBot, 'spread footing, downward loads govern on the heel: no such section (ABHBS: with bottom tension it has one, tests/smoke/abutment-seat-heel-qn.mjs)');
 
 console.log('4 resultant off the base');
 r = await run('S.geom.Lheel = 1.5; S.geom.Ltoe = 1;', R => ({ o: R.checks.bearing.out, B: R.geo.B, td: { M: R.toeDem.MtoeUp, ls: R.toeDem.ls } }), 'tab-stab', 'o-brg');
@@ -95,8 +95,9 @@ r = await run('S.soil.heq5 = 0; S.soil.heq10 = 0; S.soil.heq20 = 0;', R => ['Str
 
 console.log('saved projects');
 const nt = await o.p.evaluate(() => { const go = (rev, js) => { S = defaultState(); seedExampleReactions(); migrate(); eval(js); S.meta.defRev = rev; DEFAULTS_NOTICE = null; migrate(); const n = (DEFAULTS_NOTICE || []).slice(); DEFAULTS_NOTICE = null; recalcAll(); return { n, rev: S.meta.defRev, id: LAST_R.fingerprint }; };
-  const js = 'S.geom.beta = 20; S.soil.Kmode = "atrest"; S.fnd.branch = "pile"; S.seismic.on = true; S.seismic.kv = 0.05; S.reinf.stem.size = "11"; S.reinf.stem.sp = 3; S.geom.tsb = 1.25; S.geom.tst = 1.25;'; return { all: go(12, js), base: go(12, ''), integ: go(12, 'S.iab.type = "integral"; S.wing.on = false;'), again: go(13, js), newId: go(13, '').id }; });
-check(nt.all.n.length === 6 && nt.all.rev === 13 && nt.base.n.length === 2 && nt.integ.n.length === 0 && nt.again.n.length === 0, `one-time notice: ${nt.all.n.length} lines where every item applies, ${nt.base.n.length} for the default project, none for an integral abutment or a second time`);
+  const js = 'S.geom.beta = 20; S.soil.Kmode = "atrest"; S.fnd.branch = "pile"; S.seismic.on = true; S.seismic.kv = 0.05; S.reinf.stem.size = "11"; S.reinf.stem.sp = 3; S.geom.tsb = 1.25; S.geom.tst = 1.25;'; return { all: go(12, js), base: go(12, ''), integ: go(12, 'S.iab.type = "integral"; S.wing.on = false;'), again: go(14, js), newId: go(13, '').id }; });
+// revision 14 (ABROW / ABHBS, 2026-12-23) adds one line to each: a pile project the pile rows, a spread footing the heel bottom steel
+check(nt.all.n.length === 7 && nt.all.rev === 14 && nt.base.n.length === 3 && nt.integ.n.length === 0 && nt.again.n.length === 0, `one-time notice: ${nt.all.n.length} lines where every item applies, ${nt.base.n.length} for the default project, none for an integral abutment or a second time`);
 check(nt.all.id === nt.again.id && nt.base.id === nt.newId, 'Input ID independent of the notice revision');
 check(!o.errs.length, `console errors: ${o.errs.length}`);
 await o.b.close();
