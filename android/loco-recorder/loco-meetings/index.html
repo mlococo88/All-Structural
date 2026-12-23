@@ -37,6 +37,17 @@
   </div>
 
   <div class="card">
+    <h2>If the bookmark does nothing in Teams: use a DevTools snippet</h2>
+    <p class="note">Teams' security settings can stop bookmark scripts without any message. A DevTools snippet runs the same script and can't be blocked.</p>
+    <ol>
+      <li><button id="copySnippet" type="button">Copy script for DevTools</button></li>
+      <li>In the Teams tab press <kbd>F12</kbd>, open <b>Sources</b> › <b>Snippets</b> (it may be under <b>»</b>), click <b>+ New snippet</b>, name it <b>LocoMeetings</b>, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>) and save (<kbd>Ctrl</kbd>+<kbd>S</kbd>).</li>
+      <li>Each meeting: <kbd>F12</kbd>, then <kbd>Ctrl</kbd>+<kbd>P</kbd>, type <b>!LocoMeetings</b>, press <kbd>Enter</kbd>, then close DevTools. The LocoMeetings box appears.</li>
+      <li>After an update: open the snippet, select all, paste the new copy, save.</li>
+    </ol>
+  </div>
+
+  <div class="card">
     <h2>2. In a meeting</h2>
     <ol>
       <li>Join the meeting in <b>Teams on the web</b> (Edge or Chrome), not the desktop app.</li>
@@ -64,7 +75,7 @@
 <script>
 (function () {
   var link = document.getElementById('bm');
-  var code = '';
+  var code = '', script = '';
   // Until the script is ready, a dragged button only says so (instead of doing nothing).
   link.href = "javascript:alert('LocoMeetings: that bookmark was made before the setup page finished loading. Delete it and drag the button again.')";
   /* Long bookmarks can get cut off when dragged, so the script is minified (Terser) and
@@ -80,6 +91,7 @@
       return small;
     })
     .then(function (min) {
+      script = min;
       code = toBookmark(min);
       link.href = code;
       link.textContent = 'LocoMeetings';
@@ -88,6 +100,10 @@
       link.onclick = function (e) { e.preventDefault(); alert('Drag this button to your bookmarks bar, then click it there during a Teams meeting.'); };
     })
     .catch(function () { link.textContent = 'Couldn\'t load the script; reload this page.'; });
+  document.getElementById('copySnippet').onclick = function () {
+    if (!script) { alert('Still loading; try again in a moment.'); return; }
+    navigator.clipboard.writeText(script).then(function () { alert('Copied. Paste it into a new DevTools snippet named LocoMeetings.'); });
+  };
   document.getElementById('copy').onclick = function () {
     if (!code) return;
     navigator.clipboard.writeText(code).then(function () { alert('Copied. Paste it as the bookmark\'s URL.'); });
