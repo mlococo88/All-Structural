@@ -70,6 +70,21 @@ test('shared/report.js: "see" printed once before a § link that the text alread
   const T = R.text(doc); assert.ok(T.includes('(see §1.1)') && T.includes('Total (see §1.1).') && !/see see/i.test(T));
 });
 
+/* RPLAB (2026-12-23): $…$ notation in step labels, notes and references, topic titles, references and result lines; an amount ($5) is text */
+test('shared/report.js: $…$ in step labels, notes, topics is set as notation; text without it unchanged (RPLAB)', () => {
+  const W = loadShared('units.js', 'steps.js', 'report.js'), R = W.SharedReport, S = W.SharedSteps;
+  const mk = (l, n, rf) => ({ type: 'steps', scope: 's', topics: [{ n: 1, title: 'Shear ' + l, ref: rf, res: { label: 'D/C ' + l, value: 0.5, d: 3, unit: '' } }], steps: [S.step({ id: 'a', label: 'Strength ' + l, ref: rf, value: 1, unit: 'in', d: 1, note: n })] });
+  const out = it => { const d = R.build({ title: 'T', sections: [{ id: 's', title: 'S', subs: [{ id: 'q', title: 'Q', items: [it] }] }] }); return [R.html(d, { lazy: false }), R.text(d)]; };
+  const [h, t] = out(mk('$\\phi V_{n}$', '$V_{u}$ at the face', 'Eq. $k_{v}$'));
+  assert.ok(!h.includes('$') && !t.includes('$'), 'no raw $');
+  const nota = S.toText('\\phi V_{n}'); [`Strength ${nota}`, `Shear ${nota}`, `D/C ${nota}`, `(${S.toText('V_{u}')} at the face)`, `Eq. ${S.toText('k_{v}')}`].forEach(x => assert.ok(t.includes(x), x + ' in ' + t));
+  const sub = /V<sub>n<\/sub>/g; assert.equal((h.match(sub) || []).length, 3, 'label, topic title and topic result: V with the subscript n');
+  // plain text and amounts as before
+  const [h2, t2] = out(mk('at $5.00 or $6.00 per lb', 'from $1 to $2 & up', 'Table 1 < 2'));
+  assert.ok(t2.includes('Strength at $5.00 or $6.00 per lb [Table 1 < 2]') && t2.includes('(from $1 to $2 & up)'), t2);
+  assert.ok(h2.includes('Strength at $5.00 or $6.00 per lb') && h2.includes('from $1 to $2 &amp; up') && h2.includes('Table 1 &lt; 2'));
+});
+
 /* ---------- 2–4. the Steel Bridge report ---------- */
 function checkReport(W, B, name) {
   const out = {};
