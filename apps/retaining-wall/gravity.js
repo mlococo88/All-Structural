@@ -148,7 +148,7 @@
         }
       }
       if (isA && a.ct_enable) {
-        const Ld = a.ct_dist === 'spread' ? Math.min(a.ct_ljoint, a.ct_wh + 2 * Hb) : a.ct_ljoint;
+        const Ld = a.ct_dist === 'spread' ? Math.min(a.ct_ljoint, a.ct_wh + 2 * Math.min(Hb, H - yc)) : a.ct_ljoint;   // RVWB (2026-12-23): the 45° spread at this section (H − yc below the top); was the base length at every section
         add('CT', 'CT', 0, 0, a.ct_h * 1000 / Ld, H + a.ct_h_app / 12, 'Vehicular collision');
       }
       return { yc, base: !!base, x1, x2, L, K, w: w * 180 / Math.PI, inc: inc * 180 / Math.PI, Hp, hw, ha, P, P1, P2, P3, yP, S };
