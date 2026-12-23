@@ -18,14 +18,14 @@ Output pop-out windows for the tools (`window.SharedPopout`). Format: [README.md
 - **Request:** engineer 2026-12-23: "When I pop out an output window, I dont need all the other stuff in that window … I just want to see that tab" (abutment calculator, OPOP2), then "Yes, fix both gaps and the other pop-out windows".
 - **What changes in the window (nothing in the main window):**
   1. `tabs()`: the bar gets the class `spPopTabs` and is hidden. A window whose key has no tab keeps its bar, as before.
-  2. Another tab shown by a link of the tool: the button `#spPopBack` "← Back to <its tab>" at the start of the banner, which then stays at the top (`position: sticky`). It returns to the window's own tab at the scroll it had. The tab shown is found by class `active` / `on` or `aria-selected`, or by the new option `current(tab)`. The window's address no longer changes to the other tab, so a follow (reload) returns to its own tab.
+  2. Another tab shown by a link of the tool: the button `#spPopBack` "← Back to <its tab>" at the start of the banner, which then stays at the top (`position: sticky`). It returns to the window's own tab at the scroll it had at the click on the link (read at the click: in a busy window the scroll event comes later). The tab shown is found by class `active` / `on` or `aria-selected`, or by the new option `current(tab)`. The window's address no longer changes to the other tab, so a follow (reload) returns to its own tab.
   3. The own tab is selected again when the page has loaded. The start-up calls `tabs()` before the scripts further down the page run, so a tab drawn by one of those stayed empty (Bridge Geometry and Retaining Wall drawings, Substructure Loading 3D).
   4. Each tool's `hide` list names its page header, summary column and warnings besides the inputs (its own fix log, OPOP3).
 - **Code (`git diff` of `shared/popout.js`; header comment left out):**
      ```diff
      -    + 'html.spPop span.spPopBtn{display:none!important}'
      +    + 'html.spPop span.spPopBtn,html.spPop .spPopTabs{display:none!important}'
-     +    + '#spPopBack{font:inherit;font-weight:600;padding:2px 9px;margin:0 9px 0 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer}#spPopBack:hover,#spPopBack:focus-visible{background:#DBEAFE}'
+     +    + '#spPopBack{font:inherit;font-weight:600;padding:2px 9px;margin:-3px 9px -3px 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer}#spPopBack:hover,#spPopBack:focus-visible{background:#DBEAFE}'
      +    + '.spPopBar:has(#spPopBack){position:sticky;top:0;z-index:60}'
      +  let back = () => {}, panels = () => [], pos = null;   // OPOP3: the window's Back button (tabs), its scroll panels (init), the own tab's last scroll
      +  const place = () => ({ x: window.scrollX, y: window.scrollY, p: panels().map(p => [p.scrollTop, p.scrollLeft]) });
@@ -55,7 +55,8 @@ Output pop-out windows for the tools (`window.SharedPopout`). Format: [README.md
      +          line.insertBefore(b, line.firstChild);
      +        };
      +        document.addEventListener('scroll', () => { if (!away()) pos = place(); }, true);
-     +        document.addEventListener('click', () => setTimeout(back, 0), true);   // a link: also where the tool's tab was marked already
+     +        /* a link: the scroll at the click (a busy window sends its scroll event only later), and the button also where the tool's tab was marked already */
+     +        document.addEventListener('click', () => { if (!away()) pos = place(); setTimeout(back, 0); }, true);
      +        try { new MutationObserver(() => back()).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] }); } catch (e) { /* no Back button */ }
      +        /* once more when the page has loaded: a tab drawn by a script further down the page (its click handler was not there yet: an empty window) */
      +        if (document.readyState !== 'complete') window.addEventListener('load', () => setTimeout(() => { const x = find(TAB), st = place(); if (!x || away()) return; try { go(x); } catch (e) { return; } scrollBack(st); }, 0));

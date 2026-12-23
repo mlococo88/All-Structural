@@ -124,7 +124,7 @@
     + 'span.spPopBtn.spPopBtn::before,span.spPopBtn.spPopBtn::after{content:none!important;display:none!important}'
     + 'span.spPopBtn.spPopBtn:hover,span.spPopBtn.spPopBtn:focus-visible{color:#1d4ed8!important}span.spPopBtn[hidden]{display:none!important}'
     + 'html.spPop span.spPopBtn,html.spPop .spPopTabs{display:none!important}'
-    + '#spPopBack{font:inherit;font-weight:600;padding:2px 9px;margin:0 9px 0 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer}#spPopBack:hover,#spPopBack:focus-visible{background:#DBEAFE}'
+    + '#spPopBack{font:inherit;font-weight:600;padding:2px 9px;margin:-3px 9px -3px 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer}#spPopBack:hover,#spPopBack:focus-visible{background:#DBEAFE}'
     + '.spPopBar:has(#spPopBack){position:sticky;top:0;z-index:60}'
     + '.spPopBar{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:9pt;line-height:1.35;background:#EFF6FF;border:1px solid #BFDBFE;'
     + 'border-radius:4px;padding:5px 9px;margin:6px 8px;color:#1E3A8A;text-align:left}'
@@ -201,7 +201,8 @@
           line.insertBefore(b, line.firstChild);
         };
         document.addEventListener('scroll', () => { if (!away()) pos = place(); }, true);
-        document.addEventListener('click', () => setTimeout(back, 0), true);   // a link: also where the tool's tab was marked already
+        /* a link: the scroll at the click (a busy window sends its scroll event only later), and the button also where the tool's tab was marked already */
+        document.addEventListener('click', () => { if (!away()) pos = place(); setTimeout(back, 0); }, true);
         try { new MutationObserver(() => back()).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] }); } catch (e) { /* no Back button */ }
         /* once more when the page has loaded: a tab drawn by a script further down the page (its click handler was not there yet: an empty window) */
         if (document.readyState !== 'complete') window.addEventListener('load', () => setTimeout(() => { const x = find(TAB), st = place(); if (!x || away()) return; try { go(x); } catch (e) { return; } scrollBack(st); }, 0));

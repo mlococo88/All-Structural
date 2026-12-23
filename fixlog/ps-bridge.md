@@ -12828,13 +12828,13 @@ None changed (`psb2.ui` `dwg.sheet` read as before).
 - **After:**
      ```
      body.sbPop #hdr,body.sbPop #tabBar,body.sbPop #appFoot,body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit{display:none!important}   /* OPOP3 (2026-12-23): its own tab only */
-     #popBar:has(#popBack){position:sticky;top:0;z-index:11} #popBack{font:inherit;font-weight:600;padding:2px 9px;margin:0 9px 0 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer} #popBack:hover,#popBack:focus-visible{background:#DBEAFE}
+     #popBar:has(#popBack){position:sticky;top:0;z-index:11} #popBack{font:inherit;font-weight:600;padding:2px 9px;margin:-3px 9px -3px 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer} #popBack:hover,#popBack:focus-visible{background:#DBEAFE}
      if (POP && OTABS.some(t => t[0] === POP)) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (a link can still show another tab)
      /* OPOP3 (2026-12-23, engineer: "I just want to see that tab"; as shared/popout.js): the tab bar is hidden; a link that shows another tab opens it here, with a way back to this window's own tab */
-     const own = ui.otab, op = $('outputPanel'); let ownTop = 0; op.addEventListener('scroll', () => { if (ui.otab === own) ownTop = op.scrollTop; });
+     const own = ui.otab; let ownTop = 0; document.addEventListener('click', () => { if (ui.otab === own) ownTop = kvEl().scrollTop; }, true);   // where the tab was at the click on a link
      const back = () => { let b = $('popBack'); if (ui.otab === own) { if (b) b.remove(); return; } if (b) return;
      const t = document.querySelector(`#tabBar [data-otab="${own}"]`); b = document.createElement('button'); b.type = 'button'; b.id = 'popBack'; b.textContent = '\u2190 Back to ' + (t ? t.textContent.trim() : 'the results');
-     b.addEventListener('click', () => { const y = ownTop; gotoOut(own); op.scrollTop = y; }); bar.prepend(b); };
+     b.addEventListener('click', () => { gotoOut(own); KV.on = true; KV.top = ownTop; kvApply(); }); bar.prepend(b); };   // KEEPV holds it while the tab is recalculated
      new MutationObserver(back).observe($('tabBar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
      const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Prestressed Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; back(); };
      ```

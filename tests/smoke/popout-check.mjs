@@ -31,8 +31,13 @@ const scroller = page => { for (let e = document.querySelector(page); e; e = e.p
 export async function ownTab(w, cfg) {
   const page = cfg.page || cfg.out, line = cfg.line || '#spPopBar', btn = cfg.back || '#spPopBack';
   const top = v => w.evaluate(([f, p, v]) => { const e = (0, eval)('(' + f + ')')(p); if (!e) return null; if (v != null) e.scrollTop = v; return e.scrollTop; }, [scroller.toString(), page, v]);
-  const go = async () => {
-    if (cfg.go) await w.evaluate(cfg.go); else await w.evaluate(([s, a, k]) => [...document.querySelectorAll(s)].find(t => t.getAttribute(a) !== k && !t.hidden && t.style.display !== 'none').click(), [cfg.tabs, cfg.keyAttr || 'data-tab', (cfg.keyPrefix || '') + cfg.tab]);
+  /* a click on a link of the tab, in the same instant as the last scroll (y): the scroll event is not sent yet (a busy window) */
+  const go = async y => {
+    await w.evaluate(([f, p, y, g, s, at, k]) => {
+      const e = (0, eval)('(' + f + ')')(p), a = document.createElement('span'); if (e && y != null) e.scrollTop = y;
+      a.onclick = () => { if (g) (0, eval)('(' + g + ')')(); else [...document.querySelectorAll(s)].find(t => t.getAttribute(at) !== k && !t.hidden && t.style.display !== 'none').click(); };
+      document.body.append(a); a.click(); a.remove();
+    }, [scroller.toString(), page, y, cfg.go ? cfg.go.toString() : null, cfg.tabs, cfg.keyAttr || 'data-tab', (cfg.keyPrefix || '') + cfg.tab]);
     await w.waitForSelector(btn, { timeout: 60000 });
   };
   assert.deepEqual(await w.evaluate(beside, [page, [line, ...(cfg.also || [])].join(',')]), [], 'only the tab in the window');
@@ -40,8 +45,8 @@ export async function ownTab(w, cfg) {
   const [pw, ww] = await w.$eval(page, e => [e.getBoundingClientRect().width, window.innerWidth]);
   assert.ok(pw >= 0.9 * ww, `the tab ${Math.round(pw)} px wide in a ${ww} px window`);
   assert.equal(await w.$$eval(btn, a => a.length), 0, 'no Back button on its own tab');
-  const y = await top(40); await w.waitForTimeout(300);
-  await go(); assert.equal(await w.evaluate(cfg.shown, cfg.tab), false, 'another tab shown');
+  const y0 = await top(20), y = y0 == null ? null : 40; await w.waitForTimeout(300);
+  await go(y); assert.equal(await w.evaluate(cfg.shown, cfg.tab), false, 'another tab shown');
   assert.match(await w.$eval(btn, e => e.textContent), /^\u2190 Back to \S/);
   await w.waitForTimeout(900);   // the link's own scrolling
   assert.ok(await w.$eval(btn, e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), 'the Back button in view');
