@@ -15592,3 +15592,11 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 - **Check case:** `node tests/smoke/steel-bridge-popout.mjs` (part 5: `ownTab` of `popout-check.mjs`).
 - **How verified:** the smoke above; every output tab opened in its own window; `node tests/check-syntax.mjs`.
 - **Other copies:** `apps/ps-bridge/index.html` (the same change); the other tools through `shared/popout.js`.
+
+## 2026-12-23 — SMK-WHEEL: `steel-bridge-scroll.mjs` read the wheel's scroll once, while the Summary was being redrawn   [TEST ONLY; no app file, result or saved data changes]
+- **Problem:** the run on main after the pop-out change (OPOP3) failed with "1920x1080 sum: the wheel did not scroll the output panel down"; the run of the same code in the PR passed. On the Summary tab the checks run in the background and the tab is redrawn as each result comes in. At 1920×1080 its height above the panel goes 1967 → 0 → 2032 → 0 → 2108 → 18 px …, before and after OPOP3 alike. The test turned the wheel, waited 250 ms and read the scroll once; most likely that fell in a moment with nothing to scroll (the CI log shows only the 0 it read; not reproduced locally).
+- **Where:** `tests/smoke/steel-bridge-scroll.mjs`, part 1 (anchor `the wheel did not scroll the output panel down`).
+- **Before:** `const d = await state(p);`
+- **After:** `let d = await state(p);`, then `for (let k = 0; k < 80 && r.max > 0 && d.out <= 0; k++) { await p.mouse.wheel(0, 1500); await p.waitForTimeout(250); d = await state(p); }`. A panel that never scrolls still fails, after 20 s.
+- **Check case:** `node tests/smoke/steel-bridge-scroll.mjs`; with `#outputPanel{overflow:hidden}` the check fails.
+- **Governing provision:** none.
