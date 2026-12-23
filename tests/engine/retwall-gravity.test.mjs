@@ -33,6 +33,12 @@ test('AASHTO check case: Strength I minimum and maximum by hand', () => {
   near(S.mn.V, Vn, 1e-6); near(S.mn.H, 3000, 1e-6); near(S.Rs, Vn * Math.tan(rad(30)), 1e-6); near(S.e, 3 - (Mn - Mo) / Vn, 1e-6);
   const Vx = 1.25 * 6000 + 1.35 * 2400, xx = (1.25 * 13000 + 1.35 * 11200 - Mo) / Vx; near(S.qx.q, Vx / (2 * xx), 1e-6);
 });
+test('GRAVF: Strength I (min) factors the vertical part of the thrust as the horizontal, by hand', () => {
+  // top 2 ft, front batter 3 ft, vertical back, B 5 ft; Coulomb δ 15°: K_a 0.30142, P 1808.5 lb, P_h 1746.9 at 3.333 ft, P_v 468.07 at 5 ft; body 5250 lb, M 16500
+  const o = { mode: 'AASHTO', xf: 3, xb: 0, ep: 'coulomb', delta: 15 }, S = G.calc(g0(o), fn).lr, V = 0.9 * 5250 + 1.5 * 468.0742;
+  near(S.mn.V, V, 0.01); near(S.mn.H / S.Rs, 1.5 * 1746.8767 / (V * Math.tan(rad(30))), 1e-5); near(S.e, 2.5 - (0.9 * 16500 + 1.5 * 468.0742 * 5 - 1.5 * 1746.8767 * 10 / 3) / V, 1e-4);
+  near(G.calc(g0({ ...o, ep: 'atrest', beta: 10 }), fn).lr.Fn.EHv, 1.35, 1e-12);
+});
 test('Sections: ACI Ch. 14 strengths and the governing tension by hand', () => {
   const r = G.calc(g0(), fn); near(r.pc.Ft, 0.6 * 5 * Math.sqrt(3000), 1e-9); near(r.pc.Fv, 0.6 * 4 / 3 * Math.sqrt(3000), 1e-9);
   const o = r.rows.find(q => q.i === 0 && q.k === '0.9D + 1.6H'), V = 0.9 * 8400, M = V * (3 - (0.9 * 24200 - 1.6 * 6666.6667) / V) * 12, h = 72;

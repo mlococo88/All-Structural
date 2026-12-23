@@ -4,8 +4,8 @@
 //  B  Das & Sivakugan, Principles of Foundation Engineering, 9th Ed. SI (2019), Example 17.3, p. 713: gravity wall, Rankine. Inputs and
 //     results as quoted at rischio.io/docs/examples/das-pfe9-17-3 (the book itself was not read).
 //  C  ASDIP Structural Software, "Gravity Retaining Wall Example Using ASDIP RETAIN": the stem as plain concrete by ACI 318.
-// Differences by convention, all conservative here: the tool keeps a surcharge thrust horizontal (A leans it at δ, so part of it presses down), and
-// in Strength I (min) factors the vertical part of the earth thrust by 0.90 (A uses the thrust's own 1.50).
+// Difference by convention, conservative here: the tool keeps a surcharge thrust horizontal (A leans it at δ, so part of it presses down).
+// GRAVF (engineer, 2026-12-23): Strength I (min) factors the vertical part of the earth thrust by 1.50, as A does (0.90 before).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,11 +38,13 @@ test('A, service loads: sliding 1.54, moments 2.85, e 0.097 m, 71.48 / 43.60 kPa
   near(V / 2.4 * (1 + 6 * e / 2.4), 71.48, 0.05, 'toe'); near(V / 2.4 * (1 - 6 * e / 2.4), 43.60, 0.05, 'heel');
   near(r.st.FSL, 1.4978, 1e-3, 'tool FS sliding'); near(r.st.FOT, 2.7327, 1e-3, 'tool FS overturning'); near(r.st.e / m, 0.1330, 5e-4, 'tool e');
 });
-test('A, AASHTO Strength I: ratio 0.97, e 0.414 m, 85.30 kPa with the published conventions; the tool: 0.868, 0.593 m', () => {
-  const r = run({ ...RI, mode: 'AASHTO' }), S = r.lr, c = S.mn, Pv = sum(r, 'EHv', 'V'), Ps = sum(r, 'LSh', 'H'), h = Ps * Math.cos(Math.PI / 12), v = Ps * Math.sin(Math.PI / 12);
-  const dV = 0.6 * Pv + 1.75 * v, V = c.V / KN + dV, H = c.H / KN - 1.75 * (Ps - h), e = 1.2 - (c.Mv / KN / m + dV * 2.4 - (c.Mo / KN / m - 1.75 * (Ps - h) * 2)) / V;
+test('A, AASHTO Strength I: ratio 0.97, e 0.414 m, 85.30 kPa with the published conventions; the tool: 0.919, 0.494 m; crest 0.70 m: 1.02 and 0.97', () => {
+  const r = run({ ...RI, mode: 'AASHTO' }), S = r.lr, c = S.mn, Ps = sum(r, 'LSh', 'H'), h = Ps * Math.cos(Math.PI / 12), v = Ps * Math.sin(Math.PI / 12);
+  const dV = 1.75 * v, V = c.V / KN + dV, H = c.H / KN - 1.75 * (Ps - h), e = 1.2 - (c.Mv / KN / m + dV * 2.4 - (c.Mo / KN / m - 1.75 * (Ps - h) * 2)) / V;
   near(V, 134.06, 0.02, 'ΣV'); near(H, 86.76, 0.02, 'ΣH'); near(V * tan(32) / H, 0.97, 0.005, 'ratio'); near(e, 0.414, 1e-3, 'e'); near(V / (2.4 - 2 * e), 85.30, 0.1, 'q');
-  near(S.Rs / c.H, 0.8677, 1e-3, 'tool ratio'); near(S.e / m, 0.5931, 1e-3, 'tool e'); assert.ok(!r.checks.sliding.ok);
+  near(S.Rs / c.H, 0.9186, 1e-3, 'tool ratio'); near(S.e / m, 0.4939, 1e-3, 'tool e'); assert.ok(!r.checks.sliding.ok);
+  const w = run({ ...RI, bt: 0.7 * m, xf: 1.2 * m, mode: 'AASHTO' }), d = w.lr.mn;
+  near((d.V / KN + 1.75 * v) * tan(32) / (d.H / KN - 1.75 * (Ps - h)), 1.02, 0.005, 'crest 0.70 m'); near(w.lr.Rs / d.H, 0.9699, 1e-3, 'tool, crest 0.70 m');
 });
 test('B, Das Example 17.3: FS overturning 3.04, q 174.24 and 42.86 kPa', () => {
   const xb = 5.7 * tan(15), r = run({ H: 6.5 * m, bt: 0.6 * m, xb: xb * m, xf: (1.8 - xb) * m, tf: 0.8 * m * 12, Lt: 0.8 * m, Lh: 0.3 * m, gc: 23.58 * KNM3, gs: 18.5 * KNM3, phi: 32, ep: 'rankine', mu: tan(24) });
