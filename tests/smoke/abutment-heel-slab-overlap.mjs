@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Abutment calculator: the approach slab's volume in the soil weight over the heel (ABEVN, 2026-12-22): counted twice by default (engineer
-// decision 2026-11-10), deducted when chosen (panel I-0b), the affected checks shown both ways (Tab 1 §1.2).
+// Abutment calculator: the approach slab's volume in the soil weight over the heel (ABEVN, 2026-12-22): counted twice (engineer decision
+// 2026-11-10; projects saved before ABNEW) or deducted (panel I-0b; the default of a new project since ABNEW, 2026-12-23), the affected checks shown both ways (Tab 1 §1.2).
 //   node tests/smoke/abutment-heel-slab-overlap.mjs [file]
 // Default project with the approach slab on (t = 1.25 ft, L = 16 ft, h_soil = h_stem + h_bw = 19 ft, L_heel = 5 ft, L_ab = 44 ft, γ = 0.120 kcf),
 // construction fill 12 ft so that the final stage governs sliding. By hand:

@@ -38,6 +38,8 @@ let fails = 0; const check = (ok, m) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'}
 const near = (a, b, tol = 1e-3) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const ready = p => p.waitForFunction(() => window.LAST_R, null, { timeout: 60000 });
 
+// ABNEW (2026-12-23): new projects deduct the slab volume from the heel soil, take FR by the factored reaction and compute the wind pressure; the comparisons
+// and hand checks here use the choices saved projects keep (tests/smoke/abutment-new-defaults.mjs works the new defaults)
 const CASES = {
   default: () => {},
   slabNotch: () => { S.apSlab.on = true; },
@@ -55,12 +57,12 @@ async function snapAll(file) {
   const out = {};
   for (const [nm, su] of Object.entries(CASES)) {
     out[nm] = await o.p.evaluate(su0 => { const st = JSON.parse(JSON.stringify(S));
-      try { eval('(' + su0 + ')')(); migrate(); recalcAll();
+      try { S.apSlab.evNet = false; S.frCalc.basis = 'unf'; S.wsSub.mode = 'user'; eval('(' + su0 + ')')(); migrate(); recalcAll();
         return { R: JSON.parse(JSON.stringify(window.LAST_R, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v)), W: WARNINGS.map(w => w.level + ':' + w.msg), fp: window.LAST_R.fingerprint };
       } finally { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, st); recalcAll(); } }, su.toString());
   }
   // a saved project without the new fields (as main saves it) opens with the same results
-  out.saved = await o.p.evaluate(() => { const st = JSON.parse(JSON.stringify(S)); try { S.apSlab.on = true; migrate(); recalcAll();
+  out.saved = await o.p.evaluate(() => { const st = JSON.parse(JSON.stringify(S)); try { S.apSlab.on = true; S.apSlab.evNet = false; S.frCalc.basis = 'unf'; S.wsSub.mode = 'user'; migrate(); recalcAll();
       const j = JSON.parse(JSON.stringify(S)); delete j.geom.bwOff; delete j.geom.shD; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, j); migrate(); recalcAll();
       return { R: JSON.parse(JSON.stringify(window.LAST_R, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v)), fp: window.LAST_R.fingerprint, bwOff: S.geom.bwOff };
     } finally { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, st); recalcAll(); } });
@@ -84,7 +86,7 @@ console.log(`1. e = 0: identical to ${REF} (${sha})`);
 console.log('2. Hand check: 2\'-0" backwall, e = 10 in, slab seat 9 in below the top');
 { const o = await openPage(FB, { vw: 1400, vh: 1000 }), p = o.p; await ready(p);
   const r = await p.evaluate(() => {
-    const setup = e => { S.apSlab.on = true; S.apSlab.t = 0.75; S.geom.tbw = 2.0; S.geom.tst = 5.5; S.geom.tsb = 5.5; delete S.geom.brgFront; S.geom.bwOff = e; S.geom.shD = e > 0 ? 9 : 0; migrate(); recalcAll(); };
+    const setup = e => { S.apSlab.on = true; S.apSlab.evNet = false; S.apSlab.t = 0.75; S.geom.tbw = 2.0; S.geom.tst = 5.5; S.geom.tsb = 5.5; delete S.geom.brgFront; S.geom.bwOff = e; S.geom.shD = e > 0 ? 9 : 0; migrate(); recalcAll(); };
     const perm = l => window.LAST_R.permTables['Strength I'].find(x => x.lbl === l);
     const P1 = '0.90·DC + 0.65·DW + 1.00·EV + 1.50·EH + 1.75·(BR,LS), LL reaction off + 1.00·TU/CR/SH';
     const pick = () => { const R = window.LAST_R, G = R.groups, c = R.checks, q = perm(P1);

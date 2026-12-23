@@ -18288,3 +18288,25 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Saved data (§5):** no new field, no key or format changed; only the notice revision.
 - **Other copies:** Retaining Wall Designer: items RVW-14, RVW-30 and RVW-33 are open there (its pending log).
 - **Open items (pending log):** spread footing with more pressure below the heel than load above it (bottom tension): the net upward moment is taken as 0, as before, and not checked against bottom steel; a permutation with q_n = 0 is still skipped with an error message.
+
+## 2026-12-23 — ABNEW: new defaults for new projects: FR by the factored reaction, the approach slab's volume deducted from the soil over the heel, the wind pressure on the substructure computed from the wind speed   [§4: three defaults, each with its check case]
+- **Request (engineer 2026-12-23):** questions 1 to 3 of the pending log; "Yes, fix all seven and make the new defaults". For new projects only, as proposed in the question; saved projects keep what they had.
+- **File:** `abutment_calculator.html`. No formula changed: the three choices existed (ABFRB, ABEVN, ABWSP); only what a new project starts with. The options themselves (FR at sliding bearings, wind on the substructure, approach slab) stay off until turned on. Default project below = the built-in example with its reactions.
+
+**1. Bearing friction FR (panel I-10): AASHTO LRFD 10th Ed. 14.6.3.1, Eq. 14.6.3.1-1 (H_u = μP_u, factored).**
+- `defaultState()`: `frCalc:{…, basis:"unf"}` → `basis:"fac"`.
+- Before: FR = μ(DC + DW) = 0.04(510 + 72) = 23.28 kip. After: FR = μP_u; Strength I: P_u = 1.25(510) + 1.50(72) + 1.75(420) = 1480.5 kip, FR = 0.04(1480.5) = 59.22 kip. D/C with FR on: stem flexure 0.395 → 0.432, eccentricity 0.695 → 0.688 (it is governed by the minimum factors with no live load, where μP_u = 0.04[0.90(510) + 0.65(72)] = 20.23 kip is the smaller force), bearing 0.918 → 0.967, sliding 1.101 unchanged (construction stage).
+
+**2. Soil over the heel with an approach slab (panel I-0b): statics (EV of 3.5.1 is the weight of the soil that is there).**
+- `defaultState()`: `apSlab:apDefault(false)` → `Object.assign(apDefault(false),{evNet:true})`.
+- Before: EV = 0.120(19)(5)(44) = 501.6 kip, the slab's volume included although its weight is applied as the slab's reaction. After: less 0.120(1.25)(5)(44) = 33.0 kip, EV = 468.6 kip. D/C with the slab on: eccentricity 0.429 → 0.445, bearing 0.835 → 0.834, sliding 1.101 unchanged (construction stage; 0.782 → 0.797 where the final stage governs, 12 ft of construction fill).
+
+**3. Wind on the substructure (panel I-8): 3.8.1.2.1 (Eq. 3.8.1.2.1-1), 3.8.1.2.3b.**
+- `defaultState()`: `wsSub:{…, mode:"user"}` → `mode:"calc"`. The wind speed V has no default: until it is entered an input error asks for it and 0.040 ksf is used.
+- Before: p = 0.040 ksf (V about 99 mph). After, V = 115 mph, exposure C, Z = 33 ft, G = 1.0, C_D = 1.6: K_Z = [2.5 ln(33/0.0984) + 7.35]²/478.4 = 1.0014; p = 2.56 × 10⁻⁶(115)²(1.0014)(1.0)(1.6) = 0.05425 ksf. On the 63 ft² end face, H_y = 2.520 → 3.418 kip. The D/C values above do not change.
+
+- **Texts:** the panels name the new default first; "(engineer decision …)" for the old choices in Tab 1 §1.2, §1.6b and the Report is now "(chosen in panel I-0b)" / "(panel I-10)". New note: 0.040 ksf corresponds to V of about 99 mph.
+- **Saved data (§5):** no new field, no key or format changed. `migrate()` fills a saved project that lacks the choices with the old ones (`basis:"unf"`, `mode:"user"`, `evNet:false`), and `abutMergeState()` no longer hands it the new-project values. Saved projects: identical results and Input ID. The options off: identical results and Input ID.
+- **How verified:** new `tests/smoke/abutment-new-defaults.mjs` (the check cases above; new page and Reset; projects saved with the old choices, without the fields and without the groups; projects saved with the new choices). `abutment-fr-basis`, `abutment-wind-pressure`, `abutment-stem-shelf` and `abutment-brg-front` set the old choices for their comparisons. All abutment smokes and engine tests; the Report rendered with the new and the old choices, no equation errors.
+- **Comparison with the 10th Ed. of the parts left out of the 2026-12-23 review (no change):** `KPE_A114` drawn over the printed Figure A11.4-2 (c = 0): every value on its marker. `PTFE_MU` against Table 14.7.2.5-1: all 48 values equal. Seat bearing against 5.6.5 (Eqs. 5.6.5-1 to -3, Figure 5.6.5-1): agrees; Eq. 5.6.5-4 (non-uniform stress) is not offered. Pile group: H/n with the C10.7.3.13.4 reduction instead of the p-multipliers of Table 10.7.2.4-1. The last two are questions in the pending log.
+- **Other copies:** none.
