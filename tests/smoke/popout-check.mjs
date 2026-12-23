@@ -15,7 +15,7 @@ import { openPage, REPO } from '../lib.mjs';
 
 export async function checkPopout(cfg) {
   const t0 = Date.now();
-  const { b, p, errs, dialogs } = await openPage(path.join(REPO, cfg.file), { vw: cfg.vw || 1440, vh: cfg.vh || 1000, ls: cfg.ls });
+  const { b, p, errs, dialogs } = await openPage(path.join(REPO, cfg.file), { vw: cfg.vw || 1440, vh: cfg.vh || 1000, ls: cfg.ls, userAccess: true });
   const wDialogs = [];
   try {
     await p.waitForFunction(() => !!window.SharedPopout, null, { timeout: 60000 });

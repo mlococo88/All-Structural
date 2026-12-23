@@ -33,6 +33,8 @@ export function chromiumPath() {
 // profile and without Playwright), on 1 in 14 with the RenderDocument feature off, and on 0 of 820 with this switch. The switch also lets a file:// page read
 // other local files, which a user's browser refuses: openPage answers such a request (XHR, fetch) with an error, as the user's browser does.
 // Not covered: one tool's window reading another tool's document (window.opener.document …) works here and not for a user; tools must use postMessage or the storage.
+// openPage's userAccess: true leaves the switch out. A window a tool opens then has its own global object, as for a user; with the switch it takes over the global
+// object of its first empty document and Playwright's init scripts do not run in it (popout-check.mjs counts the window's storage writes with one).
 export const CHROMIUM_ARGS = ['--allow-file-access-from-files'];
 
 // URL without scheme -> local file, from MANIFEST.json ("routes": exact URLs, "prefixes": a URL folder mapped to a local folder)
@@ -56,9 +58,9 @@ export const BLANK_TILE = (() => {
 const TYPES = { '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
 
 export const PSB_SUBALL = JSON.stringify(Object.fromEntries(['sum', 'sec', 'lds', 'an', 'loss', 'str', 'flex', 'shear', 'end', 'camb', 'hand', 'rt', 'cost'].map(k => [k, 'All'])));
-export async function openPage(file, { ls, vw = 1400, vh = 1000, hash = '', timeout, dsf, subTabs } = {}) {   // dsf: device scale factor (screenshots; default 1)   // timeout: page load, ms (default 30 s)
+export async function openPage(file, { ls, vw = 1400, vh = 1000, hash = '', timeout, dsf, subTabs, userAccess } = {}) {   // dsf: device scale factor (screenshots; default 1)   // timeout: page load, ms (default 30 s)
   const { chromium } = await loadPlaywright();
-  const b = await chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
+  const b = await chromium.launch({ executablePath: chromiumPath(), args: userAccess ? [] : CHROMIUM_ARGS });
   const ctx = await b.newContext({ viewport: { width: vw, height: vh }, ...(dsf ? { deviceScaleFactor: dsf } : {}) });
   // SUBT-PS (2026-12-22): PS Bridge opens with every output tab on its "All" sub-tab, so a smoke reads and clicks across a whole tab as before; subTabs: true =
   // as a user gets it. The page's read of its own key gives "All" where the key is absent (many smokes clear the storage and reload); a sub-tab the page saved is
