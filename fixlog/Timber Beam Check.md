@@ -3147,3 +3147,20 @@ None new.
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Timber Beam Check.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13), output pop-out windows (OPOP, #2061).
 - **Sources looked for on 2026-12-08 and not reachable (nothing pinned; for a later comparison):** Dlubal knowledge base article 001587, "Timber Beam Design as per the 2018 NDS Standard" (inputs, every adjustment factor, C_L, F_b′, f_b, ratio); the AWC 2018 Manual / Structural Wood Design Examples (a glulam example); Breyer, Design of Wood Structures, problems 6.9 / 6.10; university lecture notes on wood beam design (umich.edu). To pin one: `tests/engine/timber-published.test.mjs` through `tbc-source.mjs` (`tbcRun`).
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Timber Beam Check.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({ tool: 'Timber Beam Check', keys: [LS_AUTO], hide: '#inputPanel,#hdrActs', banner: { before: $('main') }, scroll: '#outputPanel' }); }
+     ```
+- **After:**
+     ```
+     SharedPopout.init({ tool: 'Timber Beam Check', keys: [LS_AUTO], hide: '#hdr,#govStrip,#tbcDashCol,#inputPanel', banner: { before: $('main') }, scroll: '#outputPanel' }); }
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the governing strip (#govStrip), the check summary column (#tbcDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/timber-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

@@ -5132,7 +5132,7 @@ showIn(lsGet(K_IN)||"bridge",false);
 var o0=lsGet(K_OUT)||"summary"; showOut(o0,false);
 /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave or the open Bridge Suite project changes. Display only. */
 if(window.SharedPopout){SharedPopout.tabs({bar:'#lxOutTabs',tab:'.lx-tab[data-k]',key:function(b){return b.dataset.k;}});
-  SharedPopout.init({tool:'LL & DL Distribution',keys:['lldf_autosave_v1','bridgeSuite.v1.projects','bridgeSuite.v1.currentProjectId'],hide:'#inputPanel,header.apphead .actions,#lxJumpOut',banner:{before:document.getElementById('sheet')},scroll:'#outputPanel'});}
+  SharedPopout.init({tool:'LL & DL Distribution',keys:['lldf_autosave_v1','bridgeSuite.v1.projects','bridgeSuite.v1.currentProjectId'],hide:'header.apphead,#inputPanel,#lxJumpOut',banner:{before:document.getElementById('sheet')},scroll:'#outputPanel'});}
 window.addEventListener("load",function(){
   /* the last load handler: wrap run() outermost (after the autosave / hand-off / dead-load wrappers) */
   if(typeof window.run==="function"){ var _r=window.run; window.run=function(){ var r; busy++; try{ r=_r.apply(this,arguments); } finally{ busy--; } try{ if(!busy) after(); }catch(e){ console.warn("lxl",e); } return r; }; }

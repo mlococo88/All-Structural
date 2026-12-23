@@ -5,6 +5,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Timber Beam Check.html', tabs: '#tabBar button[id^="tab_"]', keyAttr: 'id', keyPrefix: 'tab_', min: 10, tab: 'bend',
-  ready: '#tabBar button.active', hide: ['#inputPanel', '#hdrActs'], title: /^Bending — Timber Beam Check \(results window\)$/,
+  ready: '#tabBar button.active', hide: ['#hdr', '#govStrip', '#tbcDashCol', '#inputPanel'], title: /^Bending — Timber Beam Check \(results window\)$/,
   shown: k => document.getElementById('tab_' + k).classList.contains('active'), out: '#tabPages', key: 'tbc_autosave_v1',
 });

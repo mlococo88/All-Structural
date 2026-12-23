@@ -6169,3 +6169,20 @@ function bpInputGuard(bad,warns){
 - **After:** 21 equal bands from −M to +M, M = the largest movement either way: gray for the middle band (|w| ≤ M/21), green-blue to dark blue below it (down), yellow to dark red above it (up). The scale shows the part used, with its ends signed ("+0.0375 up", "−0.0079 down" for the 22 × 22 in example) and the zero marked.
 - **Not changed:** bearing pressure, stress and plastic strain plots (PROFIS bands from 0); all forces, stresses and ratios; saved data.
 - **How verified:** `tests/smoke/bpad-fea.mjs`, block "colours": every node in the band of its signed value, blue bands only below zero and yellow to red only above, the signed ends of the scale, full cover of the plate (rectangular and circular).
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `BasePlateAnchorDesigner.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#inputPanel,#hdrBtns,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#hdr,#bpadDashCol,#inputPanel,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the checks column (#bpadDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bpad-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

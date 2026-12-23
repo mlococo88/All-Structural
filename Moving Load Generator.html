@@ -2584,7 +2584,7 @@ function mlgDashColl(v,save,redraw){
 window.__mlrForTest=()=>({doc:MLRP.doc,RES,DEF,X:RES?extremes(RES,envData(RES,true).F):null});   /* tests only */
 /* OPOP (2026-12-13; at the end of this block, after the Report tab's code (mlrN ...) is defined; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
 if(window.SharedPopout){SharedPopout.tabs({bar:'#mlgOutTabs',tab:'button[data-ot]',key:b=>b.dataset.ot});
- SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'.body>aside,header.hdr>div:last-child',banner:{before:document.querySelector('.body')},scroll:'main'});}
+ SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'header.hdr,#mlgDashCol,.body>aside',css:'html.spPop .body.body{grid-template-columns:minmax(0,1fr)!important}',banner:{before:document.querySelector('.body')},scroll:'main'});}
 </script>
 </body>
 </html>

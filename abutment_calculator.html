@@ -7232,19 +7232,7 @@ const DASH_ANCHOR={keeperFlex:"o-str-keeper",keeperFlexMin:"o-str-keeper",keeper
   wSflex:"o-str-Wingwall stem",wSshear:"o-str-Wingwall stem",wSmin:"o-str-Wingwall stem",wScrack:"o-str-Wingwall stem",wSlide:"o-wing-stab",wEcc:"o-wing-stab",wBrg:"o-wing-stab",
   apBwF:"o-str-Backwall front face",apBwFc:"o-str-Backwall front face",apShAs:"o-ap-shelf",apShAh:"o-ap-shelf",apShV:"o-ap-shelf",apShB:"o-ap-shelf",apShE:"o-ap-shelf",apSSB:"o-ap-shelf",   // APS; ABSH
   apDF:"o-str-Approach slab",apDMin:"o-str-Approach slab",apDCr:"o-str-Approach slab",apDV:"o-str-Approach slab",apDD:"o-ap-des",apDT:"o-ap-des"};
-/* OPOP2 (2026-12-23): a pop-out window has no tab bar; a link to another tab opens there with "← Back to <its tab>" in the window's top line */
-function abPopLink(to){
-  const P=window.SharedPopout, line=document.getElementById("spPopBar"); if(!P||!P.active||!line) return;
-  let b=document.getElementById("abPopBack");
-  if(to===P.tab){ if(b) b.remove(); return; }
-  if(b) return;
-  const home=P.tab, t=document.querySelector(`#tabbar .tab[data-tab="${home}"]`), c=document.querySelector(".col-out"), at=[c?c.scrollTop:0,window.scrollY];
-  b=document.createElement("button"); b.type="button"; b.id="abPopBack"; b.className="mini-btn"; b.style.marginRight="8px"; b.textContent="← Back to "+(t?t.textContent.trim():"the results");
-  b.addEventListener("click",()=>{ b.remove(); activateTab(home); if(c) c.scrollTop=at[0]; window.scrollTo(0,at[1]); });
-  line.prepend(b);
-}
 function gotoPanel(tab,anchor){
-  abPopLink(tab);
   activateTab(tab);
   setTimeout(()=>{
     const pn=anchor?document.querySelector('.panel[data-cid="'+anchor+'"]'):null;
@@ -13951,9 +13939,9 @@ function init(){
   recalcAll();
   markSavedFp();
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only.
-     OPOP2 (engineer 2026-12-23: "I just want to see that tab"): the window shows its own tab only; the page header, check summary, warnings, dashboard and tab bar stay in the main window. A link to another tab: abPopLink(). */
+     OPOP2 (engineer 2026-12-23: "I just want to see that tab"): the window shows its own tab only; the page header, check summary, warnings, dashboard and tab bar stay in the main window. The hidden tab bar and the way back from a link to another tab: shared/popout.js (OPOP3). */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'.tab[data-tab]'});
-    SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard,#tabbar',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
+    SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
       css:'html.spPop #appmain{grid-template-columns:minmax(0,1fr)!important}'});}
   // KaTeX loads deferred — re-render math once it arrives
   let tries=0;

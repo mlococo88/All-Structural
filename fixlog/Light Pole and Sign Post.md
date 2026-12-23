@@ -3316,3 +3316,20 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **Input errors:** z_w < 0; γ_sat < γ; γ_sat − 0.0624 ≤ 0 (a buoyant γ entered with the box ticked).
 - **Saved data (§5):** added fields only: `gwOn`, `inputs.gwDepth`, `inputs.bromsGamSat`. Saves without them open with the box off.
 - **How verified:** `tests/engine/lightpole-watertable.test.mjs` (hand cases, limits, closed form against numerical integration), `tests/smoke/lightpole-watertable.mjs`, `tests/lightpole-compare.mjs --a origin/main --old-saves` (34 cases, box off: only the new fields differ). **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Light Pole and Sign Post.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'.grid2>.col-in,header .projbar',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'header.masthead,#lppDashCol,.grid2>.col-in',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header with its scope note (header.masthead), the check summary column (#lppDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/light-pole-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

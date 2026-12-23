@@ -18461,3 +18461,33 @@ function pileRowsPm(act,B,dir,to){
 - **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 15).
 - **How verified:** `tests/smoke/abutment-pile-rows.mjs` (every combination against an independent closed form; Extreme Event I; p-y moment; Pile Designer values). Thirteen setups compared with main: only the heel shear and the pile rows change.
 - **Other copies:** none.
+
+## 2026-12-23 — OPOP3: the pop-out window's way back moved to shared/popout.js   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Why:** the other tools' windows now show their own tab only too (engineer: "Yes, fix both gaps and the other pop-out windows"), so the hidden tab bar and the "← Back to <its tab>" button of OPOP2 are in the shared file once (CLAUDE.md §3).
+- **Where:** `abPopLink()` and its call in `gotoPanel()` removed; `#tabbar` out of the `hide` list (the shared file hides the bar given to `SharedPopout.tabs`).
+- **Before:**
+     ```
+     /* OPOP2 (2026-12-23): a pop-out window has no tab bar; a link to another tab opens there with "← Back to <its tab>" in the window's top line */
+     function abPopLink(to){
+     const P=window.SharedPopout, line=document.getElementById("spPopBar"); if(!P||!P.active||!line) return;
+     let b=document.getElementById("abPopBack");
+     if(to===P.tab){ if(b) b.remove(); return; }
+     if(b) return;
+     const home=P.tab, t=document.querySelector(`#tabbar .tab[data-tab="${home}"]`), c=document.querySelector(".col-out"), at=[c?c.scrollTop:0,window.scrollY];
+     b=document.createElement("button"); b.type="button"; b.id="abPopBack"; b.className="mini-btn"; b.style.marginRight="8px"; b.textContent="← Back to "+(t?t.textContent.trim():"the results");
+     b.addEventListener("click",()=>{ b.remove(); activateTab(home); if(c) c.scrollTop=at[0]; window.scrollTo(0,at[1]); });
+     line.prepend(b);
+     }
+     abPopLink(tab);
+     OPOP2 (engineer 2026-12-23: "I just want to see that tab"): the window shows its own tab only; the page header, check summary, warnings, dashboard and tab bar stay in the main window. A link to another tab: abPopLink(). */
+     SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard,#tabbar',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
+     ```
+- **After:**
+     ```
+     OPOP2 (engineer 2026-12-23: "I just want to see that tab"): the window shows its own tab only; the page header, check summary, warnings, dashboard and tab bar stay in the main window. The hidden tab bar and the way back from a link to another tab: shared/popout.js (OPOP3). */
+     SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
+     ```
+- **Behaviour:** as before; Back also returns to the scroll the tab had after a link that is not one of `gotoPanel()`.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/abutment-popout.mjs`.
+- **Other copies:** none (fixlog/shared-popout.md).

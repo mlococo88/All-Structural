@@ -2417,3 +2417,20 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Effect:** drawing only. The two added rows are deck elevations from the same function, so the legend's highest and lowest value can move by the true value at a pier. Straight or curved bridges without chords already had a row at each pier.
 - **How verified:** new `tests/smoke/bgeo-heatmap-piers.mjs` on the five example bridges: gap between the rows of adjacent spans on main 13.61 ft (Example 2), 12.44 ft (3), 16.00 ft (5), one whole cell; on the branch 0. No console errors. `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Bridge Geometry.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Bridge Geometry',keys:[STORAGE_KEY],hide:'header .projbar,.tabbtn[data-tab="align"],.tabbtn[data-tab="bridge"],.tabbtn[data-tab="project"]',banner:{before:document.querySelector('main')}});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Bridge Geometry',keys:[STORAGE_KEY],hide:'body>header,#bgDashCol,#geom_warn',css:'html.spPop body.bgDashWide{display:block}',banner:{before:document.querySelector('main')}});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header with the tabs, the results summary column (#bgDashCol), the geometry warning above the tab (#geom_warn: it stays in the main window). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The page grid is one column (`css`). The Drawings window was empty (before this change too): its sheets are drawn by a script further down the page than the start-up; `shared/popout.js` now selects the tab again when the page has loaded. The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bgeo-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

@@ -205,10 +205,11 @@
   /* OPOP (2026-12-10; the Steel Bridge app's): the pop-out arrow beside each output tab, and the results-only window (body.sbPop, index.html?popout=<tab>) */
   #tabBar button.otPop{border:none;background:none;box-shadow:none;padding:2px 4px 0 0;margin-left:-2px;font-size:9pt;line-height:1;color:#64748b;cursor:pointer;align-self:center}
   #tabBar button.otPop:hover,#tabBar button.otPop:focus-visible{color:var(--color-primary)}
-  body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit,body.sbPop #hdrBtns,body.sbPop #tabBar button.otPop{display:none!important}
+  body.sbPop #hdr,body.sbPop #tabBar,body.sbPop #appFoot,body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit{display:none!important}   /* OPOP3 (2026-12-23): its own tab only */
   body.sbPop #outputPanel{flex:1 1 100%;max-width:none}
   #popBar{font-family:var(--font-ui);font-size:9pt;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;padding:5px 9px;margin:8px 0 0;color:#1E3A8A}
   @media print{#popBar{display:none!important}}
+  #popBar:has(#popBack){position:sticky;top:0;z-index:11} #popBack{font:inherit;font-weight:600;padding:2px 9px;margin:-3px 9px -3px 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer} #popBack:hover,#popBack:focus-visible{background:#DBEAFE}
   #hdrUR{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;}
   #hdr .allToolsLink{font-size:8.5pt;color:#C7D4E4;text-decoration:none;font-family:var(--font-ui);}
   #hdr .allToolsLink:hover{color:#fff;text-decoration:underline;}
@@ -520,7 +521,7 @@
     ['flex', 'Flexure'], ['shear', 'Shear'], ['end', 'End zone & hold-down'], ['camb', 'Camber & deflection'], ['hand', 'Handling'], ['deck', 'Deck'],
     ['rt', 'Rating'], ['rpt', 'Report'], ['dwg', 'Drawings'], ['ad', 'Auto design'], ['cost', 'Cost estimate'], ['cmp', 'Compare'], ['nom', 'Nomenclature'], ['3d', '3D view']];   // cmp, nom: batch G4, G6
   if (!TABS.some(t => t[0] === ui.itab)) ui.itab = 'proj';
-  if (POP && OTABS.some(t => t[0] === POP)) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (the window can still switch tabs)
+  if (POP && OTABS.some(t => t[0] === POP)) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (a link can still show another tab)
   if (!OTABS.some(t => t[0] === ui.otab)) ui.otab = 'sum';
   ui.gsub = GS.norm(ui.gsub);   // GSUB (2026-11-25): the Girders & strands sub-tab shown (kept in psb2.ui as itab; a saved ui without it: Girder types)
 
@@ -1157,7 +1158,13 @@
   if (L.notes && L.notes.length && !POP) toast(L.notes.join(' '));
   if (POP) {   // OPOP: the results-only window: a banner, the title, and the main window's changes (project autosave)
     const bar = document.createElement('div'); bar.id = 'popBar'; bar.setAttribute('role', 'status'); $('outputPanel').insertBefore(bar, $('tabBar'));
-    const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Prestressed Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; };
+    /* OPOP3 (2026-12-23, engineer: "I just want to see that tab"; as shared/popout.js): the tab bar is hidden; a link that shows another tab opens it here, with a way back to this window's own tab */
+    const own = ui.otab; let ownTop = 0; document.addEventListener('click', () => { if (ui.otab === own) ownTop = kvEl().scrollTop; }, true);   // where the tab was at the click on a link
+    const back = () => { let b = $('popBack'); if (ui.otab === own) { if (b) b.remove(); return; } if (b) return;
+      const t = document.querySelector(`#tabBar [data-otab="${own}"]`); b = document.createElement('button'); b.type = 'button'; b.id = 'popBack'; b.textContent = '\u2190 Back to ' + (t ? t.textContent.trim() : 'the results');
+      b.addEventListener('click', () => { gotoOut(own); KV.on = true; KV.top = ownTop; kvApply(); }); bar.prepend(b); };   // KEEPV holds it while the tab is recalculated
+    new MutationObserver(back).observe($('tabBar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+    const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Prestressed Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; back(); };
     const title = () => { const b = document.querySelector(`#tabBar [data-otab="${ui.otab}"]`); document.title = `${b ? b.textContent.trim() : 'Results'} \u2014 ${clean(P.project && P.project.name) || 'Prestressed Bridge Design'} (results window)`; };
     stamp(); title(); $('tabBar').addEventListener('click', () => setTimeout(title, 0));
     let pt = 0; const follow = () => { clearTimeout(pt); pt = setTimeout(() => {

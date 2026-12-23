@@ -3455,3 +3455,47 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; SLPUB), sheet index beside the preview (SLDWIDX, #2055), section fills and the rest of the drawing-upgrade note (SLD16, SLPDF 2026-12-08; SLFIL, #2047), output pop-out windows (OPOP, #2065), and the 2026-12-03 note from the abutment calculator chat.
 - **Abutment note, last point decided:** the abutment does not import the FR vertical couple (P) and applies FR at the bridge seat. Engineer 2026-12-13: no FR vertical couple in the abutment, and the abutment's own FR / WS forces are not sent to this tool. Nothing to build.
 - **SLPUB, explained differences and items not compared (from the deleted note):** column self-weight 25.98 vs 25.9 kip (the example rounds 1.44 kip/ft first). The example's 60° pier pair (48.0 / 33.4 kip) adds the component magnitudes, so it is the envelope of two wind directions in the app. Not compared: the cap weight (tapered ends in the example, prismatic in the app; the example's own 115.7 kip leaves the cap width out of the tapered term), wind on the substructure (the example does not resolve the skew) and the live load (the example's reactions come from its own program). The steel example's pier (FHWA-NHI-04-041 Design Step 8) stays a hand check (Manual, "Verification").
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Bridge Substructure Loading.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]', label: b => (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent) });
+     SharedPopout.init({ tool: 'SubLoads', keys: [KEY], hide: '.app>.side,header .hdr-group', banner: { before: document.querySelector('.app') }, scroll: '#tab-panels,.main' }); }
+     ```
+- **After:**
+     ```
+     if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]', label: b => (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent),
+     current: b => { const e = document.getElementById('tab-' + b.dataset.tab); return !!e && e.classList.contains('active'); } });   // OPOP3: the shown page, not the button: buildTabs() redraws the bar without the Drawings / Report mark
+     SharedPopout.init({ tool: 'SubLoads', keys: [KEY], hide: 'body>header,.strip,#slDashCol,#slSplit,.app>.side', banner: { before: document.querySelector('.app') }, scroll: '#tab-panels,.main' }); }
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header, the bridge strip (.strip; the unit is chosen with the buttons in the tabs), the check summary column (#slDashCol) and its splitter. The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). `current` tells the shared file which tab is shown from its page, not from its button: buildTabs() redraws the bar without the mark of the Drawings and Report tabs (they are not in P.ui.tab). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bsl-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-23 — SL3DHOST: the 3D view was empty when the page starts on the 3D tab, and after a project was opened   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Found:** checking the pop-out windows (OPOP3): the 3D window stayed at "Building the model…". The main window did the same after a reload with the 3D tab open, also when the tab was clicked again.
+- **Problem:** `buildTabs()` writes the 3D tab's HTML anew; it runs a second time at start-up (and on Open and New project), after the model was put in the first view box (`#v3-host`). `v3Init()` returned at once (`V3.ok`), so the canvas stayed in the box that was no longer in the page.
+- **Where:** `v3Init()` (anchor `const host = $('#v3-host')`) and the start-up line with the anchor `splitApply(); showId(); dash();`.
+- **Before:**
+     ```
+     const host = $('#v3-host'); if (V3.ok) return true;
+     const size = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; r.setSize(w, h, false); r.domElement.style.width = w + 'px'; r.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); };
+     new ResizeObserver(size).observe(host); size();
+     place(); buildTabs(); buildSide(); splitApply(); showId(); dash();
+     ```
+- **After:**
+     ```
+     const host = $('#v3-host');
+     if (V3.ok) { if (V3.host !== host) { V3.ro.disconnect(); V3.host = host; $('#v3-msg').style.display = 'none'; host.appendChild(V3.r.domElement); V3.ro.observe(host); V3.size(); } return true; }   // SL3DHOST (2026-12-23): buildTabs() made a new, empty view box (start-up on the 3D tab, a project opened): the model moves into it
+     const size = () => { const w = V3.host.clientWidth, h = V3.host.clientHeight; if (!w || !h) return; r.setSize(w, h, false); r.domElement.style.width = w + 'px'; r.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); };
+     V3.size = size; V3.ro = new ResizeObserver(size); V3.ro.observe(host); size();
+     place(); buildTabs(); if (P.ui.tab === 'v3d') renderTab(); buildSide(); splitApply(); showId(); dash();   // SL3DHOST: buildTabs() emptied the 3D tab the page opened on
+     ```
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bsl-popout.mjs`: the 3D window, and the main window reloaded on the 3D tab, show the model (canvas in the view box, message hidden). Before: no canvas in either.
+- **How verified:** the smoke above; a screenshot of the reloaded main window; the `bsl-*` smokes.
+- **Other copies:** none.

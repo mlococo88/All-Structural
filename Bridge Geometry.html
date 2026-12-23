@@ -5475,11 +5475,11 @@ syncCrownRefLabels();
 updateNameDisplay(); renderLibrary();
 /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each
    OUTPUT tab (Top of Deck Output, Beam Seat Output, Site Map, Drawings; the input tabs Alignment / Bridge / Project have none) opens it in a
-   results-only window (?popout=<tab>) that hides the input tabs and the project bar, writes nothing to storage and reloads when the main
+   results-only window (?popout=<tab>) that shows its own tab only (OPOP3), writes nothing to storage and reloads when the main
    window's autosave changes. Display only. */
 if(window.SharedPopout){const BGOUT=['output','seat','map','drawings'];
   SharedPopout.tabs({bar:'header .tabs',tab:'.tabbtn[data-tab]',only:b=>BGOUT.includes(b.dataset.tab)});
-  SharedPopout.init({tool:'Bridge Geometry',keys:[STORAGE_KEY],hide:'header .projbar,.tabbtn[data-tab="align"],.tabbtn[data-tab="bridge"],.tabbtn[data-tab="project"]',banner:{before:document.querySelector('main')}});}
+  SharedPopout.init({tool:'Bridge Geometry',keys:[STORAGE_KEY],hide:'body>header,#bgDashCol,#geom_warn',css:'html.spPop body.bgDashWide{display:block}',banner:{before:document.querySelector('main')}});}
 armAutosave();
 bgPlibInit();   // PLIB: after the start-up has run, so restoring the session is not a step
 // ensure there is always a snapshot in storage from the first moment, so the next refresh restores

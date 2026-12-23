@@ -5,6 +5,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Section Property Calculator.html', tabs: '#tabBar button[id^="tab_"]', keyAttr: 'id', keyPrefix: 'tab_', min: 8, tab: 'props',
-  ready: '#tabBar button.active', hide: ['#inputPanel', '#hdrActs'], title: /^Properties — Section Property Calculator \(results window\)$/,
+  ready: '#tabBar button.active', page: '#tabPages', hide: ['#hdr', '#govStrip', '#spcDashCol', '#inputPanel'], title: /^Properties — Section Property Calculator \(results window\)$/,
   shown: k => document.getElementById('tab_' + k).classList.contains('active'), out: '#outputPanel', key: 'spc_autosave_v1',
 });

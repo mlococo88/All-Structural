@@ -9211,3 +9211,20 @@ index 32153e4..953d349 100644
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Spread Footing.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** the verification note (SF-2, #2058; engineer decision X-4 of 2026-12-13).
 - **Structural examples looked for on 2026-12-08 and not reachable (for a later comparison):** StructurePoint, "Reinforced Concrete Square Spread Footing Analysis Design ACI318-14" (structurepoint.org; after Wight, Reinforced Concrete Mechanics and Design, Ex. 15-2: square footing, 11 #8 each way); ACI "318 Example 1", square footing of a seven-story building (concrete.org); ACI Reinforced Concrete Design Handbook (SP-17) Foundation Example 4, 5.5 × 10.0 × 2.833 ft footing under an 18 in square column (as quoted in a Dlubal RFEM verification article).
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Spread Footing.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Shallow Foundation Design',keys:['sfd_auto'],hide:'#inputPanel,#sfdHdrA,#sfdJumpOut',banner:{before:document.querySelector('.main')},scroll:'#outputPanel'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Shallow Foundation Design',keys:['sfd_auto'],hide:'#sfdHdr,#sfdDashCol,#consistency,#inputPanel,#sfdJumpOut',banner:{before:document.querySelector('.main')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#sfdHdr), the summary dashboard (#sfdDashCol), the self-consistency line (#consistency). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/spread-footing-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

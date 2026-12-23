@@ -2700,7 +2700,7 @@ function init(){
   migrate(); buildInputs(); recalc();
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabbar',tab:'.tab[data-tab]'});
-    SharedPopout.init({tool:'Bearing Assembly Design Module',keys:[AUTOSAVE],hide:'#inputPanel,.wrap>.toolbar',banner:{before:document.querySelector('.layout')}});}
+    SharedPopout.init({tool:'Bearing Assembly Design Module',keys:[AUTOSAVE],hide:'.wrap>header,.wrap>.toolbar,#edmSumCol,#dashboard,#inputPanel',css:'html.spPop .layout>#outputPanel{width:100%!important}',banner:{before:document.querySelector('.layout')}});}
   let tries=0; const kt=setInterval(()=>{ tries++; if(window.katex){clearInterval(kt);const pane=document.getElementById(S.ui.tab);if(pane){renderMathIn(pane);renderInlineMath(pane);}} else if(tries>40)clearInterval(kt); },200);
   // announce readiness to an opener (Abutment app) so it can push INIT
   if(window.opener&&!window.opener.closed){ try{ window.opener.postMessage({app:"abutment-edm",type:"EDM_READY"},"*"); document.getElementById("linkStatus").textContent="Linked to Abutment"; document.getElementById("linkStatus").classList.add("on"); }catch(e){} }

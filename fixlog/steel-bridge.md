@@ -15564,3 +15564,31 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 - `engine/drawings.js`: the function `fenceParts(a)` (FENCE, 2026-12-14) is now `const fenceParts = a => window.SharedBarrier.fenceParts(a);`, its body moved unchanged to
   `shared/barrier.js` so that PS Bridge draws the same fence. `appDraw`, `gfxdet`, `gfxa` and the exports are as before.
 - Check: smoke `steel-bridge-dxf-unchanged` and the drawing tests pass without a change to any of them.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23 ("I just want to see that tab", for the abutment calculator; then "Yes, fix both gaps and the other pop-out windows").
+- **Where:** `apps/steel-bridge/index.html`: the CSS lines with the anchor `body.sbPop #hdr`, and the `if (POP) {` block that writes `#popBar`.
+- **Before:**
+     ```
+     body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit,body.sbPop #hdrBtns,body.sbPop #tabBar button.otPop{display:none!important}
+     if (POP) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (the window can still switch tabs)
+     const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Steel Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; };
+     ```
+- **After:**
+     ```
+     body.sbPop #hdr,body.sbPop #tabBar,body.sbPop #appFoot,body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit{display:none!important}   /* OPOP3 (2026-12-23): its own tab only */
+     #popBar:has(#popBack){position:sticky;top:0;z-index:11} #popBack{font:inherit;font-weight:600;padding:2px 9px;margin:-3px 9px -3px 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer} #popBack:hover,#popBack:focus-visible{background:#DBEAFE}
+     if (POP) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (a link can still show another tab)
+     /* OPOP3 (2026-12-23, engineer: "I just want to see that tab"; as shared/popout.js): the tab bar is hidden; a link that shows another tab opens it here, with a way back to this window's own tab */
+     const own = ui.otab; let ownTop = 0; document.addEventListener('click', () => { if (ui.otab === own) ownTop = kvEl().scrollTop; }, true);   // where the tab was at the click on a link
+     const back = () => { let b = $('popBack'); if (ui.otab === own) { if (b) b.remove(); return; } if (b) return;
+     const t = document.querySelector(`#tabBar [data-otab="${own}"]`); b = document.createElement('button'); b.type = 'button'; b.id = 'popBack'; b.textContent = '\u2190 Back to ' + (t ? t.textContent.trim() : 'the results');
+     b.addEventListener('click', () => { gotoOut(own); KV.on = true; KV.top = ownTop; kvApply(); }); bar.prepend(b); };   // KEEPV holds it while the tab is recalculated
+     new MutationObserver(back).observe($('tabBar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+     const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Steel Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; back(); };
+     ```
+- **Behaviour:** the window also hides the page header, the tab bar and the footer. What chooses the content of the tab stays (sub-tabs, the girder type and line). A link that shows another tab opens it in the same window with "← Back to <its tab>" in the banner line, which then stays in view; Back returns to the tab at the scroll it had. The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/steel-bridge-popout.mjs` (part 5: `ownTab` of `popout-check.mjs`).
+- **How verified:** the smoke above; every output tab opened in its own window; `node tests/check-syntax.mjs`.
+- **Other copies:** `apps/ps-bridge/index.html` (the same change); the other tools through `shared/popout.js`.

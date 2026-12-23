@@ -10918,7 +10918,7 @@ RWGravityUI.init();   // GRAV
 onInputChange();
 /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
 if (window.SharedPopout) { SharedPopout.tabs({ bar: '.main .tab-bar', tab: '.tab-btn[data-tab]' });
-  SharedPopout.init({ tool: 'Retaining Wall Designer', keys: [AUTO_KEY], hide: '#side,header .hdr-group', banner: { before: document.getElementById('app') }, scroll: '.tab-panels' }); }
+  SharedPopout.init({ tool: 'Retaining Wall Designer', keys: [AUTO_KEY], hide: 'body>header,#rwDashCol,#side', banner: { before: document.getElementById('app') }, scroll: '.tab-panels' }); }
 // If KaTeX loads after first render, typeset once ready (RWKX: was MathJax)
 (function waitMJ(n) {
   if (window.katex) { typesetActivePanel(); return; }

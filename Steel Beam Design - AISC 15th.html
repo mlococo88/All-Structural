@@ -4997,7 +4997,7 @@ function init(){
   sbHssEntry();   /* SBHSS (2026-11-13): opened from the tools page's "HSS Beam Design" card (#hss) */
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
-    SharedPopout.init({tool:'Steel Beam Designer',keys:[LS_AUTO],hide:'#inputPanel,#hdrActs,#stageTag',banner:{before:$('main')},scroll:'#outputPanel'});}
+    SharedPopout.init({tool:'Steel Beam Designer',keys:[LS_AUTO],hide:'#hdr,#govStrip,#sbDashCol,#inputPanel,#stageTag',banner:{before:$('main')},scroll:'#outputPanel'});}
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
     if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.shiftKey&&e.key.toLowerCase()==='z'))){e.preventDefault();redo();}

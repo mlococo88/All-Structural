@@ -14745,7 +14745,7 @@ function boot(){
   plibInit();   /* PLIB */
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabs',tab:'button[data-tab]'});
-    SharedPopout.init({tool:'Stone Masonry Arch Load Rating',keys:[LSA],hide:'#inPanel,#hdrActs',banner:{before:$('wrap')},scroll:'#outPanel'});}
+    SharedPopout.init({tool:'Stone Masonry Arch Load Rating',keys:[LSA],hide:'#hdr,#arDashCol,#inPanel',css:'html.spPop #wrap{grid-template-columns:minmax(0,1fr)!important}',banner:{before:$('wrap')},scroll:'#outPanel'});}
   if(!window.katex){
     let tries=0;
     const iv=setInterval(()=>{
