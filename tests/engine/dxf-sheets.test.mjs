@@ -41,6 +41,10 @@
 //    CAD-5 (2026-12-13) re-recorded every sheet (RECORD_DXF=1; also dxf-sheets-off.json, RECORD_DXF_OFF='*'): paper B only, every text at
 //    least 0.125 in plotted and the B sheets relaid out to fit (207 paper-B entries changed, 32 added: the new sheets); every paper-D entry
 //    hashed as before (0 changed).
+//    FTIN0 (2026-12-23) re-recorded RECORD_DXF='plan,plan2,plan3,plan4,erect,erectp2,elev,elevp2,gelev1,gelev1p2,gelev3,gelev3p2' (also
+//    dxf-sheets-off.json, the same RECORD_DXF_OFF): feet with a fraction and no whole inch write the zero, 104'-0 1/8" (was 104'-1/8";
+//    shared/dxf.js). Diffed against origin/main first (every line of every sheet's DXF): 21 of the 248 sheets changed, no scale and no
+//    number; the longer texts wrap or sit a little differently, and one B framing plan now has room for a top flange label (fixlog shared-dxf).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).

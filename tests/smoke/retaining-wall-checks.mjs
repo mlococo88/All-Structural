@@ -13,6 +13,8 @@
 // RWPL (2026-11-07): pile-supported footing (Phase 8c) input errors and results are in CASES and AUD.
 // RVWA, RVWB, RVWC (2026-12-23): member design; collision spread, column arm, bearing and railing force; column load cases of the 2026-12-23 review, in AUD.
 // Audit items (2026-11-07, table AUD): the new checks of the calculation audit on their check cases (RWS13 stem S1/S3 layout, RWEC ACI eccentricity limit, RWFF front-face T&S, RWSK shear key, RWE1 AASHTO Extreme Event I, RWIB ACI/IBC 0.7E, RWSQ stem seismic, RWCV EE II vertical earth thrust, RWUP ACI uplift split, RWPC partial-contact soil block, ...).
+// CASES and AUD run three at a time (2026-12-23): one after another they took 1,440 of the 1,500 s CI gives a smoke, most of it fixed waits. Each case has
+// its own browser (openPage) and prints after its last await, so its lines stay together; only the order of the cases varies.
 //   node tests/smoke/retaining-wall-checks.mjs [--file <file or git ref>]
 import path from 'path';
 import { openPage, resolveFile } from '../lib.mjs';
@@ -23,6 +25,7 @@ const TOOL = 'Retaining Wall Designer.html';
 const SRC = resolveFile(args.file || TOOL, TOOL);
 let failures = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failures++; };
+const pool = (list, fn, n = 3) => { const q = [...list]; return Promise.all(Array.from({ length: n }, async () => { while (q.length) await fn(q.shift()); })); };
 
 // [name, inputs to set, field expected marked, 'e' error | 'r' review]
 const CASES = [
@@ -89,7 +92,7 @@ async function run(name, set, id, kind, ls) {
   check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 }
 console.log(`retaining-wall-checks: ${SRC.label}`);
-for (const [name, set, id, kind] of CASES) await run(name, set, id, kind);
+await pool(CASES, ([name, set, id, kind]) => run(name, set, id, kind));
 // a saved autosave holding blank values (an older project saved with an invalid value) opens on the banner
 {
   const { b, p } = await openPage(SRC.file); await p.waitForTimeout(2500);
@@ -455,7 +458,7 @@ const AUD = [
   ['RVWG 3D: the column wind has its own arrow with the unfactored loads, none with the factored ones', { col_DL: 6, col_WL: -8 }, [
     ['(c => c.items.some(i => i.tag === "COLW"))(rw3Cases(R).find(c => c.key === "COL"))', 'arrow P_W']]],
 ];
-for (const [name, set, tests, opt] of AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD))) {
+await pool(AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD)), async ([name, set, tests, opt]) => {
   let ls = null;
   if (opt && opt.strip) {   // an older save: the autosave of the default project without the given fields
     const o0 = await openPage(SRC.file); await o0.p.waitForTimeout(2500);
@@ -475,7 +478,7 @@ for (const [name, set, tests, opt] of AUD.filter(x => !process.env.RW_AUD || x[0
   console.log('audit: ' + name);
   for (const [v, l] of o) check(v, l);
   check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
-}
+});
 // RW2L3 (2026-11-07): phone width (390 px) in pile mode — the pile tables scroll inside their card; the page does not scroll sideways
 if (!process.env.RW_AUD || 'RW2L3'.startsWith(process.env.RW_AUD)) for (const set of [{ fnd_type: 'pile', tf: 36 }, { design_basis: 'AASHTO', fnd_type: 'pile', tf: 36, wt_depth: 6, kh: 0.2 }]) {
   const { b, p, errs } = await openPage(SRC.file, { vw: 390, vh: 844 }); await p.waitForTimeout(3000);

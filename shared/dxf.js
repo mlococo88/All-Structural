@@ -95,16 +95,18 @@
   /* inches to the nearest 1/8 (GirderDetail dxfIn), 7/8" */
   const fmtIn = inch => `${frac(inch, 8)}"`;
   /* feet-inches (GirderDetail dxfFI): under 12 in as inches, else 12'-4 1/2" */
+  /* FTIN0 (2026-12-23): the inches after the feet, with the zero written when there is only a fraction: 10'-0 3/4" (was 10'-3/4") */
+  const inOfFt = (r, den) => (r > 1e-9 && r < 1 - 1e-9 ? '0 ' : '') + frac(r, den);
   function fmtFtIn(inch) {
     const s = inch < 0 ? '-' : ''; const a = Math.round(Math.abs(inch) * 8) / 8; if (a < 12 - 1e-9) return `${s}${frac(a, 8)}"`;
-    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${frac(r, 8)}"`;
+    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${inOfFt(r, 8)}"`;
   }
   /* DIM16 (2026-11-30, engineer): feet-inches to the nearest 1/16 in, for the dimensions of the Steel Bridge and PS Bridge drawings
      (drawing({ fmt: fmtFtIn16 })). As fmtFtIn (under 12 in as inches, 4'-7 3/16"; 11 31/32" carries to 1'-0", 23.97" to 2'-0"), except
      the 1/16 in and a value that rounds to zero reads 0" (never -0"). fmtFtIn (1/8 in) is unchanged for the other tools. */
   function fmtFtIn16(inch) {
     const a = Math.round(Math.abs(inch) * 16) / 16, s = inch < 0 && a > 0 ? '-' : ''; if (a < 12 - 1e-9) return `${s}${frac(a, 16)}"`;
-    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${frac(r, 16)}"`;
+    let ft = Math.floor(a / 12 + 1e-9), r = a - ft * 12; if (r >= 12 - 1e-9) { ft++; r = 0; } return `${s}${ft}'-${inOfFt(r, 16)}"`;
   }
   /* DIM16: the text of a repeated dimension, n equal spaces making up total (inches; default n d): "n@<d>" with d as fmt shows it (default
      fmtFtIn16, o.den the fraction it rounds to, default 16). Where n times the shown d does not read as the total (rounding), the text also

@@ -4,7 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `Retaining
 
 ## Open
 
-**RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1 to 10 and γ3 are done (fix log RVWA, RVWB, RVWC), and the graphics items 20 to 24 and 29 (RVWG). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
+**RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1 to 10 and γ3 are done (fix log RVWA, RVWB, RVWC), and the graphics items 20 to 24 and 29 (RVWG) and 26 (shared-dxf FTIN0). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
 
 Decisions for the engineer (not clear errors):
 - RVW-11 [1] ACI seismic: no wall and soil inertia for the cantilever wall (RWSQ); the gravity wall has it. FS 1.36 against 0.96 with 0.7k_hW in one case.
@@ -22,8 +22,6 @@ Decisions for the engineer (not clear errors):
 - RVW-32 (clean-up) Seven older SVG chart builders are never called: `buildBearingDiagram`, `buildStemPressureDiagram`, `buildFootingLoadDiagram`, `buildSMDiagram`, `buildStemSMDiagram`, `buildHeelSMDiagram`, `buildToeSMDiagram`.
 
 Graphics and drawings:
-- RVW-25 [R] The gravity wall has no drawings, 3D or Analysis diagram; its one figure has few dimensions.
-- RVW-26 [R] Feet-inches with zero inches and a fraction read 10'-3/4", not 10'-0 3/4" (`shared/dxf.js`, `fmtFtIn16`; used by other tools too).
 - RVW-27 Drawing content to consider: drainage, joints and waterstop details; F1 and F2 at full footing width; larger text and scale; subscripts (H_S, D_F).
 
 ## Notes from other chats

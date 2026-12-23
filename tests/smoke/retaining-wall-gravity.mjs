@@ -34,7 +34,7 @@ for (const mode of ['ACI', 'AASHTO']) for (const [nm, o] of cases) {
 }
 
 console.log('the page');
-const TABS = ['overview', 'stability', 'stem', 'footing', 'report'];
+const TABS = ['overview', 'stability', 'stem', 'footing', 'diagram', 'threed', 'drawings', 'report'];
 const pages = [['ACI default', {}], ['AASHTO default', { design_basis: 'AASHTO' }], ['ACI everything', { grav_use: 'existing', grav_tens: 'none', grav_loss: 2, beta: 10, wt_depth: 5, q_sur: 100, kh: 0.1, incl_passive: true, col_DL: 2 }],
   ['AASHTO everything', { design_basis: 'AASHTO', grav_loss: 1, wt_depth: 5, q_sur: 100, kh: 0.1, incl_passive: true, aashto_ct_enable: true, bar_enable: true, aashto_ecc_limit: 'rock', heel_basis: 'norelief' }],
   ['Coulomb, no footing', { grav_ep: 'coulomb', grav_tf: 0, grav_Lt: 0, grav_Lh: 0, kh: 0.1 }], ['very weak wall', { grav_xb: 0, grav_Lt: 0, grav_Lh: 0, grav_H: 18, grav_tf: 0, grav_tens: 'none' }]];
@@ -47,8 +47,16 @@ for (const [nm, o] of pages) {
     if (shots) await p.screenshot({ path: path.join(shots, `${nm.replace(/\W+/g, '-')}-${t}.png`) }); }
   check(!n[0] && !out.length, `${nm}: ${n[1]} checks (${n[2]} fail), every tab and the Report clean` + (out.length ? ' — ' + out.join(' | ') : ''));
 }
+// GRAVD (2026-12-23): the drawings, the Analysis diagram and the 3D view
+const gd = await p.evaluate(async () => { restoreFields(window.F0); gset({ wall_type: 'gravity' }); const r = window._R, go = t => document.querySelector(`.tab-btn[data-tab="${t}"]`).click(), w = ms => new Promise(q => setTimeout(q, ms)), o = {};
+  go('drawings'); await w(200); const D = document.getElementById('tab-drawings'); o.sheets = [...D.querySelectorAll('select')].map(e => e.options.length); o.svg = !!D.querySelector('svg'); o.dxf = SharedDxf.validate(rwdwBuild(r, { fill: 'color' }).D.toDXF({ ltscale: 1, insunits: 1 })).ok; o.rebar = /RW-REBAR|bar list|dowel/i.test(D.innerText);
+  go('diagram'); await w(200); const G = document.getElementById('tab-diagram'); o.dia = !!G.querySelector('svg') && /base pressure/i.test(G.innerText);
+  go('threed'); await w(600); const T = document.getElementById('tab-threed'), sel = T.querySelector('select'); o.combos = sel ? sel.options.length : 0; o.meshes = 0; _3d.scene.traverse(m => { if (m.isMesh) o.meshes++; });
+  o.fig = ['overview', 'stability'].every(t => document.querySelector('#tab-' + t + ' svg'));
+  gset({ wall_type: 'cantilever' }); go('drawings'); await w(200); o.back = rwdwBuild(window._R, { fill: 'off' }).S.length; gset({ wall_type: 'gravity' }); return o; });
+check(gd.sheets.includes(3) && gd.svg && gd.dxf && !gd.rebar && gd.dia && gd.combos >= 1 && gd.meshes > 5 && gd.fig && gd.back > 3, 'drawings, Analysis diagram and 3D view: ' + JSON.stringify(gd));
 const vis = await p.evaluate(() => { restoreFields(window.F0); gset({ wall_type: 'gravity' }); const v = s => [...document.querySelectorAll(s)].filter(e => getComputedStyle(e).display !== 'none').map(e => e.dataset.tab || e.id); return { tabs: v('.tab-btn'), pops: v('.main .spPopBtn').length, geom: getComputedStyle(document.getElementById('sec-geom')).display, dash: document.querySelectorAll('#rwDash .rwdCh').length, n: Object.keys(window._R.checks).length }; });
-check(vis.tabs.join() === 'overview,stability,stem,footing,report,manual' && vis.pops === 6 && vis.geom === 'none' && vis.dash === vis.n, 'tabs, pop-out arrows, inputs and check summary of the gravity wall: ' + JSON.stringify(vis));
+check(vis.tabs.join() === 'overview,stability,stem,footing,diagram,threed,drawings,report,manual' && vis.pops === 9 && vis.geom === 'none' && vis.dash === vis.n, 'tabs, pop-out arrows, inputs and check summary of the gravity wall: ' + JSON.stringify(vis));
 const e = await p.evaluate(() => { gset({ grav_H: '' }); const o = { f: window._R.fatal, b: ['overview', 'stability', 'stem', 'footing'].every(t => document.querySelector('#tab-' + t + ' .rwie-box')), m: document.getElementById('grav_H').dataset.rwie }; return o; });
 check(e.f && e.b && e.m === 'e', 'blank height: banner on every tab, field marked');
 const wl = await p.evaluate(() => { restoreFields(window.F0); gset({ wall_type: 'gravity', col_WL: 2 }); const e = document.getElementById('col_WL'); return window._R.fatal && e.dataset.rwie === 'e' && !e.closest('.canti-only'); });
