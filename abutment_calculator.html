@@ -906,6 +906,7 @@ function defaultState(){
       soilH:19.00,                  // soil height over heel, from top of footing (ft)
       beta:0.0,                     // backfill slope (deg)
       spanL:80.0, skew:0.0,         // span length & skew (for min support length)
+      // Ljt (ABSEAT, optional: stored only once entered, so the Input ID of other projects stays): deck length from this abutment to the next expansion joint (ft), the L of N [4.7.4.4]; absent or blank = the span length
       hw:0.0,                       // water table height above BOTTOM of footing (ft); 0 = none
       elSeat:null,                  // ABEL (2026-11-10): beam seat elevation (ft), display only: every elevation shown is derived from it and the heights; null = none shown
       elBrgH:null, elGird:null, elHaunch:null, elDeck:null,   // ABEL2 (2026-11-10): the elevations (Tab 1 §1.1a; conventional / semi-integral): total bearing height seat to underside of girder, girder depth, haunch, deck thickness (in); null = not entered (level not shown). AB-1 (2026-11-12): also the height of the BR vertical couple (brCouple, Tab 1 §1.6a; all four needed; AB-7: a blank haunch counts as 0 there)
@@ -2391,6 +2392,7 @@ function buildInputs(){
     ${inpRow("Skew angle S","geom.skew","deg")}
     ${selRow("Pier height H in N [4.7.4.4]","geom.HsupMode",[["wall","Stem + backwall height (conservative)"],["single","Single-span bridge: H = 0"],["user","Entered value"]],{rebuild:true})}
     ${(S.geom.HsupMode==="user")?inpRow("&nbsp;&nbsp;H (average pier height to the next expansion joint)","geom.HsupUser","ft",{title:"AASHTO 4.7.4.4: for abutments, the average height of the columns supporting the bridge deck from the abutment to the next expansion joint; 0 for single-span bridges."}):""}
+    ${(S.geom.HsupMode==="single")?"":inpRow("Deck length to the next expansion joint, L in N (blank = span length)","geom.Ljt","ft",{blank:true,title:"AASHTO 4.7.4.4: L is the length of the bridge deck from this abutment to the adjacent expansion joint, or to the end of the deck. For spans continuous over the piers enter the whole length to that joint; blank uses the span length above. Used only in the minimum support length (Tab 3 §3.5)."})}
   `);
 
   /* ---- I-2 Materials ---- */
@@ -3753,13 +3755,16 @@ function computeAll(){
     // ABBF: bearings fixed — the clear run from the bearing line to the inset backwall's front face is a_bw = setback − e = t_st − t_bw − e − a_f (ABBF2); the pad must fit in it
     OFF.aBw=g.brgSetback-OFF.e; OFF.cBw=OFF.aBw*12-(+S.bearing.padL||0)/2;   // ft; in (pad edge to the backwall front face)
     if(OFF.aBw<=1e-9) warn(`Input error — Backwall offset: the bearing line is at or behind the inset backwall's front face (a_bw = t_st − t_bw − e − a_f = ${fmt(g.tst*12,1)} − ${fmt(g.tbw*12,1)} − ${fmt(OFF.eIn,1)} − ${fmt(g.brgFront*12,1)} = ${fmt(OFF.aBw*12,1)} in; panel I-1). The bearing line is a_f from the front face of the stem; reduce e, t_bw or a_f (CL bearing from the front face of the stem).`,"err");
-    else if(OFF.cBw<-1e-9) warn(`Input error — Backwall offset: the bearing pad runs into the inset backwall: a_bw − L_pad/2 = (${fmt(g.tst*12,1)} − ${fmt(g.tbw*12,1)} − ${fmt(OFF.eIn,1)} − ${fmt(g.brgFront*12,1)}) − ${fmt(+S.bearing.padL,1)}/2 = ${fmt(OFF.cBw,1)} in < 0 (panels I-1, I-4). Reduce e or a_f (CL bearing from the front face of the stem), or shorten the pad.`,"err");
+    else if(OFF.cBw<-1e-9) warn(`Input error — Backwall offset: the bearing pad runs into the inset backwall: a_bw − L_pad/2 = (${fmt(g.tst*12,1)} − ${fmt(g.tbw*12,1)} − ${fmt(OFF.eIn,1)} − ${fmt(g.brgFront*12,1)}) − ${fmt(+S.bearing.padL,1)}/2 = ${fmt(OFF.cBw,1)} in < 0 (panels I-1, I-10). Reduce e or a_f (CL bearing from the front face of the stem), or shorten the pad.`,"err");
     if(!OFF.apOn) warn("Stem shelf without an approach slab (panel I-0b): the backfill over the shelf (e × d_sh) is not added to the vertical earth load (it would act behind the stem centroid and relieve the stem; small). Turn the approach slab on if it bears on the shelf."); }
 
   if(OFF&&seatW<=0){}   // ABSH: reported above
   else if(seatW<=0) warnFor("conv","Bridge seat width (t_st − t_bw) is ≤ 0 — backwall is thicker than the stem top. Geometry invalid.","err");
   if(xBrg<xStemTopFront) warnFor("conv","Bearing line falls in front of the stem top front face — bearing is off the seat. Check a_f (CL bearing from the front face of the stem, panel I-1).","err");
   else if(xBrg-xStemTopFront < 0.75) warnFor("conv","Bearing line is within 9 in of the front edge of the seat — verify edge distance and bearing detailing.");
+  /* ABSEAT: the pad must also fit in front of the backwall (with an inset backwall, e > 0, ABBF reports it above) */
+  if(!OFF&&seatW>0){ const cB=(seatW-g.brgFront)*12-(+S.bearing.padL||0)/2;
+    if(cB<-1e-9) warnFor("bw",`Input error — Bridge seat: the bearing pad runs into the backwall: 12(t_st − t_bw − a_f) − L_pad/2 = 12(${fmt(g.tst)} − ${fmt(g.tbw)} − ${fmt(g.brgFront)}) − ${fmt(+S.bearing.padL,1)}/2 = ${fmt(cB,1)} in < 0 (panels I-1, I-10; Tab 3 §3.5). Reduce a_f (CL bearing from the front face of the stem), widen the seat (t_st) or shorten the pad.`,"err"); }
   if(g.tst>g.tsb) warnFor("conv","Stem top thickness exceeds bottom thickness (negative front batter) — verify intent.");
   if(Math.abs(g.soilH-(g.hstem+g.hbw))>0.01) warnFor("conv",`Soil height over heel (${fmt(g.soilH)} ft) differs from stem + backwall height (${fmt(g.hstem+g.hbw)} ft). The tool uses the entered value; confirm the grading assumption.`);
   if(g.hw>H) warnFor("conv","Water table is above the retained soil surface — outside the tool's applicability (submerged backfill with ponded water is not modeled).","err");
@@ -4772,7 +4777,11 @@ function computeAll(){
   const Hsup=HsupMode==="single"?0 : HsupMode==="user"?Math.max(0,+g.HsupUser||0) : g.hstem+g.hbw;
   if(HsupMode==="user"&&!(+g.HsupUser>=0)) warnFor("conv","Input error — the entered pier height H for the minimum support length must be a number ≥ 0 [4.7.4.4]; 0 is used.","err");
   else if(HsupMode==="user"&&+g.HsupUser>60) warnFor("conv","Check input — pier height H for the minimum support length above 60 ft [4.7.4.4].");
-  const Nreq=(8+0.02*g.spanL+0.08*Hsup)*(1+0.000125*g.skew*g.skew); // in [4.7.4.4]
+  // ABSEAT: L [4.7.4.4] = deck length to the adjacent expansion joint (entered), else the span length; a single-span bridge: the span length
+  const Lsup=(HsupMode!=="single"&&+g.Ljt>0)? +g.Ljt : g.spanL;
+  if(HsupMode!=="single"&&g.Ljt!=null&&g.Ljt!==""&&!(+g.Ljt>0)) warnFor("conv","Input error — the deck length to the next expansion joint (panel I-1) must be greater than 0, or blank; the span length is used [4.7.4.4].","err");
+  if(+Lsup<+g.spanL) warnFor("conv","Check input — the deck length to the next expansion joint ("+fmt(Lsup,1)+" ft) is less than the span length ("+fmt(g.spanL,1)+" ft): right only for a hinge within the span, where L is the sum of the lengths on both sides of it [4.7.4.4].");
+  const Nreq=(8+0.02*Lsup+0.08*Hsup)*(1+0.000125*g.skew*g.skew); // in [4.7.4.4]
   // percentage of N by seismic zone and A_s [T.4.7.4.4-1]: Zone 1 with A_s < 0.05 → 75 %, other Zone 1 → 100 %, Zones 2–4 → 150 %
   const zoneN=Math.min(4,Math.max(1,Math.round(+S.seismic.zone||1))), AsN=Math.max(0,+S.seismic.As||0);
   const pctN=zoneN>1?150:(AsN<0.05?75:100), NreqP=Nreq*pctN/100;
@@ -4781,7 +4790,7 @@ function computeAll(){
   const Nprov=seatW*12-endGap;   // in
   if(R.geo.off){ if(R.geo.off.aBw>1e-9&&endGap>=R.geo.off.aBw*12) warnFor("conv","Girder end to backwall gap ("+fmt(endGap,1)+" in) is not less than the bearing line to the inset backwall's front face, a_bw = setback − e = "+fmt(R.geo.off.aBw*12,1)+" in: the girder end would be in front of the bearing line — check the seat geometry.","err"); }   // ABBF: bearings fixed, backwall e closer
   else if(endGap>=g.brgSetback*12) warnFor("conv","Girder end to backwall gap ("+fmt(endGap,1)+" in) is not less than the bearing setback ("+fmt(g.brgSetback*12,1)+" in): the girder end would be in front of the bearing line — check the seat geometry.","err");
-  R.checks.seat={dc:NreqP/Nprov, Nreq, NreqP, pctN, zoneN, AsN, Nprov, seatIn:seatW*12, endGap, Hsup, HsupMode};
+  R.checks.seat={dc:NreqP/Nprov, Nreq, NreqP, pctN, zoneN, AsN, Nprov, seatIn:seatW*12, endGap, Hsup, HsupMode, ...(Lsup!==g.spanL?{Lsup}:{})};
   // Minimum seismic connection force (each restrained direction) [3.10.9]:
   //   Zone 1: c·(permanent + γEQ·LL) reaction, c = 0.15 when A_s < 0.05, else 0.25 [3.10.9.2];
   //   single-span bridges only, any zone: ≥ A_s × permanent reaction [3.10.9.1, 4.7.4.2]; single span = panel I-1 "Pier height H"
@@ -8124,17 +8133,22 @@ function renderTabStab(R){
       <div class="note-box">${abNL("The pile-supported branch is active.",[["Replaced:",`soil sliding, eccentricity and bearing checks are replaced by pile-group demands — see <span class="xlink" data-jump="tab-found|o-pilecap">Tab 4</span>.`],
         ["Lateral pile resistance:","a hand-off to LPILE (p–y) analysis."],["Global stability and settlement:","remain external geotechnical checks at Service I."]])}</div>`);
   }
-  const st=R.checks.seat;
+  const st=R.checks.seat, Lst=st.Lsup??g.spanL, afIn=g.brgFront*12, LpIn=+S.bearing.padL||0, bN=st.NreqP+st.endGap, bP=afIn+LpIn/2, bMin=Math.max(bN,bP);   // ABSEAT
   h+=panel("o-seat","3.5","Minimum Support (Seat) Length [4.7.4.4]",`
     ${eqB("Required support length (percentage of N per Table 4.7.4.4-1: Zone "+st.zoneN+", A_s = "+fmt(st.AsN,3)+" → "+st.pctN+" %)","AASHTO 4.7.4.4, Eq. 4.7.4.4-1, Table 4.7.4.4-1",[
       "N = (8 + 0.02L + 0.08H)\\,(1 + 0.000125\\,S^2)",
-      `N = (8 + 0.02(${fmtT(g.spanL)}) + 0.08(${fmtT(st.Hsup)}))\\,(1 + 0.000125(${fmtT(g.skew,1)})^2) = ${fmtT(st.Nreq)}\\ \\text{in}`,
+      `N = (8 + 0.02(${fmtT(Lst)}) + 0.08(${fmtT(st.Hsup)}))\\,(1 + 0.000125(${fmtT(g.skew,1)})^2) = ${fmtT(st.Nreq)}\\ \\text{in}`,
       `N_{req} = ${st.pctN}\\%\\cdot N = ${fmtT(st.pctN/100,2)}(${fmtT(st.Nreq)}) = ${fmtT(st.NreqP)}\\ \\text{in}`,
       `N_{prov} = 12(t_{st} - t_{bw}${geo.off?" - e":""}) - g_{end} = ${fmtT(st.seatIn)} - ${fmtT(st.endGap)} = ${fmtT(st.Nprov)}\\ \\text{in} \\quad(\\text{girder overlap on the seat})`],
-      "N is the girder-to-seat overlap measured normal to the bearing centerline (C4.7.4.4); g_end = girder end to backwall face, including the opening movement (panel I-1). Zone and A_s are set in panel I-11."+(geo.off?" Backwall offset e > 0 (engineer decision 2026-11-10, bearings fixed): N is measured from the girder end, g_end in front of the inset backwall's face, to the seat front edge, which does not move; the seat narrows by e, so N is e shorter than with e = 0, while the bearing line stays put (the girder projects a_bw − g_end = "+fmt(geo.off.aBw*12-st.endGap,1)+" in past the bearing line).":""))}
-    ${varsTbl([["L","Bridge length to adjacent expansion joint / end",g.spanL,"ft"],
+      "N is the girder-to-seat overlap measured normal to the bearing centerline (C4.7.4.4); g_end = girder end to backwall face, including the opening movement (panel I-1). Zone and A_s are set in panel I-11."+(st.zoneN>1?" Zones 2 to 4: where the longitudinal displacement from the seismic analysis (4.7.4.3) is larger than this percentage of N, it governs the support length; the tool does not compute it.":"")+(geo.off?" Backwall offset e > 0 (engineer decision 2026-11-10, bearings fixed): N is measured from the girder end, g_end in front of the inset backwall's face, to the seat front edge, which does not move; the seat narrows by e, so N is e shorter than with e = 0, while the bearing line stays put (the girder projects a_bw − g_end = "+fmt(geo.off.aBw*12-st.endGap,1)+" in past the bearing line).":""))}
+    ${varsTbl([["L",st.Lsup!==undefined?"Deck length to the next expansion joint (entered, panel I-1) [4.7.4.4]":"Deck length to the next expansion joint, taken as the span length (panel I-1)"+(st.HsupMode==="single"?"":"; enter it for spans continuous over the piers"),Lst,"ft"],
       ["H",st.HsupMode==="single"?"Single-span bridge: H = 0 [4.7.4.4]":st.HsupMode==="user"?"Average pier height to the next expansion joint (entered) [4.7.4.4]":"Abutment height (stem + backwall) — conservative stand-in for H",st.Hsup,"ft"],["S","Skew",g.skew,"deg"]])}
     ${checkLine("Seat width",`\\dfrac{N_{req}}{N_{prov}} = \\dfrac{${fmtT(st.NreqP)}}{${fmtT(st.Nprov)}}`,st.dc)}
+    ${iabType()==="conv"?eqB("Minimum bridge seat width (support length and bearing pad)","AASHTO 4.7.4.4; geometry",[
+      `b_{min} = \\max\\!\\left(N_{req} + g_{end},\\ 12\\,a_f + \\dfrac{L_{pad}}{2}\\right) = \\max\\!\\left(${fmtT(st.NreqP)} + ${fmtT(st.endGap)},\\ ${fmtT(afIn)} + \\dfrac{${fmtT(LpIn)}}{2}\\right) = \\max(${fmtT(bN)},\\ ${fmtT(bP)}) = ${fmtT(bMin)}\\ \\text{in}`,
+      `b_{seat} = 12(t_{st} - t_{bw}${geo.off?" - e":""}) = ${fmtT(st.seatIn)}\\ \\text{in} ${st.seatIn>=bMin-1e-6?"\\ge":"<"} b_{min}${st.seatIn>=bMin-1e-6?"":"\\ \\ \\text{(seat too narrow)}"}`,
+      `c_{front} = 12\\,a_f - \\dfrac{L_{pad}}{2} = ${fmtT(afIn-LpIn/2)}\\ \\text{in}\\,, \\qquad c_{back} = b_{seat} - 12\\,a_f - \\dfrac{L_{pad}}{2} = ${fmtT(st.seatIn-bP)}\\ \\text{in}`],
+      "a_f = CL bearing from the front face of the stem (panel I-1), L_pad = pad length along the span (panel I-10); c_front, c_back = clear distance from the pad to the seat front edge and to the backwall, both ≥ 0 required. AASHTO gives no minimum pad edge distance, so none is added; bearing on the seat concrete: <span class=\"xlink\" data-jump=\"tab-struct|o-str-bearing\">Tab 5 §5.6</span>. Masonry plates, anchor bolts and jacking room are not included."):""}
   `);
   if(S.seismic.on && R.seis && R.seis.single){
     const q=R.seis;
@@ -12581,7 +12595,7 @@ function abrModel(){
     const C=R.checks, subs=[];
     { const T=[]; let w;
       if(has("seat")){ const s=C.seat; w=topic(T,"seat","Minimum support length",ABR_AA+"Art. 4.7.4.4");
-        w.add({id:"N",label:"Support length (L = "+abrN(g.spanL,1)+" ft, H = "+abrN(s.Hsup)+" ft, skew S = "+abrN(+g.skew||0,1)+"°)",sym:"N",eq:"(8 + 0.02L + 0.08H)(1 + 0.000125S^{2})",sub:"(8 + 0.02\\cdot "+abrN(g.spanL,1)+" + 0.08\\cdot "+abrN(s.Hsup)+")(1 + 0.000125\\cdot "+abrN(+g.skew||0,1)+"^{2})",value:s.Nreq,unit:"in",d:2,ref:ABR_AA+"Eq. 4.7.4.4-1"});
+        w.add({id:"N",label:"Support length (L = "+abrN(s.Lsup??g.spanL,1)+" ft, H = "+abrN(s.Hsup)+" ft, skew S = "+abrN(+g.skew||0,1)+"°)",sym:"N",eq:"(8 + 0.02L + 0.08H)(1 + 0.000125S^{2})",sub:"(8 + 0.02\\cdot "+abrN(s.Lsup??g.spanL,1)+" + 0.08\\cdot "+abrN(s.Hsup)+")(1 + 0.000125\\cdot "+abrN(+g.skew||0,1)+"^{2})",value:s.Nreq,unit:"in",d:2,ref:ABR_AA+"Eq. 4.7.4.4-1"});
         w.add({id:"Np",label:"Required, "+s.pctN+" % of N (seismic zone "+s.zoneN+", A_s = "+abrN(s.AsN,3)+")",sym:"N_{req}",eq:"\\frac{"+s.pctN+"}{100} N",sub:"\\frac{"+s.pctN+"}{100}\\cdot "+abrN(s.Nreq),value:s.NreqP,unit:"in",d:2,ref:ABR_AA+"Table 4.7.4.4-1"});
         w.add({id:"Nv",label:"Provided: seat width less the girder-end gap",sym:"N_{prov}",eq:"12\\,b_{seat} \\minus g_{end}",sub:abrN(s.seatIn,1)+" \\minus "+abrN(s.endGap,1),value:s.Nprov,unit:"in",d:2});
         dcStep(w,"sx","seat","Support length","\\frac{N_{req}}{N_{prov}}","\\frac{"+abrN(s.NreqP)+"}{"+abrN(s.Nprov)+"}",ABR_AA+"Art. 4.7.4.4"); }
@@ -13428,7 +13442,8 @@ function inputEchoHTML(){
     ...(abElevOn()?[["Beam seat elevation (display only: the elevations of Tab 1 §1.1a)",fmt(+g.elSeat,2),"ft"]]:[]),   // ABEL
     ...(iabType()!=="integral"?[["Total bearing height h_brg","geom.elBrgH"],["Girder depth d_g","geom.elGird"],["Haunch h_h","geom.elHaunch"],["Deck thickness t_d","geom.elDeck"]].filter(q=>abElNum(q[1])!==null).map(q=>[q[0]+" (the elevations of Tab 1 §1.1a; the BR vertical couple, Tab 1 §1.6a)",fmt(abElNum(q[1]),2),"in"]):[]),   // ABEL2
     ["Span length / skew",fmt(g.spanL)+" / "+fmt(g.skew,1)+"°","ft / deg"]].concat(
-    itg?[]:g.HsupMode==="single"?[["Support-length H [4.7.4.4]","0 (single span)","ft"]]:g.HsupMode==="user"?[["Support-length H [4.7.4.4] (entered)",fmt(+g.HsupUser||0),"ft"]]:[]));
+    itg?[]:g.HsupMode==="single"?[["Support-length H [4.7.4.4]","0 (single span)","ft"]]:g.HsupMode==="user"?[["Support-length H [4.7.4.4] (entered)",fmt(+g.HsupUser||0),"ft"]]:[],
+    (!itg&&g.HsupMode!=="single"&&+g.Ljt>0)?[["Deck length to the next expansion joint, L of the support length [4.7.4.4]",fmt(+g.Ljt),"ft"]]:[]));   // ABSEAT
   h+="<h3>Materials</h3>"+echoRows([
     ["f′c / γc",fmt(m.fc)+" / "+fmt(m.gc,3),"ksi / kcf"],["fy",m.fy,"ksi"],
     itg?["Cover — pile cap and integral wall (c_wall)",fmt(m.coverT),"in"]:["Cover — footing / walls",fmt(m.coverF)+" / "+fmt(m.coverT),"in"],

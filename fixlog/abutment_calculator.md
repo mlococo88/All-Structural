@@ -18177,3 +18177,26 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Existing results:** unchanged. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`). The other sheets keep their scales in the 8 cases compared.
 - **How verified:** `tests/smoke/abutment-drawings.mjs`: the elevation in all its cases (fits, no text on text, no leader through a text, DXF valid) and a new part 5 (the restored dimensions and P3 bars, H-pile symbols, fills, girder lines, one wall outline); all abutment smokes; every sheet looked at for spread, pile, stem shelf, skew, in-line wings and integral cases.
 - **Saved data (§5):** none changed. **Other copies:** none.
+
+## 2026-12-23 — ABSEAT: bridge seat: deck length L of the support length as an input, bearing pad against the backwall, minimum seat width worked   [§4: value of L in Eq. 4.7.4.4-1 when the new input is used; a new geometry check]
+- **Request (engineer 2026-12-23):** "Also we should check min beam seat width".
+- **Problem:**
+  - The support length N was already checked (Tab 3 §3.5, AASHTO LRFD 10th Ed. 4.7.4.4), but always with L = the span length. 4.7.4.4 takes L to the next expansion joint or the end of the deck. For spans continuous over the piers N was too small, and nothing said so.
+  - A bearing pad reaching into an ordinary backwall gave no message (only the inset backwall was checked, ABBF).
+  - The smallest seat width the bridge needs was not shown.
+- **What and where (`abutment_calculator.html`):**
+  - Panel I-1, after the pier height H: new optional input "Deck length to the next expansion joint, L in N (blank = span length)", `geom.Ljt`; hidden for a single-span bridge.
+  - `computeAll`, C-9. Before: `const Nreq=(8+0.02*g.spanL+0.08*Hsup)*(1+0.000125*g.skew*g.skew);` After: `const Lsup=(HsupMode!=="single"&&+g.Ljt>0)? +g.Ljt : g.spanL;` and `const Nreq=(8+0.02*Lsup+0.08*Hsup)*(1+0.000125*g.skew*g.skew);`. `R.checks.seat.Lsup` only when it differs from the span. Entered 0 or negative: input error, the span length is used. Shorter than the span: "Check input" (right only for a hinge in the span).
+  - Before the ABBF block's end: `if(!OFF&&seatW>0){ const cB=(seatW-g.brgFront)*12-(+S.bearing.padL||0)/2; if(cB<-1e-9) warnFor("bw",… ,"err"); }`: input error when the pad runs into the backwall. The ABBF message named panel I-4 for the pad; corrected to I-10.
+  - Tab 3 §3.5: the L row says where L comes from; new block "Minimum bridge seat width (support length and bearing pad)", conventional abutment: b_min = max(N_req + g_end, 12·a_f + L_pad/2), b_seat, c_front, c_back; its note states that AASHTO gives no minimum edge distance of the pad (none added) and that masonry plates, anchor bolts and jacking room are not included. Zones 2 to 4: note that the displacement of the seismic analysis (4.7.4.3) governs where larger and is not computed.
+  - Report: N with the L used; the entered L in the input echo.
+- **Provision:** AASHTO LRFD 10th Ed. 4.7.4.4, Eq. 4.7.4.4-1 (formula unchanged).
+- **Check case (default project: span 80 ft, H = 19 ft, skew 0°, seat 36 in, g_end 4 in, pad 18 in, a_f = 1.75 ft):**
+  - Three continuous 80 ft spans, L = 240 ft: before N = 8 + 0.02(80) + 0.08(19) = 11.12 in, D/C 11.12/32 = 0.3475; after N = 8 + 0.02(240) + 0.08(19) = 14.32 in, D/C 14.32/32 = 0.4475.
+  - Minimum seat width, blank input: max(11.12 + 4, 21 + 9) = 30.0 in ≤ 36.0 in; c_front = 21 − 9 = 12 in; c_back = 36 − 21 − 9 = 6 in.
+  - Pad 34 in: 12(4.5 − 1.5 − 1.75) − 17 = 15 − 17 = −2.0 in: input error.
+- **Existing results:** unchanged while the input is blank (all saved projects), Input ID included. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`). A saved project whose pad reaches into the backwall now shows the input error.
+- **How verified:** new `tests/smoke/abutment-seat-width.mjs`; all abutment smokes, `abutment-def.test.mjs`.
+- **Saved data (§5):** new optional field `geom.Ljt`, stored only once entered; no migration needed.
+- **Other copies:** none.
+- **Open items:** none.

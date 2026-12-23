@@ -20,7 +20,7 @@ Nothing changed in the tool yet: each is a §4 change for the engineer to decide
 7. **[CALC] Minimum pile reaction counts the surcharge weight on the heel (LSv).** C11.5.6 leaves vertical live load out where it helps. Strength I minimum: 10.6 → 1.3 kip; Strength V: 12.0 → 4.8 kip. Recommended: leave LSv out for the minimum.
 8. **[CALC] Shear friction at the stem to footing joint: f_y not limited to 60 ksi (5.7.4.2).** Only matters above Grade 60. f_y = 75 ksi: V_ni 275.5 → 255.5 kip/ft, D/C 0.053 → 0.058; A_vf,min 0.432 → 0.540 in²/ft. The keeper and corbel checks do limit it. Recommended: fix.
 9. **[CALC] Punching uses the pile load of the governing pile compression state only.** No case tried changed the D/C (at A_s = 0.30, Extreme Event I gives 210 against 201 kip, but with φ = 1.0). Recommended: check every limit state, for completeness.
-10. **Labels and notes:** the support length input reads "Span length L", 4.7.4.4 uses the length of deck to the next expansion joint (matters for a continuous bridge); a service stress above 0.6·f_y is capped in the crack control check without a message (5.6.7); k_h stays at 0.5·k_h0 on soil when the wall is designed for at-rest pressure (C11.6.5.4 suggests 1.0·k_h0).
+10. **Labels and notes:** a service stress above 0.6·f_y is capped in the crack control check without a message (5.6.7); k_h stays at 0.5·k_h0 on soil when the wall is designed for at-rest pressure (C11.6.5.4 suggests 1.0·k_h0).
 
 Not compared in that review: the K_PE chart, the p-multipliers, the bearing area text of 5.6.5 and the friction coefficients behind FR.
 
