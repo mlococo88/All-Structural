@@ -16,7 +16,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
-import { loadPlaywright, chromiumPath, REPO } from '../lib.mjs';
+import { loadPlaywright, chromiumPath, CHROMIUM_ARGS, REPO } from '../lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const DIR = path.resolve(arg('dir', REPO));
@@ -42,7 +42,7 @@ ${inner ? '<div id="sc"><div id="host"></div></div>' : '<div id="host"></div>'}
 let fail = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 const pw = await loadPlaywright();
-const browser = await pw.chromium.launch({ executablePath: chromiumPath() });
+const browser = await pw.chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
 try {
   for (const inner of [false, true]) {
     const f = path.join(tmp, inner ? 'inner.html' : 'window.html'); fs.writeFileSync(f, page(inner));

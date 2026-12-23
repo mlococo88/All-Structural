@@ -73,7 +73,7 @@ function libFor(url) {
 const TYPES = { '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
 async function openPage(file, { ls, vw = 1400, vh = 1000, hash = '' } = {}) {
   const { chromium } = await loadPlaywright();
-  const b = await chromium.launch({ executablePath: chromiumPath(), timeout: 600000 });
+  const b = await chromium.launch({ executablePath: chromiumPath(), args: ['--allow-file-access-from-files'], timeout: 600000 });
   const ctx = await b.newContext({ viewport: { width: vw, height: vh } });
   const blocked = new Set();
   await ctx.route('**/*', r => {

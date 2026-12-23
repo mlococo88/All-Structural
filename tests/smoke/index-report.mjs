@@ -13,7 +13,7 @@
 // The file must sit in a full copy of the repository (it loads shared/*.js), e.g. a git worktree of origin/main.
 import fs from 'fs';
 import path from 'path';
-import { loadPlaywright, chromiumPath, libFor } from '../lib.mjs';
+import { loadPlaywright, chromiumPath, CHROMIUM_ARGS, libFor } from '../lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const FILE = path.resolve(arg('file', 'index.html')), CASE = arg('case', 'base'), OUT = arg('out', null), MODE = arg('mode', 'rep');
@@ -54,7 +54,7 @@ export const CASES = {
 
 export async function open(file, cs, { nokatex = false, vw = 1400, vh = 1000 } = {}) {
   const { chromium } = await loadPlaywright();
-  const b = await chromium.launch({ executablePath: chromiumPath() });
+  const b = await chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
   const ctx = await b.newContext({ viewport: { width: vw, height: vh } });
   await ctx.route('**/*', r => {
     const u = r.request().url();
