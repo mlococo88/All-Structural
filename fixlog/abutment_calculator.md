@@ -18310,3 +18310,15 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-new-defaults.mjs` (the check cases above; new page and Reset; projects saved with the old choices, without the fields and without the groups; projects saved with the new choices). `abutment-fr-basis`, `abutment-wind-pressure`, `abutment-stem-shelf` and `abutment-brg-front` set the old choices for their comparisons. All abutment smokes and engine tests; the Report rendered with the new and the old choices, no equation errors.
 - **Comparison with the 10th Ed. of the parts left out of the 2026-12-23 review (no change):** `KPE_A114` drawn over the printed Figure A11.4-2 (c = 0): every value on its marker. `PTFE_MU` against Table 14.7.2.5-1: all 48 values equal. Seat bearing against 5.6.5 (Eqs. 5.6.5-1 to -3, Figure 5.6.5-1): agrees; Eq. 5.6.5-4 (non-uniform stress) is not offered. Pile group: H/n with the C10.7.3.13.4 reduction instead of the p-multipliers of Table 10.7.2.4-1. The last two are questions in the pending log.
 - **Other copies:** none.
+
+## 2026-12-23 — OPOP2: a pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request (engineer 2026-12-23, with a photo of the Drawings window):** no summary cards, dashboard or other parts in a pop-out window: "I just want to see that tab".
+- **File:** `abutment_calculator.html`.
+- **Before:** the window hid the inputs and the header buttons only (`hide:'.col-in,#hdrActs'`); the page header, check summary, warnings, summary dashboard and tab bar were shown above and beside the tab.
+- **After:** `init()`, anchor `OPOP (2026-12-13`: `hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard,#tabbar'` and `css:'html.spPop #appmain{grid-template-columns:minmax(0,1fr)!important}'` (the rule for `body.abDashWide` removed: there is no summary column). The one-line "Results window (read only)" strip stays.
+- **Links to another tab:** new `abPopLink(to)`, called first in `gotoPanel()`. With no tab bar in the window, a link (e.g. "worked in Tab 5 §5.4") opens that tab in the same window with a button "← Back to <its tab>" in the strip; Back restores the tab and its scroll position. A reload (an input changed in the main window) returns to the window's own tab, as before.
+- **Main window:** unchanged. The warnings and check results are read there.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/abutment-popout.mjs`: the six parts are hidden in the 2 · Load Combinations window; a link to Tab 5 shows "← Back to 2 · Load Combinations", which returns to the tab and disappears.
+- **How verified:** the smoke above; the windows of Tabs 3, 7, 11 and the Report by screenshot, with no visible text outside the tab and the strip; `node tests/check-syntax.mjs`.
+- **Other copies:** none (`shared/popout.js` is not changed).
