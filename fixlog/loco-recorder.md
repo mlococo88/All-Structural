@@ -90,3 +90,10 @@
 - **What (index.html only; locomeetings.js unchanged):** the page minifies the script in the browser with Terser 5.31.0 (`cdn.jsdelivr.net/npm/terser@5.31.0/dist/bundle.min.js`, pinned) and escapes only `%`, `#` and line breaks → about 25k characters (28k once the browser normalizes it). Without Terser it falls back to the full text. Before the script is ready, the button's link shows an alert telling you to drag again (instead of an empty `#` link). The button's tooltip shows the size.
 - **Check:** jsdom: page builds the bookmark (25k), the URL normalized as a browser stores it decodes back to the exact minified code, and that code runs in a mock Teams meeting (captures a line, notes panel opens). Node: minified script passes the full panel test.
 - **Engineering calculations:** none.
+
+## 2026-12-23: LocoMeetings caption turn-on finds menu items by label
+
+- **Why:** in the engineer's Teams, the More menu opened and closed again without turning captions on (the known ids weren't there within 700 ms).
+- **What:** `autoCaptions()` now waits up to 3 s for the menu, and besides the known ids looks for visible `menuitem`/`menuitemcheckbox`/`menuitemradio`/`switch` elements by label: "Captions" / "Live captions" / "Show live captions" / "Turn on live captions" (not "Hide…", "Turn off…", "…settings"), or "Language and speech" then its "Show/Turn on … captions" item. A switch already on is not clicked. Closes the menu (More again, or Escape). After two tries the message lists the labels the menu showed.
+- **Check:** jsdom: menu appearing after 1.2 s with Language and speech › Show live captions (submenu after 0.6 s) → both clicked; "Captions" checkbox (aria-checked false) → clicked; no captions item → two tries, message with the labels seen.
+- **Engineering calculations:** none.

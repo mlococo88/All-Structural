@@ -79,32 +79,81 @@
      a captions toggle that already reports "on", which would turn them off. */
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function captionsShowing() { return !!document.querySelector(CC_PANEL) || !!document.querySelector('[data-tid="closed-caption-text"]'); }
+  /* Menu items by their label, for when Teams changes its internal ids. Skips our own panel. */
+  function ours(x) { return (box && box.contains(x)) || (panel && panel.contains(x)); }
+  function labelOf(x) { return ((x.getAttribute('aria-label') || '') + ' ' + (x.textContent || '')).replace(/\s+/g, ' ').trim(); }
+  function menuItems() {
+    return [].slice.call(document.querySelectorAll('[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="switch"]'))
+      .filter(function (x) { return !ours(x) && x.getClientRects().length > 0; });
+  }
+  function findItem(re, notRe) {
+    var all = menuItems();
+    for (var i = 0; i < all.length; i++) {
+      var l = labelOf(all[i]);
+      if (re.test(l) && !(notRe && notRe.test(l))) return all[i];
+    }
+    return null;
+  }
+  function waitFor(fn, ms) {
+    return new Promise(function (res) {
+      var t0 = Date.now();
+      (function poll() {
+        var r = null;
+        try { r = fn(); } catch (e) { }
+        if (r || Date.now() - t0 > ms) res(r); else setTimeout(poll, 150);
+      })();
+    });
+  }
+  function isOn(x) {
+    return x.getAttribute('data-tid') === 'closed-captions-button-on' || x.getAttribute('aria-checked') === 'true' ||
+           x.getAttribute('aria-pressed') === 'true' || /hide live captions|turn off/i.test(labelOf(x));
+  }
   function autoCaptions() {
     if (ccBusy || stopped || ccTries >= 2 || !inMeeting(document) || captionsShowing()) return;
     ccBusy = true; ccTries++; ccNote = 'Turning on captions…'; render();
     var more = document.querySelector(MORE);
-    var openMenu = function () { return more && !document.querySelector(MORE_OPEN) ? (more.click(), wait(700)) : wait(0); };
-    var closeMenu = function () { var m = document.querySelector(MORE_OPEN); if (m) m.click(); };
-    openMenu().then(function () {
-      var t = document.querySelector(CC_TOGGLE);
-      if (t) {
-        var on = t.getAttribute('data-tid') === 'closed-captions-button-on' || t.getAttribute('aria-checked') === 'true' || t.getAttribute('aria-pressed') === 'true';
-        if (!on) t.click();
-        return wait(700);
-      }
-      var lang = document.querySelector(LANG_MENU);
-      if (!lang) return wait(0);
-      lang.click();
-      return wait(700).then(function () { var b = document.querySelector(CC_TURN_ON); if (b) b.click(); return wait(700); });
-    }).then(function () {
-      closeMenu();
-      return wait(2500);
-    }).then(function () {
-      ccBusy = false;
-      ccNote = captionsShowing() ? '' : (ccTries >= 2 ? 'Couldn\'t turn on captions by itself. Turn them on: More › Language and speech › Show live captions.' : '');
-      if (!captionsShowing() && ccTries < 2) setTimeout(autoCaptions, 3000);
-      render();
-    }, function () { ccBusy = false; closeMenu(); });
+    var seen = [];
+    var closeMenu = function () {
+      var m = document.querySelector(MORE_OPEN);
+      if (m) m.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    };
+    var CAPTIONS = /^(captions|live captions|show live captions|turn on live captions)\b/i, NOT = /hide|turn off|stop|settings/i;
+    (more && !document.querySelector(MORE_OPEN) ? (more.click(), Promise.resolve()) : Promise.resolve())
+      .then(function () {
+        return waitFor(function () {
+          return document.querySelector(CC_TOGGLE) || findItem(CAPTIONS, NOT) ||
+                 document.querySelector(LANG_MENU) || findItem(/language and speech/i);
+        }, 3000);
+      })
+      .then(function (item) {
+        seen = menuItems().map(labelOf).slice(0, 12);
+        if (!item) return null;
+        var l = labelOf(item);
+        if (item.matches(LANG_MENU) || /language and speech/i.test(l)) {
+          item.click();
+          return waitFor(function () {
+            var b = document.querySelector(CC_TURN_ON);
+            if (b && !ours(b) && b.getClientRects().length > 0) return b;
+            return findItem(/(show|turn on).*captions/i, NOT) || findItem(CAPTIONS, NOT);
+          }, 3000).then(function (sub) {
+            if (!sub) { seen = menuItems().map(labelOf).slice(0, 12); return null; }
+            if (!isOn(sub)) sub.click();
+            return wait(800);
+          });
+        }
+        if (!isOn(item)) item.click();
+        return wait(800);
+      })
+      .then(function () { closeMenu(); return waitFor(captionsShowing, 4000); })
+      .then(function () {
+        ccBusy = false;
+        if (captionsShowing()) ccNote = '';
+        else if (ccTries < 2) { ccNote = ''; setTimeout(autoCaptions, 3000); }
+        else ccNote = 'Couldn\'t turn on captions by itself. Turn them on: More › Language and speech › Show live captions.' +
+                      (seen.length ? ' (Menu showed: ' + seen.join(' | ').slice(0, 220) + ')' : '');
+        render();
+      }, function () { ccBusy = false; closeMenu(); });
   }
 
   function norm(s) { return s.toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim(); }
