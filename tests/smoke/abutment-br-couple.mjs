@@ -57,14 +57,17 @@ r = await run('S.longit.computeBR=true;' + ELEV);
 check(r.c && near(r.c.h, 11.58333) && near(r.c.P, 6.64594) && near(r.BR.V, -6.64594) && near(r.BR.Mv, -6.64594 * 5.25) && !r.warn.length,
   `couple: h ${r.c && r.c.h.toFixed(3)} ft, P ${r.c && r.c.P.toFixed(3)} kip, V = -P (uplift) at x_brg 5.25 ft`);
 check(near(r.V0 - noC.V0, -1.75 * 6.64594, 1e-3) && near(r.V1 - noC.V1, 1.75 * 6.64594, 1e-3), `Strength I: usual permutation -1.75P, reversed (BR toward the backfill) +1.75P: ${(r.V0 - noC.V0).toFixed(3)} / ${(r.V1 - noC.V1).toFixed(3)}`);
-check(near(r.bearing.V, 1561.6821, 1e-3) && near(r.bearing.dc, 0.546166, 1e-5) && r.nFail === noC.nFail, `spread footing bearing: V 1573.31 -> ${r.bearing.V.toFixed(2)}, D/C 0.5490 -> ${r.bearing.dc.toFixed(4)}`);
+// ABRW (2026-12-23): bearing also without the vertical LS over the heel; it governs with the smallest wall weight: V = 1195.075 kip, M_V - M_H = 9859.933 - 6375.501 = 3484.432:
+// e = 6.5 - 3484.432/1195.075 = 3.5843 ft, q = 1195.075/((13 - 7.1687) x 44) = 4.6577 ksf, / 8.10 = 0.57503 (with LS_v: 1561.68 kip, 0.546166)
+check(near(r.bearing.V, 1195.0746, 1e-3) && near(r.bearing.dc, 0.57503, 1e-5) && r.nFail === noC.nFail, `spread footing bearing: V ${r.bearing.V.toFixed(2)} kip, D/C ${r.bearing.dc.toFixed(4)}`);
 check(r.stemMu === noC.stemMu && near(r.seat - noC.seat, 1.75 * 6.64594 / 6, 1e-3), `stem M_u unchanged; seat bearing P_u + 1.75 x P/N = +${(r.seat - noC.seat).toFixed(3)} kip (AB-5)`);
 r = await run('S.longit.computeBR=true; S.dist.shBR=10;' + ELEV);
 check(near(r.c.P, 6.64594), 'not x the BR share');
 r = await run('S.fnd.branch="pile"; S.longit.computeBR=true;' + ELEV);
 // ABR10 (2026-12-23): P_min without the vertical LS over the heel [C11.5.6], LS_v = 1.75 x 52.8 kip at 4.0 ft from the pile centroid:
 // -3.91336 - 92.4 (1/24 + 4.0 x 4.25/289) = -3.91336 - 9.28529 = -13.19865 kip (without the couple -3.64 - 9.29 = -12.93)
-check(near(r.pc, 122.22212, 1e-3) && near(r.pu, -13.19865, 1e-3), `piles: P_max 122.92 -> ${r.pc.toFixed(2)}, P_min -12.93 -> ${r.pu.toFixed(2)} kip`);
+// ABRW (2026-12-23): P_max also without LS_v, toe row at -4.25 ft: 122.22212 - 92.4 (1/24 - 4.0 x 4.25/289) = 122.22212 + 1.58529 = 123.80741 kip
+check(near(r.pc, 123.80741, 1e-3) && near(r.pu, -13.19865, 1e-3), `piles: P_max 124.50 -> ${r.pc.toFixed(2)}, P_min -12.93 -> ${r.pu.toFixed(2)} kip`);
 r = await run('S.fnd.branch="pile"; S.longit.computeBR=true; S.dist.shBR=0;' + ELEV);
 check(near(r.V1 - r.V0, 2 * 1.75 * 6.64594, 1e-3), 'share 0 (no H_BR here): the reversed permutations still run (P down)');
 

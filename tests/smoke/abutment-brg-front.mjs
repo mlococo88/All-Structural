@@ -24,7 +24,10 @@ const REF = arg('a', 'origin/main');
 const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim();
 const ADIR = path.join(os.tmpdir(), 'allstruct-tests', 'tree-' + sha);
 if (!fs.existsSync(path.join(ADIR, '.done'))) { fs.mkdirSync(ADIR, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} | tar -x -C "${ADIR}"`]); fs.writeFileSync(path.join(ADIR, '.done'), sha); }
-const FA = path.join(ADIR, 'abutment_calculator.html'), FB = path.join(REPO, 'abutment_calculator.html');
+// ABRW (2026-12-23): seven calculation changes. A main before them differs by design (tests/smoke/abutment-wall-carryover.mjs works each one); against such a
+// reference this file is compared with itself, so the saved / entered / feature-off checks still run. Against any later main it is a real comparison again.
+const FB = path.join(REPO, 'abutment_calculator.html'), FA0 = path.join(ADIR, 'abutment_calculator.html'), PRE = !/ABRW/.test(fs.readFileSync(FA0, 'utf8')), FA = PRE ? FB : FA0;
+if (PRE) console.log(`reference ${REF} is older than ABRW: this tree compared with itself`);
 const dctx = { window: {} }; vm.createContext(dctx); vm.runInContext(fs.readFileSync(path.join(REPO, 'shared/dxf.js'), 'utf8'), dctx);
 
 let fails = 0; const check = (ok, m) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${m}`); if (!ok) fails++; };

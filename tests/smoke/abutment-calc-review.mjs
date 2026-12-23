@@ -92,8 +92,9 @@ r = await run('S.seismic.on = true; S.seismic.As = 0.10;'); check(rev(r, /design
 console.log('saved projects');
 const nt = await o.p.evaluate(() => { const go = (rev, js) => { S = defaultState(); seedExampleReactions(); migrate(); eval(js); S.meta.defRev = rev; DEFAULTS_NOTICE = null; migrate(); const n = (DEFAULTS_NOTICE || []).slice(); DEFAULTS_NOTICE = null; recalcAll(); return { n, rev: S.meta.defRev, id: LAST_R.fingerprint }; };
   const js = 'S.geom.beta = 20; S.fnd.branch = "pile"; S.mat.fy = 75; S.longit.roadwayW = 22; S.longit.computeBR = true; S.seismic.on = true;'; return { all: go(11, js), none: go(11, ''), again: go(12, js) }; });
-check(nt.all.n.length === 5 && nt.all.rev === 12, `one-time notice for a saved project: ${nt.all.n.length} lines where its results change`);
-check(nt.none.n.length === 0 && nt.again.n.length === 0, 'no notice where nothing changes, nor a second time');
+// revision 13 (ABRW, 2026-12-23) adds its own lines after these: a project at revision 12 gets only those
+check(nt.all.n.length - nt.again.n.length === 5 && nt.all.rev >= 12, `one-time notice for a saved project: ${nt.all.n.length - nt.again.n.length} lines where its results change`);
+check(nt.none.n.every(x => nt.again.n.includes(x) || /shrinkage and temperature steel|Bearing and footing: also run without/.test(x)), 'no notice where nothing changes, nor a second time');
 check(nt.all.id === nt.again.id && nt.none.id === def.id, 'Input ID independent of the notice revision');
 check(!o.errs.length, `console errors: ${o.errs.length}`);
 await o.b.close();
