@@ -7089,3 +7089,38 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Shown in the tool:** Stem tab Steps 1, 3, 4, 6 and Mid Steps 1, 2; Footing tab Heel Steps 1 to 3, Toe Step 3, extreme-event card, shear key; Stability Step 9; the check summary; the Report (same steps); the Manual. Notes on each card state the decisions.
 - **How verified:** `tests/smoke/retaining-wall-checks.mjs`, cases `RVWA` (10 cases with the numbers above), and all other cases of that file; the `retaining-wall-*` smokes; `retwall-gravity*.test.mjs`. Old and new `calcAll` on 600 random walls: every ACI wall with level backfill and tension-controlled sections has identical results. Two older expected values changed: the default AASHTO S1 extension 13.22 → 13.42 in (S3 #3 @ 9 → @ 8), and the β 20° heel above.
 - **Saved data (§5):** none. Automatic bars can come out larger; entered bars are kept. **Other copies:** none.
+
+## 2026-12-23 — RVWB: collision spread at each height, column arm, bearing with the resultant off the base, railing force   [calculation change (§4); more conservative, except the column arm]
+- **Request (engineer):** "Yes, fix the calculations first, then the drawings and 3D", on the 2026-12-23 review. Closes RVW-6, RVW-7, RVW-8 and RVW-9.
+- **Where:** `calcAll` in `Retaining Wall Designer.html`, tag `RVWB`; `apps/retaining-wall/gravity.js` (item 1).
+
+### 1. 45° collision spread (RVW-6), cantilever and gravity wall
+- **Problem:** with the "45° spread" option the collision force per foot was F_t / min(L_joint, L_t + 2H_s) at every height. The spread is narrower higher up, so the upper stem was under-designed. The default (full section between joints, MassDOT §3.3.2.4) is not affected.
+- **Before:** `const Ldist = (A.ct_dist === 'spread') ? Math.min(A.ct_ljoint, A.ct_wh + 2*inp.Hs) : A.ct_ljoint;`, and `ctR.CT_h` at the base, at mid-height and in `MuE` along the height. Gravity: `a.ct_wh + 2 * Hb` at every section.
+- **After:** `const LdistAt = z => (A.ct_dist === 'spread') ? Math.min(A.ct_ljoint, A.ct_wh + 2*Math.max(0, z)) : A.ct_ljoint;` with z = depth below the stem top; `CT_h` = base (z = H_s, unchanged, also for the stability), `CT_mid` at H_s/2 for `Mu_stemT_ct` and `Vu_stemT_ee2`, `ctAt(z)` in `MuE`. Gravity: `a.ct_wh + 2 * Math.min(Hb, H - yc)`.
+- **Provision:** AASHTO LRFD 10th Ed. Art. 3.6.5.1 (force) and the 45° distribution chosen in the tool (as for deck overhangs, Art. A13.4.2). The spread starts from L_t at the top of the stem.
+- **Check case (cantilever):** H_s 12, stem 18/12 in, TL-5 (80 kip, L_t 10 ft, 34 in), L_joint 41. Base 80/(10 + 24) = 2.353 k/ft (unchanged). Mid-height: 80/(10 + 12) = **3.636** k/ft (was 2.353); M_CT 3636(6 + 2.833) = **32121** (was 20784); M_u 2511 + 32121 = **34632** (was 23295) lb-ft/ft; S3 #4 @ 6 → **#5 @ 6**. With #4 @ 6 entered: M_u/M_n 0.935 → **1.390**, FAIL.
+- **Check case (gravity):** H 10 ft, top 2 ft, back batter 4 ft, no footing, TL-5. At 1 ft below the top: b 2.4 ft, CT 80/12 = 6.667 k/ft (was 2.667), M ≈ 6667(3.833)(12) = 306.8 kip-in, S 1659 in³, f_t 184.9 − 1.0 = **183.9** psi against 164.3: **1.119**, FAIL (was 0.444).
+
+### 2. Column reaction arm (RVW-8)
+- **Problem:** "center" and "back" were taken on the base thickness, but the column sits on the top of the stem and the front face is vertical. The arm about the toe was too long.
+- **Before / after:** `inp.Lt + ts_bot_ft / 2` → `inp.Lt + ts_top_ft / 2`; `inp.Lt + ts_bot_ft` → `inp.Lt + ts_top_ft`. "Front" is unchanged. The option labels now say "stem top".
+- **Provision:** statics.
+- **Check case:** default wall with stem 24/12, D 10 kip/ft: arm 4.0 → **3.5** ft; ΣV 27145; e 0.735 → **0.919** ft; q_max 2796 → 27145/13(1 + 6(0.919)/13) = **2974** psf; FS overturning 10.54 → 10.24. Less conservative only where the arm toward the toe helps the heel side (resultant behind the centre).
+
+### 3. Bearing with the resultant off the base (RVW-7)
+- **Problem (ACI):** with x̄ ≤ 0 (or ≥ B) or ΣV ≤ 0 the pressures are set to 0, so bearing showed "0.00 ksf, PASS".
+- **Before / after:** `bearing_ok = q_max <= inp.qa` → `brg_off = !(SumV > 0) || x_R <= 0 || x_R >= B; bearing_ok = !brg_off && q_max <= inp.qa` (D/C ∞). The eccentricity checks (ACI limit, AASHTO Strength, Extreme Event I and II) also need a net downward load.
+- **Provision:** statics (soil in compression only).
+- **Check case:** default wall, L_h 2, L_t 1, no eccentricity limit: x̄ (16033 − 16402)/6142.5 = **−0.060** ft; PASS → **FAIL**.
+
+### 4. Barrier yield line: F_t (RVW-9)
+- **Problem:** R_w was compared with the wall collision force of MassDOT Table 3.3.2-1 (28 kip on 5 ft for TL-4). That is a pseudo-static force for the wall. Art. A13.3.1 compares R_w with F_t of Table A13.2-1.
+- **Before / after:** `Lt_c = A.ct_wh`, `Rw >= A.ct_h` → F_t and L_t from the table: TL-2 / TL-3 54 kip, 4.0 ft (TL-3 values); TL-4 54, 3.5; TL-5 124, 8.0. Manual level: the entered values. The wall itself keeps the MassDOT force.
+- **Provision:** AASHTO LRFD 10th Ed. Art. A13.2, Table A13.2-1, Art. A13.3.1 (table values as in the abutment tool, `WING_TL`; the book was not available).
+- **Check case:** TL-4, H 3.0 ft, M_b 0, M_w 18, M_c 16, interior: L_c 1.75 + √(1.75² + 8(3)(18)/16) = 7.233 ft; R_w 2/(14.466 − 3.5)(144 + 16(7.233²)/3) = **77.2** kip ≥ **54** (was 88.2 ≥ 28). With M_w 10, M_c 9: R_w **43.2** < 54, FAIL (was 49.4 ≥ 28, OK).
+
+### All four
+- **Shown in the tool:** Stability Step 3 (arm), Step 6, Step 7, Step 7c; Stem Mid Step 1 (also the Extreme Event II total at mid-height); the scorecard and check summary; the same steps in the Report; the Manual; notes on the spread and on the source of F_t. Gravity: assumption note.
+- **How verified:** `tests/smoke/retaining-wall-checks.mjs`, cases `RVWB`; `tests/engine/retwall-gravity.test.mjs` (gravity case); the other retaining-wall smokes. Default projects (ACI and AASHTO) have the same results.
+- **Saved data (§5):** none (same option values). **Other copies:** none.

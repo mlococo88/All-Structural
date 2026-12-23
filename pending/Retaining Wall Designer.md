@@ -4,14 +4,10 @@ Open items, decisions for the engineer and notes from other chats for `Retaining
 
 ## Open
 
-**RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1, 2, 4, 5 and γ3 are done (fix log RVWA). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
+**RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1, 2, 4 to 9 and γ3 are done (fix log RVWA, RVWB). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
 
 Calculations, a wall can pass that should not:
 - RVW-3 [R] **Wind reaction P_WL is not in stability, bearing or the footing (ACI and AASHTO), and there is no warning** (2496). L_h 4, φ 34, μ 0.6, D 4 k/ft, W −12 k/ft: FS sliding 2.70 with or without W; with D + 0.6W, 1.31. ASCE 7 §2.4.1.
-- RVW-6 [R] **"45° spread" collision uses the spread length at the stem base at every height** (3059, 3516, 3971; `gravity.js` 151). Cantilever TL-5: D/C 1.36 above the end of S1, shown as pass. Gravity TL-5 at 1 ft: 0.61 shown, 1.53 at the level. The default (full section) is not affected.
-- RVW-7 [R] **Bearing shows 0.00 ksf, PASS, when the resultant is off the base** (2801, 2781). Other checks catch it unless the eccentricity limit is "none" (older ACI projects).
-- RVW-8 [R] **Column reaction arm** (2499): taken at the centre or back of the stem base, not of the stem top, with the front face vertical. Stem 24/12, D 10 k/ft: arm 4.0 ft against 3.5; q 3.14 against 3.39 ksf.
-- RVW-9 [1] **Barrier yield line compares R_w with the pseudo-static collision force** (3166; 28 kip for TL-4) and not F_t of Table A13.2-1 (54 kip).
 - RVW-10 [1] AASHTO: permanent column load left out of Strength Ia; no column load in Extreme Event II bearing.
 
 Decisions for the engineer (not clear errors):

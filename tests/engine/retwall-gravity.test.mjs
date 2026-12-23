@@ -81,6 +81,14 @@ test('Footing projections: the toe by hand, and every combination in equilibrium
   const q1 = q.qf + (q.qb - q.qf) * s / r.G.B; near(t.Mu, q1 * s * s / 2 + (q.qf - q1) * s * s / 3 - 0.9 * 300 * s * s / 2, 0.5);
   near((q.qf + q.qb) / 2 * r.G.B, r.ftg.heel.out[0].q.ok ? 1.2 * r.base.L.filter(l => l.type === 'DC' || l.type === 'EV').reduce((u, l) => u + l.V, 0) : 0, 1e-6);
 });
+test('RVWB: the 45° collision spread at each section, by hand', () => {
+  // TL-5: 80 kip, L_t 10 ft, 34 in above the top. Base: 80/(10 + 20) = 2.667 k/ft. At 1 ft below the top: 80/12 = 6.667 k/ft, arm 3.833 ft
+  const a = { ...A0, ct_enable: true, ct_h: 80, ct_h_app: 34, ct_wh: 10, ct_ljoint: 40, ct_dist: 'spread', ct_phi: 1, ct_ecc_div: 3, ct_eh: 'zero' }, r = G.calc(g0({ mode: 'AASHTO', a }), fn);
+  near(r.base.L.find(l => l.id === 'CT').H, 80000 / 30, 1e-6);
+  const o = r.rows.find(q => /^EE II/.test(q.k) && Math.abs(q.z - 1) < 1e-9), P = 0.5 / 3 * 120, V = 150 * 2.2 + 120 * 0.4 / 2, S = 12 * 28.8 ** 2 / 6;
+  near(o.H, 80000 / 12 + P, 1e-6); near(o.V, V, 1e-6); near(o.ft, o.M / S - V / (12 * 28.8), 1e-6); near(o.M, 306823, 1); near(r.checks.secT.dc, 1.119, 0.001);   // was 0.444
+  near(G.calc(g0({ mode: 'AASHTO', a: { ...a, ct_dist: 'section' } }), fn).rows.find(q => /^EE II/.test(q.k) && Math.abs(q.z - 1) < 1e-9).H, 80000 / 40 + P, 1e-6);
+});
 test('Input errors stop the calculation and name the field', () => {
   for (const [o, id] of [[{ H: NaN }, 'grav_H'], [{ bt: 0 }, 'grav_bt'], [{ Lh: 1 }, 'grav_Lh'], [{ ep: 'coulomb', tf: 18, Lh: 1 }, 'grav_ep'], [{ beta: 30 }, 'beta'], [{ kh: 0.7 }, 'kh'], [{ WL: 5 }, 'col_WL'], [{ loss: 24 }, 'grav_loss'], [{ PD: NaN }, 'col_DL']]) {
     const r = G.calc(g0(o), fn); assert.ok(r.fatal, id); assert.ok(r.inputErrors.some(e => e[0] === id), `${id}: ${JSON.stringify(r.inputErrors)}`);
