@@ -30,8 +30,9 @@
     <h2>1. Add the bookmark (once)</h2>
     <ol>
       <li>Show your favorites/bookmarks bar: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li>
-      <li>Drag this button onto the bar:<br><a id="bm" class="bm wait" href="#">Loading…</a></li>
+      <li>Drag this button onto the bar:<br><a id="bm" class="bm wait">Loading…</a></li>
     </ol>
+    <p class="note">Wait until the button turns dark and says <b>LocoMeetings</b> before dragging. Each update needs a fresh drag (delete the old bookmark).</p>
     <p class="note">If dragging doesn't work: <button id="copy" type="button">Copy the bookmark code</button>, then right-click the bar › <b>Add page</b> (Chrome) or <b>Add favorite</b> (Edge), name it <b>LocoMeetings</b>, and paste the code as the URL.</p>
   </div>
 
@@ -59,20 +60,34 @@
     </ul>
   </div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/terser@5.31.0/dist/bundle.min.js"></script>
 <script>
 (function () {
   var link = document.getElementById('bm');
   var code = '';
+  // Until the script is ready, a dragged button only says so (instead of doing nothing).
+  link.href = "javascript:alert('LocoMeetings: that bookmark was made before the setup page finished loading. Delete it and drag the button again.')";
+  /* Long bookmarks can get cut off when dragged, so the script is minified (Terser) and
+     only %, # and line breaks are escaped. Without Terser it falls back to the full text. */
+  function toBookmark(src) {
+    return 'javascript:' + src.replace(/%/g, '%25').replace(/#/g, '%23').replace(/\r?\n/g, '%0A');
+  }
   fetch('locomeetings.js', { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(function (src) {
-      code = 'javascript:' + encodeURIComponent(src);
+      var small = window.Terser ? Terser.minify(src, { compress: true, mangle: true }).then(function (m) { return m.code; }, function () { return src; })
+                                : Promise.resolve(src);
+      return small;
+    })
+    .then(function (min) {
+      code = toBookmark(min);
       link.href = code;
       link.textContent = 'LocoMeetings';
       link.className = 'bm';
+      link.title = 'Drag me to your bookmarks bar (' + Math.round(code.length / 1000) + 'k characters)';
       link.onclick = function (e) { e.preventDefault(); alert('Drag this button to your bookmarks bar, then click it there during a Teams meeting.'); };
     })
-    .catch(function () { link.textContent = 'Couldn\'t load the script; open this page from GitHub Pages.'; });
+    .catch(function () { link.textContent = 'Couldn\'t load the script; reload this page.'; });
   document.getElementById('copy').onclick = function () {
     if (!code) return;
     navigator.clipboard.writeText(code).then(function () { alert('Copied. Paste it as the bookmark\'s URL.'); });

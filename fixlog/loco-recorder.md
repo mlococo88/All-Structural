@@ -83,3 +83,10 @@
 - **Saved data:** session and Past now keep `notes` and `actions`; the .txt gets MY NOTES and ACTION ITEMS after the Attendees line, then TRANSCRIPT. Notes or action items alone count as content (meeting-end save, Stop, crash recovery).
 - **Check:** jsdom mock: notes typed, one action, a transcript line quoted into the notes, mark, two speakers → saved text has MY NOTES (with the quote), "- [Mario] Send bearing details - due Fri 12/26", TRANSCRIPT; notes and actions cleared for the next meeting; Hide brings back the small box.
 - **Engineering calculations:** none.
+
+## 2026-12-23: LocoMeetings bookmark too long after the notes panel
+
+- **Why:** the engineer's new bookmark did nothing. The notes panel took the bookmark from about 38k to about 62k characters (full `encodeURIComponent` of the unminified script); long bookmark URLs can be cut off when dragged, and a cut-off script never runs.
+- **What (index.html only; locomeetings.js unchanged):** the page minifies the script in the browser with Terser 5.31.0 (`cdn.jsdelivr.net/npm/terser@5.31.0/dist/bundle.min.js`, pinned) and escapes only `%`, `#` and line breaks → about 25k characters (28k once the browser normalizes it). Without Terser it falls back to the full text. Before the script is ready, the button's link shows an alert telling you to drag again (instead of an empty `#` link). The button's tooltip shows the size.
+- **Check:** jsdom: page builds the bookmark (25k), the URL normalized as a browser stores it decodes back to the exact minified code, and that code runs in a mock Teams meeting (captures a line, notes panel opens). Node: minified script passes the full panel test.
+- **Engineering calculations:** none.
