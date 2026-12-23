@@ -199,7 +199,7 @@
       const latS = sc({ EHh: gm, ESh: 1.5, LSh: 1.75, WAh: 1 }, eta);
       S.gm = gm; S.eta = eta; S.em = em;
       S.Fx = Object.assign(sc({ DC: 1.25, EV: 1.35, EHv: gm, ESv: 1.5, LSv: 1.75, PD: 1.25, PL: 1.75 }, eta), { WAu: em }, latS);
-      S.Fn = Object.assign(sc({ DC: 0.9, EV: 1, EHv: 0.9, ESv: 0.75 }, em), { WAu: eta }, latS);
+      S.Fn = Object.assign(sc({ DC: 0.9, EV: 1, ESv: 0.75 }, em), { WAu: eta, EHv: gm * eta }, latS);   // GRAVF (2026-12-23): the vertical part of the thrust takes the horizontal part's factor
       S.mx = comb(P0, S.Fx, 0); S.mn = comb(P0, S.Fn, 0);
       const f = a.base_fric; S.tan = f === 'full' ? Math.tan(rad(g.phi)) : f === 'precast' ? 0.8 * Math.tan(rad(g.phi)) : f === 'manual' ? Math.tan(rad(a.delta_b)) : Math.tan(rad(2 * g.phi / 3));
       S.fricTxt = f === 'full' ? 'tan φ' : f === 'precast' ? '0.8 tan φ' : f === 'manual' ? 'tan δ_b' : 'tan(⅔φ)';

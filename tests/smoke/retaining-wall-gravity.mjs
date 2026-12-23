@@ -25,6 +25,7 @@ for (const mode of ['ACI', 'AASHTO']) for (const [nm, o] of cases) {
     if (mode === 'ACI') { const S = g.st, L = [['ΣV', S.svc.V, c.SumV], ['FS overturning', S.FOT, c.FOS_OT], ['FS sliding', S.FSL, c.FOS_SL]];
       if (!o.kh && !o.incl_passive) L.push(['e', S.e, c.e], ['q_max', S.q.max, c.q_max]); if (o.kh) L.push(['ΔP_E', g.base.S.dPE, c.Pe_inc]); return L; }
     const S = g.lr, a = c.aashtoR, L = [['H', S.mn.H, a.H_drive_str], ['R', S.Rs, a.R_slide], ['e', S.e, a.e_A], ['q I', S.qx.q, a.q_ult_A], ['q Ia', S.qi.q, a.q_ult_Ia], ['q_R', S.qR, a.q_R_A]];
+    if (o.beta) { L.splice(1, 2, ['R less the 1.50 against 0.90 on P_v (GRAVF)', S.Rs - g.g.a.phi_tau * S.tan * (S.Fn.EHv - 0.9) * g.base.L.find(l => l.id === 'EHv').V, a.R_slide]); L.splice(3, 1); }   // sloping fill: the gravity wall factors the vertical part of the thrust as the horizontal
     if (S.ee1) S.ee1.cs.forEach((k, i) => { const q = a.ee1[i ? 'c2' : 'c1']; L.push(['EE I sliding ' + i, k.dS, q.dcS], ['EE I e ' + i, k.e, q.e], ['EE I bearing ' + i, k.dB, q.dcB]); });
     if (S.ee2) { const q = a.ct.ee2; L.push(['EE II sliding', S.ee2.gS.dS, q.sliding_dcr_ct], ['EE II e', S.ee2.gE.e, q.e_ct], ['EE II q', S.ee2.gB.q.q, q.q_ult_ct]); }
     return L; }, { mode, o, base });

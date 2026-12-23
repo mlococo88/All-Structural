@@ -6997,3 +6997,18 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - **Explained differences (A), both conservative in the tool:** (1) the surcharge thrust is horizontal in the tool; the example leans it at δ. (2) Strength I (min) factors the vertical part of the earth thrust by 0.90 (as the cantilever wall, engineer's decision RWBK); the example uses 1.50, the factor of the horizontal part. With the example's two conventions applied to the tool's own components, every published value is reproduced: 1.54, 2.85, 0.097 m, 71.48 / 43.60 kPa; 0.97, 0.414 m, 85.30 kPa.
 - **Not covered by a published example:** Extreme Events I and II, 0.7E, the no-tension option, toe and heel strength. The Mononobe-Okabe thrust is tested against a trial-wedge search (GRAV).
 - **Open item:** the 1.50 / 0.90 question, in the pending log. **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-23 — GRAVF: gravity wall, AASHTO Strength I (min): vertical part of the earth thrust factored by γ_EH max, not 0.90 (engineer decision 2026-12-23)   [calculation change (§4); less conservative]
+- **Problem:** Strength I (min) factored the vertical part of the thrust by 0.90 and the horizontal part of the same force by 1.50. The published examples (GRAVV source A; FHWA HI-98-032 §11.4) use one factor for both. Closes the pending-log item from GRAVV.
+- **Where:** `apps/retaining-wall/gravity.js`, anchor `S.Fn = Object.assign(`.
+- **Before:** `S.Fn = Object.assign(sc({ DC: 0.9, EV: 1, EHv: 0.9, ESv: 0.75 }, em), { WAu: eta }, latS);`
+- **After:** `S.Fn = Object.assign(sc({ DC: 0.9, EV: 1, ESv: 0.75 }, em), { WAu: eta, EHv: gm * eta }, latS);` (`gm` = 1.50 active, 1.35 at rest). The assumption note in `gravity-ui.js` (Overview tab and Report) states it.
+- **Affects:** Strength I (min) sliding, eccentricity, bearing, wall sections, toe and heel, only where the thrust has a vertical part (Coulomb, or a sloping backfill). Unchanged: ACI / IBC, Strength I (max), extreme events, and the cantilever wall (0.90, decision RWBK).
+- **Governing provision:** AASHTO LRFD 10th Ed. Tables 3.4.1-1 and 3.4.1-2 (γ_EH 1.50 active, 1.35 at rest). One factor for both parts: C3.4.1 and C11.5.6, as cited by source A (the commentary itself was not read).
+- **Check case:** H 10 ft, top 2 ft, front batter 3 ft, vertical back, no footing (B 5 ft); concrete 150 pcf; soil 120 pcf, φ 30°, level; Coulomb δ 15°; tan δ_b = tan 30°.
+  - K_a 0.3014; P = 0.3014(120)(10²)/2 = 1808.5 lb; P_h 1746.9 at 3.333 ft; P_v 468.1 at 5 ft; body 5250 lb, M 16500 lb-ft.
+  - Before: ΣV 0.9(5250) + 0.9(468.1) = 5146; R 2971; D/C 2620/2971 = **0.882**; e 2.5 − (14850 + 2106 − 8734)/5146 = **0.902** ft; q 5146/3.195 = **1611 psf**.
+  - After: ΣV 4725 + 1.5(468.1) = 5427; R 3133; D/C 2620/3133 = **0.836**; e 2.5 − (14850 + 3511 − 8734)/5427 = **0.726** ft; q 5427/3.547 = **1530 psf**.
+  - Published 4 m wall (GRAVV A): sliding capacity / demand 0.868 → 0.919 (published 0.97; the rest is the horizontal surcharge); e 0.593 → 0.494 m. Crest 0.70 m: 0.919 → 0.970 (published 1.02).
+- **How verified:** `tests/engine/retwall-gravity.test.mjs` (the check case), `retwall-gravity-published.test.mjs`, `tests/smoke/retaining-wall-gravity.mjs` (level backfill still equal to `calcAll`; with a sloping backfill the difference is only this factor).
+- **Saved data (§5):** none. **Other copies:** none (`calcAll` keeps 0.90 by decision).
