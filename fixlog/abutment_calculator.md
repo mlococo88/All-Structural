@@ -18156,4 +18156,24 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-figures-3d.mjs` (marker rendered; no figure text cut off; every view fills the frame for spread, pile, integral and semi-integral abutments; bar counts; H-pile outline and orientation; project and results unchanged by the layer); all abutment smokes and `abutment-def.test.mjs`; screenshots before and after.
 - **Saved data (§5):** none changed. New per-browser key `abutcalc_d3Rebar_v1` ("1" shown, "0" or absent hidden), as `abutcalc_d3ApSlab_v1`; not in the project or its exports.
 - **Other copies:** none.
-- **Open items:** the drawing sheets (H-pile symbols on the plan, fills of the cut-off details, front elevation sheet) follow in the next PR.
+- **Open items:** none (the drawing sheets: ABDW3, below).
+
+## 2026-12-23 — ABDW3: drawing sheets: front elevation, H-pile symbols, dimensions and bars that a comment had disabled, filled cut-off details, texts off the lines   [§4: no formula, factor, unit or code reference; display only]
+- **Request (engineer 2026-12-23):** "see what we can do to improve the graphics, drawings and 3d model" (second part; the first is AB3G, ABFG).
+- **Errors found and corrected on the sheets:**
+  - Three lines of `abdwBuild` had drawing calls after a `//` comment on the same line, so they never ran. Before → after: a line break after the comment.
+    - Abutment section, "ABBF2: front face of stem to CL BRG., a_f (panel I-1)": the dimensions bearing to backwall and backwall thickness were missing.
+    - Bridge seat detail, "ABBF2": the same two dimensions.
+    - Reinforcement, "ABSS: from the slab top": the top bars P3 of the approach slab were not drawn, though called out.
+    - The rest of the file was searched for the same fault: none, and none in a calculation.
+  - Bridge seat detail, conventional abutment: a second outline drew a line across the backwall at the top of the bearing. `else{` (after `if(G.off){…}`) → `else if(G.semi){`; that outline is the end diaphragm's.
+  - The same detail drew the approach slab up to the top of the backwall also when it is stepped on the stem shelf: top `G.yTop` → `ap.yT`.
+- **New sheet 3 "ABUTMENT ELEVATION"** (`sheet("elev",…)`, after the footing plan; the sheets after it move up by one, "APPROACH SLAB (SHEET n)" follows): front face seen from the span: footing, stem, backwall (or cap and end diaphragm), bearings, girder lines G1…, piles, wingwalls (in line: drawn; U: hidden), lengths, heights, girder and pile spacings, elevations of Tab 1 §1.1a. The sheet notes state: seat and wall top drawn level, steps and cross slope not inputs; joints, weep holes and drainage: detailer; pile length not to scale.
+- **Changed:**
+  - Footing plan: H-piles as their section and orientation (`d3HPts`), the number beside the pile, clear of the wall lines and the bearings (was a dashed square with the number inside). Round and square piles as before.
+  - Cut-off details (seat, stem and footing joint, pile in the footing, section A-A, shelf) filled up to their break lines (`cut()`), as the closed sections. "Section fills: Off" as before. The note on the Drawings tab says so.
+  - Texts moved off lines: N and its requirement beside the dimension, D1 ℓ_d beside its line, joint callouts beyond the footing outline, wall names off the break lines and bars, CL ROADWAY at the far end. `dH` has a new argument `up` (value above the line).
+- **Check case (default project):** 6 girders at 8 ft on a 44 ft abutment: end distances (44 − 5 × 8)/2 = 2 ft; heights 3 + 14 + 5 = 22 ft. Section: stem 4.5 ft = a_f 1.75 + 1.25 + backwall 1.5 ft, now all three dimensioned.
+- **Existing results:** unchanged. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`). The other sheets keep their scales in the 8 cases compared.
+- **How verified:** `tests/smoke/abutment-drawings.mjs`: the elevation in all its cases (fits, no text on text, no leader through a text, DXF valid) and a new part 5 (the restored dimensions and P3 bars, H-pile symbols, fills, girder lines, one wall outline); all abutment smokes; every sheet looked at for spread, pile, stem shelf, skew, in-line wings and integral cases.
+- **Saved data (§5):** none changed. **Other copies:** none.

@@ -10505,7 +10505,7 @@ function d3GirderLoads(beams,pos,Lab,at,T,scaleF){
 // H-pile outline in plan as [x, z] offsets, ft: x normal to the abutment, z along it; weak axis bent by the longitudinal load = web along z
 function d3HPts(sk,weak){ const d=sk.d/12, bf=sk.bf/12, tf=sk.tf/12, tw=sk.tw/12;
   return [[-bf/2,-d/2],[bf/2,-d/2],[bf/2,-d/2+tf],[tw/2,-d/2+tf],[tw/2,d/2-tf],[bf/2,d/2-tf],[bf/2,d/2],[-bf/2,d/2],[-bf/2,d/2-tf],[-tw/2,d/2-tf],[-tw/2,-d/2+tf],[-bf/2,-d/2+tf]].map(q=>weak? q : [q[1],q[0]]); }
-/* the bars of the Tab 5 §5.7 schedule, conventional and semi-integral abutments (positions: abdwBars, as drawing sheet 3), at their spacings along
+/* the bars of the Tab 5 §5.7 schedule, conventional and semi-integral abutments (positions: abdwBars, as the reinforcement drawing sheet), at their spacings along
    the abutment; not drawn: approach slab, shelf, wingwall, seat mat and end diaphragm bars */
 function d3Rebar(R,cx){
   const G=abdwGeo(R), B=abdwBars(G,R), rf=S.reinf, leg=[], ft=v=>v/12, up=new THREE.Vector3(0,1,0), cT=+S.mat.coverT, cF=+S.mat.coverF;
@@ -10981,7 +10981,7 @@ function abdwGeo(R){
   return G;
 }
 /* AB3G (2026-12-23): the bars of the section (Tab 5 §5.7: A1 with its dowel, B1, C1, D1, the S&T bars) in inches, x from the toe, y from the footing
-   base; one source for drawing sheet 3 and the 3D reinforcement layer. Not for an integral abutment. */
+   base; one source for the reinforcement drawing sheet and the 3D reinforcement layer. Not for an integral abutment. */
 function abdwBars(G,R){ const rf=S.reinf, C=R.checks, dw=C.dowel, cT=+S.mat.coverT, cF=+S.mat.coverF, db=s=>(BARS[s]||{db:0}).db, on=o=>o&&o.size!=="0"&&+o.sp>0;
   const xA=G.xb-cT-db(rf.stem.size)/2, yC=cF+db(rf.toe.size)/2, yD=G.tf-cF-db(rf.heel.size)/2, hookY=cF+2*db(rf.toe.size), lap=dw?(dw.lapProv>0?dw.lapProv:dw.lapReq):0, hook=rf.dwlEnd!=="straight", xA2=xA-db(rf.stem.size)-0.5;
   const xB=G.semi? null : G.off? G.xbwB-cT-db(rf.bw.size)/2 : G.xb-cT-db(rf.bw.size)/2-db(rf.stem.size), xC1=G.xb+(C.toeFlex?C.toeFlex.ld:0), xD0=G.Ltoe-(C.heelFlex?C.heelFlex.ld:0);
@@ -10996,7 +10996,7 @@ function abdwBars(G,R){ const rf=S.reinf, C=R.checks, dw=C.dowel, cT=+S.mat.cove
    AB-APPROACH-SLAB: footing, stem, backwall, end diaphragm, integral wall, slab, wingwall sections) filled behind the lines, by the Drawings
    tab's "Section fills": Off (outlines only, the drawings as before), Color (#8f9aa5 at 50 %), Hatch (a concrete stipple of dots and small open
    triangles, black and white) or Color + hatch (the colour at 30 % under the stipple). Not filled: the plans and elevations (footing plan,
-   approach slab plan, wingwall elevations), the open outlines of the cut-off details, the bearing, piles and table. shared/dxf.js background
+   approach slab plan, wingwall and abutment elevations), the bearing, piles and table; the cut-off details are filled to their break lines (cut(), ABDW3). shared/dxf.js background
    entities (o.bg): drawn first in the preview and the printed sheets; in the DXF opaque SOLIDs on AB-CONC-FILL / AB-APPROACH-SLAB-FILL
    (ACI 8) and the stipple on ...-HATCH (ACI 7), each before its outline. Per browser, key abutcalc_dwgFill_v1 (not in S, the autosave or
    Export JSON); default Color. */
@@ -11081,9 +11081,9 @@ function abdwBuild(R){
       D.solid(L.ldr,[[x,y],[bx-uy*w,by+ux*w],[bx+uy*w,by-ux*w]],{opaque:true}); }
     lines.forEach((q,i)=>D.text(L.bmk,xx+dx+sg*0.04*D.k,yy-0.04*D.k-i*1.45*hh,hh,q,j)); }
   /* dimensions whose text does not fit between the extension lines get it beside them (as RWDW dHs / dVs), clear of the other texts */
-  function dH(p1,p2,y,lab){ const len=Math.abs(p2[0]-p1[0]); if(len<0.5) return; const t=(lab||"<>").replace("<>",D.fmt(len));
+  function dH(p1,p2,y,lab,up){ const len=Math.abs(p2[0]-p1[0]); if(len<0.5) return; const t=(lab||"<>").replace("<>",D.fmt(len));
     if(len>=tw(SharedDxf.str(AS(t)),D.h)+0.12*D.k){ D.dim(L.dim,p1,p2,[p1[0],y],0,lab); return; }
-    D.dim(L.dim,p1,p2,[p1[0],y],0," "); free(L.dim,(p1[0]+p2[0])/2,y-0.2*D.k,D.h,t,1,0,-1); }
+    D.dim(L.dim,p1,p2,[p1[0],y],0," "); if(up) free(L.dim,(p1[0]+p2[0])/2,y+0.09*D.k,D.h,t,1,0,1); else free(L.dim,(p1[0]+p2[0])/2,y-0.2*D.k,D.h,t,1,0,-1); }   // ABDW3: up, the value above the line
   function dV(p1,p2,x,lab,left){ const len=Math.abs(p2[1]-p1[1]); if(len<0.5) return; const t=(lab||"<>").replace("<>",D.fmt(len));
     if(len>=tw(SharedDxf.str(AS(t)),D.h)+0.12*D.k){ D.dim(L.dim,p1,p2,[x,p1[1]],90,lab); return; }
     D.dim(L.dim,p1,p2,[x,p1[1]],90," "); free(L.dim,x+(left?-0.1:0.1)*D.k,(p1[1]+p2[1])/2-0.04*D.k,D.h,t,left?2:0); }
@@ -11099,7 +11099,7 @@ function abdwBuild(R){
   /* one sheet: content(k) draws at scale k around any origin; the smallest k (largest scale) of ks it fits is used (RWDW sheet) */
   function sheet(id,title,content,ks,src,scName){   /* ABD2: scName, a scale name for a sheet without a scale (notes) */
     const i0=D.mark(); let k=null, over=false, ret=null;
-    for(const kk of ks){ D.E.length=i0; i0v=i0; RES=[]; D.k=kk; D.h=0.09*kk; FILLON=id==="sec"||id==="bars"; ret=content(kk)||null; FILLON=false;   /* SFIL: sheets 1 and 3 are sections */ const b=(ret&&ret.bb)||D.bbox(i0);   /* ABD2: bb, extents with the texts */
+    for(const kk of ks){ D.E.length=i0; i0v=i0; RES=[]; D.k=kk; D.h=0.09*kk; FILLON=id==="sec"||id==="bars"; ret=content(kk)||null; FILLON=false;   /* SFIL: the section and reinforcement sheets are sections */ const b=(ret&&ret.bb)||D.bbox(i0);   /* ABD2: bb, extents with the texts */
       if(!isFinite(b[0])||((b[2]-b[0])/kk<=AW&&(b[3]-b[1])/kk<=AH)){ k=kk; break; } }
     if(k===null){ k=ks[ks.length-1]; over=true; }
     const Pk=k, b=(ret&&ret.bb)||D.bbox(i0), W=ABDW.W*Pk, H=ABDW.H*Pk, m=ABDW.m*Pk, tb=ABDW.tbH*Pk;
@@ -11166,7 +11166,8 @@ function abdwBuild(R){
       D.dim(L.dim,[0,0],[0,G.tf],[-0.5*k,0],90); dV([0,G.tf],[G.xstF,G.ySeat],-0.5*k,null,true);
       if(!G.semi) dV([G.xstF,G.ySeat],[G.xbwF,G.yTop],-0.5*k,null,true); else dV([G.xstF,G.ySeat],[G.xbwF,G.yTop],-0.5*k,null,true);
       dV([0,0],[G.xbwF,G.yTop],-1.0*k,null,true);
-      const yT=G.yTop+0.45*k; dH([G.xstF,G.ySeat],[G.xBrg,G.ySeat],yT,"<> (A_F)");   // ABBF2: front face of stem to CL BRG., a_f (panel I-1) dH([G.xBrg,G.ySeat],[G.xbwF,G.yTop],yT); dH([G.xbwF,G.yTop],[G.xbwB,G.yTop],yT);
+      const yT=G.yTop+0.45*k; dH([G.xstF,G.ySeat],[G.xBrg,G.ySeat],yT,"<> (A_F)");   // ABBF2: front face of stem to CL BRG., a_f (panel I-1)
+      dH([G.xBrg,G.ySeat],[G.xbwF,G.yTop],yT,null,true); dH([G.xbwF,G.yTop],[G.xbwB,G.yTop],yT,null,true);
       // ABSH; ABSS (2026-11-10): E with its value beside the extension line (10 in is narrower than its text); D_SH behind the backwall, its value
       // written level beside the dimension line above the slab (it was inside the slab when the slab was drawn d_sh thick)
       if(G.off){ const yE=yT+(G.ap?0.4*k:0); D.dim(L.dim,[G.xbwB,G.ySh],[G.xb,G.ySh],[G.xbwB,yE],0," "); free(L.dim,G.xb+0.1*k,yE-0.4*h,h,"E = "+IN(G.off.e),0,0,1);
@@ -11231,7 +11232,14 @@ function abdwBuild(R){
       (R.beamPos||beamPositions()).forEach(z=>{ const y=z*12; if(Math.abs(y)>yW+0.01) return; D.rect(L.brg,y-pw/2,G.xBrg-pl/2,y+pw/2,G.xBrg+pl/2); }); }
     // piles (below the footing: hidden), numbered as Tab 4 §4.1
     const pw=G.pw||G.pd, ph=Math.min(0.07*k,0.42*Math.min(G.pd||12,pw||12));
-    G.piles.forEach(p=>{ if(G.pileShape==="round") D.circle(L.pile,p.y,p.x,G.pd/2); else D.rect(L.pile,p.y-pw/2,p.x-G.pd/2,p.y+pw/2,p.x+G.pd/2,"HIDDEN");
+    // ABDW3 (2026-12-23): an H-pile is drawn as its section and orientation (d3HPts, as the 3D view), its number beside it, clear of the wall lines and the bearings
+    const hs=G.pileShape!=="hp"? null : G.integ? d3HPts(R.iab.pile.sk,R.iab.pile.weak) : d3HPts(iabSect(hpAuto(S.piles)),S.piles.orient!=="strong");
+    const vL=G.integ? [] : [G.Ltoe,G.xstF,G.xbwF,G.xbwB,G.xb,G.xBrg], bw=G.integ? [] : (R.beamPos||beamPositions()).map(z=>z*12), bp=[(+S.bearing.padL||18)/2,(+S.bearing.padW||24)/2];
+    G.piles.forEach(p=>{ if(hs){ D.pline(L.pile,hs.map(q=>[p.y+q[1]*12,p.x+q[0]*12]),true);
+        const t=String(p.no), w=tw(t,ph), gu=pw/2+0.03*k, C=[]; [1,-1].forEach(sg=>[-0.45*ph,G.pd/2-0.8*ph,-G.pd/2,G.pd/2+0.3*ph,-G.pd/2-1.1*ph].forEach(dv=>C.push([sg,p.x+dv])));
+        const c=C.find(([sg,v])=>{ const u0=p.y+(sg>0?gu:-gu-w), u1=u0+w; return !vL.some(y=>y>v-0.2*ph&&y<v+1.0*ph)&&!bw.some(y=>u1>y-bp[1]-0.2*ph&&u0<y+bp[1]+0.2*ph&&v+ph>G.xBrg-bp[0]&&v<G.xBrg+bp[0]); })||C[0];
+        D.text(L.pid,p.y+c[0]*gu,c[1],ph,t,c[0]>0?0:2); return; }
+      if(G.pileShape==="round") D.circle(L.pile,p.y,p.x,G.pd/2); else D.rect(L.pile,p.y-pw/2,p.x-G.pd/2,p.y+pw/2,p.x+G.pd/2,"HIDDEN");
       D.text(L.pid,p.y,p.x-ph*0.4,ph,String(p.no),1); });
     // dimensions: pile columns along the abutment below, pile rows across the footing at the right
     const xs=[...new Set(G.piles.map(p=>+p.x.toFixed(3)))].sort((a,b)=>a-b), ys=[...new Set(G.piles.map(p=>+p.y.toFixed(3)))].sort((a,b)=>a-b);
@@ -11242,19 +11250,59 @@ function abdwBuild(R){
     dV([yF,0],[yF,G.B],ud);
     if(!G.integ&&Math.abs(G.Lab-G.Lftg)>0.5) dH([-yW,G.xb],[yW,G.xb],G.B+0.45*k,"<> (L_AB)");
     // labels
-    if(!G.integ){ lead(-yW*0.55,(G.Ltoe+G.xb)/2,-yW*0.55-0.3*k,G.B+0.55*k,G.off?"STEM; BRIDGE SEAT; BACKWALL ABOVE; STEM SHELF BEHIND IT (E = "+IN(G.off.e)+")":"STEM; BRIDGE SEAT; BACKWALL ABOVE",2);
+    if(!G.integ){ const bq=bw.filter(y=>Math.abs(y)<=yW).sort((a,b)=>a-b), uS=bq.length>1? (bq[0]+bq[1])/2 : -yW*0.55;   // ABDW3: the tip between two bearings
+      lead(uS,(G.Ltoe+G.xb)/2,uS+0.3*k,G.B+0.55*k,G.off?"STEM; BRIDGE SEAT; BACKWALL ABOVE; STEM SHELF BEHIND IT (E = "+IN(G.off.e)+")":"STEM; BRIDGE SEAT; BACKWALL ABOVE",0);
       free(L.txt,-yF-0.15*k,0.15*k,h,"TOE",2); free(L.txt,-yF-0.15*k,G.B-0.4*h-0.1*k,h,"HEEL",2);
       if(!G.piles.length) free(L.txt,0,G.Ltoe/2-0.4*h,h,"SPREAD FOOTING",1); }
     const bb=D.bbox(i0v), yt=bb[1]-0.35*k;
     D.text(L.txt,(bb[0]+bb[2])/2,yt,0.12*k,(G.integ?"PILE CAP PLAN":"FOOTING PLAN")+" - SCALE "+abdwScName(k),1);
-    const notes=[]; if(G.piles.length) notes.push("PILES (HIDDEN, BELOW THE "+(G.integ?"CAP":"FOOTING")+"): "+G.pileTxt+"; NUMBERS AS TAB 4 "+(G.integ?"(INTEGRAL PILES)":"4.1")+".");
+    const notes=[]; if(G.piles.length) notes.push("PILES ("+(hs?"":"HIDDEN, ")+"BELOW THE "+(G.integ?"CAP":"FOOTING")+"): "+G.pileTxt+"; NUMBERS AS TAB 4 "+(G.integ?"(INTEGRAL PILES)":"4.1")+".");
     if(!G.integ&&S.fnd.branch==="pile") { const om=S.piles.coords.length-G.piles.length; if(om>0) notes.push(om+" PILE POSITION"+(om>1?"S":"")+" OMITTED IN TAB 4 ARE NOT DRAWN."); }
     if(!G.integ) notes.push("BEARINGS AT THE GIRDER LINES OF PANEL I-5 ("+(+S.bearing.padL||18)+" x "+(+S.bearing.padW||24)+" IN).");
     notes.forEach((t,i)=>D.text(L.txt,bb[0],yt-0.32*k-i*0.18*k,0.08*k,t,0));
     return {known:{what:(G.integ?"pile cap L_ab x b = ":"footing L_ftg x B = ")+(G.Lftg/12)+" x "+(G.B/12)+" ft", w:G.Lftg/k, h:G.B/k}};
   },[16,24,32,48,64,96,192],G.integ?[["tab-iab","o-iab-pile","§10.4 integral piles"]]:[["tab-found",G.piles.length?"o-pilelay":"o-pile-na",G.piles.length?"§4.1 pile layout":"§4.1 foundation"]]);
 
-  /* ---------- sheet 3: reinforcement ---------- */
+  /* ---------- sheet 3: front elevation (ABDW3, 2026-12-23) ----------
+     Seen from the span toward the backfill, u along the abutment as on the footing plan (left on both sheets the same end). The seat is level:
+     its steps and cross slope are not inputs (note on the sheet). Drawn from abdwGeo and the inputs only. */
+  sheet("elev","ABUTMENT ELEVATION",k=>{
+    const h=D.h, yF=G.Lftg/2, yW=G.Lab/2, Lp=G.piles.length? Math.max(36,0.2*G.yTop) : 0, y0=G.integ? 0 : G.ySeat+G.padH, pb=(+S.bearing.padW||24), W=R.wing;
+    const bm=(R.beamPos||beamPositions()).map(z=>z*12).filter(y=>Math.abs(y)<=yW+0.01), inl=G.wingKind==="inline", wL=inl? W.L*12 : 0, xE=Math.max(yF,yW+wL);
+    if(G.integ){ D.rect(L.conc,-yW,0,yW,G.yTop); D.line(L.cj,-yW,G.hc,yW,G.hc); }
+    else{ D.rect(L.conc,-yF,0,yF,G.tf); D.rect(L.conc,-yW,G.tf,yW,G.ySeat); D.rect(L.conc,-yW,G.semi?y0:G.ySeat,yW,G.yTop);
+      bm.forEach(y=>D.rect(L.brg,y-pb/2,G.ySeat,y+pb/2,y0)); }
+    // wingwalls: in line, beyond the abutment ends; U-wings, behind the wall (hidden: the inner face and the bottom)
+    if(inl) [-1,1].forEach(q=>D.pline(L.conc,[[yW,G.yTop-W.H0*12],[yW,G.yTop],[yW+wL,G.yTop+W.bT*wL],[yW+wL,G.yTop-W.H0*12+W.dB*wL]].map(p=>[q*p[0],p[1]]),true));
+    if(G.wingKind==="U") [-1,1].forEach(q=>D.pline(L.hid,[[q*(yW-W.tb*12),G.yTop],[q*(yW-W.tb*12),G.yTop-W.H0*12],[q*yW,G.yTop-W.H0*12]],false));
+    // piles: every pile line along the abutment (a row behind another is hidden by it), cut off below
+    const ys=[...new Set(G.piles.map(p=>+p.y.toFixed(3)))].sort((a,b)=>a-b), hw=(G.pw||G.pd)/2, zz=0.08*k, e=Math.min(G.emb||0,G.integ?G.yTop:G.tf);
+    ys.forEach(y=>{ D.line(L.pile,y-hw,0,y-hw,-Lp); D.line(L.pile,y+hw,0,y+hw,-Lp); if(e>0) D.pline(L.hid,[[y-hw,0],[y-hw,e],[y+hw,e],[y+hw,0]],false);
+      D.pline(L.pile,[[y-hw,-Lp],[y-hw/2,-Lp+zz],[y+hw/2,-Lp-zz],[y+hw,-Lp]],false); });
+    // girder lines, numbered as panel I-5
+    bm.forEach((y,i)=>{ D.line(L.cl,y,(G.integ?G.hc:G.ySeat)-0.12*k,y,G.yTop+0.3*k); D.text(L.txt,y,G.yTop+0.37*k,h,"G"+(i+1),1); });
+    // dimensions: girder lines and L_ab above, piles and L_ftg below, heights at the right
+    const yG=G.yTop+0.8*k; if(bm.length) chainH([-yW,...bm.filter(y=>y>-yW+0.5&&y<yW-0.5),yW],yG,G.yTop+0.45*k); dH([-yW,G.yTop],[yW,G.yTop],yG+0.4*k,"<> (L_AB)");
+    let vd=-Lp-0.4*k; if(ys.length){ chainH([-yF,...ys.filter(y=>y>-yF+0.5&&y<yF-0.5),yF],vd,-Lp-0.12*k); vd-=0.4*k; }   // from below the drawn piles
+    if(!G.integ) dH([-yF,0],[yF,0],vd,"<> (L_FTG)");
+    const xR=xE+0.45*k; chainV(G.integ? [0,G.hc,G.yTop] : [0,G.tf,G.ySeat,G.yTop],xR,yW); dV([yW,0],[yW,G.yTop],xR+0.55*k);
+    // names, between the two middle girder lines
+    const mi=Math.floor(bm.length/2), u0=bm.length>1? (bm[mi-1]+bm[mi])/2 : bm.length? bm[0]+0.25*yW : 0;
+    if(G.integ){ free(L.txt,u0,G.hc/2-0.4*h,h,"PILE CAP",1); free(L.txt,u0,(G.hc+G.yTop)/2-0.4*h,h,"END DIAPHRAGM",1); }
+    else{ free(L.txt,u0,G.tf/2-0.4*h,h,"FOOTING",1); free(L.txt,u0,(G.tf+G.ySeat)/2,h,"STEM, FRONT FACE",1); free(L.txt,u0,((G.semi?y0:G.ySeat)+G.yTop)/2-0.4*h,h,G.semi?"END DIAPHRAGM":"BACKWALL",1); }
+    if(inl) free(L.txt,yW+wL/2,G.yTop-Math.min(W.H0,W.HL)*6,h,"WINGWALL",1);
+    if(EV) ELM.forEach(m=>{ const tip=m.ks.includes("tip"); if(m.side!=="F") return; elev(m,m.y*12<=G.tf+0.01&&!G.integ? -yF : -yW,tip? -Lp : m.y*12,-xE-0.5*k,"F"); });   // the front-face levels of Tab 1 §1.1a
+    const bb=D.bbox(i0v), yt=bb[1]-0.35*k;
+    D.text(L.txt,(bb[0]+bb[2])/2,yt,0.12*k,(G.integ?"INTEGRAL ABUTMENT":G.semi?"SEMI-INTEGRAL ABUTMENT":"ABUTMENT")+" ELEVATION, FROM THE SPAN - SCALE "+abdwScName(k),1);
+    const notes=["LENGTHS ALONG THE ABUTMENT"+(G.skew>0.05?" (SKEW THETA = "+G.skew.toFixed(1)+"°, NOT PROJECTED)":"")+"; SAME ENDS LEFT AND RIGHT AS THE "+(G.integ?"PILE CAP":"FOOTING")+" PLAN. GIRDER LINES: PANEL I-5.",
+      (G.integ?"TOP OF WALL":"BRIDGE SEAT AND TOP OF WALL")+" DRAWN LEVEL (STEPS AND CROSS SLOPE ARE NOT INPUTS). WALL JOINTS, WEEP HOLES, DRAINAGE: DETAILER TO CONFIRM."];
+    if(ys.length) notes.push("PILES: "+G.pileTxt+"; PILE LENGTH NOT TO SCALE"+(G.integ?"":"; ALL ROWS PROJECTED ON THIS VIEW")+".");
+    if(G.wingKind==="U") notes.push("U-WINGWALLS BEHIND THE WALL SHOWN HIDDEN (INNER FACE AND BOTTOM AT THE JUNCTION)."); else if(G.wingKind==="indep") notes.push("INDEPENDENT WINGWALLS: NOT DRAWN IN THIS VIEW (SEE THE WINGWALL SHEET).");
+    notes.forEach((t,i)=>D.text(L.txt,bb[0],yt-0.32*k-i*0.18*k,0.08*k,t,0));
+    return {known:null};
+  },[16,24,32,48,64,96,192],[["tab-loads","o-sketch","§1.1 cross-section"]].concat(EV?[["tab-loads","o-elev","§1.1a elevations"]]:[]).concat(G.piles.length?[G.integ?["tab-iab","o-iab-pile","§10.4 integral piles"]:["tab-found","o-pilelay","§4.1 pile layout"]]:[]));
+
+  /* ---------- sheet 4: reinforcement ---------- */
   sheet("bars","REINFORCEMENT",k=>{
     const h=D.h, hb=0.085*k, slabShow=G.ap? Math.min(G.ap.Ln,60) : 0, R2=x=>Math.max(x,0.02*k);
     concrete(G.ap? slabShow : null);
@@ -11278,7 +11326,7 @@ function abdwBuild(R){
       lead(0.45*G.Ltoe,yC,-0.5*k,-0.35*k,"C1 "+bl(rf.toe.size,rf.toe.sp)+" TOE, BOTTOM",2,hb);
       lead(G.xb+0.6*(G.B-G.xb),yD,G.B+0.5*k,G.tf+0.15*k,"D1 "+bl(rf.heel.size,rf.heel.sp)+" HEEL, TOP",0,hb);
       if(C.toeFlex) dH([G.xb,0],[xC1,0],-0.75*k,"C1 L_D PAST THE STEM <>");
-      if(C.heelFlex) dH([xD0,G.tf],[G.Ltoe,G.tf],G.tf+0.55*k,"D1 L_D <>");
+      if(C.heelFlex){ const yL=G.tf+0.55*k; D.dim(L.dim,[xD0,G.tf],[G.Ltoe,G.tf],[xD0,yL],0," "); free(L.dim,xD0-0.08*k,yL-0.4*h,h,"D1 L_D "+D.fmt(G.Ltoe-xD0),2); }   // ABDW3: beside the line (it lay on the stem face)
       // S&T bars entered (panel I-9): stem and backwall horizontal each face, footing longitudinal top and bottom (dots)
       const dots=(o,x,y)=>D.circle(L.bar,x,y,R2(db(o.size)/2));
       if(rf.stemH&&rf.stemH.size!=="0"&&+rf.stemH.sp>0){ BR.stemH.forEach(p=>dots(rf.stemH,p[0],p[1]));
@@ -11307,7 +11355,8 @@ function abdwBuild(R){
       rows.push(["S1","#"+Hs.bar,(+Hs.sp)+'"',"SHELF, PRIMARY TIE",sec+(G.integ?"7":"8")],["S2","#"+Hs.tieBar,(+Hs.tieSp)+'"',"SHELF, "+Hs.nT+" CLOSED-TIE LEGS IN 2D_E/3",sec+(G.integ?"7":"8")]); }
     if(G.ap&&Ds){ const da=BARS[A.aBar].db, dd=BARS[A.dBar].db, dt=BARS[A.tBar].db, yA=shY+(+A.cov)+da/2, x1=G.xs+slabShow;
       D.line(L.bar,G.xs+2,yA,x1-1,yA); for(let x=G.xs+(+A.dSp)/2;x<x1-1;x+=+A.dSp) D.circle(L.bar,x,yA+da/2+dd/2,R2(dd/2));
-      const yTp=G.ap.yT-(+A.cov)-dt/2;   // ABSS: from the slab top D.line(L.bar,G.xs+2,yTp,x1-1,yTp); for(let x=G.xs+(+A.tSp)/2;x<x1-1;x+=+A.tSp) D.circle(L.bar,x,yTp-dt/2-dt/2,R2(dt/2));
+      const yTp=G.ap.yT-(+A.cov)-dt/2;   // ABSS: from the slab top
+      D.line(L.bar,G.xs+2,yTp,x1-1,yTp); for(let x=G.xs+(+A.tSp)/2;x<x1-1;x+=+A.tSp) D.circle(L.bar,x,yTp-dt/2-dt/2,R2(dt/2));
       lead(x1-0.3*slabShow,yTp,x1+0.6*k,G.yTop+0.55*k,"P3 #"+A.tBar+" @ "+(+A.tSp)+'" TOP, EACH WAY',0,hb);
       lead(x1-0.5*slabShow,yA,x1+0.6*k,G.yTop+0.2*k,"P1 #"+A.aBar+" @ "+(+A.aSp)+'" BOTTOM, MAIN\nP2 #'+A.dBar+" @ "+(+A.dSp)+'" BOTTOM, DISTRIB.',0,hb);
       rows.push(["P1","#"+A.aBar,(+A.aSp)+'"',"APPR. SLAB, BOTTOM MAIN (ROADWAY)",sec+(G.integ?"8":"9")],["P2","#"+A.dBar,(+A.dSp)+'"',"APPR. SLAB, BOTTOM DISTRIB. (TRANSV.)",sec+(G.integ?"8":"9")],["P3","#"+A.tBar,(+A.tSp)+'"',"APPR. SLAB, TOP EACH WAY (S&T)",sec+(G.integ?"8":"9")]); }
@@ -11352,12 +11401,13 @@ function abdwBuild(R){
   /* a break line from (x1, y1) to (x2, y2) with a Z in its middle */
   function brk(x1,y1,x2,y2,ly){ const dx=x2-x1, dy=y2-y1, Lb=Math.hypot(dx,dy); if(Lb<1e-9) return; const u=[dx/Lb,dy/Lb], n=[-u[1],u[0]], z=Math.min(0.08*D.k,Lb/4), mx=(x1+x2)/2, my=(y1+y2)/2;
     D.pline(ly||L.conc,[[x1,y1],[mx-u[0]*z,my-u[1]*z],[mx+n[0]*z*1.3,my+n[1]*z*1.3],[mx-n[0]*z*1.3,my-n[1]*z*1.3],[mx+u[0]*z,my+u[1]*z],[x2,y2]],false); }
+  const cut=(l,pts)=>{ if(FM!=="off"&&FILLON) fillPoly(l,pts); };   // ABDW3 (2026-12-23): the concrete of a cut-off detail filled to its break lines (the outline itself stays open)
   const dot=(x,y,r)=>D.circle(L.bar,x,y,Math.max(r,0.018*D.k));
   const tbI=G.integ?"tab-iab":"tab-struct", secN=G.integ?"10.":"5.";
   const wallNm=G.integ?"INTEGRAL WALL":G.semi?"END DIAPHRAGM":"BACKWALL";
   const twall=G.integ? G.b : G.tbw;   // the wall the slab bears against (its thickness at the top)
 
-  /* ---------- sheet 4: approach slab and shelf details ---------- */
+  /* ---------- sheet 5: approach slab and shelf details ---------- */
   if(G.ap){ const P=R.ap, A=S.apSlab, Hs=R.apShelf, Ds=R.apDes, th=G.skew, tr=th*Math.PI/180, cs=Math.cos(tr), sn=Math.sin(tr), sq=P.rule==="square";
     const sh=G.ap.shelf, bS=G.ap.bS, hS=G.ap.hS, hE=G.ap.hE, t=G.ap.t, Lw=P.Lw*12, Lr=P.L*12, Wn=P.W*12;
     // plan geometry (u along the abutment, v from its back face toward the fill; the roadway at θ to the normal; plan sense schematic)
@@ -11372,10 +11422,10 @@ function abdwBuild(R){
         D.rect(L.conc,-G.Lab/2,-twall,G.Lab/2,0);
         D.pline(L.ap,[A0,B0,FB,FA],true);
         if(sh){ const ls=Math.min(Lw,G.Lab)/2; D.line(L.hid,-ls,bS,ls,bS); lead(ls*0.75,bS,Math.max(FB[0],B0[0])+0.5*k,bS+0.2*k,"SHELF EDGE (HIDDEN)",0); }
-        const sC=sAt([0,0]); D.line(L.cl,-r[0]*0.35*k,-r[1]*0.35*k-twall,(sC+0.45*k)*r[0],(sC+0.45*k)*r[1]);
+        const sC=sAt([0,0]); D.line(L.cl,-r[0]*0.08*k,-r[1]*0.08*k-twall,(sC+0.35*k)*r[0],(sC+0.35*k)*r[1]);   // ABDW3: the CL named at its far end; no text on it
         if(th>0.05){ const R0=Math.min(0.45*Lr,1.2*k); D.line(L.cl,A0[0],0,A0[0],R0*1.15); D.arc(L.dim,A0[0],0,R0,90-th,90);
           free(L.dim,A0[0]-0.1*k,R0+0.05*k,h,"THETA",2,0,1); }
-        free(L.txt,0,-twall/2-0.4*h,h,wallNm,1);
+        free(L.txt,-0.25*Lw,-twall/2-0.4*h,h,wallNm,1);
         // dimensions: along the abutment, along the roadway (each edge of a square far end), W normal to the roadway
         dH(A0,B0,-twall-0.45*k,th>0.05?"<> (W / COS THETA, ALONG THE ABUTMENT)":"<> (ALONG THE ABUTMENT)");
         const a=90-th, nR=[cs,-sn], nL=[-cs,sn];
@@ -11387,16 +11437,15 @@ function abdwBuild(R){
         // W: across the slab, normal to the roadway, from the abutment-end corner B0 to the other edge
         // (when the foot of that normal is on the other edge; else W is written above the far end)
         const sF=(B0[0]-A0[0])*r[0]+(B0[1]-A0[1])*r[1], F0=[A0[0]+sF*r[0],A0[1]+sF*r[1]], Wt="W = "+FI(Wn)+" (NORMAL TO THE ROADWAY)";
-        if(sF<=sAt(A0)-0.25*k){ D.dim(L.dim,B0,F0,[B0[0]+r[0]*0.25*k,B0[1]+r[1]*0.25*k],-th," "); free(L.dim,(B0[0]+F0[0])/2+r[0]*0.45*k,(B0[1]+F0[1])/2+r[1]*0.45*k,h,Wt,1,0,1); }
+        if(sF<=sAt(A0)-0.25*k){ D.dim(L.dim,B0,F0,[B0[0]+r[0]*0.25*k,B0[1]+r[1]*0.25*k],-th," "); free(L.dim,0.75*B0[0]+0.25*F0[0]+r[0]*0.45*k,0.75*B0[1]+0.25*F0[1]+r[1]*0.45*k,h,Wt,1,0,1); }
         else free(L.dim,(FA[0]+FB[0])/2,Math.max(FA[1],FB[1])+0.25*k,h,Wt,1,0,1);
-        free(L.txt,-r[0]*0.35*k,-r[1]*0.35*k-twall-0.25*k,h,"CL ROADWAY",1,0,-1);
+        free(L.txt,(sC+0.35*k)*r[0]+0.08*k,(sC+0.35*k)*r[1]-h,h,"CL ROADWAY",0,0,1);
         // section cut A-A along the roadway
         const c0=[uCut-r[0]*0.25*k,-r[1]*0.25*k], c1=[uCut+(Lcut+0.25*k)*r[0],(Lcut+0.25*k)*r[1]];
         D.line(L.txt,c0[0],c0[1],uCut+0.15*k*r[0],0.15*k*r[1]); D.line(L.txt,uCut+(Lcut-0.15*k)*r[0],(Lcut-0.15*k)*r[1],c1[0],c1[1]);
         free(L.txt,c0[0]+0.12*k,c0[1]-0.1*k,h,"A",0); free(L.txt,c1[0]+0.12*k,c1[1],h,"A",0);
         // typical bars (not all shown)
-        const mid=[(A0[0]+B0[0]+FA[0]+FB[0])/4,(A0[1]+B0[1]+FA[1]+FB[1])/4];
-        free(L.txt,mid[0],mid[1],h,"APPROACH SLAB, T = "+FI(t),1);
+        free(L.txt,0.25*Lw+r[0]*0.38*Lr,r[1]*0.38*Lr,h,"APPROACH SLAB, T = "+FI(t),1);
         if(Ds){ [-0.3,-0.25,-0.2].forEach(f=>{ const q=[f*Lw,0], s=sAt(q); D.line(L.bar,q[0]+r[0]*3,q[1]+r[1]*3,q[0]+r[0]*(s-3),q[1]+r[1]*(s-3)); });
           const q1=[-0.25*Lw,0]; lead(q1[0]+r[0]*sAt(q1)*0.7,q1[1]+r[1]*sAt(q1)*0.7,Math.max(FB[0],B0[0])+0.9*k,Lr*0.95,"P1 "+bl(A.aBar,A.aSp)+" (TYP.)",0,hb);
           const p2=[0.1,0.16,0.22].map(f=>[(f*Lw)+r[0]*Lr*0.55,r[1]*Lr*0.55]), hl=Math.min(0.12*Wn,3*k);
@@ -11407,9 +11456,10 @@ function abdwBuild(R){
         const p=(x,y)=>[x*m,y*m], c=1/Math.max(cs,0.2), yb=-(t+(sh?hS:0)+12);
         const wp=[G.off? p(G.off.e*c,yb) : p(0,yb)]; if(sh) wp.push(p(0,-t-hS),p(bS*c,-t-hE),p(bS*c,-t)); if(G.off) wp.push(p(G.off.e*c,-t)); const yW=G.off? G.off.d-t : 0;   // ABSS: the top of the backwall d_sh above the shelf (the slab top at 0, t above the shelf)
         wp.push(p(0,-t),p(0,yW),p(-twall*c,yW),p(-twall*c,yb));   // ABSH: the stem shelf (width e) under the slab
+        cut(L.conc,wp); cut(L.ap,[p(0,-t),p(Lcut,-t),p(Lcut,0),p(0,0)]);
         D.pline(L.conc,wp,false); brk(...p(-twall*c,yb),...p(0,yb));
         D.line(L.ap,...p(0,0),...p(Lcut,0)); D.line(L.ap,...p(0,-t),...p(Lcut,-t)); D.line(L.ap,...p(Lcut,0),...p(Lcut,-t));
-        free(L.txt,-twall*c*m/2,(yb+6)*m,h,wallNm,1,90);
+        free(L.txt,-twall*c*m/2+0.4*h,(yb+Math.max(0,yW))/2*m,h,wallNm,1,90);
         if(Ds){ const da=db(A.aBar), dd=db(A.dBar), dt=db(A.tBar), cv=+A.cov, yA=-t+cv+da/2, yP=-cv-dt/2;
           D.line(L.bar,...p(2,yA),...p(Lcut-2,yA)); for(let x=(+A.dSp)/2;x<Lcut-2;x+=+A.dSp) dot(x*m,(yA+da/2+dd/2)*m,dd/2*m);
           D.line(L.bar,...p(2,yP),...p(Lcut-2,yP)); for(let x=(+A.tSp)/2;x<Lcut-2;x+=+A.tSp) dot(x*m,(yP-dt)*m,dt/2*m);
@@ -11424,9 +11474,10 @@ function abdwBuild(R){
       }};
       const det=sh? {m:k/kD, title:"SHELF DETAIL - SCALE "+abdwScName(kD), notes:["PAVING NOTCH, NORMAL TO THE ABUTMENT"].concat(Hs?[(Hs.corbel?"A_V <= D: BRACKET":"A_V > D: CANTILEVER")+"; D = "+f1(Hs.d)+" (TAB "+(G.integ?"10 10.7":"5 5.8")+")"]:[]), draw:m=>{
         const p=(x,y)=>[x*m,y*m], wi=Math.min(twall,8), ys=-(hS+6), sl=bS+12;
+        cut(L.conc,[p(-wi,t),p(0,t),p(0,0),p(bS,0),p(bS,-hE),p(0,-hS),p(0,ys),p(-wi,ys)]); cut(L.ap,[p(0,0),p(sl,0),p(sl,t),p(0,t)]);
         D.pline(L.conc,[p(-wi,t),p(0,t),p(0,0),p(bS,0),p(bS,-hE),p(0,-hS),p(0,ys)],false); brk(...p(0,ys),...p(-wi,ys)); brk(...p(-wi,ys),...p(-wi,t));
         D.line(L.ap,...p(0,0),...p(sl,0)); D.line(L.ap,...p(0,t),...p(sl,t)); brk(...p(sl,0),...p(sl,t),L.ap);
-        free(L.txt,-wi*m/2,(ys+3)*m,h,wallNm,1,90);
+        free(L.txt,-wi*m/2+0.4*h,t*m/2,h,wallNm,1,90);
         // LDRO (2026-12-08): the dimensions first, so the bar leaders below are placed clear of their texts
         dH(p(0,-hS),p(bS,-hE),-hS*m-0.45*k,"B_S = <>");
         dV(p(bS,0),p(bS,-hE),bS*m+0.35*k,"H_E = <>"); dV(p(0,0),p(0,-hS),bS*m+1.3*k,"H_S = <>");
@@ -11464,24 +11515,28 @@ function abdwBuild(R){
       return {known:null,bb};
     },[24,32,48,64,96,192],src); }
 
-  /* ---------- sheet 5: bridge seat and backwall (end diaphragm) detail ---------- */
+  /* ---------- sheet 6: bridge seat and backwall (end diaphragm) detail ---------- */
   if(!G.integ){ const rf=S.reinf, cT=+S.mat.coverT, padL=+S.bearing.padL||18, padW=+S.bearing.padW||24, y0=G.ySeat+G.padH, Cs=R.checks.seat, ap=G.ap, sh=ap&&ap.shelf;
     sheet("seat",G.semi?"BRIDGE SEAT AND END DIAPHRAGM DETAIL":"BRIDGE SEAT AND BACKWALL DETAIL",k=>{
       const h=D.h, hb=0.085*k, yb=Math.max(G.tf+1,G.ySeat-24), xf=y=>G.Ltoe+(G.xstF-G.Ltoe)*(y-G.tf)/G.hstem;
       const v={title:(G.semi?"SEAT AND END DIAPHRAGM":"SEAT AND BACKWALL")+", NORMAL TO THE ABUTMENT - SCALE "+abdwScName(k), draw:()=>{
         const shP=sh?[[G.xbw,shY],[G.xbw+ap.bS,shY],[G.xbw+ap.bS,shY-ap.hE],[G.xbw,shY-ap.hS]]:[];
-        if(!G.semi) D.pline(L.conc,[[xf(yb),yb],[G.xstF,G.ySeat],[G.xbwF,G.ySeat],[G.xbwF,G.yTop],[G.xbw,G.yTop],...shP,...(G.off?[[G.xbw,G.ySh],[G.xb,G.ySh]]:[]),[G.xb,yb]],false);   // ABSH: the stem shelf
+        const wS=[[xf(yb),yb],[G.xstF,G.ySeat],[G.xbwF,G.ySeat],[G.xbwF,G.yTop],[G.xbw,G.yTop],...shP,...(G.off?[[G.xbw,G.ySh],[G.xb,G.ySh]]:[]),[G.xb,yb]];
+        if(!G.semi){ cut(L.conc,wS); D.pline(L.conc,wS,false); }   // ABSH: the stem shelf
         if(G.off){ D.line(L.cj,G.xbwF,G.ySh,G.xbw,G.ySh); dH([G.xbw,G.ySh],[G.xb,G.ySh],G.ySh-0.35*k,"E = <>"); }
-        else{ D.pline(L.conc,[[xf(yb),yb],[G.xstF,G.ySeat],[G.xb,G.ySeat],[G.xb,yb]],false); D.pline(L.conc,[[G.xbwF,y0],[G.xbwF,G.yTop],[G.xbw,G.yTop],...shP,[G.xbw,y0]],true); }
+        else if(G.semi){ cut(L.conc,[[xf(yb),yb],[G.xstF,G.ySeat],[G.xb,G.ySeat],[G.xb,yb]]); D.pline(L.conc,[[xf(yb),yb],[G.xstF,G.ySeat],[G.xb,G.ySeat],[G.xb,yb]],false); D.pline(L.conc,[[G.xbwF,y0],[G.xbwF,G.yTop],[G.xbw,G.yTop],...shP,[G.xbw,y0]],true); }
         brk(G.xb,yb,xf(yb),yb);
-        if(ap){ const x1=G.xbw+Math.min(ap.Ln,(sh?ap.bS:0)+24); D.line(L.ap,G.xbw,G.yTop,x1,G.yTop); D.line(L.ap,G.xbw,shY,x1,shY); brk(x1,shY,x1,G.yTop,L.ap);
-          free(L.txt,x1+0.1*k,G.yTop+0.15*k,h,"APPROACH SLAB (SHEET 4)",0,0,1); }
+        if(ap){ const x1=G.xbw+Math.min(ap.Ln,(sh?ap.bS:0)+24); const yA=ap.yT; cut(L.ap,[[G.xbw,shY],[x1,shY],[x1,yA],[G.xbw,yA]]);   // ABDW3: t thick on the shelf (ABSS)
+          D.line(L.ap,G.xbw,yA,x1,yA); D.line(L.ap,G.xbw,shY,x1,shY); brk(x1,shY,x1,yA,L.ap);
+          free(L.txt,x1+0.1*k,yA+0.15*k,h,"APPROACH SLAB (SHEET "+(SH.findIndex(q=>q.id==="apslab")+1)+")",0,0,1); }
         D.rect(L.brg,G.xBrg-padL/2,G.ySeat,G.xBrg+padL/2,y0);
         D.line(L.cl,G.xBrg,G.ySeat-0.2*k,G.xBrg,G.yTop+1.3*k); D.text(L.txt,G.xBrg,G.yTop+1.38*k,h,"CL BRG.",1);
         lead(G.xBrg-padL/2,y0-G.padH/2,xf(yb)-0.5*k,y0+0.3*k,"BEARING "+padL+" x "+padW+" IN, H_RT = "+IN(+S.bearing.hrt||0)+"\n"+(G.brgH!=null?"(TOTAL HEIGHT "+IN(G.brgH)+", PANEL I-1)":"(PAD HEIGHT SCHEMATIC)"),2,hb);
         let xg=null; if(!G.semi){ xg=G.xbwF-(+S.geom.endGap||0); if(xg>G.xstF){ D.line(L.hid,xg,y0,xg,Math.min(G.yTop,y0+18)); lead(xg,y0+12,xf(yb)-0.5*k,y0+1.0*k,"GIRDER END (END GAP "+IN(+S.geom.endGap||0)+")",2,hb); } else xg=null; }
-        const yD=G.yTop+0.45*k; dH([G.xstF,G.ySeat],[G.xBrg,y0],yD,"<> (A_F)");   // ABBF2 dH([G.xBrg,y0],[G.xbwF,G.yTop],yD); dH([G.xbwF,G.yTop],[G.xbw,G.yTop],yD);
-        if(xg!==null&&Cs) dH([G.xstF,G.ySeat],[xg,y0],G.yTop+0.9*k,"N = <> PROV.; "+f1(Cs.NreqP)+" REQ. (TAB 3 3.5)");
+        const yD=G.yTop+0.45*k; dH([G.xstF,G.ySeat],[G.xBrg,y0],yD,"<> (A_F)");   // ABBF2
+        dH([G.xBrg,y0],[G.xbwF,G.yTop],yD,null,true); dH([G.xbwF,G.yTop],[G.xbw,G.yTop],yD,null,true);
+        if(xg!==null&&Cs){ const yN=G.yTop+0.9*k; D.dim(L.dim,[G.xstF,G.ySeat],[xg,y0],[G.xstF,yN],0," ");   // ABDW3: the value beside the line (the CL of the bearing crossed it)
+          free(L.dim,G.xstF-0.1*k,yN-0.4*h,h,"N = "+D.fmt(xg-G.xstF)+" PROV.; "+f1(Cs.NreqP)+" REQ. (TAB 3 3.5)",2,0,1); }
         dV([G.xstF,G.ySeat],[G.xbwF,G.yTop],xf(yb)-0.45*k,null,true);
         // bars
         if(!G.semi){ const xA=G.xb-cT-db(rf.stem.size)/2, xA2=xA-db(rf.stem.size)-0.5, xB=G.off? G.xbw-cT-db(rf.bw.size)/2 : G.xbw-cT-db(rf.bw.size)/2-db(rf.stem.size);
@@ -11529,7 +11584,7 @@ function abdwBuild(R){
       return {known:null,bb};
     },[8,12,16,24,32,48],[["tab-stab","o-seat","§3.5 support length"],["tab-struct","o-str-bearing","§5.6 bearing"],["tab-struct","o-rebar","§5.7 schedule"]].concat(R.keeper&&R.keeper.on?[["tab-struct","o-str-keeper","§5.6b keeper block"]]:[])); }
 
-  /* ---------- sheet 6: stem-footing joint, pile embedment ---------- */
+  /* ---------- sheet 7: stem-footing joint, pile embedment ---------- */
   { const pil=G.piles.length>0, rf=S.reinf, cT=+S.mat.coverT, cF=+S.mat.coverF;
     const title=G.integ?"PILE EMBEDMENT DETAIL":(pil?"JOINT AND PILE EMBEDMENT DETAILS":"STEM-FOOTING JOINT DETAIL");
     const src=G.integ?[["tab-iab","o-iab-pile","§10.4 integral piles"]]:[["tab-struct","o-str-dowel","§5.2a dowels"],["tab-struct","o-str-shearfric","§5.5 shear friction"]].concat(pil?[["tab-found","o-punch","§4.6 punching"]]:[]);
@@ -11538,6 +11593,7 @@ function abdwBuild(R){
       if(!G.integ){ const C=R.checks, dw=C.dowel, sf=C.shearFric, hook=rf.dwlEnd!=="straight", lap=dw?(dw.lapProv>0?dw.lapProv:dw.lapReq):0;
         const xl=Math.max(0,G.Ltoe-18), xr=Math.min(G.B,G.xb+24), yt=Math.min(G.ySeat,G.tf+Math.max(lap+12,30)), xf=y=>G.Ltoe+(G.xstF-G.Ltoe)*(y-G.tf)/G.hstem;
         V.push({title:"STEM-FOOTING JOINT, NORMAL TO THE ABUTMENT - SCALE "+abdwScName(k), draw:()=>{
+          cut(L.conc,[[xl,0],[xr,0],[xr,G.tf],[G.xb,G.tf],[G.xb,yt],[xf(yt),yt],[G.Ltoe,G.tf],[xl,G.tf]]);
           D.line(L.conc,xl,0,xr,0); D.line(L.conc,xl,G.tf,G.Ltoe,G.tf); D.line(L.conc,G.xb,G.tf,xr,G.tf); brk(xl,0,xl,G.tf); brk(xr,0,xr,G.tf);
           if(xl<=0.01) D.line(L.conc,0,0,0,G.tf); if(xr>=G.B-0.01) D.line(L.conc,G.B,0,G.B,G.tf);
           D.line(L.conc,G.Ltoe,G.tf,xf(yt),yt); D.line(L.conc,G.xb,G.tf,G.xb,yt); brk(xf(yt),yt,G.xb,yt);
@@ -11546,19 +11602,21 @@ function abdwBuild(R){
           D.pline(L.bar,hook?[[xA-12*db(rf.stem.size),hookY],[xA,hookY],[xA,G.tf+lap]]:[[xA,hookY],[xA,G.tf+lap]],false); D.line(L.bar,xA2,G.tf+1,xA2,yt);
           D.line(L.bar,xl+2,yC,xr-2,yC); D.line(L.bar,xl+2,yD,xr-2,yD);
           if(rf.ftgL&&rf.ftgL.size!=="0"&&+rf.ftgL.sp>0){ const d=db(rf.ftgL.size); for(let x=Math.max(xl+3,cF);x<xr-2;x+=+rf.ftgL.sp){ dot(x,yC+db(rf.toe.size)/2+d/2,d/2); dot(x,yD-db(rf.heel.size)/2-d/2,d/2); } }
-          rsv(G.xb+0.5*(xr-G.xb),yD);   // LDRO: the D1 tip, kept free of the A1 dowel label
-          lead(xA2,yt-0.25*(yt-G.tf),G.xb+0.6*k,yt,"A1 "+bl(rf.stem.size,rf.stem.sp)+" STEM, BACK FACE",0,hb);
-          if(dw){ lead(xA,G.tf-0.5*(G.tf-hookY),G.xb+0.6*k,G.tf-0.1*k,"A1 DOWEL, "+(hook?"STD. 90° HOOK (TAIL 12 D_B SHOWN)":"STRAIGHT")+"\nL_"+(hook?"DH":"D")+" REQ. "+f1(dw.lReq)+", AVAIL. "+f1(dw.lAv),0,hb);
+          const xL=Math.max(G.xb+0.6*k,xr+0.35*k);   // ABDW3: the callouts beyond the footing outline and its break line
+          rsv(G.xb+0.7*(xr-G.xb),yD);   // LDRO: the D1 tip, kept free of the A1 dowel label
+          lead(xA2,yt-0.25*(yt-G.tf),xL,yt,"A1 "+bl(rf.stem.size,rf.stem.sp)+" STEM, BACK FACE",0,hb);
+          if(dw){ lead(xA,G.tf-0.5*(G.tf-hookY),xL,G.tf-0.3*(G.tf-hookY),"A1 DOWEL, "+(hook?"STD. 90° HOOK (TAIL 12 D_B SHOWN)":"STRAIGHT")+"\nL_"+(hook?"DH":"D")+" REQ. "+f1(dw.lReq)+", AVAIL. "+f1(dw.lAv),0,hb);
             dV([G.xb,G.tf],[G.xb,G.tf+lap],G.xb+0.3*k,"LAP <>"+(dw.lapProv>0?"":" REQ."));
             dV([xl,G.tf],[xl,G.tf-dw.lAv],xl-0.35*k,"AVAIL. <>",true); }
           dV([xl,0],[xl,cF],xl-0.35*k,"CLR. <>",true);
           lead(G.Ltoe+0.3*(G.xb-G.Ltoe),G.tf,xl-0.4*k,G.tf+0.55*k,"CONSTRUCTION JOINT: "+(sf&&sf.prep?sf.prep.name.replace(/¼/g,"1/4").toUpperCase():String(S.joint&&S.joint.prep||"").toUpperCase())+"\n(SHEAR FRICTION, TAB 5 5.5)",2,hb);
           lead(0.5*(xl+G.Ltoe),yC,xl-0.4*k,-0.3*k,"C1 "+bl(rf.toe.size,rf.toe.sp)+" BOTTOM",2,hb);
-          lead(G.xb+0.5*(xr-G.xb),yD,G.xb+0.6*k,G.tf-1.1*k,"D1 "+bl(rf.heel.size,rf.heel.sp)+" TOP",0,hb);
+          lead(G.xb+0.7*(xr-G.xb),yD,xL,G.tf+0.3*k,"D1 "+bl(rf.heel.size,rf.heel.sp)+" TOP",0,hb);
           if(EV){ elev(elOf("tof"),xl,G.tf,xl-0.5*k,"F","TOP OF FOOTING"); elev(elOf("bof"),xl,0,xl-0.5*k,"F","BOTTOM OF FOOTING"); }   // ABEL
         }, notes:["SHEAR KEY: NOT MODELLED BY THE TOOL (NONE SHOWN). DOWEL HOOK TAIL AND BEND: DETAILER TO CONFIRM."]}); }
       if(pil||G.integ){ const emb=G.emb, pd=G.pd||12, hc=G.integ?G.hc:G.tf, top=Math.min(hc,emb+30), wv=pd/2+24;
         V.push({title:(G.integ?"PILE IN THE CAP":"PILE IN THE FOOTING")+" - SCALE "+abdwScName(k), draw:()=>{
+          cut(L.conc,emb>0&&emb<top? [[-wv,0],[-pd/2,0],[-pd/2,emb],[pd/2,emb],[pd/2,0],[wv,0],[wv,top],[-wv,top]] : [[-wv,0],[wv,0],[wv,top],[-wv,top]]);
           D.line(L.conc,-wv,0,wv,0); brk(-wv,0,-wv,top); brk(wv,0,wv,top); if(top>=hc-0.01) D.line(L.conc,-wv,hc,wv,hc); else brk(-wv,top,wv,top);
           const yP=-30; D.line(L.pile,-pd/2,yP,-pd/2,emb); D.line(L.pile,pd/2,yP,pd/2,emb); D.line(L.pile,-pd/2,emb,pd/2,emb); brk(-pd/2,yP,pd/2,yP,L.pile);
           dV([pd/2,0],[pd/2,emb],wv+0.35*k,"EMBED. <>");
@@ -11578,7 +11636,7 @@ function abdwBuild(R){
       return {known:null,bb};
     },[8,12,16,24,32,48],src); }
 
-  /* ---------- sheet 7: wingwall elevation and section ---------- */
+  /* ---------- sheet 8: wingwall elevation and section ---------- */
   if(S.wing&&S.wing.on&&R.wing){ const W=R.wing, w=S.wing, att=W.type==="attached", cT=+S.mat.coverT;
     sheet("wing","WINGWALL ELEVATION AND SECTION",k=>{
       const h=D.h, hb=0.085*k, Lw=W.L*12, H0=W.H0*12, HL=W.HL*12, tb=W.tb*12, dh=db(w.hSize), dv=db(w.vSize), V=[];
@@ -11586,8 +11644,8 @@ function abdwBuild(R){
         const yBot=x=>dB*x, yTop=x=>H0+bT*x;
         V.push({title:(w.orient==="inline"?"IN-LINE":"U-")+"WINGWALL ELEVATION, SOIL FACE - SCALE "+abdwScName(k), draw:()=>{
           D.pline(L.conc,[[0,0],[0,H0],[Lw,yTop(Lw)],[Lw,yBot(Lw)]],true);
-          D.line(L.conc,-tA,-6,-tA,H0); D.line(L.conc,-tA,H0,0,H0); brk(-tA,-6,0,-6);
-          free(L.txt,-tA/2,H0*0.3,h,"ABUTMENT",1,90);
+          D.line(L.conc,-tA,-6,-tA,H0); D.line(L.conc,-tA,H0,0,H0); D.line(L.conc,0,-6,0,0); brk(-tA,-6,0,-6);
+          free(L.txt,-tA/2,H0+0.1*k,h,"ABUTMENT",1,0,1);   // ABDW3: above the abutment (it lay on the bars)
           for(let y=cT+dh/2;y<H0-cT;y+=+w.hSp){ let xm=Lw; if(dB>1e-9) xm=Math.min(xm,y/dB); if(bT<-1e-9) xm=Math.min(xm,(H0-y)/(-bT)); xm-=cT; if(xm<6) continue;
             D.line(L.bar,0,y,xm,y); D.line(L.hid,-Math.min(dev.lReq||0,tA-2),y,0,y); }
           for(let x=cT;x<Lw-cT;x+=+w.vSp){ const y1=yBot(x)+cT, y2=yTop(x)-cT; if(y2>y1) D.line(L.bar,x,y1,x,y2); }
@@ -11629,7 +11687,7 @@ function abdwBuild(R){
       return {known:null,bb};
     },[16,24,32,48,64,96],[["tab-wing","o-wing-basis","§9.0 wingwalls"],["tab-wing","o-wing-dem","§9.2 design"]]); }
 
-  /* ---------- sheet 8: general notes and materials ---------- */
+  /* ---------- sheet 9: general notes and materials ---------- */
   { const m=S.mat, own=abutOwner(), it=G.it, sei=S.seismic||{}, fn=S.fnd, A=S.apSlab;
     const L1=[["DESIGN",""],["SPECIFICATION: "+basis+".",""],
       ["ABUTMENT: "+(it==="integral"?"INTEGRAL":it==="semi"?"SEMI-INTEGRAL":"CONVENTIONAL CANTILEVER")+", L_AB = "+FI(G.Lab)+", SKEW THETA = "+G.skew.toFixed(1)+"° (PANELS I-0A, I-1).",""],
@@ -11693,9 +11751,9 @@ function abdwRender(R){
     +'<div class="note-box">'+esc(SharedDxf.PRINT_NOTE)+'</div>'
     +'<div class="note-box">'+abNL("One DXF file (AutoCAD R12, model space, full size in inches):",[["Sheets:","each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side."],
       ["Layers:","AB-CONC, AB-JOINT, AB-HIDDEN, AB-BEARING, AB-CENTER, AB-APPROACH-SLAB, AB-WING-BEYOND, AB-PILE, AB-PILE-TEXT, AB-SOIL, AB-WATER, AB-REBAR, AB-REBAR-TEXT, AB-LEADER, AB-DIMS, AB-TEXT, AB-TABLE, AB-TBLK, AB-BRDR."],
-      ["Section fills:","the concrete cut in the section views (sheets 1 and 3 and the detail sections; not the plans or elevations) is filled behind the lines: "+esc((ABDW_FILLS.find(q=>q[0]===abdwFillMode())||[])[1])+" (choose above; kept per browser). Color #8f9aa5 at 50 % (30 % under the hatch); Hatch a concrete stipple of dots and small triangles. In the DXF the fills are opaque SOLIDs on AB-CONC-FILL / AB-APPROACH-SLAB-FILL and the stipple on ...-HATCH, each drawn before its outline: freeze or set their transparency in CAD. Off: the drawings as before."],   /* SFIL (2026-12-08) */
+      ["Section fills:","the concrete cut in the section views (the section and reinforcement sheets and the detail sections, cut-off details up to their break lines; not the plans or elevations) is filled behind the lines: "+esc((ABDW_FILLS.find(q=>q[0]===abdwFillMode())||[])[1])+" (choose above; kept per browser). Color #8f9aa5 at 50 % (30 % under the hatch); Hatch a concrete stipple of dots and small triangles. In the DXF the fills are opaque SOLIDs on AB-CONC-FILL / AB-APPROACH-SLAB-FILL and the stipple on ...-HATCH, each drawn before its outline: freeze or set their transparency in CAD. Off: the drawings as before."],   /* SFIL (2026-12-08) */
       ["Dimensions and callouts:","feet-inch dimensions to the nearest 1/16 in; filled arrowheads on the dimensions (dimension style SDA…) and at the part end of every callout leader (a SOLID on AB-LEADER); a callout label is placed where its leader crosses no other text (moved up or down, then further out, from where it is drawn otherwise)."],   /* LDRA, DIM16, LDRO (2026-12-08) */
-      ["Detail sheets:","after the section, plan and reinforcement sheets, the ones that apply: approach slab and shelf (plan at the skew, section A-A along the roadway, shelf detail, bar table), bridge seat, stem-footing joint / pile embedment, wingwall, general notes and materials. A view at another scale gives its scale in its title (the title block: the first view's). What the tool does not size is noted “detailer to confirm”, not drawn to a size."],   /* ABD2 */
+      ["Detail sheets:","after the section, plan, elevation and reinforcement sheets, the ones that apply: approach slab and shelf (plan at the skew, section A-A along the roadway, shelf detail, bar table), bridge seat, stem-footing joint / pile embedment, wingwall, general notes and materials. A view at another scale gives its scale in its title (the title block: the first view's). What the tool does not size is noted “detailer to confirm”, not drawn to a size."],   /* ABD2 */
       ["Title block:","from the Project panel (project, number, calculated by, date, checked by, checked date; a blank field prints “—”)."],
       ["Values:","geometry and bars from the inputs and the results as computed (nothing new is calculated); the pile length and the bearing height in the section are schematic"+(B.G&&B.G.brgH!=null?" (the bearing: drawn at the total bearing height of panel I-1, entered for the elevations)":"")+"."]])+'</div>'
     +'<div class="abdwHead"><b>'+(B.S.indexOf(cur)+1)+'. '+esc(cur.title)+'</b> · scale '+esc(cur.scale)+(cur.over?' · <span style="color:#c62828">does not fit the sheet even at the smallest scale</span>':"")+'</div>'
