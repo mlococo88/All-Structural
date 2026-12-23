@@ -251,8 +251,8 @@ const AUD = [
   ['RWUP ACI water 2 ft below the top, triangular uplift: uplift split (toe γ_U 1.6, heel 0.9): toe M_u 9250 → 12344, heel 28267 → 27772', { wt_mode: 'depth', wt_depth: 2, uplift_mode: 'triangular' }, [
     ['Math.abs(R.Mu_toe_net - 12344.3) < 1 && R.toe_min_governs && Math.abs(R.Mu_heel_net - 27772.1) < 1 && R.tcG_up && R.tcG_up.sp.kind === "toe"', 'toe 12344 (0.9D + 1.6H), heel 27772'],
     ['/Soil reaction without the water/.test(T.footing) && /Moment of the soil reaction about the stem face/.test(T.footing) && /split out/.test(T.footing)', 'Footing Heel / Toe Step 1–2 worked'], ['/Soil reaction without the water/.test(P)', 'Report']]],
-  ['RWUP ACI water 6 ft (uniform): unchanged (toe 7325, heel 19032)', { wt_mode: 'depth', wt_depth: 6 }, [
-    ['Math.abs(R.Mu_toe_net - 7325) < 1 && Math.abs(R.Mu_heel_net - 19032) < 1 && R.upS', 'toe 7325, heel 19032']]],
+  ['RWUP ACI water 6 ft (uniform): heel 19032; RVD4: toe 7325 → (1945.8 − 315)(4.5) + (1977.9 − 1945.8)(3) = 7435 with U = 1.4D', { wt_mode: 'depth', wt_depth: 6 }, [
+    ['Math.abs(R.Mu_toe_net - 7434.8) < 1 && R.toe_col.key === "u14" && Math.abs(R.Mu_heel_net - 19032) < 1 && R.upS', 'toe 7435, heel 19032']]],
   ['RWUP ACI no water: no split', {}, [['R.upS === null && !/Soil reaction without the water/.test(T.footing)', 'no split']]],
   ['RWUP AASHTO with water: no split', { design_basis: 'AASHTO', wt_mode: 'depth', wt_depth: 6 }, [['R.upS === null', 'no split']]],
   ['RWPL ACI default wall on 2 pile rows (x 1.5 / 11.0 ft, s 6 ft): P 47.45 / 52.04 kip (D + H + L), 32.62 / 27.08 (0.6D + H)', { fnd_type: 'pile' }, [
@@ -264,20 +264,20 @@ const AUD = [
   ['RWPL AASHTO default wall on 2 pile rows: Strength I max 83.60 / 77.66 kip, φ_cR_n 195', { fnd_type: 'pile', design_basis: 'AASHTO' }, [
     ['Math.abs(R.pile.comb[0].L.rows[0].P - 83.604) < 0.001 && Math.abs(R.pile.comb[0].L.rows[1].P - 77.664) < 0.001 && Math.abs(R.pile.govC.cap.c - 195) < 1e-9', 'Strength I max'],
     ['R.checks.pileSpacing.ok && R.checks.pileEdge.ok && R.checks.pileEmbed.ok && !R.checks.eeSliding && !R.warnings.some(w => /^AASHTO bearing/.test(w))', 'detailing checks (Art. 10.7.1.2), no soil notes']]],
-  ['RWPL 8d ACI t_f 36 in on piles: toe M_u 17521.6 (q 12896 at 1.5 ft), heel M_up 44434.6 (U = 0.9D + 1.6H), punching 77.38 ≤ 403.0 kip', { fnd_type: 'pile', tf: 36 }, [
-    ['Math.abs(R.pileFtg.cmax.rows[0].q - 12896.05) < 0.1 && Math.abs(R.Mu_toe_net - 17521.58) < 0.1 && Math.abs(R.Vu_toe - 11681.05) < 0.1 && Math.abs(R.d_toe - 32.625) < 1e-9 && R.cov_bot === 3 && R.cov_ph === 15 && R.checks.crackToe.ok && R.checks.toeShear.ok', 'toe from the pile row; RWPB: bottom bars at c_c (d 32.625), crack and shear pass'],
+  ['RWPL 8d ACI t_f 36 in on piles: toe M_u 17521.6 (q 12896 at 1.5 ft; RVD4: 1.4D gives q = 27153(11 − 5.957)/9.5 = 14414, M_u = 14414(1.5) − 1.4(450)(4.5) = 18786), heel M_up 44434.6 (U = 0.9D + 1.6H), punching 77.38 ≤ 403.0 kip', { fnd_type: 'pile', tf: 36 }, [
+    ['Math.abs(R.pileFtg.cmax.rows[0].q - 12896.05) < 0.1 && Math.abs(R.Mu_toe_net - 18785.72) < 0.1 && R.toe_col.key === "u14" && Math.abs(R.Vu_toe - 12523.82) < 0.1 && Math.abs(R.d_toe - 32.625) < 1e-9 && R.cov_bot === 3 && R.cov_ph === 15 && R.checks.crackToe.ok && R.checks.toeShear.ok', 'toe from the pile row; RWPB: bottom bars at c_c (d 32.625), crack and shear pass'],
     ['R.heel_min_governs && Math.abs(R.Mu_heel_up - 44434.60) < 0.1 && Math.abs(R.Mu_heel_net - 9997.40) < 0.1', 'heel'],
     ['Math.abs(R.pilePunch.dp - 20.25) < 1e-9 && Math.abs(R.pilePunch.rows[0].bo - 129) < 1e-9 && Math.abs(R.pilePunch.rows[0].phiVc - 403012.3) < 1 && R.checks.pilePunch.ok && R.checks.pileCapD.ok', 'punching, cap depth'],
     ['/Pile Cap — Punching around the Piles/i.test(T.footing) && /Factored pile reactions under the toe/i.test(T.footing) && /Pile cap — punching around the piles/.test(P)', 'Footing tab and Report']]],
   ['RWPL 8d AASHTO t_f 36 in on piles: punching φV_n = 0.90(0.126)√f\'c b_o d_v', { fnd_type: 'pile', tf: 36, design_basis: 'AASHTO' }, [
     ['R.pilePunch && Math.abs(R.pilePunch.rows[0].phiVc - 0.9 * 0.126 * Math.sqrt(4) * R.pilePunch.rows[0].bo * R.pilePunch.dvp * 1000) < 1 && !R.checks.pileCapD', 'AASHTO two-way shear; no ACI cap-depth row']]],
   ['RWPL spread footing unchanged: no pile results', {}, [['!R.pile && !(\'pile\' in R) && R.checks.bearing && R.checks.ot', 'spread footing checks, no pile field in the results']]],
-  ['RWPC ACI L_t 2, L_h 3, t_f 24 (no water, e_u > B/6): soil block 3x̄ — toe 57755 → 13589, heel 5151 → 9396', { Lt: 2, Lh: 3, tf: 24 }, [
-    ['Math.abs(R.Mu_toe_net - 13589.1) < 1 && Math.abs(R.Mu_heel_net - 9396) < 1 && R.tcG_up && R.tcG_up.sp.g === 0 && R.tcG_up.sp.kind === "toe"', 'toe 13589, heel 9396'],
+  ['RWPC ACI L_t 2, L_h 3, t_f 24 (no water, e_u > B/6): soil block 3x̄ — toe 57755 → 13589, heel 5151 → 9396; RVD4: heel with 1.4D 2436(4.5) − 1217.3(1.062²)/6 = 10733', { Lt: 2, Lh: 3, tf: 24 }, [
+    ['Math.abs(R.Mu_toe_net - 13589.1) < 1 && Math.abs(R.Mu_heel_net - 10733.2) < 1 && R.heel_col.key === "u14" && R.tcG_up && R.tcG_up.sp.g === 0 && R.tcG_up.sp.kind === "toe"', 'toe 13589, heel 10733'],
     ['/its resultant lies outside the kern/.test(T.footing) && /partial contact: triangular block/.test(T.stability)', 'Footing Step 1 and Stability Step 7']]],
   ['RWPC AASHTO Rankine β 20° (Strength Ia beyond the kern): heel 36600 → 44966; RVWA: + 0.90(2340.5)(8) = 16852 → 61818, #7 @ 7', { design_basis: 'AASHTO', beta: 20, aashto_ep_method: 'rankine' }, [
     ['Math.abs(R.Mu_heel_net - 61817.8) < 1 && R.sel_heel.label === \'#7 @ 7" o.c.\'', 'heel 61818, #7 @ 7']]],
-  ['RWPC default (full contact): no block', {}, [['R.hcG_up === null && R.tcG_up === null && Math.abs(R.Mu_toe_net - 6572) < 1 && Math.abs(R.Mu_heel_net - 15533) < 1', 'unchanged']]],
+  ['RWPC default (full contact): no block', {}, [['R.hcG_up === null && (R.tcG_up === null || R.tcG_up.sp.kind === "full") && Math.abs(R.Mu_toe_net - 6678.6) < 1 && Math.abs(R.Mu_heel_net - 15533) < 1', 'full contact, no triangular block; RVD4: toe 6572 → 6679']]],
   ['RW2H5 AASHTO default + collision TL-4: EE II bearing φ_b 0.8 (Art. 11.5.8): q_R 9000 → 7200, D/C 0.171 → 0.213; sliding φ 1.0', { design_basis: 'AASHTO', aashto_ct_enable: true }, [
     ['Math.abs(R.aashtoR.ct.ee2.q_R_ct - 7200) < 0.5 && R.aashtoR.ct.ee2.phi_b_ct === 0.8 && R.aashtoR.ct.ee2.phi_ct === 1 && Math.abs(R.aashtoR.ct.ee2.q_ult_ct / R.aashtoR.ct.ee2.q_R_ct - 0.213) < 0.001', 'q_R 7200, D/C 0.213'],
     ['/φ_b = 0\\.80 bearing/.test(T.stability) && /φ_b q_n = 0\\.80 × 9\\.00 = 7\\.20 ksf/.test(P)', 'Stability Step 7b and Report']]],
@@ -293,13 +293,13 @@ const AUD = [
     ['/Earthquake included/.test(T.stability) && /static case \\(governs\\)/.test(T.stability)', 'Stability Step 6'], ['/static case \\(governs/.test(P)', 'Report Step 6'],
     ['/all \\d+ passed/.test(document.getElementById("rwSelf").innerText)', 'self-consistency panel passes']]],
   ['RW2H1 ACI without seismic: one case, unchanged', {}, [['R.brgAlt === null && Math.abs(R.q_max - 1466.0) < 0.5 && !/Earthquake included/.test(T.stability)', 'unchanged']]],
-  ['RW2H2 ACI variant β 15°, q_s 250, water, key, k_h 0.20: ΔP_E on H′ = 15.778 ft: 2880 → 3934 lb/ft; FS_OT,E 2.005 → 1.722, FS_SL,E 0.654 → 0.609; stem unchanged', { beta: 15, q_sur: 250, wt_depth: 6, use_shear_key: true, dk: 18, incl_passive: true, kh: 0.2 }, [
-    ['Math.abs(R.Pae - 9937.3) < 0.5 && Math.abs(R.Pe_inc - 3934.2) < 0.5 && Math.abs(R.Mo_seis - 37243.4) < 1 && Math.abs(R.FOS_OT_E - 1.7219) < 0.0005 && Math.abs(R.FOS_SL_E - 0.6091) < 0.0005', 'ΔP_E, M_o,E, FS'],
+  ['RW2H2 ACI variant β 15°, q_s 250, water, key, k_h 0.20: ΔP_E on H′ = 15.778 ft: 2880 → 3934 lb/ft; FS_OT,E 2.005 → 1.722, FS_SL,E 0.654 → 0.609 (RVKC, driving pressure on the key: 6596.8/(8075.7 + 1750.2 + 0.7(3934.2)(1.1992)) = 0.502); stem unchanged', { beta: 15, q_sur: 250, wt_depth: 6, use_shear_key: true, dk: 18, incl_passive: true, kh: 0.2 }, [
+    ['Math.abs(R.Pae - 9937.3) < 0.5 && Math.abs(R.Pe_inc - 3934.2) < 0.5 && Math.abs(R.Mo_seis - 37243.4) < 1 && Math.abs(R.FOS_OT_E - 1.7219) < 0.0005 && Math.abs(R.FOS_SL_E - 0.5025) < 0.0005', 'ΔP_E, M_o,E, FS'],
     ['Math.abs(R.Mu_stem_eq - 50218.2) < 1', 'stem seismic M_u unchanged (ΔP_E,s = ΔP_E(H_s/H′)²)'],
     ['/0\\.6H′/.test(T.stability) && /P_AE − P_a,MO|P_\\{AE\\} \\\\minus P_\\{a,MO\\}|PAE−Pa,MO/.test(P + T.stability)', 'Stability and Report at H′']]],
   ['RW2H2 ACI k_h 0.10 level backfill unchanged', { kh: 0.1 }, [['Math.abs(R.Pe_inc - 691.33) < 0.05 && Math.abs(R.FOS_OT_E - 6.0856) < 0.0005', 'unchanged']]],
-  ['RW2H3 ACI on piles, t_f 36, water 6 ft: piles take V − γ_U U, uplift on the heel (0.9): heel M_u 15633 → 19992; toe unchanged (total routing)', { fnd_type: 'pile', tf: 36, wt_depth: 6 }, [
-    ['Math.abs(R.Mu_heel_up - 36167.6) < 1 && Math.abs(R.Mu_heel_net - 19992.4) < 1 && R.heelPile.water && R.heelPile.water.g === 0.9 && !R.toePile.water && Math.abs(R.Mu_toe_net - 19128.2) < 1 && Math.abs(R.heelPile.water.M - 16174.1) < 0.5', 'heel M_up 36168 (piles + water 16174), M_u 19992'],
+  ['RW2H3 ACI on piles, t_f 36, water 6 ft: piles take V − γ_U U, uplift on the heel (0.9): heel M_u 15633 → 19992; toe (total routing) 19128, RVD4 with 1.4D: q = 27825(11 − 5.7045)/9.5 = 15510, M_u = 15510(1.5) − 2835 = 20430', { fnd_type: 'pile', tf: 36, wt_depth: 6 }, [
+    ['Math.abs(R.Mu_heel_up - 36167.6) < 1 && Math.abs(R.Mu_heel_net - 19992.4) < 1 && R.heelPile.water && R.heelPile.water.g === 0.9 && !R.toePile.water && Math.abs(R.Mu_toe_net - 20430.2) < 1 && R.toe_col.key === "u14" && Math.abs(R.heelPile.water.M - 16174.1) < 0.5', 'heel M_up 36168 (piles + water 16174), M_u 19992'],
     ['/Water uplift on the heel underside/.test(T.footing) && /Water uplift on the heel underside/.test(P) && /Factored pile-row reactions behind the back face/.test(P)', 'Footing tab and Report (heel pile steps now in the Report)']]],
   ['RW2H3 AASHTO on piles, water 6 ft: heel M_u 24996 → 29840 (γ_WA 1.0)', { design_basis: 'AASHTO', fnd_type: 'pile', tf: 36, wt_depth: 6 }, [
     ['Math.abs(R.Mu_heel_net - 29840.1) < 1 && R.heelPile.water.g === 1', 'heel M_u 29840']]],
@@ -457,6 +457,31 @@ const AUD = [
     ['(G => { const b = rw3Bars(R, G, rwdwBars(R, G)); return b.lines.every(l => l.pts.every(([x, y]) => x > 0 && x < G.B && y > -G.dk && y < G.H)) && b.dots.every(d => d.at.every(([x, y]) => x > 0 && x < G.B && y > 0 && y < G.H)); })(rwdwGeo(R))', 'every bar inside the concrete']]],
   ['RVWG 3D: the column wind has its own arrow with the unfactored loads, none with the factored ones', { col_DL: 6, col_WL: -8 }, [
     ['(c => c.items.some(i => i.tag === "COLW"))(rw3Cases(R).find(c => c.key === "COL"))', 'arrow P_W']]],
+  // RVKC (2026-12-23): with the key credited, the driving pressure goes down to the key bottom too. Default wall, H' 13.5 ft, key 12 in:
+  // p_0 = (120)(13.5)/3 = 540 psf, p_1 = 580 psf, 560 lb/ft on 1 ft
+  ['RVKC ACI key 12 in, passive on: FS 7160.5/3645 = 1.964 → 7160.5/(3645 + 560) = 1.703', { use_shear_key: true, incl_passive: true }, [
+    ['Math.abs(R.keyD.F - 560) < 1e-6 && Math.abs(R.Fr - 7160.5) < 0.1 && Math.abs(R.FOS_SL - 7160.5 / 4205) < 1e-4 && Math.abs(R.Fh - 3645) < 1e-6', 'FS 1.703, F_h unchanged'], ['Math.abs(R.FOS_OT - (() => { const k = document.getElementById("use_shear_key"); k.checked = false; const o = calcAll(getInputs()).FOS_OT; k.checked = true; return o; })()) < 0.2', 'overturning without the key pressure'],
+    ['/Driving force on the key depth/i.test(T.stability) && /Not counted elsewhere/.test(T.stability)', 'Stability tab: worked and noted'], ['/Driving force on the key depth/.test(P) && /Sliding with the shear key/.test(P)', 'Report']]],
+  ['RVKC AASHTO key 12 in, passive on: D/C 8278.9/6413.8 = 1.291 → (8278.9 + 1.5(560) + 1.75(119.0))/6413.8 = 1.454', { design_basis: 'AASHTO', use_shear_key: true, incl_passive: true }, [
+    ['Math.abs(R.aashtoR.H_drive_str - 8278.9) < 0.1 && Math.abs(R.aashtoR.H_key_str - 1048.3) < 0.1 && Math.abs(R.aashtoR.sliding_dcr - (8278.9 + 1048.3) / 6413.8) < 1e-4', 'D/C 1.454']]],
+  ['RVKC ACI water at 6 ft: + 62.4(h_w + 0.5) on the key depth; no key or no passive: as before', { use_shear_key: true, incl_passive: true, wt_depth: 6, incl_hydro: true }, [
+    ['Math.abs(R.keyD.W - 62.4 * (R.hw + 0.5)) < 1e-6 && Math.abs(R.keyD.E - (R.keyD.p0 + 67.6 / 6)) < 0.5 && Math.abs(R.FOS_SL - R.Fr / (R.Fh + R.keyD.E + R.keyD.W)) < 1e-9', 'soil, buoyant, and water'],
+    ['(() => { const g = i => document.getElementById(i), on = i => { g(i).checked = false; const r = calcAll(getInputs()); g(i).checked = true; return r; }; return !on("use_shear_key").keyD && !on("incl_passive").keyD; })()', 'only with the key and the passive']]],
+  // RVK0 (2026-12-23): at rest with a sloping backfill (EN 1997-1, 9.5.2(4)): horizontal part K_0(1 + sin β), thrust parallel to the slope
+  ['RVK0 AASHTO at rest, φ 30°, β 27°: K 0.500 → 0.500(1.4540)/cos 27° = 0.7270/0.8910 = 0.8159 (K_a 0.5519)', { design_basis: 'AASHTO', beta: 27, aashto_ep_cond: 'atrest' }, [
+    ['Math.abs(R.Ka * Math.cos(27 * Math.PI / 180) - 0.5 * (1 + Math.sin(27 * Math.PI / 180))) < 1e-12 && Math.abs(R.Ka - 0.8159) < 5e-5', 'K 0.8159, horizontal part 0.7270'], ['Math.abs(calcK0(30, 1, 30) - calcKa(30, 30)) < 1e-6 && calcK0(30, 1, 0) === calcK0(30) && Math.abs(calcK0(30, 4, 0) - 1) < 1e-12', 'equal to K_a at β = φ; level ground as before'],
+    ['/increased for the backfill slope/i.test(T.stability) && /EN 1997-1, 9\\.5\\.2/.test(T.stability)', 'Stability tab'], ['/increased for the backfill slope/.test(P) && /EN 1997-1, 9\\.5\\.2/.test(P)', 'Report']]],
+  // RVD4 (2026-12-23): U = 1.4D (ACI 318-19 Eq. 5.3.1a) with the earth pressure at 1.6 (§5.3.8(a)) as a third footing set
+  ['RVD4 ACI column 60 kip dead on 4 ft: toe M_u 20237 → 22621 with U = 1.4D + 1.6H, D/C 0.778 → 0.869', { col_DL: 60, col_Ldist: 4 }, [
+    ['Math.abs(R.u14.V - 1.4 * (16582.5 + 15000)) < 1e-6 && Math.abs(R.u14.xR - (1.4 * (123673.125 + 15000 * 3.5) - 26244) / 44215.5) < 1e-9 && Math.abs(R.u14.e - 1.26536) < 1e-5', 'ΣV_u 44215.5, e_u 1.2654'],
+    ['Math.abs(R.u14.qt - 44215.5 / 12.5 * (1 + 6 * 1.2653594 / 12.5)) < 0.01 && Math.abs(R.wu_toe_down - 1.4 * 225) < 1e-9 && Math.abs(R.Mu_toe_net - ((R.u14.qf - 315) * 4.5 + (R.u14.qt - R.u14.qf) * 3)) < 1e-6 && Math.abs(R.Mu_toe_net - 22621.1) < 0.1 && Math.abs(R.secToe.dc - 0.8694) < 1e-4', 'toe M_u 22621, its own weight at 1.4'],
+    ['rwbpCombos(R).list.some(c => c.key === "u14") && rw3Factors(R, "u14").f.DC === 1.4 && rw3Factors(R, "u14").f.EH === 1.6', 'bearing diagram and 3D'], ['/U = 1\\.4D \\+ 1\\.6H . governs toe/i.test(T.footing) && /Dead load case U = 1\\.4D/i.test(T.stability)', 'Footing and Stability tabs'], ['/U = 1\\.4D \\+ 1\\.6H governs the toe/.test(P)', 'Report']]],
+  ['RVD4 ACI heel without relief: M_u 1.2D 63936 → 1.4D 74592; AASHTO has no such set', { heel_basis: 'norelief' }, [['Math.abs(R.Mu_heel_net - 74592) < 1e-6 && Math.abs(74592 / 63936 - 1.4 / 1.2) < 1e-9 && R.heel_nr_name === "U = 1.4D + 1.6H"', '1.4(120(12) + 225)(8²/2) = 74592'],
+    ['(() => { const e = document.getElementById("design_basis"); e.value = "AASHTO"; const r = calcAll(getInputs()); e.value = "ACI"; return r.u14 === null; })()', 'AASHTO: none']]],
+  // RVAX (2026-12-23): axial check of the stem under the column with the factors and the strength of the chosen code
+  ['RVAX AASHTO D 60, L 40 kip on 4 ft: P_u 1.2D + 1.6L 34000 → 1.25D + 1.75L 36250; φP_n 381888 → 0.80(0.75)(0.85)(4000)(216) = 440640; 0.0890 → 0.0823', { design_basis: 'AASHTO', col_DL: 60, col_LL: 40, col_Ldist: 4 }, [
+    ['Math.abs(R.Pu_stem_axial - 36250) < 1e-6 && Math.abs(R.ax_Pr - 440640) < 1e-6 && Math.abs(R.col_axial_ratio - 36250 / 440640) < 1e-12', 'P_u, φP_n, ratio'], ['/COLUMN \\/ BEAM LOAD COMBINATIONS/i.test(T.stability) && /Art\\. 5\\.6\\.4\\.4/.test(T.stability)', 'its card is on the AASHTO tab too'], ['/Art\\. 5\\.6\\.4\\.4/.test(P) && !/22\\.4/.test(P)', 'Report: no ACI strength'] ]],
+  ['RVAX ACI D 60 kip on 4 ft: 1.4D = 21000 lb/ft governs (was 1.2D = 18000)', { col_DL: 60, col_Ldist: 4 }, [['Math.abs(R.Pu_stem_axial - 21000) < 1e-6 && Math.abs(R.col_axial_ratio - 21000 / 381888) < 1e-12 && R.Puf_max === 18000', 'P_u 21000; the 1.2D footing set keeps 18000']]],
 ];
 await pool(AUD.filter(x => !process.env.RW_AUD || x[0].startsWith(process.env.RW_AUD)), async ([name, set, tests, opt]) => {
   let ls = null;

@@ -120,7 +120,7 @@
       if (Wbar) add('bar', 'DC', Wbar, g.Lt + g.xf + g.bt / 2 + g.bar.ecc / 12, 0, H + hbar / 2, 'Barrier');
       /* pressure plane */
       const w = coul ? Math.atan((x2 - xT) / (H - yc)) : 0, rise = coul ? 0 : (x2 - xT) * tanb, Hp = H - yc + rise;
-      const K = rest ? fn.calcK0(g.phi, 1) : coul ? fn.calcKaCoulomb(g.phi, g.delta, g.beta, w * 180 / Math.PI) : fn.calcKa(g.phi, g.beta);
+      const K = rest ? fn.calcK0(g.phi, 1, g.beta) : coul ? fn.calcKaCoulomb(g.phi, g.delta, g.beta, w * 180 / Math.PI) : fn.calcKa(g.phi, g.beta);
       const inc = coul ? rad(g.delta) + w : rad(g.beta);
       const hw = wet ? Math.max(0, yw - yc) : 0, ha = Hp - hw;
       /* soil between the wall back and a vertical plane (none on the Coulomb plane, which is the wall back) */
@@ -296,7 +296,7 @@
         SC.forEach(([k, F]) => {
           const c = comb(P0, F, 0), q = press(c.V, c.xR, B), wD = g.gc * tf, kv = (F.IRv || 0) * g.kv;   // GRAVK: k_v lightens the weights here too
           if (!heel) {
-            const M = pressCut(q, B, Lp, false, c.V), s = Math.max(0, Lp - h / 12), Vc_ = pressCut(q, B, s, false, c.V), Vq = s > 0 ? Vc_.V : 0, kD = Math.min(0.9, F.DC) - kv, self = kD * wD;
+            const M = pressCut(q, B, Lp, false, c.V), s = Math.max(0, Lp - h / 12), Vc_ = pressCut(q, B, s, false, c.V), Vq = s > 0 ? Vc_.V : 0, kD = (/^1\.4D/.test(k) ? F.DC : Math.min(0.9, F.DC)) - kv, self = kD * wD;
             const Mu = M.M - self * Lp * Lp / 2, Vu = Math.max(0, Vq - self * s);
             out.push({ k, c, q, cut: M, cutV: Vc_, Mu, Vu, s, kD, self, Mq: M.M, Vq, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
           } else {
