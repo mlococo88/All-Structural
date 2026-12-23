@@ -30,6 +30,14 @@ test('DIM16: fmtFtIn16 to the nearest 1/16 in, carries, negative and zero; fmtFt
   assert.equal(X.fmtFtIn(55.2), `4'-7 1/4"`); assert.equal(X.fmtFtIn(148.5), `12'-4 1/2"`); assert.equal(X.fmtFtIn(11.99), `1'-0"`); assert.equal(X.fmtFtIn(-0.01), `-0"`);
 });
 
+test('FTIN0: feet with a fraction and no whole inch write the zero: 10\'-0 3/4"', () => {
+  const F = X.fmtFtIn16, G = X.fmtFtIn;
+  assert.equal(F(120.75), `10'-0 3/4"`); assert.equal(F(12.0625), `1'-0 1/16"`); assert.equal(F(-24.5), `-2'-0 1/2"`);
+  assert.equal(G(120.75), `10'-0 3/4"`); assert.equal(G(12.125), `1'-0 1/8"`);
+  assert.equal(F(0.75), `3/4"`); assert.equal(F(120), `10'-0"`); assert.equal(F(121), `10'-1"`); assert.equal(F(12.02), `1'-0"`);   // under 12 in, whole feet and whole inches as before
+  assert.deepEqual(J(X.runText(2, 120.75, F)), { t: `2@10'-0 3/4"`, note: '' });
+});
+
 test('DIM16: runText: the shown spaces that do not add up give the sum and a note; exact ones do not', () => {
   assert.deepEqual(J(X.runText(10, 55.2, X.fmtFtIn16, { total: 552, name: 'W_cc' })), { t: `10@4'-7 3/16" = 45'-11 7/8"`, note: `(W_cc 46'-0": SPACING EXACT 4.600 FT)` });
   assert.deepEqual(J(X.runText(10, 55.2)), { t: `10@4'-7 3/16" = 45'-11 7/8"`, note: `(TOTAL 46'-0": SPACING EXACT 4.600 FT)` });   // defaults

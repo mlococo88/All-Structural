@@ -260,3 +260,20 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - Tools that load shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge. Only Steel Bridge opts in (this PR).
 ### Other copies
 - None.
+
+## 2026-12-23 — FTIN0 — feet with a fraction and no whole inch: 10'-0 3/4", not 10'-3/4"   [display only]
+### Problem
+- A dimension of 120.75 in read `10'-3/4"`. The zero inches must be written, or the text can be misread (10'-3" and a stray 1/4, or 10 3/4"). Pending item RVW-26 of the Retaining Wall Designer.
+### Where / before / after (shared/dxf.js)
+- `fmtFtIn` (1/8 in) and `fmtFtIn16` (1/16 in). New helper above `fmtFtIn`: `const inOfFt = (r, den) => (r > 1e-9 && r < 1 - 1e-9 ? '0 ' : '') + frac(r, den);`
+- Before: `` return `${s}${ft}'-${frac(r, 8)}"`; `` and `` return `${s}${ft}'-${frac(r, 16)}"`; ``
+- After: `` return `${s}${ft}'-${inOfFt(r, 8)}"`; `` and `` return `${s}${ft}'-${inOfFt(r, 16)}"`; ``
+- Dimensions under 12 in (3/4"), whole feet (10'-0") and one inch or more (10'-1 3/4") read as before.
+### Governing provision
+- None (drafting convention; no computed value changes).
+### Check case
+- 120.75 in: 10 ft + 0.75 in: `10'-0 3/4"` (was `10'-3/4"`); 12.0625 in: `1'-0 1/16"`; -24.5 in: `-2'-0 1/2"`; 0.75 in: `3/4"`.
+### How verified
+- `tests/engine/dims16.test.mjs`, test FTIN0. The engine tests and the drawing smokes of every tool that loads shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge.
+### Other copies
+- None.
