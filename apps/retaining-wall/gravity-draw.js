@@ -32,7 +32,7 @@
   }
   function combos(r) {
     const S = r.isAASHTO ? r.lr : r.st, L = [];
-    if (!r.isAASHTO) { L.push({ key: 'svc', name: 'Service loads', c: S.svc, dc: r.checks.bearing.dc }); if (S.E) L.push({ key: 'svcE', name: 'Service loads + 0.7E', c: S.E, dc: r.checks.bearingE.dc }); }
+    if (!r.isAASHTO) S.cs.concat(S.csE || []).forEach(q => { const E = (S.csE || []).includes(q), i = (E ? S.csE : S.cs).indexOf(q); L.push({ key: 'svc' + (E ? 'E' : '') + (i ? i : ''), name: 'Service loads' + (E ? ' + 0.7E' : '') + (i ? ', no surcharge on the back, live or snow' : ''), c: q.c, dc: q.q.max / r.g.qa }); });   // GRAVK: with and without the loads that may be absent
     else {
       L.push({ key: 'I', name: 'Strength I (max)', c: S.mx, dc: S.qx.q / S.qR }, { key: 'Ia', name: 'Strength I (min)', c: S.mn, dc: S.qi.q / S.qR });
       if (S.ee1) S.ee1.cs.forEach((q, i) => L.push({ key: 'ee1' + i, name: 'Extreme Event I: ' + q.k, c: q.cb, dc: q.dB }));
@@ -47,13 +47,13 @@
     return q.full ? { x0: 0, x1: B, q0: q.qf, q1: q.qb, max: q.max } : q.e > 0 ? { x0: 0, x1: q.len, q0: q.qf, q1: 0, max: q.max } : { x0: B - q.len, x1: B, q0: 0, q1: q.qb, max: q.max };
   }
   /* the loads of the code mode in use (ACI: static thrust and its seismic increment; AASHTO: the total seismic thrust), with where each acts */
-  const SYM = { DC: 'DC', EV: 'EV', EHh: 'P_h', EHv: 'P_v', ESh: 'P_s', ESv: 'q_s', LSh: 'P_LS', LSv: 'LS', WAh: 'P_w', WAu: 'U', PD: 'P_D', PL: 'P_L', dPE: 'ΔP_E', PAE: 'P_AE', IR: 'P_IR', CT: 'CT' };
+  const SYM = { DC: 'DC', EV: 'EV', EHh: 'P_h', EHv: 'P_v', ESh: 'P_s', ESv: 'q_s', LSh: 'P_LS', LSv: 'LS', WAh: 'P_w', WAu: 'U', PD: 'P_D', PL: 'P_L', dPE: 'ΔP_E', PAE: 'P_AE', IR: 'P_IR', IRv: 'P_IR,v', CT: 'CT' };
   function loads(r) {
     const p = r.base, g = r.g, skip = r.isAASHTO ? 'dPE' : 'PAE', m = p.L.filter(l => l.type === 'DC' || l.type === 'EV'), xm = m.reduce((s, l) => s + l.V * l.x, 0) / m.reduce((s, l) => s + l.V, 0), G = geo(r);
     return p.L.map((l, i) => Object.assign({ no: i + 1 }, l)).filter(l => l.type !== skip).map(l => {
       l.sym = SYM[l.type];
       if (l.H) { l.kind = 'h'; l.x = l.type === 'CT' ? (G.bar ? G.bar.xc + G.bar.w / 2 : G.xbt) / 12 : l.type === 'IR' ? xm : G.xpl(l.y * 12) / 12; }
-      else { l.kind = l.V < 0 ? 'up' : 'v'; if (l.type === 'EHv') l.y = p.yP; else if (l.type === 'ESv' || l.type === 'LSv') l.y = G.grade(l.x * 12) / 12; else if (/^P[DL]$/.test(l.type)) l.y = g.H; else if (l.type === 'WAu') l.y = 0; }
+      else { l.kind = l.V < 0 ? 'up' : 'v'; if (l.type === 'EHv') l.y = p.yP; else if (l.type === 'ESv' || l.type === 'LSv') l.y = G.grade(l.x * 12) / 12; else if (/^P[DL]$/.test(l.type)) l.y = g.H; else if (l.type === 'WAu') l.y = 0; else if (l.type === 'IRv') { l.kind = 'iv'; l.y = p.S.yW; } }
       return l; });
   }
   /* pressure ordinates on the plane, psf */
@@ -151,6 +151,7 @@
         arrowH(D, L.load, xt, l.x * 12 + (l.type === 'IR' ? 0.1 * P : 0), y, P); if (yl !== y) D.line(L.ldr, xt, y, xt + 0.1 * P, yl); num(xt + 0.19 * P, yl, l.no); T(L.lt, xt + 0.32 * P, yl - 0.04 * P, h, up(l.sym) + ' = ' + K2(l.H) + ' K/FT AT ' + FI(y), 0); });
       /* vertical loads: the number at the point of action, the arrow from it */
       LD.filter(l => l.kind === 'v' && !/^(ESv|LSv|PD|PL)$/.test(l.type)).forEach(l => { const x = l.x * 12, y = l.y * 12, a = Math.min(0.34 * P, Math.max(0.2 * P, y - 0.12 * P)); if (l.type === 'EHv') { arrowV(D, L.load, x, y, y - a, P); const yc = y - a - 0.085 * P; if (yc > 0.165 * P && !LD.some(q => q.kind === 'h' && Math.abs(q.y * 12 - yc) < 0.1 * P)) num(x, yc, l.no); else num(x + 0.13 * P, y - a * 0.55, l.no); } else { arrowV(D, L.load, x, y - 0.085 * P, y - a, P); num(x, y, l.no); } });
+      LD.filter(l => l.kind === 'iv').forEach(l => { const x = -0.35 * P, d = l.V < 0 ? 1 : -1, y = Math.max(l.y * 12, G.Df + 0.55 * P); arrowV(D, L.load, x, y + d * 0.085 * P, y + d * 0.36 * P, P); num(x, y, l.no); T(L.lt, x - 0.13 * P, y - 0.04 * P, h, up(l.sym) + ' = ' + K2(Math.abs(l.V)) + ' K/FT ' + (d > 0 ? 'UP' : 'DOWN') + ' AT X = ' + FI(l.x * 12), 2); });   // GRAVK: vertical inertia, drawn in front of the wall
       LD.filter(l => /^(PD|PL)$/.test(l.type)).forEach((l, i) => num(l.x * 12 - (0.14 + 0.2 * i) * P, G.H + (G.bar ? G.bar.h : 0) + 0.36 * P, l.no));
       LD.filter(l => /^(ESv|LSv)$/.test(l.type)).forEach((l, i) => num(l.x * 12, G.grade(l.x * 12) - (0.13 + 0.2 * i) * P, l.no));
       /* passive in front, on its own line before the toe */
@@ -172,14 +173,15 @@
       }
       const xr = c.xR * 12;
       if (zn) { arrowV(D, L.brg, xr, y0 - 0.45 * P, y0 - 0.05 * P, P); D.h = h; dHs(0, xr, y0 - 0.55 * P, y0 - 0.55 * P, 'X = <>', 'below'); T(L.brg, xr + 0.1 * P, y0 - 0.32 * P, h, 'R = ' + K2(c.V) + ' K/FT', 0); y0 -= 0.8 * P; }
-      T(L.brg, G.B / 2, y0 - 0.1 * P, h, up(C.gov.name) + ' (GOVERNS BEARING): ' + (zn ? 'Q = ' + K2(zn.max) + ' KSF ' + (C.gov.dc <= 1 + 1e-9 ? '<=' : '>') + ' ' + K2(cap) + ' KSF, E = ' + N(r.B / 2 - c.xR, 2) + ' FT' : 'RESULTANT OUTSIDE THE BASE' + (isFinite(c.xR) ? ', X = ' + N(c.xR, 2) + ' FT' : '')), 1);
+      T(L.brg, G.B / 2, y0 - 0.1 * P, h, up(C.gov.name), 1); y0 -= 0.14 * P;   // GRAVU: on its own line, so a long name does not widen (and shrink) the figure
+      T(L.brg, G.B / 2, y0 - 0.1 * P, h, 'GOVERNS BEARING: ' + (zn ? 'Q = ' + K2(zn.max) + ' KSF ' + (C.gov.dc <= 1 + 1e-9 ? '<=' : '>') + ' ' + K2(cap) + ' KSF, E = ' + N(r.B / 2 - c.xR, 2) + ' FT' : 'RESULTANT OUTSIDE THE BASE' + (isFinite(c.xR) ? ', X = ' + N(c.xR, 2) + ' FT' : '')), 1);
       const sb = scaleBar(G.B / 2, y0 - 0.5 * P, P, 'LOADS PER FOOT OF WALL  ·  WALL TO SCALE' + (fig ? '' : ' ' + rwdwScName(P)) + '; PRESSURES NOT TO SCALE'), iv = D.mark(); if (fig) return { known: sb, iv };
       /* the load table and the stability checks, left of the view at paper size */
       const vb = D.bbox(iS), rows = LD.map(l => [String(l.no), up(l.name), l.V ? K2(l.V) : '-', l.V ? N(l.x, 2) : '-', l.H ? K2(l.H) : '-', l.H ? N(l.y, 2) : '-', K2(l.V ? l.V * l.x : -l.H * l.y)]), i0 = D.mark();
       D.text(L.txt, 0, 0, 0.1 * P, 'UNFACTORED LOADS ABOUT THE TOE, PER FOOT OF WALL', 0);
       const tt = table(0, -0.12 * P, ['NO.', 'LOAD', 'V (K)', 'X (FT)', 'H (K)', 'Y (FT)', 'M (K-FT)'], rows, 0.065 * P, [2, 3, 4, 5, 6]);
       const ck = Object.values(r.checks).filter(q => q.tab === 'stability'); let y = -0.36 * P - tt.h; D.text(L.txt, 0, y, 0.085 * P, 'STABILITY CHECKS', 0); y -= 0.05 * P;
-      const t2 = table(0, y, ['CHECK', 'RESULT', 'D/C', ''], ck.map(q => [up(q.label), up(q.val.replace(/Σ/g, 'SUM ').replace(/= ∞ ksf/, 'UNSTABLE').replace(/∞/g, 'UNSTABLE')), isFinite(q.dc) ? N(q.dc, 2) : '> 1', q.ok ? 'OK' : 'NG']), 0.06 * P, [2]);
+      const t2 = table(0, y, ['CHECK', 'RESULT', 'D/C', ''], ck.map(q => [up(q.label), up(isFinite(q.dc) ? q.val.replace(/Σ/g, 'SUM ') : 'UNSTABLE: THE RESULTANT IS OUTSIDE THE BASE'), isFinite(q.dc) ? N(q.dc, 2) : '> 1', q.ok ? 'OK' : 'NG']), 0.06 * P, [2]);
       if (LD.some(l => /^(ESv|LSv|PL)$/.test(l.type)) && !isA) D.text(L.txt, 0, y - t2.h - 0.16 * P, 0.06 * P, 'SURCHARGE ON THE BACK, LIVE AND SNOW REACTIONS ARE NOT COUNTED AS RESISTANCE.', 0);
       const bt = D.bbox(i0); D.move(i0, vb[0] - 0.35 * P - bt[2], vb[3] - bt[3]);
       return { known: sb, iv };
@@ -200,7 +202,7 @@
       const S = isA ? r.lr : r.st, ck = Object.values(r.checks), nf = ck.filter(q => !q.ok);
       const list = [['DESIGN BASIS'],
         isA ? 'AASHTO LRFD 10TH ED. (2024): STRENGTH I WITH MAXIMUM AND MINIMUM PERMANENT LOAD FACTORS' + (S.ee1 ? ', EXTREME EVENT I (SEISMIC, K_H = ' + N(g.kh, 3) + ')' : '') + (S.ee2 ? ', EXTREME EVENT II (COLLISION)' : '') + '. ETA = ' + N(S.eta, 2) + '. THE CONCRETE IS CHECKED WITH ACI 318-19 CHAPTER 14 STRENGTHS (PHI = 0.60) AND THE AASHTO FACTORED LOADS.'
-          : 'IBC 2018 1807.2.3: SERVICE LOADS, FACTOR OF SAFETY 1.5 AGAINST OVERTURNING AND SLIDING' + (seismic ? ', 1.1 WITH 0.7E (K_H = ' + N(g.kh, 3) + ')' : '') + '. CONCRETE: ACI 318-19 CHAPTER 14 (PLAIN CONCRETE, PHI = 0.60), 1.2D + 1.6H AND 0.9D + 1.6H' + (seismic ? ', EACH ALSO WITH 1.0E' : '') + '.',
+          : 'IBC 2018 1807.2.3: SERVICE LOADS, FACTOR OF SAFETY 1.5 AGAINST OVERTURNING AND SLIDING' + (seismic ? ', 1.1 WITH 0.7E (K_H = ' + N(g.kh, 3) + ')' : '') + '. CONCRETE: ACI 318-19 CHAPTER 14 (PLAIN CONCRETE, PHI = 0.60), 1.4D + 1.6H, 1.2D + 1.6H AND 0.9D + 1.6H' + (seismic ? ', THE LAST TWO ALSO WITH 1.0E' : '') + '.',
         (g.use === 'existing' ? 'EXISTING WALL: DIMENSIONS AND CONCRETE STRENGTH AS ENTERED; CONFIRM THEM FROM MEASUREMENTS, CORES OR RECORDS.' : 'NEW WALL. LOADS AND RESULTS ARE PER FOOT OF WALL.'),
         'EARTH PRESSURE: ' + (G.coul ? 'COULOMB, ACTIVE, ON THE WALL BACK, DELTA = ' + N(g.delta, 1) + '°' : (g.ep === 'atrest' ? 'AT REST' : 'RANKINE, ACTIVE') + ', ON THE VERTICAL PLANE THROUGH THE HEEL') + '; K = ' + N(r.base.K, 4) + '. PASSIVE IN FRONT ' + (g.passive ? 'INCLUDED: THE SOIL IN FRONT MUST STAY IN PLACE.' : 'NEGLECTED.'),
         ['MATERIALS'],
@@ -255,7 +257,7 @@
   }
 
   /* ---------- 3D ---------- */
-  const COL = { DC: '#5a6a80', EV: '#8a6a30', EHh: '#c42121', EHv: '#c42121', ESh: '#b96400', ESv: '#b96400', LSh: '#b96400', LSv: '#b96400', WAh: '#1f7fd6', WAu: '#1f7fd6', PD: '#7a3fb0', PL: '#7a3fb0', dPE: '#a3229a', PAE: '#a3229a', IR: '#a3229a', CT: '#8b0000' };
+  const COL = { DC: '#5a6a80', EV: '#8a6a30', EHh: '#c42121', EHv: '#c42121', ESh: '#b96400', ESv: '#b96400', LSh: '#b96400', LSv: '#b96400', WAh: '#1f7fd6', WAu: '#1f7fd6', PD: '#7a3fb0', PL: '#7a3fb0', dPE: '#a3229a', PAE: '#a3229a', IR: '#a3229a', IRv: '#a3229a', CT: '#8b0000' };
   const ends = r => { const WL = wallLen3D(r); return { WL, ZE: _3d.clip ? WL / 2 : WL }; };
   function build3D(r) {
     const G = _3d.groups, q = geo(r), { WL, ZE } = ends(r), e = 0.02, H = r.H, B = r.B, ft = L => L.map(([x, y]) => [x / 12, y / 12]);
@@ -290,7 +292,7 @@
     const C = combos(r), LD = loads(r), pick = RW3.sel === 'ALL' ? null : C.L.find(c => 'C:' + c.key === RW3.sel) || C.gov, fac = !!(pick && RW3.fac), sel = pick ? (pick === C.gov && !String(RW3.sel).startsWith('C:') ? 'GOV' : 'C:' + pick.key) : 'ALL';
     const kOf = l => (pick ? pick.c.F[l.type] || 0 : 1), kf = v => N(v / 1000, 2) + ' k/ft';
     LD.filter(l => kOf(l)).forEach(l => { const k = fac ? kOf(l) : 1, v = Math.abs(l.V || l.H), col = COL[l.type], at = l.kind === 'h' ? ` @ y = ${N(l.y, 2)} ft` : ` @ x = ${N(l.x, 2)} ft`, t = `${l.name} = ${fac ? N(k, 2) + ' × ' + N(v / 1000, 2) + ' = ' : ''}${kf(k * v)}${at}`;
-      const p = l.kind === 'h' ? [V3(l.x + La, l.y), V3(l.x, l.y)] : l.kind === 'v' ? [V3(l.x, l.y + La * 0.8), V3(l.x, l.y)] : [V3(l.x, -La * 0.8), V3(l.x, 0)]; rw3Arrow(g, p[0], p[1], col); rw3Label(g, t, p[0], col); });
+      const p = l.kind === 'iv' ? [V3(l.x, l.y), V3(l.x, l.y - Math.sign(l.V) * La * 0.8)] : l.kind === 'h' ? [V3(l.x + La, l.y), V3(l.x, l.y)] : l.kind === 'v' ? [V3(l.x, l.y + La * 0.8), V3(l.x, l.y)] : [V3(l.x, -La * 0.8), V3(l.x, 0)]; rw3Arrow(g, p[0], p[1], col); rw3Label(g, t, p[0], col); });
     let info = '';
     if (pick) { const c = pick.c, q = zone(r, c), yB = -0.15; let low = yB;
       if (q) { const s = Math.max(B, H) * 0.16 / q.max, sh = new THREE.Shape(); sh.moveTo(q.x0, yB); sh.lineTo(q.x0, yB - q.q0 * s); sh.lineTo(q.x1, yB - q.q1 * s); sh.lineTo(q.x1, yB); sh.closePath(); low = yB - q.max * s;

@@ -1590,7 +1590,7 @@ body.rwDashColl #rwDash { display: none; }
 <div class="ipane" id="ipane-design" role="tabpanel" aria-labelledby="itab-design" hidden>
 <button type="button" class="sec-hd" data-target="sec-opt" aria-expanded="true"><span class="sec-hd-label">Design options</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div class="sec-body" id="sec-opt">
-    <div class="ig full"><label for="mu_method">Base Friction Method</label>
+    <div class="ig full" id="grp_mu_method"><label for="mu_method">Base friction method (footing on soil)</label>
       <select id="mu_method">
         <option value="phi">tan(φ) — soil on soil</option>
         <option value="twothirds" selected>tan(⅔φ) — concrete on soil</option>
@@ -1654,9 +1654,10 @@ body.rwDashColl #rwDash { display: none; }
     <hr class="sec-divider">
     <div class="ig full"><label for="aashto_qn_mode">Nominal Bearing Resistance q<sub>n</sub> Source</label>
       <select id="aashto_qn_mode" onchange="onInputChange()">
-        <option value="estimate">Estimate as 3 × q_a (FS ≈ 3)</option>
-        <option value="manual" selected>From geotech report (factored φ_b·q_n)</option>
-      </select></div>
+        <option value="estimate">Estimate: 3 × allowable bearing pressure (FS ≈ 3)</option>
+        <option value="manual" selected>From geotech report (factored resistance)</option>
+      </select>
+      <div class="hint" id="hint_qn_val"></div></div>
     <div class="ig full" id="grp_qn_manual"><label for="aashto_qR">Factored Bearing Resistance φ<sub>b</sub>q<sub>n</sub></label>
       <div class="iw"><input type="number" id="aashto_qR" value="4950" min="1000" max="60000" step="500"><span class="iw-unit">psf</span></div>
       <div class="hint static">Enter the factored bearing resistance from the geotechnical report. The default 4950 psf is a placeholder only (= 0.55 × 3 × the default q<sub>a</sub> of 3000 psf).</div></div></div>
@@ -7882,7 +7883,8 @@ function syncConditionalUI() {
   const setDisp = (grp, show) => { const g=document.getElementById(grp); if(g) g.style.display = show?'':'none'; };
   const val = id => { const e=document.getElementById(id); return e?e.value:''; };
   const chk = id => { const e=document.getElementById(id); return e?e.checked:false; };
-  setDisp('grp_mu',        val('mu_method')==='custom');
+  const muACI = val('design_basis') !== 'AASHTO';   // GRAVU (2026-12-23): the ACI base friction is not used in AASHTO mode (Resistance factors, Base sliding friction): shown in its own mode only
+  setDisp('grp_mu_method', muACI); setDisp('grp_mu', muACI && val('mu_method')==='custom');
   rwPileUI();   // RWPL
   setDisp('grp_sk',        chk('use_shear_key'));
   setDisp('grp_skb',       chk('use_shear_key'));   // RWSK
@@ -9958,7 +9960,7 @@ function renderOverview(r) {
                 <tr><td class="lbl">q<sub>a</sub> (allow. bearing)</td><td class="val">${f(inp.qa,0)}</td><td class="unit">psf</td></tr>
                 <tr><td class="lbl">K<sub>a</sub></td><td class="val">${f(r.Ka,4)}</td><td class="unit">—</td></tr>
                 <tr><td class="lbl">K<sub>p</sub></td><td class="val">${f(r.Kp,4)}</td><td class="unit">—</td></tr>
-                <tr><td class="lbl">μ</td><td class="val">${f(inp.mu,3)}</td><td class="unit">—</td></tr>
+                <tr><td class="lbl">${r.isAASHTO ? 'tan δ<sub>b</sub> (base friction)' : 'μ (base friction)'}</td><td class="val">${f(r.isAASHTO ? r.aashtoR.tanDelta : inp.mu,3)}</td><td class="unit">—</td></tr>
                 ${r.hasWT ? `<tr><td class="lbl">Water table depth</td><td class="val n-blue">${f(r.wt_d,2)}</td><td class="unit">ft</td></tr>
                 <tr><td class="lbl">Hydrostatic force</td><td class="val">${f(r.F_hyd/1000,3)}</td><td class="unit">k/ft</td></tr>` : ''}
               </tbody>
@@ -12519,8 +12521,8 @@ const RWMAN_PARTS = [
   { ul: [
     '**Geometry:** top width, front and back batter, and an optional plain-concrete footing with toe and heel. Stepped backs, sloped bases, shear keys, piles and a wall top above the backfill are not covered.',
     '**Earth pressure:** Rankine or at-rest on the vertical plane through the heel, or Coulomb on the wall back where there is no heel.',
-    '**Stability:** ACI / IBC mode checks service loads with FS 1.5, or 1.1 with 0.7E, and q_a. AASHTO mode checks Strength I, Extreme Event I (seismic) and Extreme Event II (collision).',
-    '**Concrete:** ten sections up the wall and the toe and heel are checked as plain concrete (ACI 318-19 Chapter 14, φ 0.60). AASHTO LRFD has no strengths for unreinforced mass-concrete walls, so AASHTO mode uses the same strengths with the AASHTO factored loads.',
+    '**Stability:** ACI / IBC mode checks service loads with FS 1.5, or 1.1 with 0.7E, and q_a. Surcharge on the back, live and snow are left out of the resistance, and bearing and eccentricity are checked with and without them. A check that reads **unstable** has its resultant outside the base: no pressure can balance the loads, so widen the base or reduce the load first. AASHTO mode checks Strength I, Extreme Event I (seismic) and Extreme Event II (collision).',
+    '**Concrete:** ten sections up the wall and the toe and heel are checked as plain concrete (ACI 318-19 Chapter 14, φ 0.60). AASHTO LRFD has no strengths for unreinforced mass-concrete walls, so AASHTO mode uses the same strengths with the AASHTO factored loads. ACI combinations: 1.4D + 1.6H, 1.2D + 1.6H and 0.9D + 1.6H, the last two also with 1.0E.',
     '**Drawings, Analysis diagram, 3D model:** three 11 × 17 sheets (section with dimensions, loads and base pressure, elevation and notes), with Print and Download DXF as for the cantilever wall. The numbers of the loads are those of the load table on the Stability tab. The base pressure drawn is that of the governing bearing combination; in the 3D model another combination can be chosen. The wall length, and the barrier width when only its weight is entered, are nominal.',   // GRAVD (2026-12-23)
     '**Existing walls:** enter measured dimensions, the concrete strength from cores or records, and any section loss. Choose No tension for unbonded lift joints or deteriorated concrete.',
     '**Not checked:** global stability, settlement, barrier strength, and temperature and shrinkage joints. Every assumption used is listed on the Overview tab and in the Report.' ] } ] },
@@ -13855,7 +13857,17 @@ function rwLsHint(r) {
     : A.heq_mode === 'manual' ? `Manual h<sub>eq</sub> = ${f(a.heq, 2)} ft${a.ls_dist > a.ls_half ? ` (the traffic edge is beyond H/2 = ${f(a.ls_half, 2)} ft, where Art. 3.11.6.4.1 does not require LS)` : ''}.`
     : `Traffic within H/2 = ${f(a.ls_half, 2)} ft: LS applies, h<sub>eq</sub> = ${f(a.heq, 3)} ft (${heqCols(r.H, a.ls_dir).tbl}).`;
 }
+/* GRAVU (2026-12-23): the nominal bearing resistance in numbers, under its source (display only; the values the bearing check uses) */
+function rwQnHint() {
+  const el = document.getElementById('hint_qn_val'); if (!el) return;
+  const v = id => parseFloat((document.getElementById(id) || {}).value), c = x => Math.round(x).toLocaleString('en-US') + ' psf', b = v('aashto_phi_b'), qa = v('qa'), qR = v('aashto_qR');
+  const man = (document.getElementById('aashto_qn_mode') || {}).value === 'manual', ok = b > 0 && (man ? qR > 0 : qa > 0);
+  el.innerHTML = !ok ? '' : man ? `Used: φ<sub>b</sub>q<sub>n</sub> = <b>${c(qR)}</b>, as entered below. Nominal q<sub>n</sub> = ${c(qR)} / ${b.toFixed(2)} = <b>${c(qR / b)}</b> (used for the extreme events).`
+    : `Nominal q<sub>n</sub> = 3 × q<sub>a</sub> = 3 × ${c(qa)} = <b>${c(3 * qa)}</b>. Factored φ<sub>b</sub>q<sub>n</sub> = ${b.toFixed(2)} × ${c(3 * qa)} = <b>${c(3 * qa * b)}</b>, the limit for Strength I. q<sub>a</sub> is the allowable bearing entered on the Soil tab.`;
+}
+const rwdSub = t => rwdEsc(t).replace(/([A-Za-zφΣΔγεμθ])_([A-Za-z0-9]+)/g, '$1<sub>$2</sub>');   // GRAVU: f_t as a subscript in the check summary
 function rwDashRender(r) {
+  rwQnHint();   // GRAVU
   rwSelfRender(r);   // RWSC
   rwLsHint(r);   // RWLS
   const box = document.getElementById('rwDash'), cnt = document.getElementById('rwDashCnt'); if (!box) return;
@@ -13874,7 +13886,7 @@ function rwDashRender(r) {
     if (it.st === 'fail') nf++;
     const c = document.createElement('div'); c.className = 'rwdCh ' + it.st; c.tabIndex = 0; c.setAttribute('role', 'button'); c.dataset.chk = it.key;
     c.innerHTML = '<button type="button" class="rwdX" title="Show the result and the reference"></button><span class="rwdN">' + rwdEsc(it.name) + '</span>'
-      + '<span class="rwdR">' + rwdEsc(it.short) + '</span><span class="rwdS">' + RWDC_ST[it.st] + '</span><div class="rwdV">' + rwdEsc(it.text) + '</div>'
+      + '<span class="rwdR">' + rwdEsc(it.short) + '</span><span class="rwdS">' + RWDC_ST[it.st] + '</span><div class="rwdV">' + rwdSub(it.text) + '</div>'
       + '<div class="rwdRef">' + rwdEsc(it.ref) + (it.ref && it.where ? ' · ' : '') + (it.where ? '→ ' + rwdEsc(it.where) : '') + '</div>';
     c.title = it.name + ': ' + it.text + (it.ref ? '\nReference: ' + it.ref : '') + (it.where ? '\nClick: → ' + it.where : '');
     const x = c.querySelector('.rwdX');
