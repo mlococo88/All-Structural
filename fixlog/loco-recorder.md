@@ -60,3 +60,10 @@
 - **What:** `autoCaptions()` runs when the Leave button is present but no caption panel/rows: opens More (`more-button` / `callingButtons-showMoreBtn`), clicks the 2026 Captions toggle `[id='closed-captions-button'][data-tid^='closed-captions-button-']` unless it reports on (`-on`, aria-checked/pressed), else Language and speech (`LanguageSpeechMenuControl-id`) › `closed-captions-button`; closes the menu. Two tries per meeting, then a message to turn captions on by hand. Selectors match the Teams Caption Saver extension (Nov 2026).
 - **Check:** jsdom mocks: 2026 layout → open menu, click toggle, close; older layout → open, Language and speech, turn on, close; toggle already "on" → never clicked.
 - **Engineering calculations:** none.
+
+## 2026-12-23: LocoMeetings Past list can be closed
+
+- **Why:** the engineer couldn't find how to close the Past list (only pressing Past again closed it).
+- **What:** `closePast()`; a "✕ Close" button at the top of the list; the Past button reads "Close past" while the list is open; Hide and Clear past also close it.
+- **Check:** jsdom: open → Close → hidden and button back to "Past"; open → "Close past" → hidden.
+- **Engineering calculations:** none.

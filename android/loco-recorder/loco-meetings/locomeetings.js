@@ -236,9 +236,16 @@
     archive(title, started, entries);
     unsaved = false; flash('Saved ' + name);
   };
+  function closePast() { past.style.display = 'none'; bPast.textContent = 'Past'; }
   bPast.onclick = function () {
-    if (past.style.display === 'block') { past.style.display = 'none'; return; }
+    if (past.style.display === 'block') { closePast(); return; }
     while (past.firstChild) past.removeChild(past.firstChild);
+    var top = el('div', 'all:initial;display:block;font:600 12px Segoe UI,Arial,sans-serif;color:#fff;margin-bottom:2px;');
+    var closeBtn = el('button', btnCss + 'float:right;margin:0;', '✕ Close');
+    closeBtn.onclick = closePast;
+    top.appendChild(closeBtn);
+    top.appendChild(el('span', 'all:initial;font:600 12px Segoe UI,Arial,sans-serif;color:#fff;line-height:26px;', 'Past meetings'));
+    past.appendChild(top);
     var h = history();
     if (!h.length) past.appendChild(el('div', 'all:initial;display:block;font:12px Segoe UI,Arial,sans-serif;color:#c9ced4;', 'No past meetings yet.'));
     h.forEach(function (m) {
@@ -254,12 +261,13 @@
     });
     if (h.length) {
       var clr = el('button', btnCss, 'Clear past');
-      clr.onclick = function () { if (confirm('Delete all past meetings from LocoMeetings?')) { try { localStorage.removeItem(HIST); } catch (e) { } past.style.display = 'none'; } };
+      clr.onclick = function () { if (confirm('Delete all past meetings from LocoMeetings?')) { try { localStorage.removeItem(HIST); } catch (e) { } closePast(); } };
       past.appendChild(clr);
     }
     past.style.display = 'block';
+    bPast.textContent = 'Close past';
   };
-  bHide.onclick = function () { box.style.display = 'none'; dot.style.display = 'block'; };
+  bHide.onclick = function () { closePast(); box.style.display = 'none'; dot.style.display = 'block'; };
   dot.onclick = function () { show(); };
   bStop.onclick = function () {
     if (!stopped) {
