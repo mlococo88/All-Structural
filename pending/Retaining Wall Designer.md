@@ -22,7 +22,6 @@ Decisions for the engineer (not clear errors):
 - RVW-32 (clean-up) Seven older SVG chart builders are never called: `buildBearingDiagram`, `buildStemPressureDiagram`, `buildFootingLoadDiagram`, `buildSMDiagram`, `buildStemSMDiagram`, `buildHeelSMDiagram`, `buildToeSMDiagram`.
 
 Graphics and drawings:
-- RVW-25 [R] The gravity wall has no drawings, 3D or Analysis diagram; its one figure has few dimensions.
 - RVW-27 Drawing content to consider: drainage, joints and waterstop details; F1 and F2 at full footing width; larger text and scale; subscripts (H_S, D_F).
 
 ## Notes from other chats

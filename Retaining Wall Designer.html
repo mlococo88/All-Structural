@@ -944,6 +944,7 @@ body.rwDashColl #rwDash { display: none; }
 <script src="shared/report.js"></script>
 <script src="shared/report-pdf.js"></script>   <!-- RWPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use), as Steel / PS Bridge -->
 <script src="apps/retaining-wall/gravity.js"></script>   <!-- GRAV (2026-12-22): mass-concrete gravity wall, calculation -->
+<script src="apps/retaining-wall/gravity-draw.js"></script>   <!-- GRAVD (2026-12-23): its drawings, Analysis diagram and 3D view -->
 <script src="apps/retaining-wall/gravity-ui.js"></script>   <!-- GRAV: its inputs, tabs and report -->
 <script src="shared/pile-group.js"></script>   <!-- RWPL (2026-11-07): rigid-cap pile-group statics (pile-supported footing, Phase 8c) -->
 <script src="shared/dxf.js"></script>   <!-- RWDW (2026-11-06): the Drawings tab (DXF sheets, preview and print), shared DXF R12 writer -->
@@ -8820,6 +8821,7 @@ function buildElevationSVG(r) {
 }
 
 function renderDiagram(r) {
+  if (r.gravity) { RWGravityDraw.diagram(r); return; }   // GRAVD (2026-12-23)
   const el = document.getElementById('tab-diagram');
   if (r.fatal) { el.innerHTML = rwInputErrHTML(r); return; }
 
@@ -10860,6 +10862,7 @@ function render3D(r) {
     })();
   }
 
+  { const lb = document.getElementById('t3d-rebar').closest('label'); lb.style.display = r.gravity ? 'none' : 'flex'; el.querySelector('.card-title').textContent = r.gravity ? 'Wall geometry and loads' : 'Wall Geometry, Reinforcement & Pressures'; }   // GRAVD: no bars in a gravity wall
   buildGeometry3D(r);
 }
 
@@ -11100,6 +11103,7 @@ function rw3Arrow(g, from, to, color) {
 // arrows + labels of the selection into the 'loads' group; bearing layer = the combination's distribution
 function rw3Build(r) {
   if (!_3d || !_3d.groups.loads) return;
+  if (r.gravity) { RWGravityDraw.loads3D(r); return; }   // GRAVD (2026-12-23)
   const G = _3d.groups, g = G.loads, B = r.B, H = r.H, WL = wallLen3D(r), ZE = _3d.clip ? WL / 2 : WL, z = ZE + 0.05;   // RVWG: the arrows stand at the front end of what is drawn (the cut face with the section cut)
   const yB = r.dk_ft > 0 && r.inp.useShearKey ? -r.dk_ft - 0.3 : -0.15;        // RVWG: the bearing block clear under the footing and the key (was in the plane of the footing base, through the key)
   while (g.children.length) { const c = g.children[0]; g.remove(c); if (c.material && c.material.map) c.material.map.dispose(); }
@@ -11209,6 +11213,7 @@ function buildGeometry3D(r) {
   const { inp } = r;
   const G = _3d.groups;
   Object.values(G).forEach(g => { while (g.children.length) g.remove(g.children[0]); });
+  if (r.gravity) { RWGravityDraw.build3D(r); return; }   // GRAVD (2026-12-23)
 
   const mat = (c, o=1) => new THREE.MeshLambertMaterial({ color:c, transparent:o<1, opacity:o, side:THREE.DoubleSide, depthWrite: o >= 1 });   // RVWG: translucent parts do not hide each other
 
@@ -12238,7 +12243,7 @@ function renderRwReport() {
   const r = window._R;
   if (!r || r.fatal) { T.innerHTML = rwInputErrHTML(r, 'no report'); RWRP.api = null; RWRP.doc = null; return; }
   if (r.gravity) {   // GRAV (2026-12-22)
-    const G = RWGravityUI.model(r); RWRP.imgsP = null;
+    const G = RWGravityUI.model(r); RWRP.imgsP = null; rwovAdd(G, r);   // GRAVD (2026-12-23): + the overview of the wall
     RWRP.api = SharedReport.mount(T, G, { closed: RWRP.closed, onGoto: rwrGoto }); RWRP.doc = RWRP.api.doc;
     if (window.SharedReportPdf) SharedReportPdf.attach(T, G, { file: (((document.getElementById('proj_name') || {}).value || '').trim() || 'retaining-wall') + '-report' });
     return;
@@ -12310,7 +12315,7 @@ function rwovView(Bd, i0, i1, maxH) {
 function rwovAdd(M, r) {
   if (!M || !M.sections || !r || r.fatal) return M;
   const items = [], fi = (svg, caption) => { if (svg) items.push({ type: 'figure', svg, caption }); };
-  let gname = ''; try { const C = rw3IsPile(r) ? rw3PileCombos(r) : rwbpCombos(r), g = C.list.find(x => x.key === C.gov); gname = g ? g.name.replace(/ — .*$/, '') : ''; } catch (e) { /* none */ }   // RWPL: on piles, the governing pile combination
+  let gname = ''; if (r.gravity) gname = RWGravityDraw.combos(r).gov.name; else try { const C = rw3IsPile(r) ? rw3PileCombos(r) : rwbpCombos(r), g = C.list.find(x => x.key === C.gov); gname = g ? g.name.replace(/ — .*$/, '') : ''; } catch (e) { /* none */ }   // RWPL: on piles, the governing pile combination
   const img = rwovSnap3D(r);
   if (img) fi('<img src="' + img + '" alt="3D model of the wall" style="width:100%;max-width:6.2in;max-height:3.2in;object-fit:contain;display:block;margin:0 auto">',
     '3D model tab[[tab:threed| ↗]] at its default view: the governing ' + (rw3IsPile(r) ? 'pile compression combination' : 'bearing combination') + (gname ? ' (' + gname + ')' : '') + (rw3IsPile(r) ? ' with its pile reactions per row' : ' with its base reaction R and bearing pressure') + ', the load cases as unfactored arrows with their values, every layer on, no section cut, the Reset-view camera. Perspective: not to scale; B = ' + rwrN(r.B, 2) + ' ft, H = ' + rwrN(r.H, 2) + ' ft, a ' + rwrN(wallLen3D(r), 0) + ' ft run of wall.');
@@ -12319,11 +12324,11 @@ function rwovAdd(M, r) {
   const sh = id => Bd && Bd.S ? Bd.S.find(s => s.id === id) : null;
   const cap = (s, t) => t + ' — Drawings tab[[tab:drawings| ↗]], sheet ' + (Bd.S.indexOf(s) + 1) + ' (' + s.title.toLowerCase() + '), drawn at ' + s.scale + ' on the 11 × 17 sheet and reduced here: use the scale bar or the dimensions.';
   const sc = sh('section'), el = sh('notes');
-  if (sc && sc.ic) fi(rwovView(Bd, sc.i0, sc.ic, '4.6in'), cap(sc, 'Typical wall section: stem, footing' + (r.inp.useShearKey ? ', shear key' : '') + ', grades, bars and dimensions'));
-  if (el && el.iv) fi(rwovView(Bd, el.i0, el.iv, '2.4in'), cap(el, 'Wall elevation from the front' + (r.inp.vh_enable ? ', variable height (design H_s at 0.75 L)' : '')));   // RWVH: both modes
+  if (sc && sc.ic && !r.gravity) fi(rwovView(Bd, sc.i0, sc.ic, '4.6in'), cap(sc, 'Typical wall section: stem, footing' + (r.inp.useShearKey ? ', shear key' : '') + ', grades, bars and dimensions'));
+  if (el && el.iv && !r.gravity) fi(rwovView(Bd, el.i0, el.iv, '2.4in'), cap(el, 'Wall elevation from the front' + (r.inp.vh_enable ? ', variable height (design H_s at 0.75 L)' : '')));   // RWVH: both modes
   if (!Bd) items.push({ type: 'note', text: 'Section and elevation not included: the drawing sheets could not be built.' });
   const i = M.sections.findIndex(x => x.title === 'Design summary');
-  M.sections.splice(i >= 0 ? i + 1 : 0, 0, { title: 'Overview of the wall', key: 'ov', subs: [{ title: '3D view, typical section and elevation', items }] });
+  M.sections.splice(i >= 0 ? i + 1 : 0, 0, { title: 'Overview of the wall', key: 'ov', subs: [{ title: r.gravity ? '3D view' : '3D view, typical section and elevation', items }] });
   return M;
 }
 /* RWAX (2026-11-07): the Analysis diagram tab's figures into the sections they illustrate (the service cross-section with the
@@ -12516,6 +12521,7 @@ const RWMAN_PARTS = [
     '**Earth pressure:** Rankine or at-rest on the vertical plane through the heel, or Coulomb on the wall back where there is no heel.',
     '**Stability:** ACI / IBC mode checks service loads with FS 1.5, or 1.1 with 0.7E, and q_a. AASHTO mode checks Strength I, Extreme Event I (seismic) and Extreme Event II (collision).',
     '**Concrete:** ten sections up the wall and the toe and heel are checked as plain concrete (ACI 318-19 Chapter 14, φ 0.60). AASHTO LRFD has no strengths for unreinforced mass-concrete walls, so AASHTO mode uses the same strengths with the AASHTO factored loads.',
+    '**Drawings, Analysis diagram, 3D model:** three 11 × 17 sheets (section with dimensions, loads and base pressure, elevation and notes), with Print and Download DXF as for the cantilever wall. The numbers of the loads are those of the load table on the Stability tab. The base pressure drawn is that of the governing bearing combination; in the 3D model another combination can be chosen. The wall length, and the barrier width when only its weight is entered, are nominal.',   // GRAVD (2026-12-23)
     '**Existing walls:** enter measured dimensions, the concrete strength from cores or records, and any section loss. Choose No tension for unbonded lift joints or deteriorated concrete.',
     '**Not checked:** global stability, settlement, barrier strength, and temperature and shrinkage joints. Every assumption used is listed on the Overview tab and in the Report.' ] } ] },
 
@@ -13160,15 +13166,17 @@ function rwdwBuild(r, opt) {
   const L = { conc: D.layer('CONC', 7), cj: D.layer('JOINT', 8, 'HIDDEN'), hid: D.layer('HIDDEN', 8, 'HIDDEN'), bar: D.layer('REBAR', 5), bmk: D.layer('REBAR-TEXT', 5),
     dim: D.layer('DIMS', 3), txt: D.layer('TEXT', 7), soil: D.layer('SOIL', 30), grade: D.layer('GRADE', 30), wat: D.layer('WATER', 4), load: D.layer('LOAD', 1),
     lt: D.layer('LOAD-TEXT', 1), sup: D.layer('SURCHARGE', 30), tbl: D.layer('TABLE', 7), ldr: D.layer('LEADER', 5), tb: D.layer('TBLK', 7), br: D.layer('BRDR', 7) };
-  const G = rwdwGeo(r), BR = rwdwBars(r, G), SUP = rwdwSupport(r);
-  const AW = RWDW.W - 2 * RWDW.m - 0.5, AH = RWDW.H - 2 * RWDW.m - RWDW.tbH - 0.6;
+  const GV = !!r.gravity, G = GV ? RWGravityDraw.geo(r) : rwdwGeo(r), BR = GV ? null : rwdwBars(r, G), SUP = GV ? null : rwdwSupport(r);   // GRAVD (2026-12-23)
+  const fig = opt && opt.fig, AW = fig ? 6.2 : RWDW.W - 2 * RWDW.m - 0.5, AH = fig ? 6.6 : RWDW.H - 2 * RWDW.m - RWDW.tbH - 0.6;   // GRAVD: opt.fig = the id of one gravity-wall view, scaled for a figure (RWGravityDraw.view)
   const basis = isA ? 'AASHTO LRFD 10TH ED. (2024)' : 'ACI 318-19 / IBC 2018';
   let ox = 0;
   /* one sheet: content(k) draws at scale k around any origin; the smallest k (largest scale) of ks it fits is used */
   function sheet(id, title, content, ks, src) {
+    if (fig && id !== fig) return null;
+    if (fig) ks = Array.from({ length: 60 }, (_, i) => 10 * Math.pow(1.05, i));   // GRAVD: a figure has a scale bar, not a plot scale: the wall as large as fits; a crowded figure gets wider before the wall gets lower than 2.6 in
     const i0 = D.mark(); let k = null, over = false, ret = null;
     for (const kk of ks) { D.E.length = i0; D.k = kk; D.h = 0.09 * kk; ret = content(kk) || null; const b = D.bbox(i0);
-      if (!isFinite(b[0]) || ((b[2] - b[0]) / kk <= AW && (b[3] - b[1]) / kk <= AH)) { k = kk; break; } }
+      if (!isFinite(b[0]) || ((b[2] - b[0]) / kk <= (fig && G.H / kk < 2.6 ? 8.8 : AW) && (b[3] - b[1]) / kk <= AH)) { k = kk; break; } }
     if (k === null) { k = ks[ks.length - 1]; over = true; }
     const P = k, b = D.bbox(i0), W = RWDW.W * P, H = RWDW.H * P, m = RWDW.m * P, tb = RWDW.tbH * P;
     const cx = ox + W / 2, cy = m + tb + 0.3 * P + (AH * P) / 2;
@@ -13237,7 +13245,7 @@ function rwdwBuild(r, opt) {
   /* bar marks: a leader from the bar to a text */
   function callout(x, y, xt, yt, s, j, hh) {
     D.line(L.ldr, x, y, xt, yt); rwdwArrow(D, L.ldr, [x, y], [xt, yt]); const dx = j === 2 ? -0.12 : 0.12; D.line(L.ldr, xt, yt, xt + dx * D.k, yt);   // RWLA: arrowhead on the bar
-    String(s).split('\n').forEach((q, i) => T(L.bmk, xt + (j === 2 ? -0.16 : 0.16) * D.k, yt - 0.035 * D.k - i * 1.45 * (hh || 0.085 * D.k), (hh || 0.085 * D.k) * (i ? 0.85 : 1), q, j));
+    String(s).split('\n').forEach((q, i) => T(GV ? L.ldr : L.bmk, xt + (j === 2 ? -0.16 : 0.16) * D.k, yt - 0.035 * D.k - i * 1.45 * (hh || 0.085 * D.k), (hh || 0.085 * D.k) * (i ? 0.85 : 1), q, j));
   }
   /* dimensions whose text does not fit between the extension lines get it beside them (level text) */
   const dHs = (x1, x2, y, yref, lab, where) => { const t = (lab || '<>').replace('<>', D.fmt(Math.abs(x2 - x1))), w = t.length * D.h * 0.9;
@@ -13279,6 +13287,8 @@ function rwdwBuild(r, opt) {
     for (let x = BR.cf; x <= G.B - BR.cf + 1e-6; x += f3.spacing) { D.circle(L.bar, x, yT3, r3); D.circle(L.bar, x, yB3, r3); }
     return { xd, yl, yT3, yB3 };
   }
+
+  if (GV) { RWGravityDraw.sheets({ r, D, L, T, G, sheet, scaleBar, table, callout, dHs, dVs, water, fillMode, fig }); SH.forEach((s, j) => { s.sheetEnt.s = SharedDxf.str((j + 1) + ' OF ' + SH.length); }); return { D, S: SH }; }   // GRAVD: its own sheets
 
   /* ================= 1. TYPICAL WALL SECTION ================= */
   sheet('section', 'TYPICAL WALL SECTION', P => {
@@ -13644,7 +13654,7 @@ function rwdwRender(r) {
   let want = RWDW.cur; if (!want) { try { want = localStorage.getItem(RWDW.key) || ''; } catch (e) { want = ''; } }
   const cur = B.S.find(s => s.id === want) || B.S[0]; RWDW.cur = cur.id;
   const scTxt = s => s.scale === 'NTS' ? 'NTS' : s.scale;
-  const links = s => (s.src || []).map(([k2, t]) => rwLink(r, k2, t)).filter(Boolean).join('<br>') || '—';
+  const links = s => (s.src || []).map(([k2, t]) => (r.gravity ? '<a class="wkA" href="#" data-gwgo="' + k2 + '">' + esc(t) + '</a>' : rwLink(r, k2, t))).filter(Boolean).join('<br>') || '—';   // GRAVD
   T.innerHTML = '<div class="sec-heading">Drawings</div>'
     + '<div class="rwdwBar"><label>Sheet <select id="rwdwSheet">' + B.S.map((s, j) => '<option value="' + s.id + '"' + (s === cur ? ' selected' : '') + '>' + (j + 1) + '. ' + esc(s.title) + '</option>').join('') + '</select></label> '
     + '<button type="button" class="btn" id="rwdwDxf">Download DXF (' + B.S.length + ' sheets)</button> '
@@ -13655,11 +13665,11 @@ function rwdwRender(r) {
     + '<div class="note rwdwNote">' + esc(SharedDxf.PRINT_NOTE) + '</div>'
     + '<div class="note rwdwNote">' + rwNL('One DXF file (AutoCAD R12, model space, full size in inches):', [   // RWNL (2026-11-08)
       ['Sheets:', 'each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],
-      ['Layers', 'RW-CONC, RW-JOINT, RW-HIDDEN, RW-REBAR, RW-REBAR-TEXT, RW-LEADER, RW-DIMS, RW-TEXT, RW-SOIL, RW-GRADE, RW-WATER, RW-SURCHARGE, RW-LOAD, RW-LOAD-TEXT, RW-TABLE, RW-TBLK, RW-BRDR.'],
+      ['Layers', r.gravity ? Object.keys(B.D.L).filter(l => B.D.E.some(e => e.l === l)).join(', ') + '.' : 'RW-CONC, RW-JOINT, RW-HIDDEN, RW-REBAR, RW-REBAR-TEXT, RW-LEADER, RW-DIMS, RW-TEXT, RW-SOIL, RW-GRADE, RW-WATER, RW-SURCHARGE, RW-LOAD, RW-LOAD-TEXT, RW-TABLE, RW-TBLK, RW-BRDR.'],
       ['Title block', 'from the Project tab (Project name, Project number, Engineer of record as "Calculated by", Date, Checked by, Checked date; a blank field prints "-").'],
-      ['Values:', 'geometry, bars and loads as computed; lengths the model does not give are nominal and labelled (sheet 2).'],
+      ['Values:', r.gravity ? 'geometry and loads as computed; a length the model does not give (wall length, barrier width) is nominal and labelled.' : 'geometry, bars and loads as computed; lengths the model does not give are nominal and labelled (sheet 2).'],
       ['Dimensions', 'in feet and inches to the nearest 1/16 in, with filled arrowheads; callout leaders end in a filled arrowhead on the part (as the Steel and PS Bridge sheets).'],   // RWD16, RWLA
-      ['Section fills', 'the concrete of sheets 1 and 2 (footing, stem, shear key, barrier) in the mode chosen above (Color by default; this browser remembers the choice). In the DXF: opaque SOLIDs on RW-CONC-FILL behind the outlines (freeze the layer or set its transparency in CAD), the stipple on RW-CONC-HATCH.']]) + '</div>'   // RWFL
+      ['Section fills', (r.gravity ? 'the concrete of sheet 1' : 'the concrete of sheets 1 and 2 (footing, stem, shear key, barrier)') + ' in the mode chosen above (Color by default; this browser remembers the choice). In the DXF: opaque SOLIDs on RW-CONC-FILL behind the outlines (freeze the layer or set its transparency in CAD), the stipple on RW-CONC-HATCH.']]) + '</div>'   // RWFL
     + '<div class="rwdwHead"><b>' + (B.S.indexOf(cur) + 1) + '. ' + esc(cur.title) + '</b> · scale ' + esc(scTxt(cur)) + (cur.over ? ' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>' : '') + '</div>'
     + '<div class="rwdwBox"></div><div class="note">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</div>'
     // RWSEL (2026-12-08, engineer's request, as Steel Bridge SBSEL): tick sheets to print or download only those

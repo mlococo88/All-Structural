@@ -11,7 +11,7 @@
   const DEF = { wall_type: 'cantilever', grav_use: 'new', grav_H: '10', grav_bt: '1.5', grav_xf: '0.5', grav_xb: '3', grav_tf: '18', grav_Lt: '1', grav_Lh: '0.5', grav_Df: '2',
     grav_ep: 'rankine', grav_delta: '20', grav_tens: 'code', grav_muj: '0.6', grav_loss: '0' };
   const HIDE_ID = ['fy', 'cov_stem', 'cov_ftg', 'coh', 'use_shear_key', 'dk', 'key_bk', 'aci_ftg_nolams', 'yl_enable', 'yl_loc', 'yl_Mb', 'yl_Mw', 'yl_Mc'];
-  const HIDE_SEC = ['sec-geom', 'sec-fnd', 'sec-vh', 'sec-ep', 'sec-cd'], HIDE_TAB = ['piles', 'rebar', 'diagram', 'threed', 'drawings'];
+  const HIDE_SEC = ['sec-geom', 'sec-fnd', 'sec-vh', 'sec-ep', 'sec-cd'], HIDE_TAB = ['piles', 'rebar'];
   const on = () => !!($('wall_type') && $('wall_type').value === 'gravity');
 
   function init() {
@@ -27,9 +27,10 @@
       + '.gw-st{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.4fr) minmax(90px,auto);gap:4px 14px;padding:8px 0;border-bottom:1px solid #edf0ec;align-items:center}.gw-st:last-child{border-bottom:none}'
       + '.gw-st .d{font-size:12.5px;color:var(--text-dim)}.gw-st .d small{display:block;color:var(--muted);font-size:11px}.gw-st .m{overflow-x:auto;overflow-y:hidden;padding:3px 0;position:relative}.gw-st .v{font-weight:650;text-align:right;white-space:nowrap}'
       + '.gw-st .nt{grid-column:1/-1;font-size:12px;color:var(--muted)}.gw-w{overflow-x:auto}.gw-w .tbl td,.gw-w .tbl th{white-space:nowrap}.gw-cap{font-size:12px;color:var(--muted);margin:8px 0 4px}.gw-ng{color:var(--fail)}.gw-ok{color:var(--pass)}'
-      + '.gw-fig svg{width:100%;height:auto;max-height:520px;display:block}.gw-nt{font-size:12.5px;color:var(--text-dim);margin:8px 0}'
+      + '.gw-fig svg{width:100%;height:auto;max-height:760px;display:block}.gw-nt{font-size:12.5px;color:var(--text-dim);margin:8px 0}'
       + '@media (max-width:700px){.gw-st{grid-template-columns:minmax(0,1fr)}.gw-st .v{text-align:left}}';
     document.head.appendChild(st);
+    document.addEventListener('DOMContentLoaded', () => { if (on()) run(); });   // GRAVD (2026-12-23): the figures need the Drawings script, which is read after the first calculation
   }
 
   function inputs() {
@@ -42,7 +43,7 @@
       fc: v('fc'), gc: v('gamma_c'), gs: v('gamma_s'), gsat: p.gamma_sat, gw: p.gamma_w, phi: v('phi'), beta: v0('beta'), q: v0('q_sur'), qa: v('qa'), mu: p.mu, eccACI: p.aci_ecc_limit,
       water: { on: wOn, d }, uplift: p.uplift_mode, passive: p.inclPassive, kh: v0('kh'), kv: v0('kv'), deltaMO: v0('delta_mo'),
       PD: k(p.col_DL), PL: k(p.col_LL), PS: k(p.col_SL), WL: p.col_WL, colPos: p.col_pos, heelRelief: p.heel_basis === 'std',
-      bar: p.bar_enable && p.bar_h > 0 ? { h: p.bar_h, W: p.bar_mode === 'geom' ? p.gamma_c * p.bar_t / 12 * p.bar_h : p.bar_w, ecc: p.bar_ecc } : null, a: p.aashto };
+      bar: p.bar_enable && p.bar_h > 0 ? { h: p.bar_h, t: p.bar_mode === 'geom' ? p.bar_t : 0, W: p.bar_mode === 'geom' ? p.gamma_c * p.bar_t / 12 * p.bar_h : p.bar_w, ecc: p.bar_ecc } : null, a: p.aashto };
   }
 
   /* ---------- the report model ---------- */
@@ -61,8 +62,8 @@
     const g = r.g, G = r.G, p = r.base, A = r.isAASHTO, a = g.a, S = A ? r.lr : r.st, secs = [], AA = s => 'AASHTO LRFD 10th Ed. ' + s, coul = g.ep === 'coulomb', rest = g.ep === 'atrest';
     /* summary */
     const ks = Object.entries(r.checks), nf = ks.filter(([, c]) => !c.ok).length;
-    secs.push({ title: 'Design summary', tab: 'overview', subs: [{ id: 'sum', title: nf ? `Checks: ${nf} of ${ks.length} fail` : `Checks: all ${ks.length} pass`, items: [{ type: 'figure', svg: figure(r), caption: 'Wall section with the unfactored earth and water pressures and the base pressure of the governing bearing case (to scale; pressures not to a common scale).' },
-      { type: 'table', wide: true, head: ['Check', 'Result', 'D/C', 'Status', 'Basis', 'Worked in'], rows: ks.map(([, c]) => ({ cells: [c.label, c.val, cellN(N(c.dc, 2)), { t: c.ok ? 'PASS' : 'FAIL', cls: c.ok ? 'ok' : 'ng' }, c.ref, { t: '', key: 'gw-' + c.card, go: [c.tab, c.card] }], cls: c.ok ? '' : 'gov' })) }] }] });
+    secs.push({ title: 'Design summary', tab: 'overview', subs: [{ id: 'sum', title: nf ? `Checks: ${nf} of ${ks.length} fail` : `Checks: all ${ks.length} pass`, items: [RWGravityDraw.fig(r, 'section'),
+      { type: 'table', wide: true, head: ['Check', 'Result', 'D/C', 'Status', 'Basis', 'Worked in'], rows: ks.map(([, c]) => ({ cells: [c.label, c.val, cellN(N(c.dc, 2)), { t: c.ok ? 'PASS' : 'FAIL', cls: c.ok ? 'ok' : 'ng' }, c.ref, { t: '', key: 'gw-' + c.card, go: [c.tab, c.card] }], cls: c.ok ? '' : 'gov' })) }].filter(Boolean) }] });
     /* basis */
     const kv = [['Wall', (g.use === 'existing' ? 'Existing' : 'New') + ' mass-concrete gravity wall'], ['Height H (with footing)', N(g.H, 2) + ' ft'], ['Top width / base of body', N(g.bt, 2) + ' ft / ' + N(G.bb, 2) + ' ft'], ['Batter offset, front / back', N(g.xf, 2) + ' ft / ' + N(g.xb, 2) + ' ft'],
       ['Footing thickness, toe, heel', N(g.tf, 1) + ' in, ' + N(g.Lt, 2) + ' ft, ' + N(g.Lh, 2) + ' ft'], ['Embedment in front', N(g.Df, 2) + ' ft'], ["f'c, γ_c", N(g.fc, 0) + ' psi, ' + N(g.gc, 0) + ' pcf'], ['Section loss (front face)', N(g.loss, 1) + ' in'],
@@ -111,9 +112,9 @@
       { id: 'PIR', label: 'Inertia of the wall and the soil on it', sym: 'P_{IR}', eq: 'k_{h}(W_{w} + W_{s})', sub: `${N(g.kh, 3)}(${N(Q.W, 0)})`, value: Q.PIR, unit: 'lb/ft', d: 0, note: `Acts at ${N(Q.yW, 3)} ft above the base, the centroid of these weights.` }); }
     const ct = p.L.find(l => l.id === 'CT');
     if (ct) s1.push({ id: 'CT', label: 'Collision force per foot', sym: 'CT', eq: '\\frac{F_{t}}{L}', sub: `\\frac{${N(a.ct_h, 1)}(1000)}{${N(a.ct_h * 1000 / ct.H, 2)}}`, value: ct.H, unit: 'lb/ft', d: 0, note: `Acts ${N(ct.y, 2)} ft above the base.` });
-    const lr = p.L.map(l => [l.name, T[l.type], cellN(l.V ? N(l.V, 0) : '—'), cellN(l.V ? N(l.x, 3) : '—'), cellN(l.V ? N(l.V * l.x, 0) : '—'), cellN(l.H ? N(l.H, 0) : '—'), cellN(l.H ? N(l.y, 3) : '—'), cellN(l.H ? N(l.H * l.y, 0) : '—')]);
+    const lr = p.L.map((l, i) => [cellN(String(i + 1)), l.name, T[l.type], cellN(l.V ? N(l.V, 0) : '—'), cellN(l.V ? N(l.x, 3) : '—'), cellN(l.V ? N(l.V * l.x, 0) : '—'), cellN(l.H ? N(l.H, 0) : '—'), cellN(l.H ? N(l.y, 3) : '—'), cellN(l.H ? N(l.H * l.y, 0) : '—')]);
     secs.push({ title: 'Loads on the wall', tab: 'stability', subs: [{ id: 'ep', title: 'Earth pressure and lateral loads', items: [steps(s1)] },
-      { id: 'lds', title: 'Unfactored loads about the toe, per foot of wall', items: [{ type: 'table', wide: true, head: ['Load', 'Type', 'V (lb)', 'x (ft)', 'V·x (lb-ft)', 'H (lb)', 'y (ft)', 'H·y (lb-ft)'], rows: lr }] }] });
+      { id: 'lds', title: 'Unfactored loads about the toe, per foot of wall', items: [RWGravityDraw.fig(r, 'loads'), { type: 'table', wide: true, head: ['No.', 'Load', 'Type', 'V (lb)', 'x (ft)', 'V·x (lb-ft)', 'H (lb)', 'y (ft)', 'H·y (lb-ft)'], rows: lr }].filter(Boolean) }] });
 
     /* stability */
     const subs = [], chkS = (id, label, dem, cap, u, rel) => ({ id, label, sym: '\\frac{D}{C}', eq: '', sub: `\\frac{${dem}}{${cap}}`, value: rel, d: 2, ok: rel <= 1 + 1e-9, ratio: true });
@@ -182,37 +183,6 @@
       head: { left: 'Project No. ' + (v('proj_num') || '—'), right: 'Computed: ' + (v('proj_eng') || '—') + ' · Checked: ' + (v('proj_chk') || '—'), foot: nm + ' (Retaining Wall Designer)' }, sections: secs };
   }
 
-  /* ---------- section figure ---------- */
-  function figure(r) {
-    const g = r.g, G = r.G, p = r.base, W = 760, Ht = 470, gx = Math.max(G.B * 0.35, 2), rise = Math.max(0, (G.B - G.xT + gx) * Math.tan(g.beta * Math.PI / 180));
-    const pw = G.B * 0.55 + 1.5, sc = Math.min((W - 150) / (G.B + gx * 2 + pw), (Ht - 130) / (g.H + rise)), X = x => 60 + (x + gx) * sc, Y = y => Ht - 95 - y * sc;
-    const P = L => L.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join(' '), xR = G.B + gx, gnd = x => g.H + (x - G.xT) * Math.tan(g.beta * Math.PI / 180);
-    const tx = (x, y, t, o = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="11.5" font-family="Arial,sans-serif" fill="#33404d" ${o}>${esc(t)}</text>`, ln = (x1, y1, x2, y2, o = '') => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#33404d" ${o}/>`;
-    const wall = [[0, 0], [G.B, 0], [G.B, G.tf], [G.xBb, G.tf], [G.xT, g.H], [g.Lt + g.xf, g.H], [g.Lt, G.tf], [0, G.tf]];
-    let s = `<svg viewBox="0 0 ${W} ${Ht}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gravity wall section">`;
-    s += `<polygon points="${P([[G.B, 0], [xR, 0], [xR, gnd(xR)], [G.xT, g.H], [G.xBb, G.tf], [G.B, G.tf]])}" fill="#efe6d3"/>`;
-    if (g.Df > 0) { const y = Math.min(g.Df, g.H), f = y > G.tf ? g.Lt + g.xf * (y - G.tf) / G.Hb : 0; s += `<polygon points="${P([[-gx, 0], [0, 0], [0, Math.min(y, G.tf)], ...(y > G.tf ? [[g.Lt, G.tf], [f, y]] : []), [-gx, y]])}" fill="#efe6d3"/>`; }
-    s += `<polygon points="${P(wall)}" fill="#d5dade" stroke="#33404d" stroke-width="1.6"/>`;
-    if (G.tf > 0) s += ln(X(g.Lt), Y(G.tf), X(G.xBb), Y(G.tf), 'stroke-dasharray="4 3" stroke-width="0.8"');
-    s += ln(X(G.xT), Y(g.H), X(xR), Y(gnd(xR)), 'stroke-width="1.4"');
-    s += ln(X(p.x2), Y(0), X(g.ep === 'coulomb' ? G.xT : p.x2), Y(g.ep === 'coulomb' ? g.H : p.Hp), 'stroke-dasharray="6 4" stroke-width="1"');
-    if (r.wet) s += `<line x1="${X(p.x2).toFixed(1)}" y1="${Y(r.yw).toFixed(1)}" x2="${X(xR).toFixed(1)}" y2="${Y(r.yw).toFixed(1)}" stroke="#2f6fb5" stroke-width="1.2" stroke-dasharray="8 3"/>` + tx(X(xR) - 4, Y(r.yw) - 4, 'water', 'text-anchor="end" style="fill:#2f6fb5"');
-    /* pressure diagrams right of the soil: earth (with surcharge), then water added */
-    const q0 = p.K * (g.q + r.qL), qw = q0 + p.K * g.gs * p.ha, qb = qw + p.K * Math.max(0, g.gsat - g.gw) * p.hw, wb = g.gw * p.hw, sp = (pw - 1) * sc / (qb + wb), x0 = X(xR) + 14;
-    s += `<polygon points="${[[x0, Y(p.Hp)], [x0 + q0 * sp, Y(p.Hp)], [x0 + qw * sp, Y(p.hw)], [x0 + qb * sp, Y(0)], [x0, Y(0)]].map(a => a.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="#e9c9b8" stroke="#a4532b"/>`;
-    if (wb > 0) s += `<polygon points="${[[x0 + qw * sp, Y(p.hw)], [x0 + (qb + wb) * sp, Y(0)], [x0 + qb * sp, Y(0)]].map(a => a.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="#bcd4ec" stroke="#2f6fb5"/>`;
-    s += tx(x0, Y(0) + 15, N(qb + wb, 0) + ' psf');
-    /* base pressure */
-    const q = r.isAASHTO ? (() => { const c = r.lr.gov === 'Ia' ? r.lr.mn : r.lr.mx, e = G.B / 2 - c.xR, Be = G.B - 2 * Math.abs(e); return r.lr.rock ? window.RWGravity._t.press(c.V, c.xR, G.B) : { ok: Be > 0, uni: true, a: e > 0 ? 0 : G.B - Be, b: e > 0 ? Be : G.B, max: r.lr.q }; })() : r.st.q;
-    if (q.ok) { const h = 34, t = v => Y(0) + 4 + v / q.max * h; let pts; if (q.uni) pts = [[X(q.a), t(0)], [X(q.b), t(0)], [X(q.b), t(q.max)], [X(q.a), t(q.max)]]; else if (q.full) pts = [[X(0), t(0)], [X(G.B), t(0)], [X(G.B), t(q.qb)], [X(0), t(q.qf)]]; else pts = q.e > 0 ? [[X(0), t(0)], [X(q.len), t(0)], [X(0), t(q.qf)]] : [[X(G.B), t(0)], [X(G.B - q.len), t(0)], [X(G.B), t(q.qb)]];
-      s += `<polygon points="${pts.map(a => a.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="#cfe3d6" stroke="#15724a"/>` + tx(X(0) - 6, Y(0) + 24, N(q.max, 0) + ' psf', 'text-anchor="end"'); }
-    /* dimensions */
-    const yd = Ht - 28; s += ln(X(0), yd, X(G.B), yd) + ln(X(0), yd - 5, X(0), yd + 5) + ln(X(G.B), yd - 5, X(G.B), yd + 5) + tx((X(0) + X(G.B)) / 2, yd + 15, 'B = ' + N(G.B, 2) + ' ft', 'text-anchor="middle"');
-    const xd = X(-gx) - 14; s += ln(xd, Y(0), xd, Y(g.H)) + ln(xd - 5, Y(0), xd + 5, Y(0)) + ln(xd - 5, Y(g.H), xd + 5, Y(g.H)) + tx(xd - 5, (Y(0) + Y(g.H)) / 2, 'H = ' + N(g.H, 2) + ' ft', `text-anchor="middle" transform="rotate(-90 ${(xd - 5).toFixed(1)} ${((Y(0) + Y(g.H)) / 2).toFixed(1)})"`);
-    s += tx((X(g.Lt + g.xf) + X(G.xT)) / 2, Y(g.H) - 7, N(g.bt, 2) + ' ft', 'text-anchor="middle"');
-    return s + '</svg>';
-  }
-
   /* ---------- tabs ---------- */
   const cell = c => { const o = c && typeof c === 'object' ? c : { t: c }, cl = [o.n ? 'val' : '', o.cls === 'ng' ? 'gw-ng' : o.cls === 'ok' ? 'gw-ok' : ''].join(' ').trim();
     return `<td${cl ? ` class="${cl}"` : ''}>${o.go ? `<a href="#" data-gwgo="${o.go.join(':')}">Show</a>` : esc(o.t)}</td>`; };
@@ -256,8 +226,9 @@
     window._R = r; ['overview', 'stability', 'stem', 'footing', 'rebar'].forEach(clearPlots);
     if (r.fatal) ['overview', 'stability', 'stem', 'footing'].forEach(t => { $('tab-' + t).innerHTML = rwInputErrHTML(r); });
     renderStatus(r);
+    renderDiagram(r); if ($('tab-threed').classList.contains('active')) render3D(r); if (typeof rwdwRender === 'function' && $('tab-drawings').classList.contains('active')) rwdwRender(r);   // GRAVD (2026-12-23)
     if ($('tab-report').classList.contains('active')) renderRwReport();
     scheduleAutosave();
   }
-  window.RWGravityUI = { DEF, on, init, ui, run, model, inputs, dash, go, figure };
+  window.RWGravityUI = { DEF, on, init, ui, run, model, inputs, dash, go };
 })();

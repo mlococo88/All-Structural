@@ -7299,3 +7299,115 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 ### 4. Verification
 - `tests/smoke/retaining-wall-checks.mjs`: cases `RVWG` (charts against the design values, plane view, 3D bars, wind arrow). `tests/smoke/retaining-wall-drawings.mjs`: seven more walls, and a check on every sheet that no text lies over another and no concrete, pile, bar, grade or water line runs through one. Every sheet, chart and 3D view was looked at.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-23 — GRAVD: gravity wall: drawings, Analysis diagram, 3D view and dimensioned figures (pending item RVW-25)   [display only; no computed result changes]
+- **Request (engineer, 2026-12-23):** after the calculations, the drawings and the 3D.
+- **Problem:** with Wall type = Gravity the Drawings, Analysis diagram and 3D model tabs were hidden, and the one figure of the tool had three dimensions.
+- **Where:**
+  1. New `apps/retaining-wall/gravity-draw.js` (`window.RWGravityDraw`), loaded before `gravity-ui.js`. It only reads the result of `RWGravity.calc`. `geo`, `combos`, `zone`, `loads`, `press`: the results in the form the views share. `sheets(K)`: the three sheets. `view` / `fig`: one view as a figure. `diagram`: the tab with layer switches, zoom and an SVG file. `build3D`, `loads3D`: the 3D model.
+  2. `Retaining Wall Designer.html`, tag `GRAVD`: the hooks below. `rwdwBuild(r, { fig: id })` draws one gravity view as a figure: as large as fits 6.2 × 6.6 in, wider (to 8.8 in) when the wall would get lower than 2.6 in.
+  3. `apps/retaining-wall/gravity-ui.js`: the three tabs shown, the old `figure()` removed, the load table numbered as on the drawing.
+- **After:**
+  - Sheet 1, section: every width, B, H, t_f, D_f, both batters, grades, slope, water, surcharge, loads on top, section loss, joint.
+  - Sheet 2: the numbered loads with values and heights, earth, surcharge, water and passive pressures, uplift, base pressure and resultant of the governing bearing combination; the load table and the stability checks.
+  - Sheet 3: elevation and general notes (design basis, materials, foundation, scope, failing checks).
+  - New DXF layers RW-PASSIVE and RW-BEARING. The figures alone use RW-TINT.
+  - 3D: any combination, arrows unfactored or factored, resultant and base pressure, section cut.
+  - Report: the figures, and the overview with the 3D view.
+- **Assumptions stated on the sheets, in the 3D panel and in the Manual:** the base pressure drawn is that of the governing bearing combination; loads and pressures are unfactored; the wall is to scale and the pressures are not; the wall length is nominal unless the joint spacing of the collision input gives it; the barrier width is nominal when only its weight is entered (0.85 of the top width).
+- **Governing provision:** none (display only).
+- **Check cases** (printed on sheet 2; test `retaining-wall-drawings.mjs` compares them with the results):
+  - Default gravity wall, ACI: ΣV 7.65 k/ft at x̄ 2.79 ft, B 6.5 ft: e = 3.25 − 2.79 = **0.46** ft; q = (7.65/6.5)(1 ± 6(0.4645)/6.5) = **1.68** and **0.67** ksf.
+  - 18 ft wall on a 2 ft base: the resultant is 7.11 ft in front of the toe; the sheet says "resultant outside the base" and draws no pressure.
+- **How verified:** `tests/smoke/retaining-wall-drawings.mjs` with seven gravity walls: valid DXF, no text over another and no line through one on the sheets and in the figures, load numbers, base pressure as computed. `tests/smoke/retaining-wall-gravity.mjs`: the new tabs, combinations, no reinforcement text, back to the cantilever sheets. `retaining-wall-report-pdf.mjs --basis GRAVITY`. Compared with the version before, byte for byte: `window._R` and the member tabs of 5 gravity and 4 cantilever walls, and the DXF of the cantilever sheets: 0 of 39 texts differ. Every view was looked at.
+- **Saved data (§5):** none. **Other copies:** none.
+- **Hooks in `Retaining Wall Designer.html`** (before `-`, after `+`):
+  ```diff
+  @@ -946,0 +947 @@ body.rwDashColl #rwDash { display: none; }
+  +<script src="apps/retaining-wall/gravity-draw.js"></script>   <!-- GRAVD (2026-12-23): its drawings, Analysis diagram and 3D view -->
+  @@ -8822,0 +8824 @@ function renderDiagram(r) {
+  +  if (r.gravity) { RWGravityDraw.diagram(r); return; }   // GRAVD (2026-12-23)
+  @@ -10862,0 +10865 @@ function render3D(r) {
+  +  { const lb = document.getElementById('t3d-rebar').closest('label'); lb.style.display = r.gravity ? 'none' : 'flex'; el.querySelector('.card-title').textContent = r.gravity ? 'Wall geometry and loads' : 'Wall Geometry, Reinforcement & Pressures'; }   // GRAVD: no bars in a gravity wall
+  @@ -11102,0 +11106 @@ function rw3Build(r) {
+  +  if (r.gravity) { RWGravityDraw.loads3D(r); return; }   // GRAVD (2026-12-23)
+  @@ -11211,0 +11216 @@ function buildGeometry3D(r) {
+  +  if (r.gravity) { RWGravityDraw.build3D(r); return; }   // GRAVD (2026-12-23)
+  @@ -12241 +12246 @@ function renderRwReport() {
+  -    const G = RWGravityUI.model(r); RWRP.imgsP = null;
+  +    const G = RWGravityUI.model(r); RWRP.imgsP = null; rwovAdd(G, r);   // GRAVD (2026-12-23): + the overview of the wall
+  @@ -12313 +12318 @@ function rwovAdd(M, r) {
+  -  let gname = ''; try { const C = rw3IsPile(r) ? rw3PileCombos(r) : rwbpCombos(r), g = C.list.find(x => x.key === C.gov); gname = g ? g.name.replace(/ — .*$/, '') : ''; } catch (e) { /* none */ }   // RWPL: on piles, the governing pile combination
+  +  let gname = ''; if (r.gravity) gname = RWGravityDraw.combos(r).gov.name; else try { const C = rw3IsPile(r) ? rw3PileCombos(r) : rwbpCombos(r), g = C.list.find(x => x.key === C.gov); gname = g ? g.name.replace(/ — .*$/, '') : ''; } catch (e) { /* none */ }   // RWPL: on piles, the governing pile combination
+  @@ -12322,2 +12327,2 @@ function rwovAdd(M, r) {
+  -  if (sc && sc.ic) fi(rwovView(Bd, sc.i0, sc.ic, '4.6in'), cap(sc, 'Typical wall section: stem, footing' + (r.inp.useShearKey ? ', shear key' : '') + ', grades, bars and dimensions'));
+  -  if (el && el.iv) fi(rwovView(Bd, el.i0, el.iv, '2.4in'), cap(el, 'Wall elevation from the front' + (r.inp.vh_enable ? ', variable height (design H_s at 0.75 L)' : '')));   // RWVH: both modes
+  +  if (sc && sc.ic && !r.gravity) fi(rwovView(Bd, sc.i0, sc.ic, '4.6in'), cap(sc, 'Typical wall section: stem, footing' + (r.inp.useShearKey ? ', shear key' : '') + ', grades, bars and dimensions'));
+  +  if (el && el.iv && !r.gravity) fi(rwovView(Bd, el.i0, el.iv, '2.4in'), cap(el, 'Wall elevation from the front' + (r.inp.vh_enable ? ', variable height (design H_s at 0.75 L)' : '')));   // RWVH: both modes
+  @@ -12326 +12331 @@ function rwovAdd(M, r) {
+  -  M.sections.splice(i >= 0 ? i + 1 : 0, 0, { title: 'Overview of the wall', key: 'ov', subs: [{ title: '3D view, typical section and elevation', items }] });
+  +  M.sections.splice(i >= 0 ? i + 1 : 0, 0, { title: 'Overview of the wall', key: 'ov', subs: [{ title: r.gravity ? '3D view' : '3D view, typical section and elevation', items }] });
+  @@ -12518,0 +12524 @@ const RWMAN_PARTS = [
+  +    '**Drawings, Analysis diagram, 3D model:** three 11 × 17 sheets (section with dimensions, loads and base pressure, elevation and notes), with Print and Download DXF as for the cantilever wall. The numbers of the loads are those of the load table on the Stability tab. The base pressure drawn is that of the governing bearing combination; in the 3D model another combination can be chosen. The wall length, and the barrier width when only its weight is entered, are nominal.',   // GRAVD (2026-12-23)
+  @@ -13163,2 +13169,2 @@ function rwdwBuild(r, opt) {
+  -  const G = rwdwGeo(r), BR = rwdwBars(r, G), SUP = rwdwSupport(r);
+  -  const AW = RWDW.W - 2 * RWDW.m - 0.5, AH = RWDW.H - 2 * RWDW.m - RWDW.tbH - 0.6;
+  +  const GV = !!r.gravity, G = GV ? RWGravityDraw.geo(r) : rwdwGeo(r), BR = GV ? null : rwdwBars(r, G), SUP = GV ? null : rwdwSupport(r);   // GRAVD (2026-12-23)
+  +  const fig = opt && opt.fig, AW = fig ? 6.2 : RWDW.W - 2 * RWDW.m - 0.5, AH = fig ? 6.6 : RWDW.H - 2 * RWDW.m - RWDW.tbH - 0.6;   // GRAVD: opt.fig = the id of one gravity-wall view, scaled for a figure (RWGravityDraw.view)
+  @@ -13168,0 +13175,2 @@ function rwdwBuild(r, opt) {
+  +    if (fig && id !== fig) return null;
+  +    if (fig) ks = Array.from({ length: 60 }, (_, i) => 10 * Math.pow(1.05, i));   // GRAVD: a figure has a scale bar, not a plot scale: the wall as large as fits; a crowded figure gets wider before the wall gets lower than 2.6 in
+  @@ -13171 +13179 @@ function rwdwBuild(r, opt) {
+  -      if (!isFinite(b[0]) || ((b[2] - b[0]) / kk <= AW && (b[3] - b[1]) / kk <= AH)) { k = kk; break; } }
+  +      if (!isFinite(b[0]) || ((b[2] - b[0]) / kk <= (fig && G.H / kk < 2.6 ? 8.8 : AW) && (b[3] - b[1]) / kk <= AH)) { k = kk; break; } }
+  @@ -13240 +13248 @@ function rwdwBuild(r, opt) {
+  -    String(s).split('\n').forEach((q, i) => T(L.bmk, xt + (j === 2 ? -0.16 : 0.16) * D.k, yt - 0.035 * D.k - i * 1.45 * (hh || 0.085 * D.k), (hh || 0.085 * D.k) * (i ? 0.85 : 1), q, j));
+  +    String(s).split('\n').forEach((q, i) => T(GV ? L.ldr : L.bmk, xt + (j === 2 ? -0.16 : 0.16) * D.k, yt - 0.035 * D.k - i * 1.45 * (hh || 0.085 * D.k), (hh || 0.085 * D.k) * (i ? 0.85 : 1), q, j));
+  @@ -13282,0 +13291,2 @@ function rwdwBuild(r, opt) {
+  +  if (GV) { RWGravityDraw.sheets({ r, D, L, T, G, sheet, scaleBar, table, callout, dHs, dVs, water, fillMode, fig }); SH.forEach((s, j) => { s.sheetEnt.s = SharedDxf.str((j + 1) + ' OF ' + SH.length); }); return { D, S: SH }; }   // GRAVD: its own sheets
+  +
+  @@ -13647 +13657 @@ function rwdwRender(r) {
+  -  const links = s => (s.src || []).map(([k2, t]) => rwLink(r, k2, t)).filter(Boolean).join('<br>') || '—';
+  +  const links = s => (s.src || []).map(([k2, t]) => (r.gravity ? '<a class="wkA" href="#" data-gwgo="' + k2 + '">' + esc(t) + '</a>' : rwLink(r, k2, t))).filter(Boolean).join('<br>') || '—';   // GRAVD
+  @@ -13658 +13668 @@ function rwdwRender(r) {
+  -      ['Layers', 'RW-CONC, RW-JOINT, RW-HIDDEN, RW-REBAR, RW-REBAR-TEXT, RW-LEADER, RW-DIMS, RW-TEXT, RW-SOIL, RW-GRADE, RW-WATER, RW-SURCHARGE, RW-LOAD, RW-LOAD-TEXT, RW-TABLE, RW-TBLK, RW-BRDR.'],
+  +      ['Layers', r.gravity ? Object.keys(B.D.L).filter(l => B.D.E.some(e => e.l === l)).join(', ') + '.' : 'RW-CONC, RW-JOINT, RW-HIDDEN, RW-REBAR, RW-REBAR-TEXT, RW-LEADER, RW-DIMS, RW-TEXT, RW-SOIL, RW-GRADE, RW-WATER, RW-SURCHARGE, RW-LOAD, RW-LOAD-TEXT, RW-TABLE, RW-TBLK, RW-BRDR.'],
+  @@ -13660 +13670 @@ function rwdwRender(r) {
+  -      ['Values:', 'geometry, bars and loads as computed; lengths the model does not give are nominal and labelled (sheet 2).'],
+  +      ['Values:', r.gravity ? 'geometry and loads as computed; a length the model does not give (wall length, barrier width) is nominal and labelled.' : 'geometry, bars and loads as computed; lengths the model does not give are nominal and labelled (sheet 2).'],
+  @@ -13662 +13672 @@ function rwdwRender(r) {
+  -      ['Section fills', 'the concrete of sheets 1 and 2 (footing, stem, shear key, barrier) in the mode chosen above (Color by default; this browser remembers the choice). In the DXF: opaque SOLIDs on RW-CONC-FILL behind the outlines (freeze the layer or set its transparency in CAD), the stipple on RW-CONC-HATCH.']]) + '</div>'   // RWFL
+  +      ['Section fills', (r.gravity ? 'the concrete of sheet 1' : 'the concrete of sheets 1 and 2 (footing, stem, shear key, barrier)') + ' in the mode chosen above (Color by default; this browser remembers the choice). In the DXF: opaque SOLIDs on RW-CONC-FILL behind the outlines (freeze the layer or set its transparency in CAD), the stipple on RW-CONC-HATCH.']]) + '</div>'   // RWFL
+  ```
+- **`apps/retaining-wall/gravity-ui.js`:**
+  ```diff
+  @@ -14 +14 @@
+  -  const HIDE_SEC = ['sec-geom', 'sec-fnd', 'sec-vh', 'sec-ep', 'sec-cd'], HIDE_TAB = ['piles', 'rebar', 'diagram', 'threed', 'drawings'];
+  +  const HIDE_SEC = ['sec-geom', 'sec-fnd', 'sec-vh', 'sec-ep', 'sec-cd'], HIDE_TAB = ['piles', 'rebar'];
+  @@ -30 +30 @@
+  -      + '.gw-fig svg{width:100%;height:auto;max-height:520px;display:block}.gw-nt{font-size:12.5px;color:var(--text-dim);margin:8px 0}'
+  +      + '.gw-fig svg{width:100%;height:auto;max-height:760px;display:block}.gw-nt{font-size:12.5px;color:var(--text-dim);margin:8px 0}'
+  @@ -32,0 +33 @@
+  +    document.addEventListener('DOMContentLoaded', () => { if (on()) run(); });   // GRAVD (2026-12-23): the figures need the Drawings script, which is read after the first calculation
+  @@ -45 +46 @@
+  -      bar: p.bar_enable && p.bar_h > 0 ? { h: p.bar_h, W: p.bar_mode === 'geom' ? p.gamma_c * p.bar_t / 12 * p.bar_h : p.bar_w, ecc: p.bar_ecc } : null, a: p.aashto };
+  +      bar: p.bar_enable && p.bar_h > 0 ? { h: p.bar_h, t: p.bar_mode === 'geom' ? p.bar_t : 0, W: p.bar_mode === 'geom' ? p.gamma_c * p.bar_t / 12 * p.bar_h : p.bar_w, ecc: p.bar_ecc } : null, a: p.aashto };
+  @@ -64,2 +65,2 @@
+  -    secs.push({ title: 'Design summary', tab: 'overview', subs: [{ id: 'sum', title: nf ? `Checks: ${nf} of ${ks.length} fail` : `Checks: all ${ks.length} pass`, items: [{ type: 'figure', svg: figure(r), caption: 'Wall section with the unfactored earth and water pressures and the base pressure of the governing bearing case (to scale; pressures not to a common scale).' },
+  -      { type: 'table', wide: true, head: ['Check', 'Result', 'D/C', 'Status', 'Basis', 'Worked in'], rows: ks.map(([, c]) => ({ cells: [c.label, c.val, cellN(N(c.dc, 2)), { t: c.ok ? 'PASS' : 'FAIL', cls: c.ok ? 'ok' : 'ng' }, c.ref, { t: '', key: 'gw-' + c.card, go: [c.tab, c.card] }], cls: c.ok ? '' : 'gov' })) }] }] });
+  +    secs.push({ title: 'Design summary', tab: 'overview', subs: [{ id: 'sum', title: nf ? `Checks: ${nf} of ${ks.length} fail` : `Checks: all ${ks.length} pass`, items: [RWGravityDraw.fig(r, 'section'),
+  +      { type: 'table', wide: true, head: ['Check', 'Result', 'D/C', 'Status', 'Basis', 'Worked in'], rows: ks.map(([, c]) => ({ cells: [c.label, c.val, cellN(N(c.dc, 2)), { t: c.ok ? 'PASS' : 'FAIL', cls: c.ok ? 'ok' : 'ng' }, c.ref, { t: '', key: 'gw-' + c.card, go: [c.tab, c.card] }], cls: c.ok ? '' : 'gov' })) }].filter(Boolean) }] });
+  @@ -114 +115 @@
+  -    const lr = p.L.map(l => [l.name, T[l.type], cellN(l.V ? N(l.V, 0) : '—'), cellN(l.V ? N(l.x, 3) : '—'), cellN(l.V ? N(l.V * l.x, 0) : '—'), cellN(l.H ? N(l.H, 0) : '—'), cellN(l.H ? N(l.y, 3) : '—'), cellN(l.H ? N(l.H * l.y, 0) : '—')]);
+  +    const lr = p.L.map((l, i) => [cellN(String(i + 1)), l.name, T[l.type], cellN(l.V ? N(l.V, 0) : '—'), cellN(l.V ? N(l.x, 3) : '—'), cellN(l.V ? N(l.V * l.x, 0) : '—'), cellN(l.H ? N(l.H, 0) : '—'), cellN(l.H ? N(l.y, 3) : '—'), cellN(l.H ? N(l.H * l.y, 0) : '—')]);
+  @@ -116 +117 @@
+  -      { id: 'lds', title: 'Unfactored loads about the toe, per foot of wall', items: [{ type: 'table', wide: true, head: ['Load', 'Type', 'V (lb)', 'x (ft)', 'V·x (lb-ft)', 'H (lb)', 'y (ft)', 'H·y (lb-ft)'], rows: lr }] }] });
+  +      { id: 'lds', title: 'Unfactored loads about the toe, per foot of wall', items: [RWGravityDraw.fig(r, 'loads'), { type: 'table', wide: true, head: ['No.', 'Load', 'Type', 'V (lb)', 'x (ft)', 'V·x (lb-ft)', 'H (lb)', 'y (ft)', 'H·y (lb-ft)'], rows: lr }].filter(Boolean) }] });
+  @@ -185,31 +185,0 @@
+  -  (the old function figure(r): the text of the commit before this entry)
+  @@ -258,0 +229 @@
+  +    renderDiagram(r); if ($('tab-threed').classList.contains('active')) render3D(r); if (typeof rwdwRender === 'function' && $('tab-drawings').classList.contains('active')) rwdwRender(r);   // GRAVD (2026-12-23)
+  @@ -262 +233 @@
+  -  window.RWGravityUI = { DEF, on, init, ui, run, model, inputs, dash, go, figure };
+  +  window.RWGravityUI = { DEF, on, init, ui, run, model, inputs, dash, go };
+  ```
