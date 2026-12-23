@@ -6983,3 +6983,17 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
   - Cantilever unchanged: `window._R`, the saved fields and the text of four result tabs equal to main for 6 projects (ACI and AASHTO: default; water, slope, seismic, key, collision; piles).
 - **Saved data (§5):** same keys and format. The new fields (`wall_type`, `grav_*`) are written only when changed from their defaults; older projects open as a cantilever wall.
 - **Other copies:** none.
+
+## 2026-12-23 — GRAVV: gravity wall compared with published worked examples   [test and pending log only; no computed result changes]
+- **Request (engineer):** test the gravity wall, AASHTO and IBC, against published examples.
+- **Where:** new `tests/engine/retwall-gravity-published.test.mjs`. Tool code unchanged.
+- **Sources:** (A) Rischio, "Gravity Retaining Wall Design with a Worked Example", rischio.io/blog/gravity-retaining-wall (4 m wall, Coulomb; factors of safety, then AASHTO LRFD 10th Ed.); (B) Das & Sivakugan, Principles of Foundation Engineering, 9th Ed. SI, Example 17.3, p. 713, as quoted at rischio.io/docs/examples/das-pfe9-17-3 (the book was not read); (C) ASDIP, "Gravity Retaining Wall Example Using ASDIP RETAIN" (software example, screenshots).
+- **Results (published → tool):**
+  - B, Rankine: FS overturning 3.04 → 3.04; q 174.24 / 42.86 kPa → 174.13 / 42.89.
+  - C, stem to ACI 318 plain concrete: φM_n 142.0 → 141.97 kip-ft; φV_n 37.9 → 37.86 kip; V_u 2.7 → 2.71 kip; shear ratio 0.07 → 0.07; lateral moment ratio 0.04 → 0.04. ASDIP's overall stability is not compared: it uses Coulomb on the wall back with a heel and a wall top above the backfill, which the tool refuses.
+  - A, components: K_a 0.3014, P_a,h 44.25, P_a,v 11.86, weights 123.12 kN/m: equal.
+  - A, factors of safety: sliding 1.54 → 1.498; moments 2.85 → 2.73; e 0.097 → 0.133 m.
+  - A, AASHTO Strength I (min): sliding capacity / demand 0.97 → 0.868; e 0.414 → 0.593 m. Crest widened to 0.70 m: 1.02 (passes) → 0.919 (fails).
+- **Explained differences (A), both conservative in the tool:** (1) the surcharge thrust is horizontal in the tool; the example leans it at δ. (2) Strength I (min) factors the vertical part of the earth thrust by 0.90 (as the cantilever wall, engineer's decision RWBK); the example uses 1.50, the factor of the horizontal part. With the example's two conventions applied to the tool's own components, every published value is reproduced: 1.54, 2.85, 0.097 m, 71.48 / 43.60 kPa; 0.97, 0.414 m, 85.30 kPa.
+- **Not covered by a published example:** Extreme Events I and II, 0.7E, the no-tension option, toe and heel strength. The Mononobe-Okabe thrust is tested against a trial-wedge search (GRAV).
+- **Open item:** the 1.50 / 0.90 question, in the pending log. **Saved data (§5):** none. **Other copies:** none.
