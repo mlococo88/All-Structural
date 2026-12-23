@@ -18132,3 +18132,28 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-wind-pressure.mjs` (K_Z for B, C, D against the rounded values of Table C3.8.1.2.1-1 at 33 to 300 ft; the hand values; own speed and panel I-8 speed; no speed; old save); `abutment-fr-ws-sub.mjs` unchanged.
 - **Saved data (§5):** additive fields in `wsSub` (entered pressure: Input ID unchanged). **Other copies:** Bridge Substructure Loading has its own K_Z code with the same constants (not changed).
 - **Open items:** loading the backwall, footing and wing faces automatically (pending log).
+
+## 2026-12-23 — AB3G, ABFG: 3D view and 2D figures (fitted views, a view from the backfill side, true H-piles, reinforcement layer, arrowheads and labels of the figures)   [§4: no formula, factor, unit or code reference; display only]
+- **Request (engineer 2026-12-23):** "see what we can do to improve the graphics, drawings and 3d model".
+- **Problems found:**
+  - The dimension and load arrows of every SVG figure had no arrowheads: all figures use `url(#arr)`, the browser takes the first element with that id, and that one was in a hidden tab, where Chromium draws no marker.
+  - Free-body diagram (Tab 3): the BR, TU, LSh and EHh labels were cut off at the right, and the top V labels at the top. Tab 6 pressure figure: three labels on each other at the seat. Tab 5 bar section: "D1" over the covers, ℓ_dh over the bars. Tab 5 seat plan: the pad text wider than the pad.
+  - 3D: the model used a fixed camera distance (small in the frame); piles of an H-section drawn as square boxes; no reinforcement; one P and one Vx label per girder hid the arrows; earth pressure and surcharge hidden behind the wall in every view; "Front" showed the end and "Side" the front.
+- **2D figures (ABFG), what and where:**
+  - First element of `<body>`: a zero-size SVG with `<marker id="arr">`, always rendered. The marker fill, there and in `svgDefs`, is `context-stroke` (was `#444`): the head has the colour of its line.
+  - `SVGHALO` (new const beside `dimH`): white stroke behind the text (`paint-order="stroke"`), used by `dimH`, `dimV`, `svgT` and `drawFBD`.
+  - `drawFBD`: `mr` 150 → 215; `mt` 120 → `Math.max(120, 64 + 15·n_V)` with n_V the number of V loads; "q = …" beside the pressure block.
+  - `svgWallPressure`: "backwall base" above the seat line, "seat" below it, the "soil above the stem top" note above both. `svgRebarDims`: D1, covers and the dowel ℓ_dh text beside the footing. `svgSeatPlan`: the pad label on two lines.
+- **3D view (AB3G), what and where:**
+  - `setD3View` with `D3VIEWS`: the camera distance is computed so that the box of the drawn solids fills the frame (was 1.55 × span). New view "Back" (from the backfill side). "Front" → "Section", "Side" → "Elevation" (names only; `data-d3view` values unchanged). `d3Refit`: a change of the model's size fits the chosen view again, unless the user has moved it (`D3.view = null` on the controls' `start`).
+  - `d3HPts`: the H outline of `iabSect(hpAuto(S.piles))` and its orientation, now used by the conventional pile footing too (was only the integral abutment); piles drawn into the footing by the embedment.
+  - `d3Arrow` (solid shaft and head) replaces the two `mkArrow` ArrowHelpers; `d3GirderLoads`: a component that is the same at every girder has one label "… each girder", otherwise one per girder; `d3Dim`: dimension lines with extension lines and ticks. `d3Label`: a constant size on the screen; "\n" starts a new row.
+  - "Reinforcement" layer (`d3Rebar`), off by default: A1 with its dowel, B1, C1, D1 and the shrinkage and temperature bars at the sizes, spacings and covers of Tab 5 §5.7, the concrete see-through. Bars at 2 × their diameter; the legend says so and names what is not drawn (approach slab, shelf, wingwall, seat mat and end diaphragm bars). Not available for an integral abutment (greyed, with the reason).
+  - `abdwBars(G,R)` (new, before the drawing fills): the bar positions, moved out of drawing sheet 3 unchanged, so the sheet and the 3D view have one source.
+  - The backfill block has the slope β over the heel; softer light; "Save image" (PNG).
+- **Check case (default project, L_ab = L_ftg = 44 ft = 528 in):** A1 #9 at 9 in, cover 2 in: floor((528 − 4)/9) + 1 = 59 bars, each 2 dowel legs + 1 stem bar = 177 pieces. C1 and D1 #8 at 9 in, cover 3 in: floor((528 − 6)/9) + 1 = 59 each. HP12: weak axis b_f = 12.0 in across × d = 11.8 in along the abutment; strong axis the reverse.
+- **Existing results:** unchanged. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`: default and 13 pile layouts).
+- **How verified:** new `tests/smoke/abutment-figures-3d.mjs` (marker rendered; no figure text cut off; every view fills the frame for spread, pile, integral and semi-integral abutments; bar counts; H-pile outline and orientation; project and results unchanged by the layer); all abutment smokes and `abutment-def.test.mjs`; screenshots before and after.
+- **Saved data (§5):** none changed. New per-browser key `abutcalc_d3Rebar_v1` ("1" shown, "0" or absent hidden), as `abutcalc_d3ApSlab_v1`; not in the project or its exports.
+- **Other copies:** none.
+- **Open items:** the drawing sheets (H-pile symbols on the plan, fills of the cut-off details, front elevation sheet) follow in the next PR.

@@ -10,6 +10,20 @@ Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log fo
 2. **[CALC] Approach slab: should the soil weight over the heel leave out the slab's volume by default?** It is counted twice now (your decision 2026-11-10: "leave as is", reported then as conservative). It is not conservative for eccentricity (D/C 0.429 → 0.445) and sliding (0.782 → 0.797). Recommended: yes. If yes: for new projects only, or for all? Details: "Soil over the heel" below.
 3. **[CALC] Wind on the substructure: is the 0.040 ksf default still right?** It equals about 99 mph. Eq. 3.8.1.2.1-1 gives 0.054 ksf at 115 mph, exposure C (AASHTO LRFD 10th Ed. 3.8.1.2.3b). Recommended: for new projects, compute it from the site's wind speed; the option is in the tool.
 
+### From the calculation review of 2026-12-23 (against AASHTO LRFD 10th Ed.)
+
+Nothing changed in the tool yet: each is a §4 change for the engineer to decide. Default project with its example reactions unless stated.
+
+4. **[CALC] Design lanes for a 20 to 24 ft roadway.** 3.6.1.1.1 asks for two design lanes, each half the roadway width; the tool takes floor(w/12) = 1. Braking at w = 22 ft: 1 × 1.20 × 18 = 21.6 kip, should be 2 × 1.00 × 18 = 36.0 kip. The same rule is in the approach slab (`computeAp`). Recommended: fix.
+5. **[CALC] Heel design leaves out the vertical component of the earth pressure (EHv).** The footing pressure includes it, the heel's downward load (`heelLoads`) does not. No effect with level Rankine backfill (EHv = 0). M_u of the heel, kip-ft/ft: β = 20°: 24.2 → 56.8; β = 26.57°: 26.6 → 82.6; Coulomb δ = 17°: 9.5 → 27.1. The wing heel includes it. Recommended: fix.
+6. **[CALC] Seismic increment with sloping backfill (Rankine).** ΔP_AE = P_AE − P_a subtracts the inclined static force from a horizontal P_AE (11.6.5.3); the stem design uses P_a·cos β. Horizontal increment at k_h = 0.05, kip/ft: β = 10°: 1.83 → 1.98; 20°: 2.69 → 3.46; 25°: 3.29 → 4.73. Level backfill: no effect. Recommended: use the horizontal component in both.
+7. **[CALC] Minimum pile reaction counts the surcharge weight on the heel (LSv).** C11.5.6 leaves vertical live load out where it helps. Strength I minimum: 10.6 → 1.3 kip; Strength V: 12.0 → 4.8 kip. Recommended: leave LSv out for the minimum.
+8. **[CALC] Shear friction at the stem to footing joint: f_y not limited to 60 ksi (5.7.4.2).** Only matters above Grade 60. f_y = 75 ksi: V_ni 275.5 → 255.5 kip/ft, D/C 0.053 → 0.058; A_vf,min 0.432 → 0.540 in²/ft. The keeper and corbel checks do limit it. Recommended: fix.
+9. **[CALC] Punching uses the pile load of the governing pile compression state only.** No case tried changed the D/C (at A_s = 0.30, Extreme Event I gives 210 against 201 kip, but with φ = 1.0). Recommended: check every limit state, for completeness.
+10. **Labels and notes:** the support length input reads "Span length L", 4.7.4.4 uses the length of deck to the next expansion joint (matters for a continuous bridge); a service stress above 0.6·f_y is capped in the crack control check without a message (5.6.7); k_h stays at 0.5·k_h0 on soil when the wall is designed for at-rest pressure (C11.6.5.4 suggests 1.0·k_h0).
+
+Not compared in that review: the K_PE chart, the p-multipliers, the bearing area text of 5.6.5 and the friction coefficients behind FR.
+
 ## Open
 
 Checked against the code 2026-12-03. Done since the 2026-10-20 review and removed here (see the fix log): k_h0 = 1.2·A_s for Site Class A, B, B/C (ABCHK), approach slab (#391, APS), wingwalls attached and independent, pile group efficiency η (piles.etaG), unbalanced water in front of the wall (ABM6), SubLoads BR couple (#1408, #1445–#1449), CE and FR loads (ABCF, 2026-12-03); FR = μ·(DC + DW) and WS on the substructure (ABFR, ABWSS, engineer decision 2026-12-08); keeper block / shear key by shear friction and the stem bar cut-off check (ABKEY, ABCUT, engineer decision 2026-12-08); keeper φ = 1.0 in Extreme Event I and the larger default block (ABKEYPHI, ABKEYDEF), and the stem cut-off as built, confirmed by the engineer 2026-12-08.
