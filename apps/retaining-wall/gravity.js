@@ -64,14 +64,14 @@
     pos('grav_H', g.H, 'Wall height H'); pos('grav_bt', g.bt, 'Top width'); nn('grav_xf', g.xf, 'Front batter offset'); nn('grav_xb', g.xb, 'Back batter offset');
     nn('grav_tf', g.tf, 'Footing thickness'); nn('grav_Lt', g.Lt, 'Toe projection'); nn('grav_Lh', g.Lh, 'Heel projection'); nn('grav_Df', g.Df, 'Embedment in front');
     pos('fc', g.fc, "f'c"); pos('gamma_c', g.gc, 'Concrete unit weight'); pos('gamma_s', g.gs, 'Soil unit weight');
-    if (!(g.phi > 0 && g.phi < 90)) E.push(['phi', 'Friction angle φ must be greater than 0° and less than 90°.']);
+    if (!(g.phi > 0 && g.phi < 90)) E.push(['phi', 'Soil friction angle φ_f must be greater than 0° and less than 90°.']);
     if (!(g.beta >= 0)) E.push(['beta', 'Backfill slope β must be 0 or greater.']);
-    else if (g.beta >= g.phi) E.push(['beta', `Backfill slope β = ${g.beta}° must be less than φ = ${g.phi}°.`]);
+    else if (g.beta >= g.phi) E.push(['beta', `Backfill slope β = ${g.beta}° must be less than the soil friction angle φ_f = ${g.phi}°.`]);
     if (g.tf > 0 && g.tf / 12 >= g.H) E.push(['grav_tf', 'Footing thickness must be less than the wall height H (H includes the footing).']);
     if (!(g.tf > 0) && (g.Lt > 0 || g.Lh > 0)) E.push([g.Lt > 0 ? 'grav_Lt' : 'grav_Lh', 'A toe or heel projection needs a footing thickness.']);
     if (g.tf > 0 && g.tf <= 2 && (g.Lt > 0 || g.Lh > 0)) E.push(['grav_tf', 'Footing thickness must be more than 2 in (2 in is deducted for concrete cast against soil, ACI 318-19 §14.5.1.7).']);
     if (g.ep === 'coulomb' && g.Lh > 0) E.push(['grav_ep', 'Coulomb on the wall back needs no heel projection. With a heel, use Rankine on the vertical plane through the heel.']);
-    if (g.ep === 'coulomb' && !(g.delta >= 0 && g.delta <= g.phi)) E.push(['grav_delta', 'Wall friction δ must be between 0 and φ.']);
+    if (g.ep === 'coulomb' && !(g.delta >= 0 && g.delta <= g.phi)) E.push(['grav_delta', 'Wall friction δ must be between 0 and the soil friction angle φ_f.']);
     nn('grav_loss', g.loss, 'Section loss'); if (g.loss / 12 >= g.bt) E.push(['grav_loss', 'Section loss must be less than the top width.']);
     if (g.tens === 'none') pos('grav_muj', g.muj, 'Joint friction μ');
     if (g.water.on && g.gsat < g.gw) E.push(['gamma_sat', 'γ_sat is less than γ_w.']);
@@ -220,7 +220,7 @@
       S.mx = comb(P0, S.Fx, 0); S.mn = comb(P0, S.Fn, 0);
       const f = a.base_fric; S.tan = f === 'full' ? Math.tan(rad(g.phi)) : f === 'precast' ? 0.8 * Math.tan(rad(g.phi)) : f === 'manual' ? Math.tan(rad(a.delta_b)) : Math.tan(rad(2 * g.phi / 3));
       S.db = f === 'full' ? g.phi : f === 'precast' ? Math.atan(S.tan) * 180 / Math.PI : f === 'manual' ? a.delta_b : 2 * g.phi / 3; S.fric = f === 'full' || f === 'precast' || f === 'manual' ? f : 'two_thirds';   // GRAVU: the base friction angle, for the worked steps
-      S.fricTxt = f === 'full' ? 'tan φ' : f === 'precast' ? '0.8 tan φ' : f === 'manual' ? 'tan δ_b' : 'tan(⅔φ)';
+      S.fricTxt = f === 'full' ? 'tan φ_f' : f === 'precast' ? '0.8 tan φ_f' : f === 'manual' ? 'tan δ_b' : 'tan(⅔φ_f)';
       S.rock = a.ecc_limit === 'rock'; S.man = a.qn_mode === 'manual';
       S.qn = S.man ? a.qR / a.phi_b : 3 * g.qa; S.qR = S.man ? a.qR : a.phi_b * S.qn;
       const kE = { b6: 1 / 6, b4: 1 / 4, b3: 1 / 3, rock: 0.45 }[a.ecc_limit] || 0.25; S.eLim = kE * B; S.eTxt = { b6: 'B/6', b4: 'B/4', b3: 'B/3', rock: '0.45B' }[a.ecc_limit] || 'B/4';

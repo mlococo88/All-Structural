@@ -31,7 +31,7 @@ for (const mode of ['ACI', 'AASHTO']) for (const [nm, o0] of cases) {
     if (S.ee1) S.ee1.cs.forEach((k, i) => { const q = a.ee1[i ? 'c2' : 'c1']; L.push(['EE I sliding ' + i, k.dS, q.dcS], ['EE I e ' + i, k.e, q.e], ['EE I bearing ' + i, k.dB, q.dcB]); });
     if (S.ee2) { const q = a.ct.ee2; L.push(['EE II sliding', S.ee2.gS.dS, q.sliding_dcr_ct], ['EE II e', S.ee2.gE.e, q.e_ct], ['EE II q', S.ee2.gB.q.q, q.q_ult_ct]); }
     return L; }, { mode, o, base });
-  const off = d.filter(([, x, y]) => !(Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y)) || ((x === null || x === Infinity) && y === 999999)));
+  const off = d.filter(([, x, y]) => !(Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y)) || (x === Infinity && y === Infinity)));   // RWRU: the resultant off the base is Infinity in both engines (was 999999 in the cantilever's)
   check(!off.length, `${mode} ${nm}: ${d.length} results equal` + (off.length ? ' — ' + JSON.stringify(off) : ''));
 }
 

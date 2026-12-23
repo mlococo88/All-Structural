@@ -19,3 +19,9 @@ test('step-check: a missing unit, a wrong unit, a wrong number and a wrong conve
   assert.match(checkStep({ sub: `18.0${T}{in} \\minus 2${T}{in}`, value: 15, unit: 'in', d: 1 }), /gives 16/);
   assert.match(checkStep({ sub: `3${T}{furlong}`, value: 3, unit: 'ft' }), /unknown unit/);
 });
+test('step-check: a limit beside the value, angles, a fourth root and parentheses in units', () => {
+  for (const q of [
+    { sub: `\\frac{(12${T}{in/ft})(0.31${T}{in}^{2})}{6${T}{in}} \\ge 0.5858${T}{in}^{2}\\text{/ft}`, value: 0.62, unit: 'in\u00b2/ft', d: 4 }, { sub: '\\arctan\\left(\\frac{0.200}{1 \\minus 0.100}\\right)', value: 12.529, unit: 'deg', d: 2 },
+    { sub: `0.17(0.625${T}{in})\\left(\\frac{60.0${T}{ksi}}{1.97(1.0)(4.00${T}{ksi})^{0.25}}\\right)^{2}`, value: 49.29, unit: 'in', d: 1 }, { sub: `\\frac{1.30${T}{kip/(in-ft)}(144${T}{in})(18.0${T}{in})}{2(162${T}{in})(60${T}{ksi})}`, value: 0.1733, unit: 'in\u00b2/ft', d: 4 }]) assert.equal(checkStep(q), '', JSON.stringify(q));
+  assert.match(checkStep({ sub: `0.62${T}{in}^{2}\\text{/ft} \\ge 0.5858`, value: 0.62, unit: 'in\u00b2/ft', d: 2 }), /two sides/);
+});
