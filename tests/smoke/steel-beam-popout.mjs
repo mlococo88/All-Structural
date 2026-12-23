@@ -5,7 +5,7 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Steel Beam Design - AISC 15th.html', tabs: '#tabBar button[data-tab]', min: 6, tab: 'tabAnalysis',
-  ready: '#tabBar button.active', hide: ['#inputPanel', '#hdrActs'], title: /^Analysis Results — Steel Beam Designer \(results window\)$/,
+  ready: '#tabBar button.active', page: '#tabPages', hide: ['#hdr', '#govStrip', '#sbDashCol', '#inputPanel'], title: /^Analysis Results — Steel Beam Designer \(results window\)$/,
   shown: k => document.querySelector(`#tabBar [data-tab="${k}"]`).classList.contains('active'), out: '#outputPanel', key: 'sbd_autosave_v1',
   edit: p => p.click('#tabBar [data-tab="tabSchem"]'),   // the first autosave of a new project: a tab change in the main window
 });

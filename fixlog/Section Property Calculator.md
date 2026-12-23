@@ -3822,3 +3822,20 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **After:** `assert.deepEqual(warns, [], 'no warnings');` (the `r.eqErrors === 0` check kept).
 - **Check case:** default project, Save PDF: 27 pages, 135 equations (all set by MathJax), 0.32 MB, outline 10 sections / 20 subsections, no warnings (the tool is unchanged, so the PDF is the same before and after).
 - **Governing provision / formulas / units / saved data:** none changed (test only). **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Section Property Calculator.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({ tool: 'Section Property Calculator', keys: [LS_AUTO], hide: '#inputPanel,#hdrActs', banner: { before: $('main') }, scroll: '#outputPanel' }); }
+     ```
+- **After:**
+     ```
+     SharedPopout.init({ tool: 'Section Property Calculator', keys: [LS_AUTO], hide: '#hdr,#govStrip,#spcDashCol,#inputPanel', banner: { before: $('main') }, scroll: '#outputPanel' }); }
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the result strip (#govStrip), the results summary column (#spcDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/spc-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

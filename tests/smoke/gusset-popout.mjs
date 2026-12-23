@@ -5,6 +5,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Gusset Plate Rating.html', tabs: '#tab-bar .tab-btn[data-tab]', min: 6, tab: 'checks',
-  ready: '#tab-summary', hide: ['#side', '#modbar'], title: / — Gusset Plate Rating \(results window\)$/,
+  ready: '#tab-summary', hide: ['body>header', '#gpDashCol', '#status-bar', '#side'], title: / — Gusset Plate Rating \(results window\)$/,
   shown: k => document.getElementById('tab-' + k).classList.contains('active'), out: '#tab-checks', key: 'gussetRating.autosave.v1',
 });

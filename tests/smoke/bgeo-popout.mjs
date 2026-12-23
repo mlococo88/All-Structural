@@ -6,8 +6,9 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Bridge Geometry.html', tabs: 'header .tabs .tabbtn:is([data-tab="output"],[data-tab="seat"],[data-tab="map"],[data-tab="drawings"])', min: 4, tab: 'output',
-  ready: '.tabbtn[aria-selected="true"]', hide: ['header .projbar', '.tabbtn[data-tab="align"]', '.tabbtn[data-tab="bridge"]'],
+  ready: '.tabbtn[aria-selected="true"]', hide: ['body>header', '#bgDashCol'],
   title: /^Top of Deck Output — Bridge Geometry \(results window\)$/,
   shown: k => document.getElementById('pane-' + k).classList.contains('active'), out: '#pane-output', key: 'bridgeGeomEngine.project.v1',
+  draws: { drawings: '#pane-drawings svg' },
   after: async (w, p) => { for (const t of ['align', 'bridge', 'project']) if (await p.$(`.tabbtn[data-tab="${t}"] + .spPopBtn`)) throw new Error('an arrow on the input tab ' + t); },
 });

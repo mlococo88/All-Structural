@@ -10470,7 +10470,7 @@ function lppResetPoleOutputs(mode){ (LPP_MODE_OUT_SNAP[mode]||[]).forEach(x=>{ x
        if(lppOutTabValid(LPP_OUT_OLD[t]||t)) switchTab(t); }catch(e){}
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
-    SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'.grid2>.col-in,header .projbar',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+    SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'header.masthead,#lppDashCol,.grid2>.col-in',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
 })();
 
 // KaTeX loads with defer; re-render once ready

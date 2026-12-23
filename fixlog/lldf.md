@@ -2474,3 +2474,20 @@ dead loads per stem as PS Bridge (NX-O2).
   the Report, save / restore with `nextCC`, the RIDOT note, no console errors); `tests/engine/lldf-next.test.mjs`; `tests/engine/lldf-hash.mjs`
   (0 results differ); the lldf smokes; the engine suite.
 - **Open items:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `lldf.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'LL & DL Distribution',keys:['lldf_autosave_v1','bridgeSuite.v1.projects','bridgeSuite.v1.currentProjectId'],hide:'#inputPanel,header.apphead .actions,#lxJumpOut',banner:{before:document.getElementById('sheet')},scroll:'#outputPanel'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'LL & DL Distribution',keys:['lldf_autosave_v1','bridgeSuite.v1.projects','bridgeSuite.v1.currentProjectId'],hide:'header.apphead,#inputPanel,#lxJumpOut',banner:{before:document.getElementById('sheet')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (header.apphead). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/lldf-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

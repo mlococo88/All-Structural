@@ -1907,3 +1907,20 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 ### How verified
 - `tests/engine/mlg-lane-headway.test.mjs` (both rules against the brute force), `tests/smoke/mlg-lane-headway.mjs` (preset picked, old project, note, report, saved field), `moving-load`, `sb-mbe30` and `mlg-*` engine tests, `node tests/check-syntax.mjs`.
 - **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Moving Load Generator.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'.body>aside,header.hdr>div:last-child',banner:{before:document.querySelector('.body')},scroll:'main'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'BridgeLoad Pro',keys:[MLG_KEY],hide:'header.hdr,#mlgDashCol,.body>aside',css:'html.spPop .body.body{grid-template-columns:minmax(0,1fr)!important}',banner:{before:document.querySelector('.body')},scroll:'main'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (header.hdr), the results summary column (#mlgDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The page grid is one column (`css`): the report was squeezed to 390 px of a 1200 px window, now it has the whole width. The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/mlg-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

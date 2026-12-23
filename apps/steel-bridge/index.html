@@ -201,10 +201,11 @@
   /* OPOP (2026-12-10): the pop-out arrow beside each output tab, and the results-only window (body.sbPop, index.html?popout=<tab>) */
   #tabBar button.otPop{border:none;background:none;box-shadow:none;padding:2px 4px 0 0;margin-left:-2px;font-size:9pt;line-height:1;color:#64748b;cursor:pointer;align-self:center}
   #tabBar button.otPop:hover,#tabBar button.otPop:focus-visible{color:var(--color-primary)}
-  body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit,body.sbPop #hdrBtns,body.sbPop #tabBar button.otPop{display:none!important}
+  body.sbPop #hdr,body.sbPop #tabBar,body.sbPop #appFoot,body.sbPop #sbDashCol,body.sbPop #inputPanel,body.sbPop #sbSplit{display:none!important}   /* OPOP3 (2026-12-23): its own tab only */
   body.sbPop #outputPanel{flex:1 1 100%;max-width:none}
   #popBar{font-family:var(--font-ui);font-size:9pt;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;padding:5px 9px;margin:8px 0 0;color:#1E3A8A}
   @media print{#popBar{display:none!important}}
+  #popBar:has(#popBack){position:sticky;top:0;z-index:11} #popBack{font:inherit;font-weight:600;padding:2px 9px;margin:0 9px 0 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer} #popBack:hover,#popBack:focus-visible{background:#DBEAFE}
   #tabBar{position:sticky;top:0;background:var(--paper);z-index:10;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 0 0;flex-wrap:wrap;}
   .pane[hidden]{display:none!important;}
   .sec{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);margin:10px 0;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
@@ -448,7 +449,7 @@
   const UNDO_MAX = 100;   // steps kept in this session (the brief asks for at least 50)
   let ui = { itab: 'proj', g: 0, seg: 0, region: 'pos', otab: 'sec', lg: 0, lr: 0 };
   try { Object.assign(ui, JSON.parse((store && store.getItem(M.KEYS.ui)) || '{}')); } catch (e) { /* default tabs */ }
-  if (POP) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (the window can still switch tabs)
+  if (POP) { ui.otab = POP; document.body.classList.add('sbPop'); }   // OPOP: the tab it was opened for (a link can still show another tab)
   /* TABR (2026-11-09): the input tabs reorganised (display only). An input tab saved under an older name opens the tab that now holds its
      inputs: 'fr' (the old Framing tab) and 'spans' (Spans & framing: the Spans card first) as below, 'xs' (Cross-section & loads) the
      Cross-section tab. Only ui.itab (the page's UI state, key unchanged) is mapped; the project and its format are not touched. */
@@ -1224,7 +1225,13 @@
   drawInputs(); calc();
   if (POP) {   // OPOP: the results-only window: a banner, the title, and the main window's changes (project autosave, girder / segment choice)
     const bar = document.createElement('div'); bar.id = 'popBar'; bar.setAttribute('role', 'status'); $('outputPanel').insertBefore(bar, $('tabBar'));
-    const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Steel Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; };
+    /* OPOP3 (2026-12-23, engineer: "I just want to see that tab"; as shared/popout.js): the tab bar is hidden; a link that shows another tab opens it here, with a way back to this window's own tab */
+    const own = ui.otab, op = $('outputPanel'); let ownTop = 0; op.addEventListener('scroll', () => { if (ui.otab === own) ownTop = op.scrollTop; });
+    const back = () => { let b = $('popBack'); if (ui.otab === own) { if (b) b.remove(); return; } if (b) return;
+      const t = document.querySelector(`#tabBar [data-otab="${own}"]`); b = document.createElement('button'); b.type = 'button'; b.id = 'popBack'; b.textContent = '\u2190 Back to ' + (t ? t.textContent.trim() : 'the results');
+      b.addEventListener('click', () => { const y = ownTop; gotoOut(own); op.scrollTop = y; }); bar.prepend(b); };
+    new MutationObserver(back).observe($('tabBar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+    const stamp = () => { bar.innerHTML = `<b>Results window</b> (read only): it follows the project open in the main Steel Bridge Design window, where the inputs are edited and saved. Last updated ${new Date().toLocaleTimeString()}.`; back(); };
     const title = () => { const b = document.querySelector(`#tabBar [data-otab="${ui.otab}"]`); document.title = `${b ? b.textContent.trim() : 'Results'} \u2014 ${clean(P.project.name) || 'Steel Bridge Design'} (results window)`; };
     stamp(); title(); $('tabBar').addEventListener('click', () => setTimeout(title, 0));
     { const tb = document.querySelector(`#tabBar [data-otab="${ui.otab}"]`); if (tb) tb.click(); }   // as selecting the tab: it runs at once (AUTO)

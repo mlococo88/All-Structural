@@ -5,6 +5,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Shear and Moment Diagrams.html', tabs: '#smdViewTabs button[data-v]', keyAttr: 'data-v', min: 2, tab: 'rpt',
-  ready: '#smdViewTabs button.on', hide: ['.layout>.sb'], title: /^Report — Multi-Span Beam Pro \(results window\)$/,
+  ready: '#smdViewTabs button.on', hide: ['body>header', '#smdDashCol', '.layout>.sb'], title: /^Report — Multi-Span Beam Pro \(results window\)$/,
   shown: k => document.querySelector(`#smdViewTabs [data-v="${k}"]`).classList.contains('on'), out: '#smdRpt', key: 'smd_auto_v1',
 });

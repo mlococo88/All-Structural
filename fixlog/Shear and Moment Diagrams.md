@@ -2069,3 +2069,20 @@ Review of 2026-11-07, LOW findings. L7 (closed-form FER) is a separate PR. Every
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Shear and Moment Diagrams.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; SMVER), output pop-out windows (OPOP, #2061).
 - **Local references searched on 2026-12-08 (from the deleted note):** the AASHTO LRFD Design Examples and FHWA-NHI-15-047 hold no closed beam-diagram example with all its inputs. Their only continuous-beam tables are the deck-strip dead load moments (FHWA steel example Design Step 2.5, Table 2-1; NHI-15-047 Table 7.3.2.4-1; four 9'-9" bays with 3'-11 1/4" overhangs), from an analysis program on an "equivalent span" model; the parapet load and position, the wearing-surface extent and the support model are not given, so they cannot be entered here. A textbook unequal-span example is still wanted.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Shear and Moment Diagrams.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Multi-Span Beam Pro',keys:[LSA],hide:'.layout>.sb,header>div:last-of-type',banner:{before:document.querySelector('.layout')},scroll:'.main'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Multi-Span Beam Pro',keys:[LSA],hide:'body>header,#smdDashCol,.layout>.sb',banner:{before:document.querySelector('.layout')},scroll:'.main'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header, the results summary column (#smdDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/smd-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

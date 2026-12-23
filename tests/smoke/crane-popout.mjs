@@ -6,6 +6,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'apps/crane-pick/index.html', tabs: '#tabBar button[data-otab]', keyAttr: 'data-otab', min: 8, tab: 'summary',
-  ready: '#tabBar button[aria-selected="true"]', hide: ['#inputPanel', '#hdrBtns'], title: /^Summary — Crane Pick Analyzer \(results window\)$/,
+  ready: '#tabBar button[aria-selected="true"]', hide: ['#hdr', '#appFoot', '#inputPanel'], title: /^Summary — Crane Pick Analyzer \(results window\)$/,
   shown: k => document.querySelector(`#tabBar [data-otab="${k}"]`).getAttribute('aria-selected') === 'true', out: '#out', key: 'crane.project.current',
 });

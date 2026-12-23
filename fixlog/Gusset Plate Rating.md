@@ -3881,3 +3881,20 @@ Follows G4A–G4C (#1353, #1355, #1357); open items 2 (part) and 3 of #1357.
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Gusset Plate Rating.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** Save PDF workarounds (GPR-2, #2054), Service II slip question (GPR-3, engineer 2026-12-13: keep the article reading), output pop-out windows (OPOP, #2062), the MBE 3rd / 4th Ed. resistance-factor note, and question 2 of the LFR item (A307 bolts; engineer 2026-12-13: not added). The verification note is reworded to what is left.
 - **MBE resistance factors for main truss member gusset plates (from the deleted note):** MBE 4th Ed. (2026) 6A.6.3 (p. 6-65): compression φ_cg 0.95, basic corner check φ_bcc 1.00, chord splices φ_cs 0.85, shear yielding φ_vy 1.00, block shear rupture φ_bs 1.00, shear fracture φ_vu 0.80, net section fracture φ_u 0.80, gross yielding φ_y 0.95, A325 / A490 bolts in shear φ_s 0.80, A307 bolts in shear 0.75, bearing φ_bb 0.80; rivets in shear φ_s 0.80 (6A.6.12.5.1, p. 6-81); system factor 0.90 for riveted and bolted gusset plates (6A.4.2.4, p. 6-25). The tool's AASHTO defaults equal every one it uses (φ_c 0.95 and φ_bs 1.00 since #1353). From the 3rd to the 4th Ed.: φ_c 0.90 → 0.95; block shear: the tool had 0.80 (LRFD 10th Ed. 6.5.4.2) until #1353, the 3rd Ed. value is not confirmed; new in the 4th Ed.: the basic corner check (built, GPR-1) and A307 bolts (not added). RIDOT keeps the LRFD 10th Ed. 6.5.4.2 design values by its 4.2.1 rule (φ_c 0.75, φ_vy 0.80, φ_cs 0.65, φ_bs 0.80).
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Gusset Plate Rating.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({ tool: 'Gusset Plate Rating', keys: [KEY_AS], hide: '#side,#modbar,header .hdr-group', banner: { before: $('#app') }, scroll: '.tab-panels' }); }
+     ```
+- **After:**
+     ```
+     SharedPopout.init({ tool: 'Gusset Plate Rating', keys: [KEY_AS], hide: 'body>header,#gpDashCol,#status-bar,#side,#modbar', banner: { before: $('#app') }, scroll: '.tab-panels' }); }
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header, the rating summary column (#gpDashCol), the status bar (#status-bar). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/gusset-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

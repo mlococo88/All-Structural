@@ -5,6 +5,7 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Retaining Wall Designer.html', tabs: '.main .tab-bar .tab-btn[data-tab]', min: 9, tab: 'stability',
-  ready: '#tab-overview', hide: ['#side'], title: /^Stability — Retaining Wall Designer \(results window\)$/,
+  ready: '#tab-overview', hide: ['body>header', '#rwDashCol', '#side'], title: /^Stability — Retaining Wall Designer \(results window\)$/,
   shown: k => document.getElementById('tab-' + k).classList.contains('active'), out: '#tab-stability', key: 'retaincalcpro.autosave.v1',
+  draws: { drawings: '#tab-drawings svg' },
 });

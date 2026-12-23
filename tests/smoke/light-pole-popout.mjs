@@ -5,6 +5,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Light Pole and Sign Post.html', tabs: '#tabBar button[data-tab]', min: 8, tab: 'summary',
-  ready: '#tabBar button.on', hide: ['.grid2>.col-in'], title: /^Summary — Light Pole and Sign Post \(results window\)$/,
+  ready: '#tabBar button.on', hide: ['header.masthead', '#lppDashCol', '.grid2>.col-in'], title: /^Summary — Light Pole and Sign Post \(results window\)$/,
   shown: k => document.querySelector(`#tabBar [data-tab="${k}"]`).classList.contains('on'), out: '#page-summary', key: 'lpp_session_v1',
 });

@@ -11881,3 +11881,20 @@ Asked for by the engineer on 2026-12-23 ("an in depth review of all the input an
 
 ### Other copies
 - None. `abutment_calculator.html` has its own tabs and Report. No calculation change to carry over.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Retaining Wall Designer.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({ tool: 'Retaining Wall Designer', keys: [AUTO_KEY], hide: '#side,header .hdr-group', banner: { before: document.getElementById('app') }, scroll: '.tab-panels' }); }
+     ```
+- **After:**
+     ```
+     SharedPopout.init({ tool: 'Retaining Wall Designer', keys: [AUTO_KEY], hide: 'body>header,#rwDashCol,#side', banner: { before: document.getElementById('app') }, scroll: '.tab-panels' }); }
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header, the check summary column (#rwDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The Drawings window stayed at "Drawing sheets…" (before this change too): the sheets are drawn by a script further down the page than the start-up; `shared/popout.js` now selects the tab again when the page has loaded. The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/retaining-wall-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

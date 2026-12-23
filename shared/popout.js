@@ -30,14 +30,19 @@
      open(key)                   opens the pop-out window of <key> (an alert if the browser blocked it)
      button(key, label)          the arrow (<span role=button tabindex=0 class=spPopBtn data-sppop=<key>>: a span, so a tool's
                                  'tab bar button' selectors never match it); its click opens <key>
-     tabs(o)                     arrows after a tab bar's tabs (main window), or picks <key>'s tab and keeps the URL in step (pop-out)
+     tabs(o)                     arrows after a tab bar's tabs (main window), or picks <key>'s tab (pop-out). OPOP3 (2026-12-23, engineer:
+                                 "I just want to see that tab"): the window then shows its own tab only, the tab bar hidden, the tab selected
+                                 again when the page has loaded; a link of the tool that shows another tab opens it there, with "← Back to <its tab>" at the start of the banner, and a
+                                 follow (reload) returns to its own tab. A key with no tab: the bar stays, a click keeps the URL in step
                                  o = { bar (element or selector), tab (selector of a tab within bar; default '[data-tab]'),
                                        key(tab) (default tab.dataset.tab), label(tab) (default its text), only(tab) (optional filter),
-                                       select(key, tab) (optional; default tab.click()) }
+                                       select(key, tab) (optional; default tab.click()),
+                                       current(tab) (is it the tab shown? default: class active or on, or aria-selected="true") }
      setTab(key)                 pop-out window: its address now names <key> (history.replaceState); main window: nothing
      init(o)                     pop-out window: banner, title, follow; main window: nothing. o = { tool (its name, for the banner and
                                  title), keys (the tool's own storage keys to follow: list as matcher), hide (selector list hidden in the
-                                 window), css (extra CSS for the window), banner ({ before: el } | { into: el }; default first in <body>),
+                                 window: the inputs and all that is not the tab: page header, summary column, warnings), css (extra CSS
+                                 for the window), banner ({ before: el } | { into: el }; default first in <body>),
                                  label() (the title's first part; default the picked tab's label), scroll (selector list of the panels
                                  whose scroll is kept across a reload), onChange(key) (instead of the reload), delay (ms, default 600) }
    Tests: node tests/engine/run.mjs popout (Node: parse, url, matcher, overlay, guard); the tools' smokes (tests/smoke/popout-tools.mjs). */
@@ -118,7 +123,9 @@
     + 'color:#64748b!important;cursor:pointer;align-self:center;vertical-align:middle;text-decoration:none!important;flex:0 0 auto}'
     + 'span.spPopBtn.spPopBtn::before,span.spPopBtn.spPopBtn::after{content:none!important;display:none!important}'
     + 'span.spPopBtn.spPopBtn:hover,span.spPopBtn.spPopBtn:focus-visible{color:#1d4ed8!important}span.spPopBtn[hidden]{display:none!important}'
-    + 'html.spPop span.spPopBtn{display:none!important}'
+    + 'html.spPop span.spPopBtn,html.spPop .spPopTabs{display:none!important}'
+    + '#spPopBack{font:inherit;font-weight:600;padding:2px 9px;margin:0 9px 0 0;border:1px solid #93C5FD;border-radius:4px;background:#fff;color:#1E3A8A;cursor:pointer}#spPopBack:hover,#spPopBack:focus-visible{background:#DBEAFE}'
+    + '.spPopBar:has(#spPopBack){position:sticky;top:0;z-index:60}'
     + '.spPopBar{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:9pt;line-height:1.35;background:#EFF6FF;border:1px solid #BFDBFE;'
     + 'border-radius:4px;padding:5px 9px;margin:6px 8px;color:#1E3A8A;text-align:left}'
     + '@media print{span.spPopBtn,.spPopBar{display:none!important}}';
@@ -129,6 +136,17 @@
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let toolName = '', tabLabel = '', labelFn = null;
+  let back = () => {}, panels = () => [], pos = null;   // OPOP3: the window's Back button (tabs), its scroll panels (init), the own tab's last scroll
+  const place = () => ({ x: window.scrollX, y: window.scrollY, p: panels().map(p => [p.scrollTop, p.scrollLeft]) });
+  function scrollBack(st) {   // tried again while the page is still being drawn
+    let n = 0; const put = () => {
+      let done = true;
+      try { window.scrollTo(st.x || 0, st.y || 0); if (Math.abs(window.scrollY - (st.y || 0)) > 2) done = false; } catch (e) { /* none */ }
+      panels().forEach((p, i) => { const v = st.p && st.p[i]; if (!v) return; p.scrollTop = v[0]; p.scrollLeft = v[1]; if (Math.abs(p.scrollTop - v[0]) > 2) done = false; });
+      if (!done && ++n < 12) setTimeout(put, 250);
+    };
+    setTimeout(put, 0);
+  }
 
   function open(key) {
     if (!KEY_RX.test(String(key))) return null;
@@ -168,8 +186,27 @@
     const list = () => [...bar.querySelectorAll(sel)].filter(ok);
     const find = k => list().find(t => keyOf(t) === k) || null;
     if (TAB) {
-      const t = find(TAB);
-      if (t) { tabLabel = labelOf(t); try { if (o.select) o.select(TAB, t); else t.click(); } catch (e) { /* the tool's own default tab */ } }
+      const t = find(TAB), go = x => { if (o.select) o.select(TAB, x); else x.click(); };
+      if (t) {   // OPOP3: its own tab only
+        tabLabel = labelOf(t); try { go(t); } catch (e) { /* the tool's own default tab */ }
+        title(); bar.classList.add('spPopTabs');
+        const on = o.current || (x => x.classList.contains('active') || x.classList.contains('on') || x.getAttribute('aria-selected') === 'true');
+        const away = () => { const l = list(); return l.some(on) && !l.some(x => on(x) && keyOf(x) === TAB); };
+        back = () => {
+          const line = document.getElementById('spPopBar'); let b = document.getElementById('spPopBack');
+          if (!line || !away()) { if (b) b.remove(); return; }
+          if (b) return;
+          b = document.createElement('button'); b.type = 'button'; b.id = 'spPopBack'; b.textContent = '\u2190 Back to ' + (tabLabel.replace(/\s+/g, ' ').trim() || 'the results');
+          b.addEventListener('click', () => { const x = find(TAB), st = pos; if (!x) return; go(x); if (st) scrollBack(st); });
+          line.insertBefore(b, line.firstChild);
+        };
+        document.addEventListener('scroll', () => { if (!away()) pos = place(); }, true);
+        document.addEventListener('click', () => setTimeout(back, 0), true);   // a link: also where the tool's tab was marked already
+        try { new MutationObserver(() => back()).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] }); } catch (e) { /* no Back button */ }
+        /* once more when the page has loaded: a tab drawn by a script further down the page (its click handler was not there yet: an empty window) */
+        if (document.readyState !== 'complete') window.addEventListener('load', () => setTimeout(() => { const x = find(TAB), st = place(); if (!x || away()) return; try { go(x); } catch (e) { return; } scrollBack(st); }, 0));
+        return { find, list };
+      }
       title();
       bar.addEventListener('click', e => {
         const x = e.target && e.target.closest ? e.target.closest(sel) : null;
@@ -213,20 +250,15 @@
     } catch (e) { /* no banner */ }
     title();
     /* scroll kept across a follow (reload): window and the o.scroll panels, in history.state (this window's own history entry) */
-    const panels = () => o.scroll ? [...document.querySelectorAll(o.scroll)] : [];
+    panels = () => o.scroll ? [...document.querySelectorAll(o.scroll)] : [];
     let st = null; try { st = history.state && history.state.spPopScroll; } catch (e) { st = null; }
     if (st) {
       try { const s2 = Object.assign({}, history.state); delete s2.spPopScroll; history.replaceState(s2, ''); } catch (e) { /* kept */ }
-      let n = 0; const put = () => {
-        let done = true;
-        try { window.scrollTo(st.x || 0, st.y || 0); if (Math.abs(window.scrollY - (st.y || 0)) > 2) done = false; } catch (e) { /* none */ }
-        panels().forEach((p, i) => { const v = st.p && st.p[i]; if (!v) return; p.scrollTop = v[0]; p.scrollLeft = v[1]; if (Math.abs(p.scrollTop - v[0]) > 2) done = false; });
-        if (!done && ++n < 12) setTimeout(put, 250);
-      };
-      setTimeout(put, 0);
+      scrollBack(st);
     }
+    back();
     const reload = () => {
-      try { history.replaceState(Object.assign({}, history.state, { spPopScroll: { x: window.scrollX, y: window.scrollY, p: panels().map(p => [p.scrollTop, p.scrollLeft]) } }), ''); } catch (e) { /* top of the page */ }
+      try { history.replaceState(Object.assign({}, history.state, { spPopScroll: document.getElementById('spPopBack') ? pos || {} : place() }), ''); } catch (e) { /* top of the page */ }
       window.location.reload();
     };
     const hit = matcher(o.keys || []);

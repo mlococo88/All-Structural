@@ -5,7 +5,7 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Stone Masonry Arch Load Rating.html', tabs: '#tabs button[data-tab]', min: 6, tab: 'dl',
-  ready: '#tabs button.on', hide: ['#inPanel', '#hdrActs'], title: /^Dead Load — Stone Masonry Arch Load Rating \(results window\)$/,
+  ready: '#tabs button.on', also: ['#outTop'], hide: ['#hdr', '#arDashCol', '#inPanel', '#tabs'], title: /^Dead Load — Stone Masonry Arch Load Rating \(results window\)$/,
   shown: k => document.querySelector(`#tabs [data-tab="${k}"]`).classList.contains('on'), out: '#panes', key: 'stoneArchLR.autosave',
   edit: p => p.click('#tabs [data-tab="ll"]'),   // the first autosave of a new project: a tab change in the main window
 });

@@ -926,7 +926,8 @@ function longDwg(G, UG, o = {}) {
    ===================================================================== */
 const V3 = { ok: false };
 function v3Init() {
-  const host = $('#v3-host'); if (V3.ok) return true;
+  const host = $('#v3-host');
+  if (V3.ok) { if (V3.host !== host) { V3.ro.disconnect(); V3.host = host; $('#v3-msg').style.display = 'none'; host.appendChild(V3.r.domElement); V3.ro.observe(host); V3.size(); } return true; }   // SL3DHOST (2026-12-23): buildTabs() made a new, empty view box (start-up on the 3D tab, a project opened): the model moves into it
   if (typeof THREE === 'undefined' || !THREE.OrbitControls) { $('#v3-msg').textContent = 'The 3D view needs three.js, which loads from cdnjs.cloudflare.com and cdn.jsdelivr.net. Check the internet connection and reload.'; return false; }
   $('#v3-msg').style.display = 'none';
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); host.appendChild(r.domElement);
@@ -934,8 +935,8 @@ function v3Init() {
   ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.screenSpacePanning = true;
   sc.add(new THREE.HemisphereLight(0xffffff, 0x8a8f86, 0.75)); const dl = new THREE.DirectionalLight(0xffffff, 0.65); dl.position.set(-0.6, 1, 0.45); sc.add(dl);
   Object.assign(V3, { ok: true, r, sc, cam, ctl, host, root: null, lay: {} });
-  const size = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; r.setSize(w, h, false); r.domElement.style.width = w + 'px'; r.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); };
-  new ResizeObserver(size).observe(host); size();
+  const size = () => { const w = V3.host.clientWidth, h = V3.host.clientHeight; if (!w || !h) return; r.setSize(w, h, false); r.domElement.style.width = w + 'px'; r.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  V3.size = size; V3.ro = new ResizeObserver(size); V3.ro.observe(host); size();
   const loop = () => { requestAnimationFrame(loop); if (!$('#tab-v3d').classList.contains('active')) return; ctl.update(); r.render(sc, cam); }; loop();
   return true;
 }
@@ -5581,8 +5582,9 @@ function sldwRender() {
   try { const s = localStorage.getItem(KEY); if (s) { const j = JSON.parse(s); if (j && j.app === APP) { migEHEQ(j); const d = defP(); P = { ...d, ...j, meta: { ...d.meta, ...j.meta }, br: { ...d.br, ...j.br }, rx: { ...d.rx, ...j.rx }, ui: { ...d.ui, ...(j.ui || {}), v3: { ...d.ui.v3, ...((j.ui || {}).v3 || {}) } } }; } } } catch (e) { }
   syncSupports(); buildTabs(); recompute(); buildSide(); showTab(P.ui.tab || 'summary'); if (LF_NOTICE) autosave();   // TUCR: keep the migrated load factors so the one-time note does not return
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
-  if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]', label: b => (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent) });
-    SharedPopout.init({ tool: 'SubLoads', keys: [KEY], hide: '.app>.side,header .hdr-group', banner: { before: document.querySelector('.app') }, scroll: '#tab-panels,.main' }); }
+  if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tab-bar', tab: '.tab-btn[data-tab]', label: b => (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent),
+    current: b => { const e = document.getElementById('tab-' + b.dataset.tab); return !!e && e.classList.contains('active'); } });   // OPOP3: the shown page, not the button: buildTabs() redraws the bar without the Drawings / Report mark
+    SharedPopout.init({ tool: 'SubLoads', keys: [KEY], hide: 'body>header,.strip,#slDashCol,#slSplit,.app>.side', banner: { before: document.querySelector('.app') }, scroll: '#tab-panels,.main' }); }
 })();
 </script>
 <script>
@@ -5925,7 +5927,7 @@ function sldwRender() {
   document.addEventListener('input', () => setTimeout(numItabs, 0));
   { const rc = recompute; recompute = function () { const r = rc.apply(this, arguments); showId(); dashSoon(); numItabs(); return r; }; }
   { const st = showTab; showTab = function () { const r = st.apply(this, arguments); numTabs(); return r; }; }
-  place(); buildTabs(); buildSide(); splitApply(); showId(); dash();
+  place(); buildTabs(); if (P.ui.tab === 'v3d') renderTab(); buildSide(); splitApply(); showId(); dash();   // SL3DHOST: buildTabs() emptied the 3D tab the page opened on
 })();
 </script>
 <script>

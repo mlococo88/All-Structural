@@ -8000,7 +8000,7 @@ function spcInit() {
   spcStdSave();   /* STDS */
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tabBar', tab: 'button[id^="tab_"]', key: b => b.id.slice(4) });
-    SharedPopout.init({ tool: 'Section Property Calculator', keys: [LS_AUTO], hide: '#inputPanel,#hdrActs', banner: { before: $('main') }, scroll: '#outputPanel' }); }
+    SharedPopout.init({ tool: 'Section Property Calculator', keys: [LS_AUTO], hide: '#hdr,#govStrip,#spcDashCol,#inputPanel', banner: { before: $('main') }, scroll: '#outputPanel' }); }
   window.addEventListener('resize', () => drawCanvas());
   // KaTeX loads with "defer": re-render the current tab once it is there
   if (!window.katex) window.addEventListener('load', () => { if (window.katex) renderTab(); });
