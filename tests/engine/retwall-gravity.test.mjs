@@ -49,6 +49,43 @@ test('No tension: triangular block balances the axial load and the moment', () =
   const r = G.calc(g0({ tens: 'none', H: 14 }), fn), o = r.rows.find(q => q.q.ok && !q.q.full); assert.ok(o, 'a partly cracked section');
   near(o.fcmax * 12 * o.q.len * 12 / 2, o.V, 1e-6); near(o.q.len / 3, o.b / 2 - Math.abs(o.e), 1e-9); assert.equal(r.checks.secT, undefined);
 });
+/* ---- GRAVK (2026-12-23): calculation changes, by hand on the wall g0: W = 8400 lb/ft, M_r = 24200 lb-ft/ft, P_h = 2000 lb/ft, M_o = 6666.67 ---- */
+test('GRAVK 1: k_v acts on the weights as well as in P_AE (service, 0.7E)', () => {
+  const r = G.calc(g0({ kh: 0.1, kv: 0.1 }), fn), S = r.st, E = r.base.S;
+  // vertical inertia 0.1(8400) = 840 lb up at x_W = 24200/8400 = 2.8810 ft; 0.7E takes 588 lb and 1694 lb-ft off
+  near(S.MsE, 24200 - 0.7 * 0.1 * 24200, 1e-6); near(S.RE, 0.5 * (8400 - 588), 1e-6); near(S.E.V, 8400 - 588, 1e-6);
+  const yW = (3000 * 5 + 3000 * 10 / 3 + 2400 * (20 / 3)) / 8400, Mo = 6666.6667 + 0.7 * (E.dPE * 6 + 840 * yW), H = 2000 + 0.7 * (E.dPE + 840);
+  near(S.FOTE, 22506 / Mo, 1e-6); near(S.FSLE, 3906 / H, 1e-6); near(E.PIR, 840, 1e-9);
+  // upward k_v now lowers the sliding safety; it raised it before (only P_AE fell)
+  const f = k => G.calc(g0({ kh: 0.1, kv: k }), fn).st.FSLE; assert.ok(f(0.1) < f(0) && f(-0.1) > f(0));
+  // factored: the full k_v with 1.0E, in the wall and in the footing projections
+  const c = r.rows.find(q => q.i === 0 && q.k === '0.9D + 1.6H + 1.0E'); near(c.V, 0.9 * 8400 - 840, 1e-6);
+});
+test('GRAVK 1: k_v on the weights in Extreme Event I', () => {
+  const S = G.calc(g0({ mode: 'AASHTO', kh: 0.1, kv: 0.1 }), fn).lr.ee1; S.cs.forEach(c => { near(c.c.V, 8400 - 840, 1e-6); near(c.R, 7560 * Math.tan(rad(30)), 1e-6); });
+});
+test('GRAVK 2: ACI bearing and eccentricity also without the surcharge', () => {
+  // q 250 psf: with it V 9400, M_r 28200, M_o 10833.33, x 1.8475, contact 5.5426, q 3391.9; without the 1000 lb on the back V 8400, x 1.59127, contact 4.77381, q 3519.2 psf
+  const S = G.calc(g0({ q: 250 }), fn).st; near(S.cs[0].q.max, 2 * 9400 / (3 * (28200 - 10833.3333) / 9400), 0.01); near(S.q.max, 2 * 8400 / (3 * (24200 - 10833.3333) / 8400), 0.01); near(S.q.max, 3519.2, 0.1); near(S.e, 1.40873, 1e-5);
+  const T = G.calc(g0(), fn).st; assert.equal(T.cs.length, 1); near(T.q.max, 1400 * 1.91270, 0.5);
+});
+test('GRAVK 3: U = 1.4D + 1.6H', () => {
+  const r = G.calc(g0(), fn), o = r.rows.find(q => q.i === 0 && q.k === '1.4D + 1.6H'); near(o.V, 1.4 * 8400, 1e-6); near(o.H, 3200, 1e-6); near(o.Mo, 1.6 * 6666.66667, 1e-3);
+  assert.ok(!G.calc(g0({ mode: 'AASHTO' }), fn).rows.some(q => /1\.4D/.test(q.k))); assert.ok(!r.SC.some(([k]) => /1\.4D.*E/.test(k)));
+});
+test('GRAVK 4: resultant in front of the toe: finite toe demand from a line reaction at its tip', () => {
+  const r = G.calc(g0({ mode: 'AASHTO', bt: 1.5, xb: 2, xf: 0.5, tf: 18, Lt: 1, Lh: 0.5, a: { ...A0, ll_surcharge: true } }), fn), o = r.ftg.toe.out.find(q => q.k === 'Strength I (min)');
+  assert.ok(!o.q.ok && o.c.xR < 0); assert.equal(o.cut.kind, 'line'); near(o.Mu, o.c.V * 1 - 0.9 * 150 * 1.5 / 2, 1e-6);
+  [r.ftg.toe, r.ftg.heel].forEach(s => s.out.forEach(q => assert.ok(isFinite(q.Mu) && isFinite(q.Vu)))); assert.match(r.checks.bearing.val, /^unstable: the resultant is \d\.\d\d ft in front of the base/);
+  near(r.ftg.heel.out.find(q => q.k === 'Strength I (min)').Mr, 0, 0);
+});
+test('GRAVU: the exact pressure integrals against a fine sum, every shape', () => {
+  const { press, pressCut } = G._t; let seen = new Set();
+  for (const b of [6, 9]) for (const x of [0.4, 1, 1.9, 2.5, 3, 3.5, 4.2, 5, 5.6, 7.5]) for (const L of [0.5, 1.5, 3]) for (const heel of [false, true]) { if (x >= b) continue;
+    const q = press(5000, x, b), c = pressCut(q, b, L, heel, 5000), n = 20000, h = L / n, at = s => { const y = heel ? b - s : s; return q.full ? q.qf + (q.qb - q.qf) * y / b : q.e > 0 ? (y < q.len ? q.qf * (1 - y / q.len) : 0) : (y > b - q.len ? q.qb * (1 - (b - y) / q.len) : 0); };
+    let V = 0, M = 0; for (let i = 0; i < n; i++) { const s = (i + 0.5) * h; V += at(s) * h; M += at(s) * h * (L - s); } near(c.V, V, 0.01 + 1e-5 * V, c.kind); near(c.M, M, 0.01 + 1e-5 * M, c.kind); seen.add(c.kind); }
+  assert.deepEqual([...seen].sort(), ['none', 'root', 'tip', 'trap']);
+});
 /* greatest thrust over trial wedges behind a plane at w from vertical (soil above it), with seismic coefficients */
 function wedge(gs, H, phi, delta, beta, w, kh = 0, kv = 0) {
   let best = 0; const xb = H * Math.tan(rad(w));   // heel of the plane at (xb, 0), top at (0, H)
@@ -76,10 +113,10 @@ test('Water: buoyant earth pressure, saturated soil weight and uplift by hand', 
   near(L('EV'), 120 * 12.8 + 130 * 7.2, 1e-6);
 });
 test('Footing projections: the toe by hand, and every combination in equilibrium', () => {
-  const g = g0({ tf: 24, Lt: 1.5, Lh: 1, H: 10, xb: 3, qa: 6000 }), r = G.calc(g, fn), t = r.ftg.toe.out[0], q = t.q, s = 1.5;
+  const g = g0({ tf: 24, Lt: 1.5, Lh: 1, H: 10, xb: 3, qa: 6000 }), r = G.calc(g, fn), is12 = o => o.k === '1.2D + 1.6H', t = r.ftg.toe.out.find(is12), q = t.q, s = 1.5;
   near(r.ftg.h, 22, 0); assert.ok(q.full);
   const q1 = q.qf + (q.qb - q.qf) * s / r.G.B; near(t.Mu, q1 * s * s / 2 + (q.qf - q1) * s * s / 3 - 0.9 * 300 * s * s / 2, 0.5);
-  near((q.qf + q.qb) / 2 * r.G.B, r.ftg.heel.out[0].q.ok ? 1.2 * r.base.L.filter(l => l.type === 'DC' || l.type === 'EV').reduce((u, l) => u + l.V, 0) : 0, 1e-6);
+  near((q.qf + q.qb) / 2 * r.G.B, r.ftg.heel.out.find(is12).q.ok ? 1.2 * r.base.L.filter(l => l.type === 'DC' || l.type === 'EV').reduce((u, l) => u + l.V, 0) : 0, 1e-6);
 });
 test('RVWB: the 45° collision spread at each section, by hand', () => {
   // TL-5: 80 kip, L_t 10 ft, 34 in above the top. Base: 80/(10 + 20) = 2.667 k/ft. At 1 ft below the top: 80/12 = 6.667 k/ft, arm 3.833 ft

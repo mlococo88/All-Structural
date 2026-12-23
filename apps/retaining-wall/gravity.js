@@ -44,12 +44,19 @@
     const len = 3 * (b / 2 - ae), q = 2 * V / len;
     return { e, ok: true, full: false, qf: e > 0 ? q : 0, qb: e > 0 ? 0 : q, max: q, len };
   }
-  /* shear and moment at the root of a projection of length L at the front of the base, from the pressure q above */
-  function pressCut(q, b, L, atHeel) {
-    const n = 400, h = L / n; let V = 0, M = 0;
-    const at = x => { if (!q.ok) return 0; if (q.full) return q.qf + (q.qb - q.qf) * x / b; return q.e > 0 ? (x < q.len ? q.qf * (1 - x / q.len) : 0) : (x > b - q.len ? q.qb * (1 - (b - x) / q.len) : 0); };
-    for (let i = 0; i < n; i++) { const s = (i + 0.5) * h, p = at(atHeel ? b - s : s); V += p * h; M += p * h * (L - s); }   // s from the free end
-    return { V, M };
+  /* shear and moment at the root of a projection of length L at the front (or heel) end of the base, from the pressure q above, exact (GRAVU,
+     2026-12-23; was a 400-strip sum). q0, q1: pressure at the tip and at the root; len: loaded length. kind: 'trap' the whole projection;
+     'tip' a triangle from the tip that ends inside it; 'root' a triangle that ends at the root side; 'line' the resultant V is outside the
+     base at this end, so the most any soil pressure can do is a line reaction V at the tip (the limit of 'tip' as the contact length goes
+     to 0; the cantilever wall does the same, RWPC); 'none'. */
+  function pressCut(q, b, L, atHeel, V) {
+    const near = atHeel ? q.e < 0 : q.e > 0, none = { V: 0, M: 0, q0: 0, q1: 0, len: 0, kind: 'none' };
+    if (!q.ok) return near && V > 0 && L > 0 ? { V, M: V * L, q0: Infinity, q1: 0, len: 0, kind: 'line' } : none;
+    const tz = (q0, q1) => ({ V: (q0 + q1) / 2 * L, M: q1 * L * L / 2 + (q0 - q1) * L * L / 3, q0, q1, len: L, kind: 'trap' }), qn = atHeel ? q.qb : q.qf, qo = atHeel ? q.qf : q.qb;
+    if (q.full) return tz(qn, qn + (qo - qn) * L / b);
+    if (near) return q.len >= L ? tz(qn, qn * (1 - L / q.len)) : { V: qn * q.len / 2, M: qn * q.len / 2 * (L - q.len / 3), q0: qn, q1: 0, len: q.len, kind: 'tip' };
+    const t = q.len - (b - L); if (!(t > 0)) return none;
+    const q1 = qo * t / q.len; return { V: q1 * t / 2, M: q1 * t * t / 6, q0: 0, q1, len: t, kind: 'root' };
   }
 
   function errorsOf(g) {
@@ -142,9 +149,9 @@
           const PAE = 0.5 * KE * g.gs * Hp * Hp * (1 - g.kv), PAs = 0.5 * K0 * g.gs * Hp * Hp, dPE = Math.max(0, PAE - PAs);
           const m = L.filter(l => l.type === 'DC' || l.type === 'EV'), W = m.reduce((s, l) => s + l.V, 0), yW = m.reduce((s, l) => s + l.V * l.y, 0) / W, PIR = g.kh * W;
           S = { KE, K0, dE, PAE, PAs, dPE, W, yW, PIR };
-          add('dPE', 'dPE', 0, 0, dPE, yc + 0.6 * Hp, 'Seismic earth increment');
-          add('PAE', 'PAE', 0, 0, PAE, yc + Hp / 3, 'Total seismic earth thrust');
+          if (isA) add('PAE', 'PAE', 0, 0, PAE, yc + Hp / 3, 'Total seismic earth thrust'); else add('dPE', 'dPE', 0, 0, dPE, yc + 0.6 * Hp, 'Seismic earth increment');   // GRAVU: only the one the code uses
           add('IR', 'IR', 0, 0, PIR, yW, 'Inertia of wall and soil');
+          if (g.kv) add('IRv', 'IRv', -g.kv * W, m.reduce((s, l) => s + l.V * l.x, 0) / W, 0, 0, 'Vertical inertia of wall and soil');   // GRAVK (2026-12-23): k_v (positive upward) acts on the weights too, not only in P_AE
         }
       }
       if (isA && a.ct_enable) {
@@ -165,6 +172,8 @@
     const R = { gravity: true, isAASHTO: isA, g, inp: g, G, base: P0, heq, qL, lsOff, theta, wet, yw, warnings, notes, checks: {}, H, B, errors: [] };
     const chk = (k, label, dc, val, ref, tab, card) => { R.checks[k] = { label, ok: dc <= 1 + 1e-9, dc, val, ref, tab, card }; };
     const n = (x, d) => (isFinite(x) ? x.toFixed(d) : '∞');
+    /* GRAVU: the resultant outside the base (or section): stated as such, not as an infinite pressure */
+    const off = (c, b, what) => !(c.V > 0) ? 'no net vertical load' : `unstable: the resultant is ${c.xR < 0 ? n(-c.xR, 2) + ' ft in front of' : n(c.xR - b, 2) + ' ft behind'} the ${what}`;
     const Kp = fn.calcKp(g.phi), PpF = 0.5 * Kp * g.gs * g.Df * g.Df, Pp = g.passive ? PpF : 0;
     R.Kp = Kp; R.Pp = Pp; R.PpF = PpF;
 
@@ -179,20 +188,28 @@
       const OT = 'IBC 2018 §1807.2.3';
       chk('ot', 'Overturning', S.Ms > 0 ? 1.5 / S.FOT : Infinity, 'FS = ' + n(S.FOT, 2) + ' (≥ 1.5)', OT, 'stability', 'ot');
       chk('sliding', 'Sliding', S.R > 0 ? 1.5 / S.FSL : Infinity, 'FS = ' + n(S.FSL, 2) + ' (≥ 1.5)', OT, 'stability', 'sl');
-      S.q = press(S.svc.V, S.svc.xR, B); S.e = B / 2 - S.svc.xR;
+      /* GRAVK (2026-12-23): bearing and eccentricity also without the loads that may be absent; each check takes its larger case */
+      const cse = (k, c) => ({ k, c, e: B / 2 - c.xR, q: press(c.V, c.xR, B) }), big = (L, f1) => L.reduce((u, v) => (f1(v) > f1(u) ? v : u)), aE = v => (v.c.V > 0 ? Math.abs(v.e) : Infinity), aQ = v => v.q.max;
+      const temp = P0.L.some(l => l.type === 'ESv' || l.type === 'PL'), NT = 'without surcharge on the back, live and snow';
+      S.cs = [cse('all service loads', S.svc)]; if (temp) S.cs.push(cse(NT, S.res));
+      S.gE = big(S.cs, aE); S.gB = big(S.cs, aQ); S.q = S.gB.q; S.e = S.gE.e;
       const kE = g.eccACI === 'b6' ? 1 / 6 : g.eccACI === 'b4' ? 1 / 4 : null;
-      if (kE) { S.eLim = kE * B; chk('ecc', 'Eccentricity', S.svc.V > 0 ? Math.abs(S.e) / S.eLim : Infinity, '|e| = ' + n(Math.abs(S.e), 2) + ' ft (≤ ' + n(S.eLim, 2) + ' ft)', 'Limit chosen by the engineer (none in IBC 2018 / ACI 318-19)', 'stability', 'brg'); }
-      chk('bearing', 'Bearing', S.q.max / g.qa, 'q_max = ' + n(S.q.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)', 'IBC 2018 §1806.1, service loads', 'stability', 'brg');
+      if (kE) { S.eLim = kE * B; chk('ecc', 'Eccentricity', aE(S.gE) / S.eLim, '|e| = ' + n(Math.abs(S.e), 2) + ' ft (≤ ' + n(S.eLim, 2) + ' ft)', 'Limit chosen by the engineer (none in IBC 2018 / ACI 318-19)', 'stability', 'brg'); }
+      chk('bearing', 'Bearing', S.q.max / g.qa, S.q.ok ? 'q_max = ' + n(S.q.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)' : off(S.gB.c, B, 'base'), 'IBC 2018 §1806.1, service loads', 'stability', 'brg');
       if (seis) {
-        S.E = comb(P0, Object.assign({}, one, { dPE: 0.7, IR: 0.7 }), 0);
-        S.FOTE = S.Ms / S.E.Mo; S.FSLE = S.R / S.E.H; S.qE = press(S.E.V, S.E.xR, B);
-        chk('otE', 'Overturning, seismic', S.Ms > 0 ? 1.1 / S.FOTE : Infinity, 'FS = ' + n(S.FOTE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
-        chk('slidingE', 'Sliding, seismic', S.R > 0 ? 1.1 / S.FSLE : Infinity, 'FS = ' + n(S.FSLE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
-        chk('bearingE', 'Bearing, seismic', S.qE.max / g.qa, 'q_max = ' + n(S.qE.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)', 'Service loads with 0.7E (ASCE 7-16 §2.4.5)', 'stability', 'eq');
+        const fE = { dPE: 0.7, IR: 0.7, IRv: 0.7 }, iv = P0.L.find(l => l.type === 'IRv') || { V: 0, x: 0 };
+        S.E = comb(P0, Object.assign({}, one, fE), 0); S.csE = [cse('all service loads + 0.7E', S.E)]; if (temp) S.csE.push(cse(NT + ', + 0.7E', comb(P0, Object.assign({}, noTemp, fE), 0)));
+        S.gBE = big(S.csE, aQ); S.qE = S.gBE.q;
+        S.dVE = 0.7 * iv.V; S.dME = 0.7 * iv.V * iv.x; S.MsE = S.Ms + S.dME; S.RE = Math.max(0, S.res.V + S.dVE) * g.mu + Pp;   // GRAVK: the resistance with the weights reduced by 0.7k_v
+        S.FOTE = S.MsE / S.E.Mo; S.FSLE = S.RE / S.E.H;
+        chk('otE', 'Overturning, seismic', S.MsE > 0 ? 1.1 / S.FOTE : Infinity, 'FS = ' + n(S.FOTE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
+        chk('slidingE', 'Sliding, seismic', S.RE > 0 ? 1.1 / S.FSLE : Infinity, 'FS = ' + n(S.FSLE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
+        chk('bearingE', 'Bearing, seismic', S.qE.max / g.qa, S.qE.ok ? 'q_max = ' + n(S.qE.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)' : off(S.gBE.c, B, 'base'), 'Service loads with 0.7E (ASCE 7-16 §2.4.5)', 'stability', 'eq');
       }
       const lat = { EHh: 1.6, ESh: 1.6, WAh: 1.6 };
       SC = [['1.2D + 1.6H', Object.assign({ DC: 1.2, EV: 1.2, EHv: 1.6, ESv: 1.6, PD: 1.2, PL: 1.6 }, lat)], ['0.9D + 1.6H', Object.assign({ DC: 0.9, EV: 0.9, EHv: 0.9, PD: 0.9 }, lat)]];
-      if (seis) SC = SC.concat(SC.map(([k, F]) => [k + ' + 1.0E', Object.assign({}, F, { dPE: 1, IR: 1 })]));
+      if (seis) SC = SC.concat(SC.map(([k, F]) => [k + ' + 1.0E', Object.assign({}, F, { dPE: 1, IR: 1, IRv: 1 })]));
+      SC.unshift(['1.4D + 1.6H', Object.assign({ DC: 1.4, EV: 1.4, EHv: 1.6, PD: 1.4 }, lat)]);   // GRAVK (2026-12-23): U = 1.4D (ACI 318-19 Eq. 5.3.1a) with the earth pressure at 1.6 (§5.3.8(a))
     } else {
       const S = R.lr = {}, eta = a.eta, em = Math.min(1, 1 / eta), gm = rest ? 1.35 : 1.5;
       const sc = (F, k) => Object.fromEntries(Object.entries(F).map(([t, v]) => [t, v * k]));
@@ -202,6 +219,7 @@
       S.Fn = Object.assign(sc({ DC: 0.9, EV: 1, ESv: 0.75 }, em), { WAu: eta, EHv: gm * eta }, latS);   // GRAVF (2026-12-23): the vertical part of the thrust takes the horizontal part's factor
       S.mx = comb(P0, S.Fx, 0); S.mn = comb(P0, S.Fn, 0);
       const f = a.base_fric; S.tan = f === 'full' ? Math.tan(rad(g.phi)) : f === 'precast' ? 0.8 * Math.tan(rad(g.phi)) : f === 'manual' ? Math.tan(rad(a.delta_b)) : Math.tan(rad(2 * g.phi / 3));
+      S.db = f === 'full' ? g.phi : f === 'precast' ? Math.atan(S.tan) * 180 / Math.PI : f === 'manual' ? a.delta_b : 2 * g.phi / 3; S.fric = f === 'full' || f === 'precast' || f === 'manual' ? f : 'two_thirds';   // GRAVU: the base friction angle, for the worked steps
       S.fricTxt = f === 'full' ? 'tan φ' : f === 'precast' ? '0.8 tan φ' : f === 'manual' ? 'tan δ_b' : 'tan(⅔φ)';
       S.rock = a.ecc_limit === 'rock'; S.man = a.qn_mode === 'manual';
       S.qn = S.man ? a.qR / a.phi_b : 3 * g.qa; S.qR = S.man ? a.qR : a.phi_b * S.qn;
@@ -212,7 +230,7 @@
       S.qx = qOf(S.mx); S.qi = qOf(S.mn); S.gov = S.qi.q > S.qx.q ? 'Ia' : 'I'; S.q = Math.max(S.qi.q, S.qx.q);
       chk('sliding', 'Sliding', S.Rs > 0 ? S.mn.H / S.Rs : Infinity, 'ΣH = ' + n(S.mn.H / 1000, 2) + ' kip/ft (≤ ' + n(S.Rs / 1000, 2) + ' kip/ft)', 'AASHTO LRFD 10th Ed. Art. 10.6.3.4, Strength I', 'stability', 'sl');
       chk('ecc', 'Eccentricity', S.mn.V > 0 ? Math.abs(S.e) / S.eLim : Infinity, '|e| = ' + n(Math.abs(S.e), 2) + ' ft (≤ ' + S.eTxt + ' = ' + n(S.eLim, 2) + ' ft)', 'AASHTO LRFD 10th Ed. Art. 11.6.3.3, Strength I', 'stability', 'ot');
-      chk('bearing', 'Bearing', S.q / S.qR, 'q_u = ' + n(S.q / 1000, 2) + ' ksf (≤ ' + n(S.qR / 1000, 2) + ' ksf)', 'AASHTO LRFD 10th Ed. Art. 11.6.3.2, Strength ' + S.gov, 'stability', 'brg');
+      chk('bearing', 'Bearing', S.q / S.qR, isFinite(S.q) ? 'q_u = ' + n(S.q / 1000, 2) + ' ksf (≤ ' + n(S.qR / 1000, 2) + ' ksf)' : off(S.gov === 'Ia' ? S.mn : S.mx, B, 'base'), 'AASHTO LRFD 10th Ed. Art. 11.6.3.2, Strength I (' + (S.gov === 'Ia' ? 'min' : 'max') + ')', 'stability', 'brg');
       SC = [['Strength I (max)', Object.assign({}, S.Fx, { WAu: 0 })], ['Strength I (min)', Object.assign({}, S.Fn, { WAu: 0 })]];
       const ee = (id, card, nm, list, eLim, ps, pb, ref) => {
         const cs = list.map(([k, F0, vert]) => { const c = comb(P0, F0, 0), cb = comb(P0, Object.assign({}, F0, vert), 0); const Rr = Math.max(0, ps * c.V * S.tan) + ps * Pp, e = B / 2 - c.xR, q = qOf(cb);
@@ -220,12 +238,12 @@
         const mx = f1 => cs.reduce((u, v) => (v[f1] > u[f1] ? v : u)), s = mx('dS'), e = mx('dE'), b = mx('dB');
         chk(id + 'S', nm + ': sliding', s.dS, 'ΣH = ' + n(s.c.H / 1000, 2) + ' kip/ft (≤ ' + n(s.R / 1000, 2) + ' kip/ft)', ref, 'stability', card);
         chk(id + 'E', nm + ': eccentricity', e.dE, '|e| = ' + n(Math.abs(e.e), 2) + ' ft (≤ ' + n(eLim, 2) + ' ft)', ref, 'stability', card);
-        chk(id + 'B', nm + ': bearing', b.dB, 'q = ' + n(b.q.q / 1000, 2) + ' ksf (≤ ' + n(pb * S.qn / 1000, 2) + ' ksf)', ref, 'stability', card);
+        chk(id + 'B', nm + ': bearing', b.dB, isFinite(b.q.q) ? 'q = ' + n(b.q.q / 1000, 2) + ' ksf (≤ ' + n(pb * S.qn / 1000, 2) + ' ksf)' : off(b.cb, B, 'base'), ref, 'stability', card);
         return { cs, eLim, ps, pb, qR: pb * S.qn, gS: s, gE: e, gB: b };
       };
       if (seis) {
         const gq = Math.min(1, Math.max(0, a.gamma_eq || 0)), SS = P0.S, PA = P0.P * Math.cos(rad(P0.inc));
-        const b0 = { DC: 1, EV: 1, ESh: 1, ESv: 1, LSh: gq, WAh: 1, WAu: 1 }, useE = 0.5 * SS.PAE > PA, v = { LSv: gq, PD: 1, PL: gq };   // vertical part of the thrust neglected
+        const b0 = { DC: 1, EV: 1, IRv: 1, ESh: 1, ESv: 1, LSh: gq, WAh: 1, WAu: 1 }, useE = 0.5 * SS.PAE > PA, v = { LSv: gq, PD: 1, PL: gq };   // vertical part of the thrust neglected
         const c1 = Object.assign({}, b0, { PAE: 1, IR: 0.5 }), c2 = Object.assign({}, b0, useE ? { PAE: 0.5 } : { EHh: 1 }, { IR: 1 });
         S.gq = gq; S.ee1 = ee('ee1', 'eq', 'Extreme Event I', [['P_AE + 0.5P_IR', c1, v], ['max(0.5P_AE, P_A) + P_IR', c2, v]], B * (1 / 3 + (0.4 - 1 / 3) * gq), 1, 0.8, 'AASHTO LRFD 10th Ed. Art. 11.6.5.1, 11.5.8');
         /* internal sections: case 2 uses the larger of the two thrusts at each level (both are listed) */
@@ -266,8 +284,8 @@
     R.rows = rows; R.sec = { T: top('dT'), C: top('dC'), V: top('dV') };
     const at = o => 'z = ' + n(o.z, 1) + ' ft';
     if (!noT) chk('secT', 'Wall: tension', R.sec.T.dT, 'f_t = ' + n(Math.max(0, R.sec.T.ft), 1) + ' psi (≤ ' + n(Ft, 1) + ' psi), ' + at(R.sec.T), 'ACI 318-19 Table 14.5.4.1', 'stem', 'sT');
-    chk('secC', 'Wall: compression', R.sec.C.dC, noT ? 'f_c = ' + n(R.sec.C.fcmax, 0) + ' psi (≤ ' + n(Fb, 0) + ' psi), ' + at(R.sec.C) : 'interaction ' + n(R.sec.C.dC, 3) + ', ' + at(R.sec.C), noT ? 'No tension; ACI 318-19 §14.5.3, §14.5.6' : 'ACI 318-19 Table 14.5.4.1', 'stem', 'sC');
-    chk('secV', 'Wall: shear', R.sec.V.dV, noT ? 'V_u = ' + n(R.sec.V.H / 1000, 2) + ' kip/ft (≤ ' + n(Math.min(R.sec.V.Vf, R.sec.V.Vc) / 1000, 2) + '), ' + at(R.sec.V) : 'v_u = ' + n(R.sec.V.vu, 1) + ' psi (≤ ' + n(Fv, 1) + ' psi), ' + at(R.sec.V), noT ? 'ACI 318-19 §22.9.4' : 'ACI 318-19 Table 14.5.5.1(a)', 'stem', 'sV');
+    chk('secC', 'Wall: compression', R.sec.C.dC, !isFinite(R.sec.C.dC) ? (R.sec.C.sl > 0 ? off(R.sec.C, R.sec.C.b, 'section') : 'too slender: l_c is more than 32h') + ', ' + at(R.sec.C) : noT ? 'f_c = ' + n(R.sec.C.fcmax, 0) + ' psi (≤ ' + n(Fb, 0) + ' psi), ' + at(R.sec.C) : 'interaction ' + n(R.sec.C.dC, 3) + ', ' + at(R.sec.C), noT ? 'No tension; ACI 318-19 §14.5.3, §14.5.6' : 'ACI 318-19 Table 14.5.4.1', 'stem', 'sC');
+    chk('secV', 'Wall: shear', R.sec.V.dV, !isFinite(R.sec.V.dV) ? off(R.sec.V, R.sec.V.b, 'section') + ', ' + at(R.sec.V) : noT ? 'V_u = ' + n(R.sec.V.H / 1000, 2) + ' kip/ft (≤ ' + n(Math.min(R.sec.V.Vf, R.sec.V.Vc) / 1000, 2) + '), ' + at(R.sec.V) : 'v_u = ' + n(R.sec.V.vu, 1) + ' psi (≤ ' + n(Fv, 1) + ' psi), ' + at(R.sec.V), noT ? 'ACI 318-19 §22.9.4' : 'ACI 318-19 Table 14.5.5.1(a)', 'stem', 'sV');
 
     /* ---------- footing projections, plain concrete ---------- */
     if (tf > 0 && (g.Lt > 0 || g.Lh > 0)) {
@@ -276,19 +294,19 @@
       const side = heel => {
         const Lp = heel ? g.Lh : g.Lt, out = [];
         SC.forEach(([k, F]) => {
-          const c = comb(P0, F, 0), q = press(c.V, c.xR, B), wD = g.gc * tf;
+          const c = comb(P0, F, 0), q = press(c.V, c.xR, B), wD = g.gc * tf, kv = (F.IRv || 0) * g.kv;   // GRAVK: k_v lightens the weights here too
           if (!heel) {
-            const M = pressCut(q, B, Lp, false), s = Math.max(0, Lp - h / 12), Vq = s > 0 ? pressCut(q, B, s, false).V : 0, self = Math.min(0.9, F.DC) * wD;
-            const Mu = q.ok ? M.M - self * Lp * Lp / 2 : Infinity, Vu = q.ok ? Math.max(0, Vq - self * s) : Infinity;
-            out.push({ k, q, Mu, Vu, s, self, Mq: M.M, Vq, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
+            const M = pressCut(q, B, Lp, false, c.V), s = Math.max(0, Lp - h / 12), Vc_ = pressCut(q, B, s, false, c.V), Vq = s > 0 ? Vc_.V : 0, kD = Math.min(0.9, F.DC) - kv, self = kD * wD;
+            const Mu = M.M - self * Lp * Lp / 2, Vu = Math.max(0, Vq - self * s);
+            out.push({ k, c, q, cut: M, cutV: Vc_, Mu, Vu, s, kD, self, Mq: M.M, Vq, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
           } else {
             const xb = G.xBb, gr = x => H + (x - xT) * tanb, S = [[xb, tf], [B, tf], [B, gr(B)], [xb, gr(xb)]], sp = wet && yw > tf;
             const u = poly(sp ? clipY(S, yw, 1) : S), d = sp ? poly(clipY(S, yw, -1)) : { A: 0, x: 0 };
             const Ws = g.gs * u.A + g.gsat * d.A, Ms = g.gs * u.A * (u.x - xb) + g.gsat * d.A * (d.x - xb);
-            const ev = P0.L.find(l => l.id === 'EHv'), Pv = ev ? (F.EHv || 0) * ev.V : 0, w = F.DC * wD + (F.ESv || 0) * g.q + (F.LSv || 0) * qL;
-            const Vd = F.EV * Ws + w * Lp + Pv, Md = F.EV * Ms + w * Lp * Lp / 2 + Pv * Lp;
-            const r = g.heelRelief ? pressCut(q, B, Lp, true) : { V: 0, M: 0 }, Mu = q.ok ? Md - r.M : Infinity, Vu = q.ok ? Math.abs(Vd - r.V) : Infinity;
-            out.push({ k, q, Mu, Vu, Ws, Ms, w, Pv, Vd, Md, Vr: r.V, Mr: r.M, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
+            const ev = P0.L.find(l => l.id === 'EHv'), Pv = ev ? (F.EHv || 0) * ev.V : 0, kEV = F.EV - kv, kD = F.DC - kv, w = kD * wD + (F.ESv || 0) * g.q + (F.LSv || 0) * qL;
+            const Vd = kEV * Ws + w * Lp + Pv, Md = kEV * Ms + w * Lp * Lp / 2 + Pv * Lp;
+            const r = pressCut(q, B, Lp, true, g.heelRelief ? c.V : 0), rl = g.heelRelief ? r : { V: 0, M: 0, q0: 0, q1: 0, len: 0, kind: 'off' }, Mu = Md - rl.M, Vu = Math.abs(Vd - rl.V);
+            out.push({ k, c, q, cut: rl, Mu, Vu, Ws, Ms, kEV, kD, wD, qs: (F.ESv || 0) * g.q + (F.LSv || 0) * qL, w, Pv, Vd, Md, Vr: rl.V, Mr: rl.M, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
           }
         });
         const mx = z => out.reduce((x, y) => (y[z] > x[z] ? y : x)); return { L: Lp, out, M: mx('dM'), V: mx('dV') };

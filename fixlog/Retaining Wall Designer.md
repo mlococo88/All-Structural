@@ -7427,3 +7427,213 @@ Carried from the Steel Bridge drawing work at the engineer's request (pending no
 - `tests/smoke/retaining-wall-gravity.mjs`, new GWSCR checks: every summary card of a cantilever and two gravity walls clicked; the tab row does not move and the page is no taller than the window. By hand script at 1500 x 750, 1280 x 640 and 1100 x 800, both codes.
 ### Other copies
 - None.
+
+## 2026-12-23 — GRAVU, GRAVK: gravity wall: units and symbols in the Report, "unstable" in words, q_n helper text; k_v on the weights, bearing without the surcharge, 1.4D, finite toe demand (parts of RVW-15, 16, 17)   [GRAVU: display only] [GRAVK: calculation change (§4)]
+Tags in the code: GRAVU (display), GRAVK (calculation). Files: `apps/retaining-wall/gravity.js`, `gravity-ui.js`, `gravity-draw.js`, `Retaining Wall Designer.html`.
+
+### 1. Problem
+- Reported by the engineer: not all equations of the Report show units; the base friction angle is δ in the equation and φ in its description; several checks read ∞; the actual q_n is not shown next to its source.
+- GRAVK 1 (RVW-15): k_v reduced P_AE only. An upward k_v lowered the thrust and left the weights whole, so it raised the factors of safety. Unconservative.
+- GRAVK 2 (RVW-16): ACI bearing and eccentricity were checked with all service loads only. The surcharge on the back moves the resultant away from the toe, so its absence can govern. Unconservative.
+- GRAVK 3 (RVW-17, gravity part): U = 1.4D was not in the ACI combinations. Unconservative where the vertical load governs (compression, toe).
+- GRAVK 4 (RVW-16): with the resultant of a combination outside the base, the toe and heel showed M_u = V_u = ∞. Too conservative: the vertical load is finite.
+
+### 2. What changed
+- **GRAVK 1:** new load `IRv`, V = −k_v(W_w + W_s) at the centroid of these weights (k_v positive upward). Factor 0.7 in the service checks with 0.7E (also taken off the resisting moment and the friction), 1.0 with 1.0E and in all Extreme Event I cases. The weights of the toe and heel and the soil on the heel take (factor − k_v).
+- **GRAVK 2:** `S.cs` (service) and `S.csE` (with 0.7E) hold the sums with and without `ESv` and `PL`. Bearing takes the larger q_max, eccentricity the larger |e|.
+- **GRAVK 3:** combination '1.4D + 1.6H' (DC, EV, PD 1.4; EH, ES, WA lateral 1.6; the vertical part of the thrust 1.6) for the wall sections and the toe and heel. Not combined with 1.0E.
+- **GRAVK 4:** `pressCut` returns the whole vertical load as a line reaction at the toe tip when the resultant is in front of the toe: M = ΣV·L_t. This is the limit of the triangular pressure as its contact length goes to 0, so it is the largest toe demand. The heel gets no relief. The overturning is still judged under eccentricity and bearing, which fail. The cantilever wall does the same (RWPC). `pressCut` is now exact (it was a sum of 400 strips; differences below 0.01 %).
+- **GRAVU:** every substituted number of the Report and tabs carries its unit; a "Where …" line defines the symbols; the input table has one symbol per row with description and unit; the base friction is worked as δ_b (from φ_f) and then tan δ_b; loads are summed load by load with their factors; the toe and heel are worked from the base pressure; the heel soil weight is worked. Infinite results read "unstable: the resultant is x ft in front of the base". M_n, P_n in kip. The load table lists only the seismic thrust that the code mode uses.
+- **GRAVU, page:** `rwQnHint()` writes the nominal and factored bearing resistance under "Nominal Bearing Resistance q_n Source" (both wall types). "Base friction method" (ACI) shows in ACI mode only: AASHTO mode has its own choice under Resistance factors, and the ACI one had no effect there. The results of both modes are unchanged by this.
+
+### 3. Provisions
+- GRAVK 1: statics; k_v is the coefficient the Mononobe-Okabe equation applies to the soil wedge (AASHTO LRFD 10th Ed. Art. 11.6.5.3, App. A11). No text that keeps the wall weight whole was found; the AASHTO text itself was not at hand. IBC 2018 §1807.2.3 Exception (FS 1.1); ASCE 7-16 §2.4.5 (0.7E).
+- GRAVK 2: ASCE 7-16 §2.4 (loads that may be absent); IBC 2018 §1806.1.
+- GRAVK 3: ACI 318-19 Eq. 5.3.1a; §5.3.8(a) (H at 1.6 where it adds to the other loads).
+- GRAVK 4: statics; ACI 318-19 §14.5.2.1(a), Table 14.5.5.1(a) for the strengths, unchanged.
+
+### 4. Check cases
+Check wall: H 10 ft, top 2 ft, back batter 4 ft, no footing (B 6 ft), 150 pcf, soil 120 pcf, φ 30°, Rankine, μ 0.5, q_a 4 ksf, f'c 3000 psi. W = 6000 + 2400 = 8400 lb/ft, M_r = 24200 lb-ft/ft, P_h = 2000 lb/ft, M_o = 6666.7 lb-ft/ft.
+1. **k_h 0.1, k_v 0.1, ACI.** Vertical inertia 0.1(8400) = 840 lb/ft up at 24200/8400 = 2.881 ft. M_s = 24200 − 0.7(840)(2.881) = 22506; R = 0.5(8400 − 588) = 3906 lb/ft. FS sliding 1.55 → **1.44**; FS overturning 2.35 → **2.18** (limit 1.1). AASHTO Extreme Event I sliding D/C 0.586 → **0.651**: R = (8400 − 840)tan 30° = 4365 lb/ft (was 4850).
+2. **q 250 psf, ACI.** All loads: V 9400, M_r 28200, M_o 10833: x̄ 1.848 ft, contact 5.543 ft, q = 2(9400)/5.543 = 3392 psf. Without the 1000 lb/ft on the back: V 8400, x̄ 1.591 ft, contact 4.774 ft, q = 16800/4.774 = **3519 psf**. Bearing D/C 0.848 → **0.880**; |e| 1.152 → **1.409 ft**.
+3. **1.4D + 1.6H.** P_u = 1.4(8400) = 11760 lb/ft. Compression interaction 0.020 → **0.022**. Low wall (H 4 ft, top 3 ft, batter 0.5 ft, footing 10 in, toe and heel 1.5 ft): toe flexure D/C 0.210 → **0.248**.
+4. **AASHTO, resultant in front of the toe** (H 10, top 1.5, batters 0.5 and 2, footing 18 in, toe 1 ft, heel 0.5 ft, live-load surcharge). Strength I (min): V 5799 lb/ft, x̄ = (18623 − 22250)/5799 = −0.625 ft. Toe: M_u = 5799(1) − 0.90(150)(1.5)(1)²/2 = **5698 lb-ft/ft**, φM_n 8095, D/C ∞ → **0.70**. Heel ∞ → **0.04**. Bearing stays failed: "unstable: the resultant is 0.63 ft in front of the base".
+
+### 5. Verification
+- `tests/engine/retwall-gravity.test.mjs`: the cases above by hand, k_v of both signs, `pressCut` against a fine sum for every shape.
+- `tests/step-check.mjs` (new, tested by `tests/engine/step-check.test.mjs`): computes the substituted line of each Report step with its units and compares it with the value shown. `tests/smoke/retaining-wall-gravity.mjs` runs it on ten gravity walls: all agree. Before, 92 of 104 lines had a number without a unit in two walls.
+- The parity with the cantilever calculation holds except Extreme Event I with k_v ≠ 0: the cantilever wall still leaves its weights whole (pending RVW-33), so that case now runs with k_v 0.
+
+### 6. Code
+`apps/retaining-wall/gravity.js`:
+```diff
+  @@ -47,6 +47,13 @@
+  -  /* shear and moment at the root of a projection of length L at the front of the base, from the pressure q above */
+  -  function pressCut(q, b, L, atHeel) {
+  -    const n = 400, h = L / n; let V = 0, M = 0;
+  -    const at = x => { if (!q.ok) return 0; if (q.full) return q.qf + (q.qb - q.qf) * x / b; return q.e > 0 ? (x < q.len ? q.qf * (1 - x / q.len) : 0) : (x > b - q.len ? q.qb * (1 - (b - x) / q.len) : 0); };
+  -    for (let i = 0; i < n; i++) { const s = (i + 0.5) * h, p = at(atHeel ? b - s : s); V += p * h; M += p * h * (L - s); }   // s from the free end
+  -    return { V, M };
+  +  /* shear and moment at the root of a projection of length L at the front (or heel) end of the base, from the pressure q above, exact (GRAVU,
+  +     2026-12-23; was a 400-strip sum). q0, q1: pressure at the tip and at the root; len: loaded length. kind: 'trap' the whole projection;
+  +     'tip' a triangle from the tip that ends inside it; 'root' a triangle that ends at the root side; 'line' the resultant V is outside the
+  +     base at this end, so the most any soil pressure can do is a line reaction V at the tip (the limit of 'tip' as the contact length goes
+  +     to 0; the cantilever wall does the same, RWPC); 'none'. */
+  +  function pressCut(q, b, L, atHeel, V) {
+  +    const near = atHeel ? q.e < 0 : q.e > 0, none = { V: 0, M: 0, q0: 0, q1: 0, len: 0, kind: 'none' };
+  +    if (!q.ok) return near && V > 0 && L > 0 ? { V, M: V * L, q0: Infinity, q1: 0, len: 0, kind: 'line' } : none;
+  +    const tz = (q0, q1) => ({ V: (q0 + q1) / 2 * L, M: q1 * L * L / 2 + (q0 - q1) * L * L / 3, q0, q1, len: L, kind: 'trap' }), qn = atHeel ? q.qb : q.qf, qo = atHeel ? q.qf : q.qb;
+  +    if (q.full) return tz(qn, qn + (qo - qn) * L / b);
+  +    if (near) return q.len >= L ? tz(qn, qn * (1 - L / q.len)) : { V: qn * q.len / 2, M: qn * q.len / 2 * (L - q.len / 3), q0: qn, q1: 0, len: q.len, kind: 'tip' };
+  +    const t = q.len - (b - L); if (!(t > 0)) return none;
+  +    const q1 = qo * t / q.len; return { V: q1 * t / 2, M: q1 * t * t / 6, q0: 0, q1, len: t, kind: 'root' };
+  @@ -145,2 +152 @@
+  -          add('dPE', 'dPE', 0, 0, dPE, yc + 0.6 * Hp, 'Seismic earth increment');
+  -          add('PAE', 'PAE', 0, 0, PAE, yc + Hp / 3, 'Total seismic earth thrust');
+  +          if (isA) add('PAE', 'PAE', 0, 0, PAE, yc + Hp / 3, 'Total seismic earth thrust'); else add('dPE', 'dPE', 0, 0, dPE, yc + 0.6 * Hp, 'Seismic earth increment');   // GRAVU: only the one the code uses
+  @@ -147,0 +154 @@
+  +          if (g.kv) add('IRv', 'IRv', -g.kv * W, m.reduce((s, l) => s + l.V * l.x, 0) / W, 0, 0, 'Vertical inertia of wall and soil');   // GRAVK (2026-12-23): k_v (positive upward) acts on the weights too, not only in P_AE
+  @@ -167,0 +175,2 @@
+  +    /* GRAVU: the resultant outside the base (or section): stated as such, not as an infinite pressure */
+  +    const off = (c, b, what) => !(c.V > 0) ? 'no net vertical load' : `unstable: the resultant is ${c.xR < 0 ? n(-c.xR, 2) + ' ft in front of' : n(c.xR - b, 2) + ' ft behind'} the ${what}`;
+  @@ -182 +191,5 @@
+  -      S.q = press(S.svc.V, S.svc.xR, B); S.e = B / 2 - S.svc.xR;
+  +      /* GRAVK (2026-12-23): bearing and eccentricity also without the loads that may be absent; each check takes its larger case */
+  +      const cse = (k, c) => ({ k, c, e: B / 2 - c.xR, q: press(c.V, c.xR, B) }), big = (L, f1) => L.reduce((u, v) => (f1(v) > f1(u) ? v : u)), aE = v => (v.c.V > 0 ? Math.abs(v.e) : Infinity), aQ = v => v.q.max;
+  +      const temp = P0.L.some(l => l.type === 'ESv' || l.type === 'PL'), NT = 'without surcharge on the back, live and snow';
+  +      S.cs = [cse('all service loads', S.svc)]; if (temp) S.cs.push(cse(NT, S.res));
+  +      S.gE = big(S.cs, aE); S.gB = big(S.cs, aQ); S.q = S.gB.q; S.e = S.gE.e;
+  @@ -184,2 +197,2 @@
+  -      if (kE) { S.eLim = kE * B; chk('ecc', 'Eccentricity', S.svc.V > 0 ? Math.abs(S.e) / S.eLim : Infinity, '|e| = ' + n(Math.abs(S.e), 2) + ' ft (≤ ' + n(S.eLim, 2) + ' ft)', 'Limit chosen by the engineer (none in IBC 2018 / ACI 318-19)', 'stability', 'brg'); }
+  -      chk('bearing', 'Bearing', S.q.max / g.qa, 'q_max = ' + n(S.q.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)', 'IBC 2018 §1806.1, service loads', 'stability', 'brg');
+  +      if (kE) { S.eLim = kE * B; chk('ecc', 'Eccentricity', aE(S.gE) / S.eLim, '|e| = ' + n(Math.abs(S.e), 2) + ' ft (≤ ' + n(S.eLim, 2) + ' ft)', 'Limit chosen by the engineer (none in IBC 2018 / ACI 318-19)', 'stability', 'brg'); }
+  +      chk('bearing', 'Bearing', S.q.max / g.qa, S.q.ok ? 'q_max = ' + n(S.q.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)' : off(S.gB.c, B, 'base'), 'IBC 2018 §1806.1, service loads', 'stability', 'brg');
+  @@ -187,5 +200,8 @@
+  -        S.E = comb(P0, Object.assign({}, one, { dPE: 0.7, IR: 0.7 }), 0);
+  -        S.FOTE = S.Ms / S.E.Mo; S.FSLE = S.R / S.E.H; S.qE = press(S.E.V, S.E.xR, B);
+  -        chk('otE', 'Overturning, seismic', S.Ms > 0 ? 1.1 / S.FOTE : Infinity, 'FS = ' + n(S.FOTE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
+  -        chk('slidingE', 'Sliding, seismic', S.R > 0 ? 1.1 / S.FSLE : Infinity, 'FS = ' + n(S.FSLE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
+  -        chk('bearingE', 'Bearing, seismic', S.qE.max / g.qa, 'q_max = ' + n(S.qE.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)', 'Service loads with 0.7E (ASCE 7-16 §2.4.5)', 'stability', 'eq');
+  +        const fE = { dPE: 0.7, IR: 0.7, IRv: 0.7 }, iv = P0.L.find(l => l.type === 'IRv') || { V: 0, x: 0 };
+  +        S.E = comb(P0, Object.assign({}, one, fE), 0); S.csE = [cse('all service loads + 0.7E', S.E)]; if (temp) S.csE.push(cse(NT + ', + 0.7E', comb(P0, Object.assign({}, noTemp, fE), 0)));
+  +        S.gBE = big(S.csE, aQ); S.qE = S.gBE.q;
+  +        S.dVE = 0.7 * iv.V; S.dME = 0.7 * iv.V * iv.x; S.MsE = S.Ms + S.dME; S.RE = Math.max(0, S.res.V + S.dVE) * g.mu + Pp;   // GRAVK: the resistance with the weights reduced by 0.7k_v
+  +        S.FOTE = S.MsE / S.E.Mo; S.FSLE = S.RE / S.E.H;
+  +        chk('otE', 'Overturning, seismic', S.MsE > 0 ? 1.1 / S.FOTE : Infinity, 'FS = ' + n(S.FOTE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
+  +        chk('slidingE', 'Sliding, seismic', S.RE > 0 ? 1.1 / S.FSLE : Infinity, 'FS = ' + n(S.FSLE, 2) + ' (≥ 1.1)', OT + ' Exception, 0.7E', 'stability', 'eq');
+  +        chk('bearingE', 'Bearing, seismic', S.qE.max / g.qa, S.qE.ok ? 'q_max = ' + n(S.qE.max / 1000, 2) + ' ksf (≤ ' + n(g.qa / 1000, 2) + ' ksf)' : off(S.gBE.c, B, 'base'), 'Service loads with 0.7E (ASCE 7-16 §2.4.5)', 'stability', 'eq');
+  @@ -195 +211,2 @@
+  -      if (seis) SC = SC.concat(SC.map(([k, F]) => [k + ' + 1.0E', Object.assign({}, F, { dPE: 1, IR: 1 })]));
+  +      if (seis) SC = SC.concat(SC.map(([k, F]) => [k + ' + 1.0E', Object.assign({}, F, { dPE: 1, IR: 1, IRv: 1 })]));
+  +      SC.unshift(['1.4D + 1.6H', Object.assign({ DC: 1.4, EV: 1.4, EHv: 1.6, PD: 1.4 }, lat)]);   // GRAVK (2026-12-23): U = 1.4D (ACI 318-19 Eq. 5.3.1a) with the earth pressure at 1.6 (§5.3.8(a))
+  @@ -204,0 +222 @@
+  +      S.db = f === 'full' ? g.phi : f === 'precast' ? Math.atan(S.tan) * 180 / Math.PI : f === 'manual' ? a.delta_b : 2 * g.phi / 3; S.fric = f === 'full' || f === 'precast' || f === 'manual' ? f : 'two_thirds';   // GRAVU: the base friction angle, for the worked steps
+  @@ -215 +233 @@
+  -      chk('bearing', 'Bearing', S.q / S.qR, 'q_u = ' + n(S.q / 1000, 2) + ' ksf (≤ ' + n(S.qR / 1000, 2) + ' ksf)', 'AASHTO LRFD 10th Ed. Art. 11.6.3.2, Strength ' + S.gov, 'stability', 'brg');
+  +      chk('bearing', 'Bearing', S.q / S.qR, isFinite(S.q) ? 'q_u = ' + n(S.q / 1000, 2) + ' ksf (≤ ' + n(S.qR / 1000, 2) + ' ksf)' : off(S.gov === 'Ia' ? S.mn : S.mx, B, 'base'), 'AASHTO LRFD 10th Ed. Art. 11.6.3.2, Strength I (' + (S.gov === 'Ia' ? 'min' : 'max') + ')', 'stability', 'brg');
+  @@ -223 +241 @@
+  -        chk(id + 'B', nm + ': bearing', b.dB, 'q = ' + n(b.q.q / 1000, 2) + ' ksf (≤ ' + n(pb * S.qn / 1000, 2) + ' ksf)', ref, 'stability', card);
+  +        chk(id + 'B', nm + ': bearing', b.dB, isFinite(b.q.q) ? 'q = ' + n(b.q.q / 1000, 2) + ' ksf (≤ ' + n(pb * S.qn / 1000, 2) + ' ksf)' : off(b.cb, B, 'base'), ref, 'stability', card);
+  @@ -228 +246 @@
+  -        const b0 = { DC: 1, EV: 1, ESh: 1, ESv: 1, LSh: gq, WAh: 1, WAu: 1 }, useE = 0.5 * SS.PAE > PA, v = { LSv: gq, PD: 1, PL: gq };   // vertical part of the thrust neglected
+  +        const b0 = { DC: 1, EV: 1, IRv: 1, ESh: 1, ESv: 1, LSh: gq, WAh: 1, WAu: 1 }, useE = 0.5 * SS.PAE > PA, v = { LSv: gq, PD: 1, PL: gq };   // vertical part of the thrust neglected
+  @@ -269,2 +287,2 @@
+  -    chk('secC', 'Wall: compression', R.sec.C.dC, noT ? 'f_c = ' + n(R.sec.C.fcmax, 0) + ' psi (≤ ' + n(Fb, 0) + ' psi), ' + at(R.sec.C) : 'interaction ' + n(R.sec.C.dC, 3) + ', ' + at(R.sec.C), noT ? 'No tension; ACI 318-19 §14.5.3, §14.5.6' : 'ACI 318-19 Table 14.5.4.1', 'stem', 'sC');
+  -    chk('secV', 'Wall: shear', R.sec.V.dV, noT ? 'V_u = ' + n(R.sec.V.H / 1000, 2) + ' kip/ft (≤ ' + n(Math.min(R.sec.V.Vf, R.sec.V.Vc) / 1000, 2) + '), ' + at(R.sec.V) : 'v_u = ' + n(R.sec.V.vu, 1) + ' psi (≤ ' + n(Fv, 1) + ' psi), ' + at(R.sec.V), noT ? 'ACI 318-19 §22.9.4' : 'ACI 318-19 Table 14.5.5.1(a)', 'stem', 'sV');
+  +    chk('secC', 'Wall: compression', R.sec.C.dC, !isFinite(R.sec.C.dC) ? (R.sec.C.sl > 0 ? off(R.sec.C, R.sec.C.b, 'section') : 'too slender: l_c is more than 32h') + ', ' + at(R.sec.C) : noT ? 'f_c = ' + n(R.sec.C.fcmax, 0) + ' psi (≤ ' + n(Fb, 0) + ' psi), ' + at(R.sec.C) : 'interaction ' + n(R.sec.C.dC, 3) + ', ' + at(R.sec.C), noT ? 'No tension; ACI 318-19 §14.5.3, §14.5.6' : 'ACI 318-19 Table 14.5.4.1', 'stem', 'sC');
+  +    chk('secV', 'Wall: shear', R.sec.V.dV, !isFinite(R.sec.V.dV) ? off(R.sec.V, R.sec.V.b, 'section') + ', ' + at(R.sec.V) : noT ? 'V_u = ' + n(R.sec.V.H / 1000, 2) + ' kip/ft (≤ ' + n(Math.min(R.sec.V.Vf, R.sec.V.Vc) / 1000, 2) + '), ' + at(R.sec.V) : 'v_u = ' + n(R.sec.V.vu, 1) + ' psi (≤ ' + n(Fv, 1) + ' psi), ' + at(R.sec.V), noT ? 'ACI 318-19 §22.9.4' : 'ACI 318-19 Table 14.5.5.1(a)', 'stem', 'sV');
+  @@ -279 +297 @@
+  -          const c = comb(P0, F, 0), q = press(c.V, c.xR, B), wD = g.gc * tf;
+  +          const c = comb(P0, F, 0), q = press(c.V, c.xR, B), wD = g.gc * tf, kv = (F.IRv || 0) * g.kv;   // GRAVK: k_v lightens the weights here too
+  @@ -281,3 +299,3 @@
+  -            const M = pressCut(q, B, Lp, false), s = Math.max(0, Lp - h / 12), Vq = s > 0 ? pressCut(q, B, s, false).V : 0, self = Math.min(0.9, F.DC) * wD;
+  -            const Mu = q.ok ? M.M - self * Lp * Lp / 2 : Infinity, Vu = q.ok ? Math.max(0, Vq - self * s) : Infinity;
+  -            out.push({ k, q, Mu, Vu, s, self, Mq: M.M, Vq, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
+  +            const M = pressCut(q, B, Lp, false, c.V), s = Math.max(0, Lp - h / 12), Vc_ = pressCut(q, B, s, false, c.V), Vq = s > 0 ? Vc_.V : 0, kD = Math.min(0.9, F.DC) - kv, self = kD * wD;
+  +            const Mu = M.M - self * Lp * Lp / 2, Vu = Math.max(0, Vq - self * s);
+  +            out.push({ k, c, q, cut: M, cutV: Vc_, Mu, Vu, s, kD, self, Mq: M.M, Vq, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
+  @@ -288,4 +306,4 @@
+  -            const ev = P0.L.find(l => l.id === 'EHv'), Pv = ev ? (F.EHv || 0) * ev.V : 0, w = F.DC * wD + (F.ESv || 0) * g.q + (F.LSv || 0) * qL;
+  -            const Vd = F.EV * Ws + w * Lp + Pv, Md = F.EV * Ms + w * Lp * Lp / 2 + Pv * Lp;
+  -            const r = g.heelRelief ? pressCut(q, B, Lp, true) : { V: 0, M: 0 }, Mu = q.ok ? Md - r.M : Infinity, Vu = q.ok ? Math.abs(Vd - r.V) : Infinity;
+  -            out.push({ k, q, Mu, Vu, Ws, Ms, w, Pv, Vd, Md, Vr: r.V, Mr: r.M, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
+  +            const ev = P0.L.find(l => l.id === 'EHv'), Pv = ev ? (F.EHv || 0) * ev.V : 0, kEV = F.EV - kv, kD = F.DC - kv, w = kD * wD + (F.ESv || 0) * g.q + (F.LSv || 0) * qL;
+  +            const Vd = kEV * Ws + w * Lp + Pv, Md = kEV * Ms + w * Lp * Lp / 2 + Pv * Lp;
+  +            const r = pressCut(q, B, Lp, true, g.heelRelief ? c.V : 0), rl = g.heelRelief ? r : { V: 0, M: 0, q0: 0, q1: 0, len: 0, kind: 'off' }, Mu = Md - rl.M, Vu = Math.abs(Vd - rl.V);
+  +            out.push({ k, c, q, cut: rl, Mu, Vu, Ws, Ms, kEV, kD, wD, qs: (F.ESv || 0) * g.q + (F.LSv || 0) * qL, w, Pv, Vd, Md, Vr: rl.V, Mr: rl.M, dM: Math.abs(Mu) / Mc, dV: Vu / Vc });
+```
+`apps/retaining-wall/gravity-draw.js`:
+```diff
+  @@ -35 +35 @@
+  -    if (!r.isAASHTO) { L.push({ key: 'svc', name: 'Service loads', c: S.svc, dc: r.checks.bearing.dc }); if (S.E) L.push({ key: 'svcE', name: 'Service loads + 0.7E', c: S.E, dc: r.checks.bearingE.dc }); }
+  +    if (!r.isAASHTO) S.cs.concat(S.csE || []).forEach(q => { const E = (S.csE || []).includes(q), i = (E ? S.csE : S.cs).indexOf(q); L.push({ key: 'svc' + (E ? 'E' : '') + (i ? i : ''), name: 'Service loads' + (E ? ' + 0.7E' : '') + (i ? ', no surcharge on the back, live or snow' : ''), c: q.c, dc: q.q.max / r.g.qa }); });   // GRAVK: with and without the loads that may be absent
+  @@ -50 +50 @@
+  -  const SYM = { DC: 'DC', EV: 'EV', EHh: 'P_h', EHv: 'P_v', ESh: 'P_s', ESv: 'q_s', LSh: 'P_LS', LSv: 'LS', WAh: 'P_w', WAu: 'U', PD: 'P_D', PL: 'P_L', dPE: 'ΔP_E', PAE: 'P_AE', IR: 'P_IR', CT: 'CT' };
+  +  const SYM = { DC: 'DC', EV: 'EV', EHh: 'P_h', EHv: 'P_v', ESh: 'P_s', ESv: 'q_s', LSh: 'P_LS', LSv: 'LS', WAh: 'P_w', WAu: 'U', PD: 'P_D', PL: 'P_L', dPE: 'ΔP_E', PAE: 'P_AE', IR: 'P_IR', IRv: 'P_IR,v', CT: 'CT' };
+  @@ -56 +56 @@
+  -      else { l.kind = l.V < 0 ? 'up' : 'v'; if (l.type === 'EHv') l.y = p.yP; else if (l.type === 'ESv' || l.type === 'LSv') l.y = G.grade(l.x * 12) / 12; else if (/^P[DL]$/.test(l.type)) l.y = g.H; else if (l.type === 'WAu') l.y = 0; }
+  +      else { l.kind = l.V < 0 ? 'up' : 'v'; if (l.type === 'EHv') l.y = p.yP; else if (l.type === 'ESv' || l.type === 'LSv') l.y = G.grade(l.x * 12) / 12; else if (/^P[DL]$/.test(l.type)) l.y = g.H; else if (l.type === 'WAu') l.y = 0; else if (l.type === 'IRv') { l.kind = 'iv'; l.y = p.S.yW; } }
+  @@ -153,0 +154 @@
+  +      LD.filter(l => l.kind === 'iv').forEach(l => { const x = -0.35 * P, d = l.V < 0 ? 1 : -1, y = Math.max(l.y * 12, G.Df + 0.55 * P); arrowV(D, L.load, x, y + d * 0.085 * P, y + d * 0.36 * P, P); num(x, y, l.no); T(L.lt, x - 0.13 * P, y - 0.04 * P, h, up(l.sym) + ' = ' + K2(Math.abs(l.V)) + ' K/FT ' + (d > 0 ? 'UP' : 'DOWN') + ' AT X = ' + FI(l.x * 12), 2); });   // GRAVK: vertical inertia, drawn in front of the wall
+  @@ -175 +176,2 @@
+  -      T(L.brg, G.B / 2, y0 - 0.1 * P, h, up(C.gov.name) + ' (GOVERNS BEARING): ' + (zn ? 'Q = ' + K2(zn.max) + ' KSF ' + (C.gov.dc <= 1 + 1e-9 ? '<=' : '>') + ' ' + K2(cap) + ' KSF, E = ' + N(r.B / 2 - c.xR, 2) + ' FT' : 'RESULTANT OUTSIDE THE BASE' + (isFinite(c.xR) ? ', X = ' + N(c.xR, 2) + ' FT' : '')), 1);
+  +      T(L.brg, G.B / 2, y0 - 0.1 * P, h, up(C.gov.name), 1); y0 -= 0.14 * P;   // GRAVU: on its own line, so a long name does not widen (and shrink) the figure
+  +      T(L.brg, G.B / 2, y0 - 0.1 * P, h, 'GOVERNS BEARING: ' + (zn ? 'Q = ' + K2(zn.max) + ' KSF ' + (C.gov.dc <= 1 + 1e-9 ? '<=' : '>') + ' ' + K2(cap) + ' KSF, E = ' + N(r.B / 2 - c.xR, 2) + ' FT' : 'RESULTANT OUTSIDE THE BASE' + (isFinite(c.xR) ? ', X = ' + N(c.xR, 2) + ' FT' : '')), 1);
+  @@ -182 +184 @@
+  -      const t2 = table(0, y, ['CHECK', 'RESULT', 'D/C', ''], ck.map(q => [up(q.label), up(q.val.replace(/Σ/g, 'SUM ').replace(/= ∞ ksf/, 'UNSTABLE').replace(/∞/g, 'UNSTABLE')), isFinite(q.dc) ? N(q.dc, 2) : '> 1', q.ok ? 'OK' : 'NG']), 0.06 * P, [2]);
+  +      const t2 = table(0, y, ['CHECK', 'RESULT', 'D/C', ''], ck.map(q => [up(q.label), up(isFinite(q.dc) ? q.val.replace(/Σ/g, 'SUM ') : 'UNSTABLE: THE RESULTANT IS OUTSIDE THE BASE'), isFinite(q.dc) ? N(q.dc, 2) : '> 1', q.ok ? 'OK' : 'NG']), 0.06 * P, [2]);
+  @@ -203 +205 @@
+  -          : 'IBC 2018 1807.2.3: SERVICE LOADS, FACTOR OF SAFETY 1.5 AGAINST OVERTURNING AND SLIDING' + (seismic ? ', 1.1 WITH 0.7E (K_H = ' + N(g.kh, 3) + ')' : '') + '. CONCRETE: ACI 318-19 CHAPTER 14 (PLAIN CONCRETE, PHI = 0.60), 1.2D + 1.6H AND 0.9D + 1.6H' + (seismic ? ', EACH ALSO WITH 1.0E' : '') + '.',
+  +          : 'IBC 2018 1807.2.3: SERVICE LOADS, FACTOR OF SAFETY 1.5 AGAINST OVERTURNING AND SLIDING' + (seismic ? ', 1.1 WITH 0.7E (K_H = ' + N(g.kh, 3) + ')' : '') + '. CONCRETE: ACI 318-19 CHAPTER 14 (PLAIN CONCRETE, PHI = 0.60), 1.4D + 1.6H, 1.2D + 1.6H AND 0.9D + 1.6H' + (seismic ? ', THE LAST TWO ALSO WITH 1.0E' : '') + '.',
+  @@ -258 +260 @@
+  -  const COL = { DC: '#5a6a80', EV: '#8a6a30', EHh: '#c42121', EHv: '#c42121', ESh: '#b96400', ESv: '#b96400', LSh: '#b96400', LSv: '#b96400', WAh: '#1f7fd6', WAu: '#1f7fd6', PD: '#7a3fb0', PL: '#7a3fb0', dPE: '#a3229a', PAE: '#a3229a', IR: '#a3229a', CT: '#8b0000' };
+  +  const COL = { DC: '#5a6a80', EV: '#8a6a30', EHh: '#c42121', EHv: '#c42121', ESh: '#b96400', ESv: '#b96400', LSh: '#b96400', LSv: '#b96400', WAh: '#1f7fd6', WAu: '#1f7fd6', PD: '#7a3fb0', PL: '#7a3fb0', dPE: '#a3229a', PAE: '#a3229a', IR: '#a3229a', IRv: '#a3229a', CT: '#8b0000' };
+  @@ -293 +295 @@
+  -      const p = l.kind === 'h' ? [V3(l.x + La, l.y), V3(l.x, l.y)] : l.kind === 'v' ? [V3(l.x, l.y + La * 0.8), V3(l.x, l.y)] : [V3(l.x, -La * 0.8), V3(l.x, 0)]; rw3Arrow(g, p[0], p[1], col); rw3Label(g, t, p[0], col); });
+  +      const p = l.kind === 'iv' ? [V3(l.x, l.y), V3(l.x, l.y - Math.sign(l.V) * La * 0.8)] : l.kind === 'h' ? [V3(l.x + La, l.y), V3(l.x, l.y)] : l.kind === 'v' ? [V3(l.x, l.y + La * 0.8), V3(l.x, l.y)] : [V3(l.x, -La * 0.8), V3(l.x, 0)]; rw3Arrow(g, p[0], p[1], col); rw3Label(g, t, p[0], col); });
+```
+`Retaining Wall Designer.html`:
+```diff
+  @@ -1593 +1593 @@ body.rwDashColl #rwDash { display: none; }
+  -    <div class="ig full"><label for="mu_method">Base Friction Method</label>
+  +    <div class="ig full" id="grp_mu_method"><label for="mu_method">Base friction method (footing on soil)</label>
+  @@ -1657,3 +1657,4 @@ body.rwDashColl #rwDash { display: none; }
+  -        <option value="estimate">Estimate as 3 × q_a (FS ≈ 3)</option>
+  -        <option value="manual" selected>From geotech report (factored φ_b·q_n)</option>
+  -      </select></div>
+  +        <option value="estimate">Estimate: 3 × allowable bearing pressure (FS ≈ 3)</option>
+  +        <option value="manual" selected>From geotech report (factored resistance)</option>
+  +      </select>
+  +      <div class="hint" id="hint_qn_val"></div></div>
+  @@ -7885 +7886,2 @@ function syncConditionalUI() {
+  -  setDisp('grp_mu',        val('mu_method')==='custom');
+  +  const muACI = val('design_basis') !== 'AASHTO';   // GRAVU (2026-12-23): the ACI base friction is not used in AASHTO mode (Resistance factors, Base sliding friction): shown in its own mode only
+  +  setDisp('grp_mu_method', muACI); setDisp('grp_mu', muACI && val('mu_method')==='custom');
+  @@ -9961 +9963 @@ function renderOverview(r) {
+  -                <tr><td class="lbl">μ</td><td class="val">${f(inp.mu,3)}</td><td class="unit">—</td></tr>
+  +                <tr><td class="lbl">${r.isAASHTO ? 'tan δ<sub>b</sub> (base friction)' : 'μ (base friction)'}</td><td class="val">${f(r.isAASHTO ? r.aashtoR.tanDelta : inp.mu,3)}</td><td class="unit">—</td></tr>
+  @@ -12522,2 +12524,2 @@ const RWMAN_PARTS = [
+  -    '**Stability:** ACI / IBC mode checks service loads with FS 1.5, or 1.1 with 0.7E, and q_a. AASHTO mode checks Strength I, Extreme Event I (seismic) and Extreme Event II (collision).',
+  -    '**Concrete:** ten sections up the wall and the toe and heel are checked as plain concrete (ACI 318-19 Chapter 14, φ 0.60). AASHTO LRFD has no strengths for unreinforced mass-concrete walls, so AASHTO mode uses the same strengths with the AASHTO factored loads.',
+  +    '**Stability:** ACI / IBC mode checks service loads with FS 1.5, or 1.1 with 0.7E, and q_a. Surcharge on the back, live and snow are left out of the resistance, and bearing and eccentricity are checked with and without them. A check that reads **unstable** has its resultant outside the base: no pressure can balance the loads, so widen the base or reduce the load first. AASHTO mode checks Strength I, Extreme Event I (seismic) and Extreme Event II (collision).',
+  +    '**Concrete:** ten sections up the wall and the toe and heel are checked as plain concrete (ACI 318-19 Chapter 14, φ 0.60). AASHTO LRFD has no strengths for unreinforced mass-concrete walls, so AASHTO mode uses the same strengths with the AASHTO factored loads. ACI combinations: 1.4D + 1.6H, 1.2D + 1.6H and 0.9D + 1.6H, the last two also with 1.0E.',
+  @@ -13857,0 +13860,9 @@ function rwLsHint(r) {
+  +/* GRAVU (2026-12-23): the nominal bearing resistance in numbers, under its source (display only; the values the bearing check uses) */
+  +function rwQnHint() {
+  +  const el = document.getElementById('hint_qn_val'); if (!el) return;
+  +  const v = id => parseFloat((document.getElementById(id) || {}).value), c = x => Math.round(x).toLocaleString('en-US') + ' psf', b = v('aashto_phi_b'), qa = v('qa'), qR = v('aashto_qR');
+  +  const man = (document.getElementById('aashto_qn_mode') || {}).value === 'manual', ok = b > 0 && (man ? qR > 0 : qa > 0);
+  +  el.innerHTML = !ok ? '' : man ? `Used: φ<sub>b</sub>q<sub>n</sub> = <b>${c(qR)}</b>, as entered below. Nominal q<sub>n</sub> = ${c(qR)} / ${b.toFixed(2)} = <b>${c(qR / b)}</b> (used for the extreme events).`
+  +    : `Nominal q<sub>n</sub> = 3 × q<sub>a</sub> = 3 × ${c(qa)} = <b>${c(3 * qa)}</b>. Factored φ<sub>b</sub>q<sub>n</sub> = ${b.toFixed(2)} × ${c(3 * qa)} = <b>${c(3 * qa * b)}</b>, the limit for Strength I. q<sub>a</sub> is the allowable bearing entered on the Soil tab.`;
+  +}
+  +const rwdSub = t => rwdEsc(t).replace(/([A-Za-zφΣΔγεμθ])_([A-Za-z0-9]+)/g, '$1<sub>$2</sub>');   // GRAVU: f_t as a subscript in the check summary
+  @@ -13858,0 +13870 @@ function rwDashRender(r) {
+  +  rwQnHint();   // GRAVU
+  @@ -13877 +13889 @@ function rwDashRender(r) {
+  -      + '<span class="rwdR">' + rwdEsc(it.short) + '</span><span class="rwdS">' + RWDC_ST[it.st] + '</span><div class="rwdV">' + rwdEsc(it.text) + '</div>'
+  +      + '<span class="rwdR">' + rwdEsc(it.short) + '</span><span class="rwdS">' + RWDC_ST[it.st] + '</span><div class="rwdV">' + rwdSub(it.text) + '</div>'
+```
+`apps/retaining-wall/gravity-ui.js`: `model(r)` and its helpers (from `/* ---------- the report model ---------- */` to the `return { title: 'Gravity Retaining Wall — Calculation Report'` line) and `rt`, `cell`, `item` were rewritten as a whole. To re-apply, copy these blocks from the file at the merge commit of this entry; before: the parent commit.
+
+### Other copies
+- None. Not changed: joint friction in "Code limit" mode, a dead load at the front of the crest (AASHTO eccentricity), SDC C in the seismic warning (pending RVW-15, 16).
