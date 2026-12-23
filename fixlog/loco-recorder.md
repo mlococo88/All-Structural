@@ -67,3 +67,12 @@
 - **What:** `closePast()`; a "✕ Close" button at the top of the list; the Past button reads "Close past" while the list is open; Hide and Clear past also close it.
 - **Check:** jsdom: open → Close → hidden and button back to "Past"; open → "Close past" → hidden.
 - **Engineering calculations:** none.
+
+## 2026-12-23: LocoMeetings fix: meeting ended early; Mark, notes, attendees, Past search/rename/delete
+
+- **Bug fix:** the auto-captions change (2026-12-20) put `if (inCall && !found…) autoCaptions(); else if (inMeetingSeen…)` after the in-call check, so with captions on screen the "meeting ended" branch ran and `finishMeeting` fired about every 4 s (extra downloads, counts reset). Now: `if (inCall) { …; autoCaptions only when no captions; readPeople } else if (inMeetingSeen && entries.length) { …end check… }`. Check: 30 s of captions on screen → 0 downloads; after leaving → 1.
+- **★ Mark:** entry `{k:'mark'}` → "★ MARKED AS IMPORTANT [time]" in the text. **Notes:** panel input, Enter → `{k:'note', t}` → "[time] NOTE: …"; key events stop at the input so Teams shortcuts don't fire. Marks/notes are skipped when matching caption rows.
+- **Attendees:** names read from Teams' People list whenever it is open (`[role='tree'][aria-label='Attendees']`, `[data-tid^='participantsInCall-']`, `[id^='roster-avatar-img-']`), once opened and closed automatically 3 minutes in (`calling-toolbar-people-button` / `roster-button`), plus caption speakers → "Attendees: …" line. Saved with the session and in Past.
+- **Past:** search box (titles and text, with a snippet), Rename (title and first line of the text), Delete one, Clear all.
+- **Check:** jsdom mock meeting: People button clicked twice (open, close), Attendees line lists all four names, mark and note in order, search finds "deck joint", rename and delete work.
+- **Engineering calculations:** none.
