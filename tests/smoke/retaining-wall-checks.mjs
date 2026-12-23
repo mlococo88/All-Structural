@@ -231,12 +231,12 @@ const AUD = [
     ['R.checks.eeSliding.ok && R.checks.eeEcc.ok && R.checks.eeBearing.ok && !R.warnings.some(w => /not evaluated/.test(w))', 'checks pass, no "not evaluated" warning'],
     ['/Step 7a — Extreme Event I/i.test(T.stability) && /EQ Sliding/.test(T.overview) && /Step 7a — Extreme Event I/.test(P)', 'Stability card, dashboard, Report']]],
   ['RWE1 AASHTO k_h 0.20: sliding 1.153 FAIL', { design_basis: 'AASHTO', kh: 0.20 }, [['!R.checks.eeSliding.ok && Math.abs(R.aashtoR.ee1.sliding_dcr - 1.153) < 0.001', 'FAIL, DCR 1.153']]],
-  ['RWIB ACI k_h 0.10: static FS 7.54 / 1.656 (≥ 1.5), with 0.7E 6.09 / 1.462 (≥ 1.1)', { kh: 0.10 }, [
-    ['Math.abs(R.FOS_OT - 7.54) < 0.005 && Math.abs(R.FOS_SL - 1.656) < 0.001 && Math.abs(R.FOS_OT_E - 6.086) < 0.001 && Math.abs(R.FOS_SL_E - 1.462) < 0.001', 'static and 0.7E factors of safety'],
+  ['RWIB ACI k_h 0.10: static FS 7.54 / 1.656 (≥ 1.5), with 0.7E 6.09 / 1.462 → 4.475 / 1.141 (≥ 1.1; RVIR)', { kh: 0.10 }, [
+    ['Math.abs(R.FOS_OT - 7.54) < 0.005 && Math.abs(R.FOS_SL - 1.656) < 0.001 && Math.abs(R.FOS_OT_E - 4.475) < 0.001 && Math.abs(R.FOS_SL_E - 1.141) < 0.001', 'static and 0.7E factors of safety'],
     ['R.checks.sliding.ok && R.checks.slidingE.ok && R.checks.otE.ok', 'all pass (sliding failed before: 1.392 < 1.5)'],
-    ['/0\\.7 × ΔP_E, FOS ≥ 1\\.1/.test(T.stability) && /Sliding \\(0\\.7E\\)/.test(T.overview) && /IBC 2018 §1807\\.2\\.3 Exception/.test(P) && !/IBC 2021/.test(P + T.stability)', 'tab, dashboard, Report; IBC 2018 cited']]],
-  ['RWSQ ACI k_h 0.10: stem M_u 18432 → 22365 (U = 1.2D + 1.0E + 1.6H governs)', { kh: 0.10 }, [
-    ['Math.abs(R.Mu_stem_eq - 22365) < 1 && R.stem_eq_governs && Math.abs(R.Mu_stem_lbft - 22365) < 1', 'M_u 22365, seismic governs'],
+    ['/0\\.7E, FOS ≥ 1\\.1/.test(T.stability) && /Sliding \\(0\\.7E\\)/.test(T.overview) && /IBC 2018 §1807\\.2\\.3 Exception/.test(P) && !/IBC 2021/.test(P + T.stability)', 'tab, dashboard, Report; IBC 2018 cited']]],
+  ['RWSQ ACI k_h 0.10: stem M_u 18432 → 22365 (U = 1.2D + 1.0E + 1.6H governs); RVIR: + 225(5.6) = 23625', { kh: 0.10 }, [
+    ['Math.abs(R.Mu_stem_eq - 23625) < 1 && R.stem_eq_governs && Math.abs(R.Mu_stem_lbft - 23625) < 1', 'M_u 23625, seismic governs'],
     ['/Seismic combination U = 1\\.2D \\+ 1\\.0E \\+ 1\\.6H/.test(T.stem) && /Seismic combination U = 1\\.2D/.test(P)', 'Stem Step 1 and Report']]],
   ['RWSQ AASHTO k_h 0.10: stem Extreme Event I 14335 < Strength I 32274', { design_basis: 'AASHTO', kh: 0.10 }, [
     ['Math.abs(R.Mu_stem_eq - 14335) < 1 && !R.stem_eq_governs && Math.abs(R.Mu_stem_lbft - 32274) < 1', 'EE I computed, does not govern'],
@@ -288,16 +288,16 @@ const AUD = [
     ['/all \\d+ passed/.test(document.getElementById("rwSelf").innerText)', 'self-consistency panel passes']]],
   ['RW2H4 AASHTO default η = 1.00 unchanged', { design_basis: 'AASHTO' }, [
     ['Math.abs(R.Mu_stem_lbft - 32274) < 0.5 && Math.abs(R.aashtoR.sliding_dcr - 1.41488) < 0.0001 && Math.abs(R.Mu_heel_net - 27579.9) < 0.5 && !/Load modifier η on the Strength I/.test(T.stem)', 'unchanged']]],
-  ['RW2H1 ACI default k_h 0.10: bearing and e for the static case and the 1.0E case; static governs: q 1402 → 1466 psf, e −0.219', { kh: 0.1 }, [
-    ['R.brgAlt && R.brgAlt.gov === "static" && Math.abs(R.q_max - 1466.0) < 0.5 && Math.abs(R.e + 0.2189) < 0.0005 && Math.abs(R.brgAlt.q_max - 1402.2) < 0.5 && Math.abs(R.brgAlt.e - 0.1188) < 0.0005', 'static governs'],
+  ['RW2H1 ACI default k_h 0.02: bearing and e for the static case and the 1.0E case; static governs: q 1346 (e −0.030) → 1466 psf, e −0.219', { kh: 0.02 }, [
+    ['R.brgAlt && R.brgAlt.gov === "static" && Math.abs(R.q_max - 1466.0) < 0.5 && Math.abs(R.e + 0.2189) < 0.0005 && Math.abs(R.brgAlt.q_max - 1345.8) < 0.5 && Math.abs(R.brgAlt.e + 0.0301) < 0.0005', 'static governs'],
     ['/Earthquake included/.test(T.stability) && /static case \\(governs\\)/.test(T.stability)', 'Stability Step 6'], ['/static case \\(governs/.test(P)', 'Report Step 6'],
     ['/all \\d+ passed/.test(document.getElementById("rwSelf").innerText)', 'self-consistency panel passes']]],
   ['RW2H1 ACI without seismic: one case, unchanged', {}, [['R.brgAlt === null && Math.abs(R.q_max - 1466.0) < 0.5 && !/Earthquake included/.test(T.stability)', 'unchanged']]],
-  ['RW2H2 ACI variant β 15°, q_s 250, water, key, k_h 0.20: ΔP_E on H′ = 15.778 ft: 2880 → 3934 lb/ft; FS_OT,E 2.005 → 1.722, FS_SL,E 0.654 → 0.609 (RVKC, driving pressure on the key: 6596.8/(8075.7 + 1750.2 + 0.7(3934.2)(1.1992)) = 0.502); stem unchanged', { beta: 15, q_sur: 250, wt_depth: 6, use_shear_key: true, dk: 18, incl_passive: true, kh: 0.2 }, [
-    ['Math.abs(R.Pae - 9937.3) < 0.5 && Math.abs(R.Pe_inc - 3934.2) < 0.5 && Math.abs(R.Mo_seis - 37243.4) < 1 && Math.abs(R.FOS_OT_E - 1.7219) < 0.0005 && Math.abs(R.FOS_SL_E - 0.5025) < 0.0005', 'ΔP_E, M_o,E, FS'],
-    ['Math.abs(R.Mu_stem_eq - 50218.2) < 1', 'stem seismic M_u unchanged (ΔP_E,s = ΔP_E(H_s/H′)²)'],
+  ['RW2H2 ACI variant β 15°, q_s 250, water, key, k_h 0.20: ΔP_E on H′ = 15.778 ft: 2880 → 3934 lb/ft; M_o,E 3934.2(9.4665) = 37243, RVIR + 3644.8(6.8397) = 62173; FS_OT,E 1.374; FS_SL,E = 6596.8/(8075.7 + 1750.2 (RVKC) + 0.7[3934.2(1.1992) + 3644.8]) = 0.421', { beta: 15, q_sur: 250, wt_depth: 6, use_shear_key: true, dk: 18, incl_passive: true, kh: 0.2 }, [
+    ['Math.abs(R.Pae - 9937.3) < 0.5 && Math.abs(R.Pe_inc - 3934.2) < 0.5 && Math.abs(R.Mo_dPE - 37243.4) < 1 && Math.abs(R.Mo_seis - 62172.9) < 1 && Math.abs(R.FOS_OT_E - 1.3744) < 0.0005 && Math.abs(R.FOS_SL_E - 0.4207) < 0.0005', 'ΔP_E, M_o,E, FS'],
+    ['Math.abs(R.Mu_stem_eq - 52738.2) < 1', 'stem seismic M_u: ΔP_E,s = ΔP_E(H_s/H′)², + 0.2(2250)(5.6)'],
     ['/0\\.6H′/.test(T.stability) && /P_AE − P_a,MO|P_\\{AE\\} \\\\minus P_\\{a,MO\\}|PAE−Pa,MO/.test(P + T.stability)', 'Stability and Report at H′']]],
-  ['RW2H2 ACI k_h 0.10 level backfill unchanged', { kh: 0.1 }, [['Math.abs(R.Pe_inc - 691.33) < 0.05 && Math.abs(R.FOS_OT_E - 6.0856) < 0.0005', 'unchanged']]],
+  ['RW2H2 ACI k_h 0.10 level backfill: ΔP_E unchanged', { kh: 0.1 }, [['Math.abs(R.Pe_inc - 691.33) < 0.05 && Math.abs(R.Mo_dPE - 5599.7) < 0.1', 'unchanged']]],
   ['RW2H3 ACI on piles, t_f 36, water 6 ft: piles take V − γ_U U, uplift on the heel (0.9): heel M_u 15633 → 19992; toe (total routing) 19128, RVD4 with 1.4D: q = 27825(11 − 5.7045)/9.5 = 15510, M_u = 15510(1.5) − 2835 = 20430', { fnd_type: 'pile', tf: 36, wt_depth: 6 }, [
     ['Math.abs(R.Mu_heel_up - 36167.6) < 1 && Math.abs(R.Mu_heel_net - 19992.4) < 1 && R.heelPile.water && R.heelPile.water.g === 0.9 && !R.toePile.water && Math.abs(R.Mu_toe_net - 20430.2) < 1 && R.toe_col.key === "u14" && Math.abs(R.heelPile.water.M - 16174.1) < 0.5', 'heel M_up 36168 (piles + water 16174), M_u 19992'],
     ['/Water uplift on the heel underside/.test(T.footing) && /Water uplift on the heel underside/.test(P) && /Factored pile-row reactions behind the back face/.test(P)', 'Footing tab and Report (heel pile steps now in the Report)']]],
@@ -392,8 +392,8 @@ const AUD = [
     ['Math.abs(R.Mu_heel_net - 48722.8) < 1 && Math.abs(R.Pv_heel - 1.5 * 3630.62) < 0.1', 'M_u 48723'], ['Math.abs(R.aashtoR.serv.M_serv_heel - 32007.1) < 1 && Math.abs(R.aashtoR.serv.svc.Md_heel - 83227.5 - 3630.62 * 9) < 1', 'Service I: + P_a,V L_h']]],
   ['RVWA AASHTO collision, β 15°, γ_EH "full": the EE II heel carries P_a,V too (M 20381 → 31914)', { design_basis: 'AASHTO', beta: 15, aashto_ep_method: 'rankine', aashto_ct_enable: true, aashto_ct_eh: 'full' }, [
     ['R.eeFtg.gH.key === "ee2_min" && Math.abs(R.eeFtg.gH.Mh - 31914.3) < 1 && R.eeFtg.gH.Pv > 0', 'M 31914']]],
-  ['RVWA ACI thin stem #8 @ 3: ε_t 0.0014, not tension-controlled: FAIL (was OK, φM_n 62.6 k-ft/ft with f_s = f_y, φ 0.90; now 0.65(58.7) = 38.2 against 56.1)', { Hs: 17, tf: 48, ts_bot: 10, ts_top: 10, Lt: 4, Lh: 10.5, Df_add: 0.5, phi: 37, beta: 5, mu_method: 'custom', custom_mu: 0.45, fc: 3000, kh: 0.15, incl_passive: true }, [
-    ['!R.checks.stemFlex.ok && !R.checks.stemMAlong.ok && Math.abs(R.epst_stem - 0.00144) < 1e-5 && Math.abs(R.secStem.c - 5.069) < 0.001', 'stem flexure FAIL, ε_t 0.0014, c 5.069 in'], ['Math.abs(R.phiMn_stem / 12 - 38176.7) < 1 && Math.abs(R.s13_dc - 1.4694) < 0.0005', 'φM_n 38177, 1.469 along the height'],
+  ['RVWA ACI thin stem #8 @ 3: ε_t 0.0014, not tension-controlled: FAIL (was OK, φM_n 62.6 k-ft/ft with f_s = f_y, φ 0.90; now 0.65(58.7) = 38.2 against 56.1, and 58.8 with the inertia of the stem, 0.15(2125 lb/ft)(8.5 ft) = 2.71 k-ft/ft, RVIR)', { Hs: 17, tf: 48, ts_bot: 10, ts_top: 10, Lt: 4, Lh: 10.5, Df_add: 0.5, phi: 37, beta: 5, mu_method: 'custom', custom_mu: 0.45, fc: 3000, kh: 0.15, incl_passive: true }, [
+    ['!R.checks.stemFlex.ok && !R.checks.stemMAlong.ok && Math.abs(R.epst_stem - 0.00144) < 1e-5 && Math.abs(R.secStem.c - 5.069) < 0.001', 'stem flexure FAIL, ε_t 0.0014, c 5.069 in'], ['Math.abs(R.phiMn_stem / 12 - 38176.7) < 1 && Math.abs(R.s13_dc - 1.5403) < 0.0005', 'φM_n 38177, 58804 / 38177 = 1.540 along the height'],
     ['/NOT tension-controlled/.test(T.stem) && /not tension-controlled \\(εt = 0.0014 < 0.0050/.test(rwResultRows(R).find(x => x.label === R.checks.stemFlex.label).note)', 'Stem tab and check summary note'], ['/not tension-controlled/.test(buildScorecard(R))', 'Overview scorecard'], ['/not tension-controlled: not permitted for a one-way slab/.test(P)', 'Report']]],
   ['RVWA AASHTO TL-5, S1 #10 @ 5: φ 0.823 at ε_t 0.0035 (D/C 1.040); V_u Strength I on φ 0.90, 14927 / 13963 = 1.069 (was φ 1.0, 0.962)', { design_basis: 'AASHTO', Hs: 22, ts_bot: 14, ts_top: 12, tf: 48, phi: 34, Lh: 14, Lt: 4, ovr_bar_s1: 10, ovr_spc_s1: 5, aashto_ct_enable: true, aashto_ct_tl: 'tl5', aashto_ct_h: 80, aashto_ct_wh: 10, aashto_ct_h_app: 34, aashto_ct_ljoint: 30 }, [
     ['!R.checks.stemFlex.ok && Math.abs(R.secStem.phi - 0.8233) < 0.0002 && Math.abs(R.secStem.dc - 1.0399) < 0.0005', 'φ 0.823, flexure 1.040'], ['!R.checks.stemShear.ok && R.shStem.name === "Strength I" && Math.abs(R.Vu_stem / R.phiVc_stem - 1.0691) < 0.0005', 'shear 1.069, Strength I'],
@@ -478,6 +478,35 @@ const AUD = [
     ['rwbpCombos(R).list.some(c => c.key === "u14") && rw3Factors(R, "u14").f.DC === 1.4 && rw3Factors(R, "u14").f.EH === 1.6', 'bearing diagram and 3D'], ['/U = 1\\.4D \\+ 1\\.6H . governs toe/i.test(T.footing) && /Dead load case U = 1\\.4D/i.test(T.stability)', 'Footing and Stability tabs'], ['/U = 1\\.4D \\+ 1\\.6H governs the toe/.test(P)', 'Report']]],
   ['RVD4 ACI heel without relief: M_u 1.2D 63936 → 1.4D 74592; AASHTO has no such set', { heel_basis: 'norelief' }, [['Math.abs(R.Mu_heel_net - 74592) < 1e-6 && Math.abs(74592 / 63936 - 1.4 / 1.2) < 1e-9 && R.heel_nr_name === "U = 1.4D + 1.6H"', '1.4(120(12) + 225)(8²/2) = 74592'],
     ['(() => { const e = document.getElementById("design_basis"); e.value = "AASHTO"; const r = calcAll(getInputs()); e.value = "ACI"; return r.u14 === null; })()', 'AASHTO: none']]],
+  // RVIR (2026-12-23): ACI mode takes k_h on the wall and the heel soil too (E = ΔP_E + P_IR). Default wall, k_h 0.1: ΣW = 2812.5 + 2250 + 11520 = 16582.5 lb/ft,
+  // y = (2812.5(0.75) + 2250(7.1) + 11520(7.5))/16582.5 = 6.3009 ft; P_IR 1658.25 lb/ft, M_IR 10448.4 lb-ft/ft
+  ['RVIR ACI k_h 0.10: FS_OT,E 6.086 → 114157.7/(18225 − … + 0.7(16048.2)) = 4.475, FS_SL,E 1.462 → 6035.5/(3645 + 0.7(691.3 + 1658.25)) = 1.141; q 1466 → 1803 psf', { kh: 0.1 }, [
+    ['Math.abs(R.ir.W - 16582.5) < 1e-6 && Math.abs(R.ir.y - 104484.375 / 16582.5) < 1e-9 && Math.abs(R.ir.P - 1658.25) < 1e-6 && Math.abs(R.Mo_seis - (R.Pe_inc * 0.6 * 13.5 + 10448.4375)) < 1e-6', 'P_IR, y_IR, M_o,E'],
+    ['Math.abs(R.FOS_SL_E - R.Fr / (3645 + 0.7 * (R.Pe_inc + 1658.25))) < 1e-9 && Math.abs(R.FOS_SL_E - 1.1410) < 0.0005 && Math.abs(R.FOS_OT_E - 4.4750) < 0.0005', 'sliding and overturning'],
+    ['R.brgAlt.gov === "seismic" && Math.abs(R.e - 0.7489) < 0.0005 && Math.abs(R.q_max - 16582.5 / 12.5 * (1 + 6 * R.e / 12.5)) < 0.01 && Math.abs(R.q_max - 1803.5) < 0.1', 'bearing with 1.0E governs'],
+    ['Math.abs(R.Vu_stem - 5379.2) < 0.1 && Math.abs(R.Mu_stemT_lbft - (2795.61 + 0.1 * 975 * 3)) < 0.1', 'stem base V_u and mid-height M_u'], ['Math.abs(R.Mu_heel_net - 26839.4) < 0.1 && Math.abs(R.Mu_toe_net - 8901.9) < 0.1', 'heel and toe'],
+    ['/Inertia of the wall and of the soil over the heel/.test(T.stability) && /Inertia of that weight/.test(T.stem) && /Not included/.test(T.stability)', 'tabs: worked and noted'], ['/Inertia of the wall and of the soil over the heel/.test(P) && /Inertia of that weight/.test(P)', 'Report'],
+    ['/all \\d+ passed/.test(document.getElementById("rwSelf").innerText)', 'self-consistency panel passes']]],
+  ['RVIR ACI on piles, t_f 36, k_h 0.15: P_IR = 0.15(19395) = 2909 lb/ft in the pile loads', { fnd_type: 'pile', tf: 36, kh: 0.15 }, [
+    ['Math.abs(R.ir.P - 2909.25) < 1e-6 && Math.abs(R.Mo_seis - R.Mo_dPE - 19720.125) < 1e-6 && Math.max(...R.pile.comb.map(c => c.H)) > 7', 'inertia, moment, row loads']]],
+  ['RVIR AASHTO k_h 0.10: P_IR of Extreme Event I as before (γ_EQ, 0.5P_IR rule), worked by weights', { design_basis: 'AASHTO', kh: 0.1 }, [
+    ['Math.abs(R.Mu_stem_eq - 14335) < 1', 'stem as before'], ['/common centroid/.test(T.stability) && /common centroid/.test(P)', 'centroid worked on the tab and in the Report']]],
+  // RVPB (2026-12-23): on piles the bottom of the heel between the stem and a heel row; F2 full width. M(x) of the governing set scanned over the heel as an independent check.
+  ['RVPB ACI on piles, t_f 36: 1.4D + 1.6H, w_u = 1.4(1890) = 2646 psf, q = 12739.2 lb/ft at 6.5 ft; L_b = 12739.2/2646 = 4.8145 ft; M = 12739.2(3.3145) − 2646(4.8145)²/2 = 11558 lb-ft/ft', { fnd_type: 'pile', tf: 36 }, [
+    ['R.heelBot.set.wu === 1.4 * 1890 && Math.abs(R.heelBot.set.rows[0].q - 12739.184) < 0.01 && Math.abs(R.heelBot.L - 12739.184 / 2646) < 1e-4 && Math.abs(R.Mu_hb - 11557.67) < 0.05', 'section and moment'],
+    ['(() => { let m = 0; for (let x = 0; x < 8; x += 0.01) m = Math.max(m, (x < 6.5 ? R.heelBot.set.rows[0].q * (6.5 - x) : 0) - 2646 * (8 - x) ** 2 / 2); return m <= R.Mu_hb + 1e-6 && m > R.Mu_hb - 1; })()', 'largest over a scan of the heel'],
+    ['Math.abs(R.As_hb_req - 0.0789) < 0.0001 && Math.abs(R.As_hb_min - 0.7776) < 1e-9 && R.checks.heelBot.ok && Math.abs(R.hb_av - (R.heelBot.L * 12 - 3)) < 1e-9', 'steel and development'],
+    ['(G => { const b = rw3Bars(R, G, rwdwBars(R, G)).lines.filter(x => x.m === "F2"); return b.length > 0 && Math.abs(Math.max(...b.flatMap(l => l.pts.map(q => q[0]))) - (G.B - R.inp.cov_ftg)) < 1e-6; })(rwdwGeo(R))', 'F2 drawn to the heel end'],
+    ['/Heel on Piles/i.test(T.footing) && /one-way action/i.test(T.footing)', 'its card'], ['/Heel on piles: bottom bars F2/.test(P) && !/Toe — transverse bottom bars/.test(P)', 'Report']]],
+  ['RVPB ACI on piles, column 60 kip on 4 ft: 29,905 lb-ft/ft at 1.515 ft; #4 at 12 in fails', { fnd_type: 'pile', tf: 36, col_DL: 60, col_Ldist: 4, ovr_bar_f2: 4, ovr_spc_f2: 12 }, [
+    ['Math.abs(R.Mu_hb - 29904.7) < 0.1 && Math.abs(R.heelBot.x - 1.5146) < 0.0001 && !R.checks.heelBot.ok && R.secHb.phiG * R.secHb.Mn / 12 < R.Mu_hb', 'moment, F2 too small']]],
+  ['RVPB AASHTO on piles, t_f 36: Strength I 8389 lb-ft/ft, Service I 7766 lb-ft/ft with crack control', { design_basis: 'AASHTO', fnd_type: 'pile', tf: 36 }, [
+    ['Math.abs(R.Mu_hb - 8389.46) < 0.05 && Math.abs(R.aashtoR.serv.hb.at.M - 7765.52) < 0.05 && R.checks.crackHb.ok && R.checks.heelBot.ok', 'both limit states'],
+    ['Math.abs(R.heelBot.Vp - R.heelBot.Vd) < 1e-3', 'zero shear at the section'], ['/Heel bottom \\(F2\\) crack-control/i.test(T.stability) && /Heel bottom crack control/.test(P)', 'tab and Report']]],
+  ['RVPB AASHTO on piles, water 4 ft, slope 10°: the piles take the uplift; the wedge of soil in M_d,b', { design_basis: 'AASHTO', fnd_type: 'pile', tf: 36, wt_depth: 4, beta: 10 }, [
+    ['/uplift taken by the piles/.test(R.heelBot.label) && Math.abs(R.Mu_hb - 1943.4) < 0.05', 'governing case'],
+    ['(() => { const h = R.heelBot, s = h.set, dT = R.ts_bot_ft - R.ts_top_ft, n = 20000, dx = h.L / n; let M = 0; for (let i = 0; i < n; i++) { const u = (i + 0.5) * dx; M += (s.wu + h.gw * (dT + h.x + u)) * u * dx; } return Math.abs(M + s.Pv * h.L - h.Md) < 0.5; })()', 'load moment by numerical integration']]],
+  ['RVPB spread footing: no heel-bottom check, F2 at the toe', {}, [['!R.heelBot && !R.checks.heelBot && !/Heel on Piles/i.test(T.footing) && !/Heel on piles: bottom/.test(P)', 'absent']]],
   // RVAX (2026-12-23): axial check of the stem under the column with the factors and the strength of the chosen code
   ['RVAX AASHTO D 60, L 40 kip on 4 ft: P_u 1.2D + 1.6L 34000 → 1.25D + 1.75L 36250; φP_n 381888 → 0.80(0.75)(0.85)(4000)(216) = 440640; 0.0890 → 0.0823', { design_basis: 'AASHTO', col_DL: 60, col_LL: 40, col_Ldist: 4 }, [
     ['Math.abs(R.Pu_stem_axial - 36250) < 1e-6 && Math.abs(R.ax_Pr - 440640) < 1e-6 && Math.abs(R.col_axial_ratio - 36250 / 440640) < 1e-12', 'P_u, φP_n, ratio'], ['/COLUMN \\/ BEAM LOAD COMBINATIONS/i.test(T.stability) && /Art\\. 5\\.6\\.4\\.4/.test(T.stability)', 'its card is on the AASHTO tab too'], ['/Art\\. 5\\.6\\.4\\.4/.test(P) && !/22\\.4/.test(P)', 'Report: no ACI strength'] ]],
