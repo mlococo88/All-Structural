@@ -34,6 +34,8 @@ let fails = 0; const check = (ok, m) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'}
 const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const ready = p => p.waitForFunction(() => window.LAST_R, null, { timeout: 60000 });
 
+// ABNEW (2026-12-23): new projects deduct the slab volume from the heel soil, take FR by the factored reaction and compute the wind pressure; the comparisons
+// here use the choices saved projects keep (tests/smoke/abutment-new-defaults.mjs works the new defaults)
 const CASES = {
   default: () => {},
   offsetShelf: () => { S.apSlab.on = true; S.apSlab.t = 0.75; S.geom.tbw = 2; S.geom.tst = 5.5; S.geom.tsb = 5.5; S.geom.bwOff = 10; S.geom.shD = 9; },
@@ -52,7 +54,7 @@ async function snapAll(file, mode) {
   const out = {};
   for (const [nm, su] of Object.entries(CASES)) {
     out[nm] = await o.p.evaluate(async ([su0, mode]) => { const st = JSON.parse(JSON.stringify(S));
-      try { eval('(' + su0 + ')')();
+      try { S.apSlab.evNet = false; S.frCalc.basis = 'unf'; S.wsSub.mode = 'user'; eval('(' + su0 + ')')();
         if (mode === 'old') delete S.geom.brgFront;   // a saved project of main: no a_f
         if (mode === 'entered') S.geom.brgFront = (+S.geom.tst) - (+S.geom.tbw) - (+S.geom.brgSetback);
         migrate(); buildInputs(); recalcAll();

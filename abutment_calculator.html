@@ -811,7 +811,7 @@ function apDefault(on){
     skew:"follow",                                  // "follow" (ends parallel to the abutment) | "square" (far end square to the roadway) | "ct35" (CTDOT 11.14.1CT: follow up to 35°, square above)
     sup:"shelf", bS:12.0, hS:15.0, hE:9.0, aV:0,    // support at the abutment: "shelf" (backwall shelf / paving notch, a bracket) | "deck" (deck over the backwall); shelf projection, depth at the face, depth at the outer edge (in); slab reaction to the face a_v (in, 0 = b_S/2)
     far:"sleeper", mu:0.60, lsRed:true,             // far-end support "sleeper" | "soil"; friction coefficient of the sliding interface (integral / semi-integral); AASHTO 3.11.6.5 reduction of LS taken (AASHTO, RIDOT)
-    evNet:false,                                    // ABEVN (2026-12-22): soil over the heel (EV) less the volume of the slab (and the fill on it) over the heel; false = full height (engineer decision 2026-11-10)
+    evNet:false,                                    // ABEVN (2026-12-22): soil over the heel (EV) less the volume of the slab (and the fill on it) over the heel; false = full height (engineer decision 2026-11-10; a project saved without the choice). New projects: true (defaultState, ABNEW)
     qEq:0,                                          // equivalent dead load of a project saved before this panel (kip/ft; > 0 = that load only, as before)
     sBar:"5", sSp:9, hBar:"4", hSp:12, hN:2,        // shelf: primary tie bars (top, along the projection) and closed-tie legs within 2d_e/3 (bar, spacing along the wall, number of legs)
     des:true, cov:2.0, aBar:"8", aSp:6, dBar:"5", dSp:9, tBar:"5", tSp:12};   // slab design on; bottom clear cover (in); main bottom bars; bottom distribution bars; top S&T bars (each way)
@@ -1008,12 +1008,12 @@ function defaultState(){
                                             // lap with the stem bars provided (in, 0 = not detailed: required length reported); % of bars spliced within the lap length [5.10.8.4.3a]
     },
     iab:iabDefault(),               // IAB (2026-10-20): abutment type, panel I-0a (conventional by default; a saved project without it opens as conventional)
-    apSlab:apDefault(false),        // APS (2026-10-20): approach slab, panel I-0b (off by default; owner defaults turn it on)
+    apSlab:Object.assign(apDefault(false),{evNet:true}),   // ABNEW (2026-12-23): a new project deducts the slab's volume from the soil over the heel; APS (2026-10-20): approach slab, panel I-0b (off by default; owner defaults turn it on)
     wing:wingDefault(true),         // WING (2026-10-20): wingwall module, panel I-13 (on with typical dimensions for a new project; a saved project without it opens with the wingwalls off)
     surch:{ on:0, nu:0.49, n:1, list:[] },   // ABSTS (2026-12-22): strip, line and point surcharges behind the wall [3.11.6.2] as ES, opt-in (panel I-3): list {type "strip"|"line"|"point", x (ft from the wall back face), b (strip width, ft), q (ksf | kip/ft | kip), y (point: ft from the abutment CL)}
     permit:{ on:0, name:"", gLL:1.35, rx:[] },   // ABS2 (2026-12-22): Strength II, owner permit vehicle [T.3.4.1-1], opt-in (panel I-5): unfactored permit reactions of this abutment per girder {P (LL + IM), Vx, Vy}, γ_LL
-    frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06, basis:"unf" },   // ABFRB (2026-12-22): basis "unf" = μ·(DC + DW) unfactored (default, as before) or "fac" = μ·P_u of each combination [14.6.3.1]; ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
-    wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0, mode:"user", V:0, exp:"C", Z:33, G:1.0, CD:1.6 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
+    frCalc:{ on:0, type:"dimpled", temp:"-13", p:2.0, mu:0.06, basis:"fac" },   // ABFRB (2026-12-22): basis "fac" = μ·P_u of each combination [14.6.3.1] (new projects, ABNEW 2026-12-23) or "unf" = μ·(DC + DW) unfactored (projects saved before); ABFR (2026-12-08): FR = μ·(DC + DW) at sliding bearings, opt-in (panel I-10); PTFE type of T.14.7.2.5-1 or "user", temperature (°F), average bearing pressure (ksi), entered μ
+    wsSub:{ on:0, p:0.040, hExp:0, Aadd:0, zAdd:0, mode:"calc", V:0, exp:"C", Z:33, G:1.0, CD:1.6 },               // ABWSS (2026-12-08): wind on the substructure, opt-in (panel I-8): pressure (ksf, at the Strength III wind speed), exposed stem height below the seat (ft, 0 = h_stem), added exposed area (ft²) and its height above the footing base (ft, 0 = the stem's)
     stemCut:{ on:0, frac:50, zc:0 },                               // ABCUT (2026-12-08): stem back-face bar cut-off, opt-in (panel I-9): share of the bars cut (%), cut-off height above the top of footing (ft)
     keeper:{ on:0, b:18, L:24, bar:"5", n:6, nk:1, prep:"roughened", Vu:0, h:15, ha:6, nT:0, cov:2, endB:"hook", emb:18, endS:"hook" },   // AB-4 (2026-12-13): h block height above the seat (in, 0 = not entered; new projects 15 in, so the default block opens passing, engineer decision 2026-12-08), ha height of the force above the interface (0 = at the top; new projects 6 in, about the bearing level), ha height of the force above the interface (0 = at the top, h), nT bars on each tension face (0 = n/2), cov clear cover (in), endB / endS bar end in the block / seat ("hook" | "straight"), emb embedment below the interface (in, 0 = not entered)   // ABKEY (2026-12-08): keeper block / shear key, opt-in (panel I-10): footprint b × L (in), bars crossing (size, number), blocks acting together, interface, entered force (kip, 0 = none); ABKEYDEF (2026-12-08): default 18 × 24 in, 6 #5 (was 12 × 24 in, 4 #5) so a new project passes; a saved keeper keeps its own values
     bwLL:{ mode:"wheel" },          // ABCHK: live load on top of the backwall (FHWA LRFD steel girder example, Design Step 7.5): "wheel" (design truck wheels on an equivalent strip) | "off"
@@ -1924,7 +1924,8 @@ function migrate(){
   permitSync();
   // AB-4 (2026-12-13): a keeper saved before AB-4 keeps its results: its block height, force height and seat embedment open as "not entered" (0), not as the new-project defaults (15 / 6 / 18 in)
   if(S.keeper&&typeof S.keeper==="object"&&S.keeper.h===undefined){ S.keeper.h=0; S.keeper.ha=0; S.keeper.emb=0; }
-  { const T0=defaultState(); ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(!S[k]||typeof S[k]!=="object") S[k]=T0[k]; else Object.keys(T0[k]).forEach(q=>{ if(S[k][q]===undefined) S[k][q]=T0[k][q]; }); }); }   // ABFR, ABWSS (2026-12-08): additive, off
+  { const T0=defaultState(); T0.frCalc.basis="unf"; T0.wsSub.mode="user";   // ABNEW (2026-12-23): a saved project without the choice keeps the unfactored FR and the entered pressure
+    ["frCalc","wsSub","stemCut","keeper"].forEach(k=>{ if(!S[k]||typeof S[k]!=="object") S[k]=T0[k]; else Object.keys(T0[k]).forEach(q=>{ if(S[k][q]===undefined) S[k][q]=T0[k][q]; }); }); }   // ABFR, ABWSS (2026-12-08): additive, off
   if(S.rxTUr!=null&&(!Array.isArray(S.rxTUr)||S.rxTUr.length!==N)) delete S.rxTUr;   // ABXC: the imported TU rise belongs to the pulled beam layout
   // default example reactions if all zero on truly fresh state handled in defaults below
   const p=S.piles;
@@ -2201,7 +2202,7 @@ function abutKhAuto(){ const pile=S.fnd&&S.fnd.branch==="pile", rock=S.fnd&&S.fn
   if(abutOwner()==="MassDOT") return pile?1.0:0.5;
   return (pile||rock)?1.0:0.5; }
 /* WING: a saved state merged over the defaults keeps "no wing data" (→ wingwalls off in migrate), not the new-project default */
-function abutMergeState(o){ const st=Object.assign(defaultState(),o); if(!o||typeof o!=="object"||!o.wing) delete st.wing; if(!o||typeof o!=="object"||!o.apSlab) delete st.apSlab; return st; }   // APS: "no slab data" → migrate()
+function abutMergeState(o){ const st=Object.assign(defaultState(),o); if(!o||typeof o!=="object"||!o.wing) delete st.wing; if(!o||typeof o!=="object"||!o.apSlab) delete st.apSlab; ["frCalc","wsSub"].forEach(k=>{ if(!o||typeof o!=="object"||!o[k]) delete st[k]; }); return st; }   // APS: "no slab data" → migrate(); ABNEW: nor FR / wind data
 function seedExampleReactions(){
   const ex={DC:{P:85},DW:{P:12},LL:{P:70},BR:{Vx:3.5},TU:{Vx:2.5},CRSH:{Vx:1.5},
             WS:{P:4,Vx:1.0,Vy:2.5},WL:{P:1.5,Vx:0.5,Vy:1.0},CE:{},FR:{}};
@@ -2374,8 +2375,8 @@ function buildInputs(){
       ${selRow("Far-end support","apSlab.far",[["sleeper","Sleeper slab"],["soil","On the subbase (soil)"]])}
       ${it!=="conv"?inpRow("Friction coefficient μ of the sliding interface","apSlab.mu","–",{title:"Integral / semi-integral: the slab slides on its support (MassDOT 3.10.4, RIDOT 11.3.2) or drags on the subbase; F = μ × the slab's dead-load end reaction on the abutment (§1.4a). Default 0.60: concrete on clean gravel / coarse sand, AASHTO Table 3.11.5.3-1."}):""}
       ${(oo==="AASHTO"||oo==="RIDOT")?ck("apSlab.lsRed","Remove the final-state live-load surcharge LS (AASHTO 3.11.6.5: permitted with a slab supported on the abutment; the construction stage keeps it)"):`<div class="in-note">Live-load surcharge: removed in the final state with the slab (${esc(Lr.ref||"")}); the construction stage keeps it.</div>`}`;
-      if(it!=="integral") body+=`${ck("apSlab.evNet","Deduct the slab's volume from the soil weight over the heel (EV)")}
-      <div class="in-note">Off: the soil over the heel is taken to its full height, so the slab's volume there is counted twice (engineer decision 2026-11-10). That is not on the safe side for sliding, eccentricity, the toe and pile uplift; for bearing and the heel it usually is. Tab 1 §1.2 shows the checks both ways.</div>`;
+      if(it!=="integral") body+=`${ck("apSlab.evNet","Deduct the slab's volume from the soil weight over the heel (EV) (default for a new project)")}
+      <div class="in-note">Off: the soil over the heel is taken to its full height, so the slab's volume there is counted twice (as in projects saved before this choice). That is not on the safe side for sliding, eccentricity, the toe and pile uplift; for bearing and the heel it usually is. Tab 1 §1.2 shows the checks both ways.</div>`;
       if(A.sup==="shelf"&&!bwOffGeo()) body+=`<div class="subhead">Shelf reinforcement (bracket, ${it==="conv"?"Tab 5 §5.8":"Tab 10 §10.7"})</div>
       ${selRow("Primary tie (top, across the shelf)","apSlab.sBar",bo)}${inpRow("&nbsp;&nbsp;spacing along the wall","apSlab.sSp","in")}
       ${selRow("Closed ties (horizontal legs)","apSlab.hBar",bo)}${inpRow("&nbsp;&nbsp;spacing along the wall","apSlab.hSp","in")}${inpRow("&nbsp;&nbsp;legs within 2d<sub>e</sub>/3 below the tie","apSlab.hN","–",{step:1,title:"Number of horizontal legs of closed ties placed within 2d_e/3 below the primary tie (AASHTO 5.8.4.2.1, 5.8.4.2.2), each at the spacing above."})}`;
@@ -2727,13 +2728,13 @@ function buildInputs(){
     <div class="in-note">All factors are editable constants for state-DOT overrides; the engineer of record is responsible for confirming values against the governing edition. Service I uses γ = 1.0 throughout.</div>
     <div class="subhead">Wind on the substructure [3.8.1.2.3b]</div>
     ${selRow("Wind on the abutment (transverse)","wsSub.on",[[0,"Off"],[1,"On"]],{rebuild:true})}
-    ${+S.wsSub.on?`${selRow("Pressure p<sub>WS</sub>","wsSub.mode",[["user","Entered (default)"],["calc","Computed, Eq. 3.8.1.2.1-1"]],{rebuild:true})}
+    ${+S.wsSub.on?`${selRow("Pressure p<sub>WS</sub>","wsSub.mode",[["calc","Computed from the wind speed, Eq. 3.8.1.2.1-1 (default)"],["user","Entered"]],{rebuild:true})}
     ${S.wsSub.mode==="calc"?`${(+S.factors.vWS3>0)?`<div class="in-note">V = ${fmt(+S.factors.vWS3,0)} mph, the Strength III wind speed entered above.</div>`:inpRow("Strength III wind speed V","wsSub.V","mph",{title:"3-second gust, Figure 3.8.1.1.2-1 or the Owner. Used for this pressure only; the wind speed for the WS inputs above also rescales the WS reactions."})}
     ${selRow("Wind exposure category","wsSub.exp",[["B","B"],["C","C"],["D","D"]])}
     ${inpRow("Structure height Z above the ground or water (min. 33)","wsSub.Z","ft",{title:"3.8.1.2.1: for a substructure not extending above the superstructure, the height used for the superstructure (average height of its top). Not less than 33 ft."})}
     ${inpRow("Gust effect factor G","wsSub.G","–",{title:"1.00 for all structures but sound barriers, Table 3.8.1.2.1-1."})}
     ${inpRow("Drag coefficient C<sub>D</sub>","wsSub.CD","–",{title:"1.6 for a bridge substructure, Table 3.8.1.2.1-2."})}`
-    :inpRow("Design wind pressure on the substructure p<sub>WS</sub> (at the Strength III wind speed)","wsSub.p","ksf")}
+    :inpRow("Design wind pressure on the substructure p<sub>WS</sub> (at the Strength III wind speed)","wsSub.p","ksf")+`<div class="in-note">0.040 ksf corresponds to V of about 99 mph (Strength III, exposure C, Z ≤ 33 ft); a higher site wind speed needs a larger pressure [3.8.1.2.1].</div>`}
     ${inpRow("Exposed stem height below the seat (0 = h<sub>stem</sub>)","wsSub.hExp","ft")}
     ${inpRow("Added exposed area, transverse (e.g. windward wing face)","wsSub.Aadd","ft²")}
     ${inpRow("&nbsp;&nbsp;its centroid above the footing base (0 = the stem's)","wsSub.zAdd","ft")}
@@ -2786,7 +2787,7 @@ function buildInputs(){
     <div class="in-note">AASHTO gives no closed-form seat-steel demand; a reinforcement mat under each bearing is a prescriptive detailing requirement, with strut-and-tie [5.8] for heavy/edge cases. The tool confirms the provided mat against the prescriptive minimum and flags when an STM evaluation is warranted.</div>
     <div class="subhead">Bearing friction FR from μ (sliding bearings) [3.13, 14.6.3, T.14.7.2.5-1]</div>
     ${selRow("Compute FR from μ at this abutment","frCalc.on",[[0,"Off (FR from the reaction rows, panel I-5)"],[1,"On (sliding bearings here)"]],{rebuild:true})}
-    ${+S.frCalc.on?`${selRow("Bearing reaction used","frCalc.basis",[["unf","μ·(DC + DW), unfactored (default)"],["fac","μ·P_u, factored reaction of each combination (14.6.3.1)"]],{rebuild:true})}
+    ${+S.frCalc.on?`${selRow("Bearing reaction used","frCalc.basis",[["fac","μ·P_u, factored reaction of each combination, 14.6.3.1 (default)"],["unf","μ·(DC + DW), unfactored"]],{rebuild:true})}
     ${selRow("Sliding surface","frCalc.type",Object.keys(PTFE_MU).map(k=>[k,PTFE_MU[k].lbl+" (T.14.7.2.5-1)"]).concat([["user","μ entered"]]),{rebuild:true})}
     ${S.frCalc.type==="user"?inpRow("Coefficient of friction μ","frCalc.mu","–"):`${selRow("Temperature","frCalc.temp",Object.keys(PTFE_TLBL).map(k=>[k,PTFE_TLBL[k]+" °F"]))}
     ${inpRow("Average bearing pressure on the PTFE","frCalc.p","ksi",{title:"Columns 0.5, 1.0, 2.0 and ≥ 3.0 ksi of Table 14.7.2.5-1; linear between them."})}`}
@@ -4117,7 +4118,7 @@ function computeAll(){
       if(mu.pLow) warn("Bearing friction: the average bearing pressure "+fmt(+fc0.p,2)+" ksi is below 0.5 ksi, the lowest column of Table 14.7.2.5-1; the 0.5 ksi coefficient is used (μ rises as the pressure falls): confirm μ with the bearing supplier.");
       if(!(W>0)) warn("Bearing friction FR from μ (panel I-10): ΣP_DC + ΣP_DW = 0 at this abutment, so FR = 0. Enter the DC and DW reactions (panel I-5)."); }
     else if(+fc0.on) warn("Bearing friction FR from μ (panel I-10) is not used by the integral abutment design (Tab 10), as BR and TU."); }
-  /* ABFRB (2026-12-22): basis of the computed FR (panel I-10). "unf" (default, engineer decision 2026-12-08): μ·(DC + DW), unfactored, × γ_FR = 1.00.
+  /* ABFRB (2026-12-22): basis of the computed FR (panel I-10; default "fac" for a new project, engineer 2026-12-23). "unf" (engineer decision 2026-12-08, projects saved before): μ·(DC + DW), unfactored, × γ_FR = 1.00.
      "fac": the sliding friction force of 14.6.3.1 (Eq. 14.6.3.1-1), H_bu = μ·P_u, P_u = the compressive force on the bearings from the same load
      combination: Σ γ·V of the superstructure groups in that permutation (DC, DW, LL + IM, the vertical BR / CE couples, WS, WL; the approach slab when it
      sits on the end diaphragm), its γp max / min, live load on / off and η included, so no further η; not below 0 (uplift). LL + IM at the bearing also
@@ -4134,7 +4135,7 @@ function computeAll(){
 
   { const w0=S.wsSub||{};
     if(+w0.on&&iabType()!=="integral"){ const pc=w0.mode==="calc"? wsCalcP() : null;   // ABWSP: p_WS computed at each limit state's own speed
-      if(w0.mode==="calc"&&!pc) warn("Wind on the substructure (panel I-8): the pressure is to be computed but no Strength III wind speed is entered; the entered pressure "+fmt(+w0.p||0,3)+" ksf is used.","err");
+      if(w0.mode==="calc"&&!pc) warn("Wind on the substructure (panel I-8): the pressure is computed from the wind speed, but no Strength III wind speed V is entered. Enter V; until then "+fmt(+w0.p||0,3)+" ksf is used"+(Math.abs((+w0.p||0)-0.04)<1e-9?" (about 99 mph)":"")+".","err");
       const p=pc? pc.p3 : Math.max(0,+w0.p||0), hs=+g.hstem, hE=(+w0.hExp>0)? Math.min(hs,+w0.hExp) : hs, zl=hs-hE;
       const tz=z=>g.tsb-(g.tsb-g.tst)*z/hs, a=tz(zl), b=g.tst, Ast=hE*(a+b)/2, ybar=(a+b)>0? hE*(a+2*b)/(3*(a+b)) : hE/2, zSt=g.tf+zl+ybar;
       const Aad=Math.max(0,+w0.Aadd||0), zAd=(+w0.zAdd>0)? +w0.zAdd : zSt, A=Ast+Aad, Hy=p*A, Mt=p*(Ast*zSt+Aad*zAd), z=Hy>0? Mt/Hy : zSt;
@@ -7677,7 +7678,7 @@ function wsSubHTML(R){
    The other way is a second run of the same engine with only apSlab.evNet changed (S and the warnings are put back). */
 function evOvNoteHTML(R){ const o=R.EV.ov, what=o.fill>0?"the approach slab and the fill on it":"the approach slab";
   return R.EV.net? `The volume of ${what} over the heel is deducted (panel I-0b): its weight reaches the abutment as the slab's reaction (<span class="xlink" data-jump="tab-loads|o-ap">§1.4a</span>).`
-    : `Soil over the heel to the full soil height h<sub>soil</sub> (engineer decision 2026-11-10): the volume of ${what} over the heel (${fmt(o.d)} ft × ${fmt(o.lx)} ft × ${fmt(o.Lw)} ft = <b>${fmt(o.W,1)} kip</b> of soil) is not deducted, and its reaction (<span class="xlink" data-jump="tab-loads|o-ap">§1.4a</span>) is also applied, so it is counted twice. The extra weight is <b>not</b> on the safe side where it helps (sliding, eccentricity, the toe, pile uplift); for bearing, pile compression and the heel it usually is. The table shows this project both ways. Deduct it in panel I-0b.`; }
+    : `Soil over the heel to the full soil height h<sub>soil</sub> (chosen in panel I-0b): the volume of ${what} over the heel (${fmt(o.d)} ft × ${fmt(o.lx)} ft × ${fmt(o.Lw)} ft = <b>${fmt(o.W,1)} kip</b> of soil) is not deducted, and its reaction (<span class="xlink" data-jump="tab-loads|o-ap">§1.4a</span>) is also applied, so it is counted twice. The extra weight is <b>not</b> on the safe side where it helps (sliding, eccentricity, the toe, pile uplift); for bearing, pile compression and the heel it usually is. The table shows this project both ways. Deduct it in panel I-0b.`; }
 const EV_BOTH=["sliding","ecc","bearing","pileC","pileU","pileS","pileM","toeFlex","toeShear","heelFlex","heelShear","heelMass"];
 function evBoth(R){ if(!R.EV.ov) return null; const S0=S, W0=WARNINGS; let q=null;
   try{ S=clone(S0); S.apSlab.evNet=!R.EV.net; q=computeAll(); }catch(e){ q=null; } S=S0; WARNINGS=W0; if(!q) return null;
@@ -7765,7 +7766,7 @@ function ceFrHTML(R){
         +K.map(k=>{ const c=FC.cmp[k], d=c.Hfa-c.Hun; return `<tr><td class="lft">${k}</td><td>${fmt(c.Pu,1)}</td><td>${fmt(c.Hun,2)}</td><td>${fmt(c.Hfa,2)}</td><td>${isFinite(c.ratio)?fmt(c.ratio,2):"—"}</td><td>${fmt(d,2)}</td><td>${fmt(d*S.geom.hstem/S.geom.Lab,2)}</td></tr>`; }).join("")+"</table></div>"
         +eqB("Friction from the factored reaction of each combination","AASHTO LRFD 10th Ed. Eq. 14.6.3.1-1 (H_bu = μP_u), Table 3.4.1-1",K.map(k=>{ const c=FC.cmp[k];
           return `\\text{${k}: } P_{u,max} = ${c.terms.map(x=>`${fmtT(x.g,3)}(${fmtT(x.P,1)})_{${LB[x.k]||x.k}}`).join(" + ")} = ${fmtT(c.Pu,1)}\\ \\text{kip}\\,,\\quad \\mu P_u = ${fmtT(FC.mu,4)}(${fmtT(c.Pu,1)}) = ${fmtT(c.Hfa,2)}\\ \\text{kip vs } ${fmtT(c.Hun,2)}`; }),
-          abNL(fac?"The factored basis is used (panel I-10):":"Shown for comparison; the unfactored basis is used (panel I-10, engineer decision 2026-12-08):",[
+          abNL(fac?"The factored basis is used (panel I-10):":"Shown for comparison; the unfactored basis is used (panel I-10):",[
             ["What 14.6.3.1 asks for:","at the strength and extreme event limit states the horizontal force the sliding bearings pass to the substructure is the friction coefficient times the compressive force of the applicable load combination, so it includes the load factors and the live load."],
             ["Table 3.4.1-1:","γ<sub>FR</sub> = 1.00 in every combination: the load factors are already in P<sub>u</sub> and are not applied again."],
             ["μ:","Table 14.7.2.5-1 is a service-limit-state table; 14.7.2.5 takes the coefficient at the bearing stress of the load combination considered. The one entered pressure is used for every combination here; a higher factored pressure would give a smaller μ, so this is on the safe side."],
@@ -12695,7 +12696,7 @@ function abrModel(){
     const parts=R.parts||[];
     const subs=[{title:"Self-weight of the abutment",items:[{type:"table",head:["Part","Basis","W (kip)","x from toe (ft)"],rows:parts.map(p=>[p.name,p.note||"",abrCell(p.W,1),abrCell(p.x)]).concat([[{t:"Total DC (substructure)"},"",abrCell(parts.reduce((a,p)=>a+p.W,0),1),""]])}]},
       {title:"Earth pressure, surcharge and soil weight",items:[abrTopics("ld",T,{title:"Worked steps"}),{type:"note",text:"As on "+abrTab("tab-loads")+". The load combinations, every γ_p permutation and the governing case of each check are on "+abrTab("tab-comb")+"; the governing case is named with each check below."}].concat(R.EV.ov?[{type:"note",text:(R.EV.net?"Soil over the heel (EV) less the volume of the approach slab"+(R.EV.ov.fill>0?" and the fill on it":"")+" over the heel, "+abrN(R.EV.ov.W,1)+" kip (panel I-0b)."
-        :"Soil over the heel (EV) to the full soil height h_soil (engineer decision 2026-11-10): the volume of the approach slab"+(R.EV.ov.fill>0?" and the fill on it":"")+" over the heel, "+abrN(R.EV.ov.W,1)+" kip of soil, is not deducted while the slab's reaction (§1.4a, "+abrTab("tab-loads","o-ap")+") is applied, so it is counted twice: not on the safe side where the weight helps (sliding, eccentricity, the toe, pile uplift), usually on the safe side for bearing, pile compression and the heel.")
+        :"Soil over the heel (EV) to the full soil height h_soil (chosen in panel I-0b): the volume of the approach slab"+(R.EV.ov.fill>0?" and the fill on it":"")+" over the heel, "+abrN(R.EV.ov.W,1)+" kip of soil, is not deducted while the slab's reaction (§1.4a, "+abrTab("tab-loads","o-ap")+") is applied, so it is counted twice: not on the safe side where the weight helps (sliding, eccentricity, the toe, pile uplift), usually on the safe side for bearing, pile compression and the heel.")
         +" The affected checks both ways are on "+abrTab("tab-loads","o-selfwt")+" §1.2."}]:[])}];   // ABEV
     if(R.seis&&!R.seis.single){ const q=R.seis;
       subs.push({title:"Seismic earth pressure and inertia (Extreme Event I)",items:[{type:"table",head:["Quantity","Value"],rows:[["k_h / k_v",abrN(q.kh,3)+" / "+abrN(q.kv,3)],["Seismic earth pressure coefficient K_AE",abrN(q.KAE,4)],
