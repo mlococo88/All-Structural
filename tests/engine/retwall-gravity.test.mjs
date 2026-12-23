@@ -126,6 +126,15 @@ test('RVWB: the 45° collision spread at each section, by hand', () => {
   near(o.H, 80000 / 12 + P, 1e-6); near(o.V, V, 1e-6); near(o.ft, o.M / S - V / (12 * 28.8), 1e-6); near(o.M, 306823, 1); near(r.checks.secT.dc, 1.119, 0.001);   // was 0.444
   near(G.calc(g0({ mode: 'AASHTO', a: { ...a, ct_dist: 'section' } }), fn).rows.find(q => /^EE II/.test(q.k) && Math.abs(q.z - 1) < 1e-9).H, 80000 / 40 + P, 1e-6);
 });
+test('RVK0: at rest with a sloping backfill, horizontal part K_0(1 + sin β), thrust parallel to the slope; the Rankine K_a at β = φ', () => {
+  const rd = Math.PI / 180, K = (p, b) => (1 - Math.sin(p * rd)) * (1 + Math.sin(b * rd)) / Math.cos(b * rd);
+  near(fn.calcK0(30, 1, 27) * Math.cos(27 * rd), 0.5 * (1 + Math.sin(27 * rd)), 1e-12); near(fn.calcK0(30, 1, 27), 0.8159, 5e-5); near(fn.calcK0(30, 1, 0), 0.5, 1e-12); near(fn.calcK0(30, 1, 30), fn.calcKa(30, 30), 1e-6);
+  near(G.calc(g0({ ep: 'atrest', beta: 10 }), fn).p.K, K(30, 10), 1e-12);
+});
+test('RVD4: in U = 1.4D the weight of the toe is taken off at 1.4, as in the bearing pressure', () => {
+  const r = G.calc(g0({ tf: 24, Lt: 1.5, Lh: 1, H: 10, xb: 3, qa: 6000 }), fn), t = r.ftg.toe.out.find(o => o.k === '1.4D + 1.6H'); near(t.kD, 1.4, 1e-12); near(t.Mu, t.Mq - 1.4 * 300 * 1.5 ** 2 / 2, 1e-6);
+  assert.equal(r.ftg.toe.out.find(o => o.k === '1.2D + 1.6H').kD, 0.9);
+});
 test('Input errors stop the calculation and name the field', () => {
   for (const [o, id] of [[{ H: NaN }, 'grav_H'], [{ bt: 0 }, 'grav_bt'], [{ Lh: 1 }, 'grav_Lh'], [{ ep: 'coulomb', tf: 18, Lh: 1 }, 'grav_ep'], [{ beta: 30 }, 'beta'], [{ kh: 0.7 }, 'kh'], [{ WL: 5 }, 'col_WL'], [{ loss: 24 }, 'grav_loss'], [{ PD: NaN }, 'col_DL']]) {
     const r = G.calc(g0(o), fn); assert.ok(r.fatal, id); assert.ok(r.inputErrors.some(e => e[0] === id), `${id}: ${JSON.stringify(r.inputErrors)}`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Retaining Wall Designer, cantilever wall: the calculation report (RWRU, 2026-12-23), over 22 walls (both codes, spread footing and piles, water, slope, seismic, collision, column, key,
+// Retaining Wall Designer, cantilever wall: the calculation report (RWRU, 2026-12-23), over 24 walls (both codes, spread footing and piles, water, slope, seismic, collision, column, key,
 // resultant off the base). Headless Chromium, file://, pinned libraries.
 //  1. every worked step computes, with its units, to the value shown (tests/step-check.mjs);
 //  2. every symbol of an equation is worked in a step or listed under Symbols (RWR_SYM);
@@ -27,6 +27,7 @@ const A = { design_basis: 'AASHTO' }, all = {
  e2: { ...A, aashto_ecc_limit: 'rock', aashto_ct_enable: true, bar_enable: true, aashto_ct_tl: 'tl4', kh: 0.2, col_DL: 15, col_LL: 8, col_Ldist: 5, aashto_traffic_dir: 'perpendicular' },
  e3: { ...A, Hs: 24, Lt: 5, Lh: 11, ts_bot: 30, ts_top: 12, tf: 36, beta: 20, aashto_ep_cond: 'atrest', yl_enable: true, yl_loc: 'end', aashto_ct_enable: true, bar_enable: true, wt_depth: 10, incl_hydro: true },
  e4: { Hs: 6, Lt: 1, Lh: 2.5, ts_bot: 10, ts_top: 8, tf: 12, q_sur: 100 }, e5: { ...A, Hs: 6, Lt: 1, Lh: 2.5, ts_bot: 10, ts_top: 8, tf: 12, aashto_shear_method: 'simplified' },
+ k1: { ...A, use_shear_key: true, incl_passive: true, aashto_ct_enable: true, bar_enable: true, kh: 0.1, q_sur: 100, wt_depth: 7, incl_hydro: true, col_DL: 10, col_WL: -8, col_Ldist: 4, aashto_eta: 1.05 }, k2: { use_shear_key: true, incl_passive: true, kh: 0.1, col_DL: 10, col_WL: -8, col_Ldist: 4 },
  e6: { fnd_type: 'pile', tf: 36, pile_nrows: 3, kh: 0.15, use_shear_key: true, incl_passive: true, q_sur: 250, beta: 10, bar_enable: true } };
 const pick = (process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2].split(',') : Object.keys(all)), OFF = ['d3', 'd5'];   // OFF: the factored resultant is off the base
 let bad = 0; const check = (ok, m) => { console.log((ok ? '  ok   ' : '  FAIL ') + m); if (!ok) bad++; };
