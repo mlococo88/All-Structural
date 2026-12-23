@@ -549,6 +549,8 @@ svg circle.fi[data-pile].fhl,svg circle.fi[data-pile]:hover,svg circle.fi[data-p
 </script>
 </head>
 <body>
+<!-- ABFG (2026-12-23): the arrowhead of every SVG figure. The figures all use url(#arr); the browser takes the first element with that id, and Chromium draws no marker that sits in a hidden tab, so the first one is here, always rendered (zero size). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs></svg>
 <div class="wrap">
 
   <!-- ======= APP HEADER / TITLE BLOCK ======= -->
@@ -9293,25 +9295,26 @@ function renderTabTables(R){
 const SVGNS="http://www.w3.org/2000/svg";
 function svgDefs(){
   return `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>`;
+    <path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
 }
+const SVGHALO='stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"';   // ABFG (2026-12-23): a white edge behind the figure texts, so a line under a text does not strike it through
 function dimH(x1,x2,y,label,offTxt=-4){
   return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#444" stroke-width="1" marker-start="url(#arr)" marker-end="url(#arr)"/>
     <line x1="${x1}" y1="${y-5}" x2="${x1}" y2="${y+5}" stroke="#444" stroke-width="0.7"/>
     <line x1="${x2}" y1="${y-5}" x2="${x2}" y2="${y+5}" stroke="#444" stroke-width="0.7"/>
-    <text x="${(x1+x2)/2}" y="${y+offTxt}" text-anchor="middle" font-size="12" font-family="Times New Roman" fill="#222">${label}</text>`;
+    <text x="${(x1+x2)/2}" y="${y+offTxt}" text-anchor="middle" font-size="12" font-family="Times New Roman" fill="#222" ${SVGHALO}>${label}</text>`;
 }
 function dimV(y1,y2,x,label){
   return `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="#444" stroke-width="1" marker-start="url(#arr)" marker-end="url(#arr)"/>
     <line x1="${x-5}" y1="${y1}" x2="${x+5}" y2="${y1}" stroke="#444" stroke-width="0.7"/>
     <line x1="${x-5}" y1="${y2}" x2="${x+5}" y2="${y2}" stroke="#444" stroke-width="0.7"/>
-    <text x="${x-4}" y="${(y1+y2)/2}" text-anchor="middle" font-size="12" font-family="Times New Roman" fill="#222" transform="rotate(-90 ${x-4} ${(y1+y2)/2})">${label}</text>`;
+    <text x="${x-4}" y="${(y1+y2)/2}" text-anchor="middle" font-size="12" font-family="Times New Roman" fill="#222" ${SVGHALO} transform="rotate(-90 ${x-4} ${(y1+y2)/2})">${label}</text>`;
 }
 
 /* ---------- ABSW (2026-10-20): print-friendly inline-SVG figures. Display only: every value drawn comes from computeAll()
    (R) or is re-derived from the same worked terms; no check uses them. ---------- */
 const SVGF='font-family="Times New Roman"';
-function svgT(x,y,t,o={}){ return `<text x="${x}" y="${y}" font-size="${o.fs||11}" ${SVGF} fill="${o.c||"#222"}"${o.a?` text-anchor="${o.a}"`:""}${o.b?' font-weight="bold"':""}>${t}</text>`; }
+function svgT(x,y,t,o={}){ return `<text x="${x}" y="${y}" font-size="${o.fs||11}" ${SVGF} fill="${o.c||"#222"}"${o.a?` text-anchor="${o.a}"`:""}${o.b?' font-weight="bold"':""} ${SVGHALO}>${t}</text>`; }
 function svgArrow(x1,y1,x2,y2,c,w){ return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c||"#444"}" stroke-width="${w||1.4}" marker-end="url(#arr)"/>`; }
 function svgWrap(W,H,body,maxw){ return `<svg class="absw-fig" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${maxw||W}px;background:#fff">${svgDefs()}${body}</svg>`; }
 
@@ -9477,11 +9480,12 @@ function svgWallPressure(R){
   if(!FIG_STATIC) b+=`<rect x="${x0-130}" y="${Y(Ht)}" width="380" height="${Ht*sc}" fill="transparent" data-fx="press"${fia("Pressure diagram: hover or drag along the height (↑/↓ with the keyboard) for w(z) and its expression","tab-vm|o-vm-stem")}/>`;
   b+=poly(sP,q=>q.y,FIG_STATIC?"":` data-fx="press"`+fia(`Stem pressure — ${sName}: hover for w(z); integrated to V and M in §6.1`,"tab-vm|o-vm-stem"))+poly(bP,q=>q.y,FIG_STATIC?"":` data-fx="press"`+(dP? fia(`End diaphragm — movement-induced pressure K_exp·γ·s (Tab 10 §10.3), designed in §10.5a`,"tab-iab|o-iab-ep") : fia(`Backwall pressure — ${sName}: hover for w(z); integrated to V and M in §6.2`,"tab-vm|o-vm-backwall")));
   // values at the stem base, the seat and the backwall base
-  const lab=(q,txt)=>{ const t=svgT(x0+q.p*ps+6,Y(q.y)+4,`${txt} ${fmt(q.p,3)} ksf`,{fs:10.5}); if(FIG_STATIC) return t; const r=pAt(q.y); return fg(`${txt}: `+(r?r.tip:fmt(q.p,3)+" ksf"),"tab-loads|o-eh",t); };
+  const lab=(q,txt,dy=4)=>{ const t=svgT(x0+q.p*ps+6,Y(q.y)+dy,`${txt} ${fmt(q.p,3)} ksf`,{fs:10.5}); if(FIG_STATIC) return t; const r=pAt(q.y); return fg(`${txt}: `+(r?r.tip:fmt(q.p,3)+" ksf"),"tab-loads|o-eh",t); };
   const sBase=sP.reduce((a,q)=>q.y<a.y?q:a,sP[0]), sTop=sP.reduce((a,q)=>q.y>a.y?q:a,sP[0]), bBase=bP.reduce((a,q)=>q.y<a.y?q:a,bP[0]);
-  b+=lab(sBase,"stem base")+lab(sTop,"seat")+(dP? (dP.f>0? svgT(x0+bBase.p*ps+6,Y(bBase.y)-10,`diaphragm ${fmt(bBase.p,3)} ksf`,{fs:10.5,c:"#1f3a5f"}) : "")
-    : (bw.w.length&&Math.abs(bBase.p-sTop.p)>1e-6?lab({y:bBase.y+0.25,p:bBase.p},"backwall base"):""));
-  if(st.pTop) b+=fg(`Soil above the stem top: resultant at the seat\nV_top = ${fF(st.pTop.V,3)} kip/ft over h = ${fF(st.pTop.h)} ft (applied in the V&M integration, §6.1)`,"tab-vm|o-vm-stem",svgT(x0+8,Y(g.hstem)-8,`soil above the stem top: resultant ${fmt(st.pTop.V,2)} kip/ft at the seat (in V&M)`,{fs:9.5,c:"#555"}));
+  const bwL=!dP&&bw.w.length&&Math.abs(bBase.p-sTop.p)>1e-6;   // ABFG: backwall base above the seat line, seat below it, the soil note above both
+  b+=lab(sBase,"stem base")+lab(sTop,"seat",bwL?15:4)+(dP? (dP.f>0? svgT(x0+bBase.p*ps+6,Y(bBase.y)-10,`diaphragm ${fmt(bBase.p,3)} ksf`,{fs:10.5,c:"#1f3a5f"}) : "")
+    : (bwL?lab(bBase,"backwall base",-4):""));
+  if(st.pTop) b+=fg(`Soil above the stem top: resultant at the seat\nV_top = ${fF(st.pTop.V,3)} kip/ft over h = ${fF(st.pTop.h)} ft (applied in the V&M integration, §6.1)`,"tab-vm|o-vm-stem",svgT(x0+Math.max(0,bBase.p)*ps+6,Y(g.hstem)-(dP?26:20),`soil above the stem top: resultant ${fmt(st.pTop.V,2)} kip/ft at the seat (in V&M)`,{fs:9.5,c:"#555"}));
   // EE I point loads (ΔP_AE, wall inertia) and the girder/superstructure force at the seat
   (st.ptsEQ||[]).forEach(q=>{ const y=g.hstem-q.s; b+=fg(`Extreme Event I point load on the stem\nP = ${fF(q.P,3)} kip/ft at z = ${fF(y)} ft (ΔP_AE wall share or wall inertia; worked in §3.6a and §5.2)`,"tab-stab|o-mo",svgArrow(x0+150,Y(y),x0+4,Y(y),"#c62828",1.6)+svgT(x0+154,Y(y)+4,`${fmt(q.P,2)} kip/ft`,{fs:10,c:"#c62828"})); });
   b+=svgT(10,18,`Lateral pressure on the back face — ${esc(sel.replace(/^ls:|^c?load:/,""))}${sel.startsWith("ls:")?" (factored)":" (γ = 1.0)"}`,{b:1,fs:12});
@@ -9629,9 +9633,9 @@ function svgRebarDims(R){
   b+=call(xsb+0.3,g.tf+g.hstem*0.6,`A1 #${rf.stem.size} @ ${fmt(+rf.stem.sp,1)}"`,"#7a1f1f",tA1,"tab-struct|o-str-Stem");
   b+=call(xsb+0.3,g.tf+g.hstem+g.hbw*0.5,`B1 #${rf.bw.size} @ ${fmt(+rf.bw.sp,1)}"`,"#1f3a5f",tB1,"tab-struct|o-str-Backwall");
   b+=call(0.3,yBot+0.35,`C1 #${rf.toe.size} @ ${fmt(+rf.toe.sp,1)}"`,"#1a7f37",tC1,"tab-struct|o-str-Toe");
-  b+=call(B-2.2,g.tf-cF-0.45,`D1 #${rf.heel.size} @ ${fmt(+rf.heel.sp,1)}"`,"#b8860b",tD1,"tab-struct|o-str-Heel");
+  b+=call(B+8/sc,g.tf-cF-4/sc,`D1 #${rf.heel.size} @ ${fmt(+rf.heel.sp,1)}"`,"#b8860b",tD1,"tab-struct|o-str-Heel");
   // development / lap extents
-  if(dw){ b+=dimV(Y(g.tf),Y(hookY),X(xA)+18,`ℓdh ${fmt(dw.ldh,1)}" (avail. ${fmt(dw.lAv,1)}")`);
+  if(dw){ b+=dimV(Y(g.tf),Y(hookY),X(xA)+18,"")+svgT(X(B)+8,Y(g.tf)+36,`A1 dowel ℓdh ${fmt(dw.ldh,1)}" (avail. ${fmt(dw.lAv,1)}")`,{fs:10.5,c:"#c62828"});   // ABFG: the text beside the footing (it was longer than the footing is deep)
     if(lap>0) b+=dimV(Y(g.tf+lap),Y(g.tf),X(xA)+44,`lap ${fmt(lap*12,1)}"${dw.lapProv>0?"":" req."}`); }
   b+=dimH(X(xsb),X(xsb+R.checks.toeFlex.ld/12),Y(0)+20,`C1 ℓd past the stem ${fmt(R.checks.toeFlex.ld,1)}"`,14);
   // overall dimensions
@@ -9639,8 +9643,8 @@ function svgRebarDims(R){
   b+=dimH(X(0),X(B),Y(0)+74,`B = ${fmt(B,2)}'`);
   b+=dimV(Y(g.tf),Y(0),X(0)-14,`t_f ${fmt(g.tf,2)}'`)+dimV(Y(g.tf+g.hstem),Y(g.tf),X(0)-14,`h_stem ${fmt(g.hstem,2)}'`)+dimV(Y(Ht),Y(g.tf+g.hstem),X(0)-14,`h_bw ${fmt(g.hbw,2)}'`);
   b+=dimH(X(xbwF),X(xbwF+g.tbw),Y(Ht)-12,`t_bw ${fmt(g.tbw,2)}'`)+dimH(X(xsb-g.tst),X(xsb),Y(g.tf+g.hstem)+14,`t_st ${fmt(g.tst,2)}'`,12);
-  b+=svgT(X(B)+8,Y(g.tf)+12,`covers: wall ${fmt(m.coverT,1)}", footing ${fmt(m.coverF,1)}"`,{fs:9.5,c:"#555"});
-  if(onP) b+=svgT(X(B)+8,Y(g.tf)+26,`bottom mat at c_F, between`,{fs:9.5,c:"#555"})+svgT(X(B)+8,Y(g.tf)+38,`the pile heads (emb. ${fmt(+S.piles.embed||0,1)}")`,{fs:9.5,c:"#555"});
+  b+=svgT(X(B)+8,Y(g.tf)+21,`covers: wall ${fmt(m.coverT,1)}", footing ${fmt(m.coverF,1)}"`,{fs:9.5,c:"#555"});
+  if(onP) b+=svgT(X(B)+8,Y(g.tf)+50,`bottom mat at c_F, between`,{fs:9.5,c:"#555"})+svgT(X(B)+8,Y(g.tf)+62,`the pile heads (emb. ${fmt(+S.piles.embed||0,1)}")`,{fs:9.5,c:"#555"});
   return svgWrap(W,Hp,b,680);
 }
 
@@ -9668,7 +9672,7 @@ function svgSeatPlan(R){
   if(c>0) b+=`<rect x="${X(xc-Lp/2-c)}" y="${Y(-Wp/2-c)}" width="${(Lp+2*c)*sc}" height="${(Wp+2*c)*sc}" fill="rgba(31,58,95,0.06)" stroke="#1f3a5f" stroke-dasharray="6 3"${FIG_STATIC?"":fia(`A₂ (Fig. 5.6.5-1 concept), concentric with the pad\nA₂ = (L_pad + 2c)(W_pad + 2c) = (${fF(Lp,1)} + 2·${fF(c,1)})(${fF(Wp,1)} + 2·${fF(c,1)}) = ${fF(bs.A2,0)} in²\nm = √(A₂/A₁) = √(${fF(bs.A2,0)}/${fF(bs.A1,0)}) = ${fF(bs.mRaw,3)} ≤ 2 → m = ${fF(bs.m,3)}`,J)}/>`;
   const padTip=`Bearing pad, girder ${bs.pgirder}: A₁ = L_pad·W_pad = ${fF(Lp,1)} × ${fF(Wp,1)} = ${fF(bs.A1,0)} in²`+(isGov?`\nP_u = P_u,girder/n_b = ${fF(bs.PuG)}/${bs.nBg} = ${fF(bs.Pu)} kip (${bs.pls})\nq_b = P_u/A₁ = ${fF(bs.Pu)}/${fF(bs.A1,0)} = ${fF(bs.qb,3)} ksi\nq_R = φ_b(0.85f'_c)m = ${fF(bs.phiB,2)}(0.85 × ${fF(S.mat.fc,1)})(${fF(bs.m,3)}) = ${fF(bs.qR,3)} ksi\nq_b/q_R = ${fF(bs.dc,3)}`:`\nm = ${fF(bs.m,3)}; the factored load and q_b/q_R are worked for the governing girder ${R.checks.bearingSeat.pgirder} in §5.6`);
   b+=`<rect x="${X(xc-Lp/2)}" y="${Y(-Wp/2)}" width="${Lp*sc}" height="${Wp*sc}" fill="#c9c3b3" stroke="#333" stroke-width="1.4"${FIG_STATIC?"":fia(padTip,J)}/>`;
-  b+=fg(padTip,J,svgT(X(xc),Y(0)+4,`pad ${fmt(Lp,1)}" × ${fmt(Wp,1)}"`,{a:"middle",fs:10}));
+  b+=fg(padTip,J,svgT(X(xc),Y(0)-3,"pad",{a:"middle",fs:10})+svgT(X(xc),Y(0)+10,`${fmt(Lp,1)}" × ${fmt(Wp,1)}"`,{a:"middle",fs:10}));
   b+=fg(`c_front = 12·a_f − L_pad/2 = 12(${fF(g.brgFront,3)}) − ${fF(Lp,1)}/2 = ${fF(bs.cFront,1)} in (pad to the seat front edge; a_f = CL bearing from the front face of the stem, panel I-1)`,J,dimH(X(0),X(xc-Lp/2),Y(Wp/2)+22,`c_front ${fmt(bs.cFront,1)}"`));
   b+=fg(`c_back = (a_brg + t_bw)·12 − L_pad/2, a_brg = t_st − t_bw − a_f: (${fF(g.brgSetback,3)} + ${fF(g.tbw,3)})(12) − ${fF(Lp,1)}/2 = ${fF(bs.cBack,1)} in (pad to the stem back face)`,J,dimH(X(xc+Lp/2),X(seatIn+tbwIn+eIn),Y(Wp/2)+22,`c_back ${fmt(bs.cBack,1)}"`));
   if(OFs) b+=fg(`c_bw = (t_st − t_bw − e − a_f)·12 − L_pad/2 = (a_brg − e)·12 − L_pad/2 = (${fF(g.brgSetback*12,1)} − ${fF(eIn,1)}) − ${fF(Lp,1)}/2 = ${fF(OFs.cBw,1)} in (pad to the inset backwall's front face; < 0 = the pad runs into the backwall)`,J,dimH(X(xc+Lp/2),X(seatIn),Y(-Wp/2)-14,`c_bw ${fmt(OFs.cBw,1)}"`));
@@ -10071,7 +10075,8 @@ function drawFBD(){
   const L=R.comboRows(govC);
   const B=g.Ltoe+g.tsb+g.Lheel, soilTop=g.tf+g.soilH, Htot=g.tf+g.hstem+g.hbw;
   const worldH=Math.max(Htot,soilTop)+1;
-  const ml=60,mr=150,mt=120,mb=110, drawW=560;
+  const nV=L.rows.filter(r=>Math.abs(r.V)>0.05).length;
+  const ml=60,mr=215,mt=Math.max(120,64+15*nV),mb=110, drawW=560;   // ABFG: room for the longest H label at the right and for every staggered V arrow at the top (both were cut off)
   const sc=Math.min(drawW/B,380/worldH);
   const W=ml+mr+B*sc, Hpx=mt+mb+worldH*sc;
   const X=x=>ml+x*sc, Y=y=>mt+(worldH-y)*sc;
@@ -10091,7 +10096,7 @@ function drawFBD(){
     const tipY=Y(topSurf), tailY=tipY-34-stag;
     const anch=(i%2)?'end':'start', tx=(i%2)?x-4:x+4;
     s+=`<line x1="${x}" y1="${tailY}" x2="${x}" y2="${tipY}" stroke="#1f3a5f" stroke-width="1.8" marker-end="url(#arr)"/>
-        <text x="${tx}" y="${tailY-3}" text-anchor="${anch}" font-size="11.5" font-family="Times New Roman" fill="#1f3a5f">${r.k} ${fmt(r.V)}k @ x̄=${fmt(r.x)}'</text>`;
+        <text x="${tx}" y="${tailY-3}" text-anchor="${anch}" font-size="11.5" font-family="Times New Roman" ${SVGHALO} fill="#1f3a5f">${r.k} ${fmt(r.V)}k @ x̄=${fmt(r.x)}'</text>`;
   });
   // horizontal force arrows (driving, toward toe) at z̄ — from the right; labels listed without overlap
   const hRows=L.rows.filter(r=>Math.abs(r.H)>0.05);
@@ -10101,7 +10106,7 @@ function drawFBD(){
     // separate coincident labels vertically (loads acting at the same z̄)
     let ly=y+4; for(let j2=0;j2<i;j2++){ if(Math.abs(hYs[j2]-y)<14) ly+=14; }
     s+=`<line x1="${X(B)+len}" y1="${y}" x2="${X(B)}" y2="${y}" stroke="#8a5a2b" stroke-width="1.8" marker-end="url(#arr)"/>
-        <text x="${X(B)+len+4}" y="${ly}" font-size="11.5" font-family="Times New Roman" fill="#8a5a2b">${r.k} ${fmt(r.H)}k @ z̄=${fmt(r.z)}'</text>`;
+        <text x="${X(B)+len+4}" y="${ly}" font-size="11.5" font-family="Times New Roman" ${SVGHALO} fill="#8a5a2b">${r.k} ${fmt(r.H)}k @ z̄=${fmt(r.z)}'</text>`;
   });
   // reaction: distribution + resultant
   const xbarL=(L.sMv-L.sMh)/L.sV;
@@ -10110,21 +10115,21 @@ function drawFBD(){
     R.qSegs.forEach(sg=>{
       s+=`<polygon points="${X(sg.x0)},${Y(0)} ${X(sg.x1)},${Y(0)} ${X(sg.x1)},${Y(0)+sg.q1*qsc} ${X(sg.x0)},${Y(0)+sg.q0*qsc}" fill="rgba(26,127,55,0.25)" stroke="#1a7f37"/>`;
     });
-    s+=`<text x="${X(0)}" y="${Y(0)+qmax*qsc+14}" font-size="11.5" font-family="Times New Roman" fill="#1a7f37">q = ${fmt(R.checks.bearing.q)} ksf over B′${R.checks.bearing.eL>1e-9?(fn.matl==="soil"?" × L′":" (corner peak; diagram averaged along L)"):""}</text>`;
+    s+=`<text x="${X(Math.max(...R.qSegs.map(sg=>sg.x1)))+6}" y="${Y(0)+qmax*qsc/2+4}" font-size="11.5" font-family="Times New Roman" ${SVGHALO} fill="#1a7f37">q = ${fmt(R.checks.bearing.q)} ksf over B′${R.checks.bearing.eL>1e-9?(fn.matl==="soil"?" × L′":" (corner peak; diagram averaged along L)"):""}</text>`;
   } else if(fn.branch==="pile" && R.checks.pileComp && R.checks.pileComp.det){
     const det=R.checks.pileComp.det, act=activePiles(), rows={};
     act.forEach((pp,i)=>{const k=pp.x.toFixed(3);(rows[k]=rows[k]||{x:pp.x,P:0}).P+=det.loads[i];});
     const rr=Object.values(rows), Pmax=Math.max(...rr.map(r=>Math.abs(r.P)),0.01);
     rr.forEach(r=>{ const x=X(B/2+r.x), len=14+30*Math.abs(r.P)/Pmax;
       s+=`<line x1="${x}" y1="${Y(0)+len}" x2="${x}" y2="${Y(0)}" stroke="#1a7f37" stroke-width="2" marker-end="url(#arr)"/>
-          <text x="${x}" y="${Y(0)+len+12}" text-anchor="middle" font-size="10.5" font-family="Times New Roman" fill="#1a7f37">${fmt(r.P,0)}k</text>`;});
+          <text x="${x}" y="${Y(0)+len+12}" text-anchor="middle" font-size="10.5" font-family="Times New Roman" ${SVGHALO} fill="#1a7f37">${fmt(r.P,0)}k</text>`;});
   }
   const xr=X(xbarL);
   s+=`<line x1="${xr}" y1="${Y(0)+64}" x2="${xr}" y2="${Y(0)}" stroke="#c62828" stroke-width="2.4" marker-end="url(#arr)"/>
-      <text x="${xr+4}" y="${Y(0)+62}" font-size="12" font-family="Times New Roman" fill="#c62828">R = ΣγV = ${fmt(L.sV)}k @ x̄ = ${fmt(xbarL)}′</text>`;
+      <text x="${xr+4}" y="${Y(0)+62}" font-size="12" font-family="Times New Roman" ${SVGHALO} fill="#c62828">R = ΣγV = ${fmt(L.sV)}k @ x̄ = ${fmt(xbarL)}′</text>`;
   // toe reference
   s+=`<circle cx="${X(0)}" cy="${Y(0)}" r="3.5" fill="#333"/>
-      <text x="${X(0)+6}" y="${Y(0)-8}" text-anchor="start" font-size="11.5" font-family="Times New Roman" fill="#333">toe (moment origin)</text>`;
+      <text x="${X(0)+6}" y="${Y(0)-8}" text-anchor="start" font-size="11.5" font-family="Times New Roman" ${SVGHALO} fill="#333">toe (moment origin)</text>`;
   s+=dimH(X(0),X(B),Y(0)+92,"B = "+fmt(B)+"'");
   s+=`</svg>`;
   el.innerHTML=s;
@@ -10425,11 +10430,12 @@ function ensure3D(container){
   container.appendChild(lrend.domElement);
   const controls=new THREE.OrbitControls(cam,rend.domElement);
   controls.enableDamping=true; controls.dampingFactor=0.1;
-  scene.add(new THREE.AmbientLight(0xffffff,0.78));
-  const dl=new THREE.DirectionalLight(0xffffff,0.55); dl.position.set(0.6,1.2,0.8); scene.add(dl);
+  scene.add(new THREE.AmbientLight(0xffffff,0.34)); scene.add(new THREE.HemisphereLight(0xffffff,0xb9b3a4,0.28));   // AB3G: less flat light, so the faces of the concrete read apart
+  const dl=new THREE.DirectionalLight(0xffffff,0.45); dl.position.set(0.6,1.2,0.8); scene.add(dl);
   const dl2=new THREE.DirectionalLight(0xffffff,0.28); dl2.position.set(-0.7,0.6,-0.6); scene.add(dl2);
   const grp=new THREE.Group(); scene.add(grp);
   D3={renderer:rend,labelRenderer:lrend,scene,camera:cam,controls,group:grp,container};
+  controls.addEventListener('start',()=>{ D3.view=null; });   // AB3G: the user has moved the view: it is kept as it is
   const resize=()=>{ const w=container.clientWidth||600,h=container.clientHeight||500;
     cam.aspect=w/h; cam.updateProjectionMatrix(); rend.setSize(w,h); lrend.setSize(w,h); };
   D3.resize=resize; resize();
@@ -10452,23 +10458,72 @@ function d3ClearGroup(){
 }
 // in-canvas sprite label (renders in WebGL so it appears in the PDF snapshot too)
 function d3Label(text, cls){
-  const dim=(cls==='dim'), fontPx=dim?38:44, pad=8;
+  const dim=(cls==='dim'), fontPx=dim?38:44, pad=8, rows=String(text).split("\n");   // AB3G: "\n" starts a new row
   const meas=document.createElement('canvas').getContext('2d');
   meas.font=`${dim?'italic ':''}${fontPx}px 'Times New Roman', serif`;
-  const w=Math.ceil(meas.measureText(text).width)+pad*2, hpx=fontPx+pad*2;
+  const w=Math.ceil(Math.max(...rows.map(t=>meas.measureText(t).width)))+pad*2, hpx=fontPx*rows.length+pad*2;
   const cv=document.createElement('canvas'); cv.width=w; cv.height=hpx;
   const ctx=cv.getContext('2d');
   ctx.font=`${dim?'italic ':''}${fontPx}px 'Times New Roman', serif`;
   ctx.fillStyle=dim?'rgba(255,255,255,0.72)':'rgba(255,255,255,0.88)'; ctx.fillRect(0,0,w,hpx);
   ctx.strokeStyle=dim?'#a7a79d':'#787870'; ctx.lineWidth=2; ctx.strokeRect(1,1,w-2,hpx-2);
-  ctx.fillStyle=dim?'#555':'#111'; ctx.textBaseline='middle'; ctx.fillText(text,pad,hpx/2+1);
+  ctx.fillStyle=dim?'#555':'#111'; ctx.textBaseline='middle'; rows.forEach((t,i)=>ctx.fillText(t,pad,pad+fontPx*(i+0.5)+1));
   const tex=new THREE.CanvasTexture(cv); tex.minFilter=THREE.LinearFilter; tex.needsUpdate=true;
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
-  const hWorld=Math.max(0.55,(D3.modelSpan||20)*(dim?0.033:0.038));
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true,sizeAttenuation:false}));
+  const hWorld=(dim?0.0235:0.026)*hpx/(fontPx+pad*2);   // AB3G: a constant size on the screen (sizeAttenuation off), a row about 1/30 of the height of the view, at any zoom
   sp.scale.set(hWorld*w/hpx, hWorld, 1); sp.renderOrder=999; sp._isLabel=true;
   return sp;
 }
 
+/* AB3G (2026-12-23, engineer request "see what we can do to improve the graphics, drawings and 3d model"). Display only: no computed value
+   changes. Solid arrows; one label for girder loads that are the same at every girder; dimension lines with extension lines; the true H-section
+   of the piles; the reinforcement of Tab 5 §5.7 as a layer (per-browser key abutcalc_d3Rebar_v1, '1' = shown, absent = hidden; not in S, so the
+   project, the autosave and Export JSON are unchanged); each view fitted to the frame. */
+const AB3G_KEY="abutcalc_d3Rebar_v1", AB3G_BARX=2;   // bars drawn at AB3G_BARX × their diameter, to be seen at the scale of the wall (stated in the legend)
+let ab3gShow=null;
+function d3RebarShow(){ if(ab3gShow===null){ try{ ab3gShow=localStorage.getItem(AB3G_KEY)==="1"; }catch(e){ ab3gShow=false; } } return ab3gShow; }
+function d3RebarSet(on){ ab3gShow=!!on; try{ localStorage.setItem(AB3G_KEY,on?"1":"0"); }catch(e){} }
+// solid arrow from its tail at origin, len long to the tip
+function d3Arrow(dir,origin,len,color){
+  len=Math.max(0.4,len); const u=dir.clone().normalize(), hl=Math.min(1.1,0.28*len), mat=new THREE.MeshLambertMaterial({color,emissive:color,emissiveIntensity:0.35}), a=new THREE.Group();
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.09*hl,0.09*hl,len-hl,8),mat); sh.position.y=(len-hl)/2; a.add(sh);
+  const hd=new THREE.Mesh(new THREE.ConeGeometry(0.3*hl,hl,12),mat); hd.position.y=len-hl/2; a.add(hd);
+  a.position.copy(origin); a.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),u); D3.group.add(a); return a; }
+// dimension from a to c, its line moved by off, with extension lines, end ticks and the text beyond the line
+function d3Dim(a,c,off,txt){ const p=a.clone().add(off), q=c.clone().add(off), n=off.clone().normalize(), d=q.clone().sub(p).normalize(), t=0.012*(D3.modelSpan||20);
+  const tk=v=>[v.clone().add(n.clone().add(d).multiplyScalar(t)),v.clone().sub(n.clone().add(d).multiplyScalar(t))], e=n.clone().multiplyScalar(t);
+  D3.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([p,q, a.clone().add(e),p.clone().add(e), c.clone().add(e),q.clone().add(e), ...tk(p),...tk(q)]),new THREE.LineBasicMaterial({color:0x444444})));
+  const l=d3Label(txt,'dim'); l.position.copy(p.clone().add(q).multiplyScalar(0.5)).add(n.clone().multiplyScalar(2.2*t)); D3.group.add(l); return l; }
+// girder loads P, Vx, Vy at each bearing; a component that is the same at every girder gets one label, at the last girder
+function d3GirderLoads(beams,pos,Lab,at,T,scaleF){
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z), on=pos.map((yb,i)=>({yb,i})).filter(o=>Math.abs(o.yb)<=Lab/2+0.01);
+  [["P",D3COL.P,()=>V(0,-1,0),0.4],["Vx",D3COL.Vx,v=>V(-Math.sign(v),0,0),0.35],["Vy",D3COL.Vy,v=>V(0,0,Math.sign(v)),0.7]].forEach(([k,col,dirOf,dy])=>{ if(!T[k]) return;
+    const L=on.filter(o=>Math.abs(beams[o.i][k])>0.05), same=L.length===on.length&&L.length>1&&L.every(o=>fmt(beams[o.i][k])===fmt(beams[L[0].i][k]));
+    L.forEach((o,n)=>{ const v=beams[o.i][k], len=Math.abs(v)*scaleF, bp=at(o.yb), dir=dirOf(v), tail=bp.clone().sub(dir.clone().multiplyScalar(len));
+      d3Arrow(dir,tail,len,col); if(!T.dims||(same&&n<L.length-1)) return;
+      const l=d3Label(k+' = '+fmt(v)+' k'+(same?' each girder':'')); l.position.copy((k==="P"?tail:bp).clone().add(V(0,dy,0))); D3.group.add(l); }); }); }
+// H-pile outline in plan as [x, z] offsets, ft: x normal to the abutment, z along it; weak axis bent by the longitudinal load = web along z
+function d3HPts(sk,weak){ const d=sk.d/12, bf=sk.bf/12, tf=sk.tf/12, tw=sk.tw/12;
+  return [[-bf/2,-d/2],[bf/2,-d/2],[bf/2,-d/2+tf],[tw/2,-d/2+tf],[tw/2,d/2-tf],[bf/2,d/2-tf],[bf/2,d/2],[-bf/2,d/2],[-bf/2,d/2-tf],[-tw/2,d/2-tf],[-tw/2,-d/2+tf],[-bf/2,-d/2+tf]].map(q=>weak? q : [q[1],q[0]]); }
+/* the bars of the Tab 5 §5.7 schedule, conventional and semi-integral abutments (positions: abdwBars, as drawing sheet 3), at their spacings along
+   the abutment; not drawn: approach slab, shelf, wingwall, seat mat and end diaphragm bars */
+function d3Rebar(R,cx){
+  const G=abdwGeo(R), B=abdwBars(G,R), rf=S.reinf, leg=[], ft=v=>v/12, up=new THREE.Vector3(0,1,0), cT=+S.mat.coverT, cF=+S.mat.coverF;
+  const add=(size,color,segs,txt)=>{ if(!segs.length||!BARS[size]) return; const r=ft(BARS[size].db)*AB3G_BARX, m=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5,0.5,1,8),new THREE.MeshLambertMaterial({color}),segs.length), q=new THREE.Quaternion(), M4=new THREE.Matrix4();
+    segs.forEach(([a,b],i)=>{ const p=new THREE.Vector3(ft(a[0])-cx,ft(a[1]),ft(a[2])), e=new THREE.Vector3(ft(b[0])-cx,ft(b[1]),ft(b[2])), d=e.clone().sub(p), L=d.length(); q.setFromUnitVectors(up,d.normalize());
+      m.setMatrixAt(i,M4.compose(p.add(e).multiplyScalar(0.5),q,new THREE.Vector3(r,L,r))); });
+    m.frustumCulled=false; m.userData.rebar=txt; D3.group.add(m); leg.push([color,txt]); };
+  const along=(L,cov,sp)=>{ const w=L-2*cov, n=sp>0? Math.floor(w/sp+1e-9) : 0, z=[]; for(let i=0;i<=n;i++) z.push(-n*sp/2+i*sp); return z; };
+  const each=(zs,poly)=>[].concat(...zs.map(z=>poly.slice(1).map((p,i)=>[[...poly[i],z],[...p,z]]))), lng=(pts,L,cov)=>pts.map(p=>[[p[0],p[1],-L/2+cov],[p[0],p[1],L/2-cov]]), nm=(o)=>' #'+o.size+' @ '+(+o.sp)+' in';
+  const zS=along(G.Lab,cT,+rf.stem.sp);
+  add(rf.stem.size,0xc62828,each(zS,B.dowel).concat(each(zS,B.stem)),'A1'+nm(rf.stem)+', stem back face and dowel');
+  if(B.bw) add(rf.bw.size,0x1f3a5f,each(along(G.Lab,cT,+rf.bw.sp),B.bw),'B1'+nm(rf.bw)+', backwall back face');
+  add(rf.toe.size,0x1a7f37,each(along(G.Lftg,cF,+rf.toe.sp),B.toe),'C1'+nm(rf.toe)+', toe bottom');
+  add(rf.heel.size,0xb8860b,each(along(G.Lftg,cF,+rf.heel.sp),B.heel),'D1'+nm(rf.heel)+', heel top');
+  if(B.stemH.length) add(rf.stemH.size,0x6b6b62,lng(B.stemH,G.Lab,cT),'Stem horizontal'+nm(rf.stemH)+', each face');
+  if(B.bwH.length) add(rf.bwH.size,0x8a8a80,lng(B.bwH,G.Lab,cT),'Backwall horizontal'+nm(rf.bwH)+', each face');
+  if(B.ftgL.length) add(rf.ftgL.size,0x4f5b66,lng(B.ftgL,G.Lftg,cF),'Footing longitudinal'+nm(rf.ftgL)+', top and bottom');
+  return leg; }
 /* ABEL (2026-11-10): the elevations of Tab 1 §1.1a in the 3D view (dimensions on): a line from the face to the label at the end z of the wall,
    front-face levels to the left (toward the span), back-face levels to the right; yOf maps a mark to the model's y (the drawn pile tip) */
 const abBrgH3D=()=>{ const v=abElNum("geom.elBrgH",true); return v!==null? v/12 : 0.5; };   // ABEL2: the 3D bearing pad height, ft (0.5 schematic when no bearing height is entered)
@@ -10576,6 +10631,7 @@ function build3DIntegral(R){
   const Q=R.iab, I=S.iab, Pp=Q.pile, sk=Pp.sk, T=S.ui.d3Tog, sel=S.ui.d3Sel||"ls:Strength I", grp=D3.group; d3ClearGroup(); D3.piles=[];
   const b=+I.b, hc=+I.hc, hd=+I.hd, H=hc+hd, Lab=+S.geom.Lab, th=+S.geom.skew||0, cx=b/2, M=d3Mats(T);
   const P=(xl,y,zt)=> new THREE.Vector3(xl-cx, y, zt);
+  D3.modelSpan=Math.max(b,Lab,H);   // AB3G: the label size follows the model from the first drawing on (the exact span is set below)
   // wall: pile cap (0 … h_c) and end diaphragm (h_c … H) — monolithic; the edge at h_c marks the seat level (construction joint)
   d3Add(d3SecGeo([[-cx,0],[b-cx,0],[b-cx,hc],[-cx,hc]],Lab),M.wall,M.ed);
   d3Add(d3SecGeo([[-cx,hc],[b-cx,hc],[b-cx,H],[-cx,H]],Lab),M.wall,M.ed);
@@ -10590,10 +10646,8 @@ function build3DIntegral(R){
     const Df=Math.min(Math.max(0,+I.Dfront||0),H); if(Df>0){ const ms=new THREE.Mesh(new THREE.BoxGeometry(4,Df,Lab),mat.clone()); ms.position.set(-cx-2,Df/2,0); grp.add(ms); } }
   // piles: one row on the cap centreline, spaced along the abutment; H-section, web parallel to the abutment CL (weak) or normal to it (strong)
   const emb=Math.max(0,+I.embed||0)/12, Lfull=Math.max(1,+I.Lpile||20), Lp=Math.min(Lfull,Math.max(8,1.5*H)), weak=Pp.weak;
-  if(T.piles){ const d=sk.d/12, bf=sk.bf/12, tf=sk.tf/12, tw=sk.tw/12;
-    // plan section, x normal to the abutment, z along it: weak → the web (depth d) along z, flanges (b_f) along x; strong → turned 90°
-    const hs=[[-bf/2,-d/2],[bf/2,-d/2],[bf/2,-d/2+tf],[tw/2,-d/2+tf],[tw/2,d/2-tf],[bf/2,d/2-tf],[bf/2,d/2],[-bf/2,d/2],[-bf/2,d/2-tf],[-tw/2,d/2-tf],[-tw/2,-d/2+tf],[-bf/2,-d/2+tf]];
-    Pp.xs.forEach((z,i)=>{ const pts=hs.map(q=>weak? [q[0],z+q[1]] : [q[1],z+q[0]]);
+  if(T.piles){ const hs=d3HPts(sk,weak);   // plan section: weak → the web along z; strong → turned 90° (AB3G: d3HPts, shared with the pile footing)
+    Pp.xs.forEach((z,i)=>{ const pts=hs.map(q=>[q[0],z+q[1]]);
       const mesh=new THREE.Mesh(d3PlanGeo(pts,-Lp,Lp+emb),new THREE.MeshLambertMaterial({color:0x8891a0, transparent:!!T.wire, opacity:T.wire?0.5:1, wireframe:!!T.wire}));
       grp.add(mesh); D3.piles.push({no:i+1, mesh}); });
     d3PileHL(); }
@@ -10602,35 +10656,29 @@ function build3DIntegral(R){
   let maxF=1e-6;
   pb.beams.forEach(q=>{ if(T.P)maxF=Math.max(maxF,Math.abs(q.P)); if(T.Vx)maxF=Math.max(maxF,Math.abs(q.Vx)); if(T.Vy)maxF=Math.max(maxF,Math.abs(q.Vy)); });
   const refLen=Math.max(4, 0.42*Math.max(H,2*b)), scaleF=refLen/maxF;
-  const mkArrow=(dir,origin,len,color)=>{ const a=new THREE.ArrowHelper(dir.clone().normalize(),origin,Math.max(0.4,len),color,Math.min(1.1,0.28*Math.max(0.4,len)),0.5*Math.min(1.1,0.28*Math.max(0.4,len))); grp.add(a); return a; };
-  pos.forEach((yb,i)=>{ if(Math.abs(yb)>Lab/2+0.01) return; const bp=P(b/2,hc,yb), q=pb.beams[i];
-    if(T.P && Math.abs(q.P)>0.05){ const len=Math.abs(q.P)*scaleF, top=bp.clone().add(new THREE.Vector3(0,len,0)); mkArrow(new THREE.Vector3(0,-1,0),top,len,D3COL.P);
-      if(T.dims){ const l=d3Label('P='+fmt(q.P)+' k'); l.position.copy(top.clone().add(new THREE.Vector3(0,0.4,0))); grp.add(l);} }
-    if(T.Vx && Math.abs(q.Vx)>0.05){ const len=Math.abs(q.Vx)*scaleF, dir=new THREE.Vector3(-Math.sign(q.Vx),0,0); mkArrow(dir,bp.clone().sub(dir.clone().multiplyScalar(len)),len,D3COL.Vx);
-      if(T.dims){ const l=d3Label('Vx='+fmt(q.Vx)+' k'); l.position.copy(bp.clone().add(new THREE.Vector3(0,0.35,0))); grp.add(l);} }
-    if(T.Vy && Math.abs(q.Vy)>0.05){ const len=Math.abs(q.Vy)*scaleF, dir=new THREE.Vector3(0,0,Math.sign(q.Vy)); mkArrow(dir,bp.clone().sub(dir.clone().multiplyScalar(len)),len,D3COL.Vy);
-      if(T.dims){ const l=d3Label('Vy='+fmt(q.Vy)+' k'); l.position.copy(bp.clone().add(new THREE.Vector3(0,0.7,0))); grp.add(l);} } });
+  const mkArrow=d3Arrow;   // AB3G
+  d3GirderLoads(pb.beams,pos,Lab,yb=>P(b/2,hc,yb),T,scaleF);   // AB3G
   // earth pressure on the back face over H: the shape of K·γ·z with K of the wall movement (expansion, §10.3)
   if(T.eh && pb.fEH>0 && Q.Kexp>0){ const gs=+S.soil.gamma, rows=6, cols=Math.max(2,Math.min(5,Math.round(Lab/12))), pMax=pb.fEH*Q.Kexp*gs*H, pScale=Math.max(2.0,0.30*Math.max(2*b,H))/Math.max(1e-6,pMax);
     for(let r=0;r<rows;r++){ const y=H*(r+0.5)/rows, p=pb.fEH*Q.Kexp*gs*(H-y);
       for(let c2=0;c2<cols;c2++){ const zt=-Lab/2+Lab*(c2+0.5)/cols, len=p*pScale; if(len>0.15) mkArrow(new THREE.Vector3(-1,0,0),P(b,y,zt).add(new THREE.Vector3(len,0,0)),len,D3COL.EH); } }
-    if(T.dims){ const l=d3Label('EH: K = '+fmt(Q.Kexp,3)+' (expansion, §10.3)'); l.position.copy(P(b,H/3,Lab/2).add(new THREE.Vector3(0.5,0,0))); grp.add(l); } }
+    if(T.dims){ const l=d3Label('EH: K = '+fmt(Q.Kexp,3)+' (expansion, §10.3)'); l.position.copy(P(b,H/3,-Lab/2).add(new THREE.Vector3(0.5,0,0))); grp.add(l); } }
   // key dimensions
-  if(T.dims){ const addDim=(a,c,txt)=>{ grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([a,c]),new THREE.LineBasicMaterial({color:0x777}))); const l=d3Label(txt,'dim'); l.position.copy(a.clone().add(c).multiplyScalar(0.5)); grp.add(l); };
-    addDim(P(0,-0.6,-Lab/2),P(b,-0.6,-Lab/2),'b = '+fmt(b)+' ft');
-    addDim(P(b,H+0.3,-Lab/2),P(b,H+0.3,Lab/2),'L_ab = '+fmt(Lab)+' ft');
-    const l=d3Label('H = h_d + h_c = '+fmt(H)+' ft','dim'); l.position.copy(P(0,H/2,-Lab/2-0.6)); grp.add(l);
-    const l2=d3Label('seat (h_c = '+fmt(hc)+' ft)','dim'); l2.position.copy(P(0,hc,Lab/2+0.6)); grp.add(l2);
+  if(T.dims){ const V=(x,y,z)=>new THREE.Vector3(x,y,z), o=0.045*D3.modelSpan;   // AB3G
+    d3Dim(P(0,0,Lab/2),P(b,0,Lab/2),V(0,-1.6*o,0),'b = '+fmt(b)+' ft');
+    d3Dim(P(b,H,-Lab/2),P(b,H,Lab/2),V(0,o,0),'L_ab = '+fmt(Lab)+' ft');
+    d3Dim(P(b,0,Lab/2),P(b,hc,Lab/2),V(0,0,3.6*o),'h_c = '+fmt(hc)+' ft'); d3Dim(P(b,hc,Lab/2),P(b,H,Lab/2),V(0,0,3.6*o),'h_d = '+fmt(hd)+' ft');
     if(T.piles&&Pp.xs.length){ const z0=Pp.xs[0];
-      const l3=d3Label(sk.k+', '+(weak?'weak':'strong')+' axis, n = '+Pp.n+' @ '+fmt(+I.sp)+' ft'+(Lp<Lfull-1e-6?' (length '+fmt(Lfull)+' ft, cut)':''),'dim'); l3.position.copy(P(b/2,-Lp*0.6,z0-1)); grp.add(l3);
+      const l3=d3Label(sk.k+', '+(weak?'weak':'strong')+' axis\nn = '+Pp.n+' @ '+fmt(+I.sp)+' ft'+(Lp<Lfull-1e-6?'\nlength '+fmt(Lfull)+' ft, cut':''),'dim'); l3.position.copy(P(b/2,-Lp*0.6,z0-1)); grp.add(l3);
       const l4=d3Label('embedment '+fmt(+I.embed,0)+' in','dim'); l4.position.copy(P(b/2,emb/2,z0-2.2)); grp.add(l4); }
     { const Ev=abElev(R); if(Ev) abElev3D(grp,P,Ev,Lab/2+1.6,-0.6,b+0.6,m=>m.ks.includes("tip")?-Lp:m.y); }   // ABEL
     if(Math.abs(th)>0.05){ const l5=d3Label('skew θ = '+fmt(th,1)+'°','dim'); l5.position.copy(P(-Ls*0.7,H+0.6,Ls*0.7*Math.tan(deg2rad(th)))); grp.add(l5); } }
   // frame camera
   const yBot=T.piles? -Lp : -0.8, cY=(H+yBot)/2, span=Math.max(b+Ls,Lab,H-yBot), center=new THREE.Vector3(0,cY,0);
-  D3.controls.target.copy(center); D3.controls.minDistance=span*0.4; D3.controls.maxDistance=span*6;
+  D3.controls.target.copy(center); D3.controls.minDistance=span*0.08; D3.controls.maxDistance=span*6;
   D3.modelSpan=span; D3.modelCenter=center.clone();
   if(!D3._posed){ setD3View('iso'); D3._posed=true; }
+  D3.rebar=null; d3Refit();   // AB3G
   D3.legend={maxF, refLen, unit:"kip", sel}; updateD3Legend();
   if(D3.resize) D3.resize();
 }
@@ -10647,10 +10695,12 @@ function build3D(R){
   const cx=B/2;                                  // center offset (longitudinal)
   const grp=D3.group; d3ClearGroup(); D3.apSlab=null;   // AB3A
   const P=(xl,y,zt)=> new THREE.Vector3(xl-cx, y, zt);
+  D3.modelSpan=Math.max(B,Lab,Lftg,tf+hstem+hbw);   // AB3G: the label size follows the model from the first drawing on (the exact span is set below)
+  const bars=d3RebarShow();
 
   // ---------- concrete: footing (length L_ftg) and wall (stem+backwall, length L_ab) extruded separately ----------
   { const pt=(xl,y)=>[xl-cx,y];
-    const cmat=new THREE.MeshLambertMaterial({color:0xd6d6cc, transparent:T.wire, opacity:T.wire?0.15:1, wireframe:T.wire});
+    const cmat=new THREE.MeshLambertMaterial({color:0xd6d6cc, transparent:T.wire||bars, opacity:T.wire?0.15:bars?0.28:1, wireframe:T.wire, depthWrite:!bars});   // AB3G: see-through with the reinforcement shown
     const edgeMat=new THREE.LineBasicMaterial({color:0x555550});
     const addBlock=(sh,depth)=>{ const geo=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false}); geo.translate(0,0,-depth/2);
       grp.add(new THREE.Mesh(geo,cmat));
@@ -10675,14 +10725,13 @@ function build3D(R){
     // AB3A (2026-11-10): conventional abutment, the approach slab of panel I-0b behind the backwall: its top at the top of the backwall (the
     // roadway level of the model, as computeAp's z_slab = t_f + h_stem + h_bw − t/2), on the paving-notch shelf (b_S × h_S / h_E) or on the deck end
     if(!semi&&S.apSlab&&S.apSlab.on&&d3ApShow()){ const M=d3Mats(T); D3.apSlab=d3ApSlab(R,M,(OF?OF.xBwBack:xStemBack)-cx,OF?OF.zSh+R.ap.t:tf+hstem+hbw,+g.skew||0,Lab);   // ABSH: on the stem shelf, from the backwall's back face
-      if(D3.apSlab&&T.dims){ const l=d3Label('approach slab L = '+fmt(R.ap.L)+' ft, t = '+fmt(R.ap.t)+' ft','dim'); l.position.copy(P(xStemBack+0.35*R.ap.L,tf+hstem+hbw+0.7,Lab/2)); grp.add(l); } }
+      if(D3.apSlab&&T.dims){ const l=d3Label('approach slab\nL = '+fmt(R.ap.L)+' ft, t = '+fmt(R.ap.t)+' ft','dim'); l.position.copy(P(xStemBack+0.35*R.ap.L,tf+hstem+hbw+0.7,Lab/2)); grp.add(l); } }
     if(OF&&T.dims){ const sp=(R.ap&&!R.ap.legacy&&S.apSlab.on)? OF.dIn-R.ap.t*12 : 0, l=d3Label('stem shelf e = '+fmt(OF.eIn,1)+' in, '+fmt(OF.dIn,1)+' in below the top'+(Math.abs(sp)>0.01?'; slab top '+fmt(Math.abs(sp),1)+' in '+(sp>0?'below':'above')+' it (d_sh ≠ t)':''),'dim');   /* ABSS */ l.position.copy(P(xStemBack-OF.e/2,OF.zSh+0.4,-Lab/2-0.3)); grp.add(l); }   // ABSH
   }
   // ---------- soil block ----------
   if(T.soil){ const sw=B-xStemBack, sd=Lab, sh2=(!semi&&D3.apSlab)? Math.min(soilH,hstem+hbw-R.ap.t) : soilH;   // AB3A: the backfill stops under the approach slab
-    if(sw>0&&sh2>0){ const geo=new THREE.BoxGeometry(sw,sh2,sd);
-      const mat=new THREE.MeshLambertMaterial({color:0xd9c48f,transparent:true,opacity:0.24,depthWrite:false});
-      const mesh=new THREE.Mesh(geo,mat); mesh.position.set((xStemBack+B)/2-cx, tf+sh2/2, 0); grp.add(mesh);
+    if(sw>0&&sh2>0){ const rise=D3.apSlab? 0 : sw*Math.tan(deg2rad(Math.max(0,+g.beta||0))), x0=xStemBack-cx, x1=B-cx;   // AB3G: the backfill slope β over the heel (as the EV wedge of Tab 1 §1.2)
+      d3Add(d3SecGeo([[x0,tf],[x1,tf],[x1,tf+sh2+rise],[x0,tf+sh2]],sd),new THREE.MeshLambertMaterial({color:0xd9c48f,transparent:true,opacity:0.30,depthWrite:false}),new THREE.LineBasicMaterial({color:0xb59d62}));
     } }
   // ---------- water plane ----------
   if(T.water && g.hw>0 && g.hw<=tf+soilH){ const sw=B-g.Ltoe, wd=Math.max(Lab,Lftg);
@@ -10693,16 +10742,18 @@ function build3D(R){
   // ---------- piles ----------
   const pileLen=Math.max(8, Math.min(20, 0.9*B));
   if(T.piles && S.fnd.branch==="pile" && R.pile && S.piles.coords){
-    const d=(+S.piles.pileSize||12)/12, shp=S.piles.pileShape||"hp";
+    const d=(+S.piles.pileSize||12)/12, shp=S.piles.pileShape||"hp", emb=Math.min(tf,Math.max(0,+S.piles.embed||0)/12), pL=pileLen+emb;   // AB3G: into the footing by the embedment
+    const hs=shp==="hp"? d3HPts(iabSect(hpAuto(S.piles)),S.piles.orient!=="strong") : null;   // AB3G: the H-section of the pile check (Tab 4 §4.4b) and its orientation
     D3.piles=[];   // ABINT: pile meshes by pile number (highlight linked from the Tab 4 figures)
     S.piles.coords.forEach((c,i)=>{
-      let geo = shp==="round" ? new THREE.CylinderGeometry(d/2,d/2,pileLen,16) : new THREE.BoxGeometry(d,pileLen,d);
+      const geo = hs? d3PlanGeo(hs,-pL/2,pL) : shp==="round" ? new THREE.CylinderGeometry(d/2,d/2,pL,16) : new THREE.BoxGeometry(d,pL,d);
       const mat=new THREE.MeshLambertMaterial({color:c.active?0x8891a0:0xcfcfc7, transparent:!c.active, opacity:c.active?1:0.5, wireframe:!c.active});
-      const mesh=new THREE.Mesh(geo,mat); mesh.position.set(c.x, -pileLen/2, c.y); grp.add(mesh);
+      const mesh=new THREE.Mesh(geo,mat); mesh.position.set(c.x, emb-pL/2, c.y); grp.add(mesh);
       if(c.active) D3.piles.push({no:i+1, mesh});
     });
     d3PileHL();
   }
+  D3.rebar=bars? d3Rebar(R,cx) : null;   // AB3G
   // ---------- bearing pads + girder load arrows ----------
   const pb=perBearingLoads(R,sel), pos=R.beamPos||beamPositions();
   const padH=abBrgH3D(), seatY=tf+hstem, padL=(+S.bearing.padL||18)/12, padW=(+S.bearing.padW||24)/12;   // ABEL2: the total bearing height when entered
@@ -10711,24 +10762,14 @@ function build3D(R){
   pb.beams.forEach(b=>{ if(T.P)maxF=Math.max(maxF,Math.abs(b.P)); if(T.Vx)maxF=Math.max(maxF,Math.abs(b.Vx)); if(T.Vy)maxF=Math.max(maxF,Math.abs(b.Vy)); });
   const refLen=Math.max(4, 0.42*Math.max(hstem,B));       // world length for the largest arrow
   const scaleF=refLen/maxF;
-  const mkArrow=(dir,origin,len,color)=>{ const a=new THREE.ArrowHelper(dir.clone().normalize(),origin,Math.max(0.4,len),color,Math.min(1.1,0.28*Math.max(0.4,len)),0.5*Math.min(1.1,0.28*Math.max(0.4,len))); grp.add(a); return a; };
+  const mkArrow=d3Arrow;   // AB3G
   pos.forEach((yb,i)=>{
     if(Math.abs(yb)>Lab/2+0.01) return;
-    const bp=P(xBrg,seatY+padH,yb);
     // pad
     const pgeo=new THREE.BoxGeometry(padL,padH,padW); const pmat=new THREE.MeshLambertMaterial({color:0x6f6f66});
     const pm=new THREE.Mesh(pgeo,pmat); pm.position.set(xBrg-cx,seatY+padH/2,yb); grp.add(pm);
-    const b=pb.beams[i];
-    if(T.P && Math.abs(b.P)>0.05){ const len=Math.abs(b.P)*scaleF; const top=bp.clone().add(new THREE.Vector3(0,len,0));
-      mkArrow(new THREE.Vector3(0,-1,0),top,len,D3COL.P);
-      if(T.dims){ const l=d3Label('P='+fmt(b.P)+' k'); l.position.copy(top.clone().add(new THREE.Vector3(0,0.4,0))); grp.add(l);} }
-    if(T.Vx && Math.abs(b.Vx)>0.05){ const len=Math.abs(b.Vx)*scaleF; const dir=new THREE.Vector3(-Math.sign(b.Vx),0,0);
-      const tail=bp.clone().sub(dir.clone().multiplyScalar(len)); mkArrow(dir,tail,len,D3COL.Vx);
-      if(T.dims){ const l=d3Label('Vx='+fmt(b.Vx)+' k'); l.position.copy(bp.clone().add(new THREE.Vector3(0,0.35,0))); grp.add(l);} }
-    if(T.Vy && Math.abs(b.Vy)>0.05){ const len=Math.abs(b.Vy)*scaleF; const dir=new THREE.Vector3(0,0,Math.sign(b.Vy));
-      const tail=bp.clone().sub(dir.clone().multiplyScalar(len)); mkArrow(dir,tail,len,D3COL.Vy);
-      if(T.dims){ const l=d3Label('Vy='+fmt(b.Vy)+' k'); l.position.copy(bp.clone().add(new THREE.Vector3(0,0.7,0))); grp.add(l);} }
   });
+  d3GirderLoads(pb.beams,pos,Lab,yb=>P(xBrg,seatY+padH,yb),T,scaleF);   // AB3G
   // ---------- earth pressure arrows on back face ----------
   if(T.eh && pb.fEH>0){
     const H=tf+soilH, rows=6, cols=Math.max(2,Math.min(5,Math.round(Lab/12)));
@@ -10752,13 +10793,12 @@ function build3D(R){
   }
   // ---------- key dimensions ----------
   if(T.dims){
-    const yb0=-0.6;
-    const addDim=(a,b,txt)=>{ const gmat=new THREE.LineBasicMaterial({color:0x777}); const gg=new THREE.BufferGeometry().setFromPoints([a,b]);
-      grp.add(new THREE.LineSegments(gg,gmat)); const l=d3Label(txt,'dim'); l.position.copy(a.clone().add(b).multiplyScalar(0.5)); grp.add(l); };
-    addDim(P(0,yb0,-Lftg/2),P(B,yb0,-Lftg/2),'B = '+fmt(B)+' ft');
-    addDim(P(B,yb0,-Lftg/2),P(B,yb0,Lftg/2),'L_ftg = '+fmt(Lftg)+' ft');   // footing length, at the heel edge
-    addDim(P(0,tf,-Lab/2),P(0,tf,Lab/2),'L_ab = '+fmt(Lab)+' ft');           // wall length, at the toe base of the stem
-    const l=d3Label('H = '+fmt(tf+g.hstem+g.hbw)+' ft','dim'); l.position.copy(P(0,(tf+g.hstem+g.hbw)/2,-Math.max(Lab,Lftg)/2)); grp.add(l);
+    // AB3G: B at the near end, L_ftg along the toe, H at the far end, L_ab along the top (when it is not L_ftg)
+    const V=(x,y,z)=>new THREE.Vector3(x,y,z), o=0.045*D3.modelSpan, eq=Math.abs(Lab-Lftg)<0.005, yT=tf+hstem+hbw;
+    d3Dim(P(0,0,Lftg/2),P(B,0,Lftg/2),V(0,0,o),'B = '+fmt(B)+' ft');
+    d3Dim(P(0,0,-Lftg/2),P(0,0,Lftg/2),V(-o,0,0),(eq?'L_ab = L_ftg = ':'L_ftg = ')+fmt(Lftg)+' ft');
+    if(!eq) d3Dim(P(xStemBack,yT,-Lab/2),P(xStemBack,yT,Lab/2),V(0,o,0),'L_ab = '+fmt(Lab)+' ft');
+    d3Dim(P(0,0,-Lftg/2),P(0,yT,-Lftg/2),V(-o,0,0),'H = '+fmt(yT)+' ft');
     const Ev=abElev(R); if(Ev) abElev3D(grp,P,Ev,Math.max(Lab,Lftg)/2,-0.6,B+0.6,m=>m.ks.includes("tip")?-pileLen:m.y);   // ABEL; ABEL2: a pile footing's tips at the drawn tip
   }
 
@@ -10768,24 +10808,29 @@ function build3D(R){
   const cY=(yTop+yBot)/2, span=Math.max(xR,Lab,Lftg,yTop-yBot);
   const center=new THREE.Vector3(xR/2-cx,cY,0);
   D3.controls.target.copy(center);
-  D3.controls.minDistance=span*0.4; D3.controls.maxDistance=span*6;
+  D3.controls.minDistance=span*0.08; D3.controls.maxDistance=span*6;
   D3.modelSpan=span; D3.modelCenter=center.clone();
   if(!D3._posed){ setD3View('iso'); D3._posed=true; }
+  d3Refit();   // AB3G
   D3.legend={maxF, refLen, unit:"kip", sel};
   updateD3Legend();
   if(D3.resize) D3.resize();
 }
 function setD3View(which){
   if(!D3.camera||!D3.controls) return;
-  const s=(D3.modelSpan||20), t=(D3.modelCenter||new THREE.Vector3()).clone();
-  D3.controls.target.copy(t);
-  const d=s*1.55;   // fits FOV 42°
-  if(which==='iso') D3.camera.position.set(t.x-d*0.78, t.y+d*0.62, t.z+d*0.86);   // front-toe / above / side
-  else if(which==='front') D3.camera.position.set(t.x-d*0.05, t.y+d*0.12, t.z+d*1.25); // looking along +Z (transverse)
-  else if(which==='side') D3.camera.position.set(t.x-d*1.25, t.y+d*0.12, t.z+d*0.02);   // toe elevation
-  else if(which==='plan') D3.camera.position.set(t.x, t.y+d*1.35, t.z+0.001);
-  D3.camera.lookAt(t);
+  // AB3G: looking from direction v, at the distance where the box of the drawn solids and arrows fills the frame (was a fixed 1.55 × span)
+  const v=(D3VIEWS[which]||D3VIEWS.iso)(), box=new THREE.Box3(); D3.group.updateMatrixWorld(true);
+  D3.group.traverse(o=>{ if(o.isMesh&&!o.isInstancedMesh) box.expandByObject(o); });
+  const t=box.isEmpty()? (D3.modelCenter||new THREE.Vector3()).clone() : box.getCenter(new THREE.Vector3()), h=box.isEmpty()? new THREE.Vector3(10,10,10) : box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const rt=new THREE.Vector3(0,1,0).cross(v).normalize(), up=v.clone().cross(rt), tv=Math.tan(deg2rad(D3.camera.fov/2))*0.88, th=tv*(D3.camera.aspect||1)*0.92; let d=1;
+  [-1,1].forEach(a=>[-1,1].forEach(b=>[-1,1].forEach(c=>{ const p=new THREE.Vector3(a*h.x,b*h.y,c*h.z); d=Math.max(d,p.dot(v)+Math.abs(p.dot(up))/tv,p.dot(v)+Math.abs(p.dot(rt))/th); })));
+  D3.controls.target.copy(t); D3.camera.position.copy(t).add(v.multiplyScalar(d)); D3.camera.lookAt(t); D3.view=which;
 }
+/* AB3G: iso (from the toe side), back (from the backfill side: earth pressure, surcharge, heel), front = section (the end view), side = elevation (from the span) */
+const D3VIEWS={iso:()=>new THREE.Vector3(-0.78,0.62,0.86).normalize(), back:()=>new THREE.Vector3(0.90,0.62,0.80).normalize(), front:()=>new THREE.Vector3(-0.04,0.10,1).normalize(),
+  side:()=>new THREE.Vector3(-1,0.10,0.016).normalize(), plan:()=>new THREE.Vector3(0,1,0.001).normalize()};
+/* AB3G: after a change of the model's size the chosen view is fitted again, unless the user has moved it */
+function d3Refit(){ const c=D3.modelCenter, k=[D3.modelSpan,c&&c.x,c&&c.y].map(x=>(+x||0).toFixed(3)).join("|"); if(D3.fitKey!==undefined&&D3.fitKey!==k&&D3.view) setD3View(D3.view); D3.fitKey=k; }
 function updateD3Legend(){
   const el=document.getElementById('d3legend'); if(!el||!D3.legend) return;
   const L=D3.legend;
@@ -10794,7 +10839,9 @@ function updateD3Legend(){
     <div class="row"><span class="d3-swatch" style="background:#1a7f37"></span>Vy — transverse</div>
     <div class="row"><span class="d3-swatch" style="background:#8a5a2b"></span>EH — earth pressure</div>
     <div class="row"><span class="d3-swatch" style="background:#9a6b3f"></span>LS — surcharge</div>
-    <div style="margin-top:5px;border-top:1px solid #e2e2da;padding-top:4px;">Arrow scale (normalized):<br><b>${fmt(L.refLen)} ft ≙ ${fmt(L.maxF)} ${L.unit}</b></div>`;
+    <div style="margin-top:5px;border-top:1px solid #e2e2da;padding-top:4px;">${L.maxF>0.05?`Arrow scale (normalized):<br><b>${fmt(L.refLen)} ft ≙ ${fmt(L.maxF)} ${L.unit}</b>`:"No girder loads in this case"}</div>`
+    +(D3.rebar?`<div style="margin-top:5px;border-top:1px solid #e2e2da;padding-top:4px;"><b>Reinforcement</b> (<span class="xlink" data-jump="tab-struct|o-rebar">Tab 5 §5.7</span>)`
+      +D3.rebar.map(([c,t])=>`<div class="row"><span class="d3-swatch" style="background:#${c.toString(16).padStart(6,"0")}"></span>${esc(t)}</div>`).join("")+`<div style="color:#666">Bars drawn at ${AB3G_BARX} × their diameter. Not drawn: approach slab, shelf, wingwall, seat mat and end diaphragm bars.</div></div>`:"");
 }
 
 /* ABS2: Strength II in the 3D load-case list only while it is run */
@@ -10820,16 +10867,16 @@ function renderTab3D(R){
         <div id="d3wrap">
           <div id="d3canvas">
             <div class="d3-viewbtns">
-              <button data-d3view="iso">Iso</button><button data-d3view="front">Front</button>
-              <button data-d3view="side">Side</button><button data-d3view="plan">Plan</button>
-              <button data-d3full>⛶ Full</button>
+              <button data-d3view="iso" title="From the span side, above">Iso</button><button data-d3view="back" title="From the backfill side, above: earth pressure, surcharge and heel">Back</button><button data-d3view="front" title="End view, along the abutment">Section</button>
+              <button data-d3view="side" title="Front elevation, from the span">Elevation</button><button data-d3view="plan">Plan</button>
+              <button data-d3png title="Save this view as a PNG image">Save image</button><button data-d3full>⛶ Full</button>
             </div>
           </div>
           <div>
             <div class="d3-panel"><h4>Show / hide</h4>
               ${tog('P','Girder P (vertical)')}${tog('Vx','Girder Vx (long.)')}${tog('Vy','Girder Vy (trans.)')}
               ${tog('eh','Earth pressure')}${tog('ls','Surcharge')}${tog('piles','Piles')}
-              ${tog('soil','Soil block')}${tog('water','Water table')}${tog('ap','Approach slab')}${tog('dims','Dimensions / labels')}${tog('wire','Concrete wireframe')}
+              ${tog('soil','Soil block')}${tog('water','Water table')}${tog('ap','Approach slab')}${tog('rebar','Reinforcement')}${tog('dims','Dimensions / labels')}${tog('wire','Concrete wireframe')}
             </div>
             <div class="d3-panel" style="margin-top:8px;"><h4>Legend</h4><div class="d3-legend" id="d3legend"></div></div>
           </div>
@@ -10838,19 +10885,23 @@ function renderTab3D(R){
     // wire controls (local — not via global handlers)
     const selEl=host.querySelector('select[data-d3sel]'); d3SelPermit(selEl,R); selEl.value=S.ui.d3Sel||"ls:Strength I";
     selEl.addEventListener('change',()=>{ S.ui.d3Sel=selEl.value; scheduleSave(); if(window.LAST_R) build3D(window.LAST_R); });
-    host.querySelectorAll('input[data-d3tog]').forEach(cb=>{ const ap=cb.dataset.d3tog==="ap";   // AB3A: the approach slab layer is a per-browser key, not S.ui.d3Tog
-      cb.checked=ap? d3ApShow() : !!S.ui.d3Tog[cb.dataset.d3tog];
-      cb.addEventListener('change',()=>{ if(ap) d3ApSet(cb.checked); else{ S.ui.d3Tog[cb.dataset.d3tog]=cb.checked; scheduleSave(); } if(window.LAST_R) build3D(window.LAST_R); }); });
+    host.querySelectorAll('input[data-d3tog]').forEach(cb=>{ const ap=cb.dataset.d3tog==="ap", rb=cb.dataset.d3tog==="rebar";   // AB3A, AB3G: the approach slab and reinforcement layers are per-browser keys, not S.ui.d3Tog
+      cb.checked=ap? d3ApShow() : rb? d3RebarShow() : !!S.ui.d3Tog[cb.dataset.d3tog];
+      cb.addEventListener('change',()=>{ if(ap) d3ApSet(cb.checked); else if(rb) d3RebarSet(cb.checked); else{ S.ui.d3Tog[cb.dataset.d3tog]=cb.checked; scheduleSave(); } if(window.LAST_R) build3D(window.LAST_R); }); });
     host.querySelectorAll('button[data-d3view]').forEach(b=>b.addEventListener('click',()=>setD3View(b.dataset.d3view)));
     host.querySelector('button[data-d3full]').addEventListener('click',()=>{
       const c=document.getElementById('d3canvas'); c.classList.toggle('d3-full');
-      setTimeout(()=>{ if(D3.resize)D3.resize(); },60);
+      setTimeout(()=>{ if(D3.resize)D3.resize(); if(D3.view) setD3View(D3.view); },60);   // AB3G: fitted to the new frame
     });
+    host.querySelector('button[data-d3png]').addEventListener('click',()=>{ if(!D3.renderer) return;   // AB3G
+      D3.renderer.render(D3.scene,D3.camera); const a=document.createElement('a'); a.href=D3.renderer.domElement.toDataURL('image/png');
+      a.download=String((S.proj&&S.proj.name)||"abutment").replace(/[^\w\-]+/g,"_")+"_3d.png"; document.body.appendChild(a); a.click(); a.remove(); });
   } else {
     // scaffold exists — sync control values
     const selEl=host.querySelector('select[data-d3sel]'); d3SelPermit(selEl,R); if(selEl) selEl.value=S.ui.d3Sel||"ls:Strength I";
-    host.querySelectorAll('input[data-d3tog]').forEach(cb=>{ cb.checked=cb.dataset.d3tog==="ap"? d3ApShow() : !!S.ui.d3Tog[cb.dataset.d3tog]; });   // AB3A
+    host.querySelectorAll('input[data-d3tog]').forEach(cb=>{ cb.checked=cb.dataset.d3tog==="ap"? d3ApShow() : cb.dataset.d3tog==="rebar"? d3RebarShow() : !!S.ui.d3Tog[cb.dataset.d3tog]; });   // AB3A
   }
+  { const cb=host.querySelector('input[data-d3tog="rebar"]'); if(cb){ const off=iabType()==="integral"; cb.disabled=off; cb.parentElement.style.opacity=off?"0.5":""; cb.parentElement.title=off?"Not drawn for an integral abutment: its bars are listed in Tab 5 §5.7":""; } }   // AB3G
   { const cb=host.querySelector('input[data-d3tog="ap"]'); if(cb){ const on=apOn()&&!(S.apSlab&&+S.apSlab.qEq>0); cb.disabled=!on;   // AB3A: no slab drawn (off, or the equivalent dead load only)
     cb.parentNode.title=on?"Approach slab of panel I-0b":"No approach slab to draw (panel I-0b: off, or the equivalent dead load only)"; cb.parentNode.style.opacity=on?"":"0.55"; } }
 }
@@ -10929,6 +10980,18 @@ function abdwGeo(R){
   G.xbw=G.xbwB;   // ABSH: the inset backwall's back face (= G.xb when e = 0)   // ABD2: the back face of the backwall / end diaphragm / integral wall (the shelf and the slab bear on it)
   return G;
 }
+/* AB3G (2026-12-23): the bars of the section (Tab 5 §5.7: A1 with its dowel, B1, C1, D1, the S&T bars) in inches, x from the toe, y from the footing
+   base; one source for drawing sheet 3 and the 3D reinforcement layer. Not for an integral abutment. */
+function abdwBars(G,R){ const rf=S.reinf, C=R.checks, dw=C.dowel, cT=+S.mat.coverT, cF=+S.mat.coverF, db=s=>(BARS[s]||{db:0}).db, on=o=>o&&o.size!=="0"&&+o.sp>0;
+  const xA=G.xb-cT-db(rf.stem.size)/2, yC=cF+db(rf.toe.size)/2, yD=G.tf-cF-db(rf.heel.size)/2, hookY=cF+2*db(rf.toe.size), lap=dw?(dw.lapProv>0?dw.lapProv:dw.lapReq):0, hook=rf.dwlEnd!=="straight", xA2=xA-db(rf.stem.size)-0.5;
+  const xB=G.semi? null : G.off? G.xbwB-cT-db(rf.bw.size)/2 : G.xb-cT-db(rf.bw.size)/2-db(rf.stem.size), xC1=G.xb+(C.toeFlex?C.toeFlex.ld:0), xD0=G.Ltoe-(C.heelFlex?C.heelFlex.ld:0);
+  const O={xA,yC,yD,hookY,lap,hook,xA2,xB,xC1,xD0, stemH:[], bwH:[], ftgL:[],
+    dowel:hook?[[xA-12*db(rf.stem.size),hookY],[xA,hookY],[xA,G.tf+lap]]:[[xA,hookY],[xA,G.tf+lap]], stem:[[xA2,G.tf+1],[xA2,G.off? G.ySh-cT : G.ySeat-2]],   // ABSH: the stem bars continue up into the shelf
+    bw:G.semi? null : [[xB,G.yTop-cT],[xB,G.off? G.ySh-12 : G.ySeat-12]], toe:[[3,yC],[Math.min(xC1,G.B-3),yC]], heel:[[Math.max(xD0,3),yD],[G.B-3,yD]]};
+  if(on(rf.stemH)){ const sp=+rf.stemH.sp, d=db(rf.stemH.size); for(let y=G.tf+sp/2;y<G.ySeat-cT;y+=sp){ const xf=G.Ltoe+(G.xstF-G.Ltoe)*(y-G.tf)/G.hstem; O.stemH.push([xf+cT+d/2,y],[xA2-db(rf.stem.size)/2-d/2,y]); } }
+  if(!G.semi&&on(rf.bwH)){ const sp=+rf.bwH.sp, d=db(rf.bwH.size); for(let y=G.ySeat+sp/2;y<G.yTop-cT;y+=sp) O.bwH.push([G.xbwF+cT+d/2,y],[G.off? G.xbwB-cT-db(rf.bw.size)-d/2 : G.xb-cT-db(rf.bw.size)-db(rf.stem.size)-d/2,y]); }
+  if(on(rf.ftgL)){ const sp=+rf.ftgL.sp, d=db(rf.ftgL.size); for(let x=cF+d/2;x<=G.B-cF;x+=sp) O.ftgL.push([x,yC+db(rf.toe.size)/2+d/2],[x,yD-db(rf.heel.size)/2-d/2]); }
+  return O; }
 /* SFIL (2026-12-08, the Steel Bridge section fills carried here): the concrete cut in a section view (closed outlines on AB-CONC and
    AB-APPROACH-SLAB: footing, stem, backwall, end diaphragm, integral wall, slab, wingwall sections) filled behind the lines, by the Drawings
    tab's "Section fills": Off (outlines only, the drawings as before), Color (#8f9aa5 at 50 %), Hatch (a concrete stipple of dots and small open
@@ -11199,35 +11262,30 @@ function abdwBuild(R){
     if(G.integ){ free(L.txt,G.b/2,G.yTop/2,h,"INTEGRAL WALL",1);
       rows.push(["—","—","—","INTEGRAL ABUTMENT BARS: NOT DRAWN, SEE TAB 5 5.7","5.7"]); }
     else{ const m=S.mat, rf=S.reinf, cT=+m.coverT, cF=+m.coverF, db=s=>(BARS[s]||{db:0}).db, C=R.checks, dw=C.dowel, bl=(s,sp)=>"#"+s+" @ "+(+sp)+'"';
-      const xA=G.xb-cT-db(rf.stem.size)/2, yC=cF+db(rf.toe.size)/2, yD=G.tf-cF-db(rf.heel.size)/2;
+      const {xA,yC,yD,hookY,lap,hook,xA2,xB,xC1,xD0,...BR}=abdwBars(G,R);   // AB3G: the bar positions, shared with the 3D view
       // A1: dowel (hooked into the bottom mat, or straight) lapped with the stem bar; stem bar above (svgRebarDims)
-      const hookY=cF+2*db(rf.toe.size), lap=dw?(dw.lapProv>0?dw.lapProv:dw.lapReq):0, hook=rf.dwlEnd!=="straight";
-      D.pline(L.bar,hook?[[xA-12*db(rf.stem.size),hookY],[xA,hookY],[xA,G.tf+lap]]:[[xA,hookY],[xA,G.tf+lap]],false);
-      const xA2=xA-db(rf.stem.size)-0.5; D.line(L.bar,xA2,G.tf+1,xA2,G.off? G.ySh-cT : G.ySeat-2);   // ABSH: the stem bars continue up into the shelf
+      const seg=p=>D.line(L.bar,p[0][0],p[0][1],p[1][0],p[1][1]);
+      D.pline(L.bar,BR.dowel,false); seg(BR.stem);
       rsv(G.xb+0.6*(G.B-G.xb),yD);   // LDRO: the D1 tip, kept free of the A1 labels and the LAP text
       lead(xA2,G.tf+G.hstem*0.62,G.B+0.5*k,G.tf+G.hstem*0.62,"A1 "+bl(rf.stem.size,rf.stem.sp)+" STEM, BACK FACE",0,hb);
       if(dw) lead(xA,hookY+0.3*(G.tf-hookY),G.B+0.5*k,G.tf+0.55*k,"A1 DOWEL "+(hook?"STD. 90° HOOK":"STRAIGHT")+", L_DH = "+(+dw.ldh).toFixed(1)+'" ('+(+dw.lAv).toFixed(1)+'" AVAIL.)\nLAP '+(+lap).toFixed(1)+'"'+(dw.lapProv>0?"":" REQ.")+" WITH THE STEM BARS",0,hb);
       if(dw&&lap>0) dV([xA,G.tf],[xA,G.tf+lap],G.xb+0.3*k,"LAP <>");
       // B1: backwall back face (semi-integral: the end diaphragm bars, Tab 10)
-      if(!G.semi){ const xB=G.off? G.xbwB-cT-db(rf.bw.size)/2 : G.xb-cT-db(rf.bw.size)/2-db(rf.stem.size); D.line(L.bar,xB,G.yTop-cT,xB,G.off? G.ySh-12 : G.ySeat-12);   // ABSH: at the inset back face, into the shelf
+      if(!G.semi){ seg(BR.bw);   // ABSH: at the inset back face, into the shelf
         lead(xB,G.off? G.ySh+0.6*(G.yTop-G.ySh) : G.ySeat+G.hbw*0.7,G.B+0.5*k,G.yTop+0.25*k,"B1 "+bl(rf.bw.size,rf.bw.sp)+" BACKWALL, BACK FACE",0,hb); }
       // C1 toe bottom, D1 heel top (ℓ_d past the stem faces as Tab 5)
-      const xC1=G.xb+(C.toeFlex?C.toeFlex.ld:0), xD0=G.Ltoe-(C.heelFlex?C.heelFlex.ld:0);
-      D.line(L.bar,3,yC,Math.min(xC1,G.B-3),yC); D.line(L.bar,Math.max(xD0,3),yD,G.B-3,yD);
+      seg(BR.toe); seg(BR.heel);
       lead(0.45*G.Ltoe,yC,-0.5*k,-0.35*k,"C1 "+bl(rf.toe.size,rf.toe.sp)+" TOE, BOTTOM",2,hb);
       lead(G.xb+0.6*(G.B-G.xb),yD,G.B+0.5*k,G.tf+0.15*k,"D1 "+bl(rf.heel.size,rf.heel.sp)+" HEEL, TOP",0,hb);
       if(C.toeFlex) dH([G.xb,0],[xC1,0],-0.75*k,"C1 L_D PAST THE STEM <>");
       if(C.heelFlex) dH([xD0,G.tf],[G.Ltoe,G.tf],G.tf+0.55*k,"D1 L_D <>");
       // S&T bars entered (panel I-9): stem and backwall horizontal each face, footing longitudinal top and bottom (dots)
       const dots=(o,x,y)=>D.circle(L.bar,x,y,R2(db(o.size)/2));
-      if(rf.stemH&&rf.stemH.size!=="0"&&+rf.stemH.sp>0){ const sp=+rf.stemH.sp, d=db(rf.stemH.size);
-        for(let y=G.tf+sp/2;y<G.ySeat-cT;y+=sp){ const xf=G.Ltoe+(G.xstF-G.Ltoe)*(y-G.tf)/G.hstem; dots(rf.stemH,xf+cT+d/2,y); dots(rf.stemH,xA2-db(rf.stem.size)/2-d/2,y); }
+      if(rf.stemH&&rf.stemH.size!=="0"&&+rf.stemH.sp>0){ BR.stemH.forEach(p=>dots(rf.stemH,p[0],p[1]));
         const ym=G.tf+G.hstem*0.5, xf=G.Ltoe+(G.xstF-G.Ltoe)*(ym-G.tf)/G.hstem; lead(xf+cT,ym,-0.5*k,ym,"STEM HORIZ. "+bl(rf.stemH.size,rf.stemH.sp)+" EACH FACE",2,hb); }
-      if(!G.semi&&rf.bwH&&rf.bwH.size!=="0"&&+rf.bwH.sp>0){ const sp=+rf.bwH.sp, d=db(rf.bwH.size);
-        for(let y=G.ySeat+sp/2;y<G.yTop-cT;y+=sp){ dots(rf.bwH,G.xbwF+cT+d/2,y); dots(rf.bwH,G.off? G.xbwB-cT-db(rf.bw.size)-d/2 : G.xb-cT-db(rf.bw.size)-db(rf.stem.size)-d/2,y); }
+      if(!G.semi&&rf.bwH&&rf.bwH.size!=="0"&&+rf.bwH.sp>0){ BR.bwH.forEach(p=>dots(rf.bwH,p[0],p[1]));
         lead(G.xbwF+cT,G.ySeat+G.hbw*0.5,-0.5*k,G.ySeat+G.hbw*0.5,"BACKWALL HORIZ. "+bl(rf.bwH.size,rf.bwH.sp)+" EACH FACE",2,hb); }
-      if(rf.ftgL&&rf.ftgL.size!=="0"&&+rf.ftgL.sp>0){ const sp=+rf.ftgL.sp, d=db(rf.ftgL.size);
-        for(let x=cF+d/2;x<=G.B-cF;x+=sp){ dots(rf.ftgL,x,yC+db(rf.toe.size)/2+d/2); dots(rf.ftgL,x,yD-db(rf.heel.size)/2-d/2); }
+      if(rf.ftgL&&rf.ftgL.size!=="0"&&+rf.ftgL.sp>0){ const d=db(rf.ftgL.size); BR.ftgL.forEach(p=>dots(rf.ftgL,p[0],p[1]));
         lead(cF+d/2,yD-db(rf.heel.size)/2-d/2,-0.5*k,G.tf+0.3*k,"FOOTING LONGIT. "+bl(rf.ftgL.size,rf.ftgL.sp)+" TOP AND BOTTOM",2,hb); }
       rows.push(["A1","#"+rf.stem.size,(+rf.stem.sp)+'"',"STEM BACK FACE, VERT.; DOWEL ("+(hook?"HOOKED":"STRAIGHT")+")"+(G.off?"; UP INTO THE SHELF":""),"5.2, 5.2A"]);
       if(G.semi) rows.push(["B1","#"+S.iab.hBar,(+S.iab.hSp)+'"',"END DIAPHRAGM HORIZ., EA. FACE (NOT DRAWN)","10.5A"]);
