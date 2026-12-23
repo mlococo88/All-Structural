@@ -2154,6 +2154,17 @@ function migrate(){
       DEFAULTS_NOTICE=(DEFAULTS_NOTICE||[]).concat(add); }
     S.meta.defRev=11;
   }
+  // defRev 12 (ABR10, 2026-12-23): one-time notice where a saved project's results change (no new input)
+  if(!(S.meta.defRev>=12)){
+    if(defRev0>=1){ const add=[], it=(S.iab&&S.iab.type)||"conv", conv=it!=="integral", pile=S.fnd&&S.fnd.branch==="pile", w=+(S.longit&&S.longit.roadwayW)||0, bt=(+S.geom.beta||0)>0, Lg=S.longit||{};
+      if(w>=20-1e-9&&w<24&&(Lg.computeBR||(S.apSlab&&S.apSlab.on))) add.push("Roadway 20 to 24 ft wide: two design lanes, each half the width, instead of one (AASHTO LRFD 10th Ed. 3.6.1.1.1): braking force and approach slab (Tab 1 §1.6)");
+      if(conv&&(bt||S.soil.method==="coulomb")) add.push("Heel: the vertical component of the earth pressure now acts at the heel end in the heel design, as it already did in the footing pressure and the pile reactions (Tab 5 §5.4)");
+      if(conv&&bt&&S.soil.method!=="coulomb"&&S.seismic&&S.seismic.on&&S.geom.HsupMode!=="single") add.push("Extreme Event I, sloping backfill (Rankine): the seismic increment is now P_AE less the horizontal component of the static pressure (11.6.5.3) (Tab 3 §3.6a)");
+      if(conv&&pile) add.push("Piles: the smallest pile reaction and the uplift check now also leave out the vertical live-load surcharge over the heel (C11.5.6) (Tab 4 §4.3); punching shear is checked in every strength and extreme event case (Tab 4 §4.6)");
+      if(conv&&+S.mat.fy>60) add.push("f_y = "+(+S.mat.fy)+" ksi: f_y is limited to 60 ksi in the shear friction at the stem to footing joint (5.7.4.2) (Tab 5 §5.5)");
+      if(add.length) DEFAULTS_NOTICE=(DEFAULTS_NOTICE||[]).concat(add); }
+    S.meta.defRev=12;
+  }
   if(S.seismic&&S.seismic.khRAuto===true) S.seismic.khR=abutKhAuto();   // ABM2: the k_h ratio follows the foundation while it is set automatically
 }
 /* ABM2 (2026-11-07): k_h ratio from the foundation [AASHTO LRFD 10th Ed. 11.6.5.2.2]: k_h may be reduced to 0.5k_h0 only for a wall free to
@@ -2567,7 +2578,7 @@ function buildInputs(){
       <label for="chkBR">Calculate braking BR [AASHTO 3.6.4]</label></div>
     ${Lg.computeBR?`
       ${inpRow("Loaded length (lane load)","longit.brLoadedLen","ft")}
-      ${inpRow("Clear roadway width","longit.roadwayW","ft",{title:"Design lanes = floor(w/12) [3.6.1.1.1]"})}
+      ${inpRow("Clear roadway width","longit.roadwayW","ft",{title:"Design lanes = the integer part of w/12; two lanes, each w/2, for a roadway 20 to 24 ft wide [3.6.1.1.1]"})}
       ${RL&&RL.br?`<div class="derived">Design lanes = <b>${RL.br.nLanes}</b> · MPF = <b>${fmt(RL.br.mpf,2)}</b> · governing = <b>${RL.br.govBranch==="A"?"25% of axles":"5% of (axles + lane)"}</b> · BR<sub>total</sub> = <b>${fmt(RL.br.total)} kip</b> → ${fmt(S.dist.model==="fixed"?100:+S.dist.shBR,0)}% share → <b>${fmt(RL.br.total*(S.dist.model==="fixed"?1:(+S.dist.shBR)/100))} kip</b> here</div>`:""}
     `:""}
     <div class="chk-row"><input type="checkbox" id="chkTU" data-path="longit.computeTU" ${Lg.computeTU?"checked":""}>
@@ -3025,6 +3036,9 @@ function biaxRockQ(V,e,eL,B,L){
    derivation details for the output panels. Toggles OFF → agg untouched.
    ------------------------------------------------------------ */
 const BR_TRUCK=72, BR_TANDEM=50, BR_LANE=0.64;   // HL-93 design truck / tandem (kip), lane load (klf)
+/* ABR10: number of design lanes [AASHTO LRFD 10th Ed. 3.6.1.1.1]: the integer part of w/12; a roadway 20 to 24 ft wide has two lanes, each w/2 */
+function designLanes(w){ w=+w||0; return (w>=20-1e-9&&w<24)? 2 : Math.max(1,Math.floor(w/12)); }
+function designLanesTex(sym,w,n){ return ((+w||0)>=20-1e-9&&(+w||0)<24)? `${sym} = ${n}\\quad(20 \\le w_{road} = ${fmtT(+w)} \\le 24\\ \\text{ft: two design lanes, each } w_{road}/2 = ${fmtT(+w/2)}\\ \\text{ft})` : `${sym} = \\lfloor w_{road}/12 \\rfloor = \\lfloor ${fmtT(+w)}/12 \\rfloor = ${n}`; }
 function mpfLanes(n){ return n>=4?0.65:(n===3?0.85:(n===2?1.00:1.20)); }  // Table 3.6.1.1.2-1
 function computeLongitudinal(agg){
   const Lg=S.longit||{}, brg=S.bearing||{}, N=+S.beams.N||1, br={}, tu={}, crsh={};
@@ -3036,7 +3050,7 @@ function computeLongitudinal(agg){
     const branchA=0.25*Math.max(BR_TRUCK,BR_TANDEM);
     const branchB=0.05*Math.max(BR_TRUCK+Wlane,BR_TANDEM+Wlane);
     const perLane=Math.max(branchA,branchB), govBranch=branchB>branchA?"B":"A";
-    const nLanes=Math.max(1,Math.floor((+Lg.roadwayW||0)/12)), mpf=mpfLanes(nLanes);
+    const nLanes=designLanes(Lg.roadwayW), mpf=mpfLanes(nLanes);
     const total=perLane*nLanes*mpf;
     Object.assign(br,{L,Wlane,branchA,branchB,perLane,govBranch,nLanes,mpf,total});
     if(Lg.computeBR){ agg.BR.Vx=total*csk; agg.BR.Vy=total*snk; } }
@@ -3703,7 +3717,7 @@ function computeAp(R){
      [3.5.1 earth cover; Table 3.4.1-2 EV, retaining walls and abutments]. Absent (no fields) when d_sh ≤ t or d_sh is blank (= t). */
   if(OFF&&OFF.dIn-P.t*12>0.01){ P.hF=OFF.d-P.t; P.gs=+S.soil.gamma; P.wEV=P.gs*P.hF; P.REV=P.wEV*P.area/2; P.qEV=P.wEV*P.Lmax/2*P.cs; P.zF=OFF.zSh+P.t+P.hF/2; }
   const e=hl93End(P.Lmax); P.hl=e; P.RlIM=1.33*e.T+e.lane; P.Rl=e.T+e.lane;
-  P.NL=Math.max(1,Math.floor((+S.longit.roadwayW||0)/12)); P.L1=Math.min(P.Lmax,60); P.W1s=Math.min(P.W,30); P.W1m=Math.min(P.W,60);
+  P.NL=designLanes(S.longit.roadwayW); P.L1=Math.min(P.Lmax,60); P.W1s=Math.min(P.W,30); P.W1m=Math.min(P.W,60);
   P.E1=10+5*Math.sqrt(P.L1*P.W1s); P.EMr=84+1.44*Math.sqrt(P.L1*P.W1m); P.EMc=12*P.W/P.NL; P.EM=Math.min(P.EMr,P.EMc);
   P.w1=P.RlIM/(P.E1/12); P.wM=P.NL>1? P.RlIM/(P.EM/12) : 0; P.multi=P.wM>P.w1; P.wLL=Math.max(P.w1,P.wM); P.wLLn=P.wLL*P.Rl/P.RlIM;
   P.qLL=P.wLL*P.cs; P.qLLn=P.wLLn*P.cs;
@@ -3892,6 +3906,7 @@ function computeAll(){
     const kh=(+S.seismic.khR)*kh0, kv=+S.seismic.kv;
     if(+S.seismic.khR<1-1e-9&&abutKhAuto()>=1-1e-9) warnFor("conv",`REVIEW — Seismic: k_h = ${fmt(+S.seismic.khR,2)}·k_h0 is entered (panel I-11), but the abutment is ${S.fnd.branch==="pile"?"on piles":"founded on rock"}. The reduction below k_h0 applies only to a wall free to displace 1–2 in whose movement the Owner accepts [11.6.5.2.2]; a pile- or rock-founded abutment is generally restrained (k_h = k_h0). Confirm, or tick "k_h ratio from the foundation".`);   // ABM2
     if(eqMode()==="nonyield"&&+S.seismic.khR<1-1e-9) warnFor("conv",`REVIEW — Seismic: the earth pressure location is (d) nonyielding wall (combined P_AE at H/2, C11.6.5.4), but k_h = ${fmt(+S.seismic.khR,2)}·k_h0 (panel I-11). For a nonyielding wall 11.6.5.4 takes k_h = 1.0·k_h0. Confirm, or set the k_h ratio to 1.0.`);   // SEL
+    else if(kEff==="atrest"&&+S.seismic.khR<1-1e-9&&abutKhAuto()<1-1e-9) warnFor("conv",`REVIEW — Seismic: the wall is designed for at-rest earth pressure (panel I-3), as a wall that does not yield, but k_h = ${fmt(+S.seismic.khR,2)}·k_h0 (panel I-11) is for a wall free to move. For a nonyielding wall 11.6.5.4 takes k_h = 1.0·k_h0. Confirm, or set the k_h ratio to 1.0.`);   // ABR10
     if(!sc) warn("Seismic: site class not selected (panel I-11) — k_h0 = A_s is used. For a wall founded on Site Class A, B or B/C, k_h0 = 1.2·A_s [11.6.5.2.1].");
     const th=Math.atan(kh/(1-kv)), thd=th*180/Math.PI;
     const dMO=S.soil.method==="coulomb"?deg2rad(KA.iota):0;   // CLMB: the δ of the static Coulomb case (β for a long heel)
@@ -3906,7 +3921,11 @@ function computeAll(){
     const sumG=0.5*gam*d1*d1+gam*d1*hwE+0.5*gamB*hwE*hwE;
     const PAE=isFinite(KAE)? KAE*(1-kv)*sumG : NaN;   // kip/ft, total (static+dynamic), inclined at dMO
     const fAct=kEff==="active"? 1 : KA.ka/ka;
-    const PaSumA=PaFull*fAct;   // IAB2: the full-height static resultant (= PaSum unless semi-integral)       // OWNB: the M–O increment is taken over the ACTIVE static resultant, added to the K static pressure
+    // ABR10: P_AE is inclined at δ (0 for Rankine: horizontal), the static resultant at ι (β for Rankine with sloping backfill): the static part is
+    // taken as cos ι / cos δ × the resultant, so that the increment is a difference of horizontal forces [11.6.5.3], as ΔK_h of the stem and backwall.
+    // cA = 1 for level backfill and for Coulomb (ι = δ).
+    const cA=Math.cos(deg2rad(KA.iota))/Math.cos(dMO);
+    const PaSumA=PaFull*fAct*cA;   // IAB2: the full-height static resultant (= PaSum unless semi-integral)       // OWNB: the M–O increment is taken over the ACTIVE static resultant, added to the K static pressure
     /* ABR3: the increment on the abutment and its height. "static" mode (default): P_AE has the distribution of the static pressure, resultant not
        below H/3 [11.6.5.3]; semi-integral: the end diaphragm takes the part above the seat as it takes the static part (P_AE·P_a,below/P_a,full at the
        static resultant below the seat), except MassDOT, where the abutment is checked for 100 % of P_AE with no restraint from the superstructure
@@ -3919,7 +3938,7 @@ function computeAll(){
     let PAEab=PAE, PaAbA=PaSumA, zPAE=NaN, dPAE, zEQ, zEQB;
     if(hEQm==="ratio"||hEQm==="sw"){ dPAE=isFinite(PAE)? Math.max(0,PAE-PaSumA) : NaN; zEQ=eqZr()*H; zEQB=zEQ; }
     else{ const cmb=hEQm!=="static", rc=eqRc(), zT=cmb? Math.max(zEHf,rc*H) : Math.max(zEHf,H/3);
-      if(hCut>0){ PaAbA=PaSum*fAct; if(semiR){ PAEab=isFinite(PAE)? PAE*PaSum/PaFull : NaN; zPAE=cmb? Math.max(zEH,rc*(H-hCut)) : zEH; } else zPAE=zT; }
+      if(hCut>0){ PaAbA=PaSum*fAct*cA; if(semiR){ PAEab=isFinite(PAE)? PAE*PaSum/PaFull : NaN; zPAE=cmb? Math.max(zEH,rc*(H-hCut)) : zEH; } else zPAE=zT; }
       else zPAE=zT;
       dPAE=isFinite(PAEab)? Math.max(0,PAEab-PaAbA) : NaN;
       zEQ=dPAE>1e-12? (PAEab*zPAE-PaAbA*zEH)/dPAE : zPAE;
@@ -3938,7 +3957,7 @@ function computeAll(){
     const WiW=kh*Wparts, WiS=kh*Wev, zSoil=g.tf+g.soilH/2;
     // superstructure inertia delivered through bearings/keepers (set after girder aggregation)
     R.seis={kh,kv,thd,dMO:dMO*180/Math.PI,KAE,PAE,dPAE,dPAEh,dKh,zEQ,zEQB,WiW,zWall,WiS,zSoil,EQsup:0, kh0, kh0f, sc, Wparts, Wev, Wdia,   // ABSW: Wparts, Wev for the worked inertia (display only)
-      sumG, PAEab, PaAbA, PaSumA, zPAE, hEQm, semiR, fB, kahA:kahLoc, fBk:isFinite(dKh)? eqFB(dKh,kahLoc) : 0};   // ABR3
+      sumG, PAEab, PaAbA, PaSumA, zPAE, hEQm, semiR, fB, kahA:kahLoc, fBk:isFinite(dKh)? eqFB(dKh,kahLoc) : 0, ...(cA!==1?{cA}:{})};   // ABR3
   }
 
   /* ===== C-4 Girder aggregation ===== */
@@ -4532,6 +4551,11 @@ function computeAll(){
           const Hres=Math.sqrt(c.Hx*c.Hx+c.Hy*c.Hy);
           if(pl.liveOn!==2 && loads[iMax]>best.Pmax) best={Pmax:loads[iMax], iMax, loads:[...loads], c, ex, My, Mx, xbar};
           if(loads[iMin]<worstMin.Pmin) worstMin={Pmin:loads[iMin], iMin, loads:[...loads], c, ex, My, Mx};
+          {   // ABR10: the smallest reaction also without the vertical surcharges over the heel (LS; strip, line, point: exclLSv, as sliding), which hold the piles down [C11.5.6]
+            const cN=comboEffects(lsName,pl.perm,pl.liveOn,true);
+            if(cN.V>0&&Math.abs(cN.V-c.V)>1e-9){ const exN=(cN.Mv-cN.Mh)/cN.V-xgcT, MyN=cN.V*exN, MxN=cN.Mt-cN.V*ygc, lN=act.map(p=>pileReaction(cN.V,MyN,MxN,p.x-xgc,p.y-ygc,R.pile));
+              let jM=0; lN.forEach((v,i)=>{ if(v<lN[jM]) jM=i; });
+              if(lN[jM]<worstMin.Pmin-1e-9) worstMin={Pmin:lN[jM], iMin:jM, loads:lN, c:cN, ex:exN, My:MyN, Mx:MxN, noLSv:true}; } }
           if(pl.liveOn!==2 && Hres>worstH.H) worstH={H:Hres, Hx:c.Hx, Hy:c.Hy, c};
         }
         perLS[lsName]={best,worstMin,worstH};
@@ -4554,7 +4578,7 @@ function computeAll(){
         RR:gMax.phiC*p.Rn, phiC:gMax.phiC, lbl:gMax.c?.lbl, ls:gMax.ls, det:gMax};
       const uplift=gMin.Pmin<0;
       R.checks.pileUplift={dc:uplift? -gMin.Pmin/(p.phiUp*p.RnUp):0, P:gMin.Pmin, uplift,
-        pile:actIndexToNo(act,gMin.iMin), RR:p.phiUp*p.RnUp, lbl:gMin.c?.lbl, ls:gMin.ls, det:gMin};
+        pile:actIndexToNo(act,gMin.iMin), RR:p.phiUp*p.RnUp, lbl:gMin.noLSv? gMin.c.lbl+" (vertical surcharge over the heel left out)" : gMin.c?.lbl, ls:gMin.ls, det:gMin};
       if(uplift) warnFor("conv",`PILE UPLIFT: minimum pile reaction is ${fmt(gMin.Pmin)} kip (tension) at pile ${R.checks.pileUplift.pile} — uplift resistance (φ_up·R_n,up) and connection detailing are required.`,"err");
       R.pile.shear={Hx:gH.Hx/n, Hy:gH.Hy/n, Hres:gH.H/n, ls:gH.ls, lbl:gH.c?.lbl, n};
       // ABM7 (2026-11-07): pile group in compression [10.7.3.9]: ΣV ≤ φ_c·η·n·R_n (η entered; else REVIEW); group uplift [10.7.3.11]: REVIEW when a pile is in tension
@@ -4874,7 +4898,7 @@ function computeAll(){
     const phiVn=0.9*Vc;
     // crack control [5.6.7]
     const rho=As/(b*d), k=Math.sqrt(2*rho*nMod+Math.pow(rho*nMod,2))-rho*nMod, j=1-k/3;
-    const fss=As>0? Math.min(o.Ms*12/(As*j*d), 0.6*m.fy):0;
+    const fssR=As>0? o.Ms*12/(As*j*d) : 0, fss=Math.min(fssR,0.6*m.fy);   // ABR10: fssR, the calculated stress; above 0.6f_y it is reported (Eq. 5.6.7-1 takes at most 0.6f_y)
     const dc=cvE+bar.db/2;
     const betaS=1+dc/(0.7*(hE-dc));
     const gE=+S.reinf.gammaE;
@@ -4906,7 +4930,7 @@ function computeAll(){
     if(!tensionCtrl&&!o.quiet) warnFor(o.name==="Backwall"?"bw":(["Stem","Toe","Heel"].includes(o.name)?"conv":"all"),`${o.name}: section is NOT tension-controlled (ε_t = ${fmt(epsT,4)} < ε_tl = ${fmt(eTl,4)}) — φ reduced to ${fmt(phiF,3)} per the 5.5.4.2 transition; consider more depth or less steel.`);
     return {...o, hE, cvE, As, AsReq, d, a, c:c2, beta1, epsT, tensionCtrl, phiF, eCl, eTl, gam3, g3lbl:G3.lbl, fyST, phiMn, Sc, Mcr, MuMin, minOK,
       dv, Vc, phiVn, dcFlex:o.Mu/phiMn, dcShear:o.Vu/phiVn, betaMode, betaV, epsS, sxe,
-      rho,k,j,fss,dcBar:dc,betaS,sMax, crackOK:o.sp<=sMax, Ec, wcE, nMod, fc4, ldb, ld, lamCf, cbLd, lamRc, lamRl, lamRlCf, concBelow, topBar:!!o.topBar, AsST, bST, hST:hIn, gE, skinNote, skinAsk};
+      rho,k,j,fss,...(fssR>0.6*m.fy+1e-9?{fssR}:{}),dcBar:dc,betaS,sMax, crackOK:o.sp<=sMax, Ec, wcE, nMod, fc4, ldb, ld, lamCf, cbLd, lamRc, lamRl, lamRlCf, concBelow, topBar:!!o.topBar, AsST, bST, hST:hIn, gE, skinNote, skinAsk};
   }
 
   /* ---- ABCHK: concrete cover advisory [5.10.1, Table 5.10.1-1] — PASS/FAIL notes only, no result depends on it ---- */
@@ -5344,7 +5368,10 @@ function computeAll(){
     const gCS=cc? (gs.CSvC||0) : 0;   // OWNB: construction surcharge over the heel
     const wDn=gEV*wS+gDC*wFoot+gLS*wL+gES*esQ+(gCS>0?gCS*R.constrC.qC:0);
     const gSc=gs.ESpv||0, sH=gSc>0? R.surch.heel(g.Lheel) : null;   // ABSTS: the strip / line / point loads standing over the heel
-    return {gEV,gDC,gLS,gES,gCS,wDn, MheelDn:wDn*g.Lheel*g.Lheel/2+(cc?0:gEV*wedgeM)+(sH?gSc*sH.M:0), VheelDn:wDn*g.Lheel+(cc?0:gEV*wedgeV)+(sH?gSc*sH.V:0), ...(sH?{gSc,scM:sH.M,scV:sH.V}:{})}; }
+    // ABR10: the vertical component of the earth pressure on the virtual back plane (EH_v, §1.3) acts down at the heel end, arm L_heel; the contact
+    // pressure and the pile reactions already include it (group EHv), with the permutation's own γ_EH. 0 for level Rankine backfill.
+    const kEv=cc?"EHvC":"EHv", vEH=groups[kEv]? groups[kEv].V/Lab : 0, gEH=gs[kEv]||0, vF=gEH*vEH;
+    return {gEV,gDC,gLS,gES,gCS,wDn, MheelDn:wDn*g.Lheel*g.Lheel/2+(cc?0:gEV*wedgeM)+(sH?gSc*sH.M:0)+vF*g.Lheel, VheelDn:wDn*g.Lheel+(cc?0:gEV*wedgeV)+(sH?gSc*sH.V:0)+vF, ...(sH?{gSc,scM:sH.M,scV:sH.V}:{}), ...(vEH>1e-12?{gEH,vEH}:{})}; }
   R.heelLoads=heelLoads;
   if(fn.branch==="spread" && R.checks.bearing && R.checks.bearing.dc>=0){
     const bc=R.checks.bearing;
@@ -5369,16 +5396,16 @@ function computeAll(){
         const hl=heelLoads(c), MheelUp=pressMoment(segs,xStemBack,B,xStemBack), VheelUp=pressForce(segs,xStemBack,B);
         const hMu=Math.max(0,hl.MheelDn-MheelUp), hVu=Math.max(0,hl.VheelDn-VheelUp);
         if(!hM||hMu>hM.Mu) hM={Mu:hMu,...hl,MheelUp,VheelUp,c,ls:lsName,eS,segs};
-        if(!hV||hVu>hV.Vu) hV={Vu:hVu,c,ls:lsName,VheelDn:hl.VheelDn,VheelUp,wDn:hl.wDn,segs};   // ABSW: worked V_u (display only)
+        if(!hV||hVu>hV.Vu) hV={Vu:hVu,c,ls:lsName,VheelDn:hl.VheelDn,VheelUp,wDn:hl.wDn,segs,gEH:hl.gEH};   // ABSW: worked V_u (display only)
       }
     }
     if(tM){
       toeDem={Mu:tM.Mu, Vu:tV.Vu, VtoeUp:tM.VtoeUp, MtoeUp:tM.MtoeUp, MtoeDn:tM.MtoeDn, gTdn:tM.gT, dvT, eS:tM.eS, ls:tM.ls, lsV:tV.ls,
         segs:tM.segs, segsV:tV.segs, VupDv:tV.VtoeUp_dv, gTV:tV.gT, lblV:tV.c.lbl,   // ABSW
         lbl:tM.c.lbl+" ("+tM.ls+")", src:"bearing"};
-      heelDem={Mu:hM.Mu, Vu:hV.Vu, wDn:hM.wDn, gEV:hM.gEV, gDC:hM.gDC, gLS:hM.gLS, gES:hM.gES, ...(hM.gSc?{gSc:hM.gSc,scM:hM.scM,scV:hM.scV}:{}), MheelDn:hM.MheelDn, VheelDn:hM.VheelDn,
+      heelDem={Mu:hM.Mu, Vu:hV.Vu, wDn:hM.wDn, gEV:hM.gEV, gDC:hM.gDC, gLS:hM.gLS, gES:hM.gES, ...(hM.gSc?{gSc:hM.gSc,scM:hM.scM,scV:hM.scV}:{}), ...(hM.vEH?{gEH:hM.gEH,vEH:hM.vEH}:{}), MheelDn:hM.MheelDn, VheelDn:hM.VheelDn,
         MheelUp:hM.MheelUp, VheelUp:hM.VheelUp, wedgeM:hM.gEV*wedgeM, eS:hM.eS, ls:hM.ls, lsV:hV.ls, face:"top",
-        segs:hM.segs, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, wDn:hV.wDn, segs:hV.segs, lbl:hV.c.lbl}, wedgeV,   // ABSW
+        segs:hM.segs, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, wDn:hV.wDn, segs:hV.segs, lbl:hV.c.lbl, ...(hM.vEH?{gEH:hV.gEH}:{})}, wedgeV,   // ABSW
         lbl:hM.c.lbl+" ("+hM.ls+") − linear bearing, same permutation", src:"bearing"};
     }else{ toeDem={Mu:0,Vu:0,lbl:"—",src:"none"}; heelDem={Mu:0,Vu:0,face:"top",lbl:"—",src:"none"}; }
   }else if(fn.branch==="pile" && R.pile && R.pile.perLS){
@@ -5432,15 +5459,15 @@ function computeAll(){
         const rec={Mnet,...hl,MheelUp:MhU,VheelUp:VhU,c,ls:lsName,rows:Object.values(hRows)};
         if(!hTop||Mnet>hTop.Mnet) hTop=rec;
         if(!hBot||Mnet<hBot.Mnet) hBot=rec;
-        if(!hV||Vnet>hV.Vu) hV={Vu:Vnet,c,ls:lsName,VheelDn:hl.VheelDn,VheelUp:VhU,wDn:hl.wDn,rows:Object.values(hRows)};
+        if(!hV||Vnet>hV.Vu) hV={Vu:Vnet,c,ls:lsName,VheelDn:hl.VheelDn,VheelUp:VhU,wDn:hl.wDn,rows:Object.values(hRows),gEH:hl.gEH};
       }
     }
     const hG=(hTop&&hTop.Mnet>0)? hTop : hBot;
     if(hG){
       heelDem={Mu:Math.abs(hG.Mnet), Vu:hV.Vu, face:hG.Mnet>=0?"top":"bottom",
-        wDn:hG.wDn, gEV:hG.gEV, gDC:hG.gDC, gLS:hG.gLS, gES:hG.gES, MheelDn:hG.MheelDn, VheelDn:hG.VheelDn, MheelUp:hG.MheelUp, VheelUp:hG.VheelUp,
+        wDn:hG.wDn, gEV:hG.gEV, gDC:hG.gDC, gLS:hG.gLS, gES:hG.gES, ...(hG.vEH?{gEH:hG.gEH,vEH:hG.vEH}:{}), MheelDn:hG.MheelDn, VheelDn:hG.VheelDn, MheelUp:hG.MheelUp, VheelUp:hG.VheelUp,
         wedgeM:hG.gEV*wedgeM, ls:hG.ls, lsV:hV.ls, lbl:hG.c.lbl+" ("+hG.ls+") − pile reactions, same permutation", src:"pile",
-        rows:hG.rows, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, wDn:hV.wDn, rows:hV.rows, lbl:hV.c.lbl}, wedgeV};   // ABSW
+        rows:hG.rows, hVd:{VheelDn:hV.VheelDn, VheelUp:hV.VheelUp, wDn:hV.wDn, rows:hV.rows, lbl:hV.c.lbl, ...(hG.vEH?{gEH:hV.gEH}:{})}, wedgeV};   // ABSW
       if(hG===hTop && hBot && hBot.Mnet<0) warnFor("conv",`Heel: some strength permutations (e.g. ${hBot.ls}) give BOTTOM tension (M = ${fmt(-hBot.Mnet)} kip-ft/ft) — the heel is checked for top steel only; check bottom steel by hand.`,"warn");
     }else heelDem={Mu:0,Vu:0,face:"top",lbl:"—",src:"none"};
     if(heelDem.face==="bottom") warnFor("conv","Heel net moment causes BOTTOM tension (pile reactions exceed downward load) — provided heel steel is assumed at the top; add bottom steel check by hand.","warn");
@@ -5532,7 +5559,7 @@ function computeAll(){
     const vnCoef=Math.min(0.063+0.126/betaC,0.126);      // ksi coefficient
     const det=R.checks.pileComp.det, loads=det.loads||[];
     const e2=(sPile+dvF)/2/12;                            // half critical-section extent, ft
-    let gov={dc:-1};
+    let gov={dc:-1}; const pg=[];                       // ABR10: pg, each pile's resistance and perimeter
     act.forEach((c,i)=>{
       const xt=B/2+c.x;                                  // from toe, ft
       const yc=c.y;                                      // from abutment CL, ft
@@ -5552,13 +5579,19 @@ function computeAll(){
       }
       const b0in=b0*12;                                  // in
       const Vn=vnCoef*Math.sqrt(m.fc)*b0in*dvF;          // kips
-      const Vu=loads[i]||0;                              // governing max-compression case pile load
+      const Vu=loads[i]||0;                              // pile load in the governing compression case
       const dc=Vu/(0.9*Vn);
       const sides=(xt-e2>=-1e-6)+(xt+e2<=B+1e-6)+(yc-e2>=-Lftg/2-1e-6)+(yc+e2<=Lftg/2+1e-6);
-      if(dc>gov.dc){ let no=0,t=c; for(const cc of S.piles.coords){no++; if(cc===t)break;}
-        gov={dc, Vu, Vn, b0:b0in, dv:dvF, de:deF, pile:no, sides, spanX:spanX*12, spanY:spanY*12, arcF}; }
+      let no=0; for(const cc of S.piles.coords){no++; if(cc===c)break;}
+      pg.push({Vn, b0:b0in, dv:dvF, de:deF, pile:no, sides, spanX:spanX*12, spanY:spanY*12, arcF});
+      if(dc>gov.dc) gov={dc, Vu, ...pg[i]};
     });
-    R.checks.punching={...gov, sPile, betaC, vnCoef, embed:embP, clrTop:clrP, hP, db:dbF, cF:+m.coverF, matAbove, ls:R.checks.pileComp.ls, lbl:det.c?.lbl, rnd};
+    /* ABR10: every strength and extreme event permutation, not only the one with the largest pile compression / φ_c R_n: V_u of each pile against its
+       own perimeter (an edge or corner pile has less), φ = 0.90 in every case (as the toe and heel; at Extreme Event I 1.3.2.1 would allow 1.0) */
+    let gLs=R.checks.pileComp.ls, gLbl=det.c?.lbl;
+    for(const lsName of STR_LIMITS) for(const pl of permutations(lsName)){ const c=comboEffects(lsName,pl.perm,pl.liveOn,false), lds=pileLoadsFor(c); if(!lds) continue;
+      lds.forEach((P,i)=>{ const dc=P/(0.9*pg[i].Vn); if(dc>gov.dc+1e-9){ gov={dc, Vu:P, ...pg[i]}; gLs=lsName; gLbl=c.lbl; } }); }
+    R.checks.punching={...gov, sPile, betaC, vnCoef, embed:embP, clrTop:clrP, hP, db:dbF, cF:+m.coverF, matAbove, ls:gLs, lbl:gLbl, rnd};
     // overlapping-perimeter flag (group punching / beam shear governs — hand check)
     let minSp=Infinity;
     for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){
@@ -5577,7 +5610,8 @@ function computeAll(){
     const Acv=(g.tsb*12)*12;                              // in²/ft (joint area per 1-ft strip)
     const Avf=R.checks.stemFlex.As;                        // in²/ft (stem back-face dowels crossing joint)
     const wallWtAbove=R.parts.filter(pp=>!/Footing/.test(pp.name)).reduce((a,pp)=>a+pp.W,0); // kips over Lab
-    const AvfMin=0.05*Acv/m.fy;                            // in²/ft [5.7.4.2]
+    const fyv=Math.min(+m.fy,60);                          // ABR10: f_y ≤ 60 ksi in the interface resistance and the minimum steel [5.7.4.2, 5.7.4.3]
+    const AvfMin=0.05*Acv/fyv;                             // in²/ft [5.7.4.2]
     const Vni_cap=Math.min(pr.K1*m.fc*Acv, pr.K2*Acv);    // kips/ft
     // ABR1: each limit state's own V_ui with its own clamping γDC (min at strength, 1.00 at Extreme Event I); the largest D/C governs
     // (was the V_u of the limit state with the largest stem M_u)
@@ -5588,10 +5622,10 @@ function computeAll(){
       const apDC=groups.APdc? groups.APdc.V : 0;   // APS: the approach slab DC (and shelf) also clamps the joint
       const apEV=groups.APev? groups.APev.V : 0, gEVc=(LIMITS[r.ls]&&!LIMITS[r.ls].perm)? 1.0 : GP.EV[0];   // ABFL: the fill on the slab clamps too, γEV min
       const Pc=gDCc*(apDC? wallWtAbove+ns*groups.DCsup.V+ns*apDC : wallWtAbove+ns*groups.DCsup.V)/Lab+(apEV? gEVc*ns*apEV/Lab : 0);   // ABC (b): DCsup includes the semi-integral end diaphragm           // kips/ft, min DC factor (beneficial clamping)
-      const Vni_raw=pr.c*Acv+pr.mu*(Avf*m.fy+Pc);           // kips/ft
+      const Vni_raw=pr.c*Acv+pr.mu*(Avf*fyv+Pc);           // kips/ft
       const Vni=Math.min(Vni_raw,Vni_cap), phiVni=0.9*Vni, Vui=r.Vu;
       if(!sf||Vui/phiVni>sf.dc+1e-12) sf={dc:Vui/phiVni, Vui, Vni, Vni_raw, Vni_cap, phiVni, Acv, Avf, Pc, gDCc, ns, AvfMin, WwA:wallWtAbove, DCs:groups.DCsup.V, ...(apDC?{apDC}:{}), ...(apEV?{apEV, gEVc}:{}),
-        minOK:Avf>=AvfMin, prep:pr, capGoverns:Vni_raw>Vni_cap, lbl:r.lbl, ls:r.ls};
+        minOK:Avf>=AvfMin, prep:pr, capGoverns:Vni_raw>Vni_cap, lbl:r.lbl, ls:r.ls, ...(fyv<+m.fy?{fyv}:{})};
     }
     R.checks.shearFric=sf;
     if(Avf<AvfMin) warnFor("conv",`Stem-base interface reinforcement A_vf = ${fmt(Avf)} in²/ft is below the minimum 0.05·A_cv/f_y = ${fmt(AvfMin)} in²/ft [5.7.4.2].`);
@@ -5864,6 +5898,7 @@ function computeAll(){
       const wDn = isLS ? (hl? hl.wDn : (fEVmax*wSoil_ls + fDCmax*wFoot + fLS*wLSv_ls + fES*esQv))
                        : ((key==="EV"?wSoilHeel:0) + (key==="DC"?wFoot:0) + (key==="LS"?wLSv:0) + (key==="ES"?esQv:0));
       const fWdg = cctx?0:(isLS?(hl?hl.gEV:fEVmax):(key==="EV"?1:0)), hW=R.EV.hWedge;   // slope wedge: γ·h_wedge·(L_heel − x_l)/L_heel
+      { const kv=cctx?"EHvC":"EHv", v0=groups[kv]? groups[kv].V/Lab : 0, gv=isLS? ((hl&&hl.gEH)||0) : (key==="EH"?1:0); if(v0>1e-12&&gv) pts=pts.concat([{s:0, P:-gv*v0}]); }   // ABR10: EH_v at the heel end, as in the heel design
       const xsH=[...Array(NST)].map((_,i)=>g.Lheel*i/(NST-1)).concat(kinksH.filter(x=>x>1e-9&&x<g.Lheel-1e-9)).sort((a,b)=>a-b);   // ABLR: kinks as stations
       xsH.forEach(xl=>{ st.push(xl); const xg=B-xl; w.push(qFn(xg) - wDn - fWdg*gam*hW*(g.Lheel>0?(g.Lheel-xl)/g.Lheel:0)); });
       const r=integ(st,w,pts);
@@ -5968,6 +6003,7 @@ function computeAll(){
   {
     const fpS=JSON.parse(JSON.stringify(Object.assign({},S,{ui:undefined, own:abutOwner()==="AASHTO"?undefined:S.own})));   // OWNA: owner AASHTO leaves the Input ID unchanged
     if(fpS.soil&&fpS.soil.Kmode==="active") delete fpS.soil.Kmode;
+    if(fpS.meta&&fpS.meta.defRev>11) fpS.meta.defRev=11;   // ABR10: the revision of the one-time notices is not an input: the Input ID stays
     if(fpS.geom) delete fpS.geom.brgFront;   // ABBF2: a_f is fixed by t_st, t_bw and brgSetback (in the ID): an old project keeps its Input ID
     if(fpS.geom&&(fpS.geom.elSeat===null||fpS.geom.elSeat===undefined||fpS.geom.elSeat==="")) delete fpS.geom.elSeat;   // ABEL: no seat elevation leaves the Input ID unchanged
     ["elBrgH","elGird","elHaunch","elDeck"].forEach(q=>{ if(fpS.geom&&(fpS.geom[q]===null||fpS.geom[q]===undefined||fpS.geom[q]==="")) delete fpS.geom[q]; });   // ABEL2: blank leaves the Input ID unchanged
@@ -6021,6 +6057,7 @@ function computeAll(){
 
   /* ===== C-12 Dashboard assembly ===== */
   const dash=[];
+  const fssHi=[], crkN=(c,nm)=>{ if(!c.fssR) return "s ≤ s_max"; fssHi.push(`${nm||c.name} ${fmt(c.fssR,1)} ksi`); return `s ≤ s_max; REVIEW: calculated f_ss = ${fmt(c.fssR,1)} ksi > 0.6f_y`; };   // ABR10
   function addD(id,name,dc,tab,gov,na,txt){   // ABR1: txt = a result shown in place of "D/C x" (e.g. a resultant outside the base: dc = ∞, FAIL)
     dash.push({id,name,dc,pass:na?null:(dc<=1.0),tab,gov:gov||"",txt:txt||""});
   }
@@ -6084,7 +6121,7 @@ function computeAll(){
   ["bwFlex","stemFlex","toeFlex","heelFlex"].forEach(k=>{
     const c=R.checks[k];
     addD(k+"Min",c.name+" — min. reinf. [5.6.3.3]", c.MuMin>0? c.MuMin/c.phiMn : 0,"tab-struct","φMn ≥ min(Mcr, 1.33Mu)");
-    addD(k+"Crack",c.name+" — crack control [5.6.7]", c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),"tab-struct","s ≤ s_max");
+    addD(k+"Crack",c.name+" — crack control [5.6.7]", c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),"tab-struct",crkN(c));
   });
   if(R.checks.ts) Object.entries(R.checks.ts).forEach(([k,q])=>{   // ABM8: S&T bars provided [5.10.6]
     if(q.ent) addD("ts_"+k,q.name+" bars — S&T [5.10.6]",q.dc,"tab-struct","#"+q.bar+" @ "+fmt(q.sp,1)+" in each face: A_s "+fmt(q.As,3)+" vs "+fmt(q.req,3)+" in²/ft, s ≤ "+fmt(q.sMax,0)+" in");
@@ -6094,7 +6131,7 @@ function computeAll(){
     addD(ws?"wJflex":"wSflex",nm+" flexure [5.6.3]",W.dcFlex,"tab-wing",gl(W.govFlex));
     addD(ws?"wJshear":"wSshear",nm+" shear [5.7.3]",W.dcShear,"tab-wing",gl(W.govShear));
     addD(ws?"wJmin":"wSmin",nm+" — min. reinf. [5.6.3.3]",c.MuMin>0? c.MuMin/c.phiMn : 0,"tab-wing","φMn ≥ min(Mcr, 1.33Mu)");
-    addD(ws?"wJcrack":"wScrack",nm+" — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),"tab-wing","s ≤ s_max");
+    addD(ws?"wJcrack":"wScrack",nm+" — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),"tab-wing",crkN(c));
     addD("wTS","Wing "+W.ts.dir+" bars — S&T [5.10.6]",W.ts.dc,"tab-wing","#"+W.ts.bar+" @ "+fmt(W.ts.sp,1)+" in each face");
     if(ws) addD("wDev","Wing junction bars into the abutment [11.6.1.5.2]",W.dev.dc,"tab-wing",(W.dev.straightOK?"straight ℓd = ":"hooked ℓdh = ")+fmt(W.dev.lReq,1)+" in vs "+fmt(W.dev.lAv,1)+" in");
     if(W.stab){ addD("wSlide","Wing sliding (simplified, per ft) [10.6.3.4]",W.stab.sl.dcS,"tab-wing",W.stab.sl.ls);
@@ -6108,11 +6145,11 @@ function computeAll(){
         addD(id+"F","Wing footing "+nm.toLowerCase()+" flexure [5.6.3]",c.dcFlex,"tab-wing",q.ls);
         addD(id+"V","Wing footing "+nm.toLowerCase()+" shear [5.7.3]",c.dcShear,"tab-wing",q.lsV);
         addD(id+"Min","Wing footing "+nm.toLowerCase()+" — min. reinf. [5.6.3.3]",c.MuMin>0? c.MuMin/c.phiMn : 0,"tab-wing","φMn ≥ min(Mcr, 1.33Mu)");
-        addD(id+"Crack","Wing footing "+nm.toLowerCase()+" — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),"tab-wing","s ≤ s_max"); }); }
+        addD(id+"Crack","Wing footing "+nm.toLowerCase()+" — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),"tab-wing",crkN(c,"Wing footing "+nm.toLowerCase())); }); }
   }
   if(R.iab){ const Q=R.iab, sx=(id,nm,c,tab)=>{ addD(id+"F",nm+" flexure [5.6.3]",c.dcFlex,tab||"tab-iab",c.lbl); addD(id+"V",nm+" shear [5.7.3]",c.dcShear,tab||"tab-iab",c.lbl);
       addD(id+"Min",nm+" — min. reinf. [5.6.3.3]",c.MuMin>0? c.MuMin/c.phiMn : 0,tab||"tab-iab","φMn ≥ min(Mcr, 1.33Mu)");
-      addD(id+"Crack",nm+" — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),tab||"tab-iab","s ≤ s_max"); };   // ABT: the crack control worked in Tab 10 (§10.5) gets its dashboard row, as the conventional members
+      addD(id+"Crack",nm+" — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),tab||"tab-iab",crkN(c,nm)); };   // ABT: the crack control worked in Tab 10 (§10.5) gets its dashboard row, as the conventional members
     // IAB: an integral abutment has no footing, stem or backwall of the conventional model (Tabs 3–5 are not part of its design): only the wing
     // checks are kept; a semi-integral abutment keeps the conventional lower abutment, its end diaphragm replaces the cantilever backwall
     if(Q.integ){ dash.splice(0,dash.length,...dash.filter(d=>d.tab==="tab-wing"));
@@ -6140,7 +6177,7 @@ function computeAll(){
   /* APS: approach slab — backwall front face (conventional), shelf as a bracket, slab design (Tab 5; Tab 10 for an integral abutment) */
   { const tb=iabType()==="integral"? "tab-iab" : "tab-struct", F=R.checks.bwFront, H=R.apShelf, D=R.apDes;
     if(F&&iabType()==="conv"){ addD("apBwF","Backwall front face — approach-slab couple [5.6.3]",F.dcFlex,"tab-struct",F.lbl);
-      addD("apBwFc","Backwall front face — crack control [5.6.7]",F.sMax>0? F.sp/F.sMax : (F.fss>0?99:0),"tab-struct","s ≤ s_max"); }
+      addD("apBwFc","Backwall front face — crack control [5.6.7]",F.sMax>0? F.sp/F.sMax : (F.fss>0?99:0),"tab-struct",crkN(F)); }
     if(R.apStemSh){ const Q=R.apStemSh; addD("apSSB","Approach slab on the stem shelf — bearing [5.6.5]",Q.dcB,"tab-struct",`q_b = ${fmt(Q.qb,3)} ksi on e = ${fmt(Q.e,1)} in, φ_b = 0.70, m = 1`); }   // ABSH
     if(H){ const nm="Approach-slab shelf (bracket)", gv=`V_u = ${fmt(H.Vu,2)} kip/ft, N_uc = ${fmt(H.Nuc,2)} kip/ft, a_v = ${fmt(H.av,1)} in`;
       addD("apShAs",nm+" — primary tie A_s ["+(H.corbel?"5.8.4.2.2":"5.6.3, 5.8.4.2.1")+"]",H.dcAs,tb,`A_s,req = ${fmt(H.AsReq,3)} vs ${fmt(H.As,3)} in²/ft; `+gv);
@@ -6152,7 +6189,7 @@ function computeAll(){
     if(D){ const c=D.sec;
       addD("apDF","Approach slab flexure [5.6.3]",c.dcFlex,tb,c.lbl);
       addD("apDMin","Approach slab — min. reinf. [5.6.3.3]",c.MuMin>0? c.MuMin/c.phiMn : 0,tb,"φMn ≥ min(Mcr, 1.33Mu)");
-      addD("apDCr","Approach slab — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),tb,"s ≤ s_max");
+      addD("apDCr","Approach slab — crack control [5.6.7]",c.sMax>0? c.sp/c.sMax : (c.fss>0?99:0),tb,crkN(c));
       addD("apDD","Approach slab — bottom distribution reinforcement [9.7.3.2, 5.10.6]",D.dcD,tb,`${fmt(D.pct,1)} % of the main bottom steel, ≥ S&T`);
       addD("apDT","Approach slab — top S&T reinforcement [5.10.6]",D.dcT,tb,`A_s,ST = ${fmt(c.AsST,3)} in²/ft each way`);
       addD("apDV","Approach slab shear [5.7.3] — information (5.12.2.1)",c.dcShear,tb,`V_u/φV_n = ${fmt(c.dcShear,3)}: a slab designed for moment per 4.6.2.3 may be taken as satisfactory for shear`,true); } }
@@ -6160,6 +6197,7 @@ function computeAll(){
     if(fn.branch==="spread"&&iabType()!=="integral") addD(sR?"settleRef":"settle",(sR?"":"REVIEW — ")+"Settlement / service bearing [10.6.2.4]",NaN,"tab-stab",sR? "by others: "+sR : "by the geotechnical engineer — enter the reference (panel I-4)",true);
     addD(gR?"globalRef":"global",(gR?"":"REVIEW — ")+"Overall (global) stability [11.6.3.7]",NaN,"tab-stab",gR? "by others: "+gR : "by the geotechnical engineer — enter the reference (panel I-4)",true); }
   R.dash=dash;
+  if(fssHi.length) warn(`REVIEW — Crack control: the calculated service steel stress is above 0.6f_y = ${fmt(0.6*S.mat.fy,1)} ksi: ${fssHi.join("; ")}. The stress in Eq. 5.6.7-1 is limited to 0.6f_y [AASHTO LRFD 10th Ed. 5.6.7], so s_max uses 0.6f_y; the section is overstressed at Service I. Provide more steel or a deeper section.`);   // ABR10
   R.nFail=dash.filter(d=>d.pass===false).length;
   /* ABDG (2026-11-12): a girder depth saved in panel I-0a that differs from d_g — kept, the larger used by the screening, flagged */
   if(iabType()!=="conv"){ const D=iabDg(); if(D.mis) warn(`Girder depth — d<sub>g</sub> = ${fmt(D.gi,2)} in (${iabDgPanel()}) differs from the ${fmt(D.sv,2)} ft (${fmt(12*D.sv,2)} in) saved in panel I-0a with this project: the owner screening uses the larger, ${fmt(D.v,2)} ft (Tab 1 §1.0a). Make them equal, or clear the saved value in panel I-0a.`); }
@@ -7436,7 +7474,7 @@ function renderTabLoads(R){
         `\\text{(A) } 0.25\\max(${fmtT(BR_TRUCK)},${fmtT(BR_TANDEM)}) = ${fmtT(b.branchA)}\\ \\text{kip}\\qquad \\text{(B) } 0.05(${fmtT(BR_TRUCK)}+${fmtT(BR_LANE,2)}\\cdot${fmtT(b.L)}) = ${fmtT(b.branchB)}\\ \\text{kip}`,
         `BR_{lane} = ${fmtT(b.perLane)}\\ \\text{kip}\\quad(\\text{branch ${b.govBranch} governs})`])}
       ${eqB("Total bridge braking — lanes × multiple-presence factor","AASHTO 3.6.1.1.1, Table 3.6.1.1.2-1",[
-        `n_{lanes} = \\lfloor w_{road}/12 \\rfloor = \\lfloor ${fmtT(S.longit.roadwayW)}/12 \\rfloor = ${b.nLanes}\\qquad m = ${fmtT(b.mpf,2)}`,
+        `${designLanesTex("n_{lanes}",S.longit.roadwayW,b.nLanes)}\\qquad m = ${fmtT(b.mpf,2)}`,
         `BR_{total} = BR_{lane}\\,n_{lanes}\\,m = (${fmtT(b.perLane)})(${b.nLanes})(${fmtT(b.mpf,2)}) = ${fmtT(b.total)}\\ \\text{kip}`],
         `Applied horizontally at the bearing seat elevation z = ${fmt(R.geo.zSeat)} ft; the abutment carries its distribution share (panel I-6): H_{BR} = ${fmt(b.total)} × ${fmt(R.shares.shBR*100,0)}% = <b>${fmt(b.total*R.shares.shBR)} kip</b>. The 6-ft-above-deck application point [3.6.4] also puts a vertical couple on the supports of the span: P<sub>BR</sub>, worked in <span class="xlink" data-jump="tab-loads|o-br-couple">§1.6a</span> (engineer decision 2026-11-12; ${R.brCouple&&R.brCouple.P!=null?"applied":"not applied: elevation inputs missing"}).`)}
       ${skB(b.total*R.shares.shBR,"BR")}
@@ -7708,7 +7746,7 @@ function apLoadsHTML(R){
     `R_{L} = 1.33\\max(R_{truck},R_{tandem}) + R_{lane} = 1.33(${t(e.T)}) + ${t(e.lane)} = ${t(P.RlIM)}\\ \\text{kip}\\quad(\\text{without IM: } ${t(P.Rl)}\\ \\text{kip})`],
     "The heaviest axle over the support; IM = 33 % on the truck or tandem, not on the lane load [3.6.2.1].");
   h+=eqB("Per ft of slab width — equivalent strip","AASHTO LRFD 10th Ed. 4.6.2.3 (Eqs. 4.6.2.3-1, -2), 3.6.1.1.1; C3.6.1.1.2",[
-    `L_1 = \\min(L_s,\\ 60) = ${t(P.L1)}\\ \\text{ft}\\,, \\quad N_L = \\lfloor w_{road}/12 \\rfloor = \\lfloor ${t(+S.longit.roadwayW)}/12 \\rfloor = ${P.NL}`,
+    `L_1 = \\min(L_s,\\ 60) = ${t(P.L1)}\\ \\text{ft}\\,, \\quad ${designLanesTex("N_L",S.longit.roadwayW,P.NL)}`,
     `E_1 = 10 + 5\\sqrt{L_1W_1} = 10 + 5\\sqrt{(${t(P.L1)})(${t(P.W1s)})} = ${t(P.E1,1)}\\ \\text{in}\\quad(W_1 = \\min(W,\\ 30))`,
     ...(P.NL>1?[`E_M = 84 + 1.44\\sqrt{L_1W_1} = 84 + 1.44\\sqrt{(${t(P.L1)})(${t(P.W1m)})} = ${t(P.EMr,1)}\\ \\text{in} \\le \\dfrac{12W}{N_L} = \\dfrac{12(${t(P.W)})}{${P.NL}} = ${t(P.EMc,1)} \\Rightarrow E_M = ${t(P.EM,1)}\\ \\text{in}`]:[]),
     `w_{LL} = \\max\\!\\left(\\dfrac{R_L}{E_1/12}${P.NL>1?",\\ \\dfrac{R_L}{E_M/12}":""}\\right) = \\max\\!\\left(\\dfrac{${t(P.RlIM)}}{${t(P.E1/12,3)}}${P.NL>1?`,\\ \\dfrac{${t(P.RlIM)}}{${t(P.EM/12,3)}}`:""}\\right) = ${t(P.wLL,3)}\\ \\text{kip/ft of width (${P.multi?"multiple lanes":"one lane"})}`,
@@ -8178,6 +8216,7 @@ function renderTabStab(R){
         R.EH.hwE>0
           ? `K_{AE} = ${fmtT(q.KAE,4)} \\qquad P_{AE} = K_{AE}(1-k_v)\\left[\\tfrac12\\gamma d_1^2 + \\gamma d_1h_w + \\tfrac12\\gamma' h_w^2\\right] = (${fmtT(q.KAE,4)})(1 - ${fmtT(q.kv,3)})\\left[\\tfrac12(${fmtT(S.soil.gamma,3)})(${fmtT(R.EH.d1)})^2 + (${fmtT(S.soil.gamma,3)})(${fmtT(R.EH.d1)})(${fmtT(R.EH.hwE)}) + \\tfrac12(${fmtT(S.soil.gamma-GAMMA_W,4)})(${fmtT(R.EH.hwE)})^2\\right] = ${fmtT(q.PAE,3)}\\ \\text{kip/ft}`
           : `K_{AE} = ${fmtT(q.KAE,4)} \\qquad P_{AE} = \\tfrac{1}{2}\\gamma H^2 K_{AE}(1-k_v) = \\tfrac{1}{2}(${fmtT(S.soil.gamma,3)})(${fmtT(R.geo.H)})^2(${fmtT(q.KAE,4)})(1 - ${fmtT(q.kv,3)}) = ${fmtT(q.PAE,3)}\\ \\text{kip/ft}`,
+        ...(q.cA?[(()=>{ const P=q.hEQm==="ratio"||q.hEQm==="sw"? q.PaSumA : q.PaAbA; return `P_A = P_a\\cos\\beta = (${fmtT(P/q.cA,3)})\\cos ${fmtT(S.geom.beta,1)}° = ${fmtT(P,3)}\\ \\text{kip/ft}\\quad(\\text{horizontal component of the static active pressure; } P_{AE}\\text{ is horizontal, } \\delta = 0)`; })()]:[]),
         ...(q.hEQm==="ratio"||q.hEQm==="sw"
           ? [`\\Delta P_{AE} = P_{AE} - P_A = ${fmtT(q.PAE,3)} - ${fmtT(q.PaSumA,3)} = ${fmtT(q.dPAE,3)}\\ \\text{kip/ft at } ${fmt(eqZr(),2)}H = ${fmtT(q.zEQ)}\\ \\text{ft (${q.hEQm==="sw"?"Seed \\& Whitman, C11.6.5.3":"entered ratio"})}`]
           : [ R.EH.hCut>0&&q.semiR
@@ -8306,6 +8345,7 @@ function renderTabFound(R){
   lt+="</table>";
   h+=panel("o-pilels","4.3","Pile Reactions per Limit State — Primary Output [Design basis §7.4]",lt+
     `<div class="plotbox" id="pilePlot"></div>
+     <div class="note-box small">Min / uplift: the smallest reaction of every load-factor permutation, with live load on, off, and LS + BR with the girder LL reaction off; each also without the vertical surcharge over the heel (LS; strip, line and point loads, as in sliding), which is left out where it helps [C11.5.6].</div>
      <div class="figcap">Per-pile axial reactions for the governing max-compression case of each limit state. Toggle series in the legend; hover for pile numbers and values.</div>
      ${figBox("pileRx",R)}`);
   const pc=R.checks.pileComp, pu=R.checks.pileUplift, sh=R.pile.shear;
@@ -8324,7 +8364,7 @@ function renderTabFound(R){
       :""}
     ${pu.uplift?`
       ${govNote(pu.lbl+" — "+pu.ls)}
-      <div class="eq-note">Live-load cases checked: none; LL + BR + LS; and LS + BR with the girder LL reaction off (the LL reaction on the bridge is not counted as resisting) [C11.5.6].${pu.det&&pu.det.c&&pu.det&&pu.det.c.liveOn===2?" <b>The governing case is LS + BR with the LL reaction off.</b>":""}</div>
+      <div class="eq-note">Live-load cases checked: none; LL + BR + LS; and LS + BR with the girder LL reaction off (the LL reaction on the bridge is not counted as resisting) [C11.5.6]; each also without the vertical surcharge over the heel (LS; strip, line and point loads).${pu.det&&pu.det.c&&pu.det&&pu.det.c.liveOn===2?" <b>The governing case is LS + BR with the LL reaction off.</b>":""}</div>
       ${eqB("Uplift (tension present)","AASHTO 10.7.3.10",[
         "|P_{min}| \\le \\varphi_{up} R_{n,up}",
         `${fmtT(-pu.P)} \\le (${fmtT(p.phiUp)})(${fmtT(p.RnUp)}) = ${fmtT(pu.RR)}\\ \\text{kip}`])}
@@ -8477,8 +8517,8 @@ function renderTabFound(R){
         `\\varphi V_n = 0.90(${fmtT(pnc.Vn)}) = ${fmtT(0.9*pnc.Vn)}\\ \\text{kip}`],
         "β_c = ratio of long to short side of the reaction area (≈ 1.0 for square/round piles). H-piles are treated with a square envelope of side = pile size; round piles with the circular section above (ABH1).")}
       ${checkLine("Pile punching (pile "+pnc.pile+")",`\\dfrac{V_u}{\\varphi V_n} = \\dfrac{${fmtT(pnc.Vu)}}{${fmtT(0.9*pnc.Vn)}}`,pnc.dc,
-        `<span class="small">V_u = governing max-compression pile load</span>`)}
-      <div class="note-box">${abNL("Demand is the governing factored pile reaction.",[["Neglected (conservative):","the footing self-weight and soil within the critical perimeter."],["Where perimeters overlap:","group punching and one-way (beam) shear must be checked by hand (flagged above the dashboard when triggered)."]])}</div>
+        `<span class="small">V_u = governing pile reaction</span>`)}
+      <div class="note-box">${abNL("Demand is the governing factored pile reaction.",[["Cases:","every pile against its own perimeter in every strength and Extreme Event I permutation; φ = 0.90 in all of them (at the extreme event 1.3.2.1 would allow 1.0: conservative)."],["Neglected (conservative):","the footing self-weight and soil within the critical perimeter."],["Where perimeters overlap:","group punching and one-way (beam) shear must be checked by hand (flagged above the dashboard when triggered)."]])}</div>
     `);
   }
   { const G=R.checks.pileGroup, U=R.checks.pileUplift;   // ABM7: pile group checks
@@ -8562,7 +8602,7 @@ function sectionHTML(c, demHTML, secNo, title, shearHTML){   // ABR1: shearHTML 
     ${eqB("Net tensile strain — justification of φ","AASHTO 5.5.4.2, 5.6.2.1",[
       `c = a/\\beta_1 = ${fmtT(c.a)}/${fmtT(c.beta1,2)} = ${fmtT(c.c,3)}\\ \\text{in}\\,, \\qquad \\varepsilon_t = 0.003\\,\\dfrac{d-c}{c} = 0.003\\,\\dfrac{${fmtT(c.d)}-${fmtT(c.c,3)}}{${fmtT(c.c,3)}} = ${fmtT(c.epsT,4)}`,
       `\\varepsilon_{cl} = ${fmtT(c.eCl??0.002,4)}\\,, \\quad \\varepsilon_{tl} = ${fmtT(c.eTl??0.005,4)} \\quad(f_y = ${fmtT(m.fy,1)}\\ \\text{ksi, Table C5.6.2.1-1})`,
-      `\\varepsilon_t ${c.tensionCtrl?"\\ge":"<"} \\varepsilon_{tl} \\;\\Rightarrow\\; \\varphi = ${c.tensionCtrl?"0.90":`0.75 + 0.15\\dfrac{\\varepsilon_t-\\varepsilon_{cl}}{\\varepsilon_{tl}-\\varepsilon_{cl}} = `}${fmtT(c.phiF,2)}${c.tensionCtrl?"\\;(\\text{tension-controlled})":"\\;(\\text{transition region — reduced})"}`])}
+      `\\varepsilon_t ${c.tensionCtrl?"\\ge":"<"} \\varepsilon_{tl} \\;\\Rightarrow\\; \\varphi = ${c.tensionCtrl?"":`0.75 + 0.15\\dfrac{\\varepsilon_t-\\varepsilon_{cl}}{\\varepsilon_{tl}-\\varepsilon_{cl}} = `}${fmtT(c.phiF,2)}${c.tensionCtrl?"\\;(\\text{tension-controlled})":"\\;(\\text{transition region — reduced})"}`])}
     <div class="checkline ${c.tensionCtrl?"pass":"fail"}"><span class="flagchip ${c.tensionCtrl?"pass":"warn"}">${c.tensionCtrl?"TENSION-CTRL":"CHECK φ"}</span>
       ε<sub>t</sub> = ${fmt(c.epsT,4)} ${c.tensionCtrl?"≥ ε<sub>tl</sub> = "+fmt(c.eTl??0.005,4)+" — φ = 0.90 justified":"< ε<sub>tl</sub> = "+fmt(c.eTl??0.005,4)+" — φ reduced to "+fmt(c.phiF,3)+" per the 5.5.4.2 transition (applied above)"} &nbsp;·&nbsp; ρ = ${fmt(100*c.rho,3)}% <span class="small">(typical 0.2–1.0% for walls/footings${(c.rho>0.012||c.rho<0.0015)?" — outside typical range, verify":""})</span></div>
     ${checkLine(c.name+" flexure",`\\dfrac{M_u}{\\varphi M_n} = \\dfrac{${fmtT(c.Mu)}}{${fmtT(c.phiMn)}}`,c.dcFlex,
@@ -8591,7 +8631,7 @@ function sectionHTML(c, demHTML, secNo, title, shearHTML){   // ABR1: shearHTML 
     <div class="subhead">Crack control [5.6.7]</div>
     ${eqB("Service steel stress (cracked elastic section) & spacing limit","AASHTO 5.6.7, Eq. 5.6.7-1 / 5.6.7-2; 5.4.2.4",[
       `E_c = 120{,}000\\,K_1\\,w_c^2\\,f'_c{}^{0.33} = 120{,}000(1.0)(${fmtT(c.wcE,3)})^2(${fmtT(m.fc,1)})^{0.33} = ${fmtT(c.Ec,0)}\\ \\text{ksi}\\,, \\quad n = \\max\\!\\left(6,\\ \\dfrac{29{,}000}{E_c}\\right) = ${fmtT(c.nMod,3)}`,
-      `\\rho = ${fmtT(c.rho,4)}\\,, \\; k = ${fmtT(c.k,3)}\\,, \\; j = ${fmtT(c.j,3)}\\,, \\quad f_{ss} = \\dfrac{M_s}{A_s j d} = \\dfrac{(${fmtT(c.Ms)})(12)}{(${fmtT(c.As)})(${fmtT(c.j,3)})(${fmtT(c.d)})} = ${fmtT(c.fss)}\\ \\text{ksi} \\le 0.6f_y`,
+      `\\rho = ${fmtT(c.rho,4)}\\,, \\; k = ${fmtT(c.k,3)}\\,, \\; j = ${fmtT(c.j,3)}\\,, \\quad f_{ss} = \\dfrac{M_s}{A_s j d} = \\dfrac{(${fmtT(c.Ms)})(12)}{(${fmtT(c.As)})(${fmtT(c.j,3)})(${fmtT(c.d)})} = ${c.fssR? `${fmtT(c.fssR)}\\ \\text{ksi} > 0.6f_y\\ \\Rightarrow f_{ss} = 0.6f_y = ${fmtT(c.fss)}\\ \\text{ksi (REVIEW: overstressed at Service I)}` : `${fmtT(c.fss)}\\ \\text{ksi} \\le 0.6f_y`}`,
       `\\beta_s = 1+\\dfrac{d_c}{0.7(h-d_c)} = 1+\\dfrac{${fmtT(c.dcBar)}}{0.7(${fmtT(c.hE,1)}-${fmtT(c.dcBar)})} = ${fmtT(c.betaS,3)}`,
       `s_{max} = \\dfrac{700\\,\\gamma_e}{\\beta_s f_{ss}} - 2d_c = \\dfrac{700(${fmtT(c.gE)})}{(${fmtT(c.betaS,3)})(${fmtT(c.fss)})} - 2(${fmtT(c.dcBar)}) = ${fmtT(c.sMax)}\\ \\text{in}`])}
     <div class="checkline ${c.crackOK?"pass":"fail"}"><span class="flagchip ${c.crackOK?"pass":"fail"}">${c.crackOK?"PASS":"FAIL"}</span>
@@ -8884,22 +8924,23 @@ function renderTabStruct(R){
       `M<sub>up,SI</sub> = ${td.src==="pile"?"Σ(P<sub>row</sub>/L<sub>ftg</sub>)·a<sub>row</sub> of the Service I pile reactions":"moment of the Service I linear contact pressure about the stem front face"}, from the permutation giving the largest M<sub>s</sub> (${esc(fsv.toeLbl||"")}); all factors 1.0.`) : "";
   const heelSvcH= fsv.heelD? eqB("Heel service moment M<sub>s</sub> (crack control)","AASHTO 5.6.7; Service I",[
       `M_{s} = |M_{dn,SI} - M_{up,SI}| = |${fmtT(fsv.heelD.Mdn,3)} - ${fmtT(fsv.heelD.MhU,3)}| = ${fmtT(fsv.heel)}\\ \\text{kip-ft/ft}`],
-      `Soil, footing, LS and ES over the heel at 1.0, less the ${R.heelDem.src==="pile"?"Service I pile-row moment":"Service I contact-pressure moment"} about the stem back face; permutation ${esc(fsv.heelLbl||"")}.`) : "";
+      `Soil, footing, LS and ES over the heel${R.heelDem.vEH?" and the vertical earth pressure at the heel end":""} at 1.0, less the ${R.heelDem.src==="pile"?"Service I pile-row moment":"Service I contact-pressure moment"} about the stem back face; permutation ${esc(fsv.heelLbl||"")}.`) : "";
   h+=sectionHTML(cT, toeDemH+toeSvcH, "5.3","Toe — Flexure & Shear (bottom reinforcement)");
   const hd=R.heelDem, cH=R.checks.heelFlex;
-  const heelDemH = eqB(`Heel demands — downward soil + self-weight + LS minus ${hd.src==="pile"?"pile reactions":"upward bearing"}, at back face of stem`,"Design basis §8.4",[
+  const heelDemH = eqB(`Heel demands — downward soil + self-weight + LS${hd.vEH?" + vertical earth pressure":""} minus ${hd.src==="pile"?"pile reactions":"upward bearing"}, at back face of stem`,"Design basis §8.4",[
       `w_{dn} = \\gamma_{EV}w_{soil} + \\gamma_{DC}w_{ftg} + \\gamma_{LL}w_{LS} + \\gamma_{ES}q_{ES} = ${fmtT(hd.gEV)}w_{soil} + ${fmtT(hd.gDC)}w_{ftg} + ${fmtT(hd.gLS)}w_{LS} + ${fmtT(hd.gES)}q_{ES} = ${fmtT(hd.wDn,3)}\\ \\text{ksf}`,
       `w_{soil} = ${fmtT(R.footWt.wSoilHeel,3)},\\ w_{ftg} = \\gamma_c t_f = ${fmtT(R.footWt.wFoot,3)},\\ w_{LS} = \\gamma h_{eq} = ${fmtT(R.footWt.wLSv,3)},\\ q_{ES} = ${fmtT(+S.soil.esQ||0,3)}\\ \\text{ksf}`,
       ...(hd.gSc?[`\\text{Strip, line and point loads over the heel (§1.4b): } \\gamma_{ES}M = ${fmtT(hd.gSc)}(${fmtT(hd.scM,3)}) = ${fmtT(hd.gSc*hd.scM,3)}\\ \\text{kip-ft/ft}\\,, \\quad \\gamma_{ES}V = ${fmtT(hd.gSc)}(${fmtT(hd.scV,3)}) = ${fmtT(hd.gSc*hd.scV,3)}\\ \\text{kip/ft at the stem back face}`]:[]),
-      `M_{dn} = w_{dn}\\dfrac{L_{heel}^2}{2}${hd.wedgeM>0?" + \\gamma_{EV}\\,\\gamma\\,h_{wedge}\\dfrac{L_{heel}^2}{3}":""}${hd.gSc?" + \\gamma_{ES}M":""} = (${fmtT(hd.wDn,3)})\\dfrac{(${fmtT(g.Lheel)})^2}{2}${hd.wedgeM>0?` + ${fmtT(hd.wedgeM)}`:""}${hd.gSc?` + ${fmtT(hd.gSc*hd.scM,3)}`:""} = ${fmtT(hd.MheelDn)}\\ \\text{kip-ft/ft}`,
+      ...(hd.vEH?[`\\text{Vertical earth pressure at the heel end (§1.3): } v_{EH} = \\dfrac{EH_v}{L_{ab}} = ${fmtT(hd.vEH,3)}\\ \\text{kip/ft}\\,, \\quad \\gamma_{EH}v_{EH}L_{heel} = (${fmtT(hd.gEH)})(${fmtT(hd.vEH,3)})(${fmtT(g.Lheel)}) = ${fmtT(hd.gEH*hd.vEH*g.Lheel)}\\ \\text{kip-ft/ft}`]:[]),
+      `M_{dn} = w_{dn}\\dfrac{L_{heel}^2}{2}${hd.wedgeM>0?" + \\gamma_{EV}\\,\\gamma\\,h_{wedge}\\dfrac{L_{heel}^2}{3}":""}${hd.gSc?" + \\gamma_{ES}M":""}${hd.vEH?" + \\gamma_{EH}v_{EH}L_{heel}":""} = (${fmtT(hd.wDn,3)})\\dfrac{(${fmtT(g.Lheel)})^2}{2}${hd.wedgeM>0?` + ${fmtT(hd.wedgeM)}`:""}${hd.gSc?` + ${fmtT(hd.gSc*hd.scM,3)}`:""}${hd.vEH?` + ${fmtT(hd.gEH*hd.vEH*g.Lheel)}`:""} = ${fmtT(hd.MheelDn)}\\ \\text{kip-ft/ft}`,
       ...(hd.src==="bearing"? pressWorkTex(hd.segs, R.geo.xStemBack, R.geo.B, R.geo.xStemBack, "V_{up}", "M_{up}", true)
         : hd.src==="pile"? (()=>{ const Lf=+g.Lftg||g.Lab, rr=hd.rows||[]; return [`M_{up} = \\Sigma\\dfrac{P_{row}}{L_{ftg}}(x_{row} - x_{back}) = ${rr.length?rr.map(r=>`(${fmtT(r.P/Lf,3)})(${fmtT(r.xT-R.geo.xStemBack,3)})`).join(" + "):"0"} = ${fmtT(hd.MheelUp,3)}\\ \\text{kip-ft/ft}`]; })() : []),
       `M_u = |M_{dn}-M_{up}| = |${fmtT(hd.MheelDn)} - ${fmtT(hd.MheelUp)}| = ${fmtT(hd.Mu)}\\ \\text{kip-ft/ft (}${hd.face}\\text{ tension)}`,
-      ...(hd.hVd? [`\\text{Shear at the stem back face (${esc(hd.lsV||"")}): } V_{dn} = w_{dn}L_{heel}${hd.wedgeM>0?" + \\gamma_{EV}\\tfrac{1}{2}\\gamma h_{wedge}L_{heel}":""}${hd.gSc?" + \\gamma_{ES}V":""} = (${fmtT(hd.hVd.wDn,3)})(${fmtT(g.Lheel)})${hd.wedgeM>0||hd.gSc?" + \\ldots":""} = ${fmtT(hd.hVd.VheelDn,3)}\\ \\text{kip/ft}`,
+      ...(hd.hVd? [`\\text{Shear at the stem back face (${esc(hd.lsV||"")}): } V_{dn} = w_{dn}L_{heel}${hd.wedgeM>0?" + \\gamma_{EV}\\tfrac{1}{2}\\gamma h_{wedge}L_{heel}":""}${hd.gSc?" + \\gamma_{ES}V":""}${hd.vEH?" + \\gamma_{EH}v_{EH}":""} = (${fmtT(hd.hVd.wDn,3)})(${fmtT(g.Lheel)})${hd.wedgeM>0||hd.gSc?" + \\ldots":""}${hd.vEH?` + (${fmtT(hd.hVd.gEH)})(${fmtT(hd.vEH,3)})`:""} = ${fmtT(hd.hVd.VheelDn,3)}\\ \\text{kip/ft}`,
           ...(hd.src==="bearing"? pressWorkTex(hd.hVd.segs, R.geo.xStemBack, R.geo.B, R.geo.xStemBack, "V_{up}", "", false)
             : [`V_{up} = \\Sigma\\dfrac{P_{row}}{L_{ftg}} = ${(hd.hVd.rows||[]).length?hd.hVd.rows.map(r=>`\\dfrac{${fmtT(r.P,1)}}{${fmtT(+g.Lftg||g.Lab)}}`).join(" + "):"0"} = ${fmtT(hd.hVd.VheelUp,3)}\\ \\text{kip/ft}`]),
           `V_u = |V_{dn} - V_{up}| = |${fmtT(hd.hVd.VheelDn,3)} - ${fmtT(hd.hVd.VheelUp,3)}| = ${fmtT(hd.Vu)}\\ \\text{kip/ft}`] : [`V_u = ${fmtT(hd.Vu)}\\ \\text{kip/ft}`])],
-      (hd.src==="bearing"?"Upward bearing from the linear (trapezoidal/triangular) contact pressure [10.6.5].":"Pile rows behind the stem back face reduce (or reverse) the downward heel moment.")+` Every strength permutation is evaluated with its own factors on both the downward loads and the reaction (consistent combination); governing: ${esc(hd.ls||"")}${hd.lsV&&hd.lsV!==hd.ls?`, V<sub>u</sub> from ${esc(hd.lsV)}`:""}.`);
+      (hd.src==="bearing"?"Upward bearing from the linear (trapezoidal/triangular) contact pressure [10.6.5].":"Pile rows behind the stem back face reduce (or reverse) the downward heel moment.")+` Every strength permutation is evaluated with its own factors on both the downward loads and the reaction (consistent combination)${hd.vEH?". The vertical component of the earth pressure acts at the heel end, as in the footing pressure and the pile reactions, with the permutation's γ<sub>EH</sub>":""}; governing: ${esc(hd.ls||"")}${hd.lsV&&hd.lsV!==hd.ls?`, V<sub>u</sub> from ${esc(hd.lsV)}`:""}.`);
   const hmD=R.checks.heelMass;   // OWNB: MassDOT 3.3.2.2 dead-load heel case
   const heelMassH=hmD? eqB("MassDOT dead-load heel case (top steel) — all dead load above the heel incl. the heel, no live load, γ = φ = 1.0, no upward relief","MassDOT Bridge Manual Part I 3.3.2.2; AASHTO 5.6.3.2",[
       `w_{DL} = w_{soil} + \\gamma_c t_f + q_{ES} = ${fmtT(hmD.wSoil,3)} + ${fmtT(hmD.wFoot,3)} + ${fmtT(hmD.esQ,3)} = ${fmtT(hmD.wDL,3)}\\ \\text{ksf}`,
@@ -8914,13 +8955,13 @@ function renderTabStruct(R){
   h+=panel("o-str-shearfric","5.5","Stem-to-Footing Shear Friction [AASHTO 5.7.4]",`
     ${govNote((sf.lbl||"")+" — "+(sf.ls||""))}
     ${abutWorkedIn([["tab-struct","o-str-Stem","5.2 Stem","V_ui (stem-base V_u)"]])}
-    <div class="note-box">Interface: <b>${esc(sf.prep.name)}</b> — c = ${fmt(sf.prep.c,3)} ksi, μ = ${fmt(sf.prep.mu,2)}, K₁ = ${fmt(sf.prep.K1,2)}, K₂ = ${fmt(sf.prep.K2,1)} ksi [Art. 5.7.4.4]. Per 1-ft strip of wall; the crossing reinforcement is the stem back-face dowels (A<sub>vf</sub> = A<sub>s,stem</sub>).</div>
+    <div class="note-box">Interface: <b>${esc(sf.prep.name)}</b> — c = ${fmt(sf.prep.c,3)} ksi, μ = ${fmt(sf.prep.mu,2)}, K₁ = ${fmt(sf.prep.K1,2)}, K₂ = ${fmt(sf.prep.K2,1)} ksi [Art. 5.7.4.4]. Per 1-ft strip of wall; the crossing reinforcement is the stem back-face dowels (A<sub>vf</sub> = A<sub>s,stem</sub>). f<sub>y</sub> is limited to 60 ksi in V<sub>ni</sub> and in the minimum steel [5.7.4.2]${sf.fyv?`: 60 ksi is used, not ${fmt(+m.fy,0)} ksi`:""}.</div>
     ${eqB("Interface shear resistance","AASHTO 5.7.4.3, Eq. 5.7.4.3-3 (caps: Eq. -4, -5)",[
       "V_{ni} = c\\,A_{cv} + \\mu\\,(A_{vf}f_y + P_c) \\le \\min(K_1 f'_c A_{cv},\\; K_2 A_{cv})",
       ...(sf.WwA!=null?[sf.apDC&&sf.ns&&sf.apEV? `P_c = \\dfrac{\\gamma_{DC}(W_{wall} + DC_{sup} + DC_{ap}) + \\gamma_{EV}EV_{ap}}{L_{ab}} = \\dfrac{${fmtT(sf.gDCc,2)}(${fmtT(sf.WwA,1)} + ${fmtT(sf.DCs,1)} + ${fmtT(sf.apDC,1)}) + ${fmtT(sf.gEVc,2)}(${fmtT(sf.apEV,1)})}{${fmtT(S.geom.Lab)}} = ${fmtT(sf.Pc)}\\ \\text{kip/ft} \\quad(${esc(sf.ls)};\\ DC_{ap}\\text{: approach slab; }EV_{ap}\\text{: the fill on it, §1.4a})`   // ABFL
         : sf.apDC&&sf.ns? `P_c = \\dfrac{\\gamma_{DC}(W_{wall} + DC_{sup} + DC_{ap})}{L_{ab}} = \\dfrac{${fmtT(sf.gDCc,2)}(${fmtT(sf.WwA,1)} + ${fmtT(sf.DCs,1)} + ${fmtT(sf.apDC,1)})}{${fmtT(S.geom.Lab)}} = ${fmtT(sf.Pc)}\\ \\text{kip/ft} \\quad(${esc(sf.ls)};\\ DC_{ap}\\text{: approach slab, §1.4a})`
         : `P_c = \\dfrac{\\gamma_{DC}(W_{wall} + ${sf.ns?"DC_{sup}":"0"})}{L_{ab}} = \\dfrac{${fmtT(sf.gDCc,2)}(${fmtT(sf.WwA,1)} + ${fmtT(sf.ns?sf.DCs:0,1)})}{${fmtT(S.geom.Lab)}} = ${fmtT(sf.Pc)}\\ \\text{kip/ft} \\quad(${esc(sf.ls)}${sf.ns?"":":\\ \\text{no superstructure}"})`]:[]),
-      `V_{ni} = ${fmtT(sf.prep.c,3)}(${fmtT(sf.Acv,0)}) + ${fmtT(sf.prep.mu,2)}\\,[(${fmtT(sf.Avf)})(${fmtT(m.fy,1)}) + ${fmtT(sf.Pc)}] = ${fmtT(sf.Vni_raw)}\\ \\text{kip/ft}`,
+      `V_{ni} = ${fmtT(sf.prep.c,3)}(${fmtT(sf.Acv,0)}) + ${fmtT(sf.prep.mu,2)}\\,[(${fmtT(sf.Avf)})(${fmtT(sf.fyv??m.fy,1)}) + ${fmtT(sf.Pc)}] = ${fmtT(sf.Vni_raw)}\\ \\text{kip/ft}`,
       `\\text{cap} = \\min(${fmtT(sf.prep.K1,2)}\\times${fmtT(m.fc,1)}\\times${fmtT(sf.Acv,0)},\\; ${fmtT(sf.prep.K2,1)}\\times${fmtT(sf.Acv,0)}) = ${fmtT(sf.Vni_cap)}\\ \\text{kip/ft}${sf.capGoverns?"\\;(governs)":""}`,
       `\\varphi V_{ni} = 0.90(${fmtT(sf.Vni)}) = ${fmtT(sf.phiVni)}\\ \\text{kip/ft}`])}
     ${varsTbl([["A_{cv}","Interface area per 1-ft strip = t<sub>sb</sub>·12·12",sf.Acv,"in²/ft",0],
@@ -12453,7 +12494,7 @@ function abrModel(){
       w.add({id:"MuMin",label:"Moment the minimum steel must resist",sym:"M_{u,min}",eq:"\\min(M_{cr},\\,1.33\\,M_{u})",sub:"\\min("+abrN(c.Mcr)+",\\,1.33\\cdot "+abrN(c.Mu)+")",value:c.MuMin,unit:"kip-ft/ft",d:2});
       dcStep(w,scope,ids.Min,"Minimum reinforcement","\\frac{M_{u,min}}{\\phi M_{n}}","\\frac{"+abrN(c.MuMin)+"}{"+abrN(c.phiMn)+"}",ABR_AA+"Art. 5.6.3.3"); }
     if(ids.Crack){ w=topic(T,key+"Cr",title+": crack control",ABR_AA+"Art. 5.6.7");
-      w.add({id:"fss",label:"Service steel stress (j = "+abrN(c.j,3)+", M_s = "+abrN(c.Ms)+" kip-ft/ft), at most 0.6 f_y",sym:"f_{ss}",eq:"\\frac{12\\,M_{s}}{A_{s}\\,j\\,d}",sub:"\\frac{12\\cdot "+abrN(c.Ms)+"}{"+abrN(c.As,3)+"\\cdot "+abrN(c.j,3)+"\\cdot "+abrN(c.d)+"}",value:c.fss,unit:"ksi",d:2});
+      w.add({id:"fss",label:"Service steel stress (j = "+abrN(c.j,3)+", M_s = "+abrN(c.Ms)+" kip-ft/ft), at most 0.6 f_y"+(c.fssR?"; REVIEW: calculated "+abrN(c.fssR)+" ksi, above 0.6 f_y":""),sym:"f_{ss}",eq:"\\frac{12\\,M_{s}}{A_{s}\\,j\\,d}",sub:"\\frac{12\\cdot "+abrN(c.Ms)+"}{"+abrN(c.As,3)+"\\cdot "+abrN(c.j,3)+"\\cdot "+abrN(c.d)+"}",value:c.fss,unit:"ksi",d:2});
       w.add({id:"bs",label:"Ratio of flexural strain at the tension face",sym:"\\beta_{s}",eq:"1 + \\frac{d_{c}}{0.7(h \\minus d_{c})}",sub:"1 + \\frac{"+abrN(c.dcBar,3)+"}{0.7("+abrN(c.hE,1)+" \\minus "+abrN(c.dcBar,3)+")}",value:c.betaS,unit:"",d:3});
       if(c.fss>0) w.add({id:"smax",label:"Largest spacing (γ_e = "+abrN(c.gE,2)+")",sym:"s_{max}",eq:"\\frac{700\\,\\gamma_{e}}{\\beta_{s} f_{ss}} \\minus 2 d_{c}",sub:"\\frac{700\\cdot "+abrN(c.gE,2)+"}{"+abrN(c.betaS,3)+"\\cdot "+abrN(c.fss)+"} \\minus 2\\cdot "+abrN(c.dcBar,3),value:c.sMax,unit:"in",d:2,ref:ABR_AA+"Eq. 5.6.7-1"});
       dcStep(w,scope,ids.Crack,"Crack control: s ≤ s_max",c.fss>0?"\\frac{s}{s_{max}}":"",c.fss>0?"\\frac{"+abrN(c.sp,1)+"}{"+abrN(c.sMax)+"}":"",ABR_AA+"Art. 5.6.7"); }
@@ -12530,6 +12571,7 @@ function abrModel(){
         +" The affected checks both ways are on "+abrTab("tab-loads","o-selfwt")+" §1.2."}]:[])}];   // ABEV
     if(R.seis&&!R.seis.single){ const q=R.seis;
       subs.push({title:"Seismic earth pressure and inertia (Extreme Event I)",items:[{type:"table",head:["Quantity","Value"],rows:[["k_h / k_v",abrN(q.kh,3)+" / "+abrN(q.kv,3)],["Seismic earth pressure coefficient K_AE",abrN(q.KAE,4)],
+        ...(q.cA?[["Horizontal component of the static active pressure, P_a cos β (kip/ft): subtracted from the horizontal P_AE",abrN(q.hEQm==="ratio"||q.hEQm==="sw"?q.PaSumA:q.PaAbA,3)]]:[]),   // ABR10
         ["P_AE (kip/ft) / increment ΔP_AE,h (kip/ft)",abrN(q.PAE,3)+" / "+abrN(q.dPAEh,3)],["Wall inertia W_i (kip)",abrN(q.WiW,1)],
         ["Seismic earth pressure location (panel I-11)",eqLocTxt(true)],["Height of ΔP_AE above the footing base z̄_Δ (ft)",abrN(q.zEQ,2)+(isFinite(q.zEQB)&&Math.abs(q.zEQB-q.zEQ)>1e-9?" (11.6.5.1 case B: "+abrN(q.zEQB,2)+")":"")]]},{type:"note",text:"Mononobe–Okabe, AASHTO LRFD 10th Ed. Art. 11.6.5 and Appendix A11; worked on "+abrTab("tab-loads")+"."},
         {type:"note",text:eqLocNoteHTML().replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")+" See "+abrTab("tab-stab")+" §3.6a."}]}); }   // SEL
@@ -12582,7 +12624,7 @@ function abrModel(){
       w.add({id:"RR",label:"Factored geotechnical resistance",sym:"\\phi_{c} R_{n}",eq:"",sub:abrN(pc.phiC)+"\\cdot "+abrN(S.piles.Rn,1),value:pc.RR,unit:"kip",d:1,ref:ABR_AA+"Art. 10.5.5.2.3"});
       dcStep(w,"fd","pileC","Pile compression","\\frac{P_{max}}{\\phi_{c} R_{n}}","\\frac{"+abrN(pc.P,1)+"}{"+abrN(pc.RR,1)+"}",ABR_AA+"Art. 10.7");
       w=topic(T2,"pu","Pile uplift",ABR_AA+"Art. 10.7");
-      w.add({id:"P",label:"Smallest pile reaction (pile "+pu.pile+"; "+pu.ls+")",sym:"P_{min}",eq:"",sub:"",value:pu.P,unit:"kip",d:1});
+      w.add({id:"P",label:"Smallest pile reaction (pile "+pu.pile+"; "+pu.ls+")",sym:"P_{min}",eq:"",sub:"",value:pu.P,unit:"kip",d:1,note:"live load, and the vertical surcharge over the heel, left out where they hold the pile down (C11.5.6)"});
       if(pu.uplift){ w.add({id:"RR",label:"Factored uplift resistance",sym:"\\phi_{up} R_{n,up}",eq:"",sub:"",value:pu.RR,unit:"kip",d:1});
         dcStep(w,"fd","pileU","Pile uplift","\\frac{\\minus P_{min}}{\\phi_{up} R_{n,up}}","\\frac{"+abrN(-pu.P,1)+"}{"+abrN(pu.RR,1)+"}",ABR_AA+"Art. 10.7"); }
       else dcStep(w,"fd","pileU","No uplift: P_min ≥ 0","","",ABR_AA+"Art. 10.7");
@@ -12606,7 +12648,7 @@ function abrModel(){
         dcStep(w,"sx","bearingSeat","Bearing on concrete","\\frac{q_{b}}{q_{R}}","\\frac{"+abrN(b.qb,3)+"}{"+abrN(b.qR,3)+"}",ABR_AA+"Art. 5.6.5"); }
       if(has("shearFric")){ const f=C.shearFric, pr=f.prep; w=topic(T,"sf","Shear friction at the stem-to-footing joint",ABR_AA+"Art. 5.7.4");
         w.add({id:"Pc",label:"Permanent compressive force across the joint (γ_DC = "+abrN(f.gDCc,2)+")",sym:"P_{c}",eq:"",sub:"",value:f.Pc,unit:"kip/ft",d:2});
-        w.add({id:"raw",label:"Nominal interface resistance ("+pr.name+": c = "+pr.c+" ksi, μ = "+pr.mu+")",sym:"V_{ni}",eq:"c\\,A_{cv} + \\mu(A_{vf} f_{y} + P_{c})",sub:pr.c+"\\cdot "+abrN(f.Acv,0)+" + "+pr.mu+"("+abrN(f.Avf,3)+"\\cdot "+abrN(fy,1)+" + "+abrN(f.Pc,2)+")",value:f.Vni_raw,unit:"kip/ft",d:1,ref:ABR_AA+"Eq. 5.7.4.3-3"});
+        w.add({id:"raw",label:"Nominal interface resistance ("+pr.name+": c = "+pr.c+" ksi, μ = "+pr.mu+(f.fyv?"; f_y limited to 60 ksi, 5.7.4.2":"")+")",sym:"V_{ni}",eq:"c\\,A_{cv} + \\mu(A_{vf} f_{y} + P_{c})",sub:pr.c+"\\cdot "+abrN(f.Acv,0)+" + "+pr.mu+"("+abrN(f.Avf,3)+"\\cdot "+abrN(f.fyv??fy,1)+" + "+abrN(f.Pc,2)+")",value:f.Vni_raw,unit:"kip/ft",d:1,ref:ABR_AA+"Eq. 5.7.4.3-3"});
         w.add({id:"cap",label:"Upper limit",sym:"V_{ni,max}",eq:"\\min(K_{1} f^{\\prime}_{c} A_{cv},\\,K_{2} A_{cv})",sub:"\\min("+pr.K1+"\\cdot "+abrN(fc,1)+"\\cdot "+abrN(f.Acv,0)+",\\,"+pr.K2+"\\cdot "+abrN(f.Acv,0)+")",value:f.Vni_cap,unit:"kip/ft",d:1,ref:ABR_AA+"Eqs. 5.7.4.3-4, -5"});
         w.add({id:"Vn",label:"Factored resistance",sym:"\\phi V_{ni}",eq:"0.9\\min(V_{ni},\\,V_{ni,max})",sub:"0.9\\min("+abrN(f.Vni_raw,1)+",\\,"+abrN(f.Vni_cap,1)+")",value:f.phiVni,unit:"kip/ft",d:1});
         w.add({id:"Vu",label:"Factored interface shear ("+f.ls+")",sym:"V_{ui}",eq:"",sub:"",value:f.Vui,unit:"kip/ft",d:2});
@@ -12622,7 +12664,7 @@ function abrModel(){
         w2.add({id:"M",label:"Dead-load moment, γ = 1.0 (soil + heel + ES above the heel; no LL, no upward relief)",sym:"M_{DL}",eq:"",sub:"",value:h.MDL,unit:"kip-ft/ft",d:2});
         w2.add({id:"Mn",label:"Flexural resistance, φ = 1.0",sym:"M_{n}",eq:"",sub:"",value:h.Mn,unit:"kip-ft/ft",d:2});
         dcStep(w2,"sx","heelMass","Heel, MassDOT dead-load check","\\frac{M_{DL}}{M_{n}}","\\frac{"+abrN(h.MDL)+"}{"+abrN(h.Mn)+"}","MassDOT LRFD Bridge Manual §3.3.2.2"); }
-      subs.push({title:nm,items:[abrTopics("sx",T,{title:"Worked steps"}),{type:"note",text:"Section h = "+abrN(c.h,1)+" in, cover "+abrN(c.cover,2)+" in, #"+c.bar+" at "+abrN(c.sp,1)+" in; demands and the governing case as on "+abrTab("tab-struct","o-str-"+c.name)+"."}]}); });
+      subs.push({title:nm,items:[abrTopics("sx",T,{title:"Worked steps"}),{type:"note",text:"Section h = "+abrN(c.h,1)+" in, cover "+abrN(c.cover,2)+" in, #"+c.bar+" at "+abrN(c.sp,1)+" in; demands and the governing case as on "+abrTab("tab-struct","o-str-"+c.name)+"."}].concat(k==="heel"&&R.heelDem&&R.heelDem.vEH?[{type:"note",text:"The heel moment and shear include the vertical component of the earth pressure, v_EH = EH_v / L_ab = "+abrN(R.heelDem.vEH,3)+" kip/ft, at the heel end: γ_EH·v_EH·L_heel = "+abrN(R.heelDem.gEH,2)+" · "+abrN(R.heelDem.vEH,3)+" · "+abrN(g.Lheel)+" = "+abrN(R.heelDem.gEH*R.heelDem.vEH*g.Lheel)+" kip-ft/ft (worked on "+abrTab("tab-struct","o-str-"+c.name)+" §5.4)."}]:[])}); });
     if(R.apDes&&has("apDF")){ const T=[], D=R.apDes; secTopics(T,"sx","apd",D.sec,{F:"apDF",V:"apDV",Min:"apDMin",Crack:"apDCr"},"Approach slab","tab-struct");
       subs.push({title:"Approach slab",items:[abrTopics("sx",T,{title:"Worked steps"}),{type:"note",text:"Slab span L_s = "+abrN(D.Ls)+" ft."},{type:"note",text:"• Shear: the shear check is information (a slab designed for moment per 4.6.2.3 may be taken as satisfactory for shear, 5.12.2.1)."},
         {type:"note",text:"• Distribution and S&T reinforcement, and the shelf: with the other checks below; worked on "+abrTab(IT==="integral"?"tab-iab":"tab-struct","o-ap-des")+"."}]}); }   /* ABNL: a lead and items */
@@ -12690,7 +12732,7 @@ function abrModel(){
         if(pu.rnd) w.add({id:"b0",label:"Critical perimeter at d_v/2 from the round pile (circle of diameter D + d_v; "+abrN(100*pu.arcF,0)+" % inside the footing)",sym:"b_{0}",eq:"\\pi\\,(D + d_{v})\\,f_{arc}",sub:"\\pi\\cdot ("+abrN(pu.sPile,1)+" + "+abrN(pu.dv,2)+")\\cdot "+abrN(pu.arcF,3),value:pu.b0,unit:"in",d:1});   // ABH1
         else w.add({id:"b0",label:"Critical perimeter at d_v/2 from the pile ("+pu.sides+" sides inside the footing)",sym:"b_{0}",eq:"",sub:"",value:pu.b0,unit:"in",d:1});
         w.add({id:"Vn",label:"Nominal two-way shear resistance (β_c = "+abrN(pu.betaC,1)+")",sym:"V_{n}",eq:"\\left(0.063 + \\frac{0.126}{\\beta_{c}}\\right)\\sqrt{f^{\\prime}_{c}}\\,b_{0} d_{v} \\le 0.126\\sqrt{f^{\\prime}_{c}}\\,b_{0} d_{v}",sub:abrN(pu.vnCoef,3)+"\\cdot "+sq(fc)+"\\cdot "+abrN(pu.b0,1)+"\\cdot "+abrN(pu.dv),value:pu.Vn,unit:"kip",d:1,ref:ABR_AA+"Eq. 5.12.8.6.3-1"});
-        w.add({id:"Vu",label:"Pile reaction ("+(pu.ls||"")+")",sym:"V_{u}",eq:"",sub:"",value:pu.Vu,unit:"kip",d:1});
+        w.add({id:"Vu",label:"Pile reaction ("+(pu.ls||"")+")",sym:"V_{u}",eq:"",sub:"",value:pu.Vu,unit:"kip",d:1,note:"the largest V_u/φV_n of every pile in every strength and extreme event case; φ = 0.90 in all (at the extreme event 1.3.2.1 would allow 1.0)"});
         dcStep(w,"fd","punching","Punching shear","\\frac{V_{u}}{0.9 V_{n}}","\\frac{"+abrN(pu.Vu,1)+"}{0.9\\cdot "+abrN(pu.Vn,1)+"}",ABR_AA+"Art. 5.12.8.6"); }
       if(T.length) addSub("Foundation and piles",{title:"Pile structural checks and punching",items:[abrTopics("fd",T,{title:"Worked steps"}),{type:"note",text:"As on "+abrTab("tab-found","o-pilestr")+"."}].concat(pu&&has("punching")?[{type:"note",text:"Punching depth basis (engineer decision 2026-11-10): the punching cone of an embedded pile starts at the pile top, so only the concrete above the pile head is credited, h_p = t_f − e_pile; with the bottom mat below the pile head there is no tension steel in that depth and d_v = 0.72h_p, the floor of AASHTO 5.7.2.8 (with the mat at or above the pile head, d_v = max(0.9d_e, 0.72h_p), d_e = the toe d). The bottom mat at the footing cover c_F of panel I-2, between the pile heads, is for flexure ("+abrTab("tab-struct","o-str-Toe")+"). The clear cover pile top to bottom mat of panel I-7 is not used (a saved value is kept)."}]:[])}); }   // ABPM
     /* structural: stem dowels, backwall at the extreme event / seismic stop, approach-slab shelf and slab reinforcement */
@@ -14217,7 +14259,7 @@ document.addEventListener("DOMContentLoaded",init);
         out.push({ id:ls+":"+rl, limitState:lsOut(ls), factored:factored(ls), role:rl, pile:pileNo(pp), x:r6(-pp.x), y:r6(pp.y),
           P:r3(P), Vx:r3(c.Hx/n), Vy:r3(c.Hy/n), V:r3(Math.hypot(c.Hx,c.Hy)/n), M:0, head:"pinned",
           DR:+S.piles.dd||0, gDR:(S.piles.gDD===undefined||S.piles.gDD===null||S.piles.gDD==="")?1.10:+S.piles.gDD,   // ABPX2: drag load per pile and γDR (structural strength) [T.3.4.1-1 note, 3.11.8]
-          combination:c.lbl+(c.liveOn?"":" (no live load)") }); });
+          combination:c.lbl+(c.liveOn?"":" (no live load)")+(b.noLSv?" (no vertical surcharge over the heel)":"") }); });
     });
     return out;
   }
@@ -14317,7 +14359,7 @@ document.addEventListener("DOMContentLoaded",init);
         "Each limit state's load-factor permutations (γp max/min of DC, DW, EV, EH, ES; live load on, off, and LS + BR with the girder LL reaction off [C11.5.6]) are the calculator's own; per limit state the permutations giving V max, V min, My max, My min and the largest horizontal resultant are sent, identical ones merged"+(pile?"; in the pile branch also the permutations that give the largest and smallest pile reaction in the calculator's pile table (\"pile P max\", \"pile P min\").":"; for a spread footing also the permutations with the largest H/V (sliding) and the largest |My|/V (eccentricity) (\"H/V max\", \"|e| max\")."),
         "Strength and Extreme Event cases are factored (factored:true); Service I has load factors of 1.0 (factored:false).",
         "Every case includes the abutment and footing self-weight, the soil over the heel (EV), the earth pressure (EH, ES, LS) and the superstructure loads, at the bottom of the footing.",
-        "The vertical live-load surcharge over the heel (LSv) is included as in the calculator's bearing and pile checks. Each live-load permutation is also offered without it (its sliding and eccentricity checks leave it out where it helps); a case picked from those is marked \"(no heel LS)\".",
+        "The vertical live-load surcharge over the heel (LSv) is included as in the calculator's bearing and pile checks. Each live-load permutation is also offered without it (its sliding, eccentricity and smallest-pile-reaction checks leave it out where it helps); a case picked from those is marked \"(no heel LS)\".",
         pile? "Moments are about the pile-group centroid. My is + toward the toe here (the calculator's pile table uses ex + toward the heel)." : "Moments are about the footing centre (B/2 from the toe, on the abutment centreline).",
         "Load factors per AASHTO LRFD 10th Ed. Tables 3.4.1-1 and 3.4.1-2 as set in the calculator."]
         .concat(nErr?["The calculator reported "+nErr+" input error(s) when these loads were sent; check them."]:[]) };
