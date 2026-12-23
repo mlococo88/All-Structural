@@ -55,6 +55,15 @@ const gd = await p.evaluate(async () => { restoreFields(window.F0); gset({ wall_
   o.fig = ['overview', 'stability'].every(t => document.querySelector('#tab-' + t + ' svg'));
   gset({ wall_type: 'cantilever' }); go('drawings'); await w(200); o.back = rwdwBuild(window._R, { fill: 'off' }).S.length; gset({ wall_type: 'gravity' }); return o; });
 check(gd.sheets.includes(3) && gd.svg && gd.dxf && !gd.rebar && gd.dia && gd.combos >= 1 && gd.meshes > 5 && gd.fig && gd.back > 3, 'drawings, Analysis diagram and 3D view: ' + JSON.stringify(gd));
+// GWSCR (2026-12-23): a click on a check summary card scrolls the output panel only: the header and the tabs stay in the window
+await p.setViewportSize({ width: 1400, height: 640 });
+for (const o of [{ wall_type: 'cantilever' }, { wall_type: 'gravity' }, { wall_type: 'gravity', design_basis: 'AASHTO', wt_depth: 5, aashto_ct_enable: true }]) {
+  const q = await p.evaluate(async o => { restoreFields(window.F0); gset(o); const w = ms => new Promise(q => setTimeout(q, ms)), y0 = document.querySelector('.tab-bar').getBoundingClientRect().top, C = [...document.querySelectorAll('#rwDash [data-chk], #rwDash [data-gwgo]')], off = []; let moved = 0;
+    for (const c of C) { c.click(); await w(o.wall_type === 'gravity' ? 80 : 60); const y = document.querySelector('.tab-bar').getBoundingClientRect().top; if (Math.abs(y - y0) > 0.5 || document.documentElement.scrollTop || document.documentElement.scrollHeight > innerHeight) off.push(c.textContent.trim().slice(0, 20) + ' ' + y); if (document.querySelector('.tab-panels').scrollTop > 0) moved++; }
+    return { n: C.length, off, moved }; }, o);
+  check(q.n > 5 && !q.off.length && q.moved > 0, `${o.wall_type} ${o.design_basis || 'ACI'}: ${q.n} summary cards clicked, the tabs stay in place` + (q.off.length ? ' — ' + q.off.join(' | ') : ''));
+}
+await p.setViewportSize({ width: 1400, height: 1000 });
 const vis = await p.evaluate(() => { restoreFields(window.F0); gset({ wall_type: 'gravity' }); const v = s => [...document.querySelectorAll(s)].filter(e => getComputedStyle(e).display !== 'none').map(e => e.dataset.tab || e.id); return { tabs: v('.tab-btn'), pops: v('.main .spPopBtn').length, geom: getComputedStyle(document.getElementById('sec-geom')).display, dash: document.querySelectorAll('#rwDash .rwdCh').length, n: Object.keys(window._R.checks).length }; });
 check(vis.tabs.join() === 'overview,stability,stem,footing,diagram,threed,drawings,report,manual' && vis.pops === 9 && vis.geom === 'none' && vis.dash === vis.n, 'tabs, pop-out arrows, inputs and check summary of the gravity wall: ' + JSON.stringify(vis));
 const e = await p.evaluate(() => { gset({ grav_H: '' }); const o = { f: window._R.fatal, b: ['overview', 'stability', 'stem', 'footing'].every(t => document.querySelector('#tab-' + t + ' .rwie-box')), m: document.getElementById('grav_H').dataset.rwie }; return o; });
