@@ -18322,3 +18322,95 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **Check case:** `node tests/smoke/abutment-popout.mjs`: the six parts are hidden in the 2 · Load Combinations window; a link to Tab 5 shows "← Back to 2 · Load Combinations", which returns to the tab and disappears.
 - **How verified:** the smoke above; the windows of Tabs 3, 7, 11 and the Report by screenshot, with no visible text outside the tab and the strip; `node tests/check-syntax.mjs`.
 - **Other copies:** none (`shared/popout.js` is not changed).
+
+## 2026-12-23 — ABROW: pile rows, p-multipliers of Table 10.7.2.4-1 for the load share, moment and shear   [CALC]
+- **Request (engineer 2026-12-23):** "go with your recommendations on all three"; this is question 1 of the pending log.
+- **File:** `abutment_calculator.html`; footing on piles, HP and pipe piles (a square / precast pile has no lateral solution here).
+- **Governing provision:** AASHTO LRFD 10th Ed. 10.7.2.4 (Table 10.7.2.4-1, Fig. 10.7.2.4-1), 10.7.3.12 (the p-y curves of a group are modified by the table).
+- **Before:** every pile took H/n; the elastic solution used n_h (or E_s) × the group factor of C10.7.3.13.4 (0.25 at 3B to 1.0 at 8B) for every pile; only the pile with the largest reaction was checked.
+- **After:**
+  - P_m by row and direction: row 1 (leading, on the side the load pushes toward) 0.8 at 3B to 1.0 at 5B, row 2 0.4 to 0.85, row 3 and beyond 0.3 to 0.7, linear; the 3B values below 3B, the 5B values above 5B (as Pile Designer). A single row loaded perpendicular to itself: row 1 values with the spacing along the row.
+  - Soil of the row: P_m·n_h (clay P_m·E_s) in place of the group factor, which stays in the depth to fixity D_f.
+  - Share: rigid footing, no plan rotation, equal head deflection: H_i = (ΣH/n)·f_i, f_i = n(1/δ_i)/Σ(1/δ_j), δ = head deflection per kip of the elastic solution (`pileLatSolve`). M_i = C_M·H_i·T_i, T_i = (EI/(P_m n_h))^(1/5) (clay R_i = (EI/(P_m E_s))^(1/4)).
+  - Every pile is checked with its own reaction, H and moment, in the permutation of each limit state with the largest pile reaction (that permutation is chosen as before).
+  - A p-y moment (panel I-7, or pulled from Pile Designer): the moment, its split and the pile it is checked on are unchanged; the shear takes the row share.
+  - Long-pile check (§4.4c): the longest T of the rows (lowest P_m).
+- **Code, new after `pileLatSolve`:**
+```js
+const PILE_PM={s:[3,5], v:[[0.8,1.0],[0.4,0.85],[0.3,0.7]]};
+function pilePm(row,sB){ const v=PILE_PM.v[Math.min(row,3)-1], t=Math.min(1,Math.max(0,(sB-3)/2)); return v[0]+(v[1]-v[0])*t; }
+/* rows of the piles act = [{x,y}] (ft) for a load along "x" or "y" pushing toward the + (to = 1) or − (to = −1) side; B = pile width (in). Lines of
+   equal x (within half a pile width) are the lines of piles along the abutment. Load along x: each line is a row, spacing = the smallest between
+   lines; one line only: a single row loaded perpendicular to itself, row 1 with the spacing along the line (P_m < 1 for spacings up to 5B).
+   Load along y: the piles of each line, counted from its leading end, spacing = the smallest in that line; a line of one pile: row 1 with the
+   spacing between lines. Returns per pile {row, s (ft), sB, pm, single}. */
+function pileRowsPm(act,B,dir,to){
+  const tol=B/24, idx=act.map((p,i)=>i).sort((a,b)=>act[a].x-act[b].x), L=[];
+  idx.forEach(i=>{ const l=L[L.length-1]; if(l&&act[i].x-act[l[0]].x<=tol) l.push(i); else L.push([i]); });
+  const minGap=v=>{ const u=v.slice().sort((a,b)=>a-b); let m=Infinity; for(let k=1;k<u.length;k++) m=Math.min(m,u[k]-u[k-1]); return m; };
+  const sL=minGap(L.map(l=>act[l[0]].x)), out=[], put=(i,row,s,single)=>{ const sB=s*12/B; out[i]={row, s, sB, pm:pilePm(row,sB), single}; };
+  if(dir==="x"){ if(L.length>1) (to>0? L.slice().reverse() : L).forEach((l,k)=>l.forEach(i=>put(i,k+1,sL,false)));
+    else{ const s=minGap(L[0].map(i=>act[i].y)); L[0].forEach(i=>put(i,1,s,true)); } }
+  else L.forEach(l=>{ if(l.length===1) return put(l[0],1,sL,true); const s=minGap(l.map(i=>act[i].y)); l.slice().sort((a,b)=>to*(act[b].y-act[a].y)).forEach((i,k)=>put(i,k+1,s,false)); });
+  return out;
+}
+```
+- **Code, `pileCombined`:** the lines `const lat=I=>{…}` and `const latL=…, latT=…` are replaced by
+```js
+    const act=activePiles(), lc={L:{},T:{}}, gc={};
+    const lat=(ax,pm)=>{ if(lc[ax][pm]) return lc[ax][pm]; const EI=E*(ax==="L"?IL:IT)/144, nh=G.nh0*pm, Es=G.Es0*pm, sand=G.mode==="sand";
+      const kz=sand? (z=>nh*144*z) : (z=>Es*144), T=sand? Math.pow(EI/(nh*144),0.2) : Math.pow(EI/(Es*144),0.25);
+      const s=pileLatSolve(EI,kz,G.Lu,G.fixed,12*T,240); return lc[ax][pm]={EI, T, M1:s.M, z:s.z, CM:s.M/T, y0:s.y0, k:sand?nh:Es}; };
+    const share=(ax,H)=>{ const to=(ax==="L"? H<0 : H>=0)? 1 : -1, key=ax+to; if(gc[key]) return gc[key];   // H_x + toward the toe (−x), H_y + toward +y
+      const r=pileRowsPm(act,G.D,ax==="L"?"x":"y",to); let q=0; r.forEach(p=>{ p.lat=lat(ax,p.pm); q+=1/p.lat.y0; }); r.forEach(p=>{ p.f=r.length/p.lat.y0/q; }); return gc[key]=r; };
+```
+  In the loop over the limit states `HxA=b.c.Hx/n, HyA=b.c.Hy/n` are the averages, and each pile is checked by
+```js
+      const chk=i=>{   // ABROW: pile i with its own reaction, H share and moment
+        const P=i===b.iMax? b.Pmax : Math.max(0,b.loads[i]), Pu=P+DRu, x=gx[i], y=gy[i], Hx=HxA*x.f, Hy=HyA*y.f;
+        const ML=M? M[0] : Math.abs(Hx)*x.lat.M1*12, MT=M? M[1] : Math.abs(Hy)*y.lat.M1*12;
+        const dL=(G.Lu>0&&src!=="pd")? (Pu<PeL? 1/(1-Pu/PeL) : Infinity) : 1, dT=(G.Lu>0&&src!=="pd")? (Pu<PeT? 1/(1-Pu/PeT) : Infinity) : 1;   // PXR: no δ_s on a Pile Designer moment
+        const MuL=ML*dL, MuT=MT*dT, rP=Pu/Pr, mS=MuL/MrL+MuT/MrT;
+        const val=!isFinite(mS)? 99 : cmpAll? (rP>=0.2? rP+8/9*mS : rP/2+mS) : rP+mS;
+        const eqn=cmpAll? (rP>=0.2?"6.9.2.2.1-2":"6.9.2.2.1-1") : "6.9.2.2.1-3";
+        return {i, pile:actIndexToNo(act,i), P, Pu, Hx, Hy, x, y, ML, MT, dL, dT, MuL, MuT, rP, mS, val, eqn, dV:Math.max(Math.abs(Hx)/VnL, Math.abs(Hy)/VnT)}; };
+      const all=[b.iMax,...act.map((p,i)=>i).filter(i=>i!==b.iMax)].map(chk);   // the pile with the largest reaction first (kept on a tie)
+      const q=M? all[0] : all.reduce((a,x)=>x.val>a.val+1e-9?x:a), qV=all.reduce((a,x)=>x.dV>a.dV+1e-9?x:a);
+      rows.push({ls:lsName, eq, ...q, Pmax:b.Pmax, pileP:all[0].pile, HxA, HyA, gx, gy, phiC, Pr, dV:qV.dV, V:qV, lbl:b.c.lbl, src, ...(pd?{pd}:{}), ...(PXR_STALE&&pxr0&&pxr0[lsName]?{pdStale:pxr0[lsName]}:{})});   // PXR: pd (only with a Pile Designer moment); PXR2: pdStale (stale, reference only)
+    }
+```
+  `latL`, `latT` of the result = the solutions with the longest T. `match()` (Pile Designer cases) compares with `HxA, HyA` and `pileP`: the cases sent carry H/n on the pile with the largest reaction. The hand-off data are unchanged.
+- **Check case 1 (hand), default project on piles:** 3 rows at 4.25 ft, 12 in piles, HP12X53, n_h 1.11 ksi/ft, Strength I, ΣH_x = 744.2 kip, n = 24: s/B = 4.25, P_m = 0.8 + 0.2(0.625) = 0.925, 0.4 + 0.45(0.625) = 0.681, 0.3 + 0.4(0.625) = 0.550. For a long pile in sand 1/δ is proportional to P_m^0.6: 0.9543, 0.7943, 0.6986, sum 2.4472, f_1 = 3(0.9543)/2.4472 = 1.170. H_1 = 1.170(744.2/24) = 1.170(31.01) = 36.28 kip (before 31.01). EI = 29000(125.355)/144 = 25245 kip-ft², T_1 = (25245/(0.925 × 159.84))^0.2 = 2.796 ft (before 3.247 ft), M_1 = 0.772(36.28)(2.796) = 78.3 kip-ft (before 0.772(31.01)(3.247) = 77.7). Interaction 0.376 + 939.6/1324.3 = 1.085 (before 1.080); shear 36.28/302.8 = 0.120 (before 0.102).
+- **Check case 2, other spacings (Strength I, interaction / shear D/C, before → after; H and M of the front pile):** 3 rows at 3B 1.230 → 1.287 / 0.102 → 0.139 (31.0 → 42.0 kip, 87.0 → 93.3 kip-ft); 3 rows at 4B 1.103 → 1.116 / 0.102 → 0.123; 4 rows at 3B 0.889 → 0.974 / 0.077 → 0.111; 2 rows at 5B 1.605 → 1.535 / 0.154 → 0.161 (the front row at 5B has P_m = 1.0).
+- **Shown:** Tab 4 §4.4b (new worked block, table of the rows, notes), §4.5 (H/n is the average; the largest shear is linked), dashboard rows "Pile structural axial + flexure" (pile number) and "Pile shear" (was "Pile shear H/n"), pile plan ("average shear"), Report (H and M steps), panel I-7 notes.
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 14) for a saved pile project.
+- **How verified:** new `tests/smoke/abutment-pile-rows.mjs` (table, rows, single row, omitted piles; interaction and shear of every limit state against an independent closed form, sand and clay; equilibrium; p-y moment; display). `tests/smoke/abutment-pile-length.mjs`: T 3.247 → 3.102 ft (row 3, P_m 0.55). Every other dashboard row equal to main in eight setups.
+- **Other copies:** none (Pile Designer has its own row rule).
+
+## 2026-12-23 — ABM56: bridge seat bearing, m for a bearing stress that is not uniform   [CALC, by choice; default unchanged]
+- **Request (engineer 2026-12-23):** as above; question 2 of the pending log.
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.6.5, Eq. 5.6.5-3 (uniform) and Eq. 5.6.5-4 (not uniform).
+- **Before:** m = √(A₂/A₁) ≤ 2.0 always (m = 1 when the seat is not wider than the pad on all sides).
+- **After:** panel I-10, "Bearing stress on the concrete seat (factor m)": "Uniform" (default, as before) or "Not uniform": m = 0.75√(A₂/A₁) ≤ 1.50; m = 1 when the seat is not wider than the pad on all sides, in both. q_b stays the average P_u/A₁.
+- **Code:** new `function seatMf(mRaw){ return S.bearing.mMode==="non"? Math.min(1.5,0.75*mRaw) : Math.min(2,mRaw); }`; in C-15 `seatM(i)` and in the seat plan figure `m:c[0]>0?Math.min(2,mRaw):1` → `m:c[0]>0? seatMf(mRaw) : 1`. New input `bearing.mMode` ("uni" | "non"), filled with "uni" in a saved project (`migrate()`), left out of the Input ID at its default.
+- **Check case, default project:** pad 18 × 24 in, A₁ = 432 in², c = 12 in, A₂ = (18 + 24)(24 + 24) = 2016 in², √(2016/432) = 2.160. Uniform: m = 2.0, D/C 0.120. Not uniform: 0.75(2.160) = 1.620 → 1.50, D/C = 0.120(2.0/1.5) = 0.160.
+- **Shown:** Tab 5 §5.6 (equation and notes), seat plan, Report.
+- **How verified:** new `tests/smoke/abutment-seat-heel-qn.mjs`.
+- **Other copies:** none.
+
+## 2026-12-23 — ABHBS: spread footing, bottom tension in the heel; ABQN0: q_n = 0 fails the bearing row   [CALC]
+- **Request (engineer 2026-12-23):** as above; two open items of the pending log.
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 10.6.5 (linear contact pressure for the footing design), 5.6.3 (flexure), 5.10.8 (development); 10.6.3.1.1, 10.6.3.1.2a (bearing resistance).
+- **ABHBS before:** M_u,heel = max(0, M_dn − M_up): where the contact pressure on the heel gives more moment than the loads on it, no bottom steel was checked; V_u = max(0, V_dn − V_up).
+- **ABHBS after:** as on piles (ABRW): the largest bottom moment M_up(s) − M_dn(s) between the stem back face and the heel end, every strength and extreme-event permutation with its own factors, Service I for crack control; section with the toe bars C1 (Tab 5 §5.4a, dashboard rows "Heel flexure, bottom steel" etc., Report). C1 then runs the full width of the footing (schedule, sketch, figures, drawings, 3D). V_u = |V_dn − V_up|, as on piles and as the printed equation already read. Moments below 0.005 kip-ft/ft are left out.
+- **Code:** `heelMat(hl,cc,rows,s,segs)`: `if(segs) M-=pressMoment(segs,xStemBack+s,B,xStemBack+s);`. `heelBotOf(c,loads,segs)`: pile rows only without `segs`. Spread branch, after `hVu`: `{ const b=heelBotOf(c,null,segs); if(b.M>0.005&&(!hBot||b.M>hBot.M+1e-12)) hBot={...b,c,ls:lsName}; }`, then `if(hBot) R.heelBot={src:"bearing", segs:hBot.segs, …}`; Service I loop: the same call for `Ms`. `R.c1Full=fn.branch==="pile"||!!R.heelBot` replaces `S.fnd.branch==="pile"` where the extent of C1 is drawn or listed.
+- **ABHBS check case (hand), default project, Strength I (1.25 DC + 1.50 DW + 1.00 EV + 0.90 EH, BR and TU toward the backfill):** pressure 4.995 ksf at the toe, 2.789 ksf at the heel, B = 13 ft; at the stem back face (x = 8 ft) q = 4.995 − 2.206(8/13) = 3.638 ksf. M_up = 2.789(5)(2.5) + ½(0.848)(5)(1.667) = 38.40; w_dn = 2.842 ksf, M_dn = 2.842(5²)/2 = 35.53; M_u = 2.87 kip-ft/ft (before 0, not checked) against φM_n = 150.4: D/C 0.019. Toe 8 ft and heel 5 ft: M_u = 23.13 kip-ft/ft, D/C 0.154; heel shear D/C 0.157 → 0.219 (upward shear governs).
+- **ABQN0 before:** with q_n computed from the soil parameters, a permutation with q_n = 0 was skipped with an error message; the row could read PASS (or no value when all were zero).
+- **ABQN0 after:** the bearing row fails ("q_n = 0 — FAIL"), as for a resultant off the base; Tab 3 §3.3 works q_n of that combination and its q_f; Report step; the footing is still designed for its contact pressure.
+- **Code:** bearing loop: `if(qnSoilOn && !(qnU>0)){ if(!qn0||q>qn0.q) qn0={q, e, eL, Bp, Lp, V:c.V, lbl:c.lbl, ls:lsName, c, qn:0, qc}; continue; }`, `if(qn0) brg.qn0=qn0;`, dashboard `else if(R.checks.bearing.qn0) addD("bearing",…,Infinity,…,"q_n = 0 — FAIL")`.
+- **ABQN0 check case:** default project, c = 0, φ_f = 0, D_f = 0: q_n = 0 + 0 + 0 = 0; q_f = 2821.4/((8.903)(44)) = 7.20 ksf > 0: FAIL (before: skipped, no failing row).
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 14) for a saved project on a spread footing.
+- **How verified:** `tests/smoke/abutment-seat-heel-qn.mjs` (M_bot and V_u against an independent integration over every combination, six geometries incl. sloping backfill, semi-integral and seismic; q_n cases; display). `tests/smoke/abutment-wall-carryover.mjs`, `-calc-review`, `-brg-front`, `-stem-shelf`, `-rx-table` follow the change. Every other dashboard row equal to main.
+- **Other copies:** none (Retaining Wall Designer: its own open item, RVW-35).
