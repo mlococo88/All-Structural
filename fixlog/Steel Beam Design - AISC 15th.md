@@ -4432,3 +4432,102 @@ index ea4ace2..89f7db7 100644
 - **Check case:** `node tests/smoke/steel-beam-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-24 — SBSCH, SBFMT, SBFIG: beam schematic, symbols and number format, charts and section figures   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+
+- **Request:** engineer 2026-12-24: deep review of the tool, "in particular, the graphical output … accurate to scale … more visually appealing, and accurate".
+- **How "no computed value changed" was checked:** the tool before and after, run side by side on nine models (default; C10X15.3; S12X50; HSS12X4X3/16; round HSS20.000X0.250; composite W21X44; three spans with an overhang and patterned loads; cantilever with uplift and a clockwise couple; HSS with five close point loads). Everything the analysis and design hold (`AN`: combinations with every station, service cases, envelope, design, composite, construction stage, section: 9,195 to 10,764 numbers a model) is the same character for character, except for symbol letters inside label texts.
+- **Long functions** (`drawSchematic`, `xsecGeom`, `xsecFig`, `capEnvFig`, `pmFig`) are replaced as a whole. To re-apply, copy them and the helpers from the file at the commit of this entry; the anchors below find them. The last definition of a function is the live one.
+
+### SBSCH. Beam schematic
+- **Where:** `drawSchematic()`, with new helpers `schSub`, `schDepth`; anchor `SBSCH (2026-12-24)`; the hint under it in the live `buildSchemTab`.
+- **Problems (before):**
+  1. A concentrated couple was always drawn clockwise. The analysis takes +M counter-clockwise (`evalVM`), so every positive couple was drawn backwards.
+  2. The beam was an 8 px bar whatever the section, not to the scale of the spans; the figure was titled "to scale".
+  3. A negative (upward) distributed load was drawn like a downward one. Distributed loads overlapped one another, had no arrows and no value or extent; close point-load labels overprinted.
+- **After:** one scale for length and depth: beam depth, flanges, and with composite action the slab and deck. If the depth would be under 10 px or over 70 px it is drawn at that limit and the figure states the factor. One lane per distributed load, with arrows (up for a negative load), its value(s), unit, case and extent; loads coloured by case. Point loads and couples labelled with value, unit, case and "x ft from A"; the couple turns in its own sense. Supports, node letters, span and overall dimensions, continuous top-flange bracing. Labels move apart when they would collide.
+- **Check case:** simple span 20 ft, M = +100 kip-ft at midspan: R_A = +M/L = +5.00 kip (up), R_B = −5.00 kip: the couple turns counter-clockwise. Before: drawn clockwise. After: counter-clockwise (SVG sweep flag 0); −20 kip-ft: clockwise.
+
+### SBFMT. Symbols, numbers, stale texts
+- **Problems (before):** Unicode has no subscript b, c, d, f, g, w, z, so the texts used raised letters (Mᶜ, Aᵍ, Lᵇ) or a *different* letter: tᵥ for t_w, bₓ and tₓ for b_f and t_f, Cᵥ for the warping constant C_w (C_v is the shear coefficient), Qᵥ, Qₓ, Sᵥ₁ for Q_w, Q_f, S_w1. Rounding noise printed as −1.8e−15. The header still read "Stage 1 … strength checks arrive in Stage 2". The worked line h_o = d − t_f showed an equation that is not true for the tabulated (rounded) h_o: 18.0 − 0.570 = 17.4.
+- **Where and after:**
+  - `fmt()`: first line `if(Math.abs(v)<1e-9)v=0;`. `f3z` in the V, M tables of the Analysis tab (a value that rounds to zero prints 0.000).
+  - `TEX_SUB`: added `'\u02B7':'w','\u1DBB':'z'`. New `sbSubs`, run on `#app` by a MutationObserver, and in `sbrText` for the Report (`sbrNt`):
+     ```js
+     /* SBFMT (2026-12-24): symbols on screen and in the Report. Unicode has no subscript b, c, d, f, g, w or z, so those letters stood in the text
+        as raised letters; sbSubs sets any symbol that has one of them, and plain-text "M_n", as a real subscript. Display only. */
+     const SB_RAISED='\u1D9C\u1DA0\u1D47\u1D48\u1D49\u1D4D\u1D50\u1D52\u1D56\u1D57\u1D58\u1D5B\u1D2E\u1D38\u02B3\u02E1\u02E2\u02B0\u02B7\u1DBB';
+     const SB_RUN=new RegExp('['+Object.keys(TEX_SUB).join('')+']*['+SB_RAISED+']['+Object.keys(TEX_SUB).join('')+']*(?:,(?:top|bot))?|(?<![A-Za-z0-9_])(\u03C6?[A-Za-z\u03B4\u03B5\u03BB])_([A-Za-z0-9]{1,5}(?:,[a-z]{2,4})?)(?![A-Za-z0-9_.])','g');
+     function sbSubs(root){
+       if(!root)return;
+       const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
+         const e=n.parentElement;SB_RUN.lastIndex=0;
+         return e&&SB_RUN.test(n.nodeValue)&&!e.closest('script,style,textarea,option,select,svg,.katex,.js-plotly-plot,[contenteditable]')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
+       const L=[];while(w.nextNode())L.push(w.currentNode);
+       L.forEach(n=>{
+         const t=n.nodeValue,f=document.createDocumentFragment();let i=0;
+         t.replace(SB_RUN,(m,b,q,k)=>{
+           f.appendChild(document.createTextNode(t.slice(i,k)+(b||'')));
+           const u=document.createElement('sub');u.textContent=q||m.split('').map(c=>TEX_SUB[c]||c).join('');f.appendChild(u);i=k+m.length;return m;});
+         f.appendChild(document.createTextNode(t.slice(i)));n.replaceWith(f);
+       });
+     }
+     ```
+  - The wrong letters above corrected in the label texts (search `\u02B7` = w, `\u1DA0` = f); C_v of §G2 is unchanged.
+  - `stageTag`: "Analysis, strength (Ch. D–H, I, J10) and deflection · AISC Shapes Database v16.0". Other "Stage-2" texts reworded the same way.
+  - h_o: when the tabulated value differs from d − t_f by more than 0.0005 in, the line reads "h_o = 17.400 in (as tabulated; d − t_f = 17.430 in)". The value used is still the tabulated one.
+  - Analysis summary: the first column stays in view when the table is scrolled sideways.
+- **Check case:** every tab walked: no raised b, c, d, f, g, w, z left in the text; Report: "L_b,top", "M_rx/M_cx" set as real subscripts.
+
+### SBFIG. Charts and section figures
+- **Where:** new `sbFigStyle` (text 10 px or more, legend in its own row, real subscripts), `sbNodeAnns`, `sbPeakAnns`, `sbPadRange`, `sbDeflAnn`, `sbDeflRange`, `xsFlange`; used in `drawDiagrams`, `drawDeflPlot`, `printFig`, `regPlot` figures.
+     ```js
+     function sbNodeAnns(){return nodeXs().map((x,j)=>({x,y:1,yref:'paper',yanchor:'bottom',yshift:1,text:'<b>'+NN[j]+'</b>',showarrow:false,font:{size:10,color:'#16304F'}}));}
+     function sbPeakAnns(pk,u,L){   /* pk: [{x,v}] */
+       const seen=[];
+       return pk.filter(q=>q&&isFinite(q.v)&&Math.abs(q.v)>1e-6&&!seen.some(o=>Math.abs(o.v-q.v)<1e-6)&&seen.push(q)).map(q=>({x:q.x,y:q.v,
+         text:fmt(q.v,Math.abs(q.v)<10?2:1)+' '+u+' at '+fmt(q.x,2)+' ft',showarrow:true,arrowhead:6,arrowsize:0.8,arrowwidth:1,arrowcolor:'#334155',
+         ax:q.x>0.72*L?-46:46,ay:q.v>0?-14:14,xanchor:q.x>0.72*L?'right':'left',font:{size:10.5,color:'#16304F'},bgcolor:'rgba(255,255,255,.88)',borderpad:1}));
+     }
+     function sbPadRange(arrs){let lo=0,hi=0;arrs.forEach(a=>(a||[]).forEach(v=>{if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}}));const d=(hi-lo)||1;return[lo<0?lo-0.17*d:-0.04*d,hi>0?hi+0.17*d:0.04*d];}
+     function plotHolder(parent,id,h){
+       const d=el('div','plotHold');d.id=id;
+       if(h)d.style.height=h+'px';
+       parent.appendChild(d);return d;
+     }
+     function regPlot(id,fig,tries){
+       PLOTREG[id]=fig;
+       const n=tries||0;
+       /* the holder is only in the document once mkSection has appended its
+          section, and Plotly arrives from a deferred script — retry for both */
+       const node=document.getElementById(id);
+       if(typeof Plotly==='undefined'||!node){
+         if(n>60)return;
+         setTimeout(()=>regPlot(id,fig,n+1),typeof Plotly==='undefined'?300:30);
+         return;
+       }
+       try{sbFigStyle(fig);Plotly.react(id,fig.data,fig.layout,fig.config||PLOTCFG);}catch(e){}
+     }
+     /* ---------------------------------------------------------------------
+        CROSS SECTION
+        opts: {overlay:'none'|'e7'|'f7', title, compFlange:'top'|'bottom'|null}
+        --------------------------------------------------------------------- */
+     /* inside face of a flange outstand o, from its tip to the web: [distance from the web face, depth below the outer face]. t: thickness at mid
+        outstand (the average thickness AISC tabulates for tapered flanges), slope sl (2 on 12 for S and C shapes), fillet ending at depth k on the web */
+     function xsFlange(o,t,k,sl){
+       const at=u=>t+sl*(o/2-u),r0=(k||0)-at(0),r=Math.min(r0,o-1e-6),Q=[[o,Math.max(at(o),1e-3)]];
+       if(!(r>1e-3))return Q.concat([[0,at(0)]]);
+       for(let i=0;i<=6;i++){const a=i/6*Math.PI/2,c=r-r*Math.sin(a),e=r-r*Math.cos(a);Q.push([c,at(c)+e*(r0/r)]);}
+       Q[Q.length-1]=[0,k];return Q;
+     }
+     ```
+- **Section outline (`xsecGeom`):** was three rectangles. Now with the web-to-flange fillets (down to the design k), and for S, C and MC the inside flange faces at the 2 on 12 slope. Area enclosed by the outline / tabulated A over every shape: W 0.996–1.007 (289), S 1.004–1.031 (28; before, up to 1.064), C 1.003–1.027 (32), MC 0.996–1.017 (40), HP up to 1.024, M up to 1.050, HSS within 0.6 % (714). Centroidal axes drawn; h dimensioned; x̄ dimensioned for channels.
+- **V, M and deflection diagrams:** node letters, filled areas, the peak values with their positions, the largest service deflection labelled.
+- **Demand against strength (`capEnvFig`):** moments and DCR in two panels with one x axis (they shared one panel with two y axes), the 1.0 line in the DCR panel, region labels above the capacity steps.
+- **φM_n against L_b (`mnLbBlock` call in the major-flexure tab):** with composite action on, the M_u line now takes only the regions that the bare steel carries. Before, the composite region's M_u was drawn against the bare-steel curve (W21X44: 474.6 kip-ft against φM_p 357.8, although the composite check passes). A chart line only: no check used it.
+- **Report:** a figure narrower than 7 in was not limited to the page width, so the composite partial elevation lost its right side with the t and Y_con dimensions: `max-width:min(100%,…in)`.
+- **Interaction (`pmFig`):** points at P = 0 are no longer cut by the axis; a combination name is printed only where it fits (all are on hover).
+- **Governing provision (all three):** none (display only).
+- **How verified:** new `tests/smoke/steel-beam-schematic.mjs` (scale, sense of couples, uplift arrows, no colliding text, outline areas of 1,141 shapes, no raised letters; it fails on the code before); `steel-beam-xsec-graphics`, `-analysis-summary`, `-builtup`, `-compression-flange` (expected texts now L_b), `-h1-composite`, `-popout`, `-xlsx-hss`; `node tests/engine/run.mjs sbeam` (44 pass); `node tests/check-syntax.mjs`.
+- **Saved data (§5):** unchanged.
+- **Other copies:** none.
