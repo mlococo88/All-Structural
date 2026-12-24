@@ -35,3 +35,45 @@
 - `node tests/engine/run.mjs aisc-hss`: 7 tests pass, including all 525 shapes × A500 Gr. C and B × 5 lengths against Steel Beam Design's
   own functions (read from the file at test time): φP_n, φM_nx, φM_ny, φV_n both axes, φP_n tension, φT_n identical (relative 1e-12).
 - Every step string parses in KaTeX 0.16.9 (strict).
+
+## 2026-12-24: the flat-width note prints t_des as math (HSN) (display only)
+### Where
+- `shared/aisc-hss.js`, `capSteps`, anchor `var tl = p.grade.tRule`.
+### Before / After
+```js
+var tl = p.grade.tRule === 'nom' ? 't = t_{nom}' : 't = t_{des}';       // before
+var tl = p.grade.tRule === 'nom' ? '$t = t_{nom}$' : '$t = t_{des}$';   // after
+```
+### Problem
+- The note of the step "Flat width of the B walls" showed the raw text `t = t_{des}`; the other notes of `capSteps` put math between `$`.
+  No computed value changes.
+### Governing provision
+- None (display). The wall thickness basis is unchanged: AISC 360-16 B4.2 (t_des), A1085 nominal wall.
+### Check case
+- HSS6X6X1/4, A500 Gr. C: the note reads "... t = t_des (A500 Gr. C)." with a subscript; b = 6 - 3(0.233) = 5.301 in before and after.
+### How verified
+- `node tests/engine/run.mjs aisc-hss` passes.
+### Other copies
+- The Steel Canopy Designer (separate repository) embeds this file; re-synced there after this change.
+
+## 2026-12-24: the shear and torsion limit notes print as math in the report (HSN2) (display only)
+### Where
+- `shared/aisc-hss.js`, `capSteps`, anchors `' vs $1.10\\sqrt{k_vE/F_y}$ = '` (shear) and `' (longer wall) vs $2.45\\sqrt{E/F_y}$ = '` (torsion).
+### Before / After
+```js
+' vs $1.10\\sqrt{k_vE/F_y}$ = '                  // before
+' vs ${}1.10\\sqrt{k_vE/F_y}$ = '                // after
+' (longer wall) vs $2.45\\sqrt{E/F_y}$ = '       // before
+' (longer wall) vs ${}2.45\\sqrt{E/F_y}$ = '     // after
+```
+### Problem
+- `shared/report.js` reads a `$` before a digit as an amount of money (anchor `const NT`), so these two notes showed their TeX source in the
+  report. `{}` prints nothing and opens the math. No computed value changes.
+### Governing provision
+- None (display). The limits are unchanged: AISC 360-16 G2-9 (k_v = 5, G4) and H3.1(b).
+### Check case
+- HSS6X6X1/4, A500 Gr. C: 1.10 sqrt(5 x 29000/50) = 59.2 and 2.45 sqrt(29000/50) = 59.0, before and after.
+### How verified
+- `node tests/engine/run.mjs aisc-hss` passes (it parses every note in KaTeX).
+### Other copies
+- The Steel Canopy Designer (separate repository) embeds this file; re-synced there after this change.
