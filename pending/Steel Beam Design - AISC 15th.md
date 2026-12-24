@@ -11,7 +11,6 @@ Open items, decisions for the engineer and notes from other chats for `Steel Bea
 
 ## Open
 
-- `tests/smoke/list-input.mjs`, part sbeam: set its `base` to the merge commit of SBR12 (its results changed on purpose).
 - Not generated or evaluated, stated in the tool: partial live load within one span; §I3.2a(b) elastic composite strength (h/t_w above 3.76√(E/F_y): blocked); transverse stud spacing (§I8.2d); §J10.7.
 
 ## Notes from other chats
