@@ -284,3 +284,14 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   D/C (0.368 → 0.372), the isostress labels and the new working of σ_max in the plate bending step differ (tabs 3, 4 and 8 of the default case, 3, 4
   and 9 of the custom one). The project and the saved data are identical.
 - **Change:** `TOOLS.bpad.base = '734969cfea'` (was 745598c). `shared/list-input.js` is not changed.
+
+## 2026-12-24 — GFX-E (BasePlateAnchorDesigner, figures and manual text, display only) — RLI22: bpad part re-baselined on its own (tests only)
+- **Checked:** `--part bpad --a origin/main` (6597cac) against the GFX-E code commit 8cc2b28c6e, word by word: only `tabs` differs: the labels of the plate bending and shear case figures
+  (tabs 2 and 5, and the report), the anchor key ("leading row" → "rear row, Case 2", no "compression" entry), the figure numbers after them in the report, one line break in the
+  biaxial bending step, and "+x" → "−x anchors" in the Manual. The project and the saved data are identical, in the default and the custom case.
+- **Change:** `TOOLS.bpad.base = '8cc2b28c6e'` (was 734969cfea). `shared/list-input.js` is not changed.
+
+## 2026-12-24 — GFX-H (BasePlateAnchorDesigner, 3-D view, display only) — RLI23: bpad part re-baselined on its own (tests only)
+- **Checked:** `--part bpad --a origin/main` against the GFX-H code commit 75c2eeb3b6, word by word: the text of the 3-D & Visuals tab (buttons, layer boxes, notes), and in the project and
+  the stored project only `ui.layers3d` (`breakout` true → false for a new project; `breakoutV`, `forces` added). Every other tab, input and saved field identical, default and custom case.
+- **Change:** `TOOLS.bpad.base = '75c2eeb3b6'` (was 8cc2b28c6e). `shared/list-input.js` is not changed.

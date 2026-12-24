@@ -1228,7 +1228,7 @@ function defaultState(){
     /* UI */
     ui:{ tab:"tabInput", collapse:{}, units:"kip", momentUnits:"kip-in",
          axialPositive:"tension",
-         layers3d:{ tRebar:true, vRebar:true, ped:true, breakout:true },
+         layers3d:{ tRebar:true, vRebar:true, ped:true, breakout:false, breakoutV:false, forces:false },
          secCut:{ A:"all", B:"all" } },   /* GFX-B (2026-10-23): tension sections A-A / B-B, "all" = projected, or the anchor row coordinate */   /* GFX-A (2026-10-23): 3-D layer toggles added with the reinforcement layers; the older layers stay in S._vis3.show */
     /* units: "kip"|"lb". momentUnits: "kip-in"|"kip-ft"|"lb-in"|"lb-ft" — chosen
        INDEPENDENTLY of the force unit, because ft-kip and ft-lb are both common
@@ -1292,6 +1292,7 @@ function mergeState(st){
   /* GFX-A (2026-10-23): 3-D reinforcement layers. Missing keys take the default (on). A save from before
      GFX-A whose single 3-D "Rebar" layer was off keeps the tension legs and the breakout body off. */
   out.ui.layers3d=Object.assign({},d.ui.layers3d,(st&&st.ui&&st.ui.layers3d)||{});
+  if(st&&st.ui&&st.ui.layers3d&&st.ui.layers3d.breakoutV===undefined) out.ui.layers3d.breakoutV=out.ui.layers3d.breakout;   /* GFX-H: the shear body had the switch of the tension body */
   if(st && !(st.ui&&st.ui.layers3d) && st._vis3 && st._vis3.show && st._vis3.show.rebar===false){ out.ui.layers3d.tRebar=false; out.ui.layers3d.breakout=false; }
   out.print.sections=Object.assign(d.print.sections,(st&&st.print&&st.print.sections)||{});
   out.print.combos=(st&&st.print&&st.print.combos)||{};
@@ -1446,6 +1447,7 @@ const BPAD_CARDS={feForces:["tabFea","Anchor Tension: Rigid Plate and FEA"],feMe
   anSteelT:["tabAnchor","Steel Strength — Tension"],anSteelV:["tabAnchor","Steel Strength — Shear"],anLevNut:["tabAnchor","Stand-off Bending"],
   anRodComp:["tabAnchor","Exposed Rod Compression"],anInt:["tabAnchor","Combined Tension–Shear Interaction"],
   anInstall:["tabAnchor","Installation Limits — Spacing & Edge Distance"],
+  anDemand:["tabAnchor","Anchor Demands"],vcCases:["tabVCase","Every Applicable Case, Worked"],   /* GFX-H: linked from the 3-D view */
   trCap:["tabTRebar","Anchor Reinforcement — Tension"],trDev:["tabTRebar","Development Each Side of the Breakout Cone"],
   get vrCap(){ return ["tabVRebar",(S.vRebar&&S.vRebar.pieceType==="closedtie")? "Closed-Tie Shear Reinforcement" : "Hairpin Shear Reinforcement"]; }};   /* RPT-1 */
 /* card for a check label (allChecks) or a capacity mode label (kind "T"/"V") */
@@ -4408,7 +4410,8 @@ function plateBending(combo, cc){
       if(bGov){ tReqC=tB; govC="biaxial bearing (rigid-plate solve), side "+g.nm+", ℓ = "+fmt(g.ell,2)+"″"; }
       biaxStep={title:"Compression side — biaxial bearing (rigid-plate solve, both moments)",ref:"AISC DG1 §3.1 cantilevers; bearing field of the anchor-force solve (BPM3)",
         lines:["\\sigma(x,y)=K_c\\max(0,-(a+bx+cy))",
-          "\\sigma_{max}=-"+fmt(bx.Kc,1)+"\\,[("+(1000*bx.plane.a).toFixed(5)+")+("+(1000*bx.plane.b).toFixed(5)+")("+fmt(bx.pk[0],2)+")+("+(1000*bx.plane.c).toFixed(5)+")("+fmt(bx.pk[1],2)+")]\\times10^{-3}="+fmt(bx.smax,3)+"\\ \\text{ksi}\\quad\\text{(at the plate corner }x="+fmt(bx.pk[0],2)+",\\ y="+fmt(bx.pk[1],2)+"\\ \\text{in)}"]
+          "\\sigma_{max}=-"+fmt(bx.Kc,1)+"\\,[("+(1000*bx.plane.a).toFixed(5)+")+("+(1000*bx.plane.b).toFixed(5)+")("+fmt(bx.pk[0],2)+")+("+(1000*bx.plane.c).toFixed(5)+")("+fmt(bx.pk[1],2)+")]\\times10^{-3}="+fmt(bx.smax,3)+"\\ \\text{ksi}",
+          "\\text{(at the plate corner }x="+fmt(bx.pk[0],2)+",\\ y="+fmt(bx.pk[1],2)+"\\ \\text{in)}"]
           .concat(st.map(o=>"\\text{side }"+o.nm+":\\ \\ell="+fmt(o.ell,3)+"\\ \\text{in},\\ M_{max}=\\int_0^{\\ell}\\sigma\\,u\\,du="+fmt(o.M,3)+"\\ \\text{kip-in/in}"))
           .concat(["t=\\sqrt{\\frac{4M_{max}}{\\phi F_y}}=\\sqrt{\\frac{4\\times"+fmt(g.M,3)+"}{"+fmt(phi,2)+"\\times"+fmt(Fy,0)+"}}="+fmt(tB,3)+"\\ \\text{in}\\ "+(bGov? "\\text{(governs the compression side)}" : "\\text{(DG1 governs)}")]),
         vars:[["a,\\ b,\\ c","","plane w = a + b·x + c·y of the anchor-force solve (rigid plate; w in inches, x and y from the plate centre; w < 0 bears)"],
@@ -8398,7 +8401,8 @@ function buildPlateTab(pg){
     if(soB.hasStandoff && !soB.groutFilled && !bpCircPlate()){
       body.appendChild(el("div","warnBox","Open stand-off (no grout): the DG1 cantilever model below assumes the plate bears on concrete, which does not occur here. With an air gap the plate spans between anchors and is governed by anchor reactions, not bearing pressure — treat this result as indicative only and check the plate as a beam/plate spanning the anchor pattern."));
     }
-    const pb=plateBending(c,CC); renderSteps(body,pb.steps);
+    const pb=plateBending(c,CC); drawPlateBending(body,c,pb);   /* GFX-E */
+    renderSteps(body,pb.steps);
     /* this DCR is a THICKNESS ratio, not a force ratio — label it as such rather
        than implying a load/capacity comparison that is not what was computed */
     dcrBox(body,pb.dcr,false,
@@ -9606,7 +9610,11 @@ function txt(s,x,y,str,cls,anchor,size,color){ const t=document.createElementNS(
      nothing happened — the most natural place to click was the one dead spot.
      Text is never itself interactive here, so it opts out of hit-testing. */
   t.style.pointerEvents="none";
-  t.textContent=str; svgHost(s).appendChild(t);
+  /* GFX-E: "c_{a1}" is drawn with a real subscript */
+  if(/_\{/.test(str)){ let dn=false; String(str).split(/(_\{[^}]*\})/).forEach(q=>{ if(!q) return; const u=q.slice(0,2)==="_{", n=document.createElementNS(SVGNS,"tspan"); n.textContent=u? q.slice(2,-1) : q;
+    if(u){ n.setAttribute("font-size","72%"); n.setAttribute("dy","0.32em"); } else if(dn) n.setAttribute("dy","-0.23em"); dn=u; t.appendChild(n); }); }
+  else t.textContent=str;
+  svgHost(s).appendChild(t);
   if(!s.__texts) s.__texts=[];
   s.__texts.push({el:t,size:fsz,x:x,y:y});
   return t; }
@@ -9678,7 +9686,8 @@ function axisTriad(s,ox,oy,mode,L,noteAbove){
   /* vertical axis (up) */
   arrow(s,ox,oy,ox,oy-L,"#111","arrAxis",1.6); txt(s,ox,oy-L-4,lab[1],null,"middle",11,"#111");
   circ(s,ox,oy,2.2,"#111","#111");
-  /* origin note */
+  /* origin note (GFX-E: none when noteAbove is false) */
+  if(noteAbove===false) return;
   if(noteAbove) txt(s,ox+L+16,oy+3,"origin @ plate ¢","lblTxt","start",9,"#555");   /* RPT-1: beside the x axis (it was cut off at the bottom) */
   else txt(s,ox+4,oy+14,"origin @ plate ¢","lblTxt","start",9,"#555");
 }
@@ -10319,7 +10328,7 @@ function openAnchorDetail(p, c, cap){
   sub.innerHTML="Position ("+fmt(p.x,3)+"″, "+fmt(p.y,3)+"″) from plate centre · "+
     fmt(S.anchor.dia,3)+"″ "+agrade(S.anchor.grade).name+" · h<sub>ef</sub> = "+fmt(S.anchor.hef,2)+"″ · "+
     (p.t>1e-6?"<b style='color:#b71c1c'>TENSION</b>":p.t<-1e-6?"<b style='color:#1e7d32'>COMPRESSION</b>":"no axial")+
-    (p.inFront&&p.V>1e-9?" · carries shear (leading row)":"");
+    ((p.inFront||c.tors)&&p.V>1e-9?" · "+bpShearRowTxt(c):"");
   box.appendChild(sub);
 
   /* ---- forces on this anchor ---- */
@@ -10520,7 +10529,7 @@ function drawAnchorPlan(body, c){
     const strk = ten? "#b71c1c" : comp? "#1e7d32" : "#777";
     circ(s,X0,Y0,r,fill,strk,1.8);
     /* front-row (shear-carrying) marker */
-    if(p.inFront && p.V>1e-9){
+    if((p.inFront||c&&c.tors) && p.V>1e-9){   /* GFX-E: with torsion every anchor carries shear */
       const ring=document.createElementNS(SVGNS,"circle");
       ring.setAttribute("cx",X0);ring.setAttribute("cy",Y0);ring.setAttribute("r",r+3.5);
       ring.setAttribute("fill","none");ring.setAttribute("stroke","#1f4e79");
@@ -10571,7 +10580,9 @@ function drawAnchorPlan(body, c){
 
   /* legend */
   let ly=H-46;
-  const legend=[["#b71c1c","tension"],["#1e7d32","compression"],["#1f4e79","carries shear (leading row)"]];
+  const legend=[["#b71c1c","tension"]];   /* GFX-E: only what the figure shows; the shear entry names the row that carries it */
+  if((pa||[]).some(p=>p.t<-1e-6)) legend.push(["#1e7d32","compression"]);
+  if((pa||[]).some(p=>p.V>1e-9)) legend.push(["#1f4e79",bpShearRowTxt(c)]);
   legend.forEach((L,i)=>{
     const lx=pad+i*168;
     circ(s,lx,ly,6,"rgba(0,0,0,0)",L[0],1.8);
@@ -10582,6 +10593,191 @@ function drawAnchorPlan(body, c){
   if(c && c.perAnchor)
     txt(s,cx,H-6,"Click any anchor for its forces, capacities and DCRs.","lblTxt","middle",9,"#00427a");
   body.appendChild(svgWithControls(s));
+}
+
+/* ---- GFX-E (2026-12-24): FIGURES OF THE PLATE BENDING AND SHEAR BREAKOUT CHECKS ------------------------------
+   Display only: every number is read from the result objects of plateBending() and shearCases(); nothing here
+   feeds a check. tests/smoke/bpad-figures.mjs checks that the drawn moment, width and depth give the results back. */
+function polyg(s,pts,fill,st,sw,dash){ const p=document.createElementNS(SVGNS,"polygon");
+  p.setAttribute("points",pts.map(q=>(+q[0]).toFixed(2)+","+(+q[1]).toFixed(2)).join(" "));
+  p.setAttribute("fill",fill||"none"); p.setAttribute("stroke",st||"none"); p.setAttribute("stroke-width",sw||1); if(dash) p.setAttribute("stroke-dasharray",dash);
+  svgHost(s).appendChild(p); if(st) regStroke(s,p,sw||1,dash); return p; }
+/* label with a white halo, readable on any fill */
+function txtHalo(s,x,y,str,anchor,size,color,bold){ const t=txt(s,x,y,str,null,anchor||"middle",size||10,color||"#333");
+  t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3"); if(bold) t.setAttribute("font-weight","bold"); return t; }
+/* figures side by side, one under the other on a narrow screen */
+function bpFigRow(body){ const d=el("div","bpFigRow"); d.style.cssText="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;align-items:flex-start;margin:6px 0;"; body.appendChild(d);
+  return s=>{ const c=el("div"); c.style.cssText="flex:1 1 320px;max-width:"+s.__base.w+"px;min-width:0;"; c.appendChild(svgWithControls(s)); d.appendChild(c); return c; }; }
+/* the critical condition of plateBending(): which cantilever, its load and its moment.
+   mode "strip" (bearing on a cantilever strip), "panel" (λn′), "rod" (an anchor on its arm; also the circular plate), "none".
+   p(u): pressure at the distance u from the critical section. M: kip-in per in (strip, panel) or kip-in over beff (rod). */
+function bpPlateGov(c,pb){
+  const raw=c.raw||{}, near=(a,b)=>Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(b));
+  if(pb.lts) return pb.Prod>1e-9? {mode:"rod",n:pb.govN,T:pb.govT,arm:pb.m,beff:pb.beff,M:pb.Mu,t:pb.tReq} : {mode:"none"};
+  if(!(pb.tReq>1e-9)) return {mode:"none"};
+  if(pb.tReqT>pb.tReqC){ const i=(c.perAnchor||[]).findIndex(p=>near(p.t,pb.Tu_per)&&new RegExp("^anchor "+p.n+" ").test(pb.armNote));
+    return {mode:"rod",n:i>=0? c.perAnchor[i].n : null,T:pb.Tu_per,arm:pb.armT,beff:pb.beff,M:pb.Mu_t,t:pb.tReqT}; }
+  if(pb.biax && near(pb.biax.t,pb.tReqC)){ const g=pb.biax.gov, bx=bpBiaxBearing(c), P=S.plate, isX=g.nm[1]==="x", sg=g.nm[0]==="+"? 1 : -1, face=sg*((isX? P.B : P.N)/2-g.ell);
+    const p=u=>{ const q=face+sg*u, x=isX? q : g.at, y=isX? g.at : q; return bx.Kc*Math.max(0,-(bx.plane.a+bx.plane.b*x+bx.plane.c*y)); };
+    return {mode:"strip",src:"biax",side:g.nm,at:g.at,ell:g.ell,p,M:g.M,t:pb.biax.t}; }
+  if(near(pb.cL.t,pb.tReqC)) return {mode:"panel",ell:pb.lam_nprime,p:()=>pb.fp,q:pb.fp,M:pb.fp*pb.lam_nprime*pb.lam_nprime/2,t:pb.cL.t};
+  let o;
+  if(pb.eccSides) o=pb.eccSides.reduce((m,q)=>q.t>m.t? q : m);
+  else { const mN=near(pb.cM.t,pb.tReqC), Y=mN? pb.Ym : pb.Yn, ell=mN? pb.m : pb.n;
+    o={nm:mN? ((+raw.Mx||0)>0? "-y" : "+y") : ((+raw.My||0)<0? "-x" : "+x"),ell,q:mN? pb.qY : pb.qX,a:0,b:(Y>0&&Y<ell)? Y : ell}; }
+  return {mode:"strip",src:"DG1",side:o.nm,at:null,ell:o.ell,q:o.q,a:o.a,b:o.b,p:u=>{ const e=o.ell-u; return (e>=o.a-1e-9&&e<=o.b+1e-9)? o.q : 0; },
+    M:o.q*((o.ell-o.a)*(o.ell-o.a)-(o.ell-o.b)*(o.ell-o.b))/2,t:pb.tReqC};
+}
+function drawPlateBending(body,c,pb){
+  const P=S.plate, G=bpPlateGov(c,pb), raw=c.raw||{}, put=bpFigRow(body), Fu=forceUnit(), OR="#b45309", ORF="rgba(230,120,0,.28)";
+  const ex=+P.exc_x||0, ey=+P.exc_y||0, circP=!!pb.lts, hx=circP? P.D/2 : P.B/2, hy=circP? P.D/2 : P.N/2, col=colDims(), k=colShape();
+  /* ---- plan ---- */
+  const W=430,H=430, sc=Math.min((W-130)/(2*hx),(H-134)/(2*hy)), cx=W/2-12, cy=H/2-8, X=x=>cx+x*sc, Y=y=>cy-y*sc, s=svg(W,H);
+  txt(s,14,18,"BASE PLATE BENDING, "+c.name,null,"start",11,"#111");
+  if(circP) circ(s,X(0),Y(0),hx*sc,"#fbfaf6","#333",1.4); else rect(s,X(-hx),Y(hy),2*hx*sc,2*hy*sc,"#fbfaf6","#333",1.4);
+  /* bearing pressure used by the check */
+  let bearTxt="";
+  if(!circP){ const bx=pb.biax? bpBiaxBearing(c) : null;
+    if(bx && !(G.mode==="strip"&&G.src==="DG1")){ const pl=bx.plane, w=(x,y)=>pl.a+pl.b*x+pl.c*y, cr=[[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]], poly=[];
+      cr.forEach((p,i)=>{ const q=cr[(i+1)%4], wp=w(p[0],p[1]), wq=w(q[0],q[1]); if(wp<0) poly.push(p); if((wp<0)!==(wq<0)&&Math.abs(wp-wq)>1e-15){ const t=wp/(wp-wq); poly.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]); } });
+      const g2=pl.b*pl.b+pl.c*pl.c, wk=w(bx.pk[0],bx.pk[1]), ft=g2>1e-24? [bx.pk[0]-wk*pl.b/g2,bx.pk[1]-wk*pl.c/g2] : bx.pk, id="pbGrad"+(drawPlateBending.n=(drawPlateBending.n||0)+1);
+      s.querySelector("defs").insertAdjacentHTML("beforeend",'<linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+X(ft[0])+'" y1="'+Y(ft[1])+'" x2="'+X(bx.pk[0])+'" y2="'+Y(bx.pk[1])+'"><stop offset="0" stop-color="#f3f8f3"/><stop offset="1" stop-color="#84c08b"/></linearGradient>');
+      if(poly.length>=3) polyg(s,poly.map(q=>[X(q[0]),Y(q[1])]),"url(#"+id+")","#1e7d32",0.8);
+      bearTxt="Green: bearing pressure of the rigid-plate solve, up to σ_{max} = "+fmt(bx.smax,2)+" ksi.";
+    } else { const ax=G.mode==="strip"? G.side[1] : (pb.qY>=pb.qX? "y" : "x"), q=ax==="y"? pb.qY : pb.qX, L=ax==="y"? P.N : P.B, Yb=ax==="y"? pb.Ym : pb.Yn, b=(Yb>0&&Yb<L)? Yb : L,
+        pos=ax==="y"? !((+raw.Mx||0)>0) : !((+raw.My||0)<0);
+      if(q>0){ if(ax==="y") rect(s,X(-hx),pos? Y(hy) : Y(-hy+b),2*hx*sc,b*sc,"rgba(30,125,50,.22)","#1e7d32",0.8); else rect(s,pos? X(hx-b) : X(-hx),Y(hy),b*sc,2*hy*sc,"rgba(30,125,50,.22)","#1e7d32",0.8);
+        bearTxt="Green: DG1 bearing stress q = "+fmt(q,2)+" ksi over "+fmt(b,2)+" in."; } } }
+  colPlanDraw(s,X,Y,sc,{fill:"rgba(58,110,165,.30)",stroke:"#3a6ea5",sw:1.1,label:false});
+  if(circP){ const g=(c.perAnchor||[]).find(p=>p.n===pb.govN); const bc=circ(s,X(0),Y(0),pb.BC/2*sc,"none","#888",0.9); bc.setAttribute("stroke-dasharray","5 4");
+    if(g){ const r=Math.hypot(g.x,g.y)||1, u=[g.x/r,g.y/r], v=[-u[1],u[0]], f=pb.Dp/2, h=pb.beff/2;
+      polyg(s,[[f,-h],[f,h],[r,h],[r,-h]].map(q=>[X(u[0]*q[0]+v[0]*q[1]),Y(u[1]*q[0]+v[1]*q[1])]),ORF,OR,1.4);
+      line(s,X(u[0]*f-v[0]*h*1.6),Y(u[1]*f-v[1]*h*1.6),X(u[0]*f+v[0]*h*1.6),Y(u[1]*f+v[1]*h*1.6),OR,1.6,"7 4"); }
+  } else {
+    /* DG1 critical sections */
+    const fx=P.B/2-pb.n, fy=P.N/2-pb.m, fN=fx/(col.b/2), fM=fy/(col.d/2);
+    [[ex-fx,-hy,ex-fx,hy],[ex+fx,-hy,ex+fx,hy],[-hx,ey-fy,hx,ey-fy],[-hx,ey+fy,hx,ey+fy]].forEach(q=>line(s,X(q[0]),Y(q[1]),X(q[2]),Y(q[3]),"#7a4b00",0.9,"7 4"));
+    const rd=k.kind==="round"; txtHalo(s,X(ex+fx),Y(hy)-6,fmt(fN,2)+(rd? "D" : k.kind==="W"? "b_{f}" : "b"),"middle",10,"#7a4b00"); txtHalo(s,X(-hx)-5,Y(ey+fy)+3,fmt(fM,2)+(rd? "D" : "d"),"end",10,"#7a4b00");
+    if(G.mode==="strip"){ const isX=G.side[1]==="x", sg=G.side[0]==="+"? 1 : -1, w=(isX? P.N : P.B)/12, lim=(isX? hy : hx)-w/2, at=Math.max(-lim,Math.min(lim,G.at===null? (isX? ey : ex) : G.at)), e=sg*(isX? hx : hy), f=e-sg*G.ell;
+      const q=isX? [[f,at-w/2],[e,at-w/2],[e,at+w/2],[f,at+w/2]] : [[at-w/2,f],[at-w/2,e],[at+w/2,e],[at+w/2,f]];
+      tip(polyg(s,q.map(p=>[X(p[0]),Y(p[1])]),ORF,OR,1.8),"Governing cantilever strip, per inch of width");
+      if(isX) dimH(s,Math.min(X(f),X(e)),Math.max(X(f),X(e)),Y(-hy)+18,"ℓ = "+fmt(G.ell,2)+"″"); else dimV(s,Math.min(Y(f),Y(e)),Math.max(Y(f),Y(e)),X(hx)+22,"ℓ = "+fmt(G.ell,2)+"″",X(hx)+28);
+    } else if(G.mode==="panel"){ tip(rect(s,X(ex-col.b/2),Y(ey+col.d/2),col.b*sc,col.d*sc,ORF,OR,1.8),"λn′: yielding of the plate inside the column outline, between the flanges"); txtHalo(s,X(ex),Y(ey)-8,"λn′ = "+fmt(G.ell,2)+"″","middle",10,OR,true); }
+    dimH(s,X(-hx),X(hx),Y(-hy)+42,"B = "+fmt(P.B,2)+"″"); dimV(s,Y(hy),Y(-hy),X(-hx)-34,"N = "+fmt(P.N,2)+"″");
+  }
+  if(G.mode==="rod"&&!circP){ const p=(c.perAnchor||[]).find(q=>q.n===G.n); if(p){ const fx=P.B/2-pb.n, fy=P.N/2-pb.m, ax=Math.abs(p.x-ex)-fx, ay=Math.abs(p.y-ey)-fy;
+      const useY=ay>1e-9&&Math.abs(ay-G.arm)<1e-6, useX=!useY&&ax>1e-9&&Math.abs(ax-G.arm)<1e-6;
+      if(useY||useX){ const x2=useX? ex+Math.sign(p.x-ex)*fx : p.x, y2=useY? ey+Math.sign(p.y-ey)*fy : p.y; line(s,X(p.x),Y(p.y),X(x2),Y(y2),OR,3);
+        txtHalo(s,X((p.x+x2)/2)+(useY? 8 : 0),Y((p.y+y2)/2)+(useY? 3 : -7),"x = "+fmt(G.arm,2)+"″",useY? "start" : "middle",10,OR,true); } } }
+  const ar=Math.max(8,Math.min(12,S.anchor.dia*sc*0.6));
+  (c.perAnchor||[]).forEach(p=>{ const on=p.t>1e-9, cm=p.t<-1e-9, g=G.mode==="rod"&&p.n===G.n; circ(s,X(p.x),Y(p.y),ar,on? "#d9534f" : cm? "#5aa469" : "#fff",g? OR : on? "#8e1010" : "#6b7280",g? 3 : 1.4);
+    txt(s,X(p.x),Y(p.y)+3.6,String(p.n),null,"middle",10,on||cm? "#fff" : "#111").setAttribute("font-weight","bold");
+    if(on||cm) txtHalo(s,X(p.x),Y(p.y)+(p.y>=0? -ar-5 : ar+12),(on? "T = " : "C = ")+fF(Math.abs(p.t))+" "+Fu,"middle",10,on? "#b71c1c" : "#1e7d32",true); });
+  if(bearTxt) txt(s,12,H-8,bearTxt,null,"start",9.5,"#1e7d32");
+  axisTriad(s,W-58,H-34,"plan",22,false);
+  put(s);
+  /* ---- section through the governing strip ---- */
+  if(G.mode!=="none"){
+    const W2=430,H2=430, q=svg(W2,H2), x0=140, L=G.mode==="rod"? G.arm : G.ell, u1=G.mode==="rod"? L*1.35 : L, sx=(W2-x0-70)/Math.max(u1,1e-6), zt=140, tp=Math.max(14,Math.min(56,P.t*sx)), zb=zt+tp, U=u=>x0+u*sx;
+    txt(q,14,18,G.mode==="rod"? "SECTION: anchor "+(G.n||"")+" on its arm" : G.mode==="panel"? "SECTION: effective cantilever λn′" : "SECTION: governing strip, side "+G.side.replace("-","−"),null,"start",11,"#111");
+    rect(q,x0-62,zt,62+u1*sx,tp,"#d5d9de","#333",1.3); rect(q,x0-30,zt-50,16,50,"rgba(58,110,165,.38)","#3a6ea5",1.1);
+    line(q,x0,zt-30,x0,zb+(G.mode==="rod"? 64 : 124),"#7a4b00",1.2,"7 4"); txtHalo(q,x0+4,zt-34,"critical section","start",10,"#7a4b00");
+    dimV(q,zt,zb,x0-74,"t = "+fmt(P.t,3)+"″",x0-80);
+    let mTxt;
+    if(G.mode==="rod"){ const dn=G.T>=0, F="#b71c1c"; arrow(q,U(L),dn? zb+4 : zb+62,U(L),dn? zb+62 : zb+4,F,"arrForce",2.6); rect(q,U(L)-5,zt-9,10,9,"#8b929b","#333",0.9);
+      txtHalo(q,U(L)+9,zb+40,(dn? "T = " : "C = ")+fF(Math.abs(G.T))+" "+Fu,"start",10.5,F,true); dimH(q,x0,U(L),zt-14,(circP? "m = " : "x = ")+fmt(L,2)+"″");
+      mTxt="M = "+(dn? "T" : "C")+"·"+(circP? "m" : "x")+" = "+fmt(Math.abs(G.T),2)+" × "+fmt(L,2)+" = "+fmt(G.M,2)+" kip-in over b_{eff} = "+fmt(G.beff,2)+" in";
+      txt(q,W2/2,H2-28,mTxt,"lblTxt","middle",10.5); txt(q,W2/2,H2-10,"t = √(4M / (φF_{y}·b_{eff})) = "+fmt(G.t,3)+" in","lblTxt","middle",10.5);
+    } else { const n=48, pm=Math.max(1e-9,...Array.from({length:n+1},(_,i)=>G.p(L*i/n))), hp=112/pm, pts=[[x0,zb]];
+      if(G.src==="DG1"){ const a=L-G.b, b=L-G.a; pts.length=0; pts.push([U(a),zb],[U(a),zb+G.q*hp],[U(b),zb+G.q*hp],[U(b),zb]); } else { for(let i=0;i<=n;i++) pts.push([U(L*i/n),zb+G.p(L*i/n)*hp]); pts.push([U(L),zb]); }
+      polyg(q,pts,"rgba(30,125,50,.22)","#1e7d32",1.2);
+      for(let i=1;i<=7;i++){ const u=L*(i-0.5)/7, h=G.p(u)*hp; if(h>9){ const a=line(q,U(u),zb+h,U(u),zb+2,"#1e7d32",1.1); a.setAttribute("marker-end","url(#arrBear)"); } }
+      const p0=G.p(0), p1=G.p(L); if(G.src==="biax"){ if(p0>0) txtHalo(q,x0-6,zb+p0*hp+4,fmt(p0,2)+" ksi","end",10,"#1e7d32"); txtHalo(q,U(L)+5,zb+p1*hp+3,fmt(p1,2)+" ksi","start",10,"#1e7d32"); }
+      else txtHalo(q,U(L)+5,zb+60,(G.mode==="panel"? "f_{p} = " : "q = ")+fmt(G.q,2)+" ksi","start",10,"#1e7d32");
+      if(G.src==="DG1"&&(G.b-G.a)<L-1e-6) dimH(q,U(L-G.b),U(L-G.a),zb+134,fmt(G.b-G.a,2)+"″");
+      dimH(q,x0,U(L),zt-14,(G.mode==="panel"? "λn′ = " : "ℓ = ")+fmt(L,2)+"″");
+      txt(q,W2/2,H2-28,"M = "+fmt(G.M,3)+" kip-in per inch at the critical section","lblTxt","middle",10.5); txt(q,W2/2,H2-10,"t = √(4M / (φF_{y})) = "+fmt(G.t,3)+" in","lblTxt","middle",10.5); }
+    q.querySelector("defs").insertAdjacentHTML("beforeend",'<marker id="arrBear" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#1e7d32"/></marker>');
+    put(q);
+  }
+  if(circP) return;
+  /* every candidate thickness; the largest governs */
+  const rows=[], gv=t=>Math.abs(t-pb.tReq)<=1e-9*Math.max(1,pb.tReq)&&pb.tReq>1e-9;
+  rows.push(["Along N (DG1)","m = "+fmt(pb.m,2),pb.cM.t],["Along B (DG1)","n = "+fmt(pb.n,2),pb.cN.t]); if(pb.isW) rows.push(["Inside the column outline (DG1)","λn′ = "+fmt(pb.lam_nprime,2),pb.cL.t]);
+  if(pb.biax) rows.push(["Biaxial bearing, side "+pb.biax.gov.nm.replace("-","−"),"ℓ = "+fmt(pb.biax.gov.ell,2),pb.biax.t]);
+  rows.push(["Tension side"+(pb.Tu_per>1e-9? ", anchor T = "+fF(pb.Tu_per)+" "+Fu : " (no anchor in tension)"),pb.Tu_per>1e-9? "x = "+fmt(pb.armT,2) : "—",pb.tReqT]);
+  const tb=el("table","tbl"), hd=el("tr"); ["Candidate","Cantilever (in)","t required (in)",""].forEach(h=>hd.appendChild(el("th",null,h))); tb.appendChild(hd);
+  let done=false; rows.forEach(r=>{ const tr=el("tr"), g=!done&&gv(r[2]); if(g){ done=true; tr.style.background="#fff3cd"; } [r[0],r[1],r[2]>0? fmt(r[2],3) : "—",g? "governs" : ""].forEach((v,i)=>tr.appendChild(el("td",i===0?"lft":null,v))); tb.appendChild(tr); });
+  body.appendChild(tb);
+}
+/* which anchors carry shear in the per-anchor checks, for the anchor key */
+function bpShearRowTxt(c){
+  if(c&&c.tors) return "carries shear (V/n and torsion)";
+  if(S.shear&&S.shear.hiltiDist) return "carries shear (equal share V/n)";
+  const v=c&&c.vCase; if(!v) return "carries shear";
+  return "carries shear ("+(v.id==="single"? "single row" : (c.vCaseOffset>1e-9? "rear row" : "front row")+", Case "+v.id)+")";
+}
+/* geometry of one shear breakout case as drawn, in the frame of the pedestal / pier centre: n = outward normal of the edge
+   checked, t = along it. The faces come from the edge distances the check uses (c_a overrides and equivalent squares included). */
+function bpShearCaseGeom(q,r){
+  const sb=q.sb, C=S.conc, ox=C.plate_off_x||0, oy=C.plate_off_y||0, sut=(poly,inside,cut)=>{ const o=[]; poly.forEach((a,i)=>{ const b=poly[(i+1)%poly.length], ia=inside(a), ib=inside(b); if(ia) o.push(a); if(ia!==ib) o.push(cut(a,b)); }); return o; };
+  const half=(poly,nx,ny,d)=>sut(poly,p=>nx*p[0]+ny*p[1]<=d+1e-9,(a,b)=>{ const fa=nx*a[0]+ny*a[1]-d, fb=nx*b[0]+ny*b[1]-d, t=fa/(fa-fb); return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]; });
+  let n,t,uE,rowPts,aLo,aHi,cLo,cHi,parallel,name,rectF=null,R=null,all,E=null,crit=null;
+  if(sb.circ){ const ev=sb.evals.reduce((m,x)=>x.phiVcbg<m.phiVcbg? x : m, sb.evals[0]); all=bpPierPts(anchorGeom().pts); R=bpPierR(); n=[ev.nrm.x,ev.nrm.y]; t=[ev.tdir.x,ev.tdir.y]; uE=R; parallel=ev.parallel; name=ev.name; E=[ev.tangentPt.x,ev.tangentPt.y]; crit=[ev.crit.x,ev.crit.y];
+    if(!parallel) rowPts=all.filter((_,i)=>q.mask[i]); else { const d=r.dir, vs=[{x:-d.y,y:d.x},{x:d.y,y:-d.x}].map(v=>bpCircRowsFor(v,all)[0].idx.map(i=>all[i])); rowPts=vs.find(z=>z.some(p=>p.x===crit[0]&&p.y===crit[1]))||vs[0]; }
+    const al=rowPts.map(p=>p.x*t[0]+p.y*t[1]); aLo=Math.min(...al); aHi=Math.max(...al); cLo=ev.c2n; cHi=ev.c2p;
+  } else { name=sb.govEdge; parallel=/parallel/.test(name); const nm=name.slice(0,2); n=nm==="+x"? [1,0] : nm==="-x"? [-1,0] : nm==="+y"? [0,1] : [0,-1]; t=n[0]? [0,1] : [1,0];
+    const g=bpWithSqDir(nm,anchorGeom); all=g.pts.map(p=>Object.assign({},p,{x:p.x+ox,y:p.y+oy}));
+    rectF={x0:g.xmin+ox-g.ca_x_neg,x1:g.xmax+ox+g.ca_x_pos,y0:g.ymin+oy-g.ca_y_neg,y1:g.ymax+oy+g.ca_y_pos};
+    uE=nm==="+x"? rectF.x1 : nm==="-x"? -rectF.x0 : nm==="+y"? rectF.y1 : -rectF.y0;
+    const u=all.map(p=>p.x*n[0]+p.y*n[1]), um=Math.max(...u), tol=1e-6+0.02*Math.max(g.sx||1,g.sy||1,1); rowPts=parallel? all.filter((_,i)=>um-u[i]<=tol) : all.filter((_,i)=>q.mask[i]);
+    const al=(bpCircPattern()&&!parallel? rowPts : all).map(p=>p.x*t[0]+p.y*t[1]); aLo=Math.min(...al); aHi=Math.max(...al);
+    cLo=aLo-(n[0]? rectF.y0 : rectF.x0); cHi=(n[0]? rectF.y1 : rectF.x1)-aHi; }
+  const c1=sb.ca1, cRaw=sb.narrow? sb.narrow.c1raw : c1, w=1.5*c1, uR=uE-c1, tLo=aLo-Math.min(w,cLo), tHi=aHi+Math.min(w,cHi), P2=(u,v)=>[n[0]*u+t[0]*v,n[1]*u+t[1]*v];
+  let poly=[P2(uR,aLo),P2(uE,aLo-w),P2(uE,aHi+w),P2(uR,aHi)]; if(aHi-aLo<1e-9) poly=[P2(uR,aLo),P2(uE,aLo-w),P2(uE,aHi+w)];
+  if(R) for(let i=0;i<120;i++){ const a=i*Math.PI/60; poly=half(poly,Math.cos(a),Math.sin(a),R); }
+  else { poly=half(poly,1,0,rectF.x1); poly=half(poly,-1,0,-rectF.x0); poly=half(poly,0,1,rectF.y1); poly=half(poly,0,-1,-rectF.y0); }
+  return {n,t,uE,uRef:uR,uRow:uE-cRaw,c1,cRaw,aLo,aHi,tLo,tHi,width:tHi-tLo,depth:sb.depth,poly,rowPts,all,rect:rectF,R,E,crit,parallel,name,P2};
+}
+/* one case of ACI 318-19 Fig. R17.7.2.1b on the project's own anchors: plan, projected area on the edge face, and the factors */
+function drawShearCase(put,r,q,comboName){
+  const sb=q.sb, G=bpShearCaseGeom(q,r), C=S.conc, P=S.plate, Fu=forceUnit(), W=430,H=496, s=svg(W,H), OR="#a04000", BL="#1f4e79", ox=C.plate_off_x||0, oy=C.plate_off_y||0;
+  const nmE=v=>v.replace("-","−"), f0=G.R? {x0:-G.R,x1:G.R,y0:-G.R,y1:G.R} : G.rect, bw=f0.x1-f0.x0, bh=f0.y1-f0.y0, Dp=!G.R&&bpCircPier()? 2*bpPierR() : 0, sc=Math.min((W-120)/Math.max(bw,Dp),262/Math.max(bh,Dp)), cx=W/2-(f0.x0+f0.x1)/2*sc, cy=172+(f0.y0+f0.y1)/2*sc, X=x=>cx+x*sc, Y=y=>cy-y*sc, gov=q===r.gov, used=q===r.used;
+  const what={"1":"front row, its share of V","2":"row set back "+fmt(q.row.setback,2)+"″, the full V","3":"front row, the full V",single:"one row, the full V"}[q.id];
+  txt(s,14,18,(q.id==="single"? "SINGLE ROW" : "CASE "+q.id)+": "+what+(used&&r.forced? " — USED (forced)" : gov? " — governs" : ""),null,"start",11,gov||used? OR : "#111").setAttribute("font-weight","bold");
+  if(G.R) circ(s,X(0),Y(0),G.R*sc,"#f2efe8","#555",1.2); else rect(s,X(f0.x0),Y(f0.y1),bw*sc,bh*sc,"#f2efe8","#555",1.2);
+  if(!G.R && bpCircPier()){ const o=circ(s,X(0),Y(0),bpPierR()*sc,"none","#8a8577",1); o.setAttribute("stroke-dasharray","6 4"); tip(o,"The circular pier; the check uses the equivalent square."); }
+  tip(polyg(s,G.poly.map(p=>[X(p[0]),Y(p[1])]),"rgba(211,84,0,.24)",OR,1.5),"Breakout body in plan: it starts at the critical row and opens 1.5·c_a1 per c_a1 toward the edge; the concrete sides cut it.");
+  const XP=x=>X(x+ox), YP=y=>Y(y+oy); if(bpCircPlate()){ const o=circ(s,XP(0),YP(0),P.D/2*sc,"none","#6b7280",0.9); o.setAttribute("stroke-dasharray","5 3"); } else rect(s,XP(-P.B/2),YP(P.N/2),P.B*sc,P.N*sc,"none","#6b7280",0.9,"5 3");
+  colPlanDraw(s,XP,YP,sc,{fill:"rgba(58,110,165,.10)",stroke:"#9db4cc",sw:0.9,label:false});
+  if(G.R){ const e=[G.n[0]*G.R,G.n[1]*G.R], l=G.R*0.75; line(s,X(e[0]-G.t[0]*l),Y(e[1]-G.t[1]*l),X(e[0]+G.t[0]*l),Y(e[1]+G.t[1]*l),OR,1.2,"7 4"); }
+  if(G.R) line(s,X(G.crit[0]),Y(G.crit[1]),X(G.crit[0]+G.n[0]*G.cRaw),Y(G.crit[1]+G.n[1]*G.cRaw),"#00427a",1.3);
+  { const a=G.P2(G.uRow,G.aLo), b=G.P2(G.uRow,G.aHi); line(s,X(a[0]),Y(a[1]),X(b[0]),Y(b[1]),OR,1,"4 3"); }
+  const ar=Math.max(7,Math.min(10,S.anchor.dia*sc*0.6)), on=p=>G.rowPts.some(z=>z.x===p.x&&z.y===p.y);
+  G.all.forEach((p,i)=>{ const o=on(p); circ(s,X(p.x),Y(p.y),ar,o? BL : "#fff",o? BL : "#9aa5b1",1.3); txt(s,X(p.x),Y(p.y)+3.4,String(i+1),null,"middle",9,o? "#fff" : "#555").setAttribute("font-weight","bold"); });
+  /* shear on the anchors of the case, along the resultant */
+  { const d=r.dir, lab=G.rowPts.reduce((m,p)=>(p.x*-d.y+p.y*d.x)>(m.x*-d.y+m.y*d.x)+1e-9? p : m, G.rowPts[0]);
+    G.all.forEach((p,i)=>{ if(!q.mask[i]) return; arrow(s,X(p.x)+d.x*(ar+1),Y(p.y)-d.y*(ar+1),X(p.x)+d.x*(ar+27),Y(p.y)-d.y*(ar+27),BL,"arrShear",2.2);
+      if(p.x===lab.x&&p.y===lab.y||G.parallel&&i===q.mask.indexOf(true)) { const o=G.R? 14 : 0; txtHalo(s,X(p.x)+d.x*(ar+31)-G.t[0]*o,Y(p.y)-d.y*(ar+31)+G.t[1]*o+(G.R? 8 : Math.abs(d.x)>0.3? -6 : (d.y>0? -4 : 12)),fF(q.V/q.nRes)+" "+Fu+(q.nRes>1? " each" : ""),G.R? (G.t[0]>0? "end" : "start") : d.x>=-0.3? "start" : "end",10,BL,true); } }); }
+  /* c_a1 */
+  const cl="c_{a1} = "+fmt(G.cRaw,2)+"″";
+  if(G.R){ const a=G.crit, b=[a[0]+G.n[0]*G.cRaw,a[1]+G.n[1]*G.cRaw]; txtHalo(s,X((a[0]+b[0])/2)+G.t[0]*12,Y((a[1]+b[1])/2)-G.t[1]*12+(Math.abs(G.t[1])<0.5? 12 : 4),cl,"middle",10,"#00427a",true); }
+  else if(G.n[0]) { const a=X(G.n[0]*G.uRow), b=X(G.n[0]*G.uE); dimH(s,Math.min(a,b),Math.max(a,b),Y(f0.y0)+17,cl); }
+  else { const a=Y(G.n[1]*G.uRow), b=Y(G.n[1]*G.uE); dimV(s,Math.min(a,b),Math.max(a,b),X(f0.x1)+20,cl,X(f0.x1)+24); }
+  if(sb.narrow) txt(s,W-14,34,"c_{a1} limited to "+fmt(G.c1,2)+"″ (§17.7.2.1.2)",null,"end",9.5,"#52606d");
+  /* projected area on the face of the edge, seen from outside */
+  const sg=(G.n[0]>0||G.n[1]<0)? 1 : -1, fw=G.R? G.width : (G.n[0]? bh : bw), f1=G.R? (G.tLo+G.tHi)/2 : (G.n[0]? (f0.y0+f0.y1)/2 : (f0.x0+f0.x1)/2), hs=Math.min(C.H,Math.max(1.4*G.depth,0.75*fw)), f=Math.min(150/fw,112/hs), x0=26, yT=348, T=v=>x0+fw*f/2+sg*(v-f1)*f;
+  txt(s,x0,yT-9,G.R? "On the "+G.name : "Edge "+nmE(G.name)+", face seen from outside",null,"start",9.5,"#52606d");
+  rect(s,x0,yT,fw*f,hs*f,"#f2efe8","none",0.5); line(s,x0,yT,x0+fw*f,yT,"#555",1.2); line(s,x0,yT,x0,yT+hs*f,"#555",1.2); line(s,x0+fw*f,yT,x0+fw*f,yT+hs*f,"#555",1.2); line(s,x0,yT+hs*f,x0+fw*f,yT+hs*f,"#555",hs<C.H-1e-9? 0.8 : 1.2,hs<C.H-1e-9? "3 3" : null);
+  const a0=Math.min(T(G.tLo),T(G.tHi)); rect(s,a0,yT,G.width*f,G.depth*f,"rgba(211,84,0,.28)",OR,1.4);
+  G.rowPts.forEach(p=>circ(s,T(p.x*G.t[0]+p.y*G.t[1]),yT,3,BL,BL,1));
+  txtHalo(s,a0+G.width*f/2,yT+G.depth*f/2+4,"A_{Vc}","middle",11,OR,true);
+  dimH(s,a0,a0+G.width*f,yT+hs*f+15,fmt(G.width,2)+"″"); { const dx=x0+fw*f+12; line(s,dx,yT,dx,yT+G.depth*f,"#00427a",1); line(s,dx-4,yT,dx+4,yT,"#00427a",1); line(s,dx-4,yT+G.depth*f,dx+4,yT+G.depth*f,"#00427a",1); txt(s,dx+6,yT+G.depth*f/2+3,fmt(G.depth,2)+"″","dimTxt","start",10); }
+  /* factors */
+  const rows=[["V on the row",fF(q.V)+" "+Fu],["A_{Vc}/A_{Vco}",fmt(sb.AVc,0)+"/"+fmt(sb.AVco,0)+" = "+fmt(sb.AVcRatio,3)],["V_{b}",fF(sb.Vb)+" "+Fu],["ψ_{ed,V}",fmt(sb.psi_edV,3)],["ψ_{c,V}",fmt(sb.psi_cV,2)],["ψ_{h,V}",fmt(sb.psi_hV,3)],["φV_{cbg}"+(G.parallel? " (parallel, ×2)" : ""),fF(sb.phiVcbg)+" "+Fu],["D/C",fmtDCR(q.dcr,2)]];
+  rows.forEach((o,i)=>{ const y=yT+2+i*17, last=i===rows.length-1; line(s,246,y+5,W-14,y+5,"#dfe3e8",0.8); const a=txt(s,248,y,o[0],null,"start",10.5,"#333"), b=txt(s,W-16,y,o[1],null,"end",10.5,last? (q.dcr>1? "#b71c1c" : "#1e7d32") : "#111"); if(last){ a.setAttribute("font-weight","bold"); b.setAttribute("font-weight","bold"); } });
+  txt(s,W-16,H-8,"Combination "+(comboName||"—")+", V = "+fF(r.Vres)+" "+Fu,null,"end",9.5,"#52606d");
+  put(s); return G;
 }
 
 /* ---- GFX-C (2026-10-23): ANCHOR FORCE MAP -----------------------------------
@@ -13548,12 +13744,26 @@ function drawShearFace(body,opt){
 
 
 /* ---------------- 3D VIEW ---------------- */
+/* GFX-H: the bearing pressure under the plate of a computed combination, as nodes [x, y, σ ksi] and faces (σ is linear over each), from the same fields the checks
+   read: the plate FEA (c.fea), the rigid-plate solve σ = K_c·max(0, −(a + b·x + c·y)) (bpBiaxBearing with both moments, else c.na), or
+   C over the plate with no moment. null: open stand-off, circular plate, no bearing, or the elastic model with one moment. */
+function bpBearField(c){
+  const so=standoffParams(); if(!c||(so.hasStandoff&&!so.groutFilled)||bpCircPlate()) return null;
+  if(c.fea&&c.fea.fields){ const F=c.fea.fields, nodes=F.p.map((q,i)=>[F.x[i],F.y[i],Math.max(0,q||0)]), pk=nodes.reduce((m,q)=>q[2]>m[2]?q:m,nodes[0]); if(!(pk[2]>1e-9)) return null;
+    return {nodes,faces:F.el.map(e=>e.slice(0,4)),max:pk[2],pk,text:"σ_max = "+fmt(c.fea.smax,2)+" ksi (plate FEA)"}; }
+  const P=S.plate, bx=bpBiaxBearing(c)||((c.na&&c.na.method==="na"&&c.na.plane&&c.na.smax>0)? c.na : null), uni=!bx&&c.na&&c.na.method==="axial"&&c.na.C>1e-9? c.na.C/(P.B*P.N) : 0;
+  if(!bx&&!uni) return null;
+  const sg=(x,y)=>bx? -bx.Kc*(bx.plane.a+bx.plane.b*x+bx.plane.c*y) : uni, cr=[[-1,-1],[1,-1],[1,1],[-1,1]].map(q=>{ const x=q[0]*P.B/2, y=q[1]*P.N/2; return [x,y,sg(x,y)]; }), nodes=[];
+  cr.forEach((p,i)=>{ const q=cr[(i+1)%4]; if(p[2]>=0) nodes.push(p); if(p[2]*q[2]<0){ const t=p[2]/(p[2]-q[2]); nodes.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),0]); } });   /* the compressed part of the plate, to the neutral axis */
+  return {nodes,faces:[nodes.map((_,i)=>i)],max:bx? bx.smax : uni,pk:bx? bx.pk : [P.B/2,-P.N/2],text:bx? "σ_max = "+fmt(bx.smax,2)+" ksi" : "uniform bearing, C = "+fmt(c.na.C*forceFactor(),2)+" "+forceUnit()};
+}
 let three3D=null;
 function build3D(container){
   if(three3D){ cancelAnimationFrame(three3D.raf);
     if(three3D.renderer&&three3D.renderer.domElement&&three3D.renderer.domElement.parentNode) three3D.renderer.domElement.parentNode.removeChild(three3D.renderer.domElement);
+    if(three3D.renderer){ three3D.renderer.dispose(); three3D.renderer.forceContextLoss(); }   /* GFX-H: browsers keep only about 16 of these alive */
     three3D=null; }
-  const W=container.clientWidth||760, H=640;   /* GFX-A: was 520 */
+  const W=container.clientWidth||760, H=Math.min(640,Math.round(W*1.3));   /* GFX-A: was 520; GFX-H: lower on a phone */
   if(!window.THREE){ container.appendChild(el("div","warnBox","3-D library still loading — reopen this section shortly.")); return; }
   /* NOTE: `A` is the anchor block. The dimension code below references A.hef;
      it was previously omitted from this destructure, which threw
@@ -13562,15 +13772,15 @@ function build3D(container){
   const P=S.plate,col=colDims(),C=S.conc,G=S.grout,A=S.anchor,g=anchorGeom();
   const scene=new THREE.Scene(); scene.background=new THREE.Color(0xffffff);
   const cam=new THREE.PerspectiveCamera(42,W/H,0.1,10000);
-  const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(W,H); container.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffffff,0.75));
-  const dl=new THREE.DirectionalLight(0xffffff,0.5); dl.position.set(1,1.5,1); scene.add(dl);
+  const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); renderer.setSize(W,H); container.appendChild(renderer.domElement);   /* GFX-H: sharp on high-resolution screens */
+  scene.add(new THREE.HemisphereLight(0xffffff,0xb9b4a6,2.1));
+  const dl=new THREE.DirectionalLight(0xffffff,1.7); dl.position.set(1,2.2,0.6); scene.add(dl);
   /* GFX-A: the single "rebar" group is split into tension rebar, shear rebar, pedestal reinforcement and breakout bodies (each its own layer) */
-  const groups={concrete:new THREE.Group(),grout:new THREE.Group(),plate:new THREE.Group(),anchors:new THREE.Group(),tRebar:new THREE.Group(),vRebar:new THREE.Group(),ped:new THREE.Group(),breakout:new THREE.Group(),loads:new THREE.Group(),axes:new THREE.Group(),dims:new THREE.Group()};
+  const groups={concrete:new THREE.Group(),grout:new THREE.Group(),plate:new THREE.Group(),anchors:new THREE.Group(),tRebar:new THREE.Group(),vRebar:new THREE.Group(),ped:new THREE.Group(),breakout:new THREE.Group(),breakoutV:new THREE.Group(),forces:new THREE.Group(),loads:new THREE.Group(),axes:new THREE.Group(),dims:new THREE.Group()};
   Object.values(groups).forEach(gr=>scene.add(gr));
-  const concMat=new THREE.MeshLambertMaterial({color:0xcfcabb,transparent:true,opacity:1});
+  const concMat=new THREE.MeshLambertMaterial({color:0xcfcabb,transparent:true,opacity:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2});   /* GFX-H: does not hide what is inside it */
   const groutMat=new THREE.MeshLambertMaterial({color:0xb8b2a0,transparent:true,opacity:1});
-  const plateMat=new THREE.MeshLambertMaterial({color:0x8a8a8a,transparent:true,opacity:1});
+  const plateMat=new THREE.MeshLambertMaterial({color:0x9aa3ad,transparent:true,opacity:1});
   const boltMat=new THREE.MeshLambertMaterial({color:0x2b2b2b});
   /* ---- ENGINEERING -> WORLD COORDINATE MAP -------------------------------
      Engineering frame: x right, y away, z up, RIGHT-handed (x cross y = z).
@@ -13604,7 +13814,7 @@ function build3D(container){
   if(bpCircPlate()) cyl(groups.plate,plateMat,P.D,P.t,pxo,pyo,top+P.t/2); else
   box(groups.plate,plateMat,P.B,P.N,P.t,pxo,pyo,top+P.t/2); const plateTopZ=top+P.t;
   /* G1: column stub — W as an I-shape (two flanges + web), otherwise the outline box */
-  { const k=colShape(), colMat=new THREE.MeshLambertMaterial({color:0x3a6ea5,transparent:true,opacity:0.55});
+  { const k=colShape(), colMat=new THREE.MeshLambertMaterial({color:0x7f9cbf,transparent:true,opacity:0.95});
     const cxw=pxo+(P.exc_x||0), cyw=pyo+(P.exc_y||0), hS=10, zc=plateTopZ+hS/2;
     if(k.kind==="W"){
       box(groups.plate,colMat,k.b,k.tf,hS,cxw,cyw+(k.d/2-k.tf/2),zc);
@@ -13660,9 +13870,10 @@ function build3D(container){
                  tension bars (piece type "pedbars") or the shear ties (closed
                  ties with the pedestal reinforcement entered) they are drawn
                  coloured in that layer instead, not twice.
-       breakout  the GB-1 group breakout body (tension, red) and the shear
+       breakout  the GB-1 group breakout body (tension, red); breakoutV the shear
                  breakout half-pyramid (orange) from the reference anchor row to
-                 the governing edge, both stopped at the concrete.
+                 the governing edge, both stopped at the concrete. GFX-H: also
+                 without anchor reinforcement (governing combination).
      Plate-referenced items (anchors, stirrup and hairpin legs) are shifted by
      the plate offset; pedestal-referenced items (pedestal bars, ties) are not —
      the convention of the DXF export (DX-1). Display only. */
@@ -13756,18 +13967,24 @@ function build3D(container){
   }
 
   /* breakout bodies: translucent faces + solid outlines, stopped at the concrete */
+  let bodyGrp=groups.breakout;
   const bodyMesh=(V,color,op)=>{ const geo=new THREE.BufferGeometry();
     geo.setAttribute("position",new THREE.Float32BufferAttribute(V,3));
-    groups.breakout.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false}))); };
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false})); m.renderOrder=5; bodyGrp.add(m); };
   const bodyEdge=(pts,color)=>{ const g2=new THREE.BufferGeometry().setFromPoints(pts.map(w=>new THREE.Vector3(w[0],w[1],w[2])));
-    groups.breakout.add(new THREE.Line(g2,new THREE.LineBasicMaterial({color}))); };
+    bodyGrp.add(new THREE.Line(g2,new THREE.LineBasicMaterial({color}))); };
   /* GB-1: ONE group breakout body from the heads (actual h_ef, TR-H1): flat bottom
      across the tension anchors, 1:1.5 sides from the outer anchors, stopped at the
      pedestal faces. Same geometry the check uses. */
-  if(icT) (icT.hulls||[]).forEach(Hh=>{
+  const cGov=(()=>{ try{ return CC.combos[governingComboIndex()]||null; }catch(e){ return null; } })();
+  const tPts=cGov? cGov.perAnchor.filter(p=>p.t>1e-9) : [];
+  const bT=icT||(tPts.length? {hulls:breakoutHulls(tPts,A.hef),hef:A.hef,coneZ:C.H-A.hef} : null);
+  if(bT) (bT.hulls||[]).forEach(Hh=>{
     const off=Hh.map(q=>({x:q.x+pxo,y:q.y+pyo}));
-    const ring=breakoutRing(off,1.5*icT.hef,{x0:-S.conc.Bx/2,x1:S.conc.Bx/2,y0:-S.conc.By/2,y1:S.conc.By/2},8);
-    const zH=icT.coneZ, zT=S.conc.H, V=[], Vb=[];
+    const ring=breakoutRing(off,1.5*bT.hef,{x0:-S.conc.Bx/2,x1:S.conc.Bx/2,y0:-S.conc.By/2,y1:S.conc.By/2},8);
+    if(bpCircPier()) ring.forEach(q=>{ const R=C.D/2, dx=q.x-q.x0, dy=q.y-q.y0; if(Math.hypot(q.x,q.y)<=R) return;   /* GFX-H: stopped at the round face */
+      const a=dx*dx+dy*dy, b=q.x0*dx+q.y0*dy, k=(-b+Math.sqrt(Math.max(0,b*b-a*(q.x0*q.x0+q.y0*q.y0-R*R))))/a; q.x=q.x0+k*dx; q.y=q.y0+k*dy; q.dz*=k; q.face=true; });
+    const zH=bT.coneZ, zT=S.conc.H, V=[], Vb=[];
     const Pw=(x,y,z)=>toW(x,y,z);
     for(let j=0;j<ring.length-1;j++){
       const a=ring[j], b=ring[j+1];
@@ -13784,7 +14001,19 @@ function build3D(container){
   });
   /* shear: half-pyramid from the reference row (Fig. R17.7.2.1b; the back row for Case 2)
      to the governing edge, 1.5·c_a1 deep and 1.5·c_a1 beyond the outer anchors of the row */
-  const sb3=icV? shearBodyGeom(icV) : null;
+  bodyGrp=groups.breakoutV;
+  const sb3=icV? shearBodyGeom(icV) : null, vcG=(!icV&&cGov)? shearCases(cGov) : null, vq=(vcG&&vcG.applicable)? vcG.used : null;
+  if(vq){   /* GFX-H: the case of the Shear Distribution tab that is used, the same prism as its figure */
+    const Gv=bpShearCaseGeom(vq,vcG), u=q=>q[0]*Gv.n[0]+q[1]*Gv.n[1], us=Gv.uRef+C.H/1.5, zb=q=>C.H-Math.min(C.H,1.5*Math.max(0,u(q)-Gv.uRef)), V=[];
+    /* the outline in plan, with a break where the bottom (1.5 deep per 1 forward) reaches the base of the concrete */
+    const pl=[]; Gv.poly.forEach((p,i)=>{ const q=Gv.poly[(i+1)%Gv.poly.length], a=u(p)-us, b=u(q)-us; pl.push(p); if(a*b<-1e-9) pl.push([p[0]+a/(a-b)*(q[0]-p[0]),p[1]+a/(a-b)*(q[1]-p[1])]); });
+    const fan=(f,z)=>{ for(let i=1;i+1<f.length;i++) V.push(...toW(f[0][0],f[0][1],z(f[0])),...toW(f[i][0],f[i][1],z(f[i])),...toW(f[i+1][0],f[i+1][1],z(f[i+1]))); };
+    fan(Gv.poly,()=>C.H); [f=>f<=1e-6,f=>f>=-1e-6].forEach(t=>{ const f=pl.filter(p=>t(u(p)-us)); if(f.length>2) fan(f,zb); });
+    pl.forEach((p,i)=>{ const q=pl[(i+1)%pl.length]; V.push(...toW(p[0],p[1],C.H),...toW(q[0],q[1],C.H),...toW(q[0],q[1],zb(q)),...toW(p[0],p[1],C.H),...toW(q[0],q[1],zb(q)),...toW(p[0],p[1],zb(p))); });
+    const cl=pl.concat([pl[0]]); bodyEdge(cl.map(p=>toW(p[0],p[1],C.H)),0xa04000); bodyEdge(cl.map(p=>toW(p[0],p[1],zb(p))),0xa04000);
+    if(!Gv.R) pl.forEach(p=>{ if(C.H-zb(p)>1e-6) bodyEdge([toW(p[0],p[1],C.H),toW(p[0],p[1],zb(p))],0xa04000); });
+    bodyMesh(V,0xd35400,0.22);
+  }
   if(sb3){
     const d=Math.min(1.5*sb3.ca1,C.H), w=1.5*sb3.ca1, zT=C.H;
     const Vq=(u,t,z)=>{ const q=sb3.P2(u,t); return [q[0],q[1],z]; };
@@ -13819,18 +14048,20 @@ function build3D(container){
   function loadLbl(pfx,v,unit){
     const a=Math.abs(v);
     const dp = a>=100?0 : a>=10?1 : 2;
-    return pfx+"="+fmt(v,dp)+(unit||"");
+    return pfx.replace(/^([VM])([xy])$/,"$1_$2")+" = "+fmt(v,dp)+(unit||"");
   }
-  function makeLabel(str,color){
-    const cvs=document.createElement("canvas"); const ctx=cvs.getContext("2d");
-    const fs=48; ctx.font="bold "+fs+"px Times New Roman"; const w=ctx.measureText(str).width;
-    cvs.width=w+16; cvs.height=fs+16; ctx.font="bold "+fs+"px Times New Roman";
-    ctx.fillStyle="rgba(255,255,255,0.85)"; ctx.fillRect(0,0,cvs.width,cvs.height);
-    ctx.fillStyle=cssColor(color); ctx.textBaseline="middle"; ctx.fillText(str,8,cvs.height/2);
-    const tex=new THREE.CanvasTexture(cvs); tex.needsUpdate=true;
-    const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false}));
-    const scl=maxDimEarly*0.06; spr.scale.set(scl*cvs.width/cvs.height, scl, 1);
-    return spr;
+  /* GFX-H: the same size on screen at every zoom, true colours, "h_ef" with a real subscript; declutter() keeps them apart */
+  const labels=[], LBH=0.0265, FOV0=42;
+  function makeLabel(str,color,big){
+    const cvs=document.createElement("canvas"), ctx=cvs.getContext("2d"), fs=44, F="600 "+fs+"px Inter, Arial, sans-serif", F2="600 "+(fs*0.68)+"px Inter, Arial, sans-serif";
+    const parts=[]; String(str).split(/(_[A-Za-z0-9]+)/).forEach(q=>{ if(q) parts.push(q[0]==="_"? [q.slice(1),1] : [q,0]); });
+    let w=0; parts.forEach(q=>{ ctx.font=q[1]?F2:F; q[2]=ctx.measureText(q[0]).width; w+=q[2]; });
+    cvs.width=Math.ceil(w)+36; cvs.height=fs+28;
+    ctx.fillStyle="rgba(255,255,255,0.95)"; ctx.strokeStyle=cssColor(color); ctx.lineWidth=3; ctx.beginPath(); ctx.rect(2,2,cvs.width-4,cvs.height-4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=cssColor(color); ctx.textBaseline="alphabetic"; let x=18; parts.forEach(q=>{ ctx.font=q[1]?F2:F; ctx.fillText(q[0],x,fs+4+(q[1]?9:0)); x+=q[2]; });
+    const tex=new THREE.CanvasTexture(cvs); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
+    const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,sizeAttenuation:false,toneMapped:false})); spr.renderOrder=20;
+    const h=(big||1)*LBH; spr.userData={text:str,w:h*cvs.width/cvs.height,h}; spr.scale.set(spr.userData.w,h,1); labels.push(spr); return spr;
   }
   const maxDimEarly=Math.max(C.Bx,C.By,C.H);
   /* ---- straight 3D arrow (dir unit vector in world) ---- */
@@ -13868,12 +14099,12 @@ function build3D(container){
      the axis can be passed exactly as the engineering convention defines it —
      no negation. (The earlier [-1,0,0] / [0,0,-1] workaround compensated for the
      old left-handed map and has been removed with it.) */
-  function moment3(group,cx,cy,cz,axis,color,label,sign){
+  function moment3(group,cx,cy,cz,axis,color,label,sign,Rm){   /* GFX-H: Rm, another radius (torsion) */
     const cw=toW(cx,cy,cz); cx=cw[0]; cy=cw[1]; cz=cw[2];
     const aw=toW(axis[0],axis[1],axis[2]); axis=[aw[0],aw[1],aw[2]];
     const sgn=(sign===undefined||sign>=0)? 1 : -1;
     const mat=new THREE.MeshLambertMaterial({color});
-    const R=maxDimEarly*0.11, tube=maxDimEarly*0.010;
+    const R=Rm||maxDimEarly*0.11, tube=maxDimEarly*0.010;
     const torus=new THREE.Mesh(new THREE.TorusGeometry(R,tube,10,28,Math.PI*1.5),mat);
     /* torus lies in XY plane (normal +Z). Rotate so its normal aligns with the
        SIGNED axis — negating the normal mirrors the arc, reversing its sense. */
@@ -13901,8 +14132,8 @@ function build3D(container){
   const cbL=S.combos[giL]||S.combos[0]||{P:0,Vx:0,Vy:0,Mx:0,My:0};
   const topY=C.H+(G.present?G.tg:0)+P.t;         /* world-Y at plate top */
   const ax=(P.exc_x||0)+(C.plate_off_x||0), ay=(P.exc_y||0)+(C.plate_off_y||0);  /* column centroid on pedestal (our x,y) */
-  const Lref=maxDimEarly*0.85;                   /* max arrow length */
-  const Lmin=maxDimEarly*0.28;                   /* floor so small loads remain visible */
+  const Lref=maxDimEarly*0.42;                   /* max arrow length (GFX-H: was 0.85) */
+  const Lmin=maxDimEarly*0.22;                   /* floor so small loads remain visible */
   const Fmax3=Math.max(Math.abs(cbL.P),Math.abs(cbL.Vx),Math.abs(cbL.Vy),1e-6);
   const flen3=v=>{ const a=Math.abs(v); if(a<1e-9) return 0; return Lmin+(Lref-Lmin)*(a/Fmax3); };
   /* ---- PROFIS-style load glyph placement --------------------------------
@@ -13982,6 +14213,33 @@ function build3D(container){
             loadLbl("My",cbL.My*momentFactor()," "+momentUnit()), cbL.My);
     leader(ax, mz, momY, ax, ay, topY); }
 
+  /* GFX-H: torsion, about the column axis (+T counter-clockwise from above) */
+  if(Math.abs(+cbL.T||0)>1e-9){ const k=colShape(), Rt=Math.hypot(k.b,k.d)/2+maxDimEarly*0.03;
+    moment3(groups.loads, ax, ay, topY+6, [0,0,1], 0x00695c, null, cbL.T, Rt);
+    const lb=makeLabel(loadLbl("T",cbL.T*momentFactor()," "+momentUnit()),0x00695c); setPos(lb,ax+Rt*0.75,ay-Rt*0.75,topY+6); groups.loads.add(lb); }
+
+  /* ---- GFX-H (2026-12-24): FORCES OF THE GOVERNING COMBINATION ----------------
+     Each rod shaded by its axial force (red tension, green compression) with an arrow and "n: T, V" from perAnchor (the table of the
+     Anchor Bolts tab), and the bearing pressure under the plate as a solid of depth in proportion to it (bpBearField). Display only. */
+  if(cGov){
+    const Tm=Math.max(...cGov.perAnchor.map(p=>Math.abs(p.t)),1e-9), st=bpHwStack(), r=st.hw.d/2*1.45, fu=" "+forceUnit(), gF=groups.forces;
+    cGov.perAnchor.forEach(p=>{ const x=p.x+pxo, y=p.y+pyo, f=Math.abs(p.t)/Tm, on=Math.abs(p.t)>1e-6, ten=p.t>0, col=ten?0xc01818:0x1b7a32, L=on? maxDimEarly*(0.07+0.13*f) : 0;
+      if(on){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,C.H-st.zB,20),new THREE.MeshLambertMaterial({color:new THREE.Color().lerpColors(new THREE.Color(ten?0xf0b0a8:0xcfe8d2),new THREE.Color(col),f)})); setPos(m,x,y,(C.H+st.zB)/2); gF.add(m);
+        arrow3(gF,x,y,st.zTop+0.6+(ten?0:L),0,0,ten?1:-1,L,col); }
+      const lb=makeLabel(p.n+":  "+(on? (ten?"T = ":"C = ")+fmt(Math.abs(p.t)*forceFactor(),2) : "T = 0")+(p.V>1e-9? ",  V = "+fmt(p.V*forceFactor(),2) : "")+(on||p.V>1e-9? fu : ""),on?(ten?0xb71c1c:0x1b6b2d):0x455a64,0.86);
+      lb.userData.up=0.8; setPos(lb,x,y,st.zTop+0.6+L); gF.add(lb); });
+    const bf=bpBearField(cGov);
+    if(bf){ const hM=maxDimEarly*0.16, V=[], K=[], c0=new THREE.Color(0xcfe8d2), c1=new THREE.Color(0x1b7a32), edges=new Map();
+      const put=(n,top)=>{ const q=bf.nodes[n], f=q[2]/bf.max; V.push(...toW(q[0]+pxo,q[1]+pyo,C.H-(top?0:hM*f))); const k=new THREE.Color().lerpColors(c0,c1,f); K.push(k.r,k.g,k.b); };
+      const face=l=>{ for(let i=1;i+1<l.length;i++) [0,i,i+1].forEach(k=>put(l[k][0],l[k][1])); };
+      bf.faces.filter(e=>e.some(n=>bf.nodes[n][2]>0)).forEach(e=>{ face(e.map(n=>[n,0])); face(e.map(n=>[n,1]));
+        e.forEach((n,i)=>{ const m=e[(i+1)%e.length], k=Math.min(n,m)+"_"+Math.max(n,m); if(edges.has(k)) edges.delete(k); else edges.set(k,[n,m]); }); });
+      edges.forEach(([n,m])=>face([[n,1],[m,1],[m,0],[n,0]]));
+      const gm=new THREE.BufferGeometry(); gm.setAttribute("position",new THREE.Float32BufferAttribute(V,3)); gm.setAttribute("color",new THREE.Float32BufferAttribute(K,3)); gm.computeVertexNormals();
+      gF.add(new THREE.Mesh(gm,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+      const lb=makeLabel(bf.text,0x1b6b2d,0.95); setPos(lb,bf.pk[0]*1.12+pxo,bf.pk[1]*1.12+pyo,C.H-hM*1.15); gF.add(lb); }
+  }
+
   /* ---- DIMENSION STRINGS -------------------------------------------------
      The same dimension set the elevations carry, placed in 3D. Dimension lines
      and ticks are real geometry so they stay crisp; the value labels are
@@ -13995,26 +14253,28 @@ function build3D(container){
     const gt=(G.present?G.tg:0);
     /* seg takes ENGINEERING triples [x,y,z] and maps them through toW, so the
        dimension strings inherit the same right-handed frame as the geometry. */
+    let dg=groups.dims; const dimGrp=(x,y,z)=>{ dg=new THREE.Group(); dg.userData.dir=new THREE.Vector3(...toW(x,y,z)); groups.dims.add(dg); };   /* GFX-H: one group per dimension */
     const seg=(a,b)=>{ const A=toW(a[0],a[1],a[2]), B=toW(b[0],b[1],b[2]);
       const geo=new THREE.BufferGeometry().setFromPoints(
         [new THREE.Vector3(A[0],A[1],A[2]), new THREE.Vector3(B[0],B[1],B[2])]);
-      groups.dims.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:DIMC}))); };
+      dg.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:DIMC}))); };
     /* a vertical dimension string at plan position (x,y), spanning z0..z1 */
-    const vdim=(x,y,z0,z1,text)=>{
+    const vdim=(x,y,z0,z1,text)=>{ dimGrp(0,0,1);
       seg([x,y,z0],[x,y,z1]);
       seg([x-tick,y,z0],[x+tick,y,z0]);
       seg([x-tick,y,z1],[x+tick,y,z1]);
       const lb=makeLabel(text,0x00427a);
-      setPos(lb, x, y, (z0+z1)/2); groups.dims.add(lb);
+      setPos(lb, x, y, (z0+z1)/2); dg.add(lb);
     };
     /* a horizontal dimension string along x, at plan depth y and height z */
-    const hdim=(x0,x1,z,y,text)=>{
+    const hdim=(x0,x1,z,y,text)=>{ dimGrp(1,0,0);
       seg([x0,y,z],[x1,y,z]);
       seg([x0,y,z-tick],[x0,y,z+tick]);
       seg([x1,y,z-tick],[x1,y,z+tick]);
       const lb=makeLabel(text,0x00427a);
-      setPos(lb, (x0+x1)/2, y, z); groups.dims.add(lb);
+      setPos(lb, (x0+x1)/2, y, z); dg.add(lb);
     };
+    const ydim=(y0,y1,z,x,text)=>{ dimGrp(0,1,0); seg([x,y0,z],[x,y1,z]); [y0,y1].forEach(y=>seg([x,y,z-tick],[x,y,z+tick])); const lb=makeLabel(text,0x00427a); setPos(lb,x,(y0+y1)/2,z); dg.add(lb); };   /* GFX-H: along y */
     /* ---- VERTICAL DATUM ----------------------------------------------------
        BUGFIX: these dimensions were originally written assuming the concrete
        SURFACE was at y = 0, running downward into negative y. The 3D scene does
@@ -14029,26 +14289,28 @@ function build3D(container){
 
     const xR=C.Bx/2+maxDimEarly*0.08, xR2=C.Bx/2+maxDimEarly*0.22;
     const xL=-C.Bx/2-maxDimEarly*0.08, xL2=-C.Bx/2-maxDimEarly*0.22;
-    const zF=C.By/2+maxDimEarly*0.06;
+    const zF=-(C.By/2+maxDimEarly*0.06), xF=C.Bx/2+maxDimEarly*0.06;   /* GFX-H: the front (−y) and right (+x) faces; they were on the back one */
 
     /* overall pedestal height, and the embedment chain that sums to it */
-    vdim(xR ,0, yBase, ySurf,   "H = "+fmt(C.H,1)+"\u2033");
-    vdim(xR2,0, yHead, ySurf,   "h_ef = "+fmt(A.hef,1)+"\u2033");
-    vdim(xR2,0, yBase, yHead,   "below head "+fmt(C.H-A.hef,1)+"\u2033");
+    vdim(xR ,C.By/2, yBase, ySurf,   "H = "+fmt(C.H,1)+"\u2033");
+    vdim(xR2,C.By/2, yHead, ySurf,   "h_ef = "+fmt(A.hef,1)+"\u2033");
+    vdim(xR2,C.By/2, yBase, yHead,   "below head "+fmt(C.H-A.hef,1)+"\u2033");
 
     /* plate / grout stack, which sits ABOVE the concrete surface.
        Separate lanes so the thin adjacent spans do not overlap their labels. */
-    if(gt>0) vdim(xL ,0, ySurf,     yGroutTop, "grout "+fmt(gt,2)+"\u2033");
-    vdim(xL2,0, yGroutTop, yPlateTop,          "PL t = "+fmt(P.t,2)+"\u2033");
+    if(gt>0) vdim(xL ,-C.By/2, ySurf,     yGroutTop, "grout "+fmt(gt,2)+"\u2033");
+    vdim(xL2,-C.By/2, yGroutTop, yPlateTop,          "PL t = "+fmt(P.t,2)+"\u2033");
 
     /* plan dimensions across the front face */
-    hdim(-C.Bx/2,C.Bx/2, yBase-maxDimEarly*0.05,     zF, "B_x = "+fmt(C.Bx,1)+"\u2033");
-    hdim(-P.B/2, P.B/2,  yPlateTop+maxDimEarly*0.05, zF, "B = "+fmt(P.B,1)+"\u2033");
+    hdim(-C.Bx/2,C.Bx/2, yBase-maxDimEarly*0.05,     zF, (bpCircPier()?"D = ":"B_x = ")+fmt(C.Bx,1)+"\u2033");
+    if(!bpCircPier()) ydim(-C.By/2,C.By/2, yBase-maxDimEarly*0.05, xF, "B_y = "+fmt(C.By,1)+"\u2033");
+    hdim(-P.B/2+pxo, P.B/2+pxo,  yPlateTop+maxDimEarly*0.05, -(P.N/2+maxDimEarly*0.03)+pyo, (bpCircPlate()?"D = ":"B = ")+fmt(P.B,1)+"\u2033");
+    if(!bpCircPlate()) ydim(-P.N/2+pyo,P.N/2+pyo, yPlateTop+maxDimEarly*0.05, P.B/2+maxDimEarly*0.03+pxo, "N = "+fmt(P.N,1)+"\u2033");
 
     /* edge distance from the extreme anchor to the pedestal face, drawn at the
        head elevation where the breakout edge distance is actually measured */
     if(g.pts.length){
-      const xmaxA=Math.max.apply(null,g.pts.map(q=>q.x));
+      const xmaxA=Math.max.apply(null,g.pts.map(q=>q.x))+pxo;   /* GFX-H: with the plate offset, as the anchors */
       hdim(xmaxA, C.Bx/2, yHead, zF, "c_a = "+fmt(C.Bx/2-xmaxA,2)+"\u2033");
     }
   }
@@ -14107,7 +14369,7 @@ function build3D(container){
      right, y receding — instead of the previous 28.6° which skewed the view and
      made the 3D look like a different coordinate system from the schematics.
      rot.x = 30° is the conventional isometric elevation angle. */
-  let ang=0,drag=false,lx=0,ly=0,rot={x:Math.PI/6,y:Math.PI/4},dist=maxDim;
+  let ang=0,drag=false,lx=0,ly=0,rot={x:Math.PI/6,y:Math.PI/4},dist=maxDim,fov=FOV0;   /* GFX-H: fov 4 = plan, front and side, drawn without visible perspective */
   /* GFX-A: orbit target. fit() aims at the centre of what is drawn (visible layers)
      and stands back just far enough that it fills ~90% of the view at the current
      orbit angle: a sample of the drawn vertices is projected, the target panned to
@@ -14117,25 +14379,35 @@ function build3D(container){
   const place=()=>{ cam.position.set(target.x+Math.sin(rot.y)*Math.cos(rot.x)*dist,
                                      target.y+Math.sin(rot.x)*dist,
                                      target.z+Math.cos(rot.y)*Math.cos(rot.x)*dist);
+                    if(cam.fov!==fov){ cam.fov=fov; labels.forEach(l=>{ const k=Math.tan(fov*Math.PI/360)/Math.tan(FOV0*Math.PI/360); l.scale.set(l.userData.w*k,l.userData.h*k,1); }); }
+                    cam.near=fov<20? dist*0.3 : 0.1; cam.far=fov<20? dist*3 : 10000; cam.updateProjectionMatrix();
                     cam.lookAt(target);
+                    { const d=new THREE.Vector3().subVectors(target,cam.position).normalize(); groups.dims.children.forEach(q=>{ if(q.userData.dir) q.visible=Math.abs(d.dot(q.userData.dir))<0.97; }); }   /* GFX-H */
                     /* CAM-1: remember the view so a rebuild after an input change keeps it */
-                    bpad3dView={rx:rot.x,ry:rot.y,dist,tx:target.x,ty:target.y,tz:target.z}; };
+                    bpad3dView={rx:rot.x,ry:rot.y,dist,fov,tx:target.x,ty:target.y,tz:target.z}; };
+  /* GFX-H: labels that would cover each other on the screen are moved up or down, the first drawn stays */
+  const lv=new THREE.Vector3(), T0=Math.tan(FOV0*Math.PI/360);
+  function declutter(){ const done=[];
+    labels.forEach(l=>{ for(let o=l.parent;o;o=o.parent) if(!o.visible) return; l.getWorldPosition(lv).project(cam); const hw=l.userData.w/T0/cam.aspect/2, hh=l.userData.h/T0/2, x=lv.x, yp=lv.y, y0=yp+(l.userData.up||0)*2*hh;
+      const hit=y=>done.find(q=>Math.abs(q.x-x)<q.hw+hw&&Math.abs(q.y-y)<(q.hh+hh)*1.04); let y=y0;
+      for(const sg of [1,-1]){ let t=y0, q, k=0; while((q=hit(t))&&k++<12) t=q.y+sg*(q.hh+hh)*1.05; if(sg===1||Math.abs(t-y0)<Math.abs(y-y0)) y=t; }
+      done.push({x,y,hw,hh}); l.center.set(0.5,0.5-(y-yp)/(2*hh)); }); }
   function fit(){
     scene.updateMatrixWorld(true);
     const box=new THREE.Box3(), pts=[], v=new THREE.Vector3();
     Object.values(groups).forEach(gr=>{ if(!gr.visible) return; box.expandByObject(gr);
-      gr.traverse(o=>{ if(o.isSprite){ pts.push(o.getWorldPosition(new THREE.Vector3())); return; }
+      gr.traverseVisible(o=>{ if(o.isSprite){ const q=o.getWorldPosition(new THREE.Vector3()); q.lb=o; pts.push(q); return; }
         const pa=o.geometry&&o.geometry.attributes&&o.geometry.attributes.position; if(!pa) return;
         const st=Math.max(1,Math.floor(pa.count/64));
         for(let i=0;i<pa.count;i+=st) pts.push(v.fromBufferAttribute(pa,i).clone().applyMatrix4(o.matrixWorld)); }); });
     if(box.isEmpty()||!pts.length) return;
     box.getCenter(target);
     dist=2*box.getSize(new THREE.Vector3()).length();
-    const th=Math.tan(42*Math.PI/360);
+    const th=Math.tan(fov*Math.PI/360), T0=Math.tan(FOV0*Math.PI/360);
     for(let it=0;it<10;it++){
-      place(); cam.updateMatrixWorld(true);
+      place(); cam.updateMatrixWorld(true); declutter();   /* GFX-H: with the labels where they are drawn */
       let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-      pts.forEach(p=>{ const q=p.clone().project(cam); if(q.z>1) return; x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); });
+      pts.forEach(p=>{ const q=p.clone().project(cam); if(q.z>1) return; const w=p.lb? p.lb.userData.w/T0/cam.aspect/2 : 0, h=p.lb? p.lb.userData.h/T0/2 : 0; if(p.lb) q.y+=(0.5-p.lb.center.y)*2*h; x0=Math.min(x0,q.x-w); x1=Math.max(x1,q.x+w); y0=Math.min(y0,q.y-h); y1=Math.max(y1,q.y+h); });
       if(!(x1>x0)) break;
       const hh=th*dist, ww=hh*cam.aspect;   /* pan to centre, then scale the distance to fill ~90% */
       target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),(x0+x1)/2*ww)
@@ -14163,18 +14435,18 @@ function build3D(container){
     if(ptrs.size===1){ const v=[...ptrs.values()][0]; drag=true; lx=v.x; ly=v.y; } else if(!ptrs.size) drag=false; };
   ["pointerup","pointercancel","pointerleave"].forEach(t=>cvs.addEventListener(t,endPtr));
   cvs.addEventListener("wheel",e=>{e.preventDefault(); dist*=(1+e.deltaY*0.001); },{passive:false});
-  function loop(){ three3D.raf=requestAnimationFrame(loop);
+  function loop(){ three3D.raf=requestAnimationFrame(loop); if(!cvs.isConnected) return;   /* GFX-H: nothing to draw while another tab is open */
     /* BUGFIX: this used to add C.H/2 as the orbit height while lookAt() aimed at
        lookY, so the camera orbited about one point and pointed at another — and
        it silently overwrote the framing computed above, making that code dead.
        Orbit about the SAME point we look at, so the connection stays centred at
        every orbit angle. */
-    place(); renderer.render(scene,cam); }
+    place(); cam.updateMatrixWorld(); declutter(); renderer.render(scene,cam); }
   three3D={renderer,scene,cam,groups,materials:{concrete:concMat,grout:groutMat,plate:plateMat},raf:0,
-    fit:()=>{ rot.x=Math.PI/6; rot.y=Math.PI/4; fit(); }};
+    fit:v=>{ const q={plan:[Math.PI/2-1e-4,0,4],front:[0,0,4],side:[0,Math.PI/2,4]}[v]||[Math.PI/6,Math.PI/4,FOV0]; rot.x=q[0]; rot.y=q[1]; fov=q[2]; fit(); }, refit:()=>fit(), labels};
   /* CAM-1 (2026-10-24): keep the engineer's camera (orbit, zoom, centre) when the
      view is rebuilt after an input change; only the first build, or Fit view, frames it */
-  if(bpad3dView){ rot.x=bpad3dView.rx; rot.y=bpad3dView.ry; dist=bpad3dView.dist; target.set(bpad3dView.tx,bpad3dView.ty,bpad3dView.tz); }
+  if(bpad3dView){ rot.x=bpad3dView.rx; rot.y=bpad3dView.ry; dist=bpad3dView.dist; fov=bpad3dView.fov||FOV0; target.set(bpad3dView.tx,bpad3dView.ty,bpad3dView.tz); }
   else fit();
   loop();
 }
@@ -14187,31 +14459,44 @@ function buildVisualTab(pg){
     /* GFX-A: layer toggles. The original layers keep their saved switches in S._vis3.show;
        the reinforcement layers (split out of the old single "Rebar" layer) are saved in
        S.ui.layers3d. Missing = on. */
-    if(!S.ui.layers3d) S.ui.layers3d={tRebar:true,vRebar:true,ped:true,breakout:true};
+    if(!S.ui.layers3d) S.ui.layers3d={tRebar:true,vRebar:true,ped:true,breakout:false,breakoutV:false,forces:false};
     const L3=S.ui.layers3d;
     const layerOn=k=>(k in L3)? L3[k]!==false : S._vis3.show[k]!==false;
     const filt=el("div"); filt.style.cssText="display:flex;gap:12px;flex-wrap:wrap;margin:4px 0;align-items:center;";
-    [["concrete","Concrete"],["grout","Grout"],["plate","Plate/column"],["anchors","Anchors"],["tRebar","Tension rebar"],["vRebar","Shear rebar"],["ped","Pedestal reinforcement"],["breakout","Breakout bodies"],["loads","Loads"],["dims","Dimensions"],["axes","Axes"]].forEach(([k,label])=>{
+    [["concrete","Concrete"],["grout","Grout"],["plate","Plate/column"],["anchors","Anchors"],["tRebar","Tension rebar"],["vRebar","Shear rebar"],["ped","Pedestal reinforcement"],["breakout","Tension breakout"],["breakoutV","Shear breakout"],["forces","Anchor forces and bearing"],["loads","Loads"],["dims","Dimensions"],["axes","Axes"]].forEach(([k,label])=>{
       const lab=el("label"); lab.style.cssText="display:flex;gap:3px;align-items:center;font-size:10pt;";
       const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=layerOn(k); cb.dataset.layer=k;
       cb.addEventListener("change",()=>{ if(k in L3) L3[k]=cb.checked; else S._vis3.show[k]=cb.checked; if(three3D&&three3D.groups[k])three3D.groups[k].visible=cb.checked; autosave(); });
       lab.appendChild(cb); lab.appendChild(document.createTextNode(label)); filt.appendChild(lab); });
     const fitB=el("button",null,"Fit view"); fitB.title="Re-centre and zoom to the visible layers";
     fitB.style.cssText="font-size:10pt;padding:1px 8px;";
-    fitB.addEventListener("click",e=>{ e.preventDefault(); if(three3D&&three3D.fit) three3D.fit(); });
-    filt.appendChild(fitB);
+    fitB.addEventListener("click",e=>{ e.preventDefault(); if(three3D&&three3D.refit) three3D.refit(); });
+    /* GFX-H: what to show (sets the layer boxes and the opacities below) and from where */
+    const bar=el("div"); bar.style.cssText="display:flex;gap:6px 18px;flex-wrap:wrap;margin:4px 0;align-items:center;font-size:10pt;";
+    const grp=(name,items,go)=>{ const g=el("div"); g.style.cssText="display:flex;gap:4px;flex-wrap:wrap;align-items:center;"; g.appendChild(el("b",null,name));
+      items.forEach(([k,label,tt])=>{ const b=el("button",null,label); b.style.cssText="font-size:10pt;padding:1px 8px;"; b.title=tt; b.dataset.v3=k; b.addEventListener("click",e=>{ e.preventDefault(); go(k); }); g.appendChild(b); }); bar.appendChild(g); return g; };
+    const PRE={model:[["loads","dims","axes"],{concrete:0.45,grout:1,plate:1}], forces:[["forces","axes"],{concrete:0.15,grout:0.15,plate:0.4}], tb:[["breakout","axes"],{concrete:0.2,grout:0.5,plate:0.55}], vb:[["breakoutV","loads","axes"],{concrete:0.2,grout:0.5,plate:0.55}]};
+    grp("Show:",[["model","Model","The connection with its loads and dimensions"],["forces","Anchor forces","Tension and shear on each anchor and the bearing pressure under the plate"],["tb","Tension breakout","The concrete breakout body of the anchors in tension"],["vb","Shear breakout","The breakout body of the shear case that is used"]],k=>{
+      const [on,op]=PRE[k], sw=["breakout","breakoutV","forces","loads","dims","axes"];
+      filt.querySelectorAll("input[data-layer]").forEach(c=>{ const l=c.dataset.layer, v=sw.includes(l)? on.includes(l) : true; if(c.checked!==v){ c.checked=v; c.dispatchEvent(new Event("change")); } });
+      trans.querySelectorAll("input[data-op]").forEach(r=>{ r.value=op[r.dataset.op]; r.dispatchEvent(new Event("input")); }); if(three3D&&three3D.refit) three3D.refit(); });
+    grp("View:",[["iso","3D","From the front right, above"],["plan","Plan","From above: +x to the right, +y up, as the plan drawings"],["front","Front","Looking along +y: +x to the right"],["side","Side","From the +x side: +y to the right"]],k=>{ if(three3D&&three3D.fit) three3D.fit(k); }).appendChild(fitB);
+    body.appendChild(bar);
     body.appendChild(filt);
     const trans=el("div"); trans.style.cssText="display:flex;gap:16px;flex-wrap:wrap;margin:6px 0;";
     [["concrete","Concrete opacity"],["grout","Grout opacity"],["plate","Plate opacity"]].forEach(([k,label])=>{
       const wrap=el("label"); wrap.style.cssText="display:flex;gap:6px;align-items:center;font-size:10pt;";
       wrap.appendChild(document.createTextNode(label));
-      const sl=document.createElement("input"); sl.type="range"; sl.min="0.1";sl.max="1";sl.step="0.05"; sl.value=S._vis3.op[k];
+      const sl=document.createElement("input"); sl.type="range"; sl.min="0.1";sl.max="1";sl.step="0.05"; sl.value=S._vis3.op[k]; sl.dataset.op=k;
       sl.addEventListener("input",()=>{ S._vis3.op[k]=parseFloat(sl.value); if(three3D&&three3D.materials[k]){three3D.materials[k].opacity=parseFloat(sl.value);three3D.materials[k].transparent=true;} autosave(); });
       wrap.appendChild(sl); trans.appendChild(wrap); });
     body.appendChild(trans);
+    const holder=el("div"); holder.style.cssText="border:1px solid var(--ink);background:#fff;min-height:320px;"; body.appendChild(holder);   /* GFX-H: directly below its controls, the notes after it */
     body.appendChild(bpNLdiv("div","note","How to use this view:",   /* BPNL */
-      [["Mouse:","drag to orbit · scroll to zoom · Fit view re-centres."],
-       ["Load arrows:","red = axial P, blue/green = shears Vx/Vy, purple/amber = moment vectors Mx/My (governing combo "+sbdEscB((S.combos[bpGovBase()]||{}).name)+")."],
+      [["Show and View:","the buttons set the layers, the opacities and the direction; the boxes and sliders change one at a time."],
+       ["Mouse:","drag to orbit · scroll to zoom · Fit view re-centres."],
+       ["Load arrows:","red = axial P, blue/green = shears Vx/Vy, purple/amber = moments Mx/My, teal = torsion T (governing combo "+sbdEscB((S.combos[bpGovBase()]||{}).name)+")."],
+       ["Anchor forces and bearing:","each rod shaded by its axial force (red tension, green compression) with T and V per anchor, and the bearing pressure under the plate drawn as a solid whose depth and shade follow σ, for the governing combination"+((c=>c&&c.name!==(S.combos[bpGovBase()]||{}).name? " ("+sbdEscB(c.name)+")" : "")((()=>{ try{ return CC.combos[governingComboIndex()]; }catch(e){ return null; } })()))+". No pressure is drawn for a circular plate, an open stand-off, or the elastic bolt-group model with one moment."],
        ["Anchors:","lower concrete opacity to see embedded anchors."],
        ["Triad:","the x-y-z triad sits at the pedestal corner."]]));
     body.appendChild(bpNLdiv("div","note","Reinforcement, coloured as in the plans and the per-leg tables:",   /* BPNL */
@@ -14221,8 +14506,8 @@ function buildVisualTab(pg){
        ["Sphere:","a sphere marks where a leg crosses the failure surface."],
        ["Blue-grey","= pedestal bars and ties that are not themselves the anchor reinforcement."],
        ["Breakout bodies:","red = tension group surface (flat across the tension anchors, 1:1.5 from the outer ones); orange = shear "+
-        "half-pyramid from the reference anchor row to the governing edge. Both stop at the concrete faces."]]));
-    const holder=el("div"); holder.style.cssText="border:1px solid var(--ink);background:#fff;min-height:640px;"; body.appendChild(holder);
+        "half-pyramid from the reference anchor row to the governing edge. Both stop at the concrete faces. Without anchor reinforcement they are drawn for the governing combination: the anchors in tension at the full h_ef, and the shear case that is used (Shear Distribution tab)."]]));
+    {const i=(()=>{ try{ return governingComboIndex(); }catch(e){ return null; } })(); bpadWorkedIn(body,[{card:"anDemand",ci:i,txt:"T, V per anchor"},{card:"pbBend",ci:i,txt:"bearing pressure"},{card:"coTB",ci:i,txt:"tension breakout"},{card:"vcCases",ci:i,txt:"shear breakout"}]);}   /* GFX-H */
     setTimeout(()=>{ const keepCam=!!bpad3dView;   /* CAM-1: frame only on the first build */
       build3D(holder);
       if(three3D){ Object.keys(three3D.groups).forEach(k=>{ three3D.groups[k].visible=layerOn(k); });
@@ -15816,6 +16101,11 @@ function buildVCaseTab(pg){
       tb.appendChild(tr);
     });
     body.appendChild(tb);
+    /* GFX-E: each case on the project's own anchors; with more than four rows, the first four and the governing one */
+    {const put=bpFigRow(body), show=r.cases.filter((q,i)=>i<4||q===r.gov||q===r.used); show.forEach(q=>drawShearCase(put,r,q,cb.name));
+     body.appendChild(el("div","note","Figures: blue anchors are the row whose breakout is checked and the arrows are the shear it takes; the orange body starts at that row and is cut by the concrete faces. Edge distances, widths and factors are the ones worked below."+
+       (cb.tors? " The torsion is not in these figures: with torsion, breakout is checked toward every direction (Concrete Embedment tab)." : "")+
+       (show.length<r.cases.length? " "+(r.cases.length-show.length)+" more row(s) are in the table only." : "")));}
     r.cases.forEach(c=>{
       const h=el("h3",null,(c.id==="single"?"Single row":"Case "+c.id)+" \u2014 "+c.label);
       body.appendChild(h);
@@ -17858,12 +18148,12 @@ function openProfisExport(){
       "Sign mapping (confirmed against PROFIS reports, 2026-10-16): ForceZ = P (+ tension), ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = "+(res.combos.some(c=>c.MomentZ)?"T (+ counter-clockwise about +z; this sign is not confirmed).":"0.");
     host.appendChild(cv);
     const lt=el("table","tbl"); const lh=el("tr");
-    ["#","Name","P ("+forceUnit()+")","Vx","Vy","Mx ("+momentUnit()+")","My","→ ForceZ (N)","ForceX (N)","ForceY (N)","MomentX (N·mm)","MomentY (N·mm)"].forEach(h=>lh.appendChild(el("th",null,h)));
+    ["#","Name","P ("+forceUnit()+")","Vx","Vy","Mx ("+momentUnit()+")","My","T","→ ForceZ (N)","ForceX (N)","ForceY (N)","MomentX (N·mm)","MomentY (N·mm)","MomentZ (N·mm)"].forEach(h=>lh.appendChild(el("th",null,h)));
     lt.appendChild(lh);
     res.combos.forEach((c,i)=>{ const tr=el("tr"); const a=c.app;
-      [String(i+1)+(i===res.govIndex?" ★":""),c.name,fF(a.P),fF(a.Vx),fF(a.Vy),fM(a.Mx),fM(a.My),
-       fmt(c.ForceZ,1),fmt(c.ForceX,1),fmt(c.ForceY,1),fmt(c.MomentX,0),fmt(c.MomentY,0)].forEach((v,k)=>{
-        const td=el("td",k===1?"lft":null,v); if(k>=7) td.style.background="#eef3fa"; tr.appendChild(td); });
+      [String(i+1)+(i===res.govIndex?" ★":""),c.name,fF(a.P),fF(a.Vx),fF(a.Vy),fM(a.Mx),fM(a.My),fM(+a.T||0),
+       fmt(c.ForceZ,1),fmt(c.ForceX,1),fmt(c.ForceY,1),fmt(c.MomentX,0),fmt(c.MomentY,0),fmt(c.MomentZ,0)].forEach((v,k)=>{
+        const td=el("td",k===1?"lft":null,v); if(k>=8) td.style.background="#eef3fa"; tr.appendChild(td); });
       lt.appendChild(tr); });
     host.appendChild(lt);
     host.appendChild(el("div","note","★ = governing combination in this tool; it is made the active combination in PROFIS. Every combination is exported."));
@@ -18083,7 +18373,7 @@ manPart("p0","0. Read This First",[
  ["Shear along x","V<sub>x</sub>","+x direction"],
  ["Shear along y","V<sub>y</sub>","+y direction"],
  ["Moment about x","M<sub>x</sub>","Right-hand rule about the x axis; produces tension on the +y anchors"],
- ["Moment about y","M<sub>y</sub>","Right-hand rule about the y axis; produces tension on the +x anchors"],
+ ["Moment about y","M<sub>y</sub>","Right-hand rule about the y axis; produces tension on the &minus;x anchors"],
  ["Torsion","T","About the z axis, counter-clockwise seen from above; adds a shear perpendicular to its radius on every anchor"],
  ["Anchor tension","T<sub>i</sub>","Tension positive, compression negative (matches the PROFIS anchor-force table)"]
 ]}},
@@ -18114,7 +18404,7 @@ manPart("p1","1. Using the Program",[
  ["<b>Concrete Embedment</b>","Concrete bearing, pullout, tension breakout, side-face blowout, shear edge breakout, pryout, and the breakout geometry diagram."],
  ["<b>Tension Rebar</b>","Anchor reinforcement in tension (§17.5.2.1.1): capacity from effective legs, per-leg development against the breakout cone, the §17.5.2.1 compliance list, and plan and section views. Present only when tension reinforcement is enabled."],
  ["<b>Shear Rebar</b>","Hairpin reinforcement in shear (§17.5.2.1.2): capacity from effective legs, per-leg geometry against the shear breakout body, and plan and section views. Present only when shear reinforcement is enabled."],
- ["<b>3-D &amp; Visuals</b>","An interactive three-dimensional model of the assembly, including the reinforcement legs coloured by verdict."],
+ ["<b>3-D &amp; Visuals</b>","An interactive three-dimensional model of the assembly, including the reinforcement legs coloured by verdict. The <i>Show</i> buttons draw the model with its loads and dimensions, the force on each anchor with the bearing pressure under the plate, the tension breakout body, or the shear breakout body; the <i>View</i> buttons turn it to 3D, plan, front or side."],
  ["<b>Validation</b>","Side-by-side comparison against published PROFIS reports, with percentage differences."],
  ["<b>User Manual</b>","This document."]
 ]}},
@@ -18157,7 +18447,7 @@ manPart("p1","1. Using the Program",[
  ["Loads","Every factored combination with its name; the governing combination in this tool is made the active one."]
 ]}},
 {p:"<b>Load signs:</b> ForceZ = P (+ = tension), ForceX = V<sub>x</sub>, ForceY = V<sub>y</sub>, MomentX = M<sub>x</sub>, MomentY = M<sub>y</sub> (confirmed against PROFIS reports, 2026-10-16) and MomentZ = T (+ = counter-clockwise about +z; this sign is <b>not</b> yet confirmed by a PROFIS file). Compare the anchor forces in PROFIS with the Anchor Bolts tab before relying on the PROFIS results; with a torsion, compare the anchor shears as well."},
-{warn:"<b>Catalog items.</b> PROFIS identifies anchors, profiles, steels, concrete grades and anchor layouts by catalog IDs, and only the IDs seen in real PROFIS files are known (\u00bd in heavy hex head F1554 Gr. 36 anchor; HSS4X4X.25; the 2 &times; 2 layout). Anything else is written as the template item and listed as <i>select in PROFIS after opening</i>. Not exported at all: stand-off/grout settings, edge and anchor reinforcement, seismic options, plate and column steel grades."},
+{warn:"<b>Catalog items.</b> PROFIS identifies anchors, profiles, steels, concrete grades and anchor layouts by catalog IDs, and only the IDs seen in real PROFIS files are known (\u00bd in heavy hex head F1554 Gr. 36 anchor; HSS4X4X.25; the 2 &times; 2 layout). Anything else is written as the template item and listed as <i>select in PROFIS after opening</i>. The stand-off, the edge reinforcement and the anchor reinforcement are exported. Not exported: seismic options, the stand-off nut and washer height, and steel grades without a known catalog ID; the dialog lists what to set in PROFIS."},
 {note:"Adding a catalog ID: open a PROFIS .pe file that uses the item in a text editor, copy its IDs into the table <code>PROFIS_PE_IDS</code> in this file (the comment above it says which fields), and note the source file. Nothing else needs changing."},
 
 {h:"1.6 Printing"},
@@ -18266,11 +18556,13 @@ manPart("p3","3. Output Reference",[
 {key:"The shear envelope includes <b>stand-off bending</b> when a stand-off exists. This is essential: bending is a shear design strength, and on a long stand-off it frequently governs. Omitting it from the envelope would allow the interaction check to use a higher capacity than the connection actually has."},
 
 {h:"3.5 Reading the interaction result"},
-{p:"The interaction section shows the 5/3 parabolic equation with values substituted, and the trilinear alternative alongside for comparison. Pass/fail uses the parabolic form to match PROFIS."},
-{warn:"The combined interaction ratio can read <b>lower</b> than an individual check. This is correct arithmetic, not an error &mdash; see §4C.6.3. Your governing number is the <b>highest</b> DCR anywhere in the calculation, which the Summary tab reports."},
+{p:"The interaction section shows the 5/3 parabolic equation and the trilinear alternative, both with values substituted. §17.8.2 comes first: with either ratio at or below 0.2 the interaction is neglected and the other ratio is reported. Above that, the larger of the two forms is used."},
+{warn:"The interaction ratio of a PROFIS report can read <b>lower</b> than an individual check. This is correct arithmetic, not an error &mdash; see §4C.6.3. Your governing number is the <b>highest</b> DCR anywhere in the calculation, which the Summary tab reports."},
 
 {h:"3.6 The breakout geometry diagram"},
 {p:"At the foot of the Concrete Embedment tab is a scaled plan showing the tension breakout projected area A<sub>Nc</sub>: the 1.5h<sub>ef</sub> envelope around the anchor cluster, clipped at the pedestal edges. This is the single most useful diagram for sanity-checking a breakout result, because an A<sub>Nc</sub> that looks wrong on the drawing usually means an edge distance or pedestal dimension was entered incorrectly."},
+
+{p:"The Base Plate tab draws the condition that sets the plate thickness: the DG1 critical sections, the bearing pressure, the governing strip or anchor, and a section with its load and moment. The Shear Distribution tab draws every shear breakout case on the anchors of the project, with the edge distance, the projected area and each factor. The anchor key on the Anchor Bolts tab rings the anchors that carry the shear and names their row."},
 
 {h:"3.7 Colour coding"},
 {tbl:{head:["Colour","DCR range","Meaning"],rows:[
@@ -18614,17 +18906,17 @@ manPart("p4c","4C. Shear & Interaction",[
 
 {h:"4C.6 Combined tension and shear interaction"},
 {p:"An anchor carrying both tension and shear fails at less than either capacity alone. ACI 318-19 §17.8 provides two acceptable formulations."},
-{h3:"4C.6.1 The 5/3 parabolic (used here, and by PROFIS)"},
+{h3:"4C.6.1 The 5/3 parabolic (used by PROFIS)"},
 {eqn:["\\left(\\frac{N_{ua}}{\\phi N_n}\\right)^{5/3} + \\left(\\frac{V_{ua}}{\\phi V_n}\\right)^{5/3} \\le 1.0",
       "ACI 318-19 §17.8.3 with ζ = 5/3"]},
 {h3:"4C.6.2 The trilinear alternative"},
 {p:"A simpler, more conservative set of straight lines: if either ratio is below 0.2, the other may be taken at full capacity; otherwise the two ratios must sum to no more than 1.2."},
 {h3:"4C.6.3 Why the combined ratio can read LOWER than an individual check"},
 {p:"This surprises people and is worth stating plainly, because it looks like an error and is not."},
-{p:"Raising a number less than 1.0 to the power 5/3 makes it <b>smaller</b>. If β<sub>V</sub> = 0.380, then β<sub>V</sub><sup>5/3</sup> = 0.200. So a connection whose shear check reads 0.38 can show a combined interaction of only 0.21."},
+{p:"Raising a number less than 1.0 to the power 5/3 makes it <b>smaller</b>. If β<sub>V</sub> = 0.380, then β<sub>V</sub><sup>5/3</sup> = 0.200. So a connection whose shear check reads 0.38 can show a combined interaction of only 0.21 in PROFIS. This program reports 0.38 there: β<sub>N</sub> = 0.079 is below 0.2, so §17.8.2 neglects the interaction and the shear ratio is kept."},
 {eq:"0.079^{5/3} + 0.380^{5/3} = 0.014 + 0.200 = 0.214"},
 {key:"The interaction equation and the individual checks answer different questions. The individual DCR tells you how close a single limit state is to its capacity. The interaction tells you whether the <b>combination</b> is acceptable. Both must pass, and the governing number for your design is the <b>highest</b> of all of them — not the interaction value. At β = 1.0 the interaction also equals 1.0, so it can never mask a failing individual check."},
-{note:"The program reports both formulations. The 5/3 parabolic governs pass/fail to match PROFIS; the trilinear value is shown alongside for comparison and will always be the more conservative of the two in the mid-range."},
+{note:"The program reports both formulations and uses the larger one when both ratios exceed 0.2. The trilinear value is the more conservative of the two in the mid-range."},
 
 {h:"4C.7 φ factors — Condition A and Condition B"},
 {p:"ACI 318-19 Table 17.5.3 assigns strength reduction factors by limit state and by whether supplementary reinforcement is present."},
@@ -18750,7 +19042,7 @@ manPart("p5","5. Verification vs PROFIS",[
 
 {h:"5.4 Other legitimate sources of difference"},
 {ul:[
- "<b>Rounding in the report.</b> PROFIS prints most values to three decimals and utilisations as whole percentages. Its reported 22% interaction is 21.4% rounded up; this program shows 21.4%. Neither is wrong.",
+ "<b>Rounding in the report.</b> PROFIS prints most values to three decimals and utilisations as whole percentages. Its reported 22% interaction is the 5/3 value 21.4% rounded up; this program shows 38%, the shear ratio, because the tension ratio is below the 0.2 limit of §17.8.2 (Part 6, §6.10). Neither is wrong.",
  "<b>Reconstructed geometry.</b> A PROFIS report gives anchor edge distances but never the pedestal plan dimensions. Any check depending on the full projected area cannot be reproduced exactly from the report alone — you need the real member size.",
  "<b>Shear distribution model.</b> PROFIS applies its own rules for which anchors carry shear. Where the choice differs from the one selected here, per-anchor shear demands will differ even though every capacity equation agrees.",
  "<b>&phi; factor condition.</b> Condition A versus B changes every concrete capacity by about 7%. Confirm both programs are using the same assumption about supplementary reinforcement."
@@ -18818,15 +19110,25 @@ manPart("p6","6. Worked Example",[
 {eq:"M^0_s = 1.2\\,S\\,f_{u,min} = 1.2 \\times 0.063414 \\times 58 = 4.414\\ \\text{kip-in}"},
 {eq:"M_s = 4.414\\left(1 - \\frac{0.750}{26.350}\\right) = 4.288\\ \\text{kip-in}"},
 {eq:"\\phi V^M_s = 0.65 \\times \\frac{2.0 \\times 4.288}{3.000} = 1.858\\ \\text{kip} \\quad \\Rightarrow \\quad \\text{DCR} = \\frac{0.707}{1.858} = 0.38"},
-{key:"This is the governing shear limit state for this connection &mdash; higher than steel shear (0.06), pryout (0.04), and edge breakout (0.36). On a stand-off, bending usually controls."},
+{key:"This is the governing shear limit state for this connection &mdash; higher than steel shear (0.06), pryout (0.04), and edge breakout (0.24). On a stand-off, bending usually controls."},
 
 {h:"6.8 Shear edge breakout"},
-{p:"The shear pushes toward the +x edge, where c<sub>a1</sub> = 7.000&Prime;. Both V<sub>b</sub> equations are evaluated and the lesser governs:"},
+{p:"The shear pushes toward the +x edge, where the front row has c<sub>a1</sub> = 7.000&Prime;. The rows are s = 14&Prime; apart, more than c<sub>a1</sub>, so Fig. R17.7.2.1b asks for both Case 1 and Case 2 (Shear Distribution tab)."},
+{h3:"Case 1: the front row with half of the shear"},
+{p:"Both V<sub>b</sub> equations are evaluated and the lesser governs:"},
 {eq:"\\text{(a)}\\ V_b = 7\\left(\\frac{8.000}{1.000}\\right)^{0.2}\\sqrt{1.000}\\times 1.0 \\times \\sqrt{4000} \\times 7.000^{1.5} = 12.428\\ \\text{kip}"},
 {eq:"\\text{(b)}\\ V_b = 9 \\times 1.0 \\times \\sqrt{4000} \\times 7.000^{1.5} = 10.542\\ \\text{kip} \\quad \\Leftarrow \\text{governs}"},
 {eq:"A_{Vc0} = 4.5 \\times 7.000^2 = 220.50\\ \\text{in}^2, \\qquad A_{Vc} = 273.00\\ \\text{in}^2"},
 {eq:"\\psi_{ed,V} = 0.7 + 0.3\\frac{6.000}{1.5 \\times 7.000} = 0.871"},
 {eq:"\\phi V_{cbg} = 0.70 \\times \\frac{273.00}{220.50} \\times 1.000 \\times 0.871 \\times 1.000 \\times 1.000 \\times 10.542 = 7.962\\ \\text{kip}"},
+{eq:"\\text{DCR} = \\frac{1.414}{7.962} = 0.18"},
+{h3:"Case 2: the rear row with the full shear"},
+{p:"For the rear row c<sub>a1</sub> = 7 + 14 = 21&Prime;. Both side edges (6&Prime;) and the 30&Prime; depth are less than 1.5c<sub>a1</sub> = 31.5&Prime;, so §17.7.2.1.2 limits c<sub>a1</sub>:"},
+{eq:"c_{a1} = \\max\\left(\\frac{6}{1.5},\\ \\frac{30}{1.5},\\ \\frac{14}{3}\\right) = 20.000\\ \\text{in}, \\qquad V_b = 9 \\times 1.0 \\times \\sqrt{4000} \\times 20.000^{1.5} = 50.912\\ \\text{kip}"},
+{eq:"A_{Vc0} = 4.5 \\times 20.000^2 = 1800\\ \\text{in}^2, \\qquad A_{Vc} = 26 \\times 30 = 780\\ \\text{in}^2"},
+{eq:"\\psi_{ed,V} = 0.7 + 0.3\\frac{6.000}{1.5 \\times 20.000} = 0.760"},
+{eq:"\\phi V_{cbg} = 0.70 \\times \\frac{780}{1800} \\times 0.760 \\times 1.000 \\times 1.000 \\times 50.912 = 11.737\\ \\text{kip} \\quad \\Rightarrow \\quad \\text{DCR} = \\frac{2.828}{11.737} = 0.24"},
+{note:"Case 2 governs with 0.24. PROFIS puts the full shear on the front row and reports 2.828 / 7.962 = 0.36."},
 
 {h:"6.9 Pryout"},
 {p:"Pryout reuses the tension breakout cone, with the eccentricity factor set to 1.0 but &psi;<sub>ed,N</sub> retained:"},
@@ -18835,12 +19137,13 @@ manPart("p6","6. Worked Example",[
 
 {h:"6.10 Interaction"},
 {eq:"\\beta_N = \\frac{3.000}{38.080} = 0.079, \\qquad \\beta_V = \\frac{2.828}{7.432} = 0.380"},
+{p:"&beta;<sub>N</sub> is below 0.2, so §17.8.2 lets the interaction be neglected. The program then reports the other ratio, &beta;<sub>V</sub> = 0.380. The parabolic form is shown for comparison:"},
 {eq:"0.079^{5/3} + 0.380^{5/3} = 0.014 + 0.200 = 0.214 \\le 1.0"},
-{note:"PROFIS reports 22% for this line, which is 21.4% rounded up to a whole percent."},
+{note:"PROFIS reports 22% for this line, which is the parabolic 21.4% rounded up to a whole percent."},
 
 {h:"6.11 Summary of results"},
 {tbl:{head:["Check","DCR","Governing?"],rows:[
- ["Base plate bending","0.14",""],
+ ["Base plate bending","0.18",""],
  ["Bolt bearing / tearout","0.01",""],
  ["Concrete bearing","0.00",""],
  ["Steel tension","0.03",""],
@@ -18848,11 +19151,11 @@ manPart("p6","6. Worked Example",[
  ["Tension breakout","0.08",""],
  ["Steel shear","0.06",""],
  ["<b>Stand-off bending</b>","<b>0.38</b>","<b>governs</b>"],
- ["Shear edge breakout","0.36",""],
+ ["Shear edge breakout (Case 2)","0.24",""],
  ["Pryout","0.04",""],
- ["Combined interaction","0.21",""]
+ ["Combined interaction (§17.8.2: the shear ratio)","0.38",""]
 ]}},
-{p:"The connection passes with a governing DCR of 0.38 in stand-off bending. Note that the interaction value of 0.21 is <b>not</b> the governing number &mdash; the individual bending check at 0.38 is."}
+{p:"The connection passes with a governing DCR of 0.38 in stand-off bending. The interaction line repeats that ratio because the tension ratio is below 0.2. With the default setting (the shear on the row that governs breakout, here the two rear anchors) steel shear is 0.13 and stand-off bending and interaction are 0.76."}
 ]);
 
 
