@@ -6186,3 +6186,127 @@ function bpInputGuard(bad,warns){
 - **Check case:** `node tests/smoke/bpad-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-24 — PR: claude/quirky-galileo-umm1n3 (BPTXT) — manual and PROFIS export dialog: shear settings and torsion described as the tool works   [TEXT ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-24, "do the three text fixes and merge" (two pending-log items, and one found the same day).
+- **1. Shear distribution (manual §0.3.4, §2.1, §2.2.4, §4C.3.4, §6.2):** the text still described the "equal / front row" option that was replaced by the cases of ACI 318-19 Fig. R17.7.2.1b, and said that edge breakout always uses the front row. It now describes what `shearCases()` and `computeAll()` do: Cases 1, 2 and 3, the three settings of Input section 6, and the "Hilti PROFIS: equal share V/n" option.
+- **2. Torsion (manual §0.5, §1.3, §1.5, §2.1; comment "SIGN CONVENTION"):** T has been an input since BC-3 and is exported as MomentZ; the text said there was none. The other load signs are given as confirmed (BP-X7, 2026-10-16).
+- **3. PROFIS export dialog:** two lines said "MomentZ = 0 (confirmed)" also when a torsion was exported, next to the note that its sign is not confirmed. With a torsion in any combination they now say "MomentZ = T", not confirmed, and the row reads "mapped — check". The file's report notes and every exported load are unchanged. Without a torsion the dialog reads as before.
+- **Exact changes** (`BasePlateAnchorDesigner.html`; "-" before, "+" after):
+
+- **comment "SIGN CONVENTION" (heading):**
+  ```diff
+  
+  -   SIGN CONVENTION (assumed, NOT yet confirmed by a PROFIS test file):
+  +   SIGN CONVENTION (confirmed against PROFIS reports, 2026-10-16, BP-X7; MomentZ is NOT yet confirmed by a PROFIS test file):
+  
+  ```
+- **comment "SIGN CONVENTION" (MomentZ):**
+  ```diff
+  
+  -       MomentZ = 0   (this tool has no torsion input)
+  +       MomentZ = T   (BC-3: torsion, + counter-clockwise about +z; 0 when a combination has none)
+  
+  ```
+- **`profisBuildPe()`, row "Load signs":**
+  ```diff
+  
+  -  row("Load signs","P (+ tension), Vx, Vy, Mx, My","ForceZ = P, ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = 0 (confirmed against PROFIS reports)","ok");
+  +  const hasT=S.combos.some(c=>Math.abs(+c.T||0)>1e-12);   /* BPTXT (2026-12-24): MomentZ = T is named when a combination has a torsion */
+  +  row("Load signs","P (+ tension), Vx, Vy, Mx, My"+(hasT?", T":""),"ForceZ = P, ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My"+(hasT?" (confirmed against PROFIS reports), MomentZ = T (sign not confirmed)":", MomentZ = 0 (confirmed against PROFIS reports)"),hasT?"check":"ok");
+  
+  ```
+- **`profisBuildPe()`, torsion note:**
+  ```diff
+  
+  -  if(S.combos.some(c=>Math.abs(+c.T||0)>1e-12)) verify.push("Torsion T is written as MomentZ (+ counter-clockwise about +z). The PROFIS sign of MomentZ is not confirmed by a test file: check the anchor shear forces in PROFIS.");
+  +  if(hasT) verify.push("Torsion T is written as MomentZ (+ counter-clockwise about +z). The PROFIS sign of MomentZ is not confirmed by a test file: check the anchor shear forces in PROFIS.");
+  
+  ```
+- **`openProfisExport()`, sign mapping line:**
+  ```diff
+  
+  -      "Sign mapping (confirmed against PROFIS reports, 2026-10-16): ForceZ = P (+ tension), ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = 0.";
+  +      "Sign mapping (confirmed against PROFIS reports, 2026-10-16): ForceZ = P (+ tension), ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = "+(res.combos.some(c=>c.MomentZ)?"T (+ counter-clockwise about +z; this sign is not confirmed).":"0.");
+  
+  ```
+- **Manual §0.3.4:**
+  ```diff
+  
+  -{p:"How shear divides among anchors is a modelling choice, not a settled matter of code. The program offers two options and the choice can change results substantially — see §4.9. Neither is universally correct; the appropriate one depends on hole tolerance, whether the anchors are welded or clamped, and on your own judgement about load sharing."},
+  +{p:"Two things are decided separately. <b>Concrete edge breakout:</b> which anchor row is critical, and how much of the shear acts on it, follows Cases 1, 2 and 3 of ACI 318-19 Fig. R17.7.2.1b. The geometry selects the cases, not a preference (§4C.3.4). <b>Steel shear and stand-off bending:</b> by default each anchor takes its share of the governing breakout case; an option shares the shear equally among all anchors, as Hilti PROFIS does. That option can change these two checks by a factor of up to the number of rows (§2.2.4)."},
+  
+  ```
+- **Manual §0.5 (sign table, new row):**
+  ```diff
+  
+  + ["Torsion","T","About the z axis, counter-clockwise seen from above; adds a shear perpendicular to its radius on every anchor"],
+  
+  ```
+- **Manual §1.3:**
+  ```diff
+  
+  -{p:"Loads are entered as a table of combinations, each with a name and the five components P, V<sub>x</sub>, V<sub>y</sub>, M<sub>x</sub>, M<sub>y</sub>. <b>Every combination is evaluated for every check.</b> The Summary tab reports the worst case across all of them, and identifies which combination governs each check."},
+  +{p:"Loads are entered as a table of combinations, each with a name and the six components P, V<sub>x</sub>, V<sub>y</sub>, M<sub>x</sub>, M<sub>y</sub> and T (torsion; 0 if left out). <b>Every combination is evaluated for every check.</b> The Summary tab reports the worst case across all of them, and identifies which combination governs each check."},
+  
+  ```
+- **Manual §1.5, "Load signs":**
+  ```diff
+  
+  -{p:"<b>Load signs (assumed, not yet confirmed by a PROFIS test file):</b> ForceZ = P (+ = tension), ForceX = V<sub>x</sub>, ForceY = V<sub>y</sub>, MomentX = M<sub>x</sub>, MomentY = M<sub>y</sub>, MomentZ = 0 (this tool has no torsion). Compare the anchor forces in PROFIS with the Anchor Bolts tab before relying on the PROFIS results."},
+  +{p:"<b>Load signs:</b> ForceZ = P (+ = tension), ForceX = V<sub>x</sub>, ForceY = V<sub>y</sub>, MomentX = M<sub>x</sub>, MomentY = M<sub>y</sub> (confirmed against PROFIS reports, 2026-10-16) and MomentZ = T (+ = counter-clockwise about +z; this sign is <b>not</b> yet confirmed by a PROFIS file). Compare the anchor forces in PROFIS with the Anchor Bolts tab before relying on the PROFIS results; with a torsion, compare the anchor shears as well."},
+  
+  ```
+- **Manual §2.1 (quick reference):**
+  ```diff
+  
+  - ["Shear distribution","—","—","How many anchors carry shear"],
+  - ["Load combinations","P, V, M","kip, kip-in","Everything"]
+  + ["Shear distribution","—","—","Breakout case (ACI Fig. R17.7.2.1b) and the shear on each anchor"],
+  + ["Load combinations","P, V, M, T","kip, kip-in","Everything"]
+  
+  ```
+- **Manual §2.2.4:**
+  ```diff
+  
+  -{tbl:{head:["Option","Assumption","When appropriate"],rows:[
+  - ["<b>Equal to all anchors</b>","Total shear divided equally among all anchors.","Anchors are welded, or holes are snug and load sharing can be relied on. Less conservative per anchor."],
+  - ["<b>Front row only</b>","Only the row nearest the edge the shear pushes toward carries shear.","Oversized holes, where slip means the front anchors bear first. More conservative per anchor."]
+  +{p:"Input section <i>6. Shear Distribution</i> has three settings:"},
+  +{tbl:{head:["Input","What it does","When to change it"],rows:[
+  + ["<b>Case selection</b>","<b>Automatic</b> (default) works every case of ACI 318-19 Fig. R17.7.2.1b that applies to the geometry (§4C.3.4); the largest DCR governs. <b>Force Case 1, 2 or 3</b> uses that case only. A forced case that does not apply to the geometry is ignored.","Only with a justification. The Shear Distribution tab says when a forced case is less conservative than the automatic one, or was ignored."],
+  + ["<b>Anchors welded to a common plate</b>","Off by default. On: only Case 2 is used, the full shear on a rear row (R17.7.2.1).","Headed studs welded to an embed plate. Anchor rods with nuts through a base plate are not welded to a common plate."],
+  + ["<b>Anchor shear share</b>","Sets the shear on each anchor for steel shear and stand-off bending. <b>Governing breakout case</b> (default): the shear of the governing case divided among the anchors of its row, e.g. V/2 each for a rear row of two anchors in Case 2. <b>Hilti PROFIS:</b> V/n on every anchor.","To compare with a PROFIS report, or where a rigid plate can be relied on to share the shear equally."]
+  
+  ```
+- **Manual §2.2.4 (closing paragraph):**
+  ```diff
+  
+  -{p:"This choice can change per-anchor shear demand by a factor equal to the number of rows. It is a judgement call about your detail, not a code requirement. Note that the concrete <b>edge breakout</b> check always uses the front row regardless of this setting, because that is what ACI Fig. R17.7.2.1(b) Case 3 requires."},
+  +{p:"In Cases 2 and 3 the default puts the full shear on one row, so the shear per anchor is higher than V/n by a factor equal to the number of rows (equal rows). The equal share changes steel shear and stand-off bending only; concrete breakout and pryout are the same either way. With a torsion T each anchor also gets V/n plus its torsion part, added as vectors, and the larger of that and the share above is used."},
+  
+  ```
+- **Manual §4C.3.4:**
+  ```diff
+  
+  -{p:"Only the anchors in the <b>row nearest the edge</b> the shear pushes toward participate — ACI Fig. R17.7.2.1(b), Case 3. Anchors farther from the edge are shielded: the front row fails first and the concrete behind it is already gone. The program identifies the front row automatically based on the dominant shear direction and reports which anchors it used."},
+  +{p:"The critical anchor row, and the shear that acts on it, follow ACI 318-19 Fig. R17.7.2.1b. The loaded edge is the one the larger shear component pushes toward. The <b>front row</b> is the row nearest that edge, at c<sub>a1,1</sub>; s is the spacing from the front row to the next row."},
+  +{tbl:{head:["Case","Applies when","Shear on the row","Critical row and its edge distance"],rows:[
+  + ["<b>Case 1</b>","s &ge; c<sub>a1,1</sub>","The front row's share, V &times; n<sub>front</sub>/n","Front row, c<sub>a1,1</sub>"],
+  + ["<b>Case 2</b>","s &ge; c<sub>a1,1</sub>, or anchors welded to a common plate","The full V","A rear row, with that row's own (larger) c<sub>a1</sub>"],
+  + ["<b>Case 3</b>","s &lt; c<sub>a1,1</sub>","The full V","Front row, c<sub>a1,1</sub>"]
+  +]}},
+  +{p:"Where s &ge; c<sub>a1,1</sub>, <b>both Case 1 and Case 2</b> are worked and the larger DCR governs. Neither governs in advance: Case 2 carries all of the shear, but V<sub>b</sub> grows with c<sub>a1</sub><sup>1.5</sup>. A single row takes the full shear. The figure shows two rows only; with three or more rows and s &ge; c<sub>a1,1</sub> every row behind the front one is checked as the critical row, which is this program's reading of §17.7.2.1.1. The Shear Distribution tab works each case that applies and names the governing one; §2.2.4 describes the settings."},
+  
+  ```
+- **Manual §6.2:**
+  ```diff
+  
+  -{p:"The resultant shear and its per-anchor share, with the equal-distribution model:"},
+  +{p:"The resultant shear and its per-anchor share, with <i>Anchor shear share</i> set to <i>Hilti PROFIS: equal share V/n</i> (§2.2.4), as in the PROFIS report:"},
+  
+  ```
+- **Governing provision:** ACI 318-19 §17.7.2.1, R17.7.2.1 and Fig. R17.7.2.1b (described, not changed).
+- **Check case (default project, V_x = 8 kip, 2 × 2 anchors, s = 12 in, c_a1,1 = 9 in):** s ≥ c_a1,1, so Cases 1 and 2 are worked and Case 2 governs: 8/2 = 4 kip on each rear anchor, 0 on the front ones; with the Hilti option 8/4 = 2 kip on every anchor, breakout still Case 2. Same before and after; the text now says so. Export with T = 60 kip-in: MomentZ = 60 × 112984.829 = 6,779,090 N·mm, before and after.
+- **How verified:** `node tests/bpad-profis.mjs`: computed results, capacities and report text identical to origin/main on the default project, the three PROFIS cases and the torqued case; new section 5 (the dialog with and without a torsion). That test did not start before: the page it extracts from a git ref had no `shared/` folder next to it; it now extracts the folder, as `bpad-circle.mjs` does. All nine `tests/smoke/bpad-*.mjs` and `lightpole-anchor-handoff.mjs` pass; the changed manual sections looked at in the app.
+- **Found, not changed (pending log):** the sign of M_y in manual §0.5, the numbers of the worked example (manual Part 6), the export dialog's load table without T, the "Not exported at all" list of manual §1.5.
