@@ -271,3 +271,10 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Change (`TOOLS.sbridge`, anchor `// re-baselined on its own 2026-12-22 (SHLL-E, LLTW`):** `base: '40a852127a'` (was `'8a2ea89bdd'`); the PR is merged with a merge
   commit so the commit stays in main's history. No change to the readout.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.
+
+## 2026-12-24 — BPTXT (BasePlateAnchorDesigner, manual text, #2207) — RLI20: bpad part re-baselined on its own (tests only)
+- **Why:** #2207 reworded eight places of the Manual tab on purpose; the part compared the page text with BASE 7c45638c9c and failed on main.
+- **Checked:** `node tests/smoke/list-input.mjs --part bpad --a 06d753e --out <dir>` (the commit before #2207 against it): the only field that
+  differs is the text of the Manual tab, in the default and the custom case; every other tab's text, the project `S` and the stored project are
+  identical. `node tests/bpad-profis.mjs` had shown the computed results and the report text identical.
+- **Change:** `TOOLS.bpad.base = '745598c'` (`tests/smoke/list-input.mjs`). `shared/list-input.js` is not changed.
