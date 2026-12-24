@@ -3955,7 +3955,7 @@ Follows G4A–G4C (#1353, #1355, #1357); open items 2 (part) and 3 of #1357.
 - SP3-Y, shear yielding along the chord: R_n = 0.58(36)(0.88)(21.5 × 1.0) = 395.0 kip, φ 1.00. L2-U1 is at 50° to the plane: P_n = 395.0/cos 50° = **614.6 kip**; φ_tP_n = 1.00(0.8971)(614.6) = **551.4 kip**. From its rating factor: 223.5 + 1.249(262.5) = 551.4 kip. Same.
 - L2-U1-WB, Whitmore buckling: acts on L2-U1 itself, so P_n = R_n = **730.8 kip**; φ_tP_n = 0.95(0.8971)(730.8) = 622.9 kip.
 - LFR, HS20: L2-U1-WB: R_n = 674.6 kip, φ 1.00, P_n = φP_n = 674.6 kip = 1.3(174) + 1.797(249.5).
-- Analysis, normal mesh: P_n = 646.7 kip, φ_tP_n = 0.90(0.8971)(646.7) = 522.2 kip. Against SP3-Y: 646.7/614.6 = 1.05 nominal, 522.2/551.4 = 0.95 factored; RF 1.14 against 1.25.
+- Analysis, normal mesh: P_n = 646.7 kip, φ_tP_n = 0.90(0.8971)(646.7) = 522.1 kip. Against SP3-Y: 646.7/614.6 = 1.05 nominal, 522.1/551.4 = 0.95 factored; RF 1.14 against 1.25.
 ### How verified
 - `tests/engine/gusset-fea-rating.test.mjs` (30 tests, 2 new: the hand values above, LRFR and LFR; dead load failure with and without a member to rate, dead load of the other sense, in place of the hand checks, a check that cannot be computed, no result), `tests/smoke/gusset-fea.mjs` (card, table inside the card at 1500 and 1280 px, the other load case, report section with its links to the checks, dead load failure without a rating factor).
 ### Before / after of the lines that existed
