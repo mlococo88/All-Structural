@@ -55,7 +55,7 @@ test('inputs: unknown preset, the CP-MTL3 top rail required, bad HMA, γ and pil
 // (Dwg. 12.5.7) is about 62 in² larger than the typical one (Note 10: 706 − 644 = 62 lb/ft = 59.5 in² at 0.150 kcf, its chamfers left out here).
 test('RLFNC: S3-MTL4 tubes and heights, the fences of Note 10, the CF-MTL5 widened for a fence, where a fence stands', () => {
   const S = R.metalParts('MD-S3-MTL4-SW'), t = S.filter(q => q.t === 'tube').map(q => [q.p[0][0], q.p[0][1], q.p[2][0], q.p[2][1]]);
-  assert.equal(t.length, 3); near(t[0][3], 42.125, 1e-9, "3'-6 1/8\" over a sidewalk"); near(t[0][2] - t[0][0], 4, 1e-9, 'HSS5x4 top rail'); near(t[1][2], 16.5, 1e-9, 'rail face 16.5 in'); near((t[0][1] + t[0][3] - t[1][1] - t[1][3]) / 2, 11.5, 1e-9); near((t[1][1] - t[2][1]), 13, 1e-9);
+  assert.equal(t.length, 3); near(2.5 + 11.5 + 13 + 15 + 0.125, 42.125, 1e-9, 'the sheet\'s dimensions add up'); near((t[2][1] + t[2][3]) / 2, 15.125, 1e-9, 'lowest tube 15 in over the pad'); near(t[0][3], 42.125, 1e-9, "3'-6 1/8\" over a sidewalk"); near(t[0][2] - t[0][0], 4, 1e-9, 'HSS5x4 top rail'); near(t[1][2], 16.5, 1e-9, 'rail face 16.5 in'); near((t[0][1] + t[0][3] - t[1][1] - t[1][3]) / 2, 11.5, 1e-9, 'tube centres'); near((t[1][1] - t[2][1]), 13, 1e-9, 'tube centres');
   near(R.seat('MD-S3-MTL4-SC').top, 34.125, 1e-9, "2'-10 1/8\" over a curb"); assert.equal(R.metalParts('MD-CF-MTL5').length, 0);
   assert.equal(R.FENCES.map(q => [q.lbft, q.h]).join(' '), '11,37 47,82 21,73 34,108');
   for (const q of R.FENCES) for (const z of R.fenceParts(q.id)) assert.ok(z.p.length > 3 && z.p.flat().every(Number.isFinite));

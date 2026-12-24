@@ -211,11 +211,11 @@
   const box = (t, x0, y0, x1, y1) => ({ t, p: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
   /* S3-MTL4 (its standard drawing, SECTION 1): the front of the tubes 16.5 in from the edge (Dwg. 12.3.1, 12.3.9), so the 12 in base plate starts at
      4.12 in; W6x25 post (6.38 in deep, flanges 0.455 in) 1 in in from the back of the plate, its top 3/4 in under the top rail, 2 in flat then
-     sloped to the back flange 7 1/2 in down; HSS5x4 top rail and two HSS5x5; heights above the curb 34 1/8 in, above a sidewalk 42 1/8 in */
+     sloped to the back flange 7 1/2 in down; HSS5x4 top rail and two HSS5x5, centres 11 1/2 and 13 in apart, the lowest 15 in (safety curb 7 in) above the 1/8 in pad; heights above the curb 34 1/8 in, above a sidewalk 42 1/8 in */
   const metalParts = id => { if (!/^MD-S3-MTL4/.test(id)) return [];
     const H = id === 'MD-S3-MTL4-SW' ? 42.125 : 34.125, x0 = 4.12, b = x0 + 1, f = b + 6.38, t = 0.455, y0 = 1.375, yt = H - 0.75;
     return [{ t: 'post', p: [[b, y0], [f, y0], [f, yt], [f - 2, yt], [b, yt - 7.5]] }, box('post', b, y0, b + t, yt - 7.5), box('post', f - t, y0, f, yt), box('picket', f - 1.875, 2, f - 0.375, H - 1.375),
-      box('tube', f, H - 5, f + 4, H), box('tube', f, H - 14, f + 5, H - 9), box('tube', f, H - 27, f + 5, H - 22), box('plate', x0, 0.125, x0 + 12, y0)]; };
+      box('tube', f, H - 5, f + 4, H), box('tube', f, H - 16.5, f + 5, H - 11.5), box('tube', f, H - 29.5, f + 5, H - 24.5), box('plate', x0, 0.125, x0 + 12, y0)]; };
   const FENCES = [
     { id: 'MD-SNOW', name: 'Snow fence, 3 ft', short: 'snow fence', sheets: 'Snow Fence for CF-MTL5 Barrier', lbft: 11, h: 37, on: 'top', with: ['CF-MTL5', 'CP-MTL3'] },
     { id: 'MD-ELEC2', name: 'Type II electrification barrier, 6 ft 10 in', short: 'electrification barrier', sheets: 'Type II Electrification Barrier', lbft: 47, h: 82, on: 'top', with: ['CP-MTL3'] },

@@ -3877,7 +3877,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       if(E.rail) D(a["railOff"+sd],`railing load ${f2(a["railOff"+sd])}′`); if(E.fence) D(fenceAt(a,sd),`fence load ${f2(fenceAt(a,sd))}′`); if(f0>0&&f0<=R) D(f0/12,`traffic face ${f2(f0/12)}′`); else if(f0>R){ s+=T(xe,y+4,`traffic face at ${f2(f0/12)}′ (the sidewalk edge)`); y+=22; }
       rows=Math.max(rows,(y-y0-ts-24)/22); });
     const H=Math.round(y0+ts+24+rows*22);
-    const nm=sides.map(o=>{ const w=[o.E.rail&&(o.E.rail.q?o.E.rail.q.P.sys:"railing as entered"),o.E.fence&&o.E.fence.F.short].filter(Boolean).join(" with a "); return w&&`${o.sd==="L"?"left":"right"}: ${w}`; }).filter(Boolean).join("; ");
+    const nm=sides.map(o=>{ const w=[o.E.rail&&(o.E.rail.q?o.E.rail.q.P.sys:"railing as entered"),o.E.fence&&o.E.fence.F.short].filter(Boolean).join(" with a ").replace(/ a (?=[aeiou])/," an "); return w&&`${o.sd==="L"?"left":"right"}: ${w}`; }).filter(Boolean).join("; ");
     return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter,sans-serif">${s}</svg>`,H,
       cap:`Figure 1c — Deck edges, enlarged, to one scale (${nm}). Railing, barrier and fence shapes from the MassDOT Bridge Manual sheets (April 2024); distances from the deck edge; f = the traffic face used for d_e and the lanes (a fence does not move it).`}; }
   /* RLFNC: the worked weights (klf) of the railings and fences: SharedSteps for the Report, and the rows of the 4D step */
