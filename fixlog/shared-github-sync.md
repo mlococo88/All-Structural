@@ -174,3 +174,11 @@ Engineer's setup steps: `docs/github-sync-setup.md`.
 - **Token:** never in a URL, a body, a log, the banner or the `tokenExpiry` key (checked in the smoke); only the `github-authentication-token-expiration` response header is read.
 - **Formulas, factors, units, code references:** none (§4 does not apply).
 
+
+## 2026-12-24 — SMK-UPALL: `github-sync.mjs` waited for exactly two files on the made-up GitHub   [TEST ONLY; no app file, result or saved data changes]
+- **Problem:** the test stopped with "timeout: upload all" in 10 of 15 local runs, on main too. It asks every 150 ms whether the store holds exactly two files (the two projects). The page then writes a third one, the presence file of the open project (LIVE, 2026-11-08); when that came before the next question, the count went from below 2 to 3 and never read 2.
+- **Where:** `tests/smoke/github-sync.mjs`, part 3 (anchor `'upload all'`).
+- **Before:** `gh.files.size === 2`
+- **After:** `[...gh.files.keys()].filter(k => !k.includes('/.presence/')).length === 2` (project files only, as the other tests count them).
+- **Check case:** `node tests/smoke/github-sync.mjs`, 8 runs in a row pass.
+- **Governing provision:** none.
