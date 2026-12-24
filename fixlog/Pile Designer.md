@@ -22465,6 +22465,7 @@ Engineer, 2026-12-24: in-depth review of calculations, formatting, layout and gr
 - **PDSB — symbols** (`pdTx`, the `React.createElement` wrapper, `PD_SYM`/`pdSym`, `PD_UNI`/`pdUni`, `pdRaw`, `pdrSym`): symbols such as M_u and φP_n have a real subscript on screen, in the figures and in the report. Names typed by the user (project, initials, load cases) are left as typed. The page now loads `shared/symbols.js` (not changed).
 - **PDUI — text and layout:** notes at 4.5:1 contrast or better; the check summary and the bar above it give the same count, because checks without a D/C are listed when not satisfied (`pdOtherNG`); soil profile as wide as its longest layer line; H-pile elevation gives the H-pile's lengths; module names and step numbers made consistent; module grid in two columns only from 1720 px; no history of old versions in the notes.
 - **Report tab:** the real drawing is shown where the legend symbol was taken as the figure (`pdrSvg`); figure hatching kept (`pdrSvgHtml` gives each figure its own ids); captions belong to their own chart (`capOf`); tables, check rows and figures are not printed twice; steps show substituted values (`pdrPM`); two KaTeX errors `\geqP_{cas}` fixed; narrow screens (`.pd-rpt` container query).
+- Small numbers in the integral-abutment equations are set as 1.208×10⁻² (`pdSciTex`; before, "1.208e − 2").
 - Not used and deleted: `HPileCrossSection`.
 
 ### Saved data

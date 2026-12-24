@@ -1569,6 +1569,8 @@ const PD_UNI = "\u2090a\u2091e\u2095h\u2097l\u2098m\u2099n\u2092o\u209ap\u209bs\
 const PD_SYM = /(^|[^A-Za-z0-9_\u0370-\u03ff'\u2032])(?:(\u03c6)(cc|cu|c|f|v|t|y|u|TC|TU|CC|CU|stat|up|geo|da|dyn|b)|(\u03c6?)([MVRT][nru]|P[nrueo]|F(?:y|u|cr)|fy|t[wf]|bf|A[gb]|[IrZS][xy]|L[uf]))(?![A-Za-z0-9_'\u2032])/g;
 const pdSym = t => t.replace(PD_SYM, (q, p, a, b, c, d) => a ? p + a + "_" + b : p + c + d[0] + "_" + d.slice(1));
 /* names the user types (project, initials, load cases, loads) are shown as typed: "Lu" can be a person */
+// 0.01208 -> "1.208\\times10^{-2}" for an equation (before: "1.208e-2", typeset as e minus 2)
+const pdSciTex = (v, d) => v.toExponential(d).replace(/e\+?(-?\d+)$/, "\\times10^{$1}");
 let PD_RAW = new Set();
 const pdRaw = I => { PD_RAW = new Set([I.projName, I.projNum, I.projSubject, I.projBy, I.projChk, ...(I.loadCases || []), ...(I.groupCases || []), ...(I.loadPoints || [])].map(x => String(x && typeof x === "object" ? x.name : x == null ? "" : x).trim())); };
 const pdUni = t => PD_RAW.has(t.trim()) ? t : pdSym(t).replace(/([A-Za-z\u0391-\u03c9])([\u2090-\u209c\u1d62-\u1d67\u1d47\u1d48\u1da0\u1d00\u0299\u1d04\u1d1b\u0280]+)([a-z]{1,2}(?![A-Za-z]))?/g, (q, a, b, z) => a + "_{" + ([...b].map(c => PD_UNI[PD_UNI.indexOf(c) + 1] || c).join("") + (z || "")).replace("vv", "w").replace(/^C[Rr]$/, "cr").replace(/^C$/, a === "\u03c6" ? "c" : "C") + "}");
@@ -20336,7 +20338,7 @@ function App() {
       /*#__PURE__*/React.createElement(RptHeading, { n: "1", title: "Thermal head displacement", code: "\u00a73.10.2.4 \u00b7 \u03b3_TU = 1.0 (\u00a73.10.2.6)" }),
       t.deltaSource === "direct"
         ? /*#__PURE__*/React.createElement(Calc, { label: "Imposed \u03b4\u1d1b (direct)", eq: `\\delta_T=${fmt(t.deltaT, 3)}\\ \\text{in}` })
-        : /*#__PURE__*/React.createElement(Calc, { label: "\u03b4\u1d1b = \u00bd total thermal movement", eq: `\\delta_T=\\tfrac12\\,\\alpha\\,\\Delta T\\,L=\\tfrac12(${t.alpha.toExponential(1)})(${fmt(t.dTemp, 0)})(${fmt((I.iabBridgeLength||0)*12, 0)}\\text{ in})`, result: `=${fmt(t.deltaT, 3)}\\ \\text{in}`, note: "\u03b3_TU = 1.0 \u2192 δ is factored" }),
+        : /*#__PURE__*/React.createElement(Calc, { label: "\u03b4\u1d1b = \u00bd total thermal movement", eq: `\\delta_T=\\tfrac12\\,\\alpha\\,\\Delta T\\,L=\\tfrac12(${pdSciTex(t.alpha, 1)})(${fmt(t.dTemp, 0)})(${fmt((I.iabBridgeLength||0)*12, 0)}\\text{ in})`, result: `=${fmt(t.deltaT, 3)}\\ \\text{in}`, note: "\u03b3_TU = 1.0 \u2192 δ is factored" }),
       /*#__PURE__*/React.createElement(RptHeading, { n: "2", title: "Displacement-controlled p-y solve", code: "fixed head, unrestrained toe, linear subgrade" }),
       /*#__PURE__*/React.createElement(Narr, null, "The pile is modeled as a beam on an elastic foundation with the MassDOT constant subgrade modulus. The governing equation and boundary conditions of the displacement-controlled solve:"),
       /*#__PURE__*/React.createElement(Calc, { label: "Governing ODE", eq: `EI_y\\,\\dfrac{d^4y}{dz^4}+k_{line}\\,y=0`, note: "finite-difference, " + "300 nodes" }),
@@ -20352,7 +20354,7 @@ function App() {
         const EIlb = t.EIy * 1000;
         const beta = Math.pow(t.kline / (4 * EIlb), 0.25);
         const M0 = 2 * EIlb * beta * beta * t.deltaT / 12 / 1000;
-        return /*#__PURE__*/React.createElement(Calc, { label: "Hand verification (closed form)", eq: `\\beta=\\left(\\tfrac{k_{line}}{4EI_y}\\right)^{1/4}=${beta.toExponential(3)}\\,\\text{in}^{-1};\\quad M_0=2\\,EI_y\\,\\beta^2\\,\\delta_T=${fmt(M0, 1)}\\ \\text{kip}\\cdot\\text{ft}`, note: "fixed-head long-pile analytic; should match M_uy above within ~1%" });
+        return /*#__PURE__*/React.createElement(Calc, { label: "Hand verification (closed form)", eq: `\\beta=\\left(\\tfrac{k_{line}}{4EI_y}\\right)^{1/4}=${pdSciTex(beta, 3)}\\,\\text{in}^{-1};\\quad M_0=2\\,EI_y\\,\\beta^2\\,\\delta_T=${fmt(M0, 1)}\\ \\text{kip}\\cdot\\text{ft}`, note: "fixed-head long-pile analytic; should match M_uy above within ~1%" });
       })(),
       /*#__PURE__*/React.createElement(RptHeading, { n: "3", title: "Modified interaction", code: "\u00a73.10.11.3 (Eq. 6.9.2.2-2 modified)" }),
       /*#__PURE__*/React.createElement(Calc, { label: "Orientation & \u03b4\u1d1b resolution", eq: t.orient === "biaxial"
