@@ -834,7 +834,12 @@ function defaultState(){
  manPrint:false,manPart:'p0',lrRefRpt:true,pedCbRpt:true,ovRpt:true,
  bous:{basis:'net',combo:'',qx:0,qy:0,qz:'',prof:'c',px:0,py:0,sec:'B',plan:'off',planZ:''},   /* SFBQ: Bearing 3.5 inputs (display only) */
  assump:'',peds:[p1,p2]};}
-let state=defaultState(), collapseState={};
+/* SFRV-8 (2026-12-24): what a NEW project opens with: the same example as defaultState() with a footing mat that satisfies its checks (hooked
+   #5 bottom x-bars in the 12 in cantilever, a top mat over the hogging between the two pedestals). defaultState() is unchanged: it also
+   fills the fields a saved file does not have, so a saved project keeps its own bars. */
+function newState(){const s=defaultState();
+ s.freinf=Object.assign(s.freinf,{botX:{size:5,spc:5,mode:'spacing',ends:'hooked'},topX:{size:6,spc:8,mode:'spacing'},topY:{size:5,spc:12,mode:'spacing'}});return s;}
+let state=newState(), collapseState={};
 function getPath(o,p){return p.split('.').reduce((a,k)=>a&&a[k],o);}
 function setPath(o,p,v){const ks=p.split('.');let a=o;for(let i=0;i<ks.length-1;i++){if(a[ks[i]]===undefined||a[ks[i]]===null)a[ks[i]]={};a=a[ks[i]];}a[ks[ks.length-1]]=v;}
 /* SFWP (2026-11-11, engineer: "when I'm defining a wall load, I want to be able to define the loads as per-foot loading or the
@@ -1550,8 +1555,8 @@ function genCombos(kind,present){
   if(present.L)roofs.forEach(r=>add('D + 0.75L + 0.75'+r,{D:1,L:0.75,[r]:0.75},'ASCE 7-16 2.4.1(4)'));
   winds.forEach(w=>add('D + 0.6('+w.lbl+')',{D:1,...wf(w,0.6)},'ASCE 7-16 2.4.1(5)'));
   winds.forEach(w=>{
-   if(roofs.length)roofs.forEach(r=>add('D + 0.75L + 0.45('+w.lbl+') + 0.75'+r,{D:1,L:present.L?0.75:0,...wf(w,0.45),[r]:0.75},'ASCE 7-16 2.4.1(6a)'));
-   else if(present.L)add('D + 0.75L + 0.45('+w.lbl+')',{D:1,L:0.75,...wf(w,0.45)},'ASCE 7-16 2.4.1(6a)');});
+   if(roofs.length)roofs.forEach(r=>add('D + 0.75L + 0.45('+w.lbl+') + 0.75'+r,{D:1,L:present.L?0.75:0,...wf(w,0.45),[r]:0.75},'ASCE 7-16 2.4.1(6)'));
+   else if(present.L)add('D + 0.75L + 0.45('+w.lbl+')',{D:1,L:0.75,...wf(w,0.45)},'ASCE 7-16 2.4.1(6)');});
   winds.forEach(w=>add('0.6D + 0.6('+w.lbl+')',{D:0.6,...wf(w,0.6)},'ASCE 7-16 2.4.1(7)'));
  }else{
   add('1.4D',{D:1.4},'ASCE 7-16 2.3.1(1)');
@@ -1893,8 +1898,13 @@ function computeAll(){
  const mu=(state.stab.muMode==='phi')?Math.tan((2/3)*phi):num(state.stab.mu);
  const Kp=Math.pow(Math.tan(Math.PI/4+phi/2),2);
  const pf=Math.min(Math.max(num(state.stab.pf),0),1);
- const PpX=pf*0.5*Kp*gs*Df*Df*L;
- const PpY=pf*0.5*Kp*gs*Df*Df*B;
+ /* SFRV-2 (2026-12-24; CALCULATION CHANGE where the water table is above the base and f_p > 0): the passive pressure is K_p times the
+    vertical EFFECTIVE stress, so the soil below the water table counts at gamma_s - gamma_w (AASHTO LRFD 3.11.5.4 with 3.11.3; the water
+    pressure itself is equal on the two faces and cancels). EpA = the integral of that stress over D_f, kip/ft per unit K_p.
+    Before: gamma_s over the full D_f whatever d_w. Dry: the same expression as before. */
+ const wetP=dwc<Df, EpA=wetP?gs*dwc*dwc/2+gs*dwc*(Df-dwc)+(gs-gw)*(Df-dwc)*(Df-dwc)/2:0.5*gs*Df*Df;
+ const PpX=wetP?pf*Kp*EpA*L:pf*0.5*Kp*gs*Df*Df*L;
+ const PpY=wetP?pf*Kp*EpA*B:pf*0.5*Kp*gs*Df*Df*B;
  /* evaluate ASD combos */
  const asd=combosASD.map(cb=>{
   const r=resultant(cb.f);
@@ -2029,7 +2039,7 @@ function computeAll(){
  return{lpMode,phiB,phiBdeg,cB,W,fatal:false,B,L,t,Df,gc,fc,ks,phi,phiDeg,c,gs,gev,gw,dw:dwc===Infinity?Infinity:dwc,
   peds,Wf,WfAuto,Wpeds,Aped,Aev,covEff,covDry,covSub,evPress,EV,xev,yev,surD,surL,qDsur,qLsur,hsub,U,topDepth,
   present,combosASD,combosLRFD,asd,lrfd,govBear,govOT,govSlx,govSly,govSlr,minContact,flot,eccChk,...(eccInfo?{eccInfo}:{}),otGate:(state.stab.otGate==='on'),
-  mu,Kp,pf,PpX,PpY,rig,FSb,directMode,aashtoDirect:AD,loadMode:state.loadMode};
+  mu,Kp,pf,wetP,EpA,PpX,PpY,rig,FSb,directMode,aashtoDirect:AD,loadMode:state.loadMode};
 }
 </script>
 <script>
@@ -2237,11 +2247,16 @@ function renderDashboard(){
   {const tc=[];[['x',P2.desX],['y',P2.desY]].forEach(([dd,z])=>{if(!z.tcBotOK)tc.push('bottom '+dd);if(!z.tcStripOK)tc.push('strip '+dd);if(!z.tcTopOK)tc.push('top '+dd);});   /* SFET */
    if(tc.length){flexState='fail';flexTxt+='; not tension-controlled, \u03b5_t < \u03b5_ty + 0.003 ('+tc.join(', ')+')';}
    if(P2.minDepth&&!P2.minDepth.ok){flexState='fail';flexTxt+='; d = '+f2(P2.minDepth.d)+' in < 6 in (ACI 318-19 13.3.1.2)';}}   /* SFMD */
-  d.appendChild(chip('Flexure (footing)',flexTxt,flexState,undefined,{tab:'tab-footdes',sec:'o-fd-x'}));
+  /* SFRV-5 (2026-12-24): strength combinations with no compression-only equilibrium have no footing moment or shear, so the footing
+     checks do not cover them: one NG row says so, and a footing check that would read PASS reads REVIEW with the count. */
+  const nOff=(P2.offFooting||[]).length, nAll=(P2.combosPed||P2.combos).length, cov=nOff?' \u2014 covers '+(nAll-nOff)+' of '+nAll+' strength combinations':'', ftSt=z=>z==='pass'&&nOff?'warn':z;
+  if(nOff)d.appendChild(chip('Strength combinations',nOff+' of '+nAll+' have no equilibrium: resultant off the footing or net load not downward ('+P2.offFooting.map(z=>z.name||z).join(', ')+'). Enlarge the footing or carry the overturning another way','fail',undefined,{tab:'tab-footdes',sec:'o-fd-basis'}));
+  d.appendChild(chip('Flexure (footing)',flexTxt+cov,ftSt(flexState),undefined,{tab:'tab-footdes',sec:'o-fd-x'}));
   const owBoth=P2.desX.oneWayOutside&&P2.desY.oneWayOutside;
   const vmax=Math.max(P2.desX.dcrV,P2.desY.dcrV);
   if(owBoth)d.appendChild(chip('One-way shear','critical plane outside footing','na',undefined,{tab:'tab-footdes',sec:'o-fd-x'}));
-  else d.appendChild(chip('One-way shear','max DCR = '+f2(vmax),vmax<=1?'pass':'fail',undefined,{tab:'tab-footdes',sec:'o-fd-x'}));
+  else{const noTop=['x','y'].filter(k=>{const z=P2['des'+k.toUpperCase()];return !z.plain&&z.vHogs&&!(z.phiV>0);}), sg=[P2.desX,P2.desY].filter(z=>!z.plain&&z.vSag).map(z=>z.vSag.dcr);   /* SFRV-1 */
+   d.appendChild(chip('One-way shear',(noTop.length?'hogging section with no top '+noTop.join('- and ')+'-bars: \u03c1_w = 0, \u03c6V_c = 0; enter the top mat'+(sg.length?' (sagging sections: DCR '+f2(Math.max(...sg))+')':''):'max DCR = '+f2(vmax)+([P2.desX,P2.desY].some(z=>!z.plain&&z.dcrV===vmax&&z.vHogs)?' (hogging section, top bars)':''))+cov,ftSt(vmax<=1?'pass':'fail'),undefined,{tab:'tab-footdes',sec:'o-fd-x'}));}
   /* SFPL: one direction as plain concrete (ACI 318-19 Ch. 14) */
   if(P2.plain&&P2.plain.applies){const qs=sfdPlainQs();   /* SFNW: one or both directions */
    d.appendChild(chip('Plain concrete (ACI 318-19 Ch. 14)',qs.map(q=>q.dir+'-direction'+(sfdDirWall(q.dir)?' ('+sfdDirWall(q.dir)+')':'')+': M_u '+f2(q.Mu)+' vs \u03c6M_n '+f2(q.phiMn)+' k-ft'+(q.MuN>0?' (hogging '+f2(q.MuN)+')':'')+'; V_u '+(q.anyV?f2(q.Vu)+' vs \u03c6V_n '+f2(q.phiVn)+' k':'n/a (section at h beyond the edge)')+'; h '+f2(q.h)+(q.hOK?' \u2265 ':' < ')+'8 in'+(q.ok?'; '+q.dir+'-bars nominal (not required)':'')).join('; '),
@@ -2254,8 +2269,13 @@ function renderDashboard(){
       valid and the check must be redone by hand on a grouped perimeter. A warning of that
       severity cannot sit behind a green PASS. */
    const grouped=(P2.punchWarn&&P2.punchWarn.length)?true:false;
-   d.appendChild(chip('Punching shear',grouped?('DCR '+f2(pmax)+' \u2014 perimeters overlap, verify grouped'):('max DCR = '+f2(pmax)),
-    pmax>1?'fail':(grouped?'warn':'pass'),undefined,{tab:'tab-footdes',sec:'o-fd-punch'}));}
+   d.appendChild(chip('Punching shear',(grouped?('DCR '+f2(pmax)+' \u2014 perimeters overlap, verify grouped'):('max DCR = '+f2(pmax)))+(punchAppl.some(z=>z.up&&z.dcr===pmax)?' (uplift: net shear upward)':'')+cov,
+    pmax>1?'fail':(grouped||nOff?'warn':'pass'),undefined,{tab:'tab-footdes',sec:'o-fd-punch'}));
+   /* SFRV-3, SFRV-7: the bars within b_slab at each pedestal: the gamma_f moment (8.4.2.2.3) and, where v_uv > phi 2 lambda_s lambda sqrt(f'c),
+      the minimum of 8.6.1.2. REVIEW where short: the Code does not state how far these two-way slab rules reach a footing. */
+   const nr=sfdNearPed();
+   if(nr.length){const sh=nr.filter(z=>!z.ok),gv=nr.reduce((a,z)=>z.r>a.r?z:a,nr[0]);
+    d.appendChild(chip('Steel at the pedestals',(sh.length?sh.map(z=>z.label+' '+z.ax+'-bars: '+f2(z.As)+' < '+(isFinite(z.req)?f2(z.req):'\u221e')+' in\u00b2 ('+z.why+')').join('; ')+' within b_slab: add bars there':'max A_s,req/A_s '+f2(gv.r)+' \u2014 '+gv.label+', '+gv.ax+'-bars, '+gv.why),sh.length?'warn':'pass',undefined,{tab:'tab-footdes',sec:'o-fd-punch'}));}}
   const brmax=P2.bearing.reduce((a,z)=>Math.max(a,z.dcrEff),0);   /* SFBX: with the excess compression on the dowels */
   const dowOK=P2.bearing.every(z=>z.dowelOK);
   const ldcBad=P2.bearing.filter(z=>!z.ldcOK);
@@ -2334,7 +2354,7 @@ function renderDashboard(){
   /* SFDV: development of the footing mats (straight / hooked, excess-reinforcement option) */
   if(P2.dev&&P2.dev.rows.length){const Dv=P2.dev.rows, nb=Dv.filter(z=>z.status!=='pass');
    d.appendChild(chip('Footing bar development',nb.length?nb.map(z=>z.lab+': '+(z.ends==='straight'?'\u2113d '+f2(z.LdUse)+' > '+f2(z.avail)+' in (straight, as entered)':z.ends==='hooked'?[z.hookOK?'':'\u2113dh '+f2(z.Ldh)+' > '+f2(z.avail)+' in',z.hk.fit?'':'hook does not fit in the depth ('+f2(z.hk.zEnd)+(z.hk.top?' < ':' > ')+f2(z.hk.lim)+' in)'].filter(Boolean).join('; ')+' (hooked, as entered)':z.status==='fail'?'\u2113d '+f2(z.LdUse)+' and \u2113dh '+f2(z.Ldh)+' > '+f2(z.avail)+' in':'straight \u2113d '+f2(z.LdUse)+' > '+f2(z.avail)+' in; hook the bars (\u2113dh '+f2(z.Ldh)+')')).join('; ')+'. Options: '+[...new Set(nb.flatMap(sfdDevRemedy))].join('; ')+' (Footing Design 5.4)':(Dv.some(z=>z.ends)?'\u2113d (straight) / \u2113dh (hooked) \u2264 available, bar ends as entered':'straight \u2113d \u2264 available')+(P2.dev.exOn?' (A_s,req/A_s,prov taken)':''),   /* SFBE */
-    P2.dev.status==='fail'?'fail':(P2.dev.status==='review'?'warn':'pass'),undefined,{tab:'tab-footdes',sec:'o-fd-dev'}));}
+    P2.dev.status==='fail'?'fail':(P2.dev.status==='review'||nOff?'warn':'pass'),undefined,{tab:'tab-footdes',sec:'o-fd-dev'}));}
   /* SFVP: pedestal one-way shear */
   {const Vs=(P2.pedShear||[]).filter(z=>!z.isPatch&&z.gov&&!sfdIsWallEl(z.idx));   /* SFWD-2 */if(Vs.length){const gv=Vs.reduce((a,z)=>(!a||z.gov.ratio>a.gov.ratio)?z:a,null),bad=Vs.filter(z=>!z.ok);
    d.appendChild(chip('Pedestal shear',bad.length?bad.map(z=>z.label+(z.avFail?' A_v < A_v,min where V_u > 0.5\u03c6V_c':'')+' ratio '+f2(z.gov.ratio)).join('; '):'max ratio '+f2(gv.gov.ratio)+' \u2014 '+gv.label+', '+gv.gov.name,bad.length?'fail':'pass',undefined,sfdElNav(gv.idx)));}}
@@ -2345,7 +2365,8 @@ function renderDashboard(){
   {const Xt=(P2.xties||[]).map((z,i)=>Object.assign({i,label:P2.pedDes[i].label},z)).filter(z=>!z.isPatch&&!sfdIsWallEl(z.i));if(Xt.length){const need=Xt.filter(z=>z.status==='review');
    d.appendChild(chip('Pedestal crossties',need.length?need.map(z=>z.label+': '+z.nXt+' crosstie(s) per tie set (bars to support: '+z.reqX+' on each b_x face, '+z.reqY+' on each b_y face)').join('; '):'perimeter tie supports every bar (25.7.2.3)',need.length?'warn':'pass',undefined,sfdElNav(need.length?need[0].i:Xt[0].i)));}}
  }else if(P2&&P2.noCombo){
-  d.appendChild(chip('Structural design','No valid LRFD combo','na',undefined,{tab:'tab-footdes'}));
+  const nOff=(P2.offFooting||[]).length;   /* SFRV-5 */
+  d.appendChild(chip('Structural design',nOff?'none of the '+nOff+' strength combination'+(nOff>1?'s has':' has')+' equilibrium on a compression-only soil: enlarge the footing':'No valid LRFD combo',nOff?'fail':'na',undefined,{tab:'tab-footdes'}));
  }
 }
 /* SFDC (2026-11-03, engineer): compact dashboard; on wide screens (>= 1500 px) a third panel on the LEFT, in the blank space
@@ -2370,8 +2391,8 @@ function sfdDashDecorate(){
   /* SFDF: an NG / REVIEW chip whose D/C is not what fails (D/C <= 1) shows the failing condition instead; the D/C moves to the
      expanded part (sfdChDC). Where the D/C itself fails (> 1) or the chip passes, the D/C stays. */
   let dcLine='';
-  if((st==='fail'||st==='warn')&&!(r&&r.dc!=null&&r.dc>1+1e-9)){let cnd=[];try{cnd=sfdChCond(name);}catch(e){cnd=[];}
-   if(cnd.length){if(short)dcLine=short;short=cnd.join('; ');}}
+  if((st==='fail'||st==='warn')&&(!(r&&r.dc!=null&&r.dc>1+1e-9)||(r.dc===Infinity&&name==='One-way shear'))){let cnd=[];try{cnd=sfdChCond(name);}catch(e){cnd=[];}
+   if(cnd.length){if(short&&short!=='D/C ∞')dcLine=short;short=cnd.join('; ');}}
   const x=document.createElement('button');x.type='button';x.className='sfdChX noprint';
   x.title='Show the result, governing combination and reference';
   const sr=el('span','sfdChR',short);
@@ -2394,6 +2415,14 @@ const SFWH_DOW='Dowel steel (min 0.005A_g)';
 function sfdDowChipName(){const b=((P2&&P2.bearing)||[]).filter(z=>!z.isPatch), w=b.filter(z=>z.wall&&z.wall.applied);
  return !w.length?SFWH_DOW:(w.length===b.length?'Dowel steel (min \u03c1_l A_g, wall)':'Dowel steel (min 0.005A_g; wall \u03c1_l A_g)');}
 function sfdChipKey(n){return /^Dowel steel \(min /.test(n)?SFWH_DOW:n;}
+/* SFRV-3, SFRV-7: rows {label, ax, As, req, r, ok, why} of the bars within b_slab at each pedestal (gamma_f transfer, 8.6.1.2) */
+function sfdNearPed(){
+ const out=[];((P2&&P2.punch)||[]).forEach(pu=>[pu.gfChk,pu.gfUp].forEach(g=>{if(!g)return;
+  [['x',g.AsBandX,g.reqX,g.okX,g.sm&&g.sm.reqX,g.sm&&g.sm.okX],['y',g.AsBandY,g.reqY,g.okY,g.sm&&g.sm.reqY,g.sm&&g.sm.okY]].forEach(([ax,As,rf,of,rm,om])=>{
+   const mn=rm>rf, req=mn?rm:rf;if(!(req>0))return;
+   out.push({label:pu.label,ax,As,req,r:As>0?req/As:Infinity,ok:of!==false&&om!==false,why:mn?'8.6.1.2 minimum':'\u03b3_f transfer, 8.4.2.2.3'});});}));
+ return out;
+}
 function sfdChCond(name){
  const out=[],add=(b,t)=>{if(b&&out.indexOf(t)<0)out.push(t);};
  if(R&&!R.fatal&&name==='Overturning')add(R.asd.some(a=>a.bear.mode==='unstable'||a.r.P<=1e-9),'resultant off footing');
@@ -2403,12 +2432,14 @@ function sfdChCond(name){
   if(name==='Wall reinforcement (ACI 318-19 11.6)')wa.forEach(z=>add(z.wall.rtOK==null,'input needed: horizontal bars'));
   if(name==='Wall in-plane shear (ACI 318-19 11.5.4)')wa.forEach(z=>add(z.wall.vOK==null,'input needed: horizontal bars'));
   if(name==='Wall bar spacing and layers (ACI 318-19 11.7)')wa.forEach(z=>add(z.wall.detOK==null,'input needed: horizontal bars'));}
+ if((P2.offFooting||[]).length&&['Strength combinations','Flexure (footing)','One-way shear','Punching shear','Footing bar development'].includes(name))add(true,P2.offFooting.length+' of '+P2.combosPed.length+' combinations: no equilibrium');   /* SFRV-5 */
  switch(name){
   case 'Flexure (footing)':
    {const asMin=XY.some(z=>!z.asMinBotOK||!z.asMinTopOK);
     add(asMin,'A_s < A_s,min');add(XY.some(z=>!z.spcBotOK||!z.spcTopOK),'s > s_max');
     add(!asMin&&XY.some(z=>z.topNeeded&&!z.topProvided),'top steel required');
     add(XY.some(z=>!z.tcBotOK||!z.tcStripOK||!z.tcTopOK),'ε_t < ε_ty + 0.003');add(!!(P2.minDepth&&!P2.minDepth.ok),'d < 6 in');}break;   /* SFET, SFMD */   /* as the chip text: A_s,min replaces "top steel required" */
+  case 'One-way shear':add(XY.some(z=>!z.plain&&z.vHogs&&!(z.phiV>0)),'no top bars (hogging)');break;   /* SFRV-1 */
   case 'Punching shear':add(!!(P2.punchWarn&&P2.punchWarn.length),'perimeters overlap');break;
   case 'Pedestal design':realPeds.filter(z=>!sfdIsWallEl(z.idx)).forEach(z=>{add(!z.rhoOK,'ρ outside 1–8%');add(!z.nBarsOK,'<4 bars');add(!z.barFitOK,'bars do not fit');add(!z.tieOK||!z.tieSizeOK,'ties');add(!!z.slFail,'slender limit');});break;
   case 'Dowels (tension, laps)':(P2.dowels||[]).filter(z=>!z.isPatch).forEach(z=>{
@@ -2488,7 +2519,7 @@ function renderSchematic(){
   ['Overturning/sliding/flotation:','indicative (single envelope, not a full combination evaluation).'],
   R.aashtoDirect?null:['Bridge (AASHTO) work:','use a case pulled from the Abutment Calculator or Bridge Substructure Loading (AASHTO LRFD 10th Ed. factors on self-weight, EV and surcharge), or By-load-type mode.']])));   // SFDL
  ul.appendChild(el('div','note sfNL',sfNL('Not considered in this version (v1 audit trail):',[   /* SFNL */
-  'settlement;','live-load patterning;','seismic analysis and detailing (E loads are entered as E_h; the ASCE 7-16 seismic combinations are generated; no Ω₀ unless E_mh is entered; no ACI 318-19 Chapter 18 detailing);','rain load (R);','minimum/accidental eccentricity (other than M_2,min of a slender pedestal);','lateral earth pressure;','second-order frame (story) analysis of slender pedestals (the moments of a slender pedestal are magnified per ACI 318-19 6.6.4);','non-rectangular footings.',
+  'settlement;','live-load patterning;','seismic analysis and detailing (E loads are entered as E_h; the ASCE 7-16 seismic combinations are generated; no Ω₀ unless E_mh is entered; no ACI 318-19 Chapter 18 detailing; no 100% + 30% orthogonal combination of E: enter the combined case as its own loads);','rain load (R);','minimum/accidental eccentricity (other than M_2,min of a slender pedestal);','lateral earth pressure;','second-order frame (story) analysis of slender pedestals (the moments of a slender pedestal are magnified per ACI 318-19 6.6.4);','non-rectangular footings.',
   ['Passive resistance:','neglected unless a mobilized fraction is entered.'],
   ['Buoyancy U:','applied at a factor of 1.0 in all combinations as a permanent action.'],
   ['Structural design:','structural (LRFD, ACI 318-19) design of the footing, pedestals and walls uses the generated LRFD combinations and is reported on the Footing Design, Pedestal Design and Wall Design tabs.']])));
@@ -3866,9 +3897,9 @@ function renderStability(){
    '\\mu = \\tan\\!\\left(\\tfrac{2}{3}\\cdot'+f2(R.phiDeg)+'^\\circ\\right)',
    '\\mu = '+f2(R.mu)));
  else b0.appendChild(eqBlock('Base friction coefficient','User input','\\mu = \\mu_{user}',null,'\\mu = '+f2(R.mu)));
- b0.appendChild(eqBlock('Passive resistance (fraction mobilized = '+f2(R.pf)+')','Rankine, moist \u03b3; neglected when fraction = 0',
-  'K_p = \\tan^2\\!\\left(45+\\tfrac{\\varphi}{2}\\right),\\quad P_{p} = f_p\\cdot\\tfrac{1}{2}K_p\\gamma D_f^2 \\cdot w_{face}',
-  'K_p = '+f2(R.Kp)+',\\quad P_{p,x} = '+f2(R.pf)+'\\cdot\\tfrac{1}{2}\\cdot'+f2(R.Kp)+'\\cdot'+f2(R.gs)+'\\cdot'+f2(R.Df)+'^2\\cdot'+f2(R.L),
+ b0.appendChild(eqBlock('Passive resistance (fraction mobilized = '+f2(R.pf)+')','Rankine; '+(R.wetP?'\u03b3 above, \u03b3 \u2212 \u03b3_w below the water table':'moist \u03b3')+'; neglected when fraction = 0',
+  'K_p = \\tan^2\\!\\left(45+\\tfrac{\\varphi}{2}\\right),\\quad P_{p} = f_p K_p '+(R.wetP?'\\left[\\tfrac{1}{2}\\gamma d_w^2+\\gamma d_w(D_f-d_w)+\\tfrac{1}{2}(\\gamma-\\gamma_w)(D_f-d_w)^2\\right]':'\\cdot\\tfrac{1}{2}\\gamma D_f^2')+' \\cdot w_{face}',
+  'K_p = '+f2(R.Kp)+',\\quad P_{p,x} = '+f2(R.pf)+'\\cdot'+f2(R.Kp)+'\\cdot'+(R.wetP?'\\left[\\tfrac{1}{2}\\cdot'+f3(R.gs)+'\\cdot'+f2(R.dw)+'^2+'+f3(R.gs)+'\\cdot'+f2(R.dw)+'\\cdot'+f2(R.Df-R.dw)+'+\\tfrac{1}{2}\\cdot'+f3(R.gs-R.gw)+'\\cdot'+f2(R.Df-R.dw)+'^2\\right]':'\\tfrac{1}{2}\\cdot'+f3(R.gs)+'\\cdot'+f2(R.Df)+'^2')+'\\cdot'+f2(R.L),
   'P_{p,x} = '+f2(R.PpX)+'\\;\\mathrm{k},\\qquad P_{p,y} = '+f2(R.PpY)+'\\;\\mathrm{k}'));
  /* sliding */
  const b1=secPanel(T,'o-st-slide','4.2  Sliding \u2014 '+(lv?'Selected LRFD (factored) Combination, reference only':selCombo===R.govSlx&&selCombo===R.govSly?'Governing Combinations':'Selected Combination'));
@@ -4430,6 +4461,8 @@ function sfdResultRows(){
    Math.max(P2.desX.dcrBot,P2.desY.dcrBot,...[P2.desX.dcrTop,P2.desY.dcrTop].filter(v=>v!=null)),['o-fd-x','o-fd-y']],
   'One-way shear':()=>[(state.mat.vcMode==='a'?'override 2λ√f′<sub>c</sub> (not ACI 318-19 Table 22.5.5.1(c))':'ACI 318-19 Table 22.5.5.1(c), size effect §22.5.5.1.3')+(state.mat.lamsFtg==='on'?'; λ<sub>s</sub> neglected, §13.2.6.2':'')+(P2.plain&&P2.plain.applies?'; '+(P2.plain.both?'x- and y-directions':P2.plain.dir+'-direction')+' plain concrete: Table 14.5.5.1(a) at h from the face (§14.4.3.3.1)':''),   /* SFPL */
    (P2.desX.oneWayOutside&&P2.desY.oneWayOutside)?null:Math.max(P2.desX.dcrV,P2.desY.dcrV),['o-fd-x','o-fd-y']],
+  'Strength combinations':()=>['ACI 318-19 §5.3.1, §4.4.1: every load combination needs a load path in equilibrium; soil in compression only',null,['o-fd-basis']],   /* SFRV-5 */
+  'Steel at the pedestals':()=>['ACI 318-19 §8.4.2.2.3 (γ<sub>f</sub>M<sub>sc</sub> within b<sub>slab</sub>); §8.6.1.2 (A<sub>s,min</sub> = 5v<sub>uv</sub>b<sub>slab</sub>b<sub>o</sub>/(φα<sub>s</sub>f<sub>y</sub>) where v<sub>uv</sub> > φ2λ<sub>s</sub>λ√f′<sub>c</sub>; two-way slab rule, applied to the footing as a REVIEW item); D/C = A<sub>s,req</sub>/A<sub>s</sub>',mx(sfdNearPed().map(z=>z.r)),['o-fd-punch']],   /* SFRV-3, SFRV-7 */
   'Punching shear':()=>['ACI 318-19 §22.6.5.2, §8.4.4.2'+(state.mat.lamsFtg==='on'?'; λ<sub>s</sub> neglected, §13.2.6.2':''),mx(P2.punch.filter(z=>!z.perimOutside).map(z=>z.dcr)),['o-fd-punch']],
   'Concrete bearing':()=>['ACI 318-19 §16.3.3.4, §22.8.3.2, Table 22.8.3.2: φB<sub>n</sub> = lesser of the footing (√(A<sub>2</sub>/A<sub>1</sub>) ≤ 2) and the pedestal (0.85f′<sub>c</sub>A<sub>1</sub>)',mx(P2.bearing.map(z=>z.dcrEff)),['o-fd-bear']],
   'Dowel steel (min 0.005A_g)':()=>['ACI 318-19 §16.3.4.1'+(real.some(z=>z.wall&&z.wall.applied)?'; walls §16.3.4.2 → the larger of §11.6.1, Table 11.6.1 and §11.6.2':'')+'; D/C = A<sub>s,min</sub>/A<sub>s,prov</sub>',mx(real.map(z=>z.AsDowProv>0?z.AsDowMin/z.AsDowProv:Infinity)),['o-fd-bear']],
@@ -4756,7 +4789,9 @@ function sfrModel(){
   const st=[], fr=[];
   if(state.stab.muMode==='phi')fr.push(S({id:'mu',label:'Base friction coefficient',sym:'\\mu',eq:'\\tan(\\tfrac{2}{3}\\phi)'.replace('\\tfrac','\\frac'),sub:'\\tan(\\frac{2}{3}\\cdot'+sfrN(R.phiDeg,1)+'^{\\circ})',value:R.mu,unit:'',d:3,ref:'δ = 2/3 φ (cast on soil)'}));
   else fr.push(S({id:'mu',label:'Base friction coefficient (input)',sym:'\\mu',eq:'',sub:'',value:R.mu,unit:'',d:3}));
-  fr.push(S({id:'PpX',label:'Passive resistance on the x-faces',sym:'P_{p,x}',eq:'f_{p}\\,\\frac{1}{2} K_{p} \\gamma_{s} D_{f}^{2} L',sub:sfrN(R.pf)+'\\cdot\\frac{1}{2}\\cdot'+sfrN(R.Kp,3)+'\\cdot'+sfrN(R.gs,3)+'\\cdot'+sfrN(R.Df)+'^{2}\\cdot'+sfrN(R.L),value:R.PpX,unit:'kip',ref:'Rankine K_p'}));
+  fr.push(S({id:'PpX',label:'Passive resistance on the x-faces',sym:'P_{p,x}',...(R.wetP?{eq:'f_{p} K_{p} \\left[\\frac{1}{2}\\gamma_{s} d_{w}^{2} + \\gamma_{s} d_{w} (D_{f} \\minus d_{w}) + \\frac{1}{2}(\\gamma_{s} \\minus \\gamma_{w})(D_{f} \\minus d_{w})^{2}\\right] L',
+    sub:sfrN(R.pf)+'\\cdot'+sfrN(R.Kp,3)+'\\cdot\\left[\\frac{1}{2}\\cdot'+sfrN(R.gs,3)+'\\cdot'+sfrN(R.dw)+'^{2} + '+sfrN(R.gs,3)+'\\cdot'+sfrN(R.dw)+'\\cdot'+sfrN(R.Df-R.dw)+' + \\frac{1}{2}\\cdot'+sfrN(R.gs-R.gw,4)+'\\cdot'+sfrN(R.Df-R.dw)+'^{2}\\right]\\cdot'+sfrN(R.L),note:'effective stress: the soil below the water table counts at γ_s − γ_w; the water pressure is equal on the two faces and cancels'}
+   :{eq:'f_{p}\\,\\frac{1}{2} K_{p} \\gamma_{s} D_{f}^{2} L',sub:sfrN(R.pf)+'\\cdot\\frac{1}{2}\\cdot'+sfrN(R.Kp,3)+'\\cdot'+sfrN(R.gs,3)+'\\cdot'+sfrN(R.Df)+'^{2}\\cdot'+sfrN(R.L)}),value:R.PpX,unit:'kip',ref:'Rankine K_p'}));
   const sl=(a,dir,FS,H,Pp)=>[S({id:'FS'+dir,label:'Sliding FS, '+(dir==='r'?'horizontal resultant':dir+'-direction')+', '+a.cb.name,sym:'FS_{sl,'+dir+'}',eq:'\\frac{\\mu \\sum P + P_{p}}{|\\sum H|}',sub:'\\frac{'+sfrN(R.mu,3)+'\\cdot'+sfrN(Math.max(a.r.P,0))+' + '+sfrN(Pp)+'}{'+sfrN(Math.abs(H))+'}',value:FS,unit:'',d:2}),
    S({id:'DC'+dir,label:'Demand / capacity (target FS '+sfrN(FSsl)+')',sym:'D/C',eq:'\\frac{FS_{target}}{FS_{sl}}',sub:'\\frac{'+sfrN(FSsl)+'}{'+sfrN(FS)+'}',value:FSsl/FS,unit:'',d:3,ok:FS>=FSsl-1e-9})];
   if(isFinite(R.govSlx.FSslx))st.push(...sl(R.govSlx,'x',R.govSlx.FSslx,R.govSlx.r.Hx,R.PpX));
@@ -4843,7 +4878,7 @@ function sfrModel(){
      if(des.topProvided)fl.push(S({id:'phiMnT',label:'Design flexural strength, top (d = d_top,'+dir+')',sym:'\\phi M_{n,top}',eq:'\\phi A_{s} f_{y} (d \\minus a/2)',sub:sfrN(des.capTop.phi,3)+'\\cdot'+sfrN(des.capTop.As,3)+'\\cdot'+sfrN(P2.fy/1000,0)+'\\cdot('+sfrN(des.dTop,3)+' \\minus '+sfrN(des.capTop.a/2,3)+')/12',value:des.capTop.phiMn/12,unit:'kip-ft',ref:'ACI 318-19 22.3'}));   /* SFTD */
      if(des.topProvided)fl.push(S({id:'tcT',label:'Top bars tension-controlled',chk:'tension-controlled',sym:'\\epsilon_{t}',eq:'\\ge \\epsilon_{ty} + 0.003',sub:sfrN(des.capTop.eps_t,5)+(des.tcTopOK?' \\ge ':' \\lt ')+sfrN(des.epsTC,5),value:des.capTop.eps_t,unit:'',d:5,ratio:false,ok:!!des.tcTopOK,ref:'ACI 318-19 7.3.3.1, 8.3.3.1'}));   /* SFET */
      if(des.topProvided)fl.push(S({id:'DCRt',label:'Flexure, top: demand / capacity',sym:'DCR',eq:'\\frac{M_{u}^{\\minus}}{\\phi M_{n,top}}',sub:'\\frac{'+sfrN(des.MuNeg)+'}{'+sfrN(des.capTop.phiMn/12)+'}',value:des.dcrTop,unit:'',d:3,ok:des.dcrTop<=1+1e-9}));
-     else fl.push(S({id:'AsTreq',label:'Top steel required (no top mat entered: provide top bars)',sym:'A_{s,top,req}',eq:'',sub:'',value:Math.max(des.reqTop,des.AsMinPerFt),unit:'in^{2}/ft',d:3,note:'A_s,req for M_u⁻ = '+sfrN(des.reqTop,3)+' in²/ft, not less than A_s,min'}));
+     else fl.push(S({id:'AsTreq',label:'Top steel required (no top mat entered: provide top bars)',sym:'A_{s,top,req}',eq:'',sub:'',value:isFinite(des.reqTop)?Math.max(des.reqTop,des.AsMinPerFt):'section too thin',unit:isFinite(des.reqTop)?'in^{2}/ft':'',d:3,note:isFinite(des.reqTop)?'A_s,req for M_u⁻ = '+sfrN(des.reqTop,3)+' in²/ft, not less than A_s,min':'no tension-controlled section of this depth carries M_u⁻: increase t'}));
     }
    T.push({title:'Flexure',ref:'ACI 318-19 22.3, 21.2.2',steps:fl});
    if(des.strip&&des.strip.applies){const st=des.strip;   /* SFTX: transverse strip under each pedestal */
@@ -4868,13 +4903,14 @@ function sfrModel(){
     ...(des.asMinTopReq&&des.AsTop>0?[S({id:'sT',label:'Top bars at s',sym:'s_{top}',eq:'\\le s_{max}',sub:sfrN(des.spcTop)+(des.spcTopOK?' \\le ':' \\gt ')+sfrN(des.sMax),value:des.spcTop,unit:'in',ok:!!des.spcTopOK})]:[])]});
    if(des.oneWayOutside)T.push({title:'One-way shear',ref:'ACI 318-19 8.5.3, 22.5',steps:[S({id:'vna',label:'Critical section at d from every face falls outside the footing',sym:'V_{u}',eq:'',sub:'',value:'not applicable'})]});
    else T.push({title:'One-way shear',ref:(des.vcOverride?'override 2λ√f′c (not ACI Table 22.5.5.1(c))':'ACI 318-19 Table 22.5.5.1(c), 22.5.5.1.3')+(des.lamsNeg?'; λ_s neglected, 13.2.6.2':''),steps:[
-    S({id:'rho',label:'Flexural steel ratio',sym:'\\rho_{w}',eq:'\\frac{A_{s}}{b d}',sub:'\\frac{'+sfrN(des.AsBot,3)+'}{12\\cdot'+sfrN(des.dBot,3)+'}',value:des.rhoW,unit:'',d:5}),
+    S({id:'vsec',label:'Governing section (largest V_u/φV_c of all pedestal faces and combinations)'+(des.govV?', '+des.govV.cb.name:'')+': '+(des.vHogs?'hogging, so the TOP bars are the tension steel':'sagging, so the bottom bars are the tension steel'),sym:dir,eq:'',sub:'',value:des.govVloc,unit:'ft',d:3,note:'M_u at the section = '+sfrN(des.vM)+' kip-ft'+((o=>o?'; other sign of moment ('+(o.hog?'hogging':'sagging')+'): V_u = '+sfrN(o.V)+' kip, φV_c = '+sfrN(o.phiV)+' kip, DCR '+(isFinite(o.dcr)?sfrN(o.dcr,3):'∞'):'')(des.vHogs?des.vSag:des.vHog))}),   /* SFRV-1 */
+    S({id:'rho',label:'Ratio of the tension steel at the section ('+(des.vHogs?'top':'bottom')+' '+dir+'-bars'+(des.vAs>0?'':': none entered, so φV_c = 0')+')',sym:'\\rho_{w}',eq:'\\frac{A_{s}}{b d}',sub:'\\frac{'+sfrN(des.vAs,3)+'}{12\\cdot'+sfrN(des.vd,3)+'}',value:des.rhoW,unit:'',d:5,ref:'ACI 318-19 22.5.5.1, R22.5.5.1'}),
     des.lamsNeg?S({id:'lams',label:'Size effect factor: neglected for a shallow foundation (option on)',sym:'\\lambda_{s}',eq:'',sub:'',value:des.lam_s,unit:'',d:3,ref:'ACI 318-19 13.2.6.2'})   /* SFLN */
-    :S({id:'lams',label:'Size effect factor',sym:'\\lambda_{s}',eq:'\\min\\left(\\sqrt{\\frac{2}{1 + d/10}},\\,1\\right)',sub:'d = '+sfrN(des.dBot,3),value:des.lam_s,unit:'',d:3}),
+    :S({id:'lams',label:'Size effect factor',sym:'\\lambda_{s}',eq:'\\min\\left(\\sqrt{\\frac{2}{1 + d/10}},\\,1\\right)',sub:'d = '+sfrN(des.vd,3),value:des.lam_s,unit:'',d:3}),
     S({id:'phiVc',label:'Design shear strength',sym:'\\phi V_{c}',eq:des.vcOverride?'0.75\\cdot 2\\lambda_{s}\\lambda\\sqrt{'+SFR_FC+'}\\,b d':'0.75\\cdot 8\\lambda_{s}\\lambda\\rho_{w}^{1/3}\\sqrt{'+SFR_FC+'}\\,b d',
-     sub:'0.75\\cdot'+sfrN(des.vcCoef,3)+'\\cdot'+sfrN(des.lam_s,3)+'\\cdot'+sfrN(P2.lam)+'\\cdot\\sqrt{'+sfrN(Math.min(P2.fc,10000),0)+'}\\cdot'+sfrN(des.wperp*12,1)+'\\cdot'+sfrN(des.dBot,3)+'/1000',value:des.phiV,unit:'kip',note:des.vcCapped?'capped at 5λ√f′c b d':''}),
-    S({id:'Vu',label:'Factored shear at d from the face (envelope)',sym:'V_{u}',eq:'',sub:'',value:des.maxV,unit:'kip',note:des.govV?'governing combination: '+des.govV.cb.name+' at '+dir+' = '+sfrN(des.govVloc,3)+' ft':''}),
-    S({id:'DCRv',label:'One-way shear: demand / capacity',sym:'DCR',eq:'\\frac{V_{u}}{\\phi V_{c}}',sub:'\\frac{'+sfrN(des.maxV)+'}{'+sfrN(des.phiV)+'}',value:des.dcrV,unit:'',d:3,ok:des.dcrV<=1+1e-9})]});
+     sub:'0.75\\cdot'+sfrN(des.vcCoef,3)+'\\cdot'+sfrN(des.lam_s,3)+'\\cdot'+sfrN(P2.lam)+'\\cdot\\sqrt{'+sfrN(Math.min(P2.fc,10000),0)+'}\\cdot'+sfrN(des.wperp*12,1)+'\\cdot'+sfrN(des.vd,3)+'/1000',value:des.phiV,unit:'kip',note:des.vcCapped?'capped at 5λ√f′c b d':''}),
+    S({id:'Vu',label:'Factored shear at the governing section, d from the face',sym:'V_{u}',eq:'',sub:'',value:des.maxV,unit:'kip',note:des.govV?'governing combination: '+des.govV.cb.name+' at '+dir+' = '+sfrN(des.govVloc,3)+' ft':''}),
+    S({id:'DCRv',label:'One-way shear: demand / capacity',sym:'DCR',eq:'\\frac{V_{u}}{\\phi V_{c}}',sub:'\\frac{'+sfrN(des.maxV)+'}{'+sfrN(des.phiV)+'}',value:isFinite(des.dcrV)?des.dcrV:'∞',unit:'',d:3,ok:des.dcrV<=1+1e-9})]});
    /* SFDV: development of the bottom (and, where hogging, the top) bars, straight and hooked, worked */
    ((P2.dev&&P2.dev.rows)||[]).filter(z=>z.dir===dir).forEach(z=>{const q=z.top?'t':'',dv=z.dv,BL=dir==='x'?'B':'L',sc=dir==='x'?'x':'y',st=[];
     st.push(S({id:q+'ld',label:'Straight development length, '+z.lab+(z.top?' (top bars: more than 12 in of concrete below, ψ_t = 1.3)':''),sym:'\\ell_{d}',eq:'\\frac{3}{40}\\frac{f_{y}}{\\lambda\\sqrt{'+SFR_FC+'}}\\frac{\\psi_{t}\\psi_{e}\\psi_{s}\\psi_{g}}{(c_{b} + K_{tr})/d_{b}} d_{b} \\ge 12',
@@ -4913,7 +4949,7 @@ function sfrModel(){
    const st=[S({id:sc+'.bo',label:'Critical perimeter at d/2 ('+pu.pos+')',sym:'b_{0}',eq:'',sub:'c_{1} = '+sfrN(pu.c1,2)+',\\; c_{2} = '+sfrN(pu.c2,2)+',\\; d = '+sfrN(pu.d,3),value:pu.bo,unit:'in'}),
     S({id:sc+'.vc',label:'Concrete two-way shear stress (least of three)',sym:'v_{c}',eq:'\\min(4,\\; 2 + 4/\\beta,\\; 2 + \\alpha_{s} d/b_{0})\\,\\lambda\\lambda_{s}\\sqrt{'+SFR_FC+'}',sub:'\\min('+sfrN(pu.vc1)+',\\,'+sfrN(pu.vc2)+',\\,'+sfrN(pu.vc3)+')',value:pu.vc,unit:'psi',ref:'ACI 318-19 22.6.5.2',note:'β = '+sfrN(pu.beta)+', α_s = '+pu.alphas+', λ_s = '+sfrN(pu.lam_s,3)+(pu.lamsNeg?' (size effect neglected for a shallow foundation, ACI 318-19 13.2.6.2; option on)':'')}),
     S({id:sc+'.phivc',label:'Design stress',sym:'\\phi v_{c}',eq:'0.75 v_{c}',sub:'0.75\\cdot'+sfrN(pu.vc),value:pu.phiVc,unit:'psi'}),
-    S({id:sc+'.Vu',label:'Shear on the perimeter, '+(pu.govC?pu.govC.cb.name:''),sym:'V_{u}',eq:'P_{u} \\minus \\int q\\,dA_{crit} + W_{body,crit}',sub:sfrN(d.Pu)+' \\minus '+sfrN(d.relief)+' + '+sfrN(d.bodyIn),value:d.Vu,unit:'kip'}),   /* SFPR (review E2): P_u in the substitution */
+    S({id:sc+'.Vu',label:'Shear on the perimeter, '+(pu.govC?pu.govC.cb.name:'')+(pu.up?' (UPLIFT: the net shear acts upward)':''),sym:'V_{u}',eq:(pu.up?'\\left|':'')+'P_{u} \\minus \\int q\\,dA_{crit} + W_{body,crit}'+(pu.up?'\\right|':''),sub:(pu.up?'\\left|':'')+sfrP(d.Pu)+' \\minus '+sfrN(d.relief)+' + '+sfrN(d.bodyIn)+(pu.up?'\\right|':''),value:d.Vu,unit:'kip',note:pu.other?(pu.up?'downward shear: v_u = '+sfrN(pu.other.v)+' psi, DCR '+sfrN(pu.other.dcr,3):'upward shear checked too: V_u = '+sfrN(pu.other.Vu)+' kip, v_u = '+sfrN(pu.other.v)+' psi vs φv_c = '+sfrN(pu.other.phiVc)+' psi, DCR '+sfrN(pu.other.dcr,3)):''}),   /* SFPR (review E2): P_u in the substitution */
     S({id:sc+'.Mped',label:'Moments at the pedestal base, about the pedestal centre'+((d.lex||d.ley)?' (include P·e: '+sfrN(d.PeMx)+' and '+sfrN(d.PeMy)+' kip-ft)':''),sym:'M_{x,ped}',eq:'',sub:'',value:d.MxPed,unit:'kip-ft',note:'M_y,ped = '+sfrN(d.MyPed)+' kip-ft'}),   /* SFPC */
     S({id:sc+'.Mu',label:'Moment transferred about the critical-section centroid (ACI 318-19 8.4.4.2.2): centroid offset from the pedestal centre y_c = '+sfrN(d.dyc*12,2)+' in, x_c = '+sfrN(d.dxc*12,2)+' in; soil relief and body forces at the clipped-area centroid y_A = '+sfrN(d.dyA*12,2)+' in, x_A = '+sfrN(d.dxA*12,2)+' in',sym:'M_{ux}',eq:'\\left|M_{x,ped} \\minus P_{u} y_{c} \\minus (P_{u} \\minus N)(y_{A} \\minus y_{c})\\right|',sub:'\\left|'+sfrP(d.MxPed)+' \\minus '+sfrP(d.Pu)+'\\cdot'+sfrP(d.dyc,4)+' \\minus ('+sfrP(d.Pu)+' \\minus '+sfrP(d.Nnet)+')('+sfrP(d.dyA,4)+' \\minus '+sfrP(d.dyc,4)+')\\right|',value:d.MuX,unit:'kip-ft',ref:'ACI 318-19 8.4.4.2.2',note:'offsets in ft in the substitution; N = P_u − relief + body = '+sfrN(d.Nnet)+' kip; M_uy (same form in x) = '+sfrN(d.MuY)+' kip-ft; γ_v,x = '+sfrN(d.gvX,3)+', γ_v,y = '+sfrN(d.gvY,3)}),
     ...[['X','x',d.paX,d.JcX,d.cExtX],['Y','y',d.paY,d.JcY,d.cExtY]].filter(q=>q[2]&&q[2].segs&&q[2].segs.length).flatMap(([A,ax,pa,Jc,cE])=>[   /* SFPR (review E2): J_c and c substituted */
@@ -4922,11 +4958,18 @@ function sfrModel(){
      S({id:sc+'.c'+A,label:'Extreme fibre: the farther end of the section ('+sfrN(pa.extA,2)+' in and −'+sfrN(pa.extB,2)+' in from the pedestal centre) from the centroid',sym:'c_{'+ax+'}',eq:'\\max(|e_{A} \\minus \\bar{'+ax+'}|,\\; |e_{B} + \\bar{'+ax+'}|)',sub:'\\max(|'+sfrN(pa.extA,2)+' \\minus '+sfrP(pa.xbar,2)+'|,\\; |'+sfrN(pa.extB,2)+' + '+sfrP(pa.xbar,2)+'|)',value:cE,unit:'in'})]),
     S({id:sc+'.vu',label:'Factored shear stress (direct + eccentric shear)',sym:'v_{u}',eq:'\\frac{V_{u}}{b_{0} d} + \\frac{\\gamma_{v,x} M_{uy} c_{x}}{J_{c,x}} + \\frac{\\gamma_{v,y} M_{ux} c_{y}}{J_{c,y}}',sub:sfrN(d.vshear)+' + '+sfrN(d.vmomX)+' + '+sfrN(d.vmomY),value:pu.vuMax,unit:'psi',ref:'ACI 318-19 8.4.4.2, R8.4.4.2.3',
      note:'J_c,x = '+sfrN(d.JcX,0)+' in⁴, c_x = '+sfrN(d.cExtX,2)+' in; J_c,y = '+sfrN(d.JcY,0)+' in⁴, c_y = '+sfrN(d.cExtY,2)+' in. J_c and c are taken from the critical section as truncated at the footing edge (faces that close; centroid offset from the pedestal centre x̄ = '+sfrN(d.xbarX,2)+', ȳ = '+sfrN(d.xbarY,2)+' in)'}),   /* SFPJ */
-    S({id:sc+'.DCR',label:'Punching: demand / capacity',sym:'DCR',eq:'\\frac{v_{u}}{\\phi v_{c}}',sub:'\\frac{'+sfrN(pu.vuMax)+'}{'+sfrN(pu.phiVc)+'}',value:pu.dcr,unit:'',d:3,ok:pu.dcr<=1+1e-9})];
+    S({id:sc+'.DCR',label:'Punching: demand / capacity',sym:'DCR',eq:'\\frac{v_{u}}{\\phi v_{c}}',sub:'\\frac{'+sfrN(pu.vuMax)+'}{'+sfrN(pu.phiVc)+'}',value:pu.dcr,unit:'',d:3,ok:pu.dcr<=1+1e-9}),
+    ...[pu.gfChk,pu.gfUp].flatMap((g,gi)=>!g?[]:[['x','X','y',pu.by,'about y'],['y','Y','x',pu.bx,'about x']].flatMap(([ax,A,ac,bp,ab])=>{   /* SFRV-3, SFRV-7: worked here since 2026-12-24 */
+     const id=sc+(gi?'.up':'')+'.gf'+A, mat=(pu.up||gi)?'top':'bottom', bs=g['band'+A], As=g['AsBand'+A], rq=g['req'+A], sm=g.sm;
+     return [S({id:id+'b',label:'Effective width for the moment '+ab+', across the '+mat+' '+ax+'-bars: the pedestal side along '+ac+' + 1.5h each side, not past the footing edge',sym:'b_{slab}',eq:'b_{'+ac+'} + 2(1.5 h)\\;\\text{(clipped)}',sub:sfrN(bp)+' + 2\\cdot 1.5\\cdot'+sfrN(R.t*12)+'\\;\\text{(clipped)}',value:bs,unit:'in',ref:'ACI 318-19 8.4.2.2.3'}),
+      S({id:id+'M',label:'Moment transferred by flexure within b_slab (γ_f = '+sfrN(g['gf'+A],3)+')',sym:'\\gamma_{f} M_{sc}',eq:'',sub:'',value:g['Mf'+A],unit:'kip-ft',ref:'ACI 318-19 8.4.2.2.1, 8.4.2.2.2'}),
+      S({id:id+'A',label:'Steel for γ_f M_sc within b_slab: '+sfrN(As)+' in² provided',sym:'A_{s,req}',eq:'\\le A_{s}',sub:(isFinite(rq)?sfrN(rq)+(g['ok'+A]?' \\le ':' \\gt ')+sfrN(As):'\\text{section too thin}'),value:isFinite(rq)?rq:'none',unit:isFinite(rq)?'in^{2}':'',...(g['ok'+A]?{ok:true}:{rev:'add bars within b_slab'})}),
+      ...(sm&&sm.trig?[S({id:id+'s',label:'Minimum steel within b_slab: v_uv = '+sfrN(sm.vuv)+' psi (direct shear only, '+(sm.cb?sm.cb.cb.name:'')+') > φ2λ_sλ√f′c = '+sfrN(sm.vLim)+' psi',sym:'A_{s,min}',eq:'\\frac{5 v_{uv} b_{slab} b_{o}}{\\phi \\alpha_{s} f_{y}}',sub:'\\frac{5\\cdot'+sfrN(sm.vuv)+'\\cdot'+sfrN(bs)+'\\cdot'+sfrN(pu.bo)+'}{0.75\\cdot'+pu.alphas+'\\cdot'+sfrN(P2.fy,0)+'}',value:sm['req'+A],unit:'in^{2}',ref:'ACI 318-19 8.6.1.2',note:'provided within b_slab '+sfrN(As)+' in²',...(sm['ok'+A]?{ok:true}:{rev:'add bars within b_slab'})})]
+       :sm?[S({id:id+'s',label:'Minimum steel of 8.6.1.2: not triggered, v_uv = '+sfrN(sm.vuv)+' psi ≤ φ2λ_sλ√f′c = '+sfrN(sm.vLim)+' psi',sym:'',eq:'',sub:'',value:'',ref:'ACI 318-19 8.6.1.2'})]:[])];}))];
    PT.push({title:pu.label,ref:'ACI 318-19 22.6, 8.4.4.2',steps:st});
   });
   const wPun=P2.bearing.filter(z=>z.wall&&z.wall.applied).map(z=>z.label);   /* SFWL */
-  subs.push({title:'Two-way (punching) shear',key:'S-pun',items:[sfrTopics('pun',PT),...(wPun.length?[{type:'note',text:'Wall'+(wPun.length>1?'s ':' ')+wPun.join(', ')+': two-way shear is still checked around the footprint (conservative; ACI 318-19 22.6.4.1 does not exempt walls). For a wall the one-way shear at d from the wall faces (13.2.7.1, Table 13.2.7.1) is the footing one-way check ([[S-fdx]], [[S-fdy]]).'}]:[]),{type:'note',text:'d = d_avg ([[fd/davg]]). P_u and the moments are the factored pedestal actions of the governing combination; P·e from load offsets is part of the transferred moment.'+(P2.punchWarn.length?' Overlapping perimeters: '+P2.punchWarn.join(', ')+': the individual perimeters above run through the other pedestal and are not physically meaningful on their own. '+sfdPunchGroupTxt(true):'')}]});
+  subs.push({title:'Two-way (punching) shear',key:'S-pun',items:[sfrTopics('pun',PT),...(wPun.length?[{type:'note',text:'Wall'+(wPun.length>1?'s ':' ')+wPun.join(', ')+': two-way shear is still checked around the footprint (conservative; ACI 318-19 22.6.4.1 does not exempt walls). For a wall the one-way shear at d from the wall faces (13.2.7.1, Table 13.2.7.1) is the footing one-way check ([[S-fdx]], [[S-fdy]]).'}]:[]),{type:'note',text:'d = d_avg ([[fd/davg]]). P_u and the moments are the factored pedestal actions of the governing combination; P·e from load offsets is part of the transferred moment. Where the net shear on the section acts upward (a pedestal in uplift) the same section is checked for it, with the average d of the top mat where both top mats are entered. The steel within b_slab for the γ_f moment (8.4.2.2.3) and the minimum of 8.6.1.2 are two-way slab rules; ACI 318-19 does not state how far they reach a footing, so a shortfall is REVIEW, not NG.'+(P2.offFooting.length?' The footing checks cover '+P2.combos.length+' of '+P2.combosPed.length+' strength combinations: the rest have no equilibrium on a compression-only soil ('+P2.offFooting.map(z=>z.name||z).join(', ')+').':'')+(P2.punchWarn.length?' Overlapping perimeters: '+P2.punchWarn.join(', ')+': the individual perimeters above run through the other pedestal and are not physically meaningful on their own. '+sfdPunchGroupTxt(true):'')}]});
   /* concrete bearing and dowels */
   const BT=[];
   P2.bearing.forEach((bz,i)=>{const sc='cb'+i, st=[
@@ -5118,7 +5161,7 @@ function sfrModel(){
  {const have=new Set();secs.forEach(x=>{if(x.key)have.add(x.key);(x.subs||[]).forEach(q=>{if(q.key)have.add(q.key);});});
   const pd=((P2&&P2.pedDes)||[]).map((z,i)=>(sfdIsWallEl(i)?'S-wd':'S-pd')+i), xy=['S-fdx','S-fdy'];   /* SFWD */
   const W={'Bearing (service)':['S-qa','S-bp'],'Overturning':['S-st'],'Eccentricity limit':['S-ecc'],'Eccentricity (information)':['S-ecc'],'Sliding, x':['S-st'],'Sliding, y':['S-st'],'Sliding, resultant \u221a(Hx\u00b2+Hy\u00b2)':['S-st'],
-   'Flotation':['S-st'],'Contact area':['S-bp'],'Rigidity (rigid method)':['S-st'],'Flexure (footing)':xy,'One-way shear':xy,'Footing bar clear spacing':xy,'Punching shear':['S-pun'],
+   'Flotation':['S-st'],'Contact area':['S-bp'],'Rigidity (rigid method)':['S-st'],'Flexure (footing)':xy,'One-way shear':xy,'Footing bar clear spacing':xy,'Punching shear':['S-pun'],'Steel at the pedestals':['S-pun'],'Strength combinations':['S-lrfd'],
    'Concrete bearing':['S-cbr'],'Dowel steel (min 0.005A_g)':['S-cbr','S-dow'],'Dowel development (\u2113dc)':['S-cbr','S-dow'],'Interface shear friction':['S-sf'],'Dowels (tension, laps)':['S-dow'],
    'Pedestal design':pd,'Pedestal P\u2013M (biaxial)':pd,'Pedestal tie cover':pd,'Footing bar development':xy,'Plain concrete (ACI 318-19 Ch. 14)':xy,'Pedestal shear':pd,'Pedestal crossties':pd,'Concrete cover':['S-cov',...pd],'Wall checks (ACI 318-19 Ch. 11)':((P2&&P2.bearing)||[]).filter(z=>z.wall&&z.wall.sel).map(z=>(z.wall.applied?'S-wd':'S-pd')+z.idx),
    'Wall reinforcement (ACI 318-19 11.6)':((P2&&P2.bearing)||[]).filter(z=>z.wall&&z.wall.applied).map(z=>'S-wd'+z.idx),   /* SFWC */
@@ -6537,7 +6580,7 @@ $('#tabbar').addEventListener('click',e=>{
   save:n=>projSave(n)?{ok:true}:{ok:false,message:'The project was not saved.'},
   open:n=>{const o=store.get(n);if(!o)return false;state=Object.assign(defaultState(),JSON.parse(JSON.stringify(o)));migrateState();
    SEL.asd=null;SEL.lrfd=null;SEL.asdLr=null;bindStaticInputs();buildPedCards();saveAuto();recalc();return true;},
-  newProject:()=>{state=defaultState();bindStaticInputs();buildPedCards();saveAuto();recalc();},
+  newProject:()=>{state=newState();bindStaticInputs();buildPedCards();saveAuto();recalc();},
   displayName:()=>state.meta&&state.meta.project||'',
   exportFile:n=>SharedProjectsUI.download(exportName(n),JSON.stringify(state,null,1)),
   importFile:()=>$('#fileImport').click(),
@@ -6607,13 +6650,19 @@ function flexCap(b,d,As,fc,fy){
  const Mn=As*fy*(d-a/2); // lb-in
  return{phiMn:phi*Mn/1000,a,eps_t,phi,As,Mn:Mn/1000};
 }
-/* required As for a demand Mu (k-in) on strip b,d (assume tension-controlled, iterate a) */
+/* required As for a demand Mu (k-in) on strip b,d (tension-controlled, phi = 0.90; iterate a).
+   SFRV-6 (2026-12-24; CALCULATION CHANGE): Infinity where no tension-controlled section of this b and d carries Mu (ACI 318-19
+   7.3.3.1 / 8.3.3.1: eps_t >= eps_ty + 0.003): the section is too thin, whatever the steel. Before, the iteration had no
+   solution there and returned a meaningless number, positive or negative (a negative one read as "enough steel provided"). */
 function reqAs(Mu,b,d,fc,fy){
  if(Mu<=0||d<=0)return 0;
+ if(!(2*Mu*1000/(0.9*0.85*fc*b*d*d)<=1))return Infinity;
  let As=Mu*1000/(0.9*fy*0.9*d),a=0;
  for(let k=0;k<30;k++){a=As*fy/(0.85*fc*b);const den=0.9*fy*(d-a/2);As=Mu*1000/den;}
- return As;
+ const c=As*fy/(0.85*fc*b)/beta1(fc);
+ return (As>0&&0.003*(d-c)/c>=sfdEty(fy)+0.003-1e-9)?As:Infinity;
 }
+function sfdReqTxt(v,tex){return isFinite(v)?f2(v)+(tex?'\\;\\mathrm{in^2/ft}':' in\u00b2/ft'):(tex?'\\text{none: section too thin for }M_u':'none (section too thin)');}   /* SFRV-6 */
 /* development length (tension), ACI 318-19 25.4.2.4 (Eq. 25.4.2.4a) with Table 25.4.2.5 factors.
    o = {lam, cover (clear cover, in), spc (c-c spacing, in), coating ('none'|'epoxy')}.
    cb = min(cover to bar centre, s/2); Ktr = 0 (no transverse reinforcement in a footing mat);
@@ -7606,13 +7655,16 @@ function computePhase2(R){
     the resultant it was solved for. Detect and exclude, rather than report design values
     from a field that violates equilibrium. */
  const offFooting=[];
- const combos=R.combosLRFD.map(cb=>{const nr=netResultant(cb.f);
+ /* SFRV-5 (2026-12-24; CALCULATION CHANGE): combosPed = every strength combination, also those with no compression-only soil pressure
+    field: the pedestal, dowel, concrete-bearing and wall checks use only the factored pedestal actions, so they do not need the soil.
+    combos (with a pressure plane) stays the set of the footing checks. Before, the pedestal checks skipped those combinations too. */
+ const combosPed=R.combosLRFD.map(cb=>{const nr=netResultant(cb.f);
    if(nr.P<=1e-6){offFooting.push({name:cb.name,why:'net vertical load is not downward (P = '+f2(nr.P)+' k)'});return{cb,nr,pp:null};}
    if(Math.abs(nr.ex)>B/2+1e-9||Math.abs(nr.ey)>L/2+1e-9){
      offFooting.push({name:cb.name,why:'resultant falls outside the footing (e_x = '+f2(nr.ex)+' ft vs B/2 = '+f2(B/2)+', e_y = '+f2(nr.ey)+' ft vs L/2 = '+f2(L/2)+')'});
      return{cb,nr,pp:null};}
-   return{cb,nr,pp:pressurePlane(nr)};}).filter(c=>c.pp);
- if(offFooting.length){const a='Phase 2 structural design skipped for '+offFooting.length+' strength combination'+(offFooting.length>1?'s':'')+':',b='No compression-only pressure field exists for these cases, so no moment or shear is reported from them.',c='Enlarge the footing, add counterweight, or check by the constant-shear method for an unstable footing.';   /* SFNL: msg unchanged; nl = the same text as a list (renderWarnings) */
+   return{cb,nr,pp:pressurePlane(nr)};}), combos=combosPed.filter(c=>c.pp);
+ if(offFooting.length){const a='Footing flexure and shear not checked for '+offFooting.length+' of '+combosPed.length+' strength combinations:',b='The footing has no equilibrium on a compression-only soil in these cases, so no footing moment or shear exists for them. The pedestal, dowel, concrete-bearing and wall checks include them.',c='Enlarge the footing, add counterweight, or check by the constant-shear method for an unstable footing.';   /* SFNL: msg unchanged; nl = the same text as a list (renderWarnings) */
   R.W.push({lvl:'err',design:true,msg:a+' '+offFooting.map(o=>'“'+o.name+'” — '+o.why).join('; ')+'. '+b+' '+c,nl:[a,[...offFooting.map(o=>['“'+o.name+'”','— '+o.why+'.']),['Why:',b],['Remedy:',c]]]});}
  if(!combos.length)return{noCombo:true,offFooting,dBotX,dBotY,dTopX,dTopY};
  /* ----- FLEXURE + ONE-WAY SHEAR envelopes both directions ----- */
@@ -7621,6 +7673,34 @@ function computePhase2(R){
   const dBot=(dir==='x')?dBotX:dBotY, dTop=(dir==='x')?dTopX:dTopY;
   let maxPosM=0,maxNegM=0,govPos=null,govNeg=null,govMloc=null,govNegLoc=null; // kip-ft total
   let maxV=0,govV=null,govVloc=null,anyOneWaySection=false;
+  const AsBot=sfdMat(dir==='x'?'botX':'botY').As;   // SFRQ: A_b*12/s (spacing, as before) or n*A_b/w (quantity)
+  const AsTop=sfdMat(dir==='x'?'topX':'topY').As;
+  /* One-way shear capacity, ACI 318-19 Table 22.5.5.1.
+     A spread footing carries no shear reinforcement, so Av = 0 < Av,min and the ONLY row
+     available is expression (c):
+        Vc = [ 8 lam_s lam (rho_w)^(1/3) sqrt(f'c) + Nu/(6 Ag) ] bw d ,  Nu = 0 here
+     Expression (a), 2 lam sqrt(f'c) bw d, requires Av >= Av,min. The two coincide at
+     rho_w = 1.5625%; every practical footing is well below that, where (a) is
+     unconservative - by 2.4x on a lightly reinforced slab. (a) is therefore available only
+     as an explicit user override, and is reported as such.
+     Note that Vc is now a function of the PROVIDED flexural steel: changing As changes the
+     shear capacity, so the two checks are coupled.
+     SFRV-1 (2026-12-24; CALCULATION CHANGE): A_s in rho_w = A_s/(b_w d) is the longitudinal TENSION reinforcement at the critical
+     section (22.5.5.1, R22.5.5.1), and d is measured to it: the bottom mat where the section sags, the TOP mat where it hogs (between
+     the pedestals of a combined footing, or on a side that lifts off). The governing section is the one with the largest V_u/phiV_c.
+     Before: the bottom mat and its d at every section, whichever face was in tension. The critical section is at d of the tension
+     bars, not farther than the bottom-mat d. */
+  const lamsNeg=(state.mat.lamsFtg==='on');   /* SFLN: ACI 318-19 13.2.6.2 option: lambda_s = 1.0 in footing shear */
+  const vcOverride=(state.mat.vcMode==='a'), bInV=wperp*12;
+  const vcap=(As,dV)=>{const lam_s=lamsNeg?1:Math.min(Math.sqrt(2/(1+dV/10)),1);
+   const rhoW=(dV>0)?As/(12*dV):0;            // As per ft over a 12 in x d strip
+   const vcCoef=vcOverride?2:8*Math.cbrt(Math.max(rhoW,0));
+   let Vc=vcCoef*lam*lam_s*sqV*bInV*dV/1000;      // kips over full width
+   const VcCap=5*lam*sqV*bInV*dV/1000;            // 22.5.5.1.1 upper limit
+   const vcCapped=(Vc>VcCap);if(vcCapped)Vc=VcCap;
+   return {vAs:As,vd:dV,lam_s,rhoW,vcCoef,Vc,VcCap,vcCapped,phiV:0.75*Vc};};
+  const vSagCap=vcap(AsBot,dBot), vHogCap=vcap(AsTop,dTop);
+  let vSag=null,vHog=null;   // the governing section of each kind: {V,dcr,loc,side,M,cb,...capacity}
   function Mat(bd,sc){ // interpolate moment at station sc
    if(Math.abs(sc)>=bd.half)return 0;
    const idx=Math.min(bd.xs.length-2,Math.max(0,Math.floor((sc+bd.half)/bd.span*(bd.xs.length-1))));
@@ -7676,14 +7756,17 @@ function computePhase2(R){
      anyOneWaySection=true;
      // Shear at the critical section = total soil pressure beyond it (exact integration
      // of the no-tension pressure solid over that region).
-     const vv=Math.abs(pressShearBeyond(c.pp,dir,sc,side,c.nr.pl,c.nr));
-     if(vv>maxV){maxV=vv;govV=c;govVloc=sc;}
+     let vv=Math.abs(pressShearBeyond(c.pp,dir,sc,side,c.nr.pl,c.nr)),loc=sc;
+     let Ms=pressMomentAbout(c.pp,dir,sc,side,c.nr.pl,c.nr);const hog=Ms<-0.01;
+     if(hog&&dTop<dBot-1e-9){loc=sc-side*(dBot-dTop)/12;vv=Math.abs(pressShearBeyond(c.pp,dir,loc,side,c.nr.pl,c.nr));Ms=pressMomentAbout(c.pp,dir,loc,side,c.nr.pl,c.nr);}   // the top bars are the tension bars and lie at a smaller d
+     const cap=hog?vHogCap:vSagCap, dcr=vv>1e-9?(cap.phiV>0?vv/cap.phiV:Infinity):0, best=hog?vHog:vSag;
+     if(vv>0&&(!best||dcr>best.dcr||(dcr===best.dcr&&vv>best.V))){const z={V:vv,dcr,loc,side,M:Ms,cb:c,hog,...cap};if(hog)vHog=z;else vSag=z;}
     });});
   });
+  const vG=vHog&&(!vSag||vHog.dcr>vSag.dcr)?vHog:vSag;   // governing one-way section
+  if(vG){maxV=vG.V;govV=vG.cb;govVloc=vG.loc;}
   // flexure capacity per foot width -> total
   const bIn=wperp*12;
-  const AsBot=sfdMat(dir==='x'?'botX':'botY').As;   // SFRQ: A_b*12/s (spacing, as before) or n*A_b/w (quantity)
-  const AsTop=sfdMat(dir==='x'?'topX':'topY').As;
   const capBot=flexCap(bIn,dBot,AsBot*wperp,fc,fy); // total across width
   const capTop=flexCap(bIn,dTop,AsTop*wperp,fc,fy);
   const MuPos=maxPosM, MuNeg=Math.abs(maxNegM);
@@ -7701,25 +7784,7 @@ function computePhase2(R){
   const reqTop=reqAs(MuNeg*12,bIn,dTop,fc,fy)/wperp;
   // hogging that needs top steel but none provided -> flag (not a hard fail if within min steel capability)
   const topNeeded=MuNeg>0.01, topProvided=AsTop>0;
-  /* One-way shear capacity, ACI 318-19 Table 22.5.5.1.
-     A spread footing carries no shear reinforcement, so Av = 0 < Av,min and the ONLY row
-     available is expression (c):
-        Vc = [ 8 lam_s lam (rho_w)^(1/3) sqrt(f'c) + Nu/(6 Ag) ] bw d ,  Nu = 0 here
-     Expression (a), 2 lam sqrt(f'c) bw d, requires Av >= Av,min. The two coincide at
-     rho_w = 1.5625%; every practical footing is well below that, where (a) is
-     unconservative - by 2.4x on a lightly reinforced slab. (a) is therefore available only
-     as an explicit user override, and is reported as such.
-     Note that Vc is now a function of the PROVIDED flexural steel: changing As changes the
-     shear capacity, so the two checks are coupled. */
-  const dV=dBot;const lamsNeg=(state.mat.lamsFtg==='on');   /* SFLN: ACI 318-19 13.2.6.2 option: lambda_s = 1.0 in footing shear */
-  const lam_s=lamsNeg?1:Math.min(Math.sqrt(2/(1+dV/10)),1);
-  const rhoW=(dV>0)?AsBot/(12*dV):0;            // As per ft over a 12 in x d strip
-  const vcOverride=(state.mat.vcMode==='a');
-  const vcCoef=vcOverride?2:8*Math.cbrt(Math.max(rhoW,0));
-  let Vc=vcCoef*lam*lam_s*sqV*bIn*dV/1000;      // kips over full width
-  const VcCap=5*lam*sqV*bIn*dV/1000;            // 22.5.5.1.1 upper limit
-  const vcCapped=(Vc>VcCap);if(vcCapped)Vc=VcCap;
-  const phiV=0.75*Vc;
+  const {lam_s,rhoW,vcCoef,Vc,VcCap,vcCapped,phiV,vAs,vd}=vG||vSagCap;   /* SFRV-1: the capacity at the governing one-way section */
   const asMinBotOK=(AsBot>=AsMinPerFt-1e-9);
   const asMinTopReq=(MuNeg>0.01);                     // top mat is a flexural mat only if hogging
   const asMinTopOK=asMinTopReq?(AsTop>=AsMinPerFt-1e-9):true;
@@ -7740,7 +7805,7 @@ function computePhase2(R){
    AsMinPerFt,reqBotFlex,reqBot,reqTop,topNeeded,topProvided,asMinBotOK,asMinTopReq,asMinTopOK,sMax,spcBot,spcTop,spcBotOK,spcTopOK,clrMinB,clrB,clrBotOK,clrMinT,clrT,clrTopOK,dagg:dag,dbB:mB.db,dbT:mT.db,
    dcrBotFull:capBot.phiMn>0?(MuPos*12)/capBot.phiMn:(MuPos>0?Infinity:0),strip:sfdStrip(dir,dBot,AsBot,fc,fy),   /* SFTX */
    dcrTop:topProvided?(capTop.phiMn>0?(MuNeg*12)/capTop.phiMn:Infinity):null,
-   maxV,govV,govVloc,govMloc,govNegLoc,lam_s,lamsNeg,Vc,phiV,rhoW,vcCoef,vcOverride,vcCapped,VcCap,oneWayOutside:!anyOneWaySection,
+   maxV,govV,govVloc,govMloc,govNegLoc,lam_s,lamsNeg,Vc,phiV,rhoW,vcCoef,vcOverride,vcCapped,VcCap,vAs,vd,vHogs:!!(vG&&vG.hog),vM:vG?vG.M:0,vSag,vHog,oneWayOutside:!anyOneWaySection,
    dcrV:(!anyOneWaySection)?0:(phiV>0?maxV/phiV:Infinity)};
  }
  /* SFTX (2026-11-07): transverse strip under each pedestal of a combined footing (two or more pedestals).
@@ -7824,8 +7889,14 @@ function computePhase2(R){
    dir:shortIsX?'x':'y',spanDim};
  })();
  /* ----- TWO-WAY (PUNCHING) SHEAR per pedestal ----- */
- const punch=peds.map((p,i)=>{
-  const bx=p.bx*12,by=p.by*12,d=dAvg;
+ /* SFRV-4 (2026-12-24; CALCULATION CHANGE): punchAt(p,i,up). up = false: the pedestal pushes down through the footing (as before).
+    up = true: only the combinations whose net shear on the critical section acts UPWARD (P_u - soil relief + body forces < 0: a
+    pedestal in uplift, or one so lightly loaded that the soil inside the perimeter pushes up more than it carries). The same critical
+    section, gamma_v and v_c (ACI 318-19 22.6.4.1, 22.6.5.2, 8.4.4.2), with the average d of the top mat where both top mats are entered.
+    The larger D/C of the two is reported. Before: an upward net shear was set to 0, so uplift was not checked. */
+ const topBoth=sfdMat('topX').As>0&&sfdMat('topY').As>0;
+ const punchAt=(p,i,up)=>{
+  const bx=p.bx*12,by=p.by*12,d=(up&&topBoth)?(dTopX+dTopY)/2:dAvg;
   // critical section at d/2 from face
   const c1=bx+d, c2=by+d; // full interior perimeter dims (both sides projected d/2)
   // clearances from each pedestal face to the footing edge (in)
@@ -7863,7 +7934,7 @@ function computePhase2(R){
   const vc3=(2+alphas*d/bo)*lam*lam_s*sqV;
   const vc=Math.min(vc1,vc2,vc3); // psi
   // demand: max over combos of Pu at this pedestal minus soil pressure within perimeter + gamma_v moment
-  let vuMax=0,govC=null,detail=null;
+  let vuMax=0,govC=null,detail=null,vuv=0,vuvC=null,nUp=0;   // vuv: the direct shear stress alone (v_uv of 8.6.1.2)
   combos.forEach(c=>{
    const pl=c.nr.pl.find(z=>z.idx===i);if(!pl)return;
    const q=c.pp.q0+c.pp.gx*p.x+c.pp.gy*p.y; // ksf near pedestal
@@ -7879,7 +7950,8 @@ function computePhase2(R){
    // buoyancy) - the net resultant includes them - so the share of those body forces lying
    // inside the critical perimeter is added back, as in the flexure and one-way free bodies.
    const bodyIn=(cx1>cx0&&cy1>cy0)?bodyResultant(c.nr,cx0,cx1,cy0,cy1).F:0;
-   const Vu=Math.max(pl.P-relief+bodyIn,0); // kips
+   const Vnet=pl.P-relief+bodyIn;if(up&&!(Vnet<-1e-9))return;if(up)nUp++;   /* SFRV-4 */
+   const Vu=up?-Vnet:Math.max(Vnet,0); // kips
    /* F-1: unbalanced moment transferred by eccentricity of shear (ACI 318-19 8.4.4.2.3 / R8.4.4.2.3).
       Each axis has its own gamma_v and its own polar section modulus Jc, taken about the axis of
       bending; the two stress contributions superpose on the critical corner.
@@ -7937,6 +8009,7 @@ function computePhase2(R){
    const MscX=pl.mxPed+pl.P*(p.y-ycG)-(pl.P-Nnet)*(yAG-ycG), MscY=pl.myPed+pl.P*(p.x-xcG)-(pl.P-Nnet)*(xAG-xcG);
    const MuY=Math.abs(MscY), MuX=Math.abs(MscX); // kip-ft (about y and x respectively), about the critical-section centroid
    const vshear=Vu*1000/(bo*d); // psi
+   if(bo>1e-6&&vshear>vuv){vuv=vshear;vuvC=c;}
    const vmomX=(JcX>0)?gvX*MuY*12*1000*cExtX/JcX:0; // psi, from My
    const vmomY=(JcY>0)?gvY*MuX*12*1000*cExtY/JcY:0; // psi, from Mx
    const vmom=vmomX+vmomY; // superposed at the governing corner (conservative)
@@ -7956,28 +8029,43 @@ function computePhase2(R){
   const twoOpposing=(nClosedFaces===2)&&(closedX===2||closedY===2);
   const perimOutside = (bo<=1e-6) || (nClosedFaces<2) || twoOpposing;
   const projPastEdge = openXpos||openXneg||openYpos||openYneg;
-  /* M-4: gamma_f flexural transfer must be developed within the ACI 318-19 8.4.2.3.3
+  /* M-4: gamma_f flexural transfer must be developed within the ACI 318-19 8.4.2.2.3
      effective width = pedestal width + 1.5h each side (h = footing thickness), clipped to the
      footing.  Compare the steel actually present in that band against the steel required for
-     the gamma_f share of the interface moment. */
+     the gamma_f share of the interface moment.
+     SFRV-3 (2026-12-24; CALCULATION CHANGE for a pedestal with b_x not equal to b_y, or near an edge): b_slab is measured ACROSS the bars
+     that carry the moment. M about y is carried by the x-bars, spaced along y: b_slab = b_y + 1.5h each side; M about x by the
+     y-bars: b_x + 1.5h each side; each side not more than the distance to the footing edge (Table 8.4.2.2.3). Before: b_x + 3h
+     for the x-bars and b_y + 3h for the y-bars (the two pedestal sides exchanged), clipped to the whole footing width only. */
   let gfChk=null;
   if(detail){
    const gfX=1-detail.gvX, gfY=1-detail.gvY; // gamma_f = 1 - gamma_v
    const hIn=tin;
-   const bandY=Math.min(by+3*hIn,L*12);   // band for moment about x (steel running in y)
-   const bandX=Math.min(bx+3*hIn,B*12);   // band for moment about y (steel running in x)
-   const AsPerFtX=sfdMat('botX').As;   // SFRQ
-   const AsPerFtY=sfdMat('botY').As;
+   const sd=e=>Math.min(1.5*hIn,Math.max(e,0));
+   const bandY=bx+sd(edgeXpos)+sd(edgeXneg);   // b_slab for the y-bars (moment about x), measured along x
+   const bandX=by+sd(edgeYpos)+sd(edgeYneg);   // b_slab for the x-bars (moment about y), measured along y
+   const AsPerFtX=sfdMat(up?'topX':'botX').As;   // SFRQ; SFRV-4: the tension mat
+   const AsPerFtY=sfdMat(up?'topY':'botY').As;
    const AsBandX=AsPerFtX*bandX/12, AsBandY=AsPerFtY*bandY/12;
    const MfX=gfX*detail.MuY, MfY=gfY*detail.MuX; // k-ft to be transferred by flexure
-   const reqX=reqAs(MfX*12,bandX,dBotX,fc,fy), reqY=reqAs(MfY*12,bandY,dBotY,fc,fy);
+   const reqX=reqAs(MfX*12,bandX,up?dTopX:dBotX,fc,fy), reqY=reqAs(MfY*12,bandY,up?dTopY:dBotY,fc,fy);
    gfChk={gfX,gfY,bandX,bandY,AsBandX,AsBandY,MfX,MfY,reqX,reqY,
           okX:AsBandX>=reqX-1e-9, okY:AsBandY>=reqY-1e-9};
+   /* SFRV-7 (2026-12-24; NEW CHECK, REVIEW only): ACI 318-19 8.6.1.2. Where the direct two-way shear stress v_uv on the critical section
+      exceeds phi 2 lambda_s lambda sqrt(f'c), the flexural steel within b_slab shall be at least 5 v_uv b_slab b_o/(phi alpha_s f_y)
+      (phi = 0.75), each way: it keeps the bars from yielding and the punching crack from opening before v_c is reached. The Code does
+      not say whether this two-way slab rule applies to a footing, so a shortfall is REVIEW, not NG. Not checked before. */
+   const vLim=0.75*2*lam*lam_s*sqV, trig=vuv>vLim+1e-9, need=w=>trig?5*vuv*w*bo/(0.75*alphas*fy):0;
+   gfChk.sm={vuv,vLim,trig,cb:vuvC,reqX:need(bandX),reqY:need(bandY)};
+   gfChk.sm.okX=AsBandX>=gfChk.sm.reqX-1e-9;gfChk.sm.okY=AsBandY>=gfChk.sm.reqY-1e-9;
   }
   return{idx:i,label:p.label,bx,by,d,c1,c2,bo,beta,pos,alphas,lam_s,lamsNeg,vc1,vc2,vc3,vc,phiVc:0.75*vc,gfChk,closedX,closedY,nClosedFaces,twoOpposing,faceX,faceY,
    vuMax,govC,detail,perimOutside,projPastEdge,dcr:perimOutside?0:(vc>0?vuMax/(0.75*vc):Infinity),
-   edges:{edgeXpos,edgeXneg,edgeYpos,edgeYneg},nearX,nearY};
- });
+   edges:{edgeXpos,edgeXneg,edgeYpos,edgeYneg},nearX,nearY,up,nUp};
+ };
+ const punch=peds.map((p,i)=>{const dn=punchAt(p,i,false),u=punchAt(p,i,true);   /* SFRV-4 */
+  const o=(!u.perimOutside&&u.nUp&&u.dcr>dn.dcr)?u:dn;o.other=(o===u)?{up:false,dcr:dn.dcr,v:dn.vuMax,Vu:dn.detail?dn.detail.Vu:0}:(u.nUp&&!u.perimOutside?{up:true,dcr:u.dcr,v:u.vuMax,Vu:u.detail?u.detail.Vu:0,phiVc:u.phiVc}:null);
+  if(o===dn&&u.nUp&&!u.perimOutside&&u.gfChk)o.gfUp=u.gfChk;return o;});
  /* overlapping perimeter warnings */
  const punchWarn=[];
  for(let a=0;a<peds.length;a++)for(let b2=a+1;b2<peds.length;b2++){
@@ -8019,7 +8107,7 @@ function computePhase2(R){
      area, no increase, Table 22.8.3.2 (c): 0.85 f'c A1; same f'c, the tool has one). A bearing patch (h = 0) has no supported
      concrete member: footing side only. Before: const phiPn=0.65*0.85*fc*A1*conf/1000; */
   const phiPnFtg=0.65*0.85*fc*A1*conf/1000; // kips, footing side
-  let PuMax=0;combos.forEach(c=>{const pl=c.nr.pl.find(z=>z.idx===i);if(pl&&pl.P>PuMax)PuMax=pl.P;});
+  let PuMax=0;combosPed.forEach(c=>{const pl=c.nr.pl.find(z=>z.idx===i);if(pl&&pl.P>PuMax)PuMax=pl.P;});
   const isPatch=(p.h<=1e-9);
   const phiBsup=0.65*0.85*fc*A1/1000;   // kips, supported pedestal side
   const phiPn=isPatch?phiPnFtg:Math.min(phiPnFtg,phiBsup);
@@ -8086,7 +8174,7 @@ function computePhase2(R){
   // demand — pedestal is designed at ITS OWN base, so the V.h couple uses the pedestal
   // height h (not t+h, which is the footing-base datum used for the soil pressure field).
   let PuMax=0,MuxMax=0,MuyMax=0,govC=null,govMx=null,govMy=null;
-  combos.forEach(c=>{const pl=c.nr.pl.find(z=>z.idx===i);if(!pl)return;
+  combosPed.forEach(c=>{const pl=c.nr.pl.find(z=>z.idx===i);if(!pl)return;
    if(pl.P>PuMax){PuMax=pl.P;}
    if(Math.abs(pl.mxPed)>MuxMax||!govMx)govMx={name:c.cb.name,pl};   // SFLO: display only (P*e share of the governing moments)
    if(Math.abs(pl.myPed)>MuyMax||!govMy)govMy={name:c.cb.name,pl};
@@ -8155,7 +8243,7 @@ function computePhase2(R){
   const pmBars=pedBarCoords(bx,by,dPr,PB.nx,PB.ny,BAR_AREA[rf.longSize||0]);
   // per-combo demand points
   const pmPts=[];
-  combos.forEach(c=>{const pl=c.nr.pl.find(z=>z.idx===i);if(!pl)return;
+  combosPed.forEach(c=>{const pl=c.nr.pl.find(z=>z.idx===i);if(!pl)return;
    pmPts.push({name:c.cb.name,P:pl.P,Mx:pl.mxPed,My:pl.myPed,sus:pl.sus});});
   /* SFPM: interaction ratio of every combination at its own P_u; the governing one (largest ratio) */
   const pmPts1=pmPts.slice();   /* SFSL: first-order demand points */
@@ -8190,14 +8278,14 @@ function computePhase2(R){
    {k:'top',label:'Top (in contact with ground; #'+topMax+' top bars)',c:cvT,min:row(topMax),applies:topMax>0},
    {k:'side',label:'Sides and ends ('+(side==='earth'?'cast against earth':'formed, in contact with ground; #'+allMax+' bars')+')',c:sfdEndCover(),min:side==='earth'?3:row(allMax),applies:true}];
   L.forEach(z=>z.ok=!z.applies||z.c>=z.min-1e-9);return {side,rows:L,ok:L.every(z=>z.ok)};})();
- const sfPre=peds.map((p,i)=>sfdShearFriction(i,p,R.Wpeds[i],pedDes[i],null,combos,fc,fy,lam));   /* SFDA: A_vf = 0 */
- const dowels=peds.map((p,i)=>sfdDowelCheck(i,p,bearing[i],pedDes[i],combos,fc,fy,lam,sfPre[i]));
- const shearFr=peds.map((p,i)=>sfdShearFriction(i,p,R.Wpeds[i],pedDes[i],dowels[i],combos,fc,fy,lam));   /* SFSF */
- const pedShear=peds.map((p,i)=>sfdPedShear(i,p,pedDes[i],combos,fc,fy,lam));   /* SFVP */
+ const sfPre=peds.map((p,i)=>sfdShearFriction(i,p,R.Wpeds[i],pedDes[i],null,combosPed,fc,fy,lam));   /* SFDA: A_vf = 0 */
+ const dowels=peds.map((p,i)=>sfdDowelCheck(i,p,bearing[i],pedDes[i],combosPed,fc,fy,lam,sfPre[i]));
+ const shearFr=peds.map((p,i)=>sfdShearFriction(i,p,R.Wpeds[i],pedDes[i],dowels[i],combosPed,fc,fy,lam));   /* SFSF */
+ const pedShear=peds.map((p,i)=>sfdPedShear(i,p,pedDes[i],combosPed,fc,fy,lam));   /* SFVP */
  const xties=pedDes.map(pd=>sfdCrossties(pd));   /* SFXT */
- const pedTor=peds.map((p,i)=>sfdPedTorsion(i,p,pedDes[i],combos,fc,lam));   /* SFTQ */
- const wallD=peds.map((p,i)=>sfdWallOOP(i,p,pedDes[i],bearing[i]&&bearing[i].wall,combos,fc,fy,lam));   /* SFWD-2: wall out-of-plane design (Wall elements only) */
- return{minDepth,bandChk,offFooting,dBotX,dBotY,botXOut,dTopX,dTopY,dAvg,fc,fy,lam,combos,desX,desY,punch,punchWarn,punchGroup,bearing,pedDes,dowels,shearFr,pedShear,xties,wallD,pedTor,covChk,pressMomentAbout,pressShearBeyond,pressResultant,
+ const pedTor=peds.map((p,i)=>sfdPedTorsion(i,p,pedDes[i],combosPed,fc,lam));   /* SFTQ */
+ const wallD=peds.map((p,i)=>sfdWallOOP(i,p,pedDes[i],bearing[i]&&bearing[i].wall,combosPed,fc,fy,lam));   /* SFWD-2: wall out-of-plane design (Wall elements only) */
+ return{minDepth,bandChk,offFooting,combosPed,dBotX,dBotY,botXOut,dTopX,dTopY,dAvg,fc,fy,lam,combos,desX,desY,punch,punchWarn,punchGroup,bearing,pedDes,dowels,shearFr,pedShear,xties,wallD,pedTor,covChk,pressMomentAbout,pressShearBeyond,pressResultant,
   beamDiagram,pressurePlane,netResultant};
 }
 /* ---- SFSL (2026-11-07): moment magnification of a slender pedestal (ACI 318-19 6.6.4) ----
@@ -8776,7 +8864,7 @@ function renderFootingDesign(){
   b.appendChild(flexureSVG(des,dir));
   b.appendChild(varTable([
    ['A_{s,prov}','Provided bottom steel, this direction (total across the width)',des.AsBot*des.wperp,'in\u00b2'],
-   ['A_{s,req}','Required for M_u (per ft)',des.reqBot,'in\u00b2/ft'],
+   ['A_{s,req}','Required for M_u (per ft)'+(isFinite(des.reqBot)?'':': none, the section is too thin (increase t)'),des.reqBot,'in\u00b2/ft'],
    ['A_{s,min}','Min temp/shrinkage 0.0018bh, ACI 318-19 24.4.3.2 (footing slab basis 7.6.1.1)',des.AsMinPerFt,'in\u00b2/ft'],
    ['A_{s,prov}/ft','Provided (per ft)',des.AsBot,'in\u00b2/ft']]));
   b.appendChild(el('div','note sfNL',sfNL('Minimum flexural steel:',[   /* SFNL */
@@ -8794,34 +8882,39 @@ function renderFootingDesign(){
   {const e=sfdMat(dir==='x'?'botX':'botY');if(e.mode==='qty'&&e.size)b.appendChild(el('div','note','Bottom '+dir+'-bars entered as a quantity: n = '+e.n+' #'+e.size+' across w = '+f2(e.w)+' ft \u2192 A<sub>s</sub> = n&middot;A<sub>b</sub>/w = '+e.n+'&middot;'+f2(e.Ab)+'/'+f2(e.w)+' = '+f3(e.As)+' in\u00b2/ft; s = (12w \u2212 2c \u2212 d<sub>b</sub>)/(n \u2212 1) = ('+f2(e.w*12)+' \u2212 2&middot;'+f2(e.c)+' \u2212 '+f3(e.db)+')/'+(e.n-1)+' = '+f2(e.spc)+' in (c = side/end cover).'));}   /* SFRQ */
   if(!des.spcTopOK)b.appendChild(el('div','failbox','<b>NG \u2014 top bar spacing exceeds the maximum.</b> '+dir+'-bars at '+f2(des.spcTop)+' in vs s<sub>max</sub> = min(2h, 18 in) = '+f2(des.sMax)+' in (ACI 318-19 8.7.2.2; 13.3.3.1 / 13.3.4.1).'));
   if(!des.asMinTopReq)b.appendChild(el('div','note','Top mat, '+dir+'-direction: no hogging demand, so the top bars are not a flexural mat and A<sub>s,min</sub> is not applied to them \u2014 the 0.0018A<sub>g</sub> shrinkage-and-temperature requirement is satisfied by the bottom mat (ACI 318-19 7.6.1.1).'));
-  if(des.reqBot>des.AsBot+1e-6)b.appendChild(el('div','warnbox','Provided bottom steel in '+dir+' is below that required for flexure ('+f2(des.reqBot)+' in\u00b2/ft needed).'));
+  if(des.reqBot>des.AsBot+1e-6)b.appendChild(el('div','warnbox','Provided bottom steel in '+dir+' is below that required for flexure ('+(isFinite(des.reqBot)?f2(des.reqBot)+' in\u00b2/ft needed':'no tension-controlled section of this depth carries M<sub>u</sub>: increase the thickness')+').'));
   if(des.MuNeg>0.01){
    if(des.topProvided){
     b.appendChild(eqBlock('Negative (top) flexure \u2014 hogging between/beyond pedestals','ACI 318-19 22.3',
      'M_u^- = '+f2(des.MuNeg)+'\\;\\mathrm{k\\text{-}ft},\\quad \\phi M_n = '+f2(des.capTop.phiMn/12)+'\\;\\mathrm{k\\text{-}ft}',
-     'A_{s,top,req} = '+f2(des.reqTop)+'\\;\\mathrm{in^2/ft},\\quad A_{s,top,prov} = '+f2(des.AsTop)+'\\;\\mathrm{in^2/ft}',
+     'A_{s,top,req} = '+sfdReqTxt(des.reqTop,1)+',\\quad A_{s,top,prov} = '+f2(des.AsTop)+'\\;\\mathrm{in^2/ft}',
      '\\mathrm{DCR} = \\mathbf{'+f2(des.dcrTop)+'}'+(des.dcrTop<=1?'\\;\\checkmark':'\\;\\text{NG}')));
    }else{
     b.appendChild(eqBlock('Negative (top) flexure \u2014 hogging between/beyond pedestals','ACI 318-19 22.3',
      'M_u^- = '+f2(des.MuNeg)+'\\;\\mathrm{k\\text{-}ft}\\;(\\text{total, hogging})',
-     'A_{s,top,req} = '+f2(des.reqTop)+'\\;\\mathrm{in^2/ft}\\;(\\ge A_{s,min} = '+f2(des.AsMinPerFt)+')',
+     'A_{s,top,req} = '+sfdReqTxt(des.reqTop,1)+'\\;(\\ge A_{s,min} = '+f2(des.AsMinPerFt)+')',
      '\\text{No top mat entered in this direction} \\Rightarrow \\textbf{provide top steel}'));
-    b.appendChild(el('div','warnbox','Hogging (top tension) of '+f2(des.MuNeg)+' k-ft develops in the '+dir+'-direction (combined-footing action between pedestals), but no top mat is entered. Provide top '+dir+'-bars of at least '+f2(Math.max(des.reqTop,des.AsMinPerFt))+' in\u00b2/ft, or confirm by inspection that top steel is not required.'));
+    b.appendChild(el('div','warnbox','Hogging (top tension) of '+f2(des.MuNeg)+' k-ft develops in the '+dir+'-direction (combined-footing action between pedestals), but no top mat is entered. Provide top '+dir+'-bars'+(isFinite(des.reqTop)?' of at least '+f2(Math.max(des.reqTop,des.AsMinPerFt))+' in\u00b2/ft':' in a thicker footing (this depth cannot carry the moment)')+', or confirm by inspection that top steel is not required.'));
    }
   }
   if(des.oneWayOutside){
    b.appendChild(el('div','note','<b>One-way shear does not apply</b> in the '+dir+'-direction \u2014 the critical section at d from every pedestal face falls outside the footing extents (the cantilever is shorter than d). No one-way shear check is required per ACI 318-19 8.5.3 / 22.5.'));
   }else{
-   const vcCode=0.75*8*Math.cbrt(Math.max(des.rhoW,0))*P2.lam*des.lam_s*Math.min(Math.sqrt(P2.fc),100)*des.wperp*12*des.dBot/1000;
+   const vcCode=0.75*8*Math.cbrt(Math.max(des.rhoW,0))*P2.lam*des.lam_s*Math.min(Math.sqrt(P2.fc),100)*des.wperp*12*des.vd/1000;
+   {const o=des.vHogs?des.vSag:des.vHog;   /* SFRV-1 */
+    b.appendChild(el('div','note sfNL',sfNL('One-way shear: the section with the largest V<sub>u</sub>/\u03c6V<sub>c</sub> governs.',[
+     ['Governing section:',dir+' = '+f3(des.govVloc)+' ft'+(des.govV?' ('+des.govV.cb.name+')':'')+', M<sub>u</sub> = '+f2(des.vM)+' k-ft: '+(des.vHogs?'<b>hogging, so the top bars are the tension steel</b>':'sagging, so the bottom bars are the tension steel')+'.'],
+     ['Tension steel:','\u03c1<sub>w</sub> and d in Table 22.5.5.1(c) are those of the bars on the tension side of the section (ACI 318-19 22.5.5.1).'],
+     o?['Other sign of moment ('+(o.hog?'hogging, top bars':'sagging, bottom bars')+'):','V<sub>u</sub> = '+f2(o.V)+' k, \u03c6V<sub>c</sub> = '+f2(o.phiV)+' k, DCR '+f2(o.dcr)+' at '+dir+' = '+f3(o.loc)+' ft.']:null])));}
    b.appendChild(eqBlock('One-way (beam) shear at d from pedestal face',
     (des.vcOverride?'OVERRIDE \u2014 not the Table 22.5.5.1 row for A_v < A_v,min':'ACI 318-19 Table 22.5.5.1(c) + size effect 22.5.5.1.3')+(des.lamsNeg?'; \u03bb_s neglected per 13.2.6.2 (option)':''),
     des.vcOverride
      ?(des.lamsNeg?'\\lambda_s = 1.0\\;(13.2.6.2)':'\\lambda_s = \\sqrt{2/(1+d/10)} = '+f2(des.lam_s))+',\\quad \\phi V_c = \\phi\\,2\\lambda\\lambda_s\\sqrt{f\'_c}\\,b_w d'
-     :'\\rho_w = \\frac{A_s}{b_w d} = '+des.rhoW.toFixed(5)+',\\quad \\lambda_s = '+(des.lamsNeg?'1.0\\;(13.2.6.2)':f2(des.lam_s))+',\\quad \\phi V_c = \\phi\\,8\\lambda_s\\lambda(\\rho_w)^{1/3}\\sqrt{f\'_c}\\,b_w d',
-    '\\phi V_c = 0.75\\cdot'+des.vcCoef.toFixed(3)+'\\cdot'+f2(P2.lam)+'\\cdot'+f2(des.lam_s)+'\\cdot'+(P2.fc>10000?'100\\,(\\sqrt{f\'_c}\\le 100)':'\\sqrt{'+f2(P2.fc)+'}')+'\\cdot'+f2(des.wperp*12)+'\\cdot'+f2(des.dBot)+'/1000'+(des.vcCapped?'\\;\\Rightarrow\\;\\text{capped at }5\\lambda\\sqrt{f\'_c}b_w d':''),
-    'V_u = '+f2(des.maxV)+'\\;\\mathrm{k},\\;\\phi V_c = '+f2(des.phiV)+'\\;\\mathrm{k},\\;\\mathrm{DCR}=\\mathbf{'+f2(des.dcrV)+'}'+(des.dcrV<=1?'\\;\\checkmark':'\\;\\text{NG \u2014 increase thickness}')));
+     :'\\rho_w = \\frac{A_s}{b_w d} = \\frac{'+f3(des.vAs)+'}{12\\cdot'+f3(des.vd)+'} = '+des.rhoW.toFixed(5)+',\\quad \\lambda_s = '+(des.lamsNeg?'1.0\\;(13.2.6.2)':f2(des.lam_s))+',\\quad \\phi V_c = \\phi\\,8\\lambda_s\\lambda(\\rho_w)^{1/3}\\sqrt{f\'_c}\\,b_w d',
+    '\\phi V_c = 0.75\\cdot'+des.vcCoef.toFixed(3)+'\\cdot'+f2(P2.lam)+'\\cdot'+f2(des.lam_s)+'\\cdot'+(P2.fc>10000?'100\\,(\\sqrt{f\'_c}\\le 100)':'\\sqrt{'+f2(P2.fc)+'}')+'\\cdot'+f2(des.wperp*12)+'\\cdot'+f2(des.vd)+'/1000'+(des.vcCapped?'\\;\\Rightarrow\\;\\text{capped at }5\\lambda\\sqrt{f\'_c}b_w d':''),
+    'V_u = '+f2(des.maxV)+'\\;\\mathrm{k},\\;\\phi V_c = '+f2(des.phiV)+'\\;\\mathrm{k},\\;\\mathrm{DCR}=\\mathbf{'+f2(des.dcrV)+'}'+(des.dcrV<=1?'\\;\\checkmark':des.phiV>0?'\\;\\text{NG \u2014 increase thickness}':'\\;\\text{NG \u2014 no '+(des.vHogs?'top':'bottom')+' bars}')));
    if(des.vcOverride)b.appendChild(el('div','warnbox','<b>V<sub>c</sub> override in use.</b> 2\u03bb\u221af\u2032<sub>c</sub> is expression (a) of ACI 318-19 Table 22.5.5.1, available only where A<sub>v</sub> \u2265 A<sub>v,min</sub>. A footing carries no shear reinforcement, so the governing row is (c) and the code value is \u03c6V<sub>c</sub> = '+f2(vcCode)+' k (reported here: '+f2(des.phiV)+' k). The two forms coincide at \u03c1<sub>w</sub> = 1.56%; below that the override is unconservative.'));
-   else if(des.rhoW<=0)b.appendChild(el('div','warnbox','<b>No bottom steel entered in the '+dir+'-direction.</b> Expression (c) is proportional to (\u03c1<sub>w</sub>)<sup>1/3</sup>, so \u03c6V<sub>c</sub> = 0 and the one-way shear check cannot be satisfied. Enter the flexural reinforcement before reading this check \u2014 the DCR shown is not a meaningful result.'));
+   else if(des.rhoW<=0)b.appendChild(el('div','warnbox','<b>No '+(des.vHogs?'top':'bottom')+' steel entered in the '+dir+'-direction'+(des.vHogs?', and the governing section hogs':'')+'.</b> Expression (c) is proportional to (\u03c1<sub>w</sub>)<sup>1/3</sup>, so \u03c6V<sub>c</sub> = 0 and the one-way shear check cannot be satisfied. Enter the flexural reinforcement before reading this check \u2014 the DCR shown is not a meaningful result.'));
    else b.appendChild(el('div','note','V<sub>c</sub> by expression (c) depends on the <b>provided</b> flexural steel through \u03c1<sub>w</sub>, so one-way shear is coupled to the reinforcement \u2014 changing A<sub>s</sub> changes \u03c6V<sub>c</sub>. Expression (a), 2\u03bb\u221af\u2032<sub>c</sub>, is not available here: a footing has A<sub>v</sub> = 0 < A<sub>v,min</sub>.'));
    b.appendChild(onewaySVG(des,dir));
   }
@@ -9195,6 +9288,19 @@ function onewaySVG(des,dir){
  s+='</svg>';
  const wrap=el('div');wrap.innerHTML=s;return wrap;
 }
+/* SFRV-7: 8.6.1.2 worked for the pedestal nearest its limit, and the statement of how the tool applies it */
+function sfdMinSteelNote(b){
+ const L=P2.punch.filter(z=>z.gfChk&&z.gfChk.sm);if(!L.length)return;
+ const rt=z=>{const s=z.gfChk.sm,g=z.gfChk;return s.trig?10+Math.max(s.reqX/Math.max(g.AsBandX,1e-9),s.reqY/Math.max(g.AsBandY,1e-9)):s.vuv/s.vLim;}, pu=L.reduce((a,z)=>rt(z)>rt(a)?z:a,L[0]), g=pu.gfChk, s=g.sm;
+ b.appendChild(eqBlock('Minimum steel within b_slab where the direct shear stress is high \u2014 '+sfEsc(pu.label),'ACI 318-19 8.6.1.2',
+  'v_{uv} > \\phi\\,2\\lambda_s\\lambda\\sqrt{f\'_c}\\;\\Rightarrow\\;A_{s,min} = \\frac{5\\,v_{uv}\\,b_{slab}\\,b_o}{\\phi\\,\\alpha_s\\,f_y}',
+  'v_{uv} = '+f2(s.vuv)+(s.trig?' > ':' \\le ')+f2(s.vLim)+'\\;\\mathrm{psi}'+(s.trig?',\\quad A_{s,min,x} = \\frac{5\\cdot'+f2(s.vuv)+'\\cdot'+f2(g.bandX)+'\\cdot'+f2(pu.bo)+'}{0.75\\cdot'+pu.alphas+'\\cdot'+f2(P2.fy)+'} = '+f2(s.reqX)+',\\;A_{s,min,y} = '+f2(s.reqY)+'\\;\\mathrm{in^2}':''),
+  s.trig?'A_s\\text{ within }b_{slab}: x\\text{-bars }'+f2(g.AsBandX)+',\\;y\\text{-bars }'+f2(g.AsBandY)+'\\;\\mathrm{in^2}\\;\\Rightarrow\\;'+(s.okX&&s.okY?'\\text{OK}\\;\\checkmark':'\\textbf{REVIEW: add bars within }b_{slab}'):'\\text{not triggered}'));
+ b.appendChild(el('div','note sfNL',sfNL('How the tool applies 8.4.2.2.3 and 8.6.1.2:',[
+  ['b_slab:','the pedestal side across the bars + 1.5h each side, each side not past the footing edge (Table 8.4.2.2.3).'],
+  ['v_uv:','the direct shear stress V<sub>u</sub>/(b<sub>o</sub>d) alone, without the moment transfer.'],
+  ['REVIEW, not NG:','both are two-way slab rules. ACI 318-19 does not say whether 8.6.1.2 applies to a footing, so a shortfall asks for your decision: add bars within b<sub>slab</sub>, or accept with a reason.']])));
+}
 function renderPunching(parent){
  const b=secPanel(parent,'o-fd-punch','5.5  Two-Way (Punching) Shear \u2014 per Pedestal');
  {const wl=P2.bearing.filter(z=>z.wall&&z.wall.applied).map(z=>z.label);   /* SFWL */
@@ -9212,17 +9318,18 @@ function renderPunching(parent){
   ['Verify','the reduced perimeter by hand for governing cases.']])));
  /* M-4 render: gamma_f flexural transfer within the effective band */
  const gfBad=P2.punch.filter(z=>z.gfChk&&(!z.gfChk.okX||!z.gfChk.okY));
- if(gfBad.length)b.appendChild(el('div','warnbox','<b>Flexural moment transfer (\u03b3<sub>f</sub>) not developed</b> for '+gfBad.map(z=>z.label).join(', ')+': the bottom steel within the ACI 318-19 8.4.2.3.3 effective band (pedestal width + 1.5h each side) is less than that required to transfer the \u03b3<sub>f</sub> share of the interface moment. Concentrate additional bars within the band, or re-proportion. Detail in the table below.'));
+ if(gfBad.length)b.appendChild(el('div','warnbox','<b>Flexural moment transfer (\u03b3<sub>f</sub>) not developed</b> for '+gfBad.map(z=>z.label).join(', ')+': the bottom steel within the ACI 318-19 8.4.2.2.3 effective band (the pedestal side across the bars + 1.5h each side, not past the footing edge) is less than that required to transfer the \u03b3<sub>f</sub> share of the interface moment. Concentrate additional bars within the band, or re-proportion. Detail in the table below.'));
  if(P2.punch.some(z=>z.gfChk)){
   const tg=document.createElement('table');tg.className='tbl';
-  tg.innerHTML='<tr><th>Pedestal</th><th>Axis</th><th>\u03b3<sub>f</sub></th><th>band (in)</th><th>M<sub>f</sub> (k-ft)</th><th>A<sub>s</sub> req (in\u00b2)</th><th>A<sub>s</sub> in band (in\u00b2)</th><th>Status</th></tr>';
+  tg.innerHTML='<tr><th>Pedestal</th><th>Axis</th><th>\u03b3<sub>f</sub></th><th>b<sub>slab</sub> (in)</th><th>\u03b3<sub>f</sub>M<sub>sc</sub> (k-ft)</th><th>A<sub>s</sub> for \u03b3<sub>f</sub>M<sub>sc</sub> (in\u00b2)</th><th>A<sub>s,min</sub> 8.6.1.2 (in\u00b2)</th><th>A<sub>s</sub> in b<sub>slab</sub> (in\u00b2)</th><th>Status</th></tr>';
   P2.punch.forEach(pu=>{if(!pu.gfChk)return;const g=pu.gfChk;
-   [['about y (x-bars)',g.gfX,g.bandX,g.MfX,g.reqX,g.AsBandX,g.okX],
-    ['about x (y-bars)',g.gfY,g.bandY,g.MfY,g.reqY,g.AsBandY,g.okY]].forEach(r=>{
+   [['about y (x-bars)',g.gfX,g.bandX,g.MfX,g.reqX,g.AsBandX,g.okX,g.sm&&g.sm.trig?g.sm.reqX:null,!g.sm||g.sm.okX],
+    ['about x (y-bars)',g.gfY,g.bandY,g.MfY,g.reqY,g.AsBandY,g.okY,g.sm&&g.sm.trig?g.sm.reqY:null,!g.sm||g.sm.okY]].forEach(r=>{r[6]=r[6]&&r[8];
     const tr=document.createElement('tr');
-    tr.innerHTML='<td class="lft">'+pu.label+'</td><td class="lft">'+r[0]+'</td><td>'+f2(r[1])+'</td><td>'+f2(r[2])+'</td><td>'+f2(r[3])+'</td><td>'+f2(r[4])+'</td><td>'+f2(r[5])+'</td><td>'+(r[6]?'OK':'<b>ADD BARS</b>')+'</td>';
+    tr.innerHTML='<td class="lft">'+pu.label+'</td><td class="lft">'+r[0]+'</td><td>'+f2(r[1])+'</td><td>'+f2(r[2])+'</td><td>'+f2(r[3])+'</td><td>'+f2(r[4])+'</td><td>'+(r[7]==null?'not triggered':f2(r[7]))+'</td><td>'+f2(r[5])+'</td><td>'+(r[6]?'OK':'<b>ADD BARS</b> (REVIEW)')+'</td>';
     if(!r[6])tr.style.background='#fff8e1';tg.appendChild(tr);});});
-  b.appendChild(el('div','note','Flexural transfer of the unbalanced moment (ACI 318-19 8.4.2.3): the \u03b3<sub>f</sub> fraction must be carried by reinforcement concentrated within the effective band, the remainder by eccentric shear (the v<sub>u</sub> moment terms above).'));
+  b.appendChild(el('div','note','Flexural transfer of the unbalanced moment (ACI 318-19 8.4.2.2): the \u03b3<sub>f</sub> fraction must be carried by reinforcement concentrated within the effective band, the remainder by eccentric shear (the v<sub>u</sub> moment terms below).'));
+  sfdMinSteelNote(b);
   b.appendChild(tg);
  }
  const t=document.createElement('table');t.className='tbl';
@@ -9238,7 +9345,8 @@ function renderPunching(parent){
  const cand=P2.punch.filter(z=>!z.perimOutside);
  const gov=cand.length?cand.reduce((a,z)=>z.dcr>a.dcr?z:a,cand[0]):null;
  if(gov&&gov.detail){
-  b.appendChild(el('p','','Governing pedestal: <b>'+gov.label+'</b> ('+gov.pos+')'+(gov.govC?', governing combination: <b>'+gov.govC.cb.name+'</b>':'')+'.'));
+  b.appendChild(el('p','','Governing pedestal: <b>'+gov.label+'</b> ('+gov.pos+')'+(gov.govC?', governing combination: <b>'+gov.govC.cb.name+'</b>':'')+(gov.up?', <b>uplift</b> (the net shear on the section acts upward)':'')+'.'));
+  if(P2.punch.some(z=>z.nUp||z.up||z.other))b.appendChild(el('div','note','<b>Uplift:</b> '+P2.punch.filter(z=>z.other||z.up).map(z=>{const u=z.up?{Vu:z.detail.Vu,v:z.vuMax,phiVc:z.phiVc,dcr:z.dcr}:z.other;return sfEsc(z.label)+': V<sub>u</sub> = '+f2(u.Vu)+' k upward, v<sub>u</sub> = '+f2(u.v)+' psi vs \u03c6v<sub>c</sub> = '+f2(u.phiVc)+' psi, DCR '+f2(u.dcr);}).join('; ')+'. The same critical section is checked for the upward shear, with the average d of the top mat where both top mats are entered (otherwise the bottom-mat d).'));   /* SFRV-4 */
   const gped=R.peds[P2.punch.indexOf(gov)];
   if(gped)b.appendChild(punchingSVG(gov,gped));
   b.appendChild(eqBlock('Concrete two-way shear stress','ACI 318-19 22.6.5.2 (min of three) + size effect'+(gov.lamsNeg?'; \u03bb_s = 1.0, neglected per 13.2.6.2 (option)':''),
@@ -9247,7 +9355,7 @@ function renderPunching(parent){
    'v_c = '+f2(gov.vc)+'\\;\\mathrm{psi},\\;\\phi v_c = '+f2(gov.phiVc)+'\\;\\mathrm{psi}'+(P2.fc>10000?'\\quad(\\sqrt{f\'_c}\\le 100\\;\\mathrm{psi},\\;22.6.3.1)':'')));
   b.appendChild(eqBlock('Factored shear stress (direct + unbalanced moment)','ACI 318-19 8.4.4.2 / R8.4.4.2.3',
    'v_u = \\frac{V_u}{b_0 d} + \\frac{\\gamma_{v,x} M_{uy} c_x}{J_{c,x}} + \\frac{\\gamma_{v,y} M_{ux} c_y}{J_{c,y}},\\quad J_c = \\frac{d\\,c^3}{6}+\\frac{c\\,d^3}{6}+\\frac{d\\,c_\\perp c^2}{2}\\;\\text{(interior; truncated: from the faces that close)}',
-   'V_u = '+f2(gov.detail.Vu)+'\\;\\mathrm{k}\\;(P_u - \\textstyle\\int q\\,dA_{crit} + W_{u,body,crit}),\\;\\gamma_{v,x}='+f2(gov.detail.gvX)+',\\;\\gamma_{v,y}='+f2(gov.detail.gvY)+',\\;M_{uy}='+f2(gov.detail.MuY)+',\\;M_{ux}='+f2(gov.detail.MuX)+'\\;\\mathrm{k\\text{-}ft};\\; J_{c,x}='+f2(gov.detail.JcX)+',\\;J_{c,y}='+f2(gov.detail.JcY)+'\\;\\mathrm{in^4},\\;c_x='+f2(gov.detail.cExtX)+',\\;c_y='+f2(gov.detail.cExtY)+'\\;\\mathrm{in}',
+   'V_u = '+f2(gov.detail.Vu)+'\\;\\mathrm{k}\\;('+(gov.up?'|':'')+'P_u - \\textstyle\\int q\\,dA_{crit} + W_{u,body,crit}'+(gov.up?'|,\\text{ upward}':'')+'),\\;\\gamma_{v,x}='+f2(gov.detail.gvX)+',\\;\\gamma_{v,y}='+f2(gov.detail.gvY)+',\\;M_{uy}='+f2(gov.detail.MuY)+',\\;M_{ux}='+f2(gov.detail.MuX)+'\\;\\mathrm{k\\text{-}ft};\\; J_{c,x}='+f2(gov.detail.JcX)+',\\;J_{c,y}='+f2(gov.detail.JcY)+'\\;\\mathrm{in^4},\\;c_x='+f2(gov.detail.cExtX)+',\\;c_y='+f2(gov.detail.cExtY)+'\\;\\mathrm{in}',
    'v_u = '+f2(gov.detail.vshear)+' + '+f2(gov.detail.vmomX)+' + '+f2(gov.detail.vmomY)+' = '+f2(gov.vuMax)+'\\;\\mathrm{psi},\\;\\mathrm{DCR}=\\mathbf{'+f2(gov.dcr)+'}'+(gov.dcr<=1?'\\;\\checkmark':'\\;\\text{NG}')));
   if(Math.abs(gov.detail.lex||0)>1e-12||Math.abs(gov.detail.ley||0)>1e-12)b.appendChild(el('div','note','<b>Load offset on '+sfEsc(gov.label)+':</b> M<sub>ux</sub> and M<sub>uy</sub> above are the moments transferred at the pedestal base and include P<sub>u,a</sub>\u00b7e from the load point: P<sub>u,a</sub>e<sub>y</sub> = '+f2(gov.detail.Pa)+' \u00d7 '+f3(gov.detail.ley)+' = '+f2(gov.detail.PeMx)+' k-ft in M<sub>ux</sub>, P<sub>u,a</sub>e<sub>x</sub> = '+f2(gov.detail.Pa)+' \u00d7 '+f3(gov.detail.lex)+' = '+f2(gov.detail.PeMy)+' k-ft in M<sub>uy</sub> (ACI 318-19 8.4.4.2).'));   /* SFLO */
   b.appendChild(el('div','note sfNL',sfNL('M<sub>ux</sub>, M<sub>uy</sub> above are taken about the centroid of the critical section (ACI 318-19 8.4.4.2.2):',[   /* SFPC; SFNL */
@@ -9507,8 +9615,10 @@ function renderPedestalDesign(){
  intro.appendChild(el('div','note sfNL',sfNL('Each pedestal is classified and checked:',[   /* SFNL */
   ['Classified','as a pedestal (height ≤ 3× least plan dimension) or a column.'],
   ['Checked against:','axial–moment demand, tie provisions (ACI 318-19 25.7.2), longitudinal steel limits (1–8% A_g, min 4 bars), and slenderness.'],
-  ['Biaxial interaction:','reported via the axial demand ratio with the Bresler framework.'],
-  ['Slender pedestals:','moment magnification for slender pedestals is deferred to v2 (flagged).']])));
+  ['Biaxial interaction:','by strain compatibility at each strength combination\u2019s own P_u: |M_u| over \u03c6M_n in the direction of the moment (ACI 318-19 22.4), with the \u03c6P_n,max cap.'],
+  ['Slender pedestals:','the moments are magnified as a sway cantilever (ACI 318-19 6.6.4, k = 2.0), unstable or more than 1.4 times the first-order moment = NG (6.2.5.3).'],
+  ['Combinations:','every strength combination, including any for which the footing itself has no equilibrium: the pedestal actions do not depend on the soil.'],
+  ['Not checked:','ties around anchor bolts at the pedestal top (ACI 318-19 10.7.6.1.5): detail them with the anchorage.']])));
  const t=document.createElement('table');t.className='tbl';
  t.innerHTML='<tr><th>Pedestal</th><th>Class</th><th>b\u2093\u00d7b\u1D67\u00d7h (in)</th><th>n bars</th><th>A_st (in\u00b2)</th><th>\u03c1 (%)</th><th>\u03c6P_n,max (k)</th><th>P_u (k)</th><th>Axial DCR</th><th>P\u2013M ratio (own P_u)</th><th>Ties</th><th>Tie cover (in)</th><th>Slender?</th></tr>';
  const tw=t.cloneNode(true);tw.querySelector('th').textContent='Wall';   /* SFWD */
