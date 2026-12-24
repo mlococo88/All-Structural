@@ -9328,3 +9328,12 @@ index 32153e4..953d349 100644
   10. **Phone (≤ 600 px):** the 3D controls and legend stand below the view (they covered over half of it).
   11. `sfdStWord`: one status word for the dashboard and the Report's tables (INFO, item 5).
 - **Tests changed:** `spread-footing-drawing-marks` counts the four section-mark arrows apart from the callout arrows; `spread-footing-boussinesq` accepts "q_sur" set as a subscript, and checks a tap to within one screen pixel (0.176 ft at 390 px) in place of a fixed 0.03 ksf.
+
+## 2026-12-24 — SFRV-D: engineer decisions on the calculation review   [NO CODE CHANGE]
+- **Request:** the engineer accepted the recommendations put to them after the review (#2212, #2215). The tool already works this way.
+- **Decisions:**
+  1. ACI 318-19 8.6.1.2, minimum steel within b_slab (SFRV-7): a shortfall is **REVIEW**, not NG. The wording of the article is still to be read in the printed code (pending log).
+  2. γ_f moment-transfer steel, 8.4.2.2.3 (SFRV-3): a shortfall is **REVIEW**, not NG.
+  3. One-way shear at a hogging section with no top bars (SFRV-1): ρ_w = 0, φV_c = 0, **NG**.
+  4. Strength combinations with no equilibrium (SFRV-5): an **NG** row, and a footing row that would read PASS reads **REVIEW**.
+- **Where / Before / After:** no code, result, saved data or wording in the tool changes.
