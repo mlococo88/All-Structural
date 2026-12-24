@@ -282,6 +282,11 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
     if (out.R && out.R.p) delete out.R.p.phiBCC;
     if (out.tabs.params) out.tabs.params = out.tabs.params.replace(/ϕbccGusset plate basic corner check \(compression member[\s\S]*?6A\.6\.12\.6\.7bverify/, '');
     if (out.tabs.summary) out.tabs.summary = out.tabs.summary.replace(', BCC basic corner check', '');
+    // GPFEA (2026-12-24, finite element analysis option, off by default): three code parameters (used only by it), a hidden tab and a section
+    // of the Method tab. Additions only, removed in the same way.
+    if (out.R && out.R.p) for (const k of ['phiFE', 'phiFEL', 'feEps']) delete out.R.p[k];
+    delete out.tabs.fea;
+    if (out.tabs.method) out.tabs.method = out.tabs.method.replace(/Finite element analysis \(optional\)[\s\S]*?(?=RatingThe rating factor of each limit state)/, '');
     return out;
   },
   tableSel: 'input[data-k="members.0.fast.g"] + [data-sli="host"]',
