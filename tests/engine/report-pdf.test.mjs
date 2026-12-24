@@ -110,7 +110,7 @@ test('report-pdf: FALLBACK covers the missing glyphs with characters the embedde
   const faces = Object.entries(F.files).map(([k, v]) => [k, cmap(Buffer.from(v, 'base64'))]);
   const inAll = ch => ch.codePointAt(0) < 128 || faces.every(([, s]) => s.has(ch.codePointAt(0)));
   assert.ok(inAll('→') && inAll('φ') && inAll('◄') && !inAll('⇒'), 'cmap read');
-  for (const ch of '⇒∥↗⚠ℹ⊕∮∝ᵀₕᵧᵤₗₜₘₙₚₛₖᵢⱼᵥᵣᵨ◀⊗★◆⊥▸ᴄʀᴛᶠ') assert.ok(LY.FALLBACK[ch] != null, 'a fallback for ' + ch);
+  for (const ch of '⇒∥↗⚠ℹ⊕∮∝ᵀₕᵧᵤₗₜₘₙₚₛₖᵢⱼᵥᵣᵨ◀⊗★◆⊥▸ᴄʀᴛᶠ☐☑☒') assert.ok(LY.FALLBACK[ch] != null, 'a fallback for ' + ch);
   for (const [ch, to] of Object.entries(LY.FALLBACK)) {
     assert.ok(!inAll(ch), `${ch} is not in the fonts (a fallback is used only where the font has no glyph)`);
     for (const c of to) assert.ok(inAll(c), `${ch} -> ${to}: ${c} is in every embedded face`); }

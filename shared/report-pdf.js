@@ -99,7 +99,8 @@
   const FALLBACK = { '⇒': '→', '⇐': '←', '↗': '↑', '↖': '↑', '↘': '↓', '↙': '↓', '∥': '||', '⚠': '(!)', 'ℹ': '(i)', '⊕': '(+)', '∮': '∫',
     '∝': '~', 'ᵀ': 'T', '\u20d7': '', '◀': '◄', '▶': '►', '⊗': '(x)', '⊥': 'perp.', '★': '*', '◆': '◊', '▸': '›', 'ᴄ': 'C', 'ʀ': 'R', 'ᴛ': 'T', 'ᶠ': 'f',
     'ₕ': 'h', 'ₖ': 'k', 'ₗ': 'l', 'ₘ': 'm', 'ₙ': 'n', 'ₚ': 'p', 'ₛ': 's', 'ₜ': 't', 'ᵢ': 'i', 'ⱼ': 'j', 'ᵣ': 'r', 'ᵤ': 'u', 'ᵥ': 'v',
-    'ᵦ': 'β', 'ᵧ': 'y', 'ᵨ': 'ρ', 'ᵩ': 'φ', 'ᵪ': 'χ', 'ⁱ': 'i', '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', '⁺': '+', '⁼': '=', '⁽': '(', '⁾': ')' };
+    'ᵦ': 'β', 'ᵧ': 'y', 'ᵨ': 'ρ', 'ᵩ': 'φ', 'ᵪ': 'χ', 'ⁱ': 'i', '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')', '⁺': '+', '⁼': '=', '⁽': '(', '⁾': ')',
+    '☐': '[ ]', '☑': '[x]', '☒': '[x]' };
   /* atoms: words (one or more fragments, no break inside), glue (a breakable space) and hard breaks. A run is { t, f, s, z, dy, c, … } (text)
      or { box: { w, asc, desc }, … }, or { br: true }. measure(run) -> the width of run.t. */
   const metr = r => r.box ? { asc: r.box.asc - (r.dy || 0), desc: r.box.desc + (r.dy || 0) } : { asc: 0.93 * r.z - (r.dy || 0), desc: 0.27 * r.z + (r.dy || 0) };
@@ -410,9 +411,12 @@
       texts.forEach(([el, d]) => {
         if (!d.parentNode) return;
         if (!el.querySelector('tspan')) { d.textContent = clean(d.textContent); return; }
-        const segs = []; let i = 0;
-        const walk = n => { n.childNodes.forEach(c => { if (c.nodeType === 3) { const t = c.nodeValue; if (t.length) segs.push({ t, i, el: c.parentNode }); i += t.length; } else if (c.nodeType === 1 && c.tagName.toLowerCase() === 'tspan') walk(c); }); };
+        /* RPFIG: i counts the characters the browser lays out: a run of spaces is one, none at the start (unless white space is kept) */
+        const segs = []; let i = 0, sp = true; const keep = /pre|break-spaces/.test(getComputedStyle(el).whiteSpace);
+        const walk = n => { n.childNodes.forEach(c => { if (c.nodeType === 3) { let t = c.nodeValue; if (!keep) { t = t.replace(/[ \t\n\r]+/g, ' '); if (sp && t[0] === ' ') t = t.slice(1); if (t) sp = t.endsWith(' '); }
+          if (t.length) segs.push({ t, i, el: c.parentNode }); i += t.length; } else if (c.nodeType === 1 && c.tagName.toLowerCase() === 'tspan') walk(c); }); };
         walk(el);
+        [el, ...el.querySelectorAll('tspan')].forEach(n => { n.style.fontFamily = famOf(getComputedStyle(n)); });   // RPFIG: measured in the font the PDF writes (el is the staged copy)
         let pos; try { pos = segs.map(g => el.getStartPositionOfChar(g.i)); } catch (e) { d.textContent = clean(d.textContent); return; }
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); if (d.getAttribute('transform')) g.setAttribute('transform', d.getAttribute('transform'));
         segs.forEach((sg, k) => { if (!sg.t.trim()) return; const t = d.cloneNode(false), cs = getComputedStyle(sg.el);
@@ -836,7 +840,8 @@
         case 'trow': await drawRow(b, y); break;
         case 'group': { let yy = y + 2;
           for (const p of b.parts) { yy += p.mt || 0;
-            if (p.kind === 'fig') { if (p.img) { try { doc.addImage(p.img, 'PNG', x + p.x, yy, p.w, p.h); } catch (e) { warnings.push('figure image: ' + e.message); } } else await doc.svg(p.svg, { x: x + p.x, y: yy, width: p.w, height: p.h }); yy += p.h; }
+            if (p.kind === 'fig') { if (p.img) { try { doc.addImage(p.img, 'PNG', x + p.x, yy, p.w, p.h); } catch (e) { warnings.push('figure image: ' + e.message); } } else { doc.setFont(FAM.serif, 'normal');   // RPFIG: svg2pdf starts in the style last used (bold after a heading)
+              await doc.svg(p.svg, { x: x + p.x, y: yy, width: p.w, height: p.h }); } yy += p.h; }
             else yy = await drawLines(p.p, x, yy, W); }
           break; }
         default: break;

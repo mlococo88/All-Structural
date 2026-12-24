@@ -14,6 +14,9 @@
 //   6. (RPLAB, 2026-12-23) $…$ in a step label and note: set as notation, no "$" in the PDF text, an amount ($5) kept; a figure's <text> with
 //      a white halo (paint-order stroke) and a subscript <tspan>: both halos lie under both letters (before, the subscript's halo covered
 //      the letter before it);
+//   7. (RPFIG, 2026-12-24) a figure right after a bold heading: its labels are not bold; a label with double spaces and subscripts keeps its
+//      pieces in order and clear of each other (before: bold pieces at the places of the regular ones, the later ones moved right or the
+//      subscripts lost); ☐ ☑ ☒ written as [ ] and [x];
 //   no warnings at all, no console errors.
 //   node tests/smoke/report-pdf-fixes.mjs
 import path from 'path';
@@ -44,8 +47,9 @@ try {
     const M = { title: 'RPFIX check', code: 'display only', head: { left: ['RPFIX'], right: [''], foot: '' },
       sections: [{ id: 's1', title: 'Checks', subs: [
         { id: 'q1', title: 'Steps', items: [{ type: 'steps', scope: 'x', steps }] },
-        { id: 'q2', title: 'Glyphs', items: [{ type: 'note', text: 'GLYPHS: a ⇒ b, c ∥ d, ↗ up, ⚠ warn, ℹ info, ⊕ plus, ∮ loop, ∝ prop, Aᵀ, hₕ yᵧ uᵤ lₗ tₜ mₘ eₑ nₙ pₚ sₛ kₖ iᵢ jⱼ vᵥ xₓ rᵣ END' }] },
+        { id: 'q2', title: 'Glyphs', items: [{ type: 'note', text: 'GLYPHS: a ⇒ b, c ∥ d, ↗ up, ⚠ warn, ℹ info, ⊕ plus, ∮ loop, ∝ prop, Aᵀ, hₕ yᵧ uᵤ lₗ tₜ mₘ eₑ nₙ pₚ sₛ kₖ iᵢ jⱼ vᵥ xₓ rᵣ ☐ ☑ END' }] },
         { id: 'q3', title: 'SVG image', items: [{ type: 'figure', svg: fig, caption: 'Two SVG images' }] },
+        { id: 'q5', title: 'Label pieces', items: [{ type: 'figure', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 60" width="600" height="60"><text x="300" y="35" font-size="11" text-anchor="middle">PIECEONE wide label  ·  along  ·  h<tspan font-size="72%" dy="0.32em">SUBA</tspan><tspan dy="-0.23em">, MIDDLE</tspan><tspan font-size="72%" dy="0.32em">SUBB</tspan><tspan dy="-0.23em">  ·  PIECEEND</tspan></text></svg>' }] },
         { id: 'q4', title: 'Halo', items: [{ type: 'figure', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" width="300" height="60"><text x="20" y="35" font-size="16" fill="#123" stroke="#fff" stroke-width="3" style="paint-order:stroke">HALOLETTER<tspan baseline-shift="sub" font-size="11">HALOSUB</tspan></text></svg>', caption: 'A halo' }] }] }] };
     const res = await SharedReportPdf.build(M);
     const probe = MathJax.tex2svg('x^2 + \\alpha').querySelector('svg');
@@ -60,8 +64,10 @@ try {
   assert.equal(r.after, 'global', 'the page MathJax keeps fontCache "global"'); assert.ok(r.screenUse > 0, 'on-screen equations still use the global glyph cache');
   console.log(`ok   page MathJax fontCache "global" before and after; a screen equation still has ${r.screenUse} <use> glyphs`);
   const doc = await pdfjs.getDocument({ data: new Uint8Array(r.bytes), isEvalSupported: false, verbosity: 0 }).promise;
-  let text = '';
-  for (let i = 1; i <= doc.numPages; i++) text += (await (await doc.getPage(i)).getTextContent()).items.map(x => x.str).join(' ') + '\n';
+  let text = '', pieces = [];
+  for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i), it = (await pg.getTextContent()).items; text += it.map(x => x.str).join(' ') + '\n';
+    if (it.some(x => /PIECEONE/.test(x.str))) { await pg.getOperatorList(); const k0 = it.findIndex(x => /PIECEONE/.test(x.str)), k1 = it.findIndex(x => /PIECEEND/.test(x.str));
+      pieces = it.slice(k0, k1 + 1).filter(x => x.str.trim()).map(x => ({ t: x.str.trim(), x0: x.transform[4], x1: x.transform[4] + x.width, font: (pg.commonObjs.get(x.fontName) || {}).name || '' })); } }
   const g = /GLYPHS:([\s\S]*?)END/.exec(text); assert.ok(g, 'the glyph note in the PDF text');
   const gl = g[1].replace(/\s+/g, ' ');
   assert.ok(!gl.includes('?'), 'no "?" in the glyph note: ' + gl);
@@ -76,6 +82,10 @@ try {
   const hl = [...text.matchAll(/HALOLETTER|HALOSUB/g)].map(m => (m[0] === 'HALOSUB' ? 'S' : 'L')).join('');
   assert.ok(/^(LS|SL)(LS|SL)$/.test(hl), `the halos of the letters and of their subscript lie under both letters: ${hl}`);
   console.log(`ok   $…$ in a step label and note set as notation, an amount kept; halos under the letters (${hl})`);
+  assert.deepEqual(pieces.map(q => q.t.replace(/\s+/g, ' ')), ['PIECEONE wide label · along · h', 'SUBA', ', MIDDLE', 'SUBB', '· PIECEEND'], 'the pieces of the label, in order');
+  pieces.slice(1).forEach((q, i) => assert.ok(q.x0 > pieces[i].x1 - 0.6 && q.x0 < pieces[i].x1 + 2.5, `"${q.t}" starts where "${pieces[i].t}" ends: ${pieces[i].x1.toFixed(1)} / ${q.x0.toFixed(1)}`));
+  assert.ok(gl.includes('[ ] [x]'), 'the check boxes: ' + gl);
+  console.log('ok   a label with double spaces and subscripts after a bold heading: ' + pieces.map(q => `${q.t} ${q.x0.toFixed(0)}-${q.x1.toFixed(0)}`).join(' | '));
   await doc.destroy();
   assert.deepEqual(errs, [], 'console errors');
   console.log('ok   no console errors\nall passed');
