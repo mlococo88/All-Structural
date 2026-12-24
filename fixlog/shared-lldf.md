@@ -367,3 +367,9 @@ Engineer, 2026-12-22: "add the NEXT beam type to lldf": NEXT F only, the shared 
   input errors) with `psbridge-lldf-next` (18 passed); `tests/engine/lldf-hash.mjs` (0 results differ: every other type unchanged).
 - **Who loads it (§3):** `lldf.html` (uses the new type, fixlog/lldf.md NXLL); `apps/steel-bridge/`, `apps/ps-bridge/`: unchanged (they never pass
   type `'next'` to `memberDF` / `computeBridge`; PS Bridge calls `nextDF` itself). Saved data: none here.
+
+## 2026-12-24 — SHLL-W — The span length rule in words, beside the rule itself (`USE_L`)   [TEXT ONLY; no result changes]
+Engineer, 2026-12-24: "yes, fix the report wording" (the SHLL note of 2026-12-17: the LLDF app's sentence should come from the shared rules).
+- **New, exported:** `USE_L = { ref, text }`, before `useL`: the table (AASHTO LRFD 10th Ed. Table C4.6.2.2.1-1) and the rule `useL` applies, in words. `useL` itself is unchanged.
+- **Who uses it:** `lldf.html` (fixlog/lldf.md SHLL-W). `apps/steel-bridge/` and `apps/ps-bridge/` load the file and keep their own notes: unchanged.
+- **Check case:** spans 110 / 140 / 110 ft: positive moment and shear in span 2, L = 140 ft, also near a pier; negative moment and the reaction at pier 1, L = (110 + 140)/2 = 125 ft; the end reaction, 110 ft. The test SHLL-W in `tests/engine/sb-pier-lldf.test.mjs` checks the words against these.

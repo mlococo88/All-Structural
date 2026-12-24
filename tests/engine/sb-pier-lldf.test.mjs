@@ -4,6 +4,7 @@
 //   2. LL+IM reaction at an interior support: the pier region's g_V at L = ½(L₁ + L₂) (before: the larger g_V of the two adjacent spans).
 // Hand check: the built-in example (110 + 140 + 110 ft, continuous, girder type 1 on its design line G2, interior), 30° skew at every support.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 
@@ -71,6 +72,15 @@ test('SHLL-E: the shared rules: L per effect, the support factor, the taper', ()
   assert.equal(L.pierRun([5, -1, -2, -3, 4], 3, -1).join(), '3,2,1'); assert.equal(L.pierRun([5, -1], 0, 1).length, 0);
   assert.equal(L.supportG(1, [0.8, 0.9], [0.85]), 0.85); assert.equal(L.supportG(1, [0.8, 0.9], [null]), 0.9); assert.equal(L.supportG(2, [0.8, 0.9], [0.85]), 0.9);
   near(L.skewTaper(1.2, 0, 0, 100), 1, 1e-12, 'support'); near(L.skewTaper(1.2, 25, 0, 100), 1.1 / 1.2, 1e-12, 'quarter'); near(L.skewTaper(1.2, 50, 0, 100), 1 / 1.2, 1e-12, 'mid-span');
+});
+
+test('SHLL-W: the rule in words (USE_L) says what useL returns, and lldf.html shows it in its steps and Report', () => {
+  const L = W.SharedLLDF, T = L.USE_L.text, s = [110, 140, 110];
+  assert.equal(L.USE_L.ref, 'Table C4.6.2.2.1-1');
+  assert.match(T, /^Positive moment and shear use the span's own L, also inside a pier region\./); assert.equal(L.useL(s, 'M+', 1), s[1]); assert.equal(L.useL(s, 'V', 1), s[1]);
+  assert.match(T, /reaction at that support use the average of the two adjacent spans/); assert.equal(L.useL(s, 'M-', 1), 125); assert.equal(L.useL(s, 'R', 1), 125);
+  assert.match(T, /Negative moment elsewhere uses the span; the reaction at an end support, the end span\.$/); assert.equal(L.useL(s, 'M-span', 1), 140); assert.equal(L.useL(s, 'R', 3), 110);
+  const h = fs.readFileSync(path.join(ROOT, 'lldf.html'), 'utf8'); assert.equal((h.match(/SharedLLDF\.USE_L\.text/g) || []).length, 4); assert.ok(!/C4\.6\.2\.2\.1-2/.test(h));
 });
 
 test('LLTW: 90 % two-truck case for M⁻ only between the contraflexure points of a uniform load (3.6.1.3.1): built-in example, x = 78 ft −1511.8 → −1442.3 kip-ft per lane', () => {

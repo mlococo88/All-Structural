@@ -2553,3 +2553,21 @@ dead loads per stem as PS Bridge (NX-O2).
 **Check case.** Default layout, RIDOT 60 / 40, left CP-MTL3, no wearing surface entered: w = 457/144 × 0.150 = 0.4760 klf. Add the electrification barrier: 47 / 1000 = 0.047 klf. B1 takes 0.60 × 0.047 = 0.0282 klf, and the shares add up to 0.047. Before: no fence load. d_e, N_L and every live-load factor are the same with and without it.
 
 **Verified.** `tests/engine/lldf-hash.mjs`: 0 differ. New smoke `tests/smoke/lldf-railing.mjs` (23 checks); the other lldf smokes.
+
+## 2026-12-24 — SHLL-W — Continuous spans: which L each effect uses, in full, and the table number   [TEXT AND CODE REFERENCE; no computed value changes]
+
+**Request.** Engineer, 2026-12-24: "yes, fix the report wording" (pending item SHLL (2): state also that positive moment inside a pier region keeps the span's L, from the shared rule).
+
+**Changes** (`lldf.html`; the words are `SharedLLDF.USE_L`, `shared/lldf.js`)
+1. Worked step "Design span length for this region" (`memberSteps`). Before: "Positive moment/shear regions use the span itself; negative-moment regions between points of contraflexure and interior reactions use the average of the adjacent spans." After: "Positive moment and shear use the span's own L, also inside a pier region. Negative moment near an interior support, between the points of contraflexure under a uniform load on all spans, and the reaction at that support use the average of the two adjacent spans. Negative moment elsewhere uses the span; the reaction at an end support, the end span."
+2. Report, the design span length step (both the span and the pier region): the same text as its note. Before: the pier region had no note, the span region only its name.
+3. Note "Continuous spans" (Bridge tab and Report): the same text, and "for positive moment near a pier, take the factor of the span region, not the pier region".
+4. Code reference, six places (step, warning, note, two Report steps, the Report's reference list). Before: Table C4.6.2.2.1-2. After: Table C4.6.2.2.1-1, as the Steel Bridge and PS Bridge apps cite it.
+
+**Governing provision.** AASHTO LRFD 10th Ed. (2024) Art. 4.6.2.2.1, Table C4.6.2.2.1-1 (L for the distribution factor equations).
+
+**Check case.** Spans 110 / 140 / 110 ft. Region span 2: L = 140 ft. Region pier 1: L = (110 + 140)/2 = 125 ft. Both the same before and after.
+
+**Pending log cleaned** (`pending/lldf.md`): removed SHLL (its last open part is this entry), the pop-out windows (built, `shared/popout.js`) and the published worked examples (closed by the engineer 2026-12-13; reopen when a source is added: the PCI Bridge Design Manual examples were not compared, no copy on disk).
+
+**Verified.** `tests/engine/lldf-hash.mjs`: 0 differ, with the two old texts mapped to the new. New checks in `tests/engine/sb-pier-lldf.test.mjs` and `tests/smoke/lldf-display.mjs`.
