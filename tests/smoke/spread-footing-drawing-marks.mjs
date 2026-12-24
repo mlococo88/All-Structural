@@ -87,7 +87,9 @@ for (const [nm, B] of Object.entries(out)) {
   const leaders = B.E.filter(e => e.t === 'PL' && !e.closed && /REBAR$/.test(e.l) && e.pts.length === 3);
   check(leaders.length > 0 && leaders.every(L => arrows.some(a => Math.hypot(a.pts[0][0] - L.pts[0][0], a.pts[0][1] - L.pts[0][1]) < 1e-6)), 'LDRA: every callout leader (' + leaders.length + ') ends at its bar in a filled arrowhead');
   const sizeOk = arrows.every(a => { const S = B.S.find(s => B.E.indexOf(a) >= s.i0 && B.E.indexOf(a) < s.i1); const h = 0.1 * S.k, tip = a.pts[0], m = [(a.pts[1][0] + a.pts[2][0]) / 2, (a.pts[1][1] + a.pts[2][1]) / 2], w = Math.hypot(a.pts[1][0] - a.pts[2][0], a.pts[1][1] - a.pts[2][1]), len = Math.hypot(tip[0] - m[0], tip[1] - m[1]); return len <= 0.75 * h + 1e-6 && Math.abs(w / len - 0.8) < 1e-6; });
-  check(arrows.length === leaders.length && sizeOk, 'LDRA: ' + arrows.length + ' arrowheads, 0.75 h long (at most), width 0.8 x length');
+  const cuts = arrows.filter(a => /CUT$/.test(a.l));   // SFGX (2026-12-24): the view arrows of the four section marks on the plan
+  check(arrows.length - cuts.length === leaders.length && sizeOk, 'LDRA: ' + (arrows.length - cuts.length) + ' callout arrowheads, 0.75 h long (at most), width 0.8 x length');
+  check(cuts.length === 4 && cuts.every(a => { const i = B.E.indexOf(a), s = B.S.find(s => s.id === 'plan'); return i >= s.i0 && i < s.i1; }), 'section marks: 4 view arrows, all on the plan sheet');
   // LDRO
   let hits = [];
   B.S.forEach(s => { const E = B.E.slice(s.i0, s.i1), tb = textBoxes({ E }, X);

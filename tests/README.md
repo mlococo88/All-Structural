@@ -159,6 +159,13 @@ node tests/smoke/timber-aashto.mjs [--a <folder> | --ref <git ref>] [--shots <di
 # smoke above also checks the envelope cards, the diagrams, the demands in the left column and Strength II with a permit vehicle
 node tests/smoke/timber-aashto-t2.mjs [--shots <dir>]
 
+# Spread Footing: the calculation review of 2026-12-24 (SFRV-1 to SFRV-7), each against a value worked by hand in the test
+node tests/smoke/spread-footing-calc-review.mjs
+
+# Spread Footing: figures and layout (SFGX, SFUI): sections and markers at the governing locations with the design values, elevation caption,
+# pressure map maximum, 3D camera fit and corner pressures, section marks of the plan sheet, dashboard names, dropdown widths, Report copies
+node tests/smoke/spread-footing-figures.mjs
+
 # Spread Footing: no service combination with a bearing solution (SFNB): no console error, Bearing FAIL with a reason, card 2.6, Report;
 # a renderer that throws marks its tab "Out of date"
 node tests/smoke/spread-footing-nobear.mjs [--file <file or git ref>] [--shots <dir>]
