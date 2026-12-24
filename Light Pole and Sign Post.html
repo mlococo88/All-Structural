@@ -9926,9 +9926,9 @@ function ltsReportModel(){
     info:[['Project',activeProject||'Untitled'],['Date',new Date().toLocaleDateString()]], sections:secs};
 }
 function ltsReportRender(){
-  const host=$('ltsRptHost'); if(!host) return;
+  LPRP.ltsDoc=null; const host=$('ltsRptHost'); if(!host) return;
   if(!window.SharedReport||!window.SharedSteps){ host.innerHTML='<div class="flag bad">shared/report.js or shared/steps.js is not loaded.</div>'; return; }
-  try{ const M=ltsReportModel(); SharedReport.mount(host,M,{onGoto:lprGoto}); if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:(activeProject||'light_pole')+'-lrfdlts-report'}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }   // LPPDF: Save PDF
+  try{ const M=ltsReportModel(); LPRP.ltsDoc=SharedReport.mount(host,M,{onGoto:lprGoto}).doc; if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:(activeProject||'light_pole')+'-lrfdlts-report'}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }   // LPPDF: Save PDF
 }
 // ================= PROJECT MANAGEMENT + AUTOSAVE =================
 const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','cfLum','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsGamSat','gwDepth','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
@@ -10515,10 +10515,11 @@ window.addEventListener('beforeprint',()=>{
 });
 window.addEventListener('beforeprint',()=>{
   // LPRP: Ctrl+P while the Report tab is shown prints the shared report alone (shared/report.js layout and running header)
-  if(typeof lprActive==='function' && lprActive() && LPRP.doc){
+  const doc=codeMode==='lts'?LPRP.ltsDoc:LPRP.doc;   // LP9 (2026-12-24): the report of the mode shown (before: always the IBC report)
+  if(typeof lprActive==='function' && lprActive() && doc){
     if(document.body.classList.contains('rp-printing')) return;
     let box=$('rp-print'); if(!box){ box=document.createElement('div'); box.id='rp-print'; document.body.appendChild(box); }
-    box.innerHTML='<div class="rp"><article class="rp-doc">'+SharedReport.html(LPRP.doc,{lazy:false})+'</article></div>';
+    box.innerHTML='<div class="rp"><article class="rp-doc">'+SharedReport.html(doc,{lazy:false})+'</article></div>';
     document.body.classList.add('rp-printing'); return;
   }
 });

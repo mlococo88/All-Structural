@@ -3426,3 +3426,11 @@ Engineer's request: an in-depth review, then "Just fix all the issues you think 
 - **Stated in the tool (§6):** `LPF_NOM` under the shaft detail and in the report caption: first tie 2 in below the top, bars stopped at the cover, plate on the shaft top are drawn, not inputs.
 - **Governing provision:** none (display). **Check case:** default pole: the diagrams read w 2.56 kip/ft, V −6.60 kip at 4.39 ft, M 22.5 kip-ft at 0.94 ft, as worked in the Shaft tab.
 - **How verified:** `tests/lightpole-compare.mjs --a 6a84c01` (the LP7 commit) over 34 cases: no number changes; `node tests/check-syntax.mjs`; all twelve light-pole smokes. Smokes updated for the new layout and below-grade values: combo-view, drawings, projection, shaft-subtabs, watertable. **Other copies:** none.
+
+## 2026-12-24 — PR: claude/optimistic-cerf-9bbg0e (LP9): Ctrl+P in the LRFDLTS mode prints the LRFDLTS report   [output fix; no computed result changes]
+- **Where:** the `beforeprint` handler with the comment "LPRP: Ctrl+P while the Report tab is shown", and `ltsReportRender`.
+- **Problem:** the browser's Print (Ctrl+P, "Export PDF / Print") always printed the IBC report. In the LRFDLTS mode the page header said AASHTO LRFDLTS while the pages gave the IBC §1807.3 embedment and the IBC combinations. The "Print report" and "Save PDF" buttons were correct. **Reports printed that way in the LRFDLTS mode should be printed again.**
+- **Before:** `if(typeof lprActive==='function' && lprActive() && LPRP.doc){ … SharedReport.html(LPRP.doc,{lazy:false})`
+- **After:** `const doc=codeMode==='lts'?LPRP.ltsDoc:LPRP.doc;` … `lprActive() && doc` … `SharedReport.html(doc,{lazy:false})`, with `LPRP.ltsDoc=SharedReport.mount(host,M,{onGoto:lprGoto}).doc` in `ltsReportRender` (set to null first).
+- **Governing provision:** none. **Check case:** default pole, cables off, cohesive soil c = 1.0 ksf, LRFDLTS mode, Ctrl+P. Before: d = 5.53 ft (IBC §1807.3). After: L = 6.38 ft (Broms, C13.6.1.1), as on screen.
+- **How verified:** `tests/smoke/lightpole-report-pdf.mjs`: the sections printed by Ctrl+P = the sections of the report shown, in both modes; it fails on the code before. **Other copies:** none.
