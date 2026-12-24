@@ -278,3 +278,9 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   differs is the text of the Manual tab, in the default and the custom case; every other tab's text, the project `S` and the stored project are
   identical. `node tests/bpad-profis.mjs` had shown the computed results and the report text identical.
 - **Change:** `TOOLS.bpad.base = '745598c'` (`tests/smoke/list-input.mjs`). `shared/list-input.js` is not changed.
+
+## 2026-12-24 — BPSM (BasePlateAnchorDesigner, peak bearing pressure, §4) — RLI21: bpad part re-baselined on its own (tests only)
+- **Checked:** `--part bpad --a origin/main` (6ad9afd) against the BPSM code commit 734969cfea, word by word: only σ_max (e.g. 1.017 → 1.029 ksi), the bearing
+  D/C (0.368 → 0.372), the isostress labels and the new working of σ_max in the plate bending step differ (tabs 3, 4 and 8 of the default case, 3, 4
+  and 9 of the custom one). The project and the saved data are identical.
+- **Change:** `TOOLS.bpad.base = '734969cfea'` (was 745598c). `shared/list-input.js` is not changed.
