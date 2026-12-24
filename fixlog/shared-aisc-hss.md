@@ -55,3 +55,25 @@ var tl = p.grade.tRule === 'nom' ? '$t = t_{nom}$' : '$t = t_{des}$';   // after
 - `node tests/engine/run.mjs aisc-hss` passes.
 ### Other copies
 - The Steel Canopy Designer (separate repository) embeds this file; re-synced there after this change.
+
+## 2026-12-24: the shear and torsion limit notes print as math in the report (HSN2) (display only)
+### Where
+- `shared/aisc-hss.js`, `capSteps`, anchors `' vs $1.10\\sqrt{k_vE/F_y}$ = '` (shear) and `' (longer wall) vs $2.45\\sqrt{E/F_y}$ = '` (torsion).
+### Before / After
+```js
+' vs $1.10\\sqrt{k_vE/F_y}$ = '                  // before
+' vs ${}1.10\\sqrt{k_vE/F_y}$ = '                // after
+' (longer wall) vs $2.45\\sqrt{E/F_y}$ = '       // before
+' (longer wall) vs ${}2.45\\sqrt{E/F_y}$ = '     // after
+```
+### Problem
+- `shared/report.js` reads a `$` before a digit as an amount of money (anchor `const NT`), so these two notes showed their TeX source in the
+  report. `{}` prints nothing and opens the math. No computed value changes.
+### Governing provision
+- None (display). The limits are unchanged: AISC 360-16 G2-9 (k_v = 5, G4) and H3.1(b).
+### Check case
+- HSS6X6X1/4, A500 Gr. C: 1.10 sqrt(5 x 29000/50) = 59.2 and 2.45 sqrt(29000/50) = 59.0, before and after.
+### How verified
+- `node tests/engine/run.mjs aisc-hss` passes (it parses every note in KaTeX).
+### Other copies
+- The Steel Canopy Designer (separate repository) embeds this file; re-synced there after this change.
