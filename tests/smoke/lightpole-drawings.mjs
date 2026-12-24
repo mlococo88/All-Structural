@@ -80,7 +80,8 @@ try {
   ok(fl.same, 'fills off = fills on minus the fill SOLIDs');
 
   /* 4. selection */
-  await o.p.evaluate(() => switchTab('drawings')); await o.p.waitForSelector('#lpdPrintSel');
+  await o.p.evaluate(() => switchTab('drawings')); await o.p.click('#lpdMoreSel > summary');   // LP8: the selection is in a collapsed section
+  await o.p.waitForSelector('#lpdPrintSel');
   const full0 = await o.p.evaluate(() => LPDW.B.D.toDXF({ ltscale: 1 }));
   ok(await o.p.$eval('#lpdPrintSel', e => e.disabled), 'Print selected disabled with nothing ticked');
   const ids = await o.p.evaluate(() => LPDW.B.S.map(s => s.id + '|' + s.title));

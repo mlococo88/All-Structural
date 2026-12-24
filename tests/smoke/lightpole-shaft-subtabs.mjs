@@ -148,7 +148,7 @@ for (const [name, mut] of Object.entries(CASES)) {
           `strip, 4 · Reinforcement: "Detailing ${m[4]}" for the ${det.length} detailing limits${detBad.length ? ' (failed: ' + detBad.join('; ') + ')' : ''}; the entry is ${anyFail ? '' : 'not '}marked NG (${reo.filter(i => i.st === 'fail').length} of ${reo.length} checks fail)`);
         if (name === 'detail_ng') check(!strFail && detBad.length > 0 && st.reo.ng && m[2] === 'OK' && m[4] === 'NG', 'a failed detailing limit with passing strength checks still shows NG on the strip: ' + detBad.join(', '));
         if (name === 'shaft_ng') check(anyFail && st.reo.ng, 'a failing shaft: the entry is marked NG');
-        check(/M_[uF] [\d.,]+/.test(st.forces.v), `strip, 1 · Forces: "${st.forces.v}"`); }
+        check(/M_?[uF] [\d.,]+/.test(st.forces.v), `strip, 1 · Forces: "${st.forces.v}"`); }
       // a strip node opens its sub-tab; the key; not in the project
       await o.p.click('#lppShStrip .lppShNode[data-shgo="embed"]'); await o.p.waitForTimeout(150);
       { const S = await o.p.evaluate(SNAP), inState = await o.p.evaluate(() => /lpp_shaftSub|shaftSub|"embed"/.test(JSON.stringify(captureState())));   // eslint-disable-line no-undef

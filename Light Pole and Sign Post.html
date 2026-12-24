@@ -17,6 +17,7 @@
 <script src="shared/projects.js"></script>
 <script src="shared/projects-ui.js"></script>
 <script src="shared/github-sync.js"></script>   <!-- GHS (2026-11-05): copy of the saved projects to a private GitHub repository; off until set up -->
+<script src="apps/light-pole/lp-figures.js"></script><!-- LP8 (2026-12-24): the figures (window.LpFig): plan, elevation, shaft detail, soil load / shear / moment diagrams -->
 <script src="apps/light-pole/lts-engine.js"></script><!-- LTS-1 (2026-11-02): AASHTO LRFDLTS mode engine (window.LpLts) -->
 <style>
   /* LPTH (2026-11-02): suite theme, as BasePlateAnchorDesigner.html / apps/steel-bridge/index.html (navy header bar with the
@@ -36,6 +37,16 @@
   /* ---- header bar: title, project bar, mode description ---- */
   header.masthead{background:var(--navy-800);color:#fff;border-bottom:3px solid var(--navy-900);padding:8px 14px 8px;font-family:var(--font-ui);position:relative;z-index:20}
   .masthead .hdrRow{display:flex;justify-content:space-between;align-items:flex-start;gap:6px 14px;flex-wrap:wrap}
+  /* LP8 (2026-12-24): title and project bar on one line, one scope line; #lppAbout (description, full scope) opens with the button, and prints */
+  .masthead .hdrScope{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin-top:4px;font-size:8.5pt;color:#DCE4EE;line-height:1.4}
+  .masthead .hdrScope button{font:600 8.5pt var(--font-ui);color:#fff;background:transparent;border:0;padding:0 2px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .masthead .hdrScope button::after{content:" ▾"} .masthead .hdrScope button[aria-expanded="true"]::after{content:" ▴"}
+  @media screen{ #lppAbout:not(.on){display:none!important} .masthead .codetag{display:none}
+    header.masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;padding:6px 14px}
+    .masthead .hdrTitle{display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap}
+    .masthead .projbar{margin-top:0;align-self:center;justify-content:flex-end}
+    .masthead .hdrScope,.masthead .hdrInfo{grid-column:1/-1} }
+  @media screen and (max-width:900px){ header.masthead{display:block} .masthead .projbar{margin-top:6px;justify-content:flex-start} }
   .masthead .hdrTitle{min-width:0}
   .masthead .allToolsLink{font-size:11px;color:#C7D4E4;text-decoration:none}
   .masthead .allToolsLink:hover{color:#fff;text-decoration:underline}
@@ -165,6 +176,7 @@
   .mode-seg button:hover:not(.on){background:var(--slate-100)}
   .mode-seg button.on{background:var(--accent);color:#fff;font-weight:600}
   #modeSeg{margin-top:0}
+  .mIco{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.4}
   #alignAxisBtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
   details.broms-ref{border:1px solid #BFDBFE;border-left:4px solid var(--steel);background:#F8FBFF;border-radius:4px;padding:4px 10px}
   details.broms-ref>summary{color:var(--steel);font-weight:700}
@@ -194,6 +206,11 @@
   .resrow .k{font-size:13px;color:var(--slate-600)}
   .resrow .v{font-family:var(--font-doc);font-variant-numeric:tabular-nums;font-size:14px;font-weight:700}
   .big{font-size:15px}
+  /* LP8 (2026-12-24): labels, results, notes and legends in the UI font; the worked calculations keep the document font */
+  .resrow,.resrow .v,.headline .cell .num,.flag,.legend,.tbl-note,.verdict,.disclaim,.eq-ref,table.utiltbl,table.lppSumTbl{font-family:var(--font-ui)}
+  .resrow .k{font-size:12px} .resrow .v{font-size:12.5px;font-weight:600} .resrow .v.big{font-size:13.5px} .headline .cell .num{font-size:20px}
+  .flag{font-size:11.5px;line-height:1.45} table.tbl.utiltbl,table.tbl.lppSumTbl,.ltsSumTbl table.tbl,table.tbl.ltsSumTbl{font-family:var(--font-ui);font-size:11px} #page-summary .step-label{font:600 10pt var(--font-ui)}
+  .example-box .tbl-note,.example-box .eq-ref{font-family:var(--font-doc)}
   .headline{display:flex;gap:18px;flex-wrap:wrap;padding:10px 14px;margin:0 0 8px;background:var(--steel-soft);border:1px solid #BFDBFE;border-radius:6px}
   .headline .cell{flex:1;min-width:110px}
   .headline .cell .lab{font-family:var(--font-ui);font-size:8pt;letter-spacing:.08em;text-transform:uppercase;color:var(--steel);font-weight:600}
@@ -215,6 +232,8 @@
   table.tbl th{background:#EEF2F6;font-weight:700;vertical-align:bottom;font-size:11px;line-height:1.25;border-bottom:1px solid var(--slate-400)}
   table.tbl tr:hover td{background:var(--slate-50)}
   table.tbl td:first-child,table.tbl th:first-child{text-align:center}
+  table.tbl.lpTxtTbl th,table.tbl.lpTxtTbl td{text-align:left}   /* LP8: tables of words and values: read from the left */
+  #ltsBrkCard .card-body,#ltsDwgCard .card-body{font:12px/1.5 var(--font-ui)} ol.steps{font-family:var(--font-ui)}
   table.matrix{width:100%;border-collapse:collapse;font-family:var(--font-doc);font-variant-numeric:tabular-nums;font-size:12px;margin:8px 0}
   table.matrix th,table.matrix td{border:1px solid var(--line);padding:5px 8px;text-align:right}
   table.matrix th{vertical-align:bottom;line-height:1.25}
@@ -292,6 +311,14 @@
   @media print{.projbar{display:none!important}}
   .pairgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
   .pairgrid .card{margin-top:0}
+  /* LP8 (2026-12-24): the figures of apps/light-pole/lp-figures.js. .lpfPair: shaft detail and diagrams on one depth scale (the flex shares are the viewBox widths) */
+  .lpf{background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px}
+  .lpf svg{display:block;width:100%;height:auto;max-height:640px}
+  .lpfPair{display:flex;flex-wrap:wrap;align-items:flex-start;max-width:1060px}
+  .lpfPair svg{max-height:none}
+  .lpfPair>.lpfA{flex:400 1 0;min-width:300px} .lpfPair>.lpfB{flex:488 1 0;min-width:340px}
+  .lpfRead{min-height:1.4em;margin:4px 0 0}
+  @media(max-width:760px){.lpfPair>.lpfA,.lpfPair>.lpfB{flex:1 1 100%;min-width:0}}
   @media(max-width:1100px){.pairgrid{grid-template-columns:1fr}}
   .report .card-body{padding:0}
   .rpt-sec{border-bottom:1px solid var(--line)}
@@ -334,7 +361,8 @@
   .verdict .vhead{font-family:var(--font-ui);font-size:11pt;font-weight:700;letter-spacing:.06em}
   .verdict.ok .vhead{color:var(--ok)}
   .verdict.bad .vhead{color:var(--bad)}
-  .verdict .vsub{font-size:11.5px;color:#4d5866;margin-top:3px}
+  .verdict .vsub{font-size:11.5px;color:#334155;margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 18px}
+  .verdict .vopen{font:600 8.5pt var(--font-ui);letter-spacing:0;color:#92400E;background:#FFFBEB;border:1px solid var(--warn);border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
   .chipwrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
   .chk{font-family:var(--font-ui);font-size:8pt;padding:1px 7px;border-radius:4px;border:1px solid;white-space:nowrap}
   .chk.ok{color:var(--ok);border-color:#A7F3D0;background:#ECFDF5}
@@ -380,7 +408,8 @@
     .card{box-shadow:none;break-inside:avoid}
     body{background:#fff}
   }
-  .lpdBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px} .lpdSel{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;margin:0 0 6px;font-size:13px} .lpdSelCk{white-space:nowrap} .lpdHead{margin:6px 0} .lpdBox{border:1px solid var(--line);background:#fff}
+  .lpdBar{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font:9.5pt var(--font-ui)} .lpdSel{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;margin:6px 0;font:9pt var(--font-ui)}
+  .lpdMore{margin:0 0 6px;font:9.5pt var(--font-ui)} .lpdMore>summary{cursor:pointer;color:var(--steel);font-weight:600;font-size:9pt;padding:2px 0} .lpdHead{font-family:var(--font-ui);font-size:10pt} .lpdSel input[type=text]{font:9pt var(--font-ui);padding:3px 6px;border:1px solid var(--slate-300);border-radius:4px} .lpdSelCk{white-space:nowrap} .lpdHead{margin:6px 0} .lpdBox{border:1px solid var(--line);background:#fff}
   /* D11 links (CLAUDE.md §6): "Worked in: → Tab · Card" on screen, "see §n.k" in the report */
   .wkLink{font-size:11.5px;color:var(--slate-600);margin:4px 0 2px} a.wkA{color:var(--steel);text-decoration:none;cursor:pointer} a.wkA:hover{text-decoration:underline}
   td>a.wkA{font-size:11.5px}
@@ -442,11 +471,11 @@
   #codeSeg{margin-bottom:8px}
   /* LPSV (2026-11-02): sign views — the Drawings card also in the LRFDLTS sign mode; the 3D card (Geometry tab, both code modes; LPV3 2026-12-22: also the light pole) */
   body.lts-mode .tabpage > section.lpdCard.lpdLtsOn{display:block!important}
-  body.lts-mode .tabpage > #lp3dCard{display:block!important}
+  body.lts-mode .tabpage > #lp3dCard, body.lts-mode .tabpage > #lpfSchem{display:block!important}   /* LP8: plan and elevation in both code modes */
   .lp3dBar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
   .lp3dLay{display:flex;flex-wrap:wrap;gap:4px 14px;font:9pt var(--font-ui);margin-bottom:6px} .lp3dLay label{display:inline-flex;gap:4px;align-items:center;white-space:nowrap;cursor:pointer}
   .lp3dNarrow{display:none} @media(max-width:600px){.lp3dWide{display:none}.lp3dNarrow{display:inline}}
-  .lp3dWrap{position:relative;border:1px solid var(--line);background:#fff;overflow:hidden;max-width:100%} #lp3dCanvas{display:block;touch-action:none;cursor:grab;max-width:100%}
+  .lp3dWrap{position:relative;border:1px solid var(--line);background:#fff;overflow:hidden;max-width:100%} #lp3dCanvas{display:block;touch-action:none;cursor:grab;max-width:100%} #lp3dLab{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
   .lp3dHint{position:absolute;left:6px;top:4px;font:8pt var(--font-ui);color:#64748b;background:rgba(255,255,255,.85);padding:1px 4px;border-radius:3px;pointer-events:none}
   /* LPDC (2026-11-03): check summary panel, one line per check, collapsible; on screens >= 1500 px a 280 px left column that
      scrolls on its own (as Spread Footing, SFDC / SFDF). Screen only; the printed Report is unchanged. */
@@ -469,7 +498,9 @@
     .lpdCh:hover{background:var(--slate-50)} .lpdCh:focus-visible{outline:2px solid var(--blue-600);outline-offset:-1px}
     .lpdCh.pass{border-left-color:var(--ok)} .lpdCh.fail{border-left-color:var(--bad);background:#FEF2F2} .lpdCh.warn{border-left-color:var(--warn);background:#FFFBEB}
     .lpdCh .lpdX{grid-row:1;grid-column:1;margin:0;padding:0 3px;border:none;background:transparent;font-size:9px;color:var(--slate-700);line-height:1.2;cursor:pointer}
-    .lpdCh .lpdN{grid-row:1;grid-column:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .lpdCh .lpdN{grid-row:1;grid-column:2;overflow-wrap:anywhere}   /* LP8: a long name wraps (before: cut with …) */
+    .lpdCh.lpdLong .lpdR{grid-row:2;grid-column:2/-1;white-space:normal}
+    .lpdCh .lpdV,.lpdCh .lpdDC,.lpdCh .lpdRef{min-width:0}
     .lpdCh .lpdR{grid-row:1;grid-column:3;white-space:nowrap;color:var(--slate-700)}
     .lpdCh .lpdS{grid-row:1;grid-column:4;font-size:7.5pt;font-weight:700;white-space:nowrap}
     .lpdCh.pass .lpdS{color:var(--ok)} .lpdCh.fail .lpdS{color:var(--bad)} .lpdCh.warn .lpdS{color:var(--warn)} .lpdCh.na .lpdS{color:var(--slate-600)}
@@ -521,7 +552,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<header class="masthead">
+<header class="masthead"><!-- LP8 (2026-12-24): one compact band; the description and the full scope open with the button -->
   <div class="hdrRow">
     <div class="hdrTitle">
       <a class="allToolsLink noprint" href="tools.html" target="_top" title="Open the list of all tools">&larr; All tools</a>
@@ -536,10 +567,12 @@
     <span class="pb-status" id="projStatus" hidden>—</span><!-- STDS (2026-11-05): the header chip of the standard save shows the open project and its status -->
     <div class="pb-btns" id="hdrActs"></div><!-- LPHD (2026-11-05): Undo / Redo / Saved projects… are added here -->
   </div>
-  <div class="hdrInfo">
+  <div class="hdrScope"><span id="lppScopeLine">IBC 2021 · ASCE 7-16 · AISC 360-16 · ACI 318-19: site, parking, sports and private supports. Not for highway supports.</span>
+    <button type="button" class="noprint" id="lppAboutBtn" aria-expanded="false" aria-controls="lppAbout">Scope and method</button></div>
+  <div class="hdrInfo" id="lppAbout">
     <div class="sub" id="appSub">A pole carrying splayed catenary lighting cables plus its own wind. Each cable's dead, wind, ice, and wind-on-ice loads resolve to horizontal and vertical pole reactions; the unbalanced pull drives the IBC §1807.3 embedment and the ACI 318 shaft. Wind is enveloped at the worst direction for each component independently.</div>
+    <div class="lppScope" id="lppScope"><b>Scope (this mode):</b> IBC 2021 · ASCE 7-16 (adopted by IBC 2021; ice per ASCE 7-16 Ch. 10, t<sub>d</sub> by §10.4.6) · AISC 360-16 · ACI 318-19 — non-highway light poles and sign supports (site, parking, sports and private signs). AASHTO LRFDLTS highway supports have their own mode (code switch above the Light pole / Sign switch); do not use this mode for them.</div>
   </div>
-  <div class="lppScope" id="lppScope"><b>Scope (this mode):</b> IBC 2021 · ASCE 7-16 (adopted by IBC 2021; ice per ASCE 7-16 Ch. 10, t<sub>d</sub> by §10.4.6) · AISC 360-16 · ACI 318-19 — non-highway light poles and sign supports (site, parking, sports and private signs). AASHTO LRFDLTS highway supports have their own mode (code switch above the Light pole / Sign switch); do not use this mode for them.</div>
 </header>
 
 <div class="wrap">
@@ -554,8 +587,8 @@
           <button data-v="lts">AASHTO LRFDLTS</button>
         </div>
         <div class="mode-seg" id="modeSeg">
-          <button data-v="pole" class="on">🔦 Light pole</button>
-          <button data-v="sign">🪧 Sign</button>
+          <button data-v="pole" class="on"><svg class="mIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15V2M3 2h10M2 2v2h3V2M11 2v2h3V2M5 15h6"/></svg>Light pole</button>
+          <button data-v="sign"><svg class="mIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v7H2zM8 9v6M5 15h6"/></svg>Sign</button>
         </div>
         <div class="mode-seg" id="signPostSeg" style="margin-top:10px;display:none">
           <button data-v="1" class="on">Monopole (1 post)</button>
@@ -579,7 +612,7 @@
           <option value="1kto10k" selected>1,000 &lt; ADT ≤ 10,000</option>
           <option value="gt10k">ADT &gt; 10,000</option>
         </select></div></div>
-        <p class="tbl-note" id="ltsMriNote" style="margin:-4px 0 8px 0"></p>
+        <p class="tbl-note" id="ltsMriNote" style="margin:5px 0 8px 0"></p>
         <div class="row"><label>Source of V<span class="note">CTDOT (engineer, 2026-11-02): used V = max(map V below, 120 mph)</span></label><div class="ctl"><select id="ltsVSrc" class="combo-sel">
           <option value="map" selected>LRFDLTS map (enter V)</option>
           <option value="ctdot">CTDOT BDM §14.2.2: max(map V, 120 mph)</option>
@@ -596,13 +629,13 @@
         <div class="row"><label>Basic wind speed, V<span class="note">3-sec gust</span></label><div class="ctl"><input id="V" type="number" value="115"><span class="unit">mph</span></div></div>
         <div class="row"><label>Exposure</label><div class="ctl"><select id="expo"><option>B</option><option selected>C</option><option>D</option></select></div></div>
         <div class="row"><label>K<sub>zt</sub> topographic</label><div class="ctl"><input id="Kzt" type="number" value="1.0" step="0.05"><span class="unit">—</span></div></div>
-        <div class="row"><label>K<sub>d</sub> source<span class="note">ASCE 7-16 Table 26.6-1</span></label><div class="ctl"><select id="KdMode"><option value="auto" selected>Per component (Table 26.6-1)</option><option value="override">Single value (override)</option></select></div></div>
+        <div class="row"><label>K<sub>d</sub> source<span class="note">ASCE 7-16 Table 26.6-1</span></label><div class="ctl"><select id="KdMode"><option value="auto" selected>Per component</option><option value="override">Single value (override)</option></select></div></div>
         <div class="row"><label>K<sub>d</sub> directionality<span class="note">override value, used only when source = single value</span></label><div class="ctl"><input id="Kd" type="number" value="0.85" step="0.05"><span class="unit">—</span></div></div>
-        <p class="tbl-note" id="kdUsedNote" style="margin:-4px 0 8px 0"></p>
+        <p class="tbl-note" id="kdUsedNote" style="margin:5px 0 8px 0"></p>
         <p class="tbl-note" id="kdMigNote" style="margin:0 0 8px 0;display:none;color:#b45309"></p>
         <div class="row"><label>G gust factor</label><div class="ctl"><input id="G" type="number" value="0.85" step="0.05"><span class="unit">—</span></div></div>
         <div class="row"><label>Damping ratio, β<span class="note">for G<sub>f</sub> when n₁ &lt; 1 Hz (ASCE 7-16 §26.11.5)</span></label><div class="ctl"><input id="lppBeta" type="number" value="0.005" step="0.001" min="0.001"><span class="unit">—</span></div></div>
-        <p class="tbl-note" id="lppGfNote" style="margin:-4px 0 8px 0"></p>
+        <p class="tbl-note" id="lppGfNote" style="margin:5px 0 8px 0"></p>
       </div>
     </section>
 
@@ -627,10 +660,10 @@
         <div class="row" id="rowTwBase"><label>Wall thickness — base</label><div class="ctl"><input id="poleTwBase" type="number" value="0.25" step="0.0625"><span class="unit">in</span></div></div>
         <div class="row"><label>Yield strength, F<sub>y</sub><span class="note">steel: 50 ksi typ.</span></label><div class="ctl"><input id="poleFy" type="number" value="50" step="5"><span class="unit">ksi</span></div></div>
         <div class="row"><label>Material density<span class="note">steel: 490 pcf</span></label><div class="ctl"><input id="poleDen" type="number" value="490" step="10"><span class="unit">pcf</span></div></div>
-        <div class="row ibcOnly"><label>Pole/post C<sub>f</sub> source<span class="note">auto = ASCE 7-16 Fig. 29.4-1 by shape and h/D</span></label><div class="ctl"><select id="cfPoleMode" class="combo-sel"><option value="auto" selected>Auto — Fig. 29.4-1</option><option value="manual">Manual — enter C_f</option></select></div></div>
+        <div class="row ibcOnly"><label>Pole/post C<sub>f</sub> source<span class="note">auto = ASCE 7-16 Fig. 29.4-1 by shape and h/D</span></label><div class="ctl"><select id="cfPoleMode" class="combo-sel"><option value="auto" selected>Auto — Fig. 29.4-1</option><option value="manual">Manual — enter Cf</option></select></div></div>
         <div class="row ibcOnly" id="rowCfPoleSurf"><label>Round section, surface / shape<span class="note">for Fig. 29.4-1 (round only)</span></label><div class="ctl"><select id="cfPoleSurf" class="combo-sel"><option value="smooth" selected>Round, moderately smooth (galvanized / painted)</option><option value="rough">Round, rough (D′/D = 0.02)</option><option value="vrough">Round, very rough (D′/D = 0.08)</option><option value="poly">Hexagonal or octagonal (multi-sided)</option></select></div></div>
         <div class="row ibcOnly" id="rowCfPoleMan"><label id="poleCfLabel">Pole/post C<sub>f</sub><span class="note">manual value (ASCE 7-16 Fig. 29.4-1: h/D ≥ 25 → round smooth 0.7, round D√q<sub>z</sub> ≤ 2.5 → 1.2, hex/oct 1.4, square 2.0)</span></label><div class="ctl"><input id="cfPole" type="number" value="0.7" step="0.1"><span class="unit">—</span></div></div>
-        <p class="tbl-note ibcOnly" id="lppCfNote" style="margin:-4px 0 8px 0"></p>
+        <p class="tbl-note ibcOnly" id="lppCfNote" style="margin:5px 0 8px 0"></p>
         <p class="tbl-note ibcOnly" id="cfMigNote" style="margin:0 0 8px 0;display:none;color:#b45309"></p>
         <div class="row"><label>Misc. dead load<span class="note">self-weight added automatically</span></label><div class="ctl"><input id="DL" type="number" value="0" step="50"><span class="unit">lb</span></div></div>
       </div>
@@ -645,7 +678,7 @@
         <div class="row"><label>Panel weight<span class="note">total dead, both faces + frame</span></label><div class="ctl"><input id="signWt" type="number" value="200" step="50"><span class="unit">lb</span></div></div>
         <div class="row ibcOnly"><label>Force coeff. C<sub>f</sub> mode<span class="note">auto = ASCE 7-16 Fig. 29.3-1</span></label><div class="ctl"><select id="signCfMode" class="combo-sel">
           <option value="auto" selected>Auto — computed from B/s and s/h</option>
-          <option value="manual">Manual — override C_f</option>
+          <option value="manual">Manual — override Cf</option>
         </select></div></div>
         <div class="row ibcOnly" id="rowSignCfMan" style="display:none"><label>Override C<sub>f</sub><span class="note">applied to Cases A &amp; B</span></label><div class="ctl"><input id="signCfMan" type="number" value="1.20" step="0.05" min="0.1"><span class="unit">—</span></div></div>
         <div class="row" id="rowSpacing" style="display:none"><label>Post spacing<span class="note">between the two posts, panel centered<span class="ltsOnly">; LRFDLTS mode: drawings only, each post carries half the panel load (decision Q-C2)</span></span></label><div class="ctl"><input id="signSpacing" type="number" value="5" step="0.5"><span class="unit">ft</span></div></div>
@@ -703,9 +736,9 @@
       <div class="card-h"><span class="num">5</span><h2>Ice &amp; wind-on-ice</h2><span class="hint">ASCE 7 Ch.10</span></div>
       <div class="card-body">
         <div class="row"><label>Radial ice thickness, t<span class="note">nominal ice thickness from the ASCE 7-16 maps (Figs. 10.4-2 to 10.4-6, 500-year MRI; §10.4.2). With the map basis the tool takes t<sub>d</sub> = t·I<sub>i</sub>·f<sub>z</sub>·K<sub>zt</sub><sup>0.35</sup> (ASCE 7-16 §10.4.6, Eq. 10.4-5)</span></label><div class="ctl"><input id="tIce" type="number" value="0.5" step="0.25"><span class="unit">in</span></div></div>
-        <div class="row"><label>Ice thickness basis<span class="note">map value: t<sub>d</sub>(z) = t·f<sub>z</sub>·K<sub>zt</sub><sup>0.35</sup>·I<sub>i</sub> per height (ASCE 7-16 §10.4.6, Eq. 10.4-4 and 10.4-5); uniform: t used at every height as entered</span></label><div class="ctl"><select id="iceBasis" class="combo-sel"><option value="map" selected>Map value t → t_d(z) (ASCE 7-16 §10.4.6)</option><option value="design">Uniform design t_d (as entered)</option></select></div></div>
+        <div class="row"><label>Ice thickness basis<span class="note">map value: t<sub>d</sub>(z) = t·f<sub>z</sub>·K<sub>zt</sub><sup>0.35</sup>·I<sub>i</sub> per height (ASCE 7-16 §10.4.6, Eq. 10.4-4 and 10.4-5); uniform: t used at every height as entered</span></label><div class="ctl"><select id="iceBasis" class="combo-sel"><option value="map" selected>Map value t → td(z) (ASCE 7-16 §10.4.6)</option><option value="design">Uniform design td (as entered)</option></select></div></div>
         <div class="row" id="rowIceIi"><label>Ice importance factor, I<sub>i</sub><span class="note">on the ice thickness, from ASCE 7-16 Table 1.5-2 for the Risk Category (§10.4.4): 0.80 (I), 1.00 (II), 1.15 (III), 1.25 (IV)</span></label><div class="ctl"><input id="iceIi" type="number" value="1.0" step="0.05"><span class="unit">—</span></div></div>
-        <p class="tbl-note" id="iceNote" style="margin:-4px 0 8px 0"></p>
+        <p class="tbl-note" id="iceNote" style="margin:5px 0 8px 0"></p>
         <p class="tbl-note" id="iceMigNote" style="margin:0 0 8px 0;display:none;color:#b45309"></p>
         <div class="row"><label>Ice density</label><div class="ctl"><input id="iceDen" type="number" value="56" step="1"><span class="unit">pcf</span></div></div>
         <div class="row"><label>Wind-on-ice speed, V<sub>ice</sub><span class="note">concurrent gust, ASCE 7 ice-wind map</span></label><div class="ctl"><input id="Vice" type="number" value="50" step="1"><span class="unit">mph</span></div></div>
@@ -734,11 +767,11 @@
             <option value="clay">Clay, sandy/silty clay, clayey silt (CL, ML, MH, CH)</option>
             <option value="custom">Custom — from geotechnical report</option>
           </select></div></div>
-        <div class="tbl-note ibcOnly lpNL" id="soilClassNote" style="margin:-4px 0 8px 0"></div>
+        <div class="tbl-note ibcOnly lpNL" id="soilClassNote" style="margin:5px 0 8px 0"></div>
         <div class="row ibcOnly"><label>Lateral bearing S₁<span class="note" id="s1Src">psf/ft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="S1" type="number" value="150" step="10"><span class="unit">psf/ft</span></div></div>
         <div class="row ibcOnly"><label>Allowable bearing, q<sub>a</sub><span class="note">vertical, base of shaft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="qAllow" type="number" value="2.0" step="0.5"><span class="unit">ksf</span></div></div>
         <div class="row"><label>Groundwater<span class="note"><span class="ibcOnly">halves S₁ and q<sub>a</sub> (engineer's decision; IBC gives no value)</span><span class="ltsOnly">buoyant unit weight in the cohesionless Broms embedment</span></span></label><div class="ctl"><label class="card-toggle"><input type="checkbox" id="gwOn"><span>Water table is within the shaft depth</span></label></div></div>
-        <div class="tbl-note lpNL" id="gwNote" style="display:none;margin:-4px 0 8px 0"></div>
+        <div class="tbl-note lpNL" id="gwNote" style="display:none;margin:5px 0 8px 0"></div>
         <div class="subpanel ref" id="bromsPanel">
           <div class="sp-h"><span class="ibcOnly">Broms reference check — AASHTO LTS C13.6.1.1 <span class="ref-chip">reference only</span></span><span class="ltsOnly">Broms embedment — design method, LRFDLTS Art. 13.6.1.1, C13.6.1.1 <span class="ref-chip">required</span></span></div>
           <p class="tbl-note ltsOnly" style="margin:0 0 8px 0">Required in the LRFDLTS mode: the shaft embedment is designed by Broms with the factored groundline M<sub>F</sub>, V<sub>F</sub> (Shaft tab). Choose cohesive or cohesionless and enter the soil parameters from the geotechnical report.</p>
@@ -804,9 +837,9 @@
           </select></div></div>
         <div class="row"><label>Grade (ASTM F1554)</label>
           <div class="ctl"><select id="boltGrade" class="combo-sel">
-            <option value="36">Grade 36 — F_u = 58 ksi</option>
-            <option value="55" selected>Grade 55 — F_u = 75 ksi</option>
-            <option value="105">Grade 105 — F_u = 125 ksi</option>
+            <option value="36">Grade 36 — Fu = 58 ksi</option>
+            <option value="55" selected>Grade 55 — Fu = 75 ksi</option>
+            <option value="105">Grade 105 — Fu = 125 ksi</option>
           </select></div></div>
         <div class="row"><label>Number of bolts, n<sub>b</sub></label><div class="ctl"><input id="boltQty" type="number" value="6" step="1" min="3"><span class="unit">—</span></div></div>
         <div class="row"><label>Bolt circle dia., BC</label><div class="ctl"><input id="boltBC" type="number" value="16" step="1"><span class="unit">in</span></div></div>
@@ -906,22 +939,18 @@
     <div id="lppPs" class="lppShBox noprint" data-tab="post" style="display:none"><div class="lppLdStrip" id="lppPsStrip" aria-label="Post: governing result of each sub-tab"></div><div class="lppLdBar" id="lppPsBar" role="tablist" aria-label="Post sub-tabs"></div></div>
 
     <!-- 1. SCHEMATICS -->
-    <section class="card" data-tab="geometry">
-      <div class="card-h"><span class="num">1</span><h2>Schematics</h2><span class="hint">plan &amp; elevation</span></div>
+    <section class="card" id="lpfSchem" data-tab="geometry">
+      <div class="card-h"><h2>Plan and elevation</h2><span class="hint">to scale</span></div>
       <div class="card-body">
         <div class="pairgrid">
           <div>
-            <div class="subhead2">Plan view — looking down</div>
-            <div class="drawwrap"><div id="planDraw"></div></div>
-            <div class="legend">
-              <span><i class="swatch" style="background:#2f6f8f"></i>cable tension pull</span>
-              <span><i class="swatch" style="background:#b8431f"></i>net resultant</span>
-              <span><i class="swatch" style="background:#9aa3af"></i>cable run</span>
-            </div>
+            <div class="subhead2">Plan, looking down</div>
+            <div class="lpf"><div id="planDraw"></div></div>
+            <div class="legend" id="planLegend"></div>
           </div>
           <div>
-            <div class="subhead2">Elevation — to scale</div>
-            <div class="drawwrap"><div id="elevDraw"></div></div>
+            <div class="subhead2" id="elevHead">Elevation</div>
+            <div class="lpf"><div id="elevDraw"></div></div>
           </div>
         </div>
       </div>
@@ -1010,7 +1039,7 @@
 
     <!-- 2. POLE PROPERTIES -->
     <section class="card poleOnly" data-tab="geometry">
-      <div class="card-h"><span class="num">2</span><h2 id="polePropsTitle">Pole properties</h2><span class="hint" id="polePropsHint">tapered tube, 10 segments</span></div>
+      <div class="card-h"><h2 id="polePropsTitle">Pole properties</h2><span class="hint" id="polePropsHint">tapered tube, 10 segments</span></div>
       <div class="card-body">
         <div class="resrow" style="border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:8px"><span class="k">Computed pole self-weight (added to dead load)</span><span class="v" id="oPoleW">—</span></div>
         <div class="tbl-note lpNL"><div class="lpNLl">Pole discretized into 10 equal segments top→base.</div><ul class="lpNLu"><li><b class="lpNLk">Taper:</b> diameter and wall thickness vary linearly.</li><li><b class="lpNLk">Evaluated at each segment midpoint:</b> section properties and self-weight.</li><li><b class="lpNLk">Hollow circular section:</b> A = π/4(D₀²−Dᵢ²), I = π/64(D₀⁴−Dᵢ⁴), elastic S = I/(D₀/2), plastic Z = (D₀³−Dᵢ³)/6, r = √(I/A).</li></ul></div>
@@ -1119,7 +1148,7 @@
     <p class="tbl-note lppLdBack noprint" data-tab="shaft">Demand (ASD: embedment, soil bearing; LRFD: shaft): <a href="#" class="wkA" data-lpsub="base">Loading → Forces at the base</a> · <a href="#" class="wkA" data-lpsub="combos">Loading → Combinations</a></p>
     <!-- 6. POLE STRESS -->
     <section class="card poleOnly" data-tab="post">
-      <div class="card-h"><span class="num">6</span><h2>Pole combined stress</h2><span class="hint">AISC 360 · axial + bending</span></div>
+      <div class="card-h"><h2>Pole combined stress</h2><span class="hint">AISC 360 · axial + bending</span></div>
       <div class="card-body">
         <div class="resrow" style="border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:8px"><span class="k">Governing segment / interaction ratio</span><span class="v" id="oPoleGov">—</span></div>
         <div class="tbl-note lpNL"><div class="lpNLl">How the pole is checked:</div><ul class="lpNLu"><li><b class="lpNLk">Demand:</b> at each segment cut, the shear, moment and axial force from everything above are resolved along the governing wind direction (LRFD).</li><li><b class="lpNLk">Classification:</b> the section is classified per AISC (round → §F8, square/rect → §F7).</li><li><b class="lpNLk">Flexure:</b> the nominal flexural strength M_n is found from the plastic modulus.</li><li><b class="lpNLk">Compression:</b> the compressive strength P_n from Chapter E flexural buckling (K = 2.1).</li><li><b class="lpNLk">Interaction:</b> the two are combined with the §H1.1 interaction equation.</li><li><b class="lpNLk">Governing section:</b> a prismatic section is governed at its base; a tapered pole is scanned over all ten segments.</li></ul></div>
@@ -1145,6 +1174,9 @@
         <div class="resrow"><span class="k">Factored shear at grade</span><span class="v" id="oVu">—</span></div>
         <div class="resrow"><span class="k">Largest factored moment in the shaft, M<sub>u</sub></span><span class="v" id="oMuB">—</span></div>
         <div class="resrow"><span class="k">Largest factored shear in the shaft, V<sub>u</sub></span><span class="v" id="oVuB">—</span></div>
+        <div class="subhead2">Soil load, shear and moment below grade (LRFD)</div>
+        <div class="lpf lpfPair" style="max-width:560px"><div class="lpfB" id="shaftDiaF"></div></div>
+        <div class="tbl-note lpfRead" id="shaftReadF"></div>
         <div id="flags"></div>
         <details class="calc"><summary>Show force breakdown</summary>
           <div class="steps" id="stepsBox">—</div>
@@ -1201,7 +1233,7 @@
 
     <!-- 9. ANCHOR BOLTS -->
     <section class="card" data-tab="anchors" id="lpAnchCard">
-      <div class="card-h"><span class="num">A</span><h2>Anchorage</h2><span class="hint">anchor design in the Anchorage app · HANDOFF.md §4.11 / §4.12</span></div>
+      <div class="card-h"><h2>Anchorage</h2><span class="hint">anchor design in the Anchorage app · HANDOFF.md §4.11 / §4.12</span></div>
       <div class="card-body">
         <div class="tbl-note lpNL" style="margin-top:0"><div class="lpNLl">Send to the Base Plate &amp; Anchor Bolt Designer, which designs the anchorage:</div><ul class="lpNLu"><li><b class="lpNLk">Sent:</b> the anchor groups (one per post), the base plate, the shaft and every LRFD combination (ice combinations included; B₂·M; torsion).</li><li><b class="lpNLk">Basis:</b> factored, Light Pole sign convention (lightPole-v1), lb / lb-ft / in / psi.</li></ul></div>
         <p class="tbl-note" style="margin:0">Send / receive data: <a href="#" data-go-ho="1">Project tab → Hand-offs</a> (Send anchors to the Anchorage app, Export hand-off (JSON), Import result (JSON); HOC 2026-11-10).</p>
@@ -1210,7 +1242,7 @@
       </div>
     </section>
     <section class="card poleOnly" data-tab="anchors">
-      <div class="card-h"><span class="num">9</span><h2>Base plate</h2><span class="hint">double-nut, bending line at the pole face</span></div>
+      <div class="card-h"><h2>Base plate</h2><span class="hint">double-nut, bending line at the pole face</span></div>
       <div class="card-body">
         <div class="resrow"><span class="k">Base plate thickness</span><span class="v" id="oBoltBp">—</span></div>
         <details class="calc" open style="margin-top:12px"><summary>Base plate — worked calculation</summary>
@@ -1221,24 +1253,13 @@
 
     <!-- 10. SHAFT DETAIL -->
     <section class="card poleOnly" data-tab="geometry">
-      <div class="card-h"><span class="num">10</span><h2>Shaft detail</h2><span class="hint">reinforcement &amp; soil pressure, to scale</span></div>
+      <div class="card-h"><h2>Shaft detail</h2><span class="hint">to scale, with the factored soil load, shear and moment</span></div>
       <div class="card-body">
+        <div class="lpf lpfPair"><div class="lpfA" id="shaftElev"></div><div class="lpfB" id="shaftDia"></div></div>
+        <div class="tbl-note lpfRead" id="shaftRead"></div>
         <div class="pairgrid">
-          <div>
-            <div class="subhead2">Elevation — reinforcement &amp; soil reaction</div>
-            <div class="drawwrap"><div id="shaftElev"></div></div>
-            <div class="legend">
-              <span><i class="swatch" style="background:#b8431f"></i>vertical bars</span>
-              <span><i class="swatch" style="background:#2f6f8f"></i>ties</span>
-              <span><i class="swatch" style="background:#c9a15a"></i>soil reaction</span>
-            </div>
-          </div>
-          <div>
-            <div class="subhead2">Section — top (anchor zone)</div>
-            <div class="drawwrap"><div id="shaftSecTop"></div></div>
-            <div class="subhead2" style="margin-top:10px">Section — below anchor zone</div>
-            <div class="drawwrap"><div id="shaftSecBot"></div></div>
-          </div>
+          <div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop"></div></div></div>
+          <div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot"></div></div></div>
         </div>
       </div>
     </section>
@@ -1252,7 +1273,7 @@
     </p>
 
     <!-- 11. FULL CALCULATION REPORT -->
-    <section class="card lpdCard" data-tab="drawings"><div class="card-h"><span class="num">D</span><h2>Drawings</h2><span class="hint">to scale · DXF</span></div><div class="card-body" id="lpdHost"></div></section>
+    <section class="card lpdCard" data-tab="drawings"><div class="card-h"><h2>Drawings</h2><span class="hint">to scale · DXF</span></div><div class="card-body" id="lpdHost"></div></section>
     <section class="card lprCard" data-tab="report"><div class="card-body" id="lprHost"></div></section>
   </div>
 </div>
@@ -1478,6 +1499,7 @@ let appMode='pole', signPosts=1;
 // a save without it opens in 'ibc' (identical results).
 let codeMode='ibc';
 // ---- LTS-1 (2026-11-02): code mode (IBC / AASHTO LRFDLTS) ----
+if($('lppAboutBtn')) $('lppAboutBtn').addEventListener('click',()=>{ const on=$('lppAbout').classList.toggle('on'); $('lppAboutBtn').setAttribute('aria-expanded',on?'true':'false'); });   // LP8
 let LPP_IBC_HEAD=null;   // the masthead code tag and scope line of the IBC mode, as written in the HTML
 function lppApplyCode(){
   const lts=codeMode==='lts', sign=appMode==='sign';
@@ -1490,6 +1512,8 @@ function lppApplyCode(){
       tag.innerHTML='<b>AASHTO LRFDLTS</b>1st Ed. (2015) + 2017 Interim<br>highway supports';
       sc.innerHTML='<b>Scope (this mode):</b> '+lppEsc(LpLts.BASIS)+' — highway luminaire poles and ground-mounted (roadside) sign supports. Cables are not supported in this mode.';
     } else { tag.innerHTML=LPP_IBC_HEAD.tag; sc.innerHTML=LPP_IBC_HEAD.scope; }
+    if($('lppScopeLine')) $('lppScopeLine').textContent=lts?'AASHTO LRFDLTS 1st Ed. (2015) with the 2017 Interim: highway luminaire poles and ground-mounted (roadside) signs. No cables.'
+      :'IBC 2021 · ASCE 7-16 · AISC 360-16 · ACI 318-19: site, parking, sports and private supports. Not for highway supports.';   // LP8
   }
   const cn=$('ltsCableNote'); if(cn) cn.style.display=sign?'none':'';
   const ra=$('rowLtsAdt'); if(ra) ra.style.display=sign?'none':'';
@@ -2774,7 +2798,7 @@ let __manPart=null;
 function renderManual(){
   const pg=$('page-manual'); if(!pg) return;
   if(!__manPart || !MANUAL[__manPart]) __manPart=MANUAL_ORDER[0];
-  let H=`<section class="card"><div class="card-h"><span class="num">?</span><h2>User &amp; technical manual</h2><span class="hint">how the tool works &amp; what it assumes</span></div><div class="card-body">`;
+  let H=`<section class="card"><div class="card-h"><h2>User &amp; technical manual</h2><span class="hint">how the tool works &amp; what it assumes</span></div><div class="card-body">`;
   H+=`<div class="manNav">`;
   MANUAL_ORDER.forEach(id=>{ H+=`<button class="manNavBtn${id===__manPart?' active':''}" data-man="${id}">${MANUAL[id].title}</button>`; });
   H+=`</div><div class="manBody">${manRender(MANUAL[__manPart].blocks)}</div>`;
@@ -3064,7 +3088,7 @@ manPart("p3","3. Output Reference",[
 {nl:["Check summary panel (2026-11-03): a short list of every check, one line each.", [["Each line:", "name, D/C (or the failing condition where the ratio is not what fails) and status, with a count of NG / REVIEW items."], ["Opening a line:", "NG and REVIEW lines open to show the result and the reference; \u25b8 opens any line, and a click on a line opens the card where that check is worked."], ["Where it sits:", "on screens 1200 px and wider it is a column on the left (\u00ab shrinks it to a strip); on narrower screens it sits above the output tabs (Hide / Show checks)."], ["Contents:", "it lists the same checks as this tab (IBC mode) or the LRFDLTS summary (LRFDLTS mode), shows the input errors instead when there are any, and is not printed."]]],c:"manP"},
 
 {h3:"3.1.1 Verdict banner and strip"},
-{nl:["The banner states either <b>ALL CHECKS PASS</b>, naming the governing utilisation, or <b>N CHECKS FAIL</b>, naming each failure.", [["Chips:", "below it, one chip per check gives a green tick or a red cross."], ["Two posts:", "in two-post sign mode each chip is labelled P1 or P2, so a failure is attributed to the post that has it."]]],c:"manP"},
+{nl:["The banner states either <b>CHECKS IN THIS TOOL PASS</b> or <b>N CHECKS FAIL</b>, naming each failure.", [["Below the verdict:", "the largest strength D/C with its name, whether the detailing limits (steel ratio, bar and tie spacing, D/t) are met, and the state of the anchor rods, which are checked in the Anchorage app only."], ["Chips:", "below it, one chip per check gives a green tick or a red cross."], ["Two posts:", "in two-post sign mode each chip is labelled P1 or P2, so a failure is attributed to the post that has it."]]],c:"manP"},
 {key:"The verdict covers <b>design</b> checks only. The Broms reference comparison is deliberately excluded \u2014 it is not a code check and must never turn the verdict red."},
 
 {h3:"3.1.2 Design summary"},
@@ -3385,7 +3409,7 @@ manPart("p5","5. Verification",[
 manPart("pL","L. AASHTO LRFDLTS Mode",[
 {h:"L.1 What it is"},
 {nl:["The code switch at the top of the input column selects <b>IBC 2021 \u00b7 ASCE 7-16</b> (the original mode) or <b>AASHTO LRFDLTS</b>.", [["AASHTO LRFDLTS:", "the AASHTO LRFD Specifications for Structural Supports for Highway Signs, Luminaires, and Traffic Signals, 1st Edition (2015) with the 2017 Interim Revisions; later interims are not applied."], ["Covers:", "highway luminaire poles with arm-mounted fixtures and ground-mounted (roadside) monopost and two-post signs."], ["Cables", "are not supported in this mode."], ["Saved:", "the mode is saved with the project (older projects open in the IBC mode with identical results)."]]],c:"manP"},
-{nl:["Known limits of the LRFDLTS mode (accepted by the engineer, 2026-11-02):", ["the soil torsional resistance of the shaft is not checked (Art. 13.6 gives no method);", "the dimensioned drawings and DXF are produced in the IBC mode only;", "8-, 12- and 16-sided sections are not built;", "mast arms, high-mast towers (55 ft and taller: warning) and fatigue design are outside the mode."]],c:"manNote"},
+{nl:["Known limits of the LRFDLTS mode (accepted by the engineer, 2026-11-02):", ["the soil torsional resistance of the shaft is not checked (Art. 13.6 gives no method);", "8-, 12- and 16-sided sections are not built;", "mast arms, high-mast towers (55 ft and taller: warning) and fatigue design are outside the mode."]],c:"manNote"},
 {h:"L.2 Inputs"},
 {ul:["Card 1 <b>LRFDLTS criteria</b>: risk category and ADT (Table 3.8-1 → MRI; roadside signs 10 yr), basic wind speed V for that MRI (or the <b>Source of V</b> “CTDOT BDM §14.2.2”: V stays the map value you enter, and the V used is max(map V, 120 mph), shown in a worked step with the governing value), service wind speed (10-yr), square-tube corner ratio r<sub>s</sub> (drag) and inside corner radius r<sub>i</sub> (flat width, torsion), clear zone (breakaway checklist), base weld, Owner-specified ice.","The pole/post, fixtures, sign, shaft, Broms soil, anchor and base-plate inputs are shared with the IBC mode. The Broms soil model must be selected: it gives the LRFDLTS embedment."]},
 {h:"L.3 What is computed (articles of the 1st Ed. with the 2017 interim)"},
@@ -3403,7 +3427,7 @@ manPart("pL","L. AASHTO LRFDLTS Mode",[
 {h:"L.4 Decisions recorded (docs/lts-mode-plan.md §4)"},
 {ul:["Accepted by the engineer (2026-11-02): ice in Strength I only (Q-C1); no eccentric case for two-post signs (Q-C2); bending-line base plate labelled as an engineering method (Q-C3); Broms + ACI 318-19 shaft (Q-C4); K<sub>d</sub> of the post for a sign (Q-C5); square C<sub>d</sub> for rectangular tubes (Q-C6); Broms φ = 1.0 (Q-C7); shear span = height (Q-C8); pole-top fixture width √EPA.","Deflection (Q-B4, 2026-11-02; slope revised 2026-11-07, LPM4): the 10 % H luminaire limit is a check; the 0.35 in/ft slope is a check for a pole with an unbalanced arm-mounted dead load (a moment load application) and information otherwise; the 2.5 % H limit is information; base weld per AWS D1.1 / AISC 360-16 §J2.4 accepted (Q-B5); square/rect. tubes: with the inside corner radius, Eq. 5.7.2-1 and the smaller of the Table B.3-1 and AISC torsional constants (Table B.3-1 \u2018s\u2019 undefined); without it, b = B − 3t and the AISC constant (Q-C9, Q-C10) — both accepted."]},
 {h:"L.5 Outputs"},
-{nl:["The tabs in this mode:", [["Summary", "(verdicts and status),"], ["Loading", "(MRI, combinations, wind, base actions),"], ["Post", "(member check, deflection, fatigue),"], ["Anchorage", "(hand-off, base plate, weld),"], ["Shaft", "(Broms, ACI cage),"], ["Report", "(the LRFDLTS calculation report),"], ["Geometry", "(input summary)"], ["Drawings", "(general notes; the dimensioned drawings are produced in the IBC mode only)."]]],c:"manP"}
+{nl:["The tabs in this mode:", [["Summary", "(verdicts and status),"], ["Loading", "(MRI, combinations, wind, base actions),"], ["Post", "(member check, deflection, fatigue),"], ["Anchorage", "(hand-off, base plate, weld),"], ["Shaft", "(Broms, ACI cage),"], ["Report", "(the LRFDLTS calculation report),"], ["Geometry", "(plan, elevation, 3D view, input summary, shaft detail with the soil load, shear and moment),"], ["Drawings", "(the dimensioned sheets and the DXF, with the embedment L by Broms and the ACI 318-19 cage)."]]],c:"manP"}
 ]);
 manPart("pA","A. Notation &amp; References",[
 {h:"A.1 Notation"},
@@ -3524,19 +3548,31 @@ function collectChecks(ctx){
     push('Round HSS D/t < 0.45E/Fy','AISC 360-16 §F8 scope',pstress.lim.maxSl,pstress.lim.dtLim,'—',pstress.lim.dtOK);
   return C;
 }
+// LP8 (2026-12-24): the verdict banner of the Summary (both code modes): fails, else the largest strength D/C; the detailing limits as met / not
+// met (a tie spacing at its limit is not a stress ratio); the state of the anchor rods, which this tool does not check. checks: {name,ratio,ok,label}
+const LPP_DETAILING=['Longitudinal steel, min','Longitudinal steel, max','Bar clear spacing','Tie spacing','Tie size','Tie spacing, shear','Round HSS D/t < 0.45E/Fy'];
+function lppVerdictHTML(checks){
+  const fails=checks.filter(c=>!c.ok), nm=c=>lppEsc(c.name)+(c.label?' ('+lppEsc(c.label)+')':''), det=checks.filter(c=>LPP_DETAILING.indexOf(c.name)>=0), str=checks.filter(c=>LPP_DETAILING.indexOf(c.name)<0&&c.ratio!=null&&!isNaN(c.ratio));
+  const w=str.length?str.reduce((a,x)=>x.ratio>a.ratio?x:a):null, ag=[];
+  if(LPP_ANCH&&typeof lppAnchorChip==='function') LPP_ANCH.groups.forEach(g=>{ const c=lppAnchorChip(g.id), n=LPP_ANCH.groups.length>1?g.label+': ':'';
+    ag.push([n+(c.state==='ok'?'D/C '+(isFinite(c.dcr)&&c.dcr!=null?fmt(c.dcr,2):'∞'):c.state==='stale'?'result out of date':c.state==='error'?'result not readable':'not checked yet'), c.state==='ok'&&c.dcr<=1&&c.ok!==false]); });
+  const L=[];
+  if(fails.length) L.push(['Not OK:',fails.map(nm).join(' · ')]);
+  if(w) L.push(['Largest strength D/C:',`${isFinite(w.ratio)?fmt(w.ratio,2):'∞'}, ${nm(w)}`]);
+  if(det.length) L.push(['Detailing limits:',det.every(c=>c.ok)?'met':'not met']);
+  L.push(['Anchor rods (Anchorage app):',ag.length?lppEsc(ag.map(a=>a[0]).join('; ')):'not checked yet']);
+  const open=!fails.length&&!(ag.length&&ag.every(a=>a[1]));
+  return `<div class="verdict ${fails.length?'bad':'ok'}">
+      <div class="vhead">${fails.length?fails.length+' CHECK'+(fails.length>1?'S':'')+' FAIL':'CHECKS IN THIS TOOL PASS'}${open?' <span class="vopen">anchor rods open</span>':''}</div>
+      <div class="vsub">${L.map(x=>`<span><b>${x[0]}</b> ${x[1]}</span>`).join('')}</div></div>`;
+}
 function summaryHTML(ctx){
   const {inp,stacks,mode}=ctx;
   const allChecks=[].concat(...stacks.map(st=>collectChecks({found:st.found,pstress:st.pstress,inp,label:st.label})));
   const fails=allChecks.filter(c=>!c.ok);
-  const worst=allChecks.reduce((a,x)=>x.ratio>a.ratio?x:a,{ratio:0,name:'—'});
   let H='';
   // ---- verdict banner ----
-  const allOK=fails.length===0;
-  H+=`<div class="verdict ${allOK?'ok':'bad'}">
-      <div class="vhead">${allOK?'ALL CHECKS PASS':(fails.length+' CHECK'+(fails.length>1?'S':'')+' FAIL')}</div>
-      <div class="vsub">${allOK
-        ? `Governing utilization ${fmt(100*worst.ratio,0)}% — ${worst.name}${worst.label?' ('+worst.label+')':''}.`
-        : fails.map(f=>f.name+(f.label?' ('+f.label+')':'')).join(' · ')}</div></div>`;
+  H+=lppVerdictHTML(allChecks);   // LP8
   // ---- verdict strip ----
   H+=`<div class="chipwrap">`;
   allChecks.forEach(c=>{H+=`<span class="chk ${c.ok?'ok':'bad'}">${c.ok?'✓':'✕'} ${c.name}${c.label?' · '+c.label:''}</span>`;});
@@ -3555,10 +3591,10 @@ function summaryHTML(ctx){
   if(stacks.some(st=>st.found&&st.found.Tu>0))
     warnL.push((mode==='sign'?'Monopost torsion from the eccentric sign wind (Cases B/C)':'Torsion from the wind on offset fixtures and arms')+': the <b>torsional resistance of the soil around the shaft is NOT CHECKED</b> — verify with the geotechnical engineer.');
   if(inp.gwOn) warnL.push('<b>Groundwater:</b> '+lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value. Verify with the geotechnical engineer "+lppLink('emb',0)+'.');   // GWT
-  if(warnL.length) H+=`<div class="flag lpNL" style="background:#fbeeea;border-color:#e0a390;color:#8a2318;margin:8px 0">${lpNL('Not checked, or to verify:',warnL)}</div>`;   // LPNL
+  if(warnL.length) H+=`<div class="flag lpNL" style="margin:8px 0">${lpNL('Not checked, or to verify:',warnL)}</div>`;   // LPNL
   // ---- design summary ----
   H+=`<div class="step-label" style="margin-top:14px">Design — as ${stacks[0].found.reo.manual?'specified (check mode)':'designed'}</div>`;
-  H+=`<table class="tbl"><tr><th style="text-align:left">Item</th>${stacks.map(st=>`<th>${st.label||'Value'}</th>`).join('')}</tr>`;
+  H+=`<table class="tbl lppSumTbl lpTxtTbl"><tr><th style="text-align:left">Item</th>${stacks.map(st=>`<th>${st.label||'Value'}</th>`).join('')}</tr>`;
   const drow=(k,fn)=>{H+=`<tr><td style="text-align:left">${k}</td>${stacks.map(st=>`<td>${fn(st)}</td>`).join('')}</tr>`;};
   drow('Shaft',st=>`${inp.shaftShape==='square'?'':'Ø'}${fmt(inp.b,2)} ft${inp.shaftShape==='square'?' sq':''}`);
   drow('Embedment depth, d',st=>`${fmt(st.found.d,2)} ft`);
@@ -3571,7 +3607,7 @@ function summaryHTML(ctx){
   H+=`</table>`;
   // ---- governing demands ----
   H+=`<div class="step-label" style="margin-top:14px">Governing demands</div>`;
-  H+=`<table class="tbl"><tr><th style="text-align:left">Path</th><th>Combination</th><th>Wind</th><th>P (lb)</th><th>M (lb·ft)</th><th>h = M/P (ft)</th><th>N (lb)</th><th style="text-align:left">Worked in</th></tr>`;
+  H+=`<table class="tbl lppSumTbl"><tr><th style="text-align:left">Path</th><th>Combination</th><th>Wind</th><th>P (lb)</th><th>M (lb·ft)</th><th>h = M/P (ft)</th><th>N (lb)</th><th style="text-align:left">Worked in</th></tr>`;
   stacks.forEach((st,si)=>{
     if(st.asd) H+=`<tr><td style="text-align:left">Embedment — ASD${st.found&&st.found.proj?' at grade':''}${st.label?' · '+st.label:''}</td><td>${st.asd.name||'—'}</td><td>${st.asd.phi!==undefined?fmt(st.asd.phi,0)+'°':'—'}</td><td>${fmt(st.asd.P,0)}</td><td>${fmt(st.asd.M,0)}</td><td>${fmt(st.asd.h,2)}</td><td>${fmt(st.asd.axial,0)}</td><td style="text-align:left">${lppLink('dem',si)}</td></tr>`;
     if(st.lrfd) H+=`<tr><td style="text-align:left">Shaft &amp; base plate — LRFD${st.label?' · '+st.label:''}</td><td>${st.lrfd.name||'—'}</td><td>${st.lrfd.phi!==undefined?fmt(st.lrfd.phi,0)+'°':'—'}</td><td>${fmt(st.lrfd.P,0)}</td><td>${fmt(st.lrfd.M,0)}</td><td>${fmt(st.lrfd.h,2)}</td><td>${fmt(st.lrfd.axial,0)}</td><td style="text-align:left">${lppLink('combo',si)}</td></tr>`;
@@ -3600,7 +3636,7 @@ function summaryHTML(ctx){
   const sc=(typeof SOIL_CLASSES!=='undefined')?SOIL_CLASSES[inp.soilClass]:null;
   // LP-1c (2026-12-13): data-lpwrap: in the Report / PDF (lprxItems) the cells of this table wrap, even those that start with a number
   // (they were kept on one line, so a two-post sign's per-post values set the table at 6.2 pt with words broken in the PDF).
-  H+=`<table class="tbl" data-lpwrap><tr><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th></tr>
+  H+=`<table class="tbl lppSumTbl" data-lpwrap><tr><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th></tr>
     <tr><td style="text-align:left">Basic wind speed, V</td><td style="text-align:left">${fmt(inp.V,0)} mph (Exp. ${inp.expo})</td><td style="text-align:left">K_zt · K_d · G</td><td style="text-align:left">${fmt(inp.Kzt,2)} · ${kdStr(inp)} · ${fmt(inp.G,2)}</td></tr>
     <tr><td style="text-align:left">Soil class</td><td style="text-align:left">${sc?sc.name:'Custom (geotech report)'}</td><td style="text-align:left">S₁ / q_allow</td><td style="text-align:left">${fmt(inp.S1,0)} psf/ft${isoFac!==1?' ×'+fmt(isoFac,0):''}${inp.gwOn?' × 0.5 (groundwater)':''} / ${fmt(inp.qAllow,2)} ksf${inp.gwOn?' × 0.5 (groundwater)':''}</td></tr>
     <tr><td style="text-align:left">Concrete f′c</td><td style="text-align:left">${fmt(inp.fc,0)} psi</td><td style="text-align:left">Reinforcement f_y</td><td style="text-align:left">${fmt(inp.fy,0)} psi</td></tr>
@@ -3620,7 +3656,7 @@ function summaryHTML(ctx){
 function renderSummary(ctx){
   LPP_SUMCTX=ctx;   // D11: the report's Design Summary and result lines read this same context
   const box=$('page-summary'); if(!box) return;
-  box.innerHTML=`<section class="card"><div class="card-h"><span class="num">✓</span><h2>Results summary</h2><span class="hint">${ctx.mode==='sign'?'sign — per post':'light pole'}</span></div><div class="card-body">${summaryHTML(ctx)}</div></section>`;
+  box.innerHTML=`<section class="card"><div class="card-h"><h2>Results summary</h2><span class="hint">${ctx.mode==='sign'?'sign — per post':'light pole'}</span></div><div class="card-body">${summaryHTML(ctx)}</div></section>`;
 }
 
 // ================= SIGN LOAD PATH — panel → posts → groundline (worked derivation) =================
@@ -5011,114 +5047,12 @@ function renderSign(inp,sw,pw,allCombos,postDesigns,poleSeg){
   }
 
   // schematics: draw sign elevation + plan
-  drawSignSchematic(inp,sw,postDesigns);
 
   // summary + report
   const gov1=postDesigns[0];
   window.__summary=`SIGN FOUNDATION — ASCE 7 Ch.29 / IBC §1807.3\n`+
     postDesigns.map(pd=>`Post ${pd.p}: ${inp.shaftShape==='square'?'':'Ø'}${fmt(inp.b,2)}ft${inp.shaftShape==='square'?' sq':''} × ${fmt(pd.found.d,2)}ft, steel ${pd.found.pick}`).join('\n');
   buildSignReport(inp,sw,pw,allCombos,postDesigns,poleSeg);
-}
-
-// simple sign schematic (elevation with panel + posts, plan of posts vs panel)
-function drawSignSchematic(inp,sw,postDesigns){
-  const nPost=inp.signPosts;
-  // ---------- ELEVATION (to scale, autofit) ----------
-  if($('elevDraw')){
-    const W=460, Hh=440;
-    const maxD=Math.max(...postDesigns.map(pd=>pd.found.d));   // deepest shaft (ft)
-    const b=inp.b;                                             // shaft dia (ft)
-    // real-world drawing bounds (ft): vertical = panel top (h) down to deepest shaft bottom
-    const worldTop=sw.h;                    // ft above grade
-    const worldBot=-maxD;                   // ft below grade
-    const worldH=worldTop-worldBot;         // total vertical extent (ft)
-    // horizontal extent: whichever is wider, the panel or the post group + shaft width
-    const halfPanel=sw.B/2;
-    const halfPosts=(nPost===2?inp.signSpacing/2:0)+b/2;
-    const worldHalfW=Math.max(halfPanel, halfPosts)+0.5;      // + margin (ft)
-    const worldW=2*worldHalfW;
-    // single autofit scale: fit both directions inside the padded viewport
-    const padX=54, padTop=24, padBot=40;
-    const sx=(W-2*padX)/worldW;
-    const sy=(Hh-padTop-padBot)/worldH;
-    const S=Math.min(sx,sy);                // px per ft — ONE scale for both axes
-    const cx=W/2;
-    const gY=padTop + worldTop*S;           // y-pixel of grade (world z=0)
-    const X=(ft)=>cx+ft*S;                  // world x (ft, 0=center) → px
-    const Y=(z)=>gY - z*S;                  // world z (ft, +up) → px
-    let g='';
-    // ground line
-    g+=`<line x1="18" y1="${Y(0).toFixed(1)}" x2="${W-18}" y2="${Y(0).toFixed(1)}" stroke="#6b7480" stroke-width="1.3"/>`;
-    g+=`${[...Array(14)].map((_,i)=>{const gx=24+i*31;return `<line x1="${gx}" y1="${Y(0).toFixed(1)}" x2="${gx-7}" y2="${(Y(0)+7).toFixed(1)}" stroke="#9aa3af"/>`;}).join('')}`;
-    // panel — true B × s at true clearance
-    const px0=X(-sw.B/2), pxW=sw.B*S, pyTop=Y(sw.h), pyH=sw.s*S;
-    g+=`<rect x="${px0.toFixed(1)}" y="${pyTop.toFixed(1)}" width="${pxW.toFixed(1)}" height="${pyH.toFixed(1)}" fill="#eef0f2" stroke="#5b6676" stroke-width="1.4"/>`;
-    g+=`<text x="${cx}" y="${(pyTop+pyH/2+4).toFixed(1)}" font-size="11" fill="#5b6676" text-anchor="middle" font-family="ui-monospace">SIGN ${fmt(sw.B,0)}×${fmt(sw.s,0)} ft</text>`;
-    // posts — from panel bottom to grade, at true spacing; shafts at true b × own depth
-    const postXs = nPost===1?[0]:[-inp.signSpacing/2, inp.signSpacing/2];
-    const postWpx=Math.max(4, (inp.poleDiaBase/12)*S);        // post width to scale (min 4px)
-    postXs.forEach((xf,i)=>{
-      const pcx=X(xf);
-      // post stem (grade to panel bottom)
-      g+=`<rect x="${(pcx-postWpx/2).toFixed(1)}" y="${Y(sw.clr).toFixed(1)}" width="${postWpx.toFixed(1)}" height="${(Y(0)-Y(sw.clr)).toFixed(1)}" fill="#cdd6db" stroke="#6b7480"/>`;
-      // shaft (grade down to this post's depth), true diameter; LPPJ: from p above grade when the shaft projects
-      const d=postDesigns[i].found.d, shW=b*S, pj=inp.pProj>0?inp.pProj:0;
-      g+=`<rect x="${(pcx-shW/2).toFixed(1)}" y="${Y(pj).toFixed(1)}" width="${shW.toFixed(1)}" height="${((d+pj)*S).toFixed(1)}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.4"/>`;
-      if(pj>0&&i===0) g+=`<text x="${(pcx-shW/2-3).toFixed(1)}" y="${(Y(pj/2)+3).toFixed(1)}" font-size="10" fill="#8c2f12" text-anchor="end" font-family="ui-monospace">p=${fmt(pj,2)}'</text>`;
-      g+=`<text x="${pcx.toFixed(1)}" y="${(Y(-d)+13).toFixed(1)}" font-size="10" fill="#8c2f12" text-anchor="middle" font-family="ui-monospace">d=${fmt(d,2)}'</text>`;
-      if(nPost===2) g+=`<text x="${pcx.toFixed(1)}" y="${(Y(sw.clr)-4).toFixed(1)}" font-size="10" fill="#5b6676" text-anchor="middle" font-family="ui-monospace">P${i+1}</text>`;
-    });
-    // dimension: clearance (left of panel)
-    const dimX=px0-12;
-    g+=`<line x1="${dimX.toFixed(1)}" y1="${Y(0).toFixed(1)}" x2="${dimX.toFixed(1)}" y2="${Y(sw.clr).toFixed(1)}" stroke="#2f6f8f" stroke-width="0.8"/>`;
-    g+=`<text x="${(dimX-4).toFixed(1)}" y="${((Y(0)+Y(sw.clr))/2).toFixed(1)}" font-size="10" fill="#2f6f8f" text-anchor="middle" transform="rotate(-90 ${(dimX-4).toFixed(1)} ${((Y(0)+Y(sw.clr))/2).toFixed(1)})" font-family="ui-monospace">clr ${fmt(sw.clr,1)}'</text>`;
-    // dimension: panel height s (right of panel)
-    const dimX2=px0+pxW+12;
-    g+=`<line x1="${dimX2.toFixed(1)}" y1="${Y(sw.clr).toFixed(1)}" x2="${dimX2.toFixed(1)}" y2="${Y(sw.h).toFixed(1)}" stroke="#2f6f8f" stroke-width="0.8"/>`;
-    g+=`<text x="${(dimX2+4).toFixed(1)}" y="${((Y(sw.clr)+Y(sw.h))/2).toFixed(1)}" font-size="10" fill="#2f6f8f" text-anchor="middle" transform="rotate(-90 ${(dimX2+4).toFixed(1)} ${((Y(sw.clr)+Y(sw.h))/2).toFixed(1)})" font-family="ui-monospace">s ${fmt(sw.s,1)}'</text>`;
-    // spacing dimension (two-post, below grade line)
-    if(nPost===2){
-      const sy2=Y(0)+ (maxD*S)*0.5;
-      g+=`<line x1="${X(-inp.signSpacing/2).toFixed(1)}" y1="${sy2.toFixed(1)}" x2="${X(inp.signSpacing/2).toFixed(1)}" y2="${sy2.toFixed(1)}" stroke="#9aa3af" stroke-width="0.7" stroke-dasharray="3 2"/>`;
-      g+=`<text x="${cx.toFixed(1)}" y="${(sy2-3).toFixed(1)}" font-size="10" fill="#6b7480" text-anchor="middle" font-family="ui-monospace">spacing ${fmt(inp.signSpacing,1)}'</text>`;
-    }
-    // scale note
-    g+=`<text x="${(W-20).toFixed(1)}" y="${(Hh-6).toFixed(1)}" font-size="10" fill="#9aa3af" text-anchor="end" font-family="ui-monospace">scale: 1 ft = ${fmt(S,1)} px</text>`;
-    $('elevDraw').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
-  }
-  // ---------- PLAN (to scale) ----------
-  if($('planDraw')){
-    const W=460, Hh=440, cx=W/2, cy=Hh/2;
-    const b=inp.b;
-    const halfW=Math.max(sw.B/2, (nPost===2?inp.signSpacing/2:0)+b/2)+1;
-    const S=(W/2-40)/halfW;                 // px per ft
-    const X=(ft)=>cx+ft*S;
-    let g='';
-    // panel (thin strip along X, centered)
-    const pyTh=Math.max(8,(inp.poleDiaBase/12)*S);
-    g+=`<rect x="${X(-sw.B/2).toFixed(1)}" y="${(cy-pyTh/2).toFixed(1)}" width="${(sw.B*S).toFixed(1)}" height="${pyTh.toFixed(1)}" fill="#eef0f2" stroke="#5b6676" stroke-width="1.2"/>`;
-    g+=`<text x="${cx}" y="${(cy-pyTh/2-8).toFixed(1)}" font-size="10" fill="#5b6676" text-anchor="middle" font-family="ui-monospace">panel B = ${fmt(sw.B,1)} ft</text>`;
-    // posts as true-diameter shaft circles
-    const postXs = nPost===1?[0]:[-inp.signSpacing/2, inp.signSpacing/2];
-    postXs.forEach((xf,i)=>{
-      const pcx=X(xf), rShaft=(b/2)*S;
-      g+=(inp.shaftShape==='square')
-        ? `<rect x="${(pcx-rShaft).toFixed(1)}" y="${(cy-rShaft).toFixed(1)}" width="${(2*rShaft).toFixed(1)}" height="${(2*rShaft).toFixed(1)}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.3"/>`
-        : `<circle cx="${pcx.toFixed(1)}" cy="${cy}" r="${rShaft.toFixed(1)}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.3"/>`;
-      g+=`<circle cx="${pcx.toFixed(1)}" cy="${cy}" r="${Math.max(3,(inp.poleDiaBase/24)*S).toFixed(1)}" fill="#1a2230"/>`;
-      if(nPost===2) g+=`<text x="${pcx.toFixed(1)}" y="${(cy+rShaft+13).toFixed(1)}" font-size="10" fill="#1a2230" text-anchor="middle" font-family="ui-monospace">P${i+1}</text>`;
-    });
-    // wind arrow (normal to panel)
-    g+=arrow(cx,cy-90,cx,cy-52,'#b8431f',3);
-    g+=`<text x="${(cx+8).toFixed(1)}" y="${(cy-70).toFixed(1)}" font-size="10" fill="#8c2f12" font-family="ui-monospace">wind</text>`;
-    if(nPost===2){
-      const dy=cy+ (b/2)*S + 30;
-      g+=`<line x1="${X(-inp.signSpacing/2).toFixed(1)}" y1="${dy.toFixed(1)}" x2="${X(inp.signSpacing/2).toFixed(1)}" y2="${dy.toFixed(1)}" stroke="#9aa3af" stroke-width="0.7" stroke-dasharray="3 2"/>`;
-      g+=`<text x="${cx.toFixed(1)}" y="${(dy-3).toFixed(1)}" font-size="10" fill="#6b7480" text-anchor="middle" font-family="ui-monospace">${fmt(inp.signSpacing,1)}'</text>`;
-    }
-    g+=`<text x="${(W-20).toFixed(1)}" y="${(Hh-6).toFixed(1)}" font-size="10" fill="#9aa3af" text-anchor="end" font-family="ui-monospace">scale: 1 ft = ${fmt(S,1)} px</text>`;
-    $('planDraw').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
-  }
 }
 
 // ================= SIGN CALCULATION REPORT =================
@@ -5298,15 +5232,27 @@ function kdStr(inp){
 // LTS-1 (2026-11-02): calc() runs the IBC engine exactly as before (lppCalcIbc) and then, in the LRFDLTS mode, the LTS
 // engine on the same inputs. lppLastInp: the inputs of the last IBC run that passed the input checks (null otherwise).
 let lppLastInp=null;
+// LP8 (2026-12-24): symbols written X_y in the page text are shown with a true subscript (and ^0.35 as a superscript). Display only, after the
+// results are written: text inside formulas, options, code, drawings and the Report tab (which formats its own) is left as it is.
+const LPP_SUBRE=/([A-Za-zφΦρλΣΔγβτσψωθΩ][A-Za-z′]{0,2})_([A-Za-z0-9]{1,6}(?:,[a-z]{1,4})?)(?![A-Za-z0-9_])/g;
+function lppSubs(root){
+  if(!root) return; const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), L=[]; let n;
+  while((n=w.nextNode())) if(n.nodeValue.indexOf('_')>=0&&n.nodeValue.indexOf('\\')<0&&!n.parentElement.closest('.katex,script,style,textarea,select,svg,code,pre,.noSub')) L.push(n);
+  L.forEach(n=>{ const h=lppEsc(n.nodeValue).replace(/(^|[^A-Za-z0-9_])(?=[A-Za-zφΦρλΣΔγβτσψωθΩ])/g,'$1\u0001').replace(new RegExp('\u0001'+LPP_SUBRE.source,'g'),'$1<sub>$2</sub>').replace(/\u0001/g,'').replace(/<\/sub>\^(\d[\d.]*)/g,'</sub><sup>$1</sup>');
+    if(h.indexOf('<sub>')<0) return; const s=document.createElement('span'); s.innerHTML=h; n.parentNode.replaceChild(s,n); });
+}
+function lppSubsAll(){ document.querySelectorAll('.tabpage:not([data-page="report"]):not([data-page="manual"]),.col-in,#lppDash').forEach(lppSubs); }
 function calc(){
   lppCalcIbc();
   if(codeMode==='lts') ltsCalc(); else ltsClear();
   lppGwNote();   // GWT (2026-12-22)
+  lpfGeometry();   // LP8: plan and elevation, both code modes
   if(typeof lpsvRefresh==='function') lpsvRefresh();   // LPSV (2026-11-02): the sign 3D view, and the sign drawings in the LRFDLTS mode
   lppDashRender();   // LPDC (2026-11-03): the check summary panel, from the results just shown
   if(codeMode==='lts') ltsCvApply();   // LPCV (2026-11-23): governing-only view of the LRFDLTS tables (display only; nothing in the "all" view)
   lppCvSync();   // LPCV: the switch bars
   lppShSync();   // LPSS: the Shaft / Post sub-tab bars and summary strips
+  lppSubsAll();   // LP8
 }
 function lppCalcIbc(){
   const inp={V:num('V'),expo:$('expo').value,Kzt:num('Kzt'),Kd:kdComponents().mast,KdSign:kdComponents().sign,KdMode:kdComponents().mode,G:num('G'),beta:($('lppBeta')?num('lppBeta'):0.005),
@@ -5740,7 +5686,7 @@ function lppCalcIbc(){
   }
 
   // ---- shaft detail drawings ----
-  drawShaftDetail(inp,d,reo,bolts,govASD);
+  drawShaftDetail(inp,d,reo,below,'');
   // ---- worked calculations: demand assembly + embedment + rebar + bearing ----
   renderDemandExample(govASD,inp,'',projCtx);   // LPPJ: + the groundline steps when p > 0
   renderEmbedExample(emb,inp,fASD.P,fASD.M,fASD.h);
@@ -5770,8 +5716,7 @@ SHAFT governed by LRFD: ${shaftGov.name||govLRFD.name}
   rows.slice(0,8).forEach(r=>it+=`<tr><td>${r.i}</td><td>${fmt(r.dA,2)}</td><td>${fmt(r.S1,0)}</td><td>${fmt(r.A,3)}</td><td>${fmt(r.dC,2)}</td></tr>`);
   $('iterTbl').innerHTML=it;
 
-  drawPlan(govASD);
-  drawElev(inp.b,d,inp.H,govASD.hcEff,pick,inp.shaftShape);
+  LPF_CAB={per:govASD.per, res:govASD.cableRes, ang:govASD.cableAng, name:govASD.name};   // LP8: the cable pulls of the plan
 
   window.__summary=
 `CABLED LIGHT POLE PIER — IBC §1807.3 / ASCE 7
@@ -7390,7 +7335,7 @@ function lppLdSync(){
   box.querySelectorAll('.lppLdPane').forEach(p=>p.classList.toggle('on',p.dataset.ldpane===cur));
   box.classList.toggle('lppLdAll',lppLdAllDirs);
   box.querySelectorAll('.lppLdDirChk').forEach(c=>{ c.checked=lppLdAllDirs; });
-  const st=$('lppLdStrip'); if(st) st.innerHTML=lppLdStripHTML(cur);
+  const st=$('lppLdStrip'); if(st){ st.innerHTML=lppLdStripHTML(cur); lppSubs(st); }
 }
 function lppLdSet(sub,noSave){
   if(!LPP_LD_SUBS.some(x=>x[0]===sub)) return; lppLdCur=sub;
@@ -7587,6 +7532,7 @@ function lppShSync(){
       if(r&&r.txt) sub=r.txt; else if(r){ sub=`D/C ${isFinite(r.dc)?fmt(r.dc,2):'∞'} ${r.ok?'OK':'NG'} · ${r.name}`; if(!r.ok) cls=' ng';
         if(r.det){ sub+=` · Detailing ${r.det.ok?'OK':'NG ('+r.det.bad.join('; ')+')'}`; if(r.allOk===false) cls=' ng'; } }   // LPGD (2026-11-23)
       return (i?'<span class="lppLdArw" aria-hidden="true">→</span>':'')+`<button type="button" class="lppLdNode lppShNode${k===cur?' on':''}${cls}" data-shgo="${k}" data-shpg="${pg}"${k===cur?' aria-current="step"':''} title="Open the sub-tab ${lppEsc(t)}"><b>${t}</b><span>${lppEsc(sub)}</span></button>`; }).join('');
+    lppSubs(st);   // LP8: also when only the strip is redrawn (sub-tab, view or post chosen)
   });
 }
 function lppShSet(pg,sub,noSave){
@@ -7752,7 +7698,7 @@ function lppDashRender(){
     if(n[it.st]!=null) n[it.st]++;
     let short=lppDashDC(it.dc)||it.none||''; let dcLine='';
     const cnd=lppDashCond(it); if(cnd.length){ if(lppDashDC(it.dc)) dcLine=lppDashDC(it.dc); short=cnd.join('; '); }
-    const c=document.createElement('div'); c.className='lpdCh '+it.st; c.tabIndex=0; c.setAttribute('role','button');
+    const c=document.createElement('div'); c.className='lpdCh '+it.st+(short.length>14?' lpdLong':''); c.tabIndex=0; c.setAttribute('role','button');
     const wh=it.where?'→ '+(LPP_TABNAME[it.where.tab]||it.where.tab)+' · '+it.where.card:'';
     c.innerHTML=`<button type="button" class="lpdX" title="Show the result and the reference"></button><span class="lpdN">${lppEsc(it.name)}</span>`
       +`<span class="lpdR">${lppEsc(short)}</span><span class="lpdS">${LPDC_ST[it.st]}</span><div class="lpdV">${lppEsc(it.text)}</div>`
@@ -7767,6 +7713,7 @@ function lppDashRender(){
     box.appendChild(c);
   });
   if(cnt) cnt.innerHTML=(n.fail?`<span class="lpdCf">${n.fail} NG</span>`:'')+(n.warn?`<span class="lpdCw">${n.warn} REVIEW</span>`:'')+(items.length&&!n.fail&&!n.warn?'<span class="lpdCp">no NG</span>':'');
+  lppSubs(box);   // LP8
 }
 function lppDashPlace(){
   const box=$('lppDashBox'), col=$('lppDashCol'), out=document.querySelector('.col-out'), bar=$('tabBar'); if(!box||!col||!out) return;
@@ -8086,50 +8033,6 @@ function buildReport(inp,allCombos,gov,embed,struct){
 }
 
 // ---------- PLAN VIEW ----------
-function drawPlan(R){
-  const W=460,Hh=420,cx=W/2,cy=Hh/2;
-  const maxHt=Math.max(1,...R.per.map(r=>r.Ht));
-  const maxSpan=Math.max(1,...cables.map(c=>c.L));
-  const runR=150; // px max cable run length
-  let g='';
-  // grid rings
-  g+=`<circle cx="${cx}" cy="${cy}" r="150" fill="none" stroke="#eee4d4"/>`;
-  g+=`<circle cx="${cx}" cy="${cy}" r="90" fill="none" stroke="#eee4d4"/>`;
-  // axes
-  g+=`<line x1="${cx-180}" y1="${cy}" x2="${cx+180}" y2="${cy}" stroke="#d8d0c0"/>`;
-  g+=`<line x1="${cx}" y1="${cy-180}" x2="${cx}" y2="${cy+180}" stroke="#d8d0c0"/>`;
-  g+=`<text x="${cx+184}" y="${cy+4}" font-size="11" fill="#9aa3af" font-family="ui-monospace">+X</text>`;
-  g+=`<text x="${cx-4}" y="${cy-184}" font-size="11" fill="#9aa3af" font-family="ui-monospace" text-anchor="end">+Y</text>`;
-  // note: screen Y is down, so negate Y for math->screen
-  if(cablesEnabled && R.per.length){
-    cables.forEach((c,i)=>{
-      if(!R.per[i]) return;
-      const a=c.th*RAD;
-      const run=40+ (c.L/maxSpan)*(runR-40);
-      const ex=cx+run*Math.cos(a), ey=cy-run*Math.sin(a);
-      // cable run (to remote support)
-      g+=`<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#9aa3af" stroke-width="1.4" stroke-dasharray="5 4"/>`;
-      g+=`<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3" fill="#9aa3af"/>`;
-      // tension pull ON pole points back toward the cable (pole is pulled outward toward support)
-      const pl=30+(R.per[i].Ht/maxHt)*95;
-      const px=cx+pl*Math.cos(a), py=cy-pl*Math.sin(a);
-      g+=arrow(cx,cy,px,py,'#2f6f8f',2.2);
-      g+=`<text x="${ex.toFixed(1)}" y="${(ey-6).toFixed(1)}" font-size="10" fill="#5b6676" font-family="ui-monospace" text-anchor="middle">C${i+1} · ${fmt(R.per[i].Ht,0)}lb</text>`;
-    });
-    // resultant
-    const ra=R.cableAng*RAD;
-    const rl=40+(R.cableRes/maxHt)*95;
-    const rx=cx+rl*Math.cos(ra), ry=cy-rl*Math.sin(ra);
-    g+=arrow(cx,cy,rx,ry,'#b8431f',3.4);
-    g+=`<text x="${rx.toFixed(1)}" y="${(ry+ (ry<cy?-10:16)).toFixed(1)}" font-size="11" fill="#8c2f12" font-family="ui-monospace" font-weight="700" text-anchor="middle">R ${fmt(R.cableRes,0)}lb</text>`;
-  } else {
-    g+=`<text x="${cx}" y="${cy-30}" font-size="11" fill="#9aa3af" font-family="ui-monospace" text-anchor="middle">catenary disabled</text>`;
-  }
-  // pole
-  g+=`<circle cx="${cx}" cy="${cy}" r="8" fill="#1a2230"/>`;
-  g+=`<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#1a2230" stroke-width="1"/>`;
-  $('planDraw').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
-}
 function arrow(x1,y1,x2,y2,color,w){
   const a=Math.atan2(y2-y1,x2-x1),hl=8;
   const xa=x2-hl*Math.cos(a-0.4),ya=y2-hl*Math.sin(a-0.4);
@@ -8137,152 +8040,79 @@ function arrow(x1,y1,x2,y2,color,w){
   return `<line x1="${x1}" y1="${y1}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="${w}"/>`+
          `<polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${xa.toFixed(1)},${ya.toFixed(1)} ${xb.toFixed(1)},${yb.toFixed(1)}" fill="${color}"/>`;
 }
-
-// ---------- ELEVATION ----------
-function drawElev(b,d,H,hc,bars,shape){
-  // 2026-11-01 (LPDW): the elevation is drawn to scale from the drawing set (pole, arms, fixtures, cables, base plate, shaft);
-  // the former schematic below (shaft width clamped to 60–120 px) is only the fallback when shared/dxf.js is not loaded.
-  if(typeof lpdElevGeometry==='function' && lpdElevGeometry()) return;
-  const W=460,Hh=420,cx=200,mT=20;
-  const isSq=(shape==='square');
-  const gradeY=mT+ (H/(H+d))*(Hh-60);
-  const pxPerFt=(gradeY-mT)/H;
-  const shaftW=Math.min(120,Math.max(60,b*34));
-  const sx=cx-shaftW/2, sb=gradeY+d*pxPerFt;
-  const nb=(bars.match(/\((\d+)\)/)? +bars.match(/\((\d+)\)/)[1]:8);
-  // bar cage shown in perspective at mid-depth: circle for round, square perimeter for square
-  let dots='';const rr=shaftW/2-8, yMid=(gradeY+sb)/2, squash=0.16;
-  if(isSq){
-    barLayoutSquare(nb, rr).forEach(bp=>{
-      dots+=`<circle cx="${(cx+bp.x).toFixed(1)}" cy="${(yMid - bp.y*squash).toFixed(1)}" r="2.4" fill="#1a2230"/>`;});
-  } else {
-    for(let i=0;i<nb;i++){const an=(i/nb)*2*Math.PI-Math.PI/2;
-      dots+=`<circle cx="${(cx+rr*Math.cos(an)).toFixed(1)}" cy="${(yMid+rr*Math.sin(an)*squash).toFixed(1)}" r="2.4" fill="#1a2230"/>`;}
+// ================= FIGURES (LP8, 2026-12-24) =================
+// The plan, elevation, shaft detail and shaft diagrams are drawn by apps/light-pole/lp-figures.js (window.LpFig) from the inputs and the
+// results of the active code mode. Display only: nothing is computed here except positions, and nothing is saved.
+let LPF_CAB=null;   // pole, IBC mode: cable pulls of the governing ASD combination {per:[{Ht}], res, ang, name}
+const LPF_LEG={cable:['#2F6F8F','cable pull on the pole'],run:['#94A3B8','cable'],net:['#B8431F','net cable pull']};
+const lpfLegend=k=>k.map(q=>`<span><i class="swatch" style="background:${LPF_LEG[q][0]}"></i>${LPF_LEG[q][1]}</span>`).join('');
+const lpfPrint=s=>s.replace(/ stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/g,'');   // report copy: no text halo (the PDF writer strokes over the fill)
+// the tie depths below the top of the shaft (in) of the reinforcement designed; the same list in the detail, the 3D view and the sheets
+function lpfTies(inp,d,reo){ const T=reo.tie, pj=inp.pProj>0?inp.pProj:0; return LpFig.tieDepths({len:(d+pj)*12, cover:inp.cover, nTop5:T.nTop5, zoneH:T.zoneH, sTop:T.sTop, s:T.s}); }
+const lpfIn=v=>fmt(v,Math.abs(v-Math.round(v))<0.005?0:Math.abs(v*4-Math.round(v*4))<0.02?2:3).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
+function lpfPoleTxt(inp){ const w=(a,b)=>lpfIn(a)+(Math.abs(a-b)>1e-9?' to '+lpfIn(b):'');
+  return [(inp.poleShape==='round'?'Round ':inp.poleShape==='square'?'Square ':'Rect. ')+w(inp.poleDiaBase,inp.poleDiaTop)+(inp.poleShape==='rect'?' × '+w(inp.poleDepthBase,inp.poleDepthTop):'')+' in', 't = '+w(inp.poleTwBase,inp.poleTwTop)+' in']; }
+const lpfTieTxt=T=>['('+T.nTop5+') '+T.bar.n+' in the top 5 in', T.bar.n+' @ '+fmt(T.sTop,0)+' in within', fmt(T.zoneH,0)+' in of the top', T.bar.n+' @ '+fmt(T.s,0)+' in below'];
+const lpfRodTxt=inp=>['('+Math.round(inp.boltQty)+') '+lpfIn(inp.boltDia)+' in rods', 'h_{ef} = '+lpfIn(inp.boltHef)+' in'];
+const lpfPole=inp=>({shape:inp.poleShape==='round'?'round':'box', w_in:inp.poleDiaBase, dp_in:inp.poleShape==='rect'?inp.poleDepthBase:inp.poleDiaBase});
+// the shaft detail and its diagrams: {S, G, top, bot, note, out} (inputs of LpFig.shaft / diagrams / section); below = {m, v} (LP7V) or null
+function lpfShaftData(inp,d,reo,below,lts){
+  const sh=lpdShaft({found:{reo,d}},inp), T=reo.tie, pj=inp.pProj>0?inp.pProj:0, n=Math.round(inp.boltQty), ang=Array.from({length:n},(_,j)=>inp.boltTheta+j*360/n), R=inp.boltBC/2, sym=lts?'L':'d';
+  const zw=inp.gwOn&&lts&&inp.bromsSoil==='cohesionless'?(inp.gw||0):null, barTxt=['('+sh.n+') '+sh.bar.n+' vertical', 'A_{s} = '+fmt(reo.long.As,2)+' in²'];
+  const S={b:inp.b,d,p:pj,square:sh.sq,barX_in:sh.pts.map(p=>p.x),barD_in:sh.bar.d,barTxt,tieD_in:T.bar.d,ties_in:lpfTies(inp,d,reo),tieTxt:lpfTieTxt(T),zoneH_in:T.zoneH,cover_in:inp.cover,
+    rodX_in:ang.map(a=>R*Math.cos(a*RAD)),rodD_in:inp.boltDia,hef_in:inp.boltHef,rodTxt:lpfRodTxt(inp),plateW_in:lppBpW(inp),plateT_in:inp.bpT,poleW_in:lpfPole(inp).dp_in,dTxt:sym+' = '+fmt(d,2)+' ft',wt:zw};
+  const sec={b_in:sh.b,square:sh.sq,pts:sh.pts,barD_in:sh.bar.d,tieD_in:T.bar.d,cover_in:inp.cover,barTxt};
+  const o={S, top:Object.assign({},sec,{tieTxt:[T.bar.n+' @ '+fmt(T.sTop,0)+' in','('+T.nTop5+') in the top 5 in'],rods:{R_in:R,ang,d_in:inp.boltDia},rodTxt:['('+n+') '+lpfIn(inp.boltDia)+' in rods','BC '+lpfIn(inp.boltBC)+' in'],plate:{w_in:lppBpW(inp),square:inp.bpShape==='square'},pole:lpfPole(inp)}),
+    bot:Object.assign({},sec,{tieTxt:[T.bar.n+' @ '+fmt(T.s,0)+' in']})};
+  if(below&&below.m&&below.m.bl&&below.v&&below.v.bl){
+    const m=below.m, v=below.v; o.G={b:inp.b,d,p:pj,w:m,m,v};
+    o.note=`Factored. Soil load and moment: <b>${lppEsc(m.name)}</b>, M<sub>u</sub> = ${fmt(m.bl.Mmax,0)} lb·ft${m.bl.con?' at grade':' at '+fmt(m.bl.zM,2)+' ft'}. Shear: <b>${lppEsc(v.name)}</b>, V<sub>u</sub> = ${fmt(v.bl.Vmax,0)} lb. `
+      +(m.bl.broms?`Broms resistance (LRFDLTS C13.6.1.1), each at the depth L its combination requires${m.bl.broms==='cohesive'?'':'; the reversed pressure at the tip acts as a single force'}.`:`Rigid pier, soil modulus increasing with depth (statics)${m.bl.con?', restrained at grade':''}.`);
+    const at=(q,z,f)=>z<=q.bl.d+1e-9?fmt(q.bl[f](z),0):'—';
+    o.out=z=>`Depth ${fmt(z,2)} ft: soil load ${at(m,z,'w')} lb/ft, shear ${at(v,z,'V')} lb, moment ${at(m,z,'Mz')} lb·ft`;
   }
-  const hcY=gradeY-hc*pxPerFt;
-  let g=`
-    <rect x="${cx-6}" y="${mT}" width="12" height="${gradeY-mT}" fill="#cdd6db" stroke="#6b7480"/>
-    <!-- cable attach point -->
-    <line x1="${cx}" y1="${hcY.toFixed(1)}" x2="${cx+90}" y2="${(hcY-30).toFixed(1)}" stroke="#2f6f8f" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <line x1="${cx}" y1="${hcY.toFixed(1)}" x2="${cx-90}" y2="${(hcY-24).toFixed(1)}" stroke="#2f6f8f" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <circle cx="${cx}" cy="${hcY.toFixed(1)}" r="4" fill="#2f6f8f"/>
-    <text x="${cx+12}" y="${(hcY-4).toFixed(1)}" font-size="10" fill="#2f6f8f" font-family="ui-monospace">cable @ ${fmt(hc,1)} ft</text>
-    <rect x="${cx-22}" y="${gradeY-5}" width="44" height="5" fill="#9aa3af"/>
-    <line x1="24" y1="${gradeY}" x2="${W-24}" y2="${gradeY}" stroke="#6b7480" stroke-width="1.3"/>
-    ${[...Array(13)].map((_,i)=>{const gx=30+i*32;return `<line x1="${gx}" y1="${gradeY}" x2="${gx-8}" y2="${gradeY+8}" stroke="#9aa3af"/>`;}).join('')}
-    <rect x="${sx}" y="${gradeY}" width="${shaftW}" height="${(sb-gradeY).toFixed(1)}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.6"/>
-    ${[...Array(Math.max(2,Math.floor((sb-gradeY)/22)))].map((_,i)=>{const yy=gradeY+10+i*22;return `<line x1="${sx+6}" y1="${yy}" x2="${sx+shaftW-6}" y2="${yy+6}" stroke="#b8431f" stroke-width="0.8" opacity="0.45"/>`;}).join('')}
-    ${dots}
-    <line x1="${sx-20}" y1="${gradeY}" x2="${sx-20}" y2="${sb}" stroke="#2f6f8f"/>
-    <text x="${sx-26}" y="${((gradeY+sb)/2).toFixed(1)}" font-size="11" fill="#2f6f8f" text-anchor="middle" transform="rotate(-90 ${sx-26} ${((gradeY+sb)/2).toFixed(1)})" font-family="ui-monospace">d = ${fmt(d,2)} ft</text>
-    <line x1="${sx}" y1="${sb+14}" x2="${sx+shaftW}" y2="${sb+14}" stroke="#2f6f8f"/>
-    <text x="${cx}" y="${(sb+28).toFixed(1)}" font-size="11" fill="#2f6f8f" text-anchor="middle" font-family="ui-monospace">b = ${fmt(b,2)} ft${isSq?' sq':' \u00d8'}</text>
-    <text x="${cx}" y="${(mT-4)}" font-size="10" fill="#5b6676" text-anchor="middle" font-family="ui-monospace">pole ${fmt(H,0)} ft</text>`;
-  $('elevDraw').innerHTML=`<svg viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
+  return o;
 }
-
-// ---------- SHAFT DETAIL (elevation + two sections) ----------
-function drawShaftDetail(inp,d,reo,bolts,gov,sfx){
-  sfx=sfx||'';
-  const idElev='shaftElev'+sfx, idTop='shaftSecTop'+sfx, idBot='shaftSecBot'+sfx;
-  // --- elevation ---
-  if($(idElev)){
-    const W=300,Hh=420,cx=W/2,mT=30;
-    const b_in=inp.b*12;
-    const shaftW=Math.min(120,Math.max(70,inp.b*30));
-    const sx=cx-shaftW/2, top=mT, bot=Hh-40;
-    // LPPJ (2026-11-03): shaft projection p above grade: the shaft (top = plate) runs from p above grade to d below; p = 0: grade = top
-    const pj=inp.pProj>0?inp.pProj:0, pxPerFt=(bot-top)/(d+pj), gr=pj>0?top+pj*pxPerFt:top, depthPx=bot-gr;
-    const scale=shaftW/b_in;                // px/in transverse
-    let g='';
-    // soil reaction (two-lobe: push upper third one way, reverse below rotation point)
-    const rot=gr+depthPx/3;                 // rotation point ~ d/3 below grade for non-constrained
-    const maxPr=shaftW*0.5;
-    // upper lobe (pressure pushing +x, drawn right)
-    g+=`<path d="M ${sx+shaftW} ${gr} L ${sx+shaftW+maxPr} ${(gr+ (rot-gr)*0.5).toFixed(1)} L ${sx+shaftW} ${rot.toFixed(1)} Z" fill="#c9a15a" opacity="0.35"/>`;
-    // lower lobe (reversed, drawn left)
-    g+=`<path d="M ${sx} ${rot.toFixed(1)} L ${(sx-maxPr*0.7).toFixed(1)} ${(rot+(bot-rot)*0.6).toFixed(1)} L ${sx} ${bot} Z" fill="#c9a15a" opacity="0.35"/>`;
-    g+=`<text x="${(sx+shaftW+maxPr+2).toFixed(1)}" y="${(top+(rot-top)*0.5).toFixed(1)}" font-size="10" fill="#8a6d2f" font-family="ui-monospace">soil reaction</text>`;
-    g+=`<line x1="${sx-30}" y1="${rot.toFixed(1)}" x2="${sx+shaftW+30}" y2="${rot.toFixed(1)}" stroke="#c9a15a" stroke-width="0.8" stroke-dasharray="4 3"/>`;
-    g+=`<text x="${sx+shaftW+8}" y="${(rot-3).toFixed(1)}" font-size="10" fill="#8a6d2f" font-family="ui-monospace">rotation pt ≈ d/3</text>`;
-    // shaft body
-    g+=`<rect x="${sx}" y="${top}" width="${shaftW}" height="${bot-top}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.6"/>`;
-    // vertical bars (2 shown at faces)
-    const cov=inp.cover*scale;
-    g+=`<line x1="${sx+cov}" y1="${top}" x2="${sx+cov}" y2="${bot-6}" stroke="#b8431f" stroke-width="1.6"/>`;
-    g+=`<line x1="${sx+shaftW-cov}" y1="${top}" x2="${sx+shaftW-cov}" y2="${bot-6}" stroke="#b8431f" stroke-width="1.6"/>`;
-    // hooks
-    g+=`<line x1="${sx+cov}" y1="${bot-6}" x2="${sx+cov+10}" y2="${bot-6}" stroke="#b8431f" stroke-width="1.6"/>`;
-    g+=`<line x1="${sx+shaftW-cov}" y1="${bot-6}" x2="${sx+shaftW-cov-10}" y2="${bot-6}" stroke="#b8431f" stroke-width="1.6"/>`;
-    // ties: dense in top zone, normal below
-    const zoneEnd=top + (reo.tie.zoneH/12)*pxPerFt;
-    let y=top+6;
-    while(y<zoneEnd){g+=`<line x1="${sx+cov-2}" y1="${y.toFixed(1)}" x2="${sx+shaftW-cov+2}" y2="${y.toFixed(1)}" stroke="#2f6f8f" stroke-width="1"/>`;y+=Math.max(5,(reo.tie.sTop/12)*pxPerFt);}
-    while(y<bot-6){g+=`<line x1="${sx+cov-2}" y1="${y.toFixed(1)}" x2="${sx+shaftW-cov+2}" y2="${y.toFixed(1)}" stroke="#2f6f8f" stroke-width="0.9" opacity="0.8"/>`;y+=Math.max(7,(reo.tie.s/12)*pxPerFt);}
-    // top-zone bracket
-    g+=`<line x1="${sx-14}" y1="${top}" x2="${sx-14}" y2="${zoneEnd.toFixed(1)}" stroke="#2f6f8f" stroke-width="1.4"/>`;
-    g+=`<text x="${sx-18}" y="${((top+zoneEnd)/2).toFixed(1)}" font-size="10" fill="#2f6f8f" text-anchor="middle" transform="rotate(-90 ${sx-18} ${((top+zoneEnd)/2).toFixed(1)})" font-family="ui-monospace">confinement</text>`;
-    // anchor bolts embedded
-    const hefPx=(bolts.hef/12)*pxPerFt;
-    g+=`<line x1="${cx-8}" y1="${top-14}" x2="${cx-8}" y2="${(top+hefPx).toFixed(1)}" stroke="#1a2230" stroke-width="1.6"/>`;
-    g+=`<line x1="${cx+8}" y1="${top-14}" x2="${cx+8}" y2="${(top+hefPx).toFixed(1)}" stroke="#1a2230" stroke-width="1.6"/>`;
-    g+=`<line x1="${cx-12}" y1="${(top+hefPx).toFixed(1)}" x2="${cx-4}" y2="${(top+hefPx).toFixed(1)}" stroke="#1a2230" stroke-width="1.6"/>`;
-    g+=`<line x1="${cx+4}" y1="${(top+hefPx).toFixed(1)}" x2="${cx+12}" y2="${(top+hefPx).toFixed(1)}" stroke="#1a2230" stroke-width="1.6"/>`;
-    // base plate + stub
-    g+=`<rect x="${cx-16}" y="${top-16}" width="32" height="4" fill="#6b7480"/>`;
-    g+=`<rect x="${cx-5}" y="${top-30}" width="10" height="14" fill="#cdd6db" stroke="#6b7480"/>`;
-    // grade line
-    g+=`<line x1="18" y1="${gr}" x2="${W-18}" y2="${gr}" stroke="#6b7480" stroke-width="1.2"/>`;
-    g+=`${[...Array(9)].map((_,i)=>{const gx=24+i*32;return `<line x1="${gx}" y1="${gr}" x2="${gx-7}" y2="${gr+7}" stroke="#9aa3af"/>`;}).join('')}`;
-    // dims
-    g+=`<line x1="${sx+shaftW+16}" y1="${gr}" x2="${sx+shaftW+16}" y2="${bot}" stroke="#2f6f8f" stroke-width="0.8"/>`;
-    g+=`<text x="${sx+shaftW+20}" y="${((gr+bot)/2).toFixed(1)}" font-size="10" fill="#2f6f8f" transform="rotate(-90 ${sx+shaftW+20} ${((gr+bot)/2).toFixed(1)})" text-anchor="middle" font-family="ui-monospace">d = ${fmt(d,2)} ft</text>`;
-    if(pj>0){ g+=`<line x1="${sx+shaftW+16}" y1="${top}" x2="${sx+shaftW+16}" y2="${gr.toFixed(1)}" stroke="#8c2f12" stroke-width="0.8"/>`;
-      g+=`<text x="${sx+shaftW+22}" y="${((top+gr)/2+3).toFixed(1)}" font-size="10" fill="#8c2f12" font-family="ui-monospace">p = ${fmt(pj,2)} ft</text>`; }
-    g+=`<text x="${cx}" y="${bot+16}" font-size="10" fill="#5b6676" text-anchor="middle" font-family="ui-monospace">b = ${fmt(inp.b,2)} ft</text>`;
-    $(idElev).innerHTML=`<svg viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
-  }
-  // --- sections ---
-  const drawSection=(elId,withBolts,label)=>{
-    if(!$(elId)) return;
-    const W=260,Hh=200,cx=W/2,cy=Hh/2;
-    const b_in=inp.b*12, R=b_in/2;
-    const scale=(Math.min(W,Hh)/2-24)/R;
-    let g='';
-    const isSq=(inp.shaftShape==='square');
-    if(isSq){
-      const half=R*scale;
-      g+=`<rect x="${(cx-half).toFixed(1)}" y="${(cy-half).toFixed(1)}" width="${(2*half).toFixed(1)}" height="${(2*half).toFixed(1)}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.6"/>`;
-      const tieH=(R-inp.cover-0.25)*scale;
-      g+=`<rect x="${(cx-tieH).toFixed(1)}" y="${(cy-tieH).toFixed(1)}" width="${(2*tieH).toFixed(1)}" height="${(2*tieH).toFixed(1)}" fill="none" stroke="#2f6f8f" stroke-width="1.2"/>`;
-    } else {
-      g+=`<circle cx="${cx}" cy="${cy}" r="${(R*scale).toFixed(1)}" fill="#efe9dc" stroke="#8c2f12" stroke-width="1.6"/>`;
-      const tieR=(R-inp.cover-0.25)*scale;
-      g+=`<circle cx="${cx}" cy="${cy}" r="${tieR.toFixed(1)}" fill="none" stroke="#2f6f8f" stroke-width="1.2"/>`;
-    }
-    // longitudinal bars — perimeter layout for square, bar circle for round
-    const n=reo.long.n, rbar=reo.long.rbar*scale;
-    if(isSq){
-      barLayoutSquare(n, reo.long.rbar).forEach(b=>{
-        g+=`<circle cx="${(cx+b.x*scale).toFixed(1)}" cy="${(cy-b.y*scale).toFixed(1)}" r="3" fill="#b8431f"/>`;});
-    } else {
-      for(let i=0;i<n;i++){const a=2*Math.PI*i/n - Math.PI/2;
-        g+=`<circle cx="${(cx+rbar*Math.cos(a)).toFixed(1)}" cy="${(cy+rbar*Math.sin(a)).toFixed(1)}" r="3" fill="#b8431f"/>`;}
-    }
-    if(withBolts){
-      const bc=bolts.R*scale;
-      g+=`<circle cx="${cx}" cy="${cy}" r="${bc.toFixed(1)}" fill="none" stroke="#9aa3af" stroke-width="0.7" stroke-dasharray="3 3"/>`;
-      bolts.bolts.forEach(b=>{const a=b.ang*RAD;
-        g+=`<circle cx="${(cx+bc*Math.cos(a)).toFixed(1)}" cy="${(cy-bc*Math.sin(a)).toFixed(1)}" r="3.4" fill="#1a2230"/>`;});
-      // pole stub
-      g+=`<circle cx="${cx}" cy="${cy}" r="${((inp.poleDiaBase/2)*scale).toFixed(1)}" fill="none" stroke="#1a2230" stroke-width="1"/>`;
-    }
-    g+=`<text x="${cx}" y="${Hh-6}" font-size="10" fill="#5b6676" text-anchor="middle" font-family="ui-monospace">${label} · (${n}) ${reo.long.bar.n}</text>`;
-    $(elId).innerHTML=`<svg viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
-  };
-  drawSection(idTop,true,'Top — anchor zone');
-  drawSection(idBot,false,'Below anchor zone');
+function lpfShaftPut(o,sfx){
+  const put=(id,h)=>{ if($(id+sfx)) $(id+sfx).innerHTML=h; };
+  put('shaftElev',LpFig.shaft(o.S)); put('shaftSecTop',LpFig.section(o.top)); put('shaftSecBot',LpFig.section(o.bot));
+  [['shaftDia','shaftRead'],['shaftDiaF','shaftReadF']].forEach(([a,r])=>{ const el=$(a+sfx), rd=$(r+sfx); if(!el) return;
+    el.innerHTML=o.G?LpFig.diagrams(o.G):''; if(!o.G) return; if(rd) rd.innerHTML=o.note;
+    LpFig.wire(el,o.G,z=>{ if(rd) rd.innerHTML=z==null?o.note:lppEsc(o.out(z)); }); });
 }
+function drawShaftDetail(inp,d,reo,below,sfx){ if(window.LpFig) lpfShaftPut(lpfShaftData(inp,d,reo,below,false),sfx||''); }
+// report: the shaft detail and the diagrams of one shaft as figures
+function lpfShaftFigs(inp,d,reo,below,lts){
+  const o=lpfShaftData(inp,d,reo,below,lts), F=[{type:'figure',svg:lpfPrint(LpFig.shaft(o.S)),caption:'Shaft detail, to scale'}], tx=s=>s.replace(/<sub>(.*?)<\/sub>/g,'_$1').replace(/<[^>]+>/g,'');
+  if(o.G) F.push({type:'figure',svg:lpfPrint(LpFig.diagrams(o.G)),caption:'Soil load, shear and moment below grade. '+tx(o.note).replace('M_u =','largest moment').replace('V_u =','largest shear')});
+  return F;
+}
+// plan and elevation of the active mode: {plan, elev, legP, legE} or {error}
+function lpfViews(){
+  const sign=appMode==='sign', D=sign?lpsvData():lpv3Data(); if(!D||!D.inp) return {error:D&&D.error||'no results yet.'};
+  const inp=D.inp, two=sign&&inp.signPosts===2, st=D.stacks||null, lts=D.code==='lts', pj=inp.pProj>0?inp.pProj:0, sq=inp.shaftShape==='square';
+  const wind=D.wind?{deg:D.wind.deg,txt:['Wind toward '+fmt(D.wind.deg,0)+'°','governs embedment']}:null, pole=lpfPole(inp), plate={w_in:lppBpW(inp),square:inp.bpShape==='square'};
+  const box=e=>Math.max(Math.sqrt(Math.max(e,0)),0.5), ys=two?[-inp.signSpacing/2,inp.signSpacing/2]:[0], sh0=st?lpdShaft(st[0],inp):null;
+  const base={shafts:ys.map((x,i)=>({x,d:st?st[Math.min(i,st.length-1)].found.d:0})), b:inp.b, p:pj, dSym:lts?'L':'d', plateW_in:plate.w_in, plateTxt:['Base plate',(plate.square?'square ':'dia. ')+lpfIn(plate.w_in)+' × '+lpfIn(inp.bpT)+' in'],
+    poleTxt:lpfPoleTxt(inp), shaftTxt:sh0?['Shaft '+fmt(inp.b,2)+' ft '+(sq?'square':'dia.'),'('+sh0.n+') '+sh0.bar.n+', ties '+sh0.tie.n]:['Shaft: depth not computed','(select the Broms soil)']};
+  if(sign) return {sub:'Front elevation, looking toward +X (0°)',
+    plan:LpFig.plan({b:inp.b,square:sq,plate,pole,posts:ys.map(y=>({x:0,y})),wind,panel:{B:inp.signB,off:pole.dp_in/24,txt:['Sign panel',fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft']}}), legP:[],
+    elev:LpFig.elevation(Object.assign(base,{sign:true,H:inp.signClr+inp.signS-pj,poles:ys.map(x=>({x,wb_in:inp.poleDiaBase,wt_in:inp.poleDiaTop})),arms:[],panel:{B:inp.signB,s:inp.signS,clr:inp.signClr,txt:'Sign panel'}}))};
+  const fx=D.fixtures, cb=D.cables, per=LPF_CAB&&LPF_CAB.per||[];
+  return {sub:'Elevation, looking toward +Y (90°)',
+    plan:LpFig.plan({b:inp.b,square:sq,plate,pole,wind,arms:fx.map((f,i)=>({th:f.th,a:f.a,s:box(f.epa),txt:['Fixture '+(i+1),fmt(f.a,1)+' ft at '+fmt(f.th,0)+'°']})),
+      cables:cb.map((c,i)=>({th:c.th,F:per[i]?per[i].Ht:0,txt:['Cable '+(i+1)+' at '+fmt(c.th,0)+'°','pull '+(per[i]?fmt(per[i].Ht,0)+' lb':'—')]})),
+      net:cb.length&&LPF_CAB&&LPF_CAB.res>0.5?{th:LPF_CAB.ang,F:LPF_CAB.res,txt:'Net pull '+fmt(LPF_CAB.res,0)+' lb'}:null}), legP:(cb.length?['cable','run']:[]).concat(cb.length&&LPF_CAB&&LPF_CAB.res>0.5?['net']:[]),
+    elev:LpFig.elevation(Object.assign(base,{H:inp.H,poles:[{x:0,wb_in:pole.dp_in,wt_in:inp.poleShape==='rect'?inp.poleDepthTop:inp.poleDiaTop}],arms:fx.map((f,i)=>({z:f.hf,x:f.a*Math.cos(f.th*RAD),s:box(f.epa),txt:['Fixture '+(i+1),fmt(f.hf,1)+' ft up','EPA '+fmt(f.epa,2)+' ft²']})),
+      cables:cb.map((c,i)=>({z:c.hc,ux:Math.cos(c.th*RAD),txt:['Cable '+(i+1),fmt(c.hc,1)+' ft up','toward '+fmt(c.th,0)+'°']}))}))};
+}
+function lpfGeometry(){
+  if(!window.LpFig||!$('planDraw')) return; const V=lpfViews(); if(V.error) return;   // input errors: the last figures stay, as the other results do
+  $('planDraw').innerHTML=V.plan; $('elevDraw').innerHTML=V.elev; $('planLegend').innerHTML=lpfLegend(V.legP); $('elevHead').textContent=V.sub;
+  const X=typeof lppLtsLast!=='undefined'&&codeMode==='lts'?lppLtsLast:null;
+  if(X&&X.fd&&X.fd.gov&&X.fd.reo){ const o=lpfShaftData(X.inp,X.fd.gov.br.L,X.fd.reo,lpfLtsBelow(X.fd),true); lpfShaftPut(o,'_lts'); }
+}
+const lpfLtsBelow=fd=>({m:{name:fd.gm.r.name+', '+fd.gm.r.lcName,bl:fd.gm.bl},v:{name:fd.gv.r.name+', '+fd.gv.r.lcName,bl:fd.gv.bl}});
 
 $('copyBtn').onclick=()=>navigator.clipboard.writeText(window.__summary||'').then(()=>{$('copyBtn').textContent='Copied ✓';setTimeout(()=>$('copyBtn').textContent='Copy summary',1400);});
 
@@ -8316,6 +8146,9 @@ function detailStackHTML(sfx, titlePrefix){
         <div class="resrow"><span class="k">Factored shear at grade</span><span class="v" id="oVu${sfx}">—</span></div>
         <div class="resrow"><span class="k">Largest factored moment in the shaft, M<sub>u</sub></span><span class="v" id="oMuB${sfx}">—</span></div>
         <div class="resrow"><span class="k">Largest factored shear in the shaft, V<sub>u</sub></span><span class="v" id="oVuB${sfx}">—</span></div>
+        <div class="subhead2">Soil load, shear and moment below grade (LRFD)</div>
+        <div class="lpf lpfPair" style="max-width:560px"><div class="lpfB" id="shaftDiaF${sfx}"></div></div>
+        <div class="tbl-note lpfRead" id="shaftReadF${sfx}"></div>
         <div id="flags${sfx}"></div>
         <details class="calc"><summary>Show force breakdown</summary>
           <div class="steps" id="stepsBox${sfx}">—</div>
@@ -8379,20 +8212,13 @@ function detailStackHTML(sfx, titlePrefix){
       </div>
     </section>
     <section class="card" data-disc="geometry">
-      <div class="card-h"><h2>${P}Shaft detail</h2><span class="hint">reinforcement &amp; soil pressure, to scale</span></div>
+      <div class="card-h"><h2>${P}Shaft detail</h2><span class="hint">to scale, with the factored soil load, shear and moment</span></div>
       <div class="card-body">
+        <div class="lpf lpfPair"><div class="lpfA" id="shaftElev${sfx}"></div><div class="lpfB" id="shaftDia${sfx}"></div></div>
+        <div class="tbl-note lpfRead" id="shaftRead${sfx}"></div>
         <div class="pairgrid">
-          <div>
-            <div class="subhead2">Elevation — reinforcement &amp; soil reaction</div>
-            <div class="drawwrap"><div id="shaftElev${sfx}"></div></div>
-            <div class="legend"><span><i class="swatch" style="background:#b8431f"></i>vertical bars</span><span><i class="swatch" style="background:#2f6f8f"></i>ties</span><span><i class="swatch" style="background:#c9a15a"></i>soil reaction</span></div>
-          </div>
-          <div>
-            <div class="subhead2">Section — top (anchor zone)</div>
-            <div class="drawwrap"><div id="shaftSecTop${sfx}"></div></div>
-            <div class="subhead2" style="margin-top:10px">Section — below anchor zone</div>
-            <div class="drawwrap"><div id="shaftSecBot${sfx}"></div></div>
-          </div>
+          <div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop${sfx}"></div></div></div>
+          <div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot${sfx}"></div></div></div>
         </div>
       </div>
     </section>`;
@@ -8456,7 +8282,7 @@ function populateDetailStack(sfx, ctx){
   renderPoleStressExample(pstress,inp,sfx);
   if(psE) lppRenderEdgePs(ctx,sfx);   // LPEW
   // shaft detail drawing
-  drawShaftDetail(inp,d,reo,bolts,asd,sfx);
+  drawShaftDetail(inp,d,reo,ctx.below,sfx);
   // worked calculations: demand + embedment + rebar + bearing
   renderDemandExample(ctx.asdBase||asd, inp, sfx, ctx.found&&ctx.found.proj);   // LPPJ: post base, then the groundline steps (p > 0)
   renderEmbedExample({d, rows:ctx.rows||[]}, inp, asd.P, asd.M, asd.h, sfx);
@@ -8782,7 +8608,7 @@ function lprModel(){
       if(st.broms) subs.push({title:'Embedment — Broms reference check'+lab(st),items:[{type:'kv',rows:[['Broms embedment (AASHTO LTS C13.6.1.1, reference only)',N(st.broms.L)+' ft'],['IBC §1807.3 embedment (governs)',N(f.d)+' ft']]}]});
       subs.push({title:'Soil bearing — '+shT,items:[lprTopics('sh'+si,tpOf(/^Soil bearing/))]});
       subs.push(...legacy('Soil bearing','6b','bearing'));
-      subs.push({title:'Reinforcement — '+shT,items:[lprTopics('sh'+si,tpOf(/^(Shaft moment|Flexure|Shear|Torsion)/))]});
+      subs.push({title:'Reinforcement — '+shT,items:[...lpfShaftFigs(inp,f.d,f.reo,f.below,false),lprTopics('sh'+si,tpOf(/^(Shaft moment|Flexure|Shear|Torsion)/))]});
       subs.push(...legacy('Reinforcement','7','reo'));
     });
     secs.push({title:'Drilled shaft',subs});
@@ -8865,7 +8691,7 @@ function lpdLayers(D){ return {conc:D.layer('CONC',7),pole:D.layer('POLE',4),arm
 // geometry of one stack's shaft (inches): bars at their circle / square, ties
 function lpdShaft(st, inp){
   const reo=st.found.reo, Lg=reo.long, T=reo.tie, b=inp.b*12, sq=inp.shaftShape==='square';
-  return {b, sq, d:st.found.d*12, n:Lg.n, bar:Lg.bar, rbar:Lg.rbar, tie:T.bar, s:T.s, sTop:T.sTop, zoneH:T.zoneH, cover:inp.cover,
+  return {b, sq, d:st.found.d*12, n:Lg.n, bar:Lg.bar, rbar:Lg.rbar, tie:T.bar, s:T.s, sTop:T.sTop, zoneH:T.zoneH, nTop5:T.nTop5, cover:inp.cover,
     pts: sq ? barLayoutSquare(Lg.n, Lg.rbar) : barLayoutRound(Lg.n, Lg.rbar)};
 }
 // ELEVATION (model inches, origin: grade at the pole / post-group centre line). k = plot scale (text heights in paper inches · k)
@@ -8883,12 +8709,12 @@ function lpdElevation(D, L, k, ctx){
     D.rect(L.conc, px-sh.b/2, -sh.d, px+sh.b/2, Pz);
     const xr=sh.sq ? sh.rbar : sh.rbar;
     D.line(L.bar, px-xr, -sh.d+sh.cover, px-xr, Pz-2, D.ltype('HIDDEN')); D.line(L.bar, px+xr, -sh.d+sh.cover, px+xr, Pz-2, D.ltype('HIDDEN'));
-    if(pi===posts.length-1) D.text(L.txt, px+sh.b/2+0.15*k, -sh.d/2, h, (posts.length>1?'EACH SHAFT: ':'')+'('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" ('+fmt(sh.sTop,0)+'" TOP '+fmt(sh.zoneH,0)+'")', 0);
+    if(pi===posts.length-1) D.text(L.txt, px+sh.b/2+0.15*k, -sh.d/2, h, (posts.length>1?'EACH SHAFT: ':'')+'('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" ('+fmt(sh.sTop,0)+'" TOP '+fmt(sh.zoneH,0)+'", '+sh.nTop5+' IN TOP 5")', 0);
     // base plate and pole / post
     if(bp>0) D.rect(L.plate, px-bp/2, Pz, px+bp/2, tP);
     D.pline(L.pole, [[px-Db/2,tP],[px-Dt/2,H],[px+Dt/2,H],[px+Db/2,tP]], true);
     D.line(L.cl, px, -sh.d-0.3*k, px, H+0.3*k, D.ltype('CENTER'));
-    D.dimV(L.dim, -sh.d, 0, px-sh.b/2-0.6*k, px-sh.b/2, 'd = <>');
+    D.dimV(L.dim, -sh.d, 0, px-sh.b/2-0.6*k, px-sh.b/2, (ctx.code==='lts'?'L':'d')+' = <>');
     if(Pz>0) D.dimV(L.dim, 0, Pz, px-sh.b/2-0.6*k, px-sh.b/2, 'p = <>');
     D.dimH(L.dim, px-sh.b/2, px+sh.b/2, -sh.d-0.5*k, -sh.d, (sh.sq?'b = <> SQ':'b = <> DIA'));
   });
@@ -8932,10 +8758,15 @@ function lpdPlan(D, L, k, ctx){
   });
   const ext=Math.max(inp.b*6, 12)+1.0*k;
   D.line(L.cl, -ext+Math.min(...posts), 0, ext+Math.max(...posts), 0, D.ltype('CENTER')); D.line(L.cl, 0, -ext, 0, ext, D.ltype('CENTER'));
-  D.text(L.txt, ext+Math.max(...posts)+0.06*k, -h/2, h, '+x (0°)', 0); D.text(L.txt, 0, ext+0.06*k, h, '+y (90°)', 1);
+  D.text(L.txt, ext+Math.max(...posts)+0.06*k, 0.06*k, h, '+x (0°)', 0); D.text(L.txt, 0, ext+0.06*k, h, '+y (90°)', 1);
   if(!sign){
+    { const b=inp.b*12, sq=inp.shaftShape==='square', bq=inp.bpShape==='square', B=bq?inp.bpB:inp.bpDia, R=inp.boltBC/2, at=(r,a)=>[r*Math.cos(a*RAD),r*Math.sin(a*RAD)], xT=b/2+0.55*k;   // LP8: what each outline is
+      let rod=null; for(let j=0;j<inp.boltQty;j++){ const q=at(R,inp.boltTheta+j*360/inp.boltQty), v=Math.hypot(q[0]-R*0.5,q[1]+R*0.87); if(!rod||v<rod.v) rod={v,q}; }
+      if(B>0) lpdCall(D,L,k,xT,-0.4*k,'BASE PL '+(bq?lppBpTxt(inp,2):fmt(B,2)+'" DIA'),bq?[B/2,-B/4]:at(B/2,-30));
+      if(rod) lpdCall(D,L,k,xT,-0.65*k,'('+Math.round(inp.boltQty)+') '+fmt(inp.boltDia,3)+'" RODS ON '+fmt(inp.boltBC,2)+'" BC',[rod.q[0]+inp.boltDia/2,rod.q[1]]);
+      lpdCall(D,L,k,xT,-0.9*k,fmt(inp.b,2)+"' "+(sq?'SQUARE':'DIA')+' SHAFT',sq?[b/2,-b/3]:at(b/2,-45)); }
     fixtures.forEach((f,i)=>{ const x=f.a*12*Math.cos(f.th*RAD), y=f.a*12*Math.sin(f.th*RAD), s=Math.max(Math.sqrt(Math.max(f.epa,0))*12,6);
-      D.line(L.arm, 0, 0, x, y); D.rect(L.fix, x-s/2, y-s/2, x+s/2, y+s/2); D.text(L.txt, x, y+s/2+0.06*k, h, 'F'+(i+1), 1); });
+      D.line(L.arm, 0, 0, x, y); D.rect(L.fix, x-s/2, y-s/2, x+s/2, y+s/2); D.text(L.txt, x, y+s/2+0.06*k, h, 'F'+(i+1)+' (AZ '+fmt(f.th,0)+'°, ARM '+fmt(f.a,1)+'\')', 1); });
     if(cablesEnabled) cables.forEach((c,i)=>{ const ux=Math.cos(c.th*RAD), uy=Math.sin(c.th*RAD), r0=inp.b*6, r1=r0+2.5*k;
       D.line(L.cab, ux*r0, uy*r0, ux*r1, uy*r1); D.text(L.txt, ux*(r1+0.15*k), uy*(r1+0.15*k)-h/2, h, 'C'+(i+1)+' '+fmt(c.th,0)+'°', ux>=0?0:2); });
   } else {
@@ -8944,18 +8775,56 @@ function lpdPlan(D, L, k, ctx){
   D.text(L.txt, -ext, -ext-0.4*k, 0.14*k, 'PLAN', 0);
 }
 // SHAFT SECTION (one per distinct shaft)
+// LP8 (2026-12-24): the shaft sheet: elevation (cage with every tie, rods, plate) and section, at one scale. Before: the section alone.
+const lpdAlike=s=>s.every(q=>Math.abs(q.found.d-s[0].found.d)<1e-6&&q.found.reo.long.n===s[0].found.reo.long.n&&q.found.reo.long.bar.n===s[0].found.reo.long.bar.n&&q.found.reo.tie.s===s[0].found.reo.tie.s&&q.found.reo.tie.sTop===s[0].found.reo.tie.sTop);   // the posts' shafts are the same
+function lpdCall(D,L,k,x,y,s,tip){ D.text(L.txt,x,y-0.05*k,0.1*k,s,0); const a=[x-0.06*k,y]; D.line(L.txt,a[0],a[1],tip[0],tip[1]); lpdArrow(D,L.txt,tip,a); }   // a callout: text, leader, arrowhead on the part
 function lpdSection(D, L, k, ctx, si){
-  const inp=ctx.inp, h=0.1*k, sh=lpdShaft(ctx.stacks[si], inp), b=sh.b;
-  if(sh.sq) lpdFillRect(D, -b/2, -b/2, b/2, b/2); else lpdFillCircle(D, 0, 0, b/2);   // LPDW2 (SFIL): the cut concrete
-  if(sh.sq) D.rect(L.conc, -b/2, -b/2, b/2, b/2); else D.circle(L.conc, 0, 0, b/2);
-  const rt=sh.rbar+sh.bar.d/2+sh.tie.d/2;
-  if(sh.sq) D.rect(L.bar, -rt, -rt, rt, rt); else D.circle(L.bar, 0, 0, rt);
-  sh.pts.forEach(p=>D.circle(L.bar, p.x, p.y, sh.bar.d/2));
-  D.dimH(L.dim, -b/2, b/2, -b/2-0.5*k, -b/2, sh.sq?'<> SQ':'<> DIA');
-  D.text(L.txt, b/2+0.3*k, 0.2*k, h, '('+sh.n+') '+sh.bar.n+' EQ. SPACED', 0);
-  D.text(L.txt, b/2+0.3*k, 0, h, sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" ('+fmt(sh.sTop,0)+'" WITHIN TOP '+fmt(sh.zoneH,0)+'")', 0);
-  D.text(L.txt, b/2+0.3*k, -0.2*k, h, fmt(sh.cover,1)+'" CLEAR COVER TO TIES', 0);
-  D.text(L.txt, -b/2, -b/2-1.1*k, 0.14*k, 'SHAFT SECTION'+(ctx.stacks.length>1?' — POST '+(si+1):''), 0);
+  const inp=ctx.inp, st=ctx.stacks[si], h=0.1*k, sh=lpdShaft(st,inp), b=sh.b, T=st.found.reo.tie, Pz=inp.pProj>0?inp.pProj*12:0, bot=-sh.d, rt=sh.rbar+sh.bar.d/2+sh.tie.d/2, em=ctx.code==='lts'?'L':'d';
+  const uniq=a=>[...new Set(a.map(v=>Math.round(v*100)/100))], n=Math.round(inp.boltQty), R=inp.boltBC/2, ang=Array.from({length:n},(_,q)=>(inp.boltTheta+q*360/n)*RAD), rodX=uniq(ang.map(a=>R*Math.cos(a))), rd=inp.boltDia, tP=Math.max(inp.bpT,0.01), bp=lppBpW(inp), pw=inp.poleShape==='rect'?inp.poleDepthBase:inp.poleDiaBase;
+  // elevation
+  lpdFillRect(D,-b/2,bot,b/2,Pz); D.rect(L.conc,-b/2,bot,b/2,Pz);
+  uniq(sh.pts.map(p=>p.x)).forEach(x=>D.rect(L.bar,x-sh.bar.d/2,bot+3,x+sh.bar.d/2,Pz-Math.min(2,sh.cover)));
+  const ties=lpfTies(inp,st.found.d,st.found.reo); ties.forEach(z=>D.line(L.bar,-rt,Pz-z,rt,Pz-z));
+  rodX.forEach(x=>{ [-1,1].forEach(q=>D.line(L.bolt,x+q*rd/2,Pz-inp.boltHef,x+q*rd/2,Pz+tP+2.5*rd)); D.rect(L.bolt,x-0.85*rd,Pz-inp.boltHef,x+0.85*rd,Pz-inp.boltHef+0.9*rd); D.rect(L.bolt,x-0.85*rd,Pz+tP,x+0.85*rd,Pz+tP+0.9*rd); });
+  if(bp>0) D.rect(L.plate,-bp/2,Pz,bp/2,Pz+tP);
+  const pt=Pz+tP+2.5*rd+0.35*k; [-1,1].forEach(q=>D.line(L.pole,q*pw/2,Pz+tP,q*pw/2,pt)); D.pline(L.pole,[[-pw/2-0.08*k,pt],[-0.05*k,pt],[-0.02*k,pt+0.07*k],[0.02*k,pt-0.07*k],[0.05*k,pt],[pw/2+0.08*k,pt]]);
+  [-1,1].forEach(q=>{ D.line(L.soil,q*b/2,0,q*(b/2+0.9*k),0); for(let x=0.1*k;x<0.85*k;x+=0.2*k) D.line(L.soil,q*(b/2+x)+0.05*k,0,q*(b/2+x)-0.05*k,-0.1*k); });
+  D.dimV(L.dim,bot,0,-b/2-1.2*k,-b/2,em+' = <> MIN.'); if(Pz>0) D.dimV(L.dim,0,Pz,-b/2-1.2*k,-b/2,'p = <>');
+  D.dimV(L.dim,Pz-inp.boltHef,Pz,-b/2-0.45*k,-b/2,'h_ef = <>'); D.dimH(L.dim,-b/2,b/2,bot-0.4*k,bot,'b = <>'+(sh.sq?' SQ':' DIA'));
+  const xc=b/2+0.4*k, zE=Pz-Math.min(sh.zoneH,sh.d+Pz), zone=ties.filter(z=>z>5.01&&z<=sh.zoneH+0.01), low=ties.filter(z=>z>sh.zoneH+0.01);
+  const C=[[Pz+tP+0.45*k,'BASE PL '+(inp.bpShape==='square'?fmt(inp.bpB,2)+'" SQ':fmt(inp.bpDia,2)+'" DIA')+' x '+fmt(inp.bpT,3)+'"',[bp/2,Pz+tP/2]],
+    [Pz+0.12*k,'('+n+') '+fmt(rd,3)+'" RODS, F1554 GR '+inp.boltGrade,[Math.max(...rodX)+rd/2,Pz-1]],
+    [Pz-0.25*k,'('+T.nTop5+') '+sh.tie.n+' TIES WITHIN TOP 5"',[rt,Pz-ties[Math.min(1,ties.length-1)]]]];
+  if(zone.length) C.push([(Pz+zE)/2,sh.tie.n+' TIES @ '+fmt(sh.sTop,0)+'" WITHIN TOP '+fmt(sh.zoneH,0)+'"',[rt,Pz-zone[Math.floor(zone.length/2)]]]);
+  const yv=bot+0.22*(Pz-bot); C.push([yv,'('+sh.n+') '+sh.bar.n+' VERT.',[Math.max(...sh.pts.map(p=>p.x))+sh.bar.d/2,yv]]);
+  if(low.length) C.push([bot+0.15*k,sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" BELOW',[rt,Pz-low[low.length-1]]]);
+  let y1=Infinity; C.forEach(c=>{ c[0]=Math.min(c[0],y1-0.2*k); y1=c[0]; lpdCall(D,L,k,xc,c[0],c[1],c[2]); });
+  D.text(L.txt,-b/2,bot-0.95*k,0.14*k,'SHAFT ELEVATION'+(ctx.stacks.length>1?(lpdAlike(ctx.stacks)?' (EACH POST)':' - POST '+(si+1)):''),0);
+  // section
+  const ox=b/2+4.6*k+b/2, oy=Pz-b/2;
+  if(sh.sq) lpdFillRect(D,ox-b/2,oy-b/2,ox+b/2,oy+b/2); else lpdFillCircle(D,ox,oy,b/2);
+  if(sh.sq){ D.rect(L.conc,ox-b/2,oy-b/2,ox+b/2,oy+b/2); D.rect(L.bar,ox-rt,oy-rt,ox+rt,oy+rt); } else { D.circle(L.conc,ox,oy,b/2); D.circle(L.bar,ox,oy,rt); }
+  sh.pts.forEach(p=>D.circle(L.bar,ox+p.x,oy+p.y,sh.bar.d/2)); D.circle(L.cl,ox,oy,R); ang.forEach(a=>D.circle(L.bolt,ox+R*Math.cos(a),oy+R*Math.sin(a),rd/2));
+  D.line(L.cl,ox-b/2-0.2*k,oy,ox+b/2+0.2*k,oy,D.ltype('CENTER')); D.line(L.cl,ox,oy-b/2-0.2*k,ox,oy+b/2+0.2*k,D.ltype('CENTER'));
+  const xs=ox+b/2+0.4*k, br=sh.pts.reduce((a,p)=>p.x+0.8*p.y>a.x+0.8*a.y?p:a), q=20*RAD, tx=sh.sq?rt:rt*Math.cos(q), ty=sh.sq?-rt*0.3:-rt*Math.sin(q), ra=ang.reduce((a,x)=>Math.cos(x+0.35)>Math.cos(a+0.35)?x:a);
+  const c1=Math.max(oy+0.3*k,oy+br.y+0.15*k), c3=Math.min(oy-0.3*k,oy+ty-0.1*k);
+  lpdCall(D,L,k,xs,c1,'('+sh.n+') '+sh.bar.n+(sh.sq?' ON THE PERIMETER':' EQ. SPACED'),[ox+br.x+sh.bar.d/2,oy+br.y]);
+  lpdCall(D,L,k,xs,oy+0.06*k,'RODS ON '+fmt(inp.boltBC,2)+'" BC',[ox+R*Math.cos(ra)+rd/2,oy+R*Math.sin(ra)]);
+  lpdCall(D,L,k,xs,c3,sh.tie.n+' TIES, '+fmt(sh.cover,1)+'" CLEAR COVER',[ox+tx,oy+ty]);
+  D.dimH(L.dim,ox-b/2,ox+b/2,oy-b/2-0.4*k,oy-b/2,'<>'+(sh.sq?' SQ':' DIA')); D.text(L.txt,ox-b/2,oy-b/2-0.95*k,0.14*k,'SHAFT SECTION',0);
+}
+// LP8: the schedule beside the elevations: every member of the drawing in words (paper size; x, y = its upper left corner)
+function lpdSchedule(D,L,k,x,y,ctx){
+  const inp=ctx.inp, sh=lpdShaft(ctx.stacks[0],inp), T=ctx.stacks[0].found.reo.tie, sign=ctx.mode==='sign', w=(a,b)=>lpfIn(a)+'"'+(Math.abs(a-b)>1e-9?' TO '+lpfIn(b)+'"':''), R=[];
+  R.push([sign?'POST':'POLE',(inp.poleShape==='round'?'ROUND ':inp.poleShape==='square'?'SQUARE ':'RECT. ')+w(inp.poleDiaBase,inp.poleDiaTop)+(inp.poleShape==='rect'?' x '+w(inp.poleDepthBase,inp.poleDepthTop):'')+' x '+w(inp.poleTwBase,inp.poleTwTop)+' WALL, Fy = '+fmt(inp.poleFy,0)+' KSI']);
+  R.push(['BASE PLATE',(inp.bpShape==='square'?lpfIn(inp.bpB)+'" SQ':lpfIn(inp.bpDia)+'" DIA')+' x '+lpfIn(inp.bpT)+'", Fy = '+fmt(inp.bpFy||36,0)+' KSI']);
+  R.push(['ANCHOR RODS','('+Math.round(inp.boltQty)+') '+lpfIn(inp.boltDia)+'" F1554 GR '+inp.boltGrade+' ON '+lpfIn(inp.boltBC)+'" BC, h_ef = '+lpfIn(inp.boltHef)+'"']);
+  R.push(['SHAFT',fmt(inp.b,2)+"' "+(sh.sq?'SQUARE':'DIA')+', '+(ctx.code==='lts'?'L':'d')+' = '+ctx.stacks.map(s=>fmt(s.found.d,2)+"'").filter((v,i,a)=>a.indexOf(v)===i).join(' / ')+" MIN. BELOW GRADE"]);
+  R.push(['CAGE','('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES: ('+T.nTop5+') IN TOP 5", @ '+fmt(sh.sTop,0)+'" WITHIN TOP '+fmt(sh.zoneH,0)+'", @ '+fmt(sh.s,0)+'" BELOW']);
+  if(!sign){ fixtures.forEach((f,i)=>R.push(['FIXTURE F'+(i+1),'AT '+fmt(f.hf,1)+"', ARM "+fmt(f.a,1)+"' AT "+fmt(f.th,0)+'\u00b0, EPA '+fmt(f.epa,2)+' SF']));
+    if(cablesEnabled&&ctx.code!=='lts') cables.forEach((c,i)=>R.push(['CABLE C'+(i+1),'AT '+fmt(c.hc,1)+"' TOWARD "+fmt(c.th,0)+'\u00b0, SPAN '+fmt(c.L,0)+"', SAG "+fmt(c.s,1)+"'"])); }
+  D.text(L.txt,x,y-0.14*k,0.14*k,'SCHEDULE',0); D.line(L.tb,x,y-0.24*k,x+6.3*k,y-0.24*k);
+  R.forEach((r,i)=>{ D.text(L.txt,x,y-(0.45+0.22*i)*k,0.1*k,r[0],0); D.text(L.txt,x+1.25*k,y-(0.45+0.22*i)*k,0.1*k,r[1],0); });
 }
 // BASE PLATE (plan of the plate with the rod holes; thickness and grade from the inputs; t_req from the bending-line check)
 function lpdPlate(D, L, k, ctx){
@@ -8966,11 +8835,13 @@ function lpdPlate(D, L, k, ctx){
   else { const w=inp.poleDiaBase, dd=(ctx.mode==='sign'&&inp.poleShape==='rect')?inp.poleDepthTop:w; D.rect(L.pole, -dd/2, -w/2, dd/2, w/2); }   // LPSV: a rect. sign post at its depth along x
   D.circle(L.cl, 0, 0, R);
   for(let j=0;j<inp.boltQty;j++){ const a=(inp.boltTheta+j*360/inp.boltQty)*RAD; D.circle(L.bolt, R*Math.cos(a), R*Math.sin(a), inp.boltDia/2+0.0625); }
+  D.line(L.cl,-rp-0.3*k,0,rp+0.3*k,0,D.ltype('CENTER')); D.line(L.cl,0,-rp-0.3*k,0,rp+0.3*k,D.ltype('CENTER'));   // LP8
   D.dimH(L.dim, -rp, rp, -rp-0.5*k, -rp, sqP?'PL <> SQ':'PL <> DIA');
   D.dimH(L.dim, -R, R, rp+0.5*k, R, 'BC <>');
   const lines=['PLATE '+fmt(inp.bpT,3)+'" THICK, Fy = '+fmt(inp.bpFy||36,0)+' KSI',
     p?'t REQ = '+fmt(p.tpReq,3)+'" ('+(ctx.code==='lts'?'LRFDLTS: PLASTIC PLATE STRIP, b_eff = PI x D / n':'BENDING LINE AT POLE FACE, DOUBLE-NUT')+')':'',
     '('+inp.boltQty+') '+fmt(inp.boltDia,3)+'" F1554 GR '+inp.boltGrade+' RODS ON '+fmt(inp.boltBC,2)+'" BC, h_ef = '+fmt(inp.boltHef,1)+'"'];
+  lines.push((ctx.mode==='sign'?'POST':'POLE')+' AT THE BASE: '+lpfPoleTxt(inp).join(', ').toUpperCase());   // LP8
   if(ctx.mode==='sign') lines.push('ANCHOR DESIGN: ANCHORAGE APP (ANCHORAGE TAB, ACI 318-19 CH. 17)'+(inp.signPosts===2?'; EACH POST':''));   // LPSV
   lines.filter(Boolean).forEach((s,j)=>D.text(L.txt, rp+0.4*k, 0.2*k-j*0.2*k, h, s, 0));
   D.text(L.txt, -rp, -rp-1.1*k, 0.14*k, 'BASE PLATE', 0);
@@ -9006,7 +8877,7 @@ function lpsvElevStack(D,L,k,G,st,u,rodOff,wPost,embLbl,side){
   D.rect(L.pole, u-wPost/2, Pz+G.tP, u+wPost/2, G.H);
   D.line(L.cl, u, -sh.d-0.3*k, u, G.H+0.3*k, D.ltype('CENTER'));
   const sd=side==null?-1:side, xd=u+sd*(sh.b/2+0.6*k), xe=u+sd*sh.b/2;
-  if(sd){ D.dimV(L.dim, -sh.d, 0, xd, xe, embLbl+' = <>');
+  if(sd){ D.dimV(L.dim, -sh.d, 0, xd, xe, embLbl+' = <> MIN.');
     if(Pz>0) D.dimV(L.dim, 0, Pz, xd, xe, 'p = <>'); }
   D.dimH(L.dim, u-sh.b/2, u+sh.b/2, -sh.d-0.5*k, -sh.d, (sh.sq?'b = <> SQ':'b = <> DIA'));
   return sh;
@@ -9016,7 +8887,7 @@ function lpsvGrade(D,L,k,x0,x1,h){
   for(let x=x0; x<x1-0.2*k; x+=0.25*k) D.line(L.soil, x, 0, x-0.12*k, -0.12*k);
   D.text(L.txt, x0, 0.08*k, h, 'GRADE', 0);
 }
-function lpsvCageTxt(sh,each){ return (each?'EACH SHAFT: ':'')+'('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" ('+fmt(sh.sTop,0)+'" TOP '+fmt(sh.zoneH,0)+'")'; }
+function lpsvCageTxt(sh,each){ return (each?'EACH SHAFT: ':'')+'('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" ('+fmt(sh.sTop,0)+'" TOP '+fmt(sh.zoneH,0)+'", '+sh.nTop5+' IN TOP 5")'; }
 // FRONT ELEVATION (looking along +x at the panel face; horizontal = y)
 function lpsvFront(D,L,k,ctx){
   const G=lpsvGeom(ctx), inp=G.inp, h=0.1*k, emb=ctx.code==='lts'?'L':'d';
@@ -9064,7 +8935,7 @@ function lpsvSide(D,L,k,ctx){
     if(Math.abs(cx)>0.05){ D.line(L.wind, tail, zc, tip, zc); D.line(L.wind, tip, zc, tip-dir*a, zc+a*0.5); D.line(L.wind, tip, zc, tip-dir*a, zc-a*0.5); }
     D.text(L.txt, x0-0.1*k, zc+0.05*k, h, 'WIND TOWARD '+fmt(w.deg,0)+'°'+(Math.abs(cx)<=0.05?' (ALONG THE PANEL)':''), 2);
     D.text(L.txt, x0-0.1*k, zc-0.17*k, 0.08*k, w.short, 2); }
-  D.text(L.txt, xp-G.tPan-0.15*k, G.H+0.15*k, h, 'SIGN PANEL (EDGE)', 1);
+  D.text(L.txt, xp-G.tPan-0.15*k, G.H+0.15*k, h, 'SIGN PANEL (EDGE)', 2);
   lpsvGrade(D,L,k, Math.min(x0-4*k, -sh.b/2-1.6*k), G.wX/2+2.4*k, h);
   D.text(L.txt, Math.min(x0-4*k, -sh.b/2-1.6*k), -sh.d-1.2*k, 0.14*k, 'SIDE ELEVATION'+(G.two?' (POST '+(si+1)+(ctx.stacks.length>1&&ctx.stacks.every(s=>Math.abs(s.found.d-ctx.stacks[0].found.d)<1e-9)?'; POSTS ALIKE)':')'):''), 0);
 }
@@ -9078,14 +8949,15 @@ function lpsvPlan(D,L,k,ctx){
     G.ang.forEach(a=>D.circle(L.bolt, G.R*Math.cos(a), py+G.R*Math.sin(a), G.rodD/2)); });
   const xp=-G.wX/2; D.rect(L.sign, xp-G.tPan, -G.B/2, xp, G.B/2);
   const ext=Math.max(b/2, G.B/2, G.Ls/2+b/2)+0.8*k;
-  D.line(L.cl, -b/2-1.0*k, 0, b/2+2.2*k, 0, D.ltype('CENTER')); D.line(L.cl, 0, -ext, 0, ext, D.ltype('CENTER'));
+  D.line(L.cl, -b/2-0.3*k, 0, b/2+(G.two?0.4:2.2)*k, 0, D.ltype('CENTER')); if(G.two) D.line(L.cl, b/2+1.1*k, 0, b/2+2.2*k, 0, D.ltype('CENTER'));   // LP8: clear of the B and Lp dimension texts
+  D.line(L.cl, 0, -ext, 0, ext, D.ltype('CENTER'));
   if(G.two) G.posts.forEach(py=>D.line(L.cl, -b/2-0.3*k, py, b/2+0.3*k, py, D.ltype('CENTER')));
   D.text(L.txt, b/2+2.3*k, -h/2, h, '+x (0°)', 0); D.text(L.txt, 0, ext+0.08*k, h, '+y (90°)', 1);
-  D.dimV(L.dim, -G.B/2, G.B/2, xp-G.tPan-0.6*k, xp-G.tPan, 'B = <>');
-  D.text(L.txt, xp-G.tPan/2, G.B/2+0.12*k, h, 'SIGN PANEL', 1);
+  D.dimV(L.dim, -G.B/2, G.B/2, Math.min(xp-G.tPan-0.6*k,-b/2-0.5*k), xp-G.tPan, 'B = <>');   // LP8: outside the shaft
+  D.text(L.txt, xp, G.B/2+0.12*k, h, 'SIGN PANEL', 2);
   if(G.two) D.dimV(L.dim, G.posts[0], G.posts[1], b/2+0.7*k, 0, 'Lp = <>');
   const w=ctx.wind;
-  if(w){ const ux=Math.cos(w.deg*RAD), uy=Math.sin(w.deg*RAD), r=Math.max(b/2, G.bp/2, G.wX/2+G.tPan)+0.4*k, Lw=1.2*k, a=0.12*k;
+  if(w){ const ux=Math.cos(w.deg*RAD), uy=Math.sin(w.deg*RAD), r=Math.max(b/2, G.bp/2, G.wX/2+G.tPan)+0.8*k, Lw=1.2*k, a=0.12*k;
     const off=G.B/4, nx=-uy*off, ny=ux*off;   // drawn beside the axis (clear of the panel dimension)
     const p1=[-ux*r+nx, -uy*r+ny], p0=[-ux*(r+Lw)+nx, -uy*(r+Lw)+ny];   // from the upwind side toward the structure
     D.line(L.wind, p0[0], p0[1], p1[0], p1[1]);
@@ -9128,11 +9000,11 @@ function lpdBuild(cx){   // cx: the sign context of the active code mode (lpsvDa
     sheet('side', 'SIGN SIDE ELEVATION', k=>lpsvSide(D,L,k,ctx));
     sheet('plan', 'PLAN', k=>lpsvPlan(D,L,k,ctx));
   } else {
-  sheet('elev', 'POLE ELEVATION', k=>lpdElevation(D,L,k,ctx));
+  sheet('elev', 'POLE ELEVATION', k=>{ const i0=D.mark(); lpdElevation(D,L,k,ctx); const b=D.bbox(i0); lpdSchedule(D,L,k,b[2]+0.6*k,b[3],ctx); });   // LP8: with the schedule
   sheet('plan', 'PLAN', k=>lpdPlan(D,L,k,ctx));
   }
-  ctx.stacks.forEach((st,si)=>{ if(si>0 && ctx.stacks[0].found.reo.long.n===st.found.reo.long.n && ctx.stacks[0].found.reo.long.bar.n===st.found.reo.long.bar.n) return;
-    sheet('sec'+si, 'SHAFT SECTION'+(si?' — POST '+(si+1):''), k=>lpdSection(D,L,k,ctx,si)); });
+  ctx.stacks.forEach((st,si)=>{ if(si>0 && lpdAlike([ctx.stacks[0],st])) return;   // LP8: also the depth and the ties, which the sheet now shows
+    sheet('sec'+si, 'SHAFT DETAIL'+(si?' - POST '+(si+1):''), k=>lpdSection(D,L,k,ctx,si)); });
   sheet('plate', 'BASE PLATE', k=>lpdPlate(D,L,k,ctx));
   sheet('notes', 'GENERAL NOTES', ()=>{
     const inp=ctx.inp, st=ctx.stacks;
@@ -9144,7 +9016,7 @@ function lpdBuild(cx){   // cx: the sign context of the active code mode (lpsvDa
       'ANCHOR RODS (ACI 318-19 CH. 17) ARE DESIGNED IN THE ANCHORAGE APP. THE SOIL TORSIONAL RESISTANCE IS NOT CHECKED BY THE TOOL.',
       'SEE THE CALCULATION REPORT (REPORT TAB) FOR THE DESIGN; THESE DRAWINGS SHOW THE GEOMETRY AS ENTERED AND THE SHAFT AS DESIGNED / CHECKED BY THE TOOL.'];
     if(ctx.mode==='sign' && ctx.code!=='lts') notes.splice(1,0,lpsvGeomNote(inp));   // LPSV: the sign geometry
-    if(ctx.mode==='sign') notes.forEach((t,i)=>{ notes[i]=String(t).replace(/§\s*/g,'SEC. ').replace(/≥/g,'>=').replace(/≤/g,'<='); });   // LPSV: plain ASCII (the preview shows DXF \U+ codes as typed)
+    if(ctx.mode==='sign'||ctx.code==='lts') notes.forEach((t,i)=>{ notes[i]=String(t).replace(/§\s*/g,'SEC. ').replace(/≥/g,'>=').replace(/≤/g,'<='); });   // LPSV: plain ASCII (the preview shows DXF \U+ codes as typed)
     D.text(L.txt, 0, 0.3, 0.16, 'GENERAL NOTES', 0);
     let y=0; const hh=0.11, mx=Math.floor(15/(hh*0.9));
     notes.forEach((s,j)=>{ const words=String(s).split(/\s+/); let line=(j+1)+'. '; const out=[];
@@ -9155,11 +9027,13 @@ function lpdBuild(cx){   // cx: the sign context of the active code mode (lpsvDa
   return {D,S};
 }
 function lpdSheetSVG(B,s){ return SharedDxf.toSVG(B.D,{i0:s.i0,i1:s.i1,bg:'#fff',title:s.title,pad:0}); }
+// LP8: the sheets of a pole in the LRFDLTS mode too (its context: the Broms embedment L and the ACI 318-19 cage of the LRFDLTS run, as the 3D view)
+function lpdCtx(){ if(appMode==='sign') return lpsvData(); const d=lpv3Data(), X=lppLtsLast; if(d&&d.stacks&&X) d.stacks.forEach(s=>{ s.found.bolts=X.bp?{tpReq:X.bp.tReq}:null; }); return d&&!d.error?Object.assign(d,{X}):d; }
 function lpdRender(){
   const T=$('lpdHost'); if(!T) return;
   if(!window.SharedDxf){ T.innerHTML='<div class="flag bad">shared/dxf.js is not loaded: keep the shared folder next to this file.</div>'; return; }
   if($('lppInErr')&&$('lppInErr').classList.contains('on')){ T.innerHTML='<div class="flag bad">No drawings: correct the input errors.</div>'; return; }
-  let cx=null; if(appMode==='sign'){ cx=lpsvData(); if(!cx||cx.error){ T.innerHTML='<div class="flag bad">No drawings: '+lppEsc(cx?cx.error:'no results yet')+'</div>'; return; } }   // LPSV
+  let cx=null; if(appMode==='sign'||codeMode==='lts'){ cx=lpdCtx(); if(!cx||cx.error){ T.innerHTML='<div class="flag bad">No drawings: '+lppEsc(cx?cx.error:'no results yet')+'</div>'; return; } }   // LPSV
   let B; try{ B=lpdBuild(cx); }catch(e){ T.innerHTML='<div class="flag bad">The drawings could not be drawn: '+lppEsc(e&&e.message)+'</div>'; return; }
   LPDW.B=B;
   let want=LPDW.cur; if(!want){ try{ want=localStorage.getItem(LPDW.key)||''; }catch(e){ want=''; } }
@@ -9171,21 +9045,22 @@ function lpdRender(){
     '<button type="button" class="btn mini ghost" id="lpdPrintAll" title="Print every sheet: one 11 x 17 in landscape page per sheet, each at its plot scale">Print all sheets ('+B.S.length+')</button> '+
     '<label title="The concrete of the drilled shaft in the elevations and the shaft section (screen, print and DXF); remembered in this browser">Section fills <select id="lpdFill"><option value="color"'+(lpdFillMode()==='color'?' selected':'')+'>Colour</option><option value="off"'+(lpdFillMode()==='off'?' selected':'')+'>Off</option></select></label></div>'+
     // LPDW2 (SBSEL, 2026-12-08): tick sheets to print or download only those
-    '<div class="lpdSel"><span id="lpdSelN"></span> · <button type="button" class="btn mini ghost" id="lpdSelAll">All</button> <button type="button" class="btn mini ghost" id="lpdSelNone">None</button> · '+
+    '<details class="lpdMore" id="lpdMoreSel"'+(LPDW.selOpen?' open':'')+'><summary>Print or download selected sheets</summary><div class="lpdSel"><span id="lpdSelN"></span> <button type="button" class="btn mini ghost" id="lpdSelAll">All</button> <button type="button" class="btn mini ghost" id="lpdSelNone">None</button> '+
       B.S.map((s,j)=>'<label class="lpdSelCk"><input type="checkbox" data-lpsel="'+s.id+'"'+(LPDW.sel.has(s.id)?' checked':'')+'> '+(j+1)+'. '+lppEsc(s.title)+'</label>').join(' ')+
-      ' · <label>Sheets <input type="text" id="lpdRng" size="8" placeholder="1-2, 4"></label> <button type="button" class="btn mini ghost" id="lpdRngGo">Tick</button> <span id="lpdRngMsg" class="tbl-note"></span> · '+
+      ' <label>Sheets <input type="text" id="lpdRng" size="8" placeholder="1-2, 4"></label> <button type="button" class="btn mini ghost" id="lpdRngGo">Tick</button> <span id="lpdRngMsg" class="tbl-note"></span> '+
       '<button type="button" class="btn mini ghost" id="lpdPrintSel" title="Print the ticked sheets, in sheet order: one 11 x 17 in landscape page per sheet, each at its plot scale">Print selected (0)</button> '+
-      '<button type="button" class="btn mini ghost" id="lpdDxfSel" title="One DXF file with only the ticked sheets, each where it is in the full file">Download DXF of selected (0)</button></div>'+
-    '<p class="tbl-note">'+lppEsc(SharedDxf.PRINT_NOTE)+'</p>'+
+      '<button type="button" class="btn mini ghost" id="lpdDxfSel" title="One DXF file with only the ticked sheets, each where it is in the full file">Download DXF of selected (0)</button></div></details>'+
+    '<details class="lpdMore"><summary>About the sheets, printing and the DXF file</summary><p class="tbl-note">'+lppEsc(SharedDxf.PRINT_NOTE)+'</p>'+
     '<div class="tbl-note lpNL">'+lpNL('One DXF file (AutoCAD R12, model space, full size in inches):',[['Sheets:','each sheet is a B-size sheet (17 × 11 in) at its plot scale inside its border and title block, side by side.'],['Layers:','S-CONC, S-POLE, S-ARM, S-FIXT, S-CABLE, S-REBAR, S-DIMS, S-TEXT, S-CNTR, S-SOIL, S-PLATE, S-BOLT, S-SIGN, S-TBLK, S-BRDR'+(cx?', S-WIND':'')+(lpdFillMode()==='color'?', S-CONC-FILL':'')+'.'],   // LPNL
       cx?['Values:','from the '+(cx.code==='lts'?'AASHTO LRFDLTS results (embedment L by Broms, shaft cage per ACI 318-19: Shaft tab)':'IBC 2021 · ASCE 7-16 results (embedment d per IBC §1807.3, shaft cage per ACI 318-19: Shaft tab)')+'; the panel thickness, the rod projection and the plate standoff are not inputs and are drawn nominal.']:null,
       ['Dimensions:','in feet and inches to the nearest 1/16 in, with filled arrowheads; texts and notes keep their own rounding (e.g. the cage tie spacing).'],   // LPDW2 (DIM16, LDRA)
       ['Leaders:','a callout leader ends in a filled arrowhead on the part it names.'],
       ['Section fills:','the concrete of the drilled shaft (grey) in the elevations and the shaft section, behind the outlines; in the DXF SOLIDs on S-CONC-FILL (opaque in CAD: freeze that layer to hide them). Off draws the outlines only. The plan and the base plate are not filled.'],
-      ['Selection:','tick sheets (All / None, or a range such as 1-2, 4) to print or download only those, in sheet order; the ticks are kept while the tool is open (not saved). The DXF of selected keeps each sheet where it is in the full file and its sheet number of the full set; the full-set DXF is unchanged.']])+'</div>'+
+      ['Selection:','tick sheets (All / None, or a range such as 1-2, 4) to print or download only those, in sheet order; the ticks are kept while the tool is open (not saved). The DXF of selected keeps each sheet where it is in the full file and its sheet number of the full set; the full-set DXF is unchanged.']])+'</div></details>'+
     '<div class="lpdHead"><b>'+(B.S.indexOf(cur)+1)+'. '+lppEsc(cur.title)+'</b> · scale '+lppEsc(scName(cur.k))+(cur.over?' · <span style="color:#b71c1c">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
     '<div class="lpdBox"></div><p class="tbl-note">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</p>';
   SharedDxf.viewer(T.querySelector('.lpdBox'), lpdSheetSVG(B,cur), {height:'64vh'});
+  T.querySelector('#lpdMoreSel').addEventListener('toggle',ev=>{ LPDW.selOpen=ev.target.open; });   // LP8
   T.querySelector('#lpdSheet').addEventListener('change',e=>{ LPDW.cur=e.target.value; try{ localStorage.setItem(LPDW.key,LPDW.cur); }catch(er){} lpdRender(); });
   T.querySelector('#lpdDxf').addEventListener('click',()=>{ const txt=B.D.toDXF({ltscale:1}), chk=SharedDxf.validate(txt);
     if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
@@ -9219,16 +9094,6 @@ function lpdRender(){
   refreshSel();
 }
 function lpdActive(){ const p=$('page-drawings'); return !!(p&&p.classList.contains('on')); }
-// The Geometry tab's elevation, to scale: the same elevation view (no sheet), as SVG
-function lpdElevGeometry(){
-  const box=$('elevDraw'); if(!box||!window.SharedDxf||!LPP_SUMCTX) return false;
-  const D=lpdDrawing(), L=lpdLayers(D);   // LPDW2: as the sheets
-  const ctx=LPP_SUMCTX, ext=Math.max(ctx.inp.H*12, ctx.inp.b*12*3), k=Math.max(4, ext/16);   // screen: larger text than the sheets
-  D.k=k; D.h=0.1*k; lpdElevation(D,L,k,ctx);
-  box.innerHTML=SharedDxf.toSVG(D,{bg:'#fff',pad:0.04*ext,title:'Elevation, to scale'});
-  const sv=box.querySelector('svg'); if(sv){ sv.style.width='100%'; sv.style.height='auto'; sv.style.maxHeight='520px'; }
-  return true;
-}
 
 // ================= SIGN VIEWS: data, 3D view (LPSV, added 2026-11-02) =================
 // Engineer request (2026-11-02): a view of the sign structure and its foundations, 3D and 2D, monopost and two-post, in both code
@@ -9286,7 +9151,7 @@ function lpv3Geom(d){
 function lpsvGeomNote(inp){ return 'SIGN PANEL '+fmt(inp.signB,2)+' FT x '+fmt(inp.signS,2)+' FT, CLEARANCE '+fmt(inp.signClr,2)+' FT GRADE TO PANEL BOTTOM; '+(inp.signPosts===2?'TWO POSTS AT '+fmt(inp.signSpacing,2)+' FT, PANEL CENTERED':'ONE POST')+'; '+lpsvPostTxt(inp).replace(/^POST: /,'POST ')+'.'; }
 function lpsvLtsNotes(ctx){
   const strip=t=>String(t).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
-  return ltsDwgNotes(ctx.X).map(strip).concat([lpsvGeomNote(ctx.inp),
+  return ltsDwgNotes(ctx.X).map(strip).concat(ctx.mode==='sign'?[lpsvGeomNote(ctx.inp)]:[],[
     'L ON THE ELEVATIONS = REQUIRED EMBEDMENT BY BROMS FOR THE GOVERNING ROW (SHAFT TAB); THE SHAFT CAGE IS THE ACI 318-19 DESIGN OF THE LRFDLTS RUN.',
     'SEE THE LRFDLTS CALCULATION REPORT (REPORT TAB) FOR THE DESIGN; THESE DRAWINGS SHOW THE GEOMETRY AS ENTERED AND THE SHAFT AS DESIGNED / CHECKED BY THE TOOL.']);
 }
@@ -9300,7 +9165,7 @@ function lpsvCardSync(){   // LPV3 (2026-12-22): sign and pole modes; the card i
   let c=$('lp3dCard'); const sign=appMode==='sign';
   if(c&&c.dataset.mode!==appMode+codeMode){ lpsvDispose(); c.remove(); c=null; }
   if(!c){ c=document.createElement('section'); c.className='card'; c.id='lp3dCard'; c.dataset.mode=appMode+codeMode;
-    c.innerHTML='<div class="card-h"><span class="num">3D</span><h2>'+(sign?'Sign structure and foundations':'Light pole and foundation')+' — 3D</h2><span class="hint">values from the design · three.js</span></div><div class="card-body" id="lp3dHost"></div>'; }
+    c.innerHTML='<div class="card-h"><h2>'+(sign?'Sign structure and foundations':'Light pole and foundation')+' — 3D</h2><span class="hint">values from the design · three.js</span></div><div class="card-body" id="lp3dHost"></div>'; }
   const pg=$('page-geometry'); if(!pg) return c;
   const ref=codeMode==='lts'?$('ltsGeoCard'):($('elevDraw')&&$('elevDraw').closest('section'));
   if(ref&&ref.parentElement===pg){ if(ref.nextSibling!==c) ref.after(c); } else if(c.parentElement!==pg) pg.insertBefore(c, pg.firstChild);
@@ -9310,9 +9175,9 @@ function lpsvGeoActive(){ const p=$('page-geometry'); return !!(p&&p.classList.c
 // after each calc (both code modes): the 3D card, and the Drawings tab in the LRFDLTS sign mode (built after the LTS run)
 function lpsvRefresh(){
   const sign=appMode==='sign', dc=document.querySelector('.lpdCard');
-  if(dc) dc.classList.toggle('lpdLtsOn', sign&&codeMode==='lts');
+  if(dc) dc.classList.toggle('lpdLtsOn', codeMode==='lts');
   lpsvCardSync();
-  if(sign&&codeMode==='lts'&&typeof lpdActive==='function'&&lpdActive()) lpdRender();
+  if(codeMode==='lts'&&typeof lpdActive==='function'&&lpdActive()) lpdRender();
   if(lpsvGeoActive()) lpsv3dRender();   // LPV3: both modes
 }
 function lpsvDispose(){ if(LPSV.root){ LPSV.root.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.map) m.map.dispose(); m.dispose(); }); } }); }
@@ -9326,7 +9191,7 @@ function lpsv3dRender(){
   if(!host.querySelector('#lp3dCanvas')||!LPSV.r){
     host.innerHTML='<div class="lp3dBar">'+['reset:Reset view'].concat(sign?['front:Front','side:Side']:['side:Elevation x–z','front:Elevation y–z'],['top:Plan','png:Save PNG']).map(x=>{ const [k,t]=x.split(':'); return '<button type="button" class="btn mini ghost" data-v3="'+k+'">'+t+'</button>'; }).join('')+'</div>'
       +'<div class="lp3dLay">'+lp3dLayers().map(([k,t])=>'<label><input type="checkbox" data-l3="'+k+'"'+(LPSV.lay[k]?' checked':'')+'> '+t+'</label>').join('')+'</div>'
-      +'<div class="lp3dWrap"><canvas id="lp3dCanvas" aria-label="3D view of the '+(sign?'sign structure and its foundations':'light pole and its foundation')+'"></canvas><div class="lp3dHint"><span class="lp3dWide">drag: orbit · right-drag, shift-drag or two fingers: pan · wheel or pinch: zoom · double-click: reset</span><span class="lp3dNarrow">drag: orbit · two fingers: pan, zoom</span></div></div>'
+      +'<div class="lp3dWrap"><canvas id="lp3dCanvas" aria-label="3D view of the '+(sign?'sign structure and its foundations':'light pole and its foundation')+'"></canvas><canvas id="lp3dLab" aria-hidden="true"></canvas><div class="lp3dHint"><span class="lp3dWide">drag: orbit · right-drag, shift-drag or two fingers: pan · wheel or pinch: zoom · double-click: reset</span><span class="lp3dNarrow">drag: orbit · two fingers: pan, zoom</span></div></div>'
       +'<div class="tbl-note" id="lp3dInfo"></div>';
     try{ LPSV.r=new THREE.WebGLRenderer({canvas:host.querySelector('#lp3dCanvas'), antialias:true, preserveDrawingBuffer:true}); }
     catch(e){ LPSV.r=null; host.innerHTML='<div class="flag">The 3D view could not start WebGL in this browser ('+lppEsc(e&&e.message)+'). The 2D drawings (Drawings tab) show the same geometry.</div>'; return; }
@@ -9353,7 +9218,7 @@ function lpsvInfo(d){
   if(d.wind) it.push(['Wind arrow:','toward '+fmt(d.wind.deg,0)+'°, '+lppEsc(d.wind.long)+' (<a href="#" data-l3go="'+(lts?'shaft':'loading')+'">'+(lts?'Shaft':'Loading')+' tab</a>).']);
   else if(d.noWind) it.push(['No wind arrow:','the governing ASD combination, '+lppEsc(d.noWind)+', has no wind.']);
   if(inp.pProj>0) it.push(['Projection:','the shaft projects p = '+fmt(inp.pProj,2)+' ft above grade (plate on the shaft top; '+(pole?'the pole, fixture and cable heights are measured from there':'the post runs from there to the top of the panel')+').']);   // LPPJ
-  it.push(['Soil:',lppEsc(lpsvSoilTxt(inp))+'.'],['Not inputs, drawn nominal:',(pole?'fixtures as a box of side √EPA (6 in minimum) hung from the arm, arms horizontal'+(d.fixtures.some(f=>f.a&&!(f.armD>0))?' (2 in diameter where none is entered)':'')+(cabs.length?', cables thickened to be visible':'')+', wind arrow at 0.6 H, ':'panel thickness 1 in, ')+'rod projection 2.5 d<sub>b</sub> above the plate, plate on the shaft top (no standoff); ties start 3 in below the top.']);
+  it.push(['Soil:',lppEsc(lpsvSoilTxt(inp))+'.'],['Not inputs, drawn nominal:',(pole?'fixtures as a box of side √EPA (6 in minimum) hung from the arm, arms horizontal'+(d.fixtures.some(f=>f.a&&!(f.armD>0))?' (2 in diameter where none is entered)':'')+(cabs.length?', cables thickened to be visible':'')+', wind arrow at 0.6 H, ':'panel thickness 1 in, ')+'rod projection 2.5 d<sub>b</sub> above the plate, plate on the shaft top (no standoff). First tie 2 in below the top.']);
   el.classList.add('lpNL'); el.innerHTML=lpNL((lts?'AASHTO LRFDLTS':'IBC 2021 · ASCE 7-16')+' results.',it);
 }
 // LPV3: the length of cable drawn (ft) before the half-span limit: a quarter of the pole height, 8 ft or more
@@ -9364,14 +9229,21 @@ function lpsvSoilTxt(inp){
   if(codeMode==='lts') return (br||'no Broms soil model')+wt;
   const o=$('soilClass')&&$('soilClass').selectedOptions[0]; return (o?o.textContent.replace(/\s*\(.*\)\s*$/,''):'')+`, S₁ = ${fmt(inp.S1,0)}${inp.gwOn?' × 0.5':''} psf/ft`+(br?'; '+br+' (reference)':'')+wt;
 }
-function lpsvLabel(text,hFt,color){   // a text sprite, hFt feet tall
-  const T=THREE, fs=48, pad=10, c=document.createElement('canvas'), x=c.getContext('2d'); x.font='600 '+fs+'px Arial, Helvetica, sans-serif';
-  const lines=String(text).split('\n'), w=Math.ceil(Math.max(...lines.map(l=>x.measureText(l).width)))+2*pad, h=lines.length*(fs+8)+2*pad-8;
-  c.width=w; c.height=h; x.font='600 '+fs+'px Arial, Helvetica, sans-serif'; x.fillStyle='rgba(255,255,255,0.85)'; x.fillRect(0,0,w,h);
-  x.fillStyle=color||'#17212b'; x.textBaseline='top'; lines.forEach((l,i)=>x.fillText(l,pad,pad+i*(fs+8)));
-  const tex=new T.CanvasTexture(c); tex.minFilter=T.LinearFilter;
-  const sp=new T.Sprite(new T.SpriteMaterial({map:tex, depthTest:false, transparent:true})); sp.renderOrder=10;
-  sp.scale.set(hFt*w/(fs+8), hFt*h/(fs+8), 1); return sp;
+function lpsvLabel(text,hFt,color){   // LP8 (2026-12-24): a label anchor; the text is drawn on the overlay canvas by lpsvLabels() at a fixed size (before: a text sprite, blurred and overlapping when small)
+  const o=new THREE.Object3D(); o.center=new THREE.Vector2(0.5,0.5); o.userData={lines:String(text).split('\n'), color:color||'#17212b'}; return o;
+}
+// the labels over the 3D view: 12 px text at its anchor, moved apart where two would overlap, with a leader when moved
+function lpsvLabels(cv,k){
+  const w=LPSV.w, h=LPSV.h, x=cv.getContext('2d'); if(k){ cv.width=w*k; cv.height=h*k; } x.setTransform(cv.width/w,0,0,cv.height/h,0,0); if(k) x.clearRect(0,0,w,h);
+  const G=LPSV.grp&&LPSV.grp.labels; if(!G||!G.visible||!LPSV.cam) return; LPSV.cam.updateMatrixWorld(); const L=[], F="px 'Segoe UI',Roboto,Arial,sans-serif", v=new THREE.Vector3();
+  G.children.forEach(o=>{ if(!o.userData.lines) return; v.copy(o.position).project(LPSV.cam); if(v.z>1||v.z<-1) return; const ax=(v.x+1)*w/2, ay=(1-v.y)*h/2; if(ax<-20||ax>w+20||ay<-20||ay>h+20) return;
+    const n=o.userData.lines, bw=Math.max(...n.map((s,i)=>{ x.font=(i?'400 11':'600 12')+F; return x.measureText(s).width; }))+8, bh=n.length*14+4; let bx=ax-bw*o.center.x, u=o.userData, dx=(u.dx||0)*Math.min(1,w/700);   // dx: beside its part (px), on the far side of u.from where given
+    if(dx){ if(u.from){ const q=u.from.clone().project(LPSV.cam); if((q.x+1)*w/2>ax) dx=-Math.abs(dx); } bx=dx>0?ax+dx:ax+dx-bw; }
+    L.push({o,ax,ay,bw,bh,dx,x0:Math.max(2,Math.min(w-bw-2,bx)),y0:ay-bh/2}); });
+  L.sort((a,b)=>a.y0-b.y0); const put=[{x0:0,y0:0,bw:Math.min(w,470),bh:18}], hit=(l,y)=>put.some(q=>l.x0<q.x0+q.bw&&q.x0<l.x0+l.bw&&y<q.y0+q.bh+1&&q.y0<y+l.bh+1);
+  L.forEach(l=>{ let y=Math.max(20,Math.min(h-l.bh-2,l.y0)); for(let s=0;s<80&&hit(l,y);s++) y=Math.max(20,Math.min(h-l.bh-2,l.y0+(s%2?-1:1)*4*(1+(s>>1)))); l.y0=y; put.push(l); });
+  L.forEach(l=>{ const cy=l.y0+l.bh/2; if(l.dx){ x.strokeStyle='#94a3b8'; x.lineWidth=1; x.beginPath(); x.moveTo(l.ax,l.ay); x.lineTo(l.dx>0?l.x0:l.x0+l.bw,cy); x.stroke(); } else if(Math.abs(cy-l.ay)>l.bh/2+4){ x.strokeStyle='#94a3b8'; x.lineWidth=1; x.beginPath(); x.moveTo(l.ax,l.ay); x.lineTo(Math.max(l.x0,Math.min(l.x0+l.bw,l.ax)),cy<l.ay?l.y0+l.bh:l.y0); x.stroke(); } });
+  L.forEach(l=>{ x.fillStyle='rgba(255,255,255,0.88)'; x.fillRect(l.x0,l.y0,l.bw,l.bh); x.fillStyle=l.o.userData.color; x.textBaseline='top'; l.o.userData.lines.forEach((s,i)=>{ x.font=(i?'400 11':'600 12')+F; x.fillText(s,l.x0+4,l.y0+3+14*i); }); });
 }
 function lpsvBuild(d){
   const T=THREE, inp=d.inp, pole=d.mode==='pole', G=pole?lpv3Geom(d):lpsvGeom(d), f=1/12, lay=LPSV.lay;   // LPV3: pole
@@ -9413,14 +9285,12 @@ function lpsvBuild(d){
     const zTop=pz-2*f, zBot=-dd+sh.cover*f, bl=zTop-zBot;
     sh.pts.forEach(p=>add(grp.cage, new T.CylinderGeometry(sh.bar.d/2*f,sh.bar.d/2*f,bl,8), M(0xc0392b,1), p.x*f, y+p.y*f, zBot+bl/2));
     const rt=(sh.rbar+sh.bar.d/2+sh.tie.d/2)*f, tr=Math.max(sh.tie.d/2*f,0.02);
-    let z=pz-3*f, n=0; const zone=sh.zoneH*f;
-    while(z>zBot-1e-6 && n<400){ let m;
+    lpfTies(inp,sh.d*f,st[Math.min(pi,st.length-1)].found.reo).forEach(zt=>{ let m; const z=pz-zt*f;   // LP8: the ties of the shaft detail (3 or 2 in the top 5 in, s_top, s)
       if(sh.sq){ m=new T.Mesh(new T.TorusGeometry(rt*Math.SQRT2,tr,4,4), M(0x2f6f8f,1)); m.rotation.set(Math.PI/2,0,Math.PI/4); }
       else { m=new T.Mesh(new T.TorusGeometry(rt,tr,6,40), M(0x2f6f8f,1)); m.rotation.x=Math.PI/2; }
-      m.position.copy(V(0,y,z)); grp.cage.add(m); n++;
-      z-=((pz-z)<zone?sh.sTop:sh.s)*f; }
+      m.position.copy(V(0,y,z)); grp.cage.add(m); });
     { const lb=lpsvLabel((d.code==='lts'?'L':'d')+' = '+fmt(sh.d/12,2)+' ft · '+(sh.sq?'':'Ø')+fmt(sh.b/12,2)+' ft'+(sh.sq?' sq':'')+(narrow?'':'\n('+sh.n+') '+sh.bar.n+' + '+sh.tie.n+' @ '+fmt(sh.s,0)+' in'), hL*0.8, '#7a2e12');
-      lb.position.copy(V(0, y, -dd-hL*1.3)); grp.labels.add(lb); }
+      lb.position.copy(V(0, y, -dd*0.6)); lb.userData.dx=narrow?40:120; if(ys.length>1) lb.userData.from=V(0,ys[1-pi],-dd*0.6); grp.labels.add(lb); }
   });
   const ext=Math.max(B, G.Ls*f+bft)/2+Math.max(3, bft), soilD=Math.max(dmax, hef)+1.5;
   // grade (semi-transparent) and a soil block hint
@@ -9429,28 +9299,27 @@ function lpsvBuild(d){
   const sb=new T.BoxGeometry(2*ext,soilD,2*ext); add(grp.ground, sb, M(0x9c7a4b,0.07), 0,0,-soilD/2); edges(grp.ground, sb, 0xb59a70, 0,0,-soilD/2);
   if(inp.gw>0&&inp.gw<soilD){   // GWT: the water table, where its depth is entered
     const wp=new T.Mesh(new T.PlaneGeometry(2*ext,2*ext), new T.MeshLambertMaterial({color:0x3b82c4, transparent:true, opacity:0.3, side:T.DoubleSide, depthWrite:false})); wp.rotation.x=-Math.PI/2; wp.position.copy(V(0,0,-inp.gw)); grp.ground.add(wp);
-    const wt=lpsvLabel('WATER '+fmt(inp.gw,1)+' ft', hL*0.6, '#1d5f96'); wt.center.set(1,0.5); wt.position.copy(V(ext,ext,-inp.gw)); grp.labels.add(wt); }
-  const gl=lpsvLabel('GRADE', hL*0.7, '#3f5a2a'); gl.position.copy(V(-ext*0.9, -ext*0.9, hL*0.5)); grp.labels.add(gl);
-  if(!narrow){ const sl=lpsvLabel('SOIL: '+lpsvSoilTxt(inp), hL*0.6, '#6b4f2a'); if(pole) sl.center.set(0,0.5); sl.position.copy(pole?V(-ext,-ext,-soilD*0.4):V(ext*0.3, ext, -soilD*0.35)); grp.labels.add(sl); }
+    const wt=lpsvLabel('Water table '+fmt(inp.gw,1)+' ft', hL*0.6, '#1d5f96'); wt.center.set(1,0.5); wt.position.copy(V(ext,ext,-inp.gw)); grp.labels.add(wt); }
+  const gl=lpsvLabel('Grade', hL*0.7, '#3f5a2a'); gl.position.copy(V(-ext*0.9, -ext*0.9, hL*0.5)); grp.labels.add(gl);
   // wind arrow of the governing case, toward the structure, at the panel centroid
   if(d.wind){ const a=d.wind.deg*RAD, u=new T.Vector3(Math.cos(a),0,-Math.sin(a)), Lw=Math.max(3,Math.min(0.6*H,0.35*Math.max(B,s))), zc=pole?pz+0.6*inp.H:clr+s/2;
     const tip=V(0,0,zc).add(u.clone().multiplyScalar(-(Math.max(wX/2+tPan,0.5)+0.6))), org=tip.clone().add(u.clone().multiplyScalar(-Lw));
     const hl=Lw*0.28, rs=Math.max(0.06,Lw*0.035), wm=M(0xd22222,1), q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),u);
     const sh1=new T.Mesh(new T.CylinderGeometry(rs,rs,Lw-hl,12),wm); sh1.quaternion.copy(q); sh1.position.copy(org.clone().add(u.clone().multiplyScalar((Lw-hl)/2))); grp.wind.add(sh1);
     const cn=new T.Mesh(new T.ConeGeometry(rs*3,hl,16),wm); cn.quaternion.copy(q); cn.position.copy(org.clone().add(u.clone().multiplyScalar(Lw-hl/2))); grp.wind.add(cn);
-    const wl=lpsvLabel('WIND TOWARD '+fmt(d.wind.deg,0)+'°'+(narrow?'':'\n'+d.wind.long), hL*0.6, '#a11'); wl.position.copy(org.clone().add(new T.Vector3(0,-hL*1.9,0))); grp.labels.add(wl); }
+    const wl=lpsvLabel('Wind toward '+fmt(d.wind.deg,0)+'°'+(narrow?'':'\n'+d.wind.long.replace(/ — .*$/,'').replace(' (embedment)','')), hL*0.6, '#a11'); wl.position.copy(org); wl.userData.dx=narrow?6:14; wl.userData.from=tip; grp.labels.add(wl); }
   if(pole){   // LPV3: pole and azimuth labels
-    const pt=lpsvLabel('POLE '+lpv3PoleTxt(inp).replace(/, wall.*$/,'').replace(' (depth along x)','')+'\nH = '+fmt(inp.H,2)+' ft', hL*0.8, '#334155'); pt.position.copy(V(-hL*3,-hL*3,pz+0.35*inp.H)); grp.labels.add(pt);   // right of the pole in the home view
+    const pt=lpsvLabel('Pole, H = '+fmt(inp.H,2)+' ft\n'+lpfPoleTxt(inp)[0], hL*0.8, '#334155'); pt.position.copy(V(0,0,pz+0.35*inp.H)); pt.userData.dx=narrow?20:60; grp.labels.add(pt);   // right of the pole in the home view
     [['+x (0°)',ext,0],['+y (90°)',0,ext]].forEach(([s1,x,y])=>{ const l=lpsvLabel(s1,hL*0.6,'#475569'); l.position.copy(V(x,y,hL*0.4)); grp.labels.add(l);
       grp.labels.add(new T.Line(new T.BufferGeometry().setFromPoints([V(0,0,0.02),V(x,y,0.02)]), new T.LineBasicMaterial({color:0x64748b}))); });
   } else {
   // labels: panel, clearance, post
-  const pl=lpsvLabel('SIGN '+fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft', hL, '#14532d'); pl.position.copy(V(xPan, 0, H+hL*1.0)); grp.labels.add(pl);
+  const pl=lpsvLabel('Sign '+fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft', hL, '#14532d'); pl.position.copy(V(xPan, 0, H+hL*1.0)); grp.labels.add(pl);
   const cyy=-B/2-0.6; const cl=new T.Line(new T.BufferGeometry().setFromPoints([V(xPan,cyy,0),V(xPan,cyy,clr)]), new T.LineBasicMaterial({color:0x1f4fc4})); grp.labels.add(cl);
-  const ct=lpsvLabel('CLR '+fmt(inp.signClr,2)+' ft', hL*0.8, '#1f4fc4'); ct.position.copy(V(xPan, cyy-hL*1.6, clr/2)); grp.labels.add(ct);
-  if(!narrow){ const pt=lpsvLabel(lpsvPostTxt(inp).replace(/, Fy.*$/,'').replace(/^POST: /,'')+(G.two?' (2)':''), hL*0.7, '#334155'); pt.position.copy(V(wX+hL*2.5, ys[ys.length-1], clr*0.45)); grp.labels.add(pt); }
+  const ct=lpsvLabel('Clearance '+fmt(inp.signClr,2)+' ft', hL*0.8, '#1f4fc4'); ct.position.copy(V(xPan, cyy-hL*1.6, clr/2)); grp.labels.add(ct);
+  if(!narrow){ const pt=lpsvLabel((G.two?'Posts (2)':'Post')+'\n'+lpfPoleTxt(inp).join(', '), hL*0.7, '#334155'); pt.position.copy(V(0, ys[ys.length-1], clr*0.5)); pt.userData.dx=ys.length>1?60:-60; if(ys.length>1) pt.userData.from=V(0,ys[0],clr*0.5); grp.labels.add(pt); }
   }
-  LPSV.ext={B, H, dmax:Math.max(dmax, hef), ext, hL};
+  LPSV.ext={B, H, dmax:Math.max(dmax, hef), ext, hL, soilD, pole};
   if(!LPSV.orb||LPSV.orb.sig!==lpsvSig(d)){ LPSV.home=lpsvHome(); LPSV.orb=Object.assign({}, LPSV.home, {sig:lpsvSig(d)}); }
 }
 // LPV3: the tapered pole (inches in G, ft here): a truncated cone, or a box whose top corners move to the top dimensions
@@ -9476,22 +9345,26 @@ function lpv3Attach(d,o){
 function st0d(d){ return d.stacks?Math.max(...d.stacks.map(s=>s.found.d)):0; }
 function lpsvSig(d){ const i=d.inp; if(d.mode==='pole') return ['pole',i.H,i.b,d.code,i.pProj||0,Math.max(0,...d.fixtures.map(f=>f.a))].join('|');   // LPV3
   return [i.signB,i.signS,i.signClr,i.signPosts,i.signSpacing,i.b,d.code].join('|')+(i.pProj>0?'|'+i.pProj:''); }   // the view resets when the geometry changes
-function lpsvHome(){ const e=LPSV.ext, tv=Math.tan(17.5*RAD), asp=(LPSV.cam&&LPSV.cam.aspect)||1.6, top=e.H+2.6*e.hL, bot=-e.dmax-2.6*e.hL;
-  const r=Math.max((top-bot)/2/tv*1.12, e.ext*1.45/(tv*asp));   // the height (or the grade width, seen obliquely) fills the view
-  return {az:-Math.PI/2-0.75, el:0.22, r, tx:0, ty:(top+bot)/2, tz:0}; }
+// LP8: the distance and height at which the soil block, the structure and the arms fill the view from (az, el), with room for the labels
+function lpsvHome(az,el){ const e=LPSV.ext, c=LPSV.cam, o={az:az==null?-Math.PI/2-0.75:az, el:el==null?0.22:el, r:4*(e.H+e.soilD+e.ext), tx:0, ty:(e.H-e.soilD)/2, tz:0}, B2=e.B/2+0.5, pts=[]; if(!c) return o;
+  [-1,1].forEach(a=>[-1,1].forEach(b=>{ [0,-e.soilD].forEach(z=>pts.push([a*e.ext,z,b*e.ext])); pts.push([a*(e.pole?B2:0.5),e.H,b*B2]); }));
+  for(let i=0;i<24;i++){ lpsvAim(o); let x=0, y0=9, y1=-9; pts.forEach(p=>{ const q=new THREE.Vector3(...p).project(c); x=Math.max(x,Math.abs(q.x)); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); });
+    if(o.el<1.5) o.ty+=(y0+y1)/2*o.r*Math.tan(17.5*RAD)/Math.cos(o.el); o.r*=Math.max(x/0.94,(y1-y0)/2/0.84); }
+  return o; }
 function lpsvView(k){ const h=LPSV.home; if(!h) return; const o=LPSV.orb;
-  Object.assign(o, h); if(k==='front'){ o.az=-Math.PI/2; o.el=0.02; } else if(k==='side'){ o.az=0; o.el=0.02; } else if(k==='top'){ o.az=-Math.PI/2; o.el=1.5607; }
+  Object.assign(o, k==='front'?lpsvHome(-Math.PI/2,0.02):k==='side'?lpsvHome(0,0.02):k==='top'?lpsvHome(-Math.PI/2,1.5607):h);
   lpsvDraw(); }
 function lpsvSize(){ const c=$('lp3dCanvas'); if(!c||!LPSV.r) return; const w=Math.max(200, c.parentElement.clientWidth||600), h=w<600?Math.round(w*0.95):Math.round(Math.min(520, Math.max(380, w*0.58)));
-  LPSV.r.setSize(w,h,false); c.style.width=w+'px'; c.style.height=h+'px'; LPSV.cam.aspect=w/h; LPSV.cam.updateProjectionMatrix(); }
+  LPSV.r.setSize(w,h,false); LPSV.w=w; LPSV.h=h; c.style.width=w+'px'; c.style.height=h+'px'; LPSV.cam.aspect=w/h; LPSV.cam.updateProjectionMatrix(); }
 function lpsvDraw(){ if(LPSV.raf) return; LPSV.raf=requestAnimationFrame(()=>{ LPSV.raf=0; lpsvRenderNow(); }); }
-function lpsvRenderNow(){ if(!LPSV.r||!LPSV.scene) return; const o=LPSV.orb, c=LPSV.cam;
+function lpsvAim(o){ const c=LPSV.cam;
   c.position.set(o.tx+o.r*Math.cos(o.el)*Math.sin(o.az), o.ty+o.r*Math.sin(o.el), o.tz+o.r*Math.cos(o.el)*Math.cos(o.az));
-  c.up.set(0,1,0); if(o.el>1.55) c.up.set(-Math.sin(o.az),0,-Math.cos(o.az)); c.lookAt(o.tx,o.ty,o.tz); c.near=Math.max(0.05,o.r/200); c.far=o.r*50; c.updateProjectionMatrix();
-  LPSV.r.render(LPSV.scene,c); }
+  c.up.set(0,1,0); if(o.el>1.55) c.up.set(-Math.sin(o.az),0,-Math.cos(o.az)); c.lookAt(o.tx,o.ty,o.tz); c.near=Math.max(0.05,o.r/200); c.far=o.r*50; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+function lpsvRenderNow(){ if(!LPSV.r||!LPSV.scene) return; const c=LPSV.cam; lpsvAim(LPSV.orb);
+  LPSV.r.render(LPSV.scene,c); const lb=$('lp3dLab'); if(lb) lpsvLabels(lb,Math.min(window.devicePixelRatio||1,2)); }
 function lpsvWire(host){
   host.querySelectorAll('[data-v3]').forEach(b=>b.addEventListener('click',()=>{ const k=b.dataset.v3;
-    if(k==='png'){ lpsvRenderNow(); const a=document.createElement('a'); a.href=$('lp3dCanvas').toDataURL('image/png'); a.download=(activeProject||(appMode==='sign'?'sign':'light_pole')).replace(/[^\w.-]+/g,'_')+'_3d.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
+    if(k==='png'){ lpsvRenderNow(); const a=document.createElement('a'), c3=$('lp3dCanvas'), cp=document.createElement('canvas'); cp.width=c3.width; cp.height=c3.height; cp.getContext('2d').drawImage(c3,0,0); lpsvLabels(cp); a.href=cp.toDataURL('image/png'); a.download=(activeProject||(appMode==='sign'?'sign':'light_pole')).replace(/[^\w.-]+/g,'_')+'_3d.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
     lpsvView(k==='reset'?'home':k); }));
   host.querySelectorAll('[data-l3]').forEach(cb=>cb.addEventListener('change',()=>{ LPSV.lay[cb.dataset.l3]=cb.checked; if(LPSV.grp&&LPSV.grp[cb.dataset.l3]) LPSV.grp[cb.dataset.l3].visible=cb.checked; lpsvDraw(); }));
   host.addEventListener('click',e=>{ const a=e.target.closest('[data-l3go]'); if(!a) return; e.preventDefault(); switchTab(a.dataset.l3go); lppOutToTop(); });
@@ -9766,15 +9639,15 @@ function ltsAddCard(page,id,nm,title,hint,body){
   const pg=$('page-'+page); if(!pg) return null;
   const c=document.createElement('section'); c.className='card ltsCard'; c.id=id;
   if(LPP_SH_LTSCARD[id]) c.setAttribute('data-shsub',LPP_SH_LTSCARD[id]);   // LPSS: the Post sub-tab of this card
-  c.innerHTML=`<div class="card-h"><span class="num">${nm}</span><h2>${title}</h2><span class="hint">${hint||''}</span></div><div class="card-body">${body}</div>`;
+  c.innerHTML=`<div class="card-h">${nm&&/^\d/.test(nm)&&page!=='summary'?`<span class="num">${nm}</span>`:''}<h2>${title}</h2><span class="hint">${hint||''}</span></div><div class="card-body">${body}</div>`;
   pg.appendChild(c); return c;
 }
 function ltsStepsHTML(steps,start){   // start (LPSS): the number of the first step, where one list of steps is shown in two parts
   return `<ol class="steps"${start>1?` start="${start}"`:''}>${steps.map(s=>`<li id="st-lts-${lppEsc(s.id)}"><b>${lppEsc(s.label)}:</b> ${SharedSteps.line(s,true)}${s.ref?` <span class="eq-ref">[${lppEsc(s.ref)}]</span>`:''}${s.note?`<div class="tbl-note">${lppEsc(s.note)}</div>`:''}</li>`).join('')}</ol>`;
 }
-const LTS_LIMITS=['Torsion of poles with arms: the wind on the arms of one side only (LRFDLTS Fig. 3.9-2, p. 3-27), the larger of the two sides; the shear and moment keep the wind on every arm (conservative).','Lateral movement of the shaft top is not checked: Art. 13.6 (p. 13-2) asks for tolerable movements, and Broms gives strength only. The pole or post deflection and slope assume a base that does not move or rotate.','Lateral-torsional buckling of square and rectangular tubes (Art. 5.8.3.1.3) is not checked; it can matter for long, narrow rectangular posts.','The soil torsional resistance of the shaft is not checked (LRFDLTS Art. 13.6 gives no method).','The vertical (axial) bearing resistance of the shaft (Art. 13.6.1.2) is not checked: the axial loads of these supports are small (LPL10, 2026-11-07).','Ice on a square or rectangular support is taken as radial ice on a round of the side width (a few % below the square perimeter; Strength I only; LPL7).','Pole mode: the dimensioned drawings and DXF are produced in the IBC mode only (sign drawings use the results of the mode shown).','8-, 12- and 16-sided sections are not built.','Mast arms, high-mast towers (55 ft and taller: warning) and fatigue design are outside this mode; cables are not supported.'];
+const LTS_LIMITS=['Torsion of poles with arms: the wind on the arms of one side only (LRFDLTS Fig. 3.9-2, p. 3-27), the larger of the two sides; the shear and moment keep the wind on every arm (conservative).','Lateral movement of the shaft top is not checked: Art. 13.6 (p. 13-2) asks for tolerable movements, and Broms gives strength only. The pole or post deflection and slope assume a base that does not move or rotate.','Lateral-torsional buckling of square and rectangular tubes (Art. 5.8.3.1.3) is not checked; it can matter for long, narrow rectangular posts.','The soil torsional resistance of the shaft is not checked (LRFDLTS Art. 13.6 gives no method).','The vertical (axial) bearing resistance of the shaft (Art. 13.6.1.2) is not checked: the axial loads of these supports are small (LPL10, 2026-11-07).','Ice on a square or rectangular support is taken as radial ice on a round of the side width (a few % below the square perimeter; Strength I only; LPL7).','8-, 12- and 16-sided sections are not built.','Mast arms, high-mast towers (55 ft and taller: warning) and fatigue design are outside this mode; cables are not supported.'];
 function ltsDevHTML(){
-  return `<div class="lts-basis lpNL">${lpNL('Known limits of this mode:',LTS_LIMITS)}</div>`;   // LPNL: one item per limit
+  return `<div class="lts-basis lpNL" style="margin-top:12px">${lpNL('Known limits of this mode:',LTS_LIMITS)}</div>`;   // LPNL: one item per limit
 
 }
 function ltsCalc(){
@@ -9903,7 +9776,7 @@ function ltsCalc(){
               note:(coh?'The resistance 9cD acts one way below 1.5D and reverses over the lower half of L − 1.5D − q; the shear is largest where it reverses.':'The resistance grows with depth to the tip, where the reversed pressure acts as a single force; the shear is largest at the tip.')+' C13.6.1.1 prints only M_u; the shear follows from the same diagram at the required L (not from the depth built, if deeper).'},
             {id:'f.Vu',label:'Factored shear for the shaft section',sym:'V_{u}',eq:'\\max(V_{F},\\,V_{b})',sub:`\\max(${n2(q.VF,3)},\\,${n2(Math.abs(B.V0)/1000,2)})`,value:fd.Vu/1000,unit:'kip',d:2,ref:'ACI 318-19 §22.5.1.1'}]; })(fd.gv);
         lppLtsLast.fdSteps=st;
-        body+=`<div data-shsub="forces">`+ltsStepsHTML(st.slice(0,nF))+`</div><div data-shsub="embed">`+ltsStepsHTML(st.slice(nF),nF+1)+`<p class="lts-basis"><b>Required embedment L = ${fmt(b.L,2)} ft</b> (shaft ${inp.shaftShape==='square'?'width':'diameter'} ${fmt(inp.b,2)} ft). Largest shaft moment ${fmt(fd.gm.br.Mu,2)} kip-ft (${lppEsc(fd.gm.r.name)}, ${lppEsc(fd.gm.r.lcName)}).</p></div>`;
+        body+=`<div data-shsub="forces">`+ltsStepsHTML(st.slice(0,nF))+`<div class="subhead2">Soil load, shear and moment below grade</div><div class="lpf lpfPair" style="max-width:560px"><div class="lpfB" id="shaftDiaF_lts"></div></div><div class="tbl-note lpfRead" id="shaftReadF_lts"></div></div><div data-shsub="embed">`+ltsStepsHTML(st.slice(nF),nF+1)+`<p class="lts-basis"><b>Required embedment L = ${fmt(b.L,2)} ft</b> (shaft ${inp.shaftShape==='square'?'width':'diameter'} ${fmt(inp.b,2)} ft). Largest shaft moment ${fmt(fd.gm.br.Mu,2)} kip-ft (${lppEsc(fd.gm.r.name)}, ${lppEsc(fd.gm.r.lcName)}).</p></div>`;
         body+=`<div data-shsub="reo"><div class="tbl-note lpNL">${lpNL(`Torsion: T<sub>u</sub> = ${fmt(fd.Tu,0)} lb·ft at the groundline.`,[   // LPNL
           ['Soil:','LRFDLTS Art. 13.6 (p. 13-2) requires the shaft to resist the applied torsion but gives no method; the soil torsional resistance is not checked here (open item N2).'],
           ['Concrete torsion threshold',`(ACI 318-19 §22.7.1.1): φT<sub>th</sub> = ${fmt(fd.tor.phiTth,0)} lb·ft → ${fd.Tu<=fd.tor.phiTth?'torsion may be neglected in the shaft reinforcement':'<b>exceeds the threshold: torsion reinforcement required (not designed here)</b>'}.`]])}</div>`;
@@ -9927,10 +9800,11 @@ function ltsCalc(){
     ltsAddCard('summary','ltsBrkCard','12','Breakaway checklist','Art. 2.5.2; Section 12',
       basis+`<p class="tbl-note">${L.clearZone?'In the clear zone (input).':'Not in the clear zone (input).'} No calculation: breakaway devices are crash-tested products.</p><ul>${brk.items.map(t=>`<li>${lppEsc(t)}</li>`).join('')}</ul>`);
   }
-  // Summary
-  ltsAddCard('summary','ltsSumCard','✓','LRFDLTS summary','AASHTO LRFDLTS mode',
-    basis+ltsDevHTML()
-    +`<table class="tbl"><tr><th>Item</th><th>Value</th><th>Reference</th></tr>`
+  // Summary (LP8, 2026-12-24: first card of the tab, with the verdict banner; the limits of the mode after the table; the list of finished development steps is left out)
+  const vck=lppLtsLast&&lppLtsLast.mc?(lppDashItems()||[]).filter(i=>(i.st==='pass'||i.st==='fail')&&!/^Anchor/.test(i.name)).map(i=>({name:i.name,ratio:i.dc,ok:i.st==='pass'})):[];
+  const sumC=ltsAddCard('summary','ltsSumCard','','LRFDLTS summary','AASHTO LRFDLTS mode',
+    basis+(vck.length?lppVerdictHTML(vck):'')
+    +`<table class="tbl lppSumTbl ltsSumTbl lpTxtTbl"><tr><th>Item</th><th>Value</th><th>Reference</th></tr>`
     +`<tr><td>Structure</td><td>${L.sign?(L.signPosts===2?'Two-post roadside sign':'Monopost roadside sign'):'Luminaire pole'}</td><td>—</td></tr>`
     +`<tr><td>Extreme I wind MRI</td><td>${m.mri} yr (${m.fig}); V = ${fmt(L.V,0)} mph${L.vSrc==='ctdot'?' = max(map '+fmt(L.Vmap,0)+', CTDOT BDM §14.2.2 120) (<a href="#" onclick="switchTab(\'loading\');const e=document.getElementById(\'st-lts-vsrc\');if(e)e.scrollIntoView({block:\'center\'});return false">→ Loading · combinations card</a>)':''}</td><td>Table 3.8-1 (p. 3-5)${L.vSrc==='ctdot'?'; CTDOT BDM §14.2.2':''}</td></tr>`
     +`<tr><td>Service I wind</td><td>10 yr (Fig. 3.8-4); V<sub>svc</sub> = ${fmt(L.Vsvc,0)} mph</td><td>Table 3.4-1, Art. 3.8.2 (pp. 3-3, 3-14)</td></tr>`
@@ -9947,8 +9821,8 @@ function ltsCalc(){
     +`${lppLtsLast&&typeof lppAnchorChipHTML==='function'&&LPP_ANCH?`<tr><td>Anchors — Anchorage app</td><td>${LPP_ANCH.groups.map(gg=>`${lppEsc(gg.label)}: ${lppAnchorChipHTML(gg.id)}`).join('<br>')}</td><td>LRFDLTS combinations sent from the Anchorage tab (HANDOFF.md §4.11)</td></tr>`:''}`
     +`${lppLtsLast&&lppLtsLast.fat?`<tr><td>Fatigue</td><td>${lppLtsLast.fat.required?'<b>REQUIRED — outside this tool (high-mast tower)</b>':'not required'}</td><td>Arts. 11.4, 11.7.2 (pp. 11-3, 11-10, 2017)</td></tr>`:''}`
     +`${lppLtsLast&&lppLtsLast.brk?`<tr><td>Breakaway</td><td>${lppLtsLast.brk.needed?'required — see the checklist':'not required (outside the clear zone)'}</td><td>Art. 2.5.2; Section 12</td></tr>`:''}`
-    +`</table><p class="tbl-note">Status of the LRFDLTS mode:</p><table class="tbl"><tr><th>Step</th><th>Content</th><th>Status</th></tr>`
-    +LTS_STATUS.map(r=>`<tr><td>${r[0]}</td><td>${lppEsc(r[1])}</td><td>${r[2]?'done':'pending'}</td></tr>`).join('')+`</table>`);
+    +`</table>`+ltsDevHTML());
+  if(sumC&&$('ltsBrkCard')) sumC.parentNode.insertBefore(sumC,$('ltsBrkCard'));
   // the other pages: what is still to come
   Object.keys(LTS_PAGE_PR).forEach(pg=>ltsAddCard(pg,'ltsTodo_'+pg,'·','LRFDLTS mode','in development',
     basis+`<p class="lts-dev">This tab is not yet available in the LRFDLTS mode (planned: ${LTS_PAGE_PR[pg]}). The IBC 2021 · ASCE 7-16 results are not shown in this mode.</p>`));
@@ -9958,13 +9832,15 @@ function ltsCalc(){
   if($('page-report')&&$('page-report').classList.contains('on')) ltsReportRender();
   if(lppLtsLast&&lppLtsLast.mc){ const X=lppLtsLast, gi=X.inp;
     ltsAddCard('geometry','ltsGeoCard','G',(X.g.mode==='sign'?'Post':'Pole')+' geometry (LRFDLTS mode)','input summary',basis
-      +`<table class="tbl"><tr><th>Item</th><th>Value</th></tr><tr><td>Height</td><td>${fmt(X.g.H,2)} ft</td></tr><tr><td>Section</td><td>${lppEsc(gi.poleShape)} ${gi.poleShape==='round'?`OD ${fmt(gi.poleDiaBase,3)} → ${fmt(gi.poleDiaTop,3)} in`:`${fmt(gi.poleDiaBase,2)} in`}, wall ${fmt(gi.poleTwBase,4)}${gi.poleTwTop!==gi.poleTwBase?' → '+fmt(gi.poleTwTop,4):''} in, F<sub>y</sub> ${fmt(gi.poleFy,0)} ksi</td></tr>`
+      +`<table class="tbl lppSumTbl lpTxtTbl"><tr><th>Item</th><th>Value</th></tr><tr><td>Height</td><td>${fmt(X.g.H,2)} ft</td></tr><tr><td>Section</td><td>${lppEsc(gi.poleShape)} ${gi.poleShape==='round'?`OD ${fmt(gi.poleDiaBase,3)} → ${fmt(gi.poleDiaTop,3)} in`:`${fmt(gi.poleDiaBase,2)} in`}, wall ${fmt(gi.poleTwBase,4)}${gi.poleTwTop!==gi.poleTwBase?' → '+fmt(gi.poleTwTop,4):''} in, F<sub>y</sub> ${fmt(gi.poleFy,0)} ksi</td></tr>`
       +`${X.g.mode==='sign'?`<tr><td>Sign panel</td><td>${fmt(gi.signB,2)} × ${fmt(gi.signS,2)} ft, clearance ${fmt(gi.signClr,2)} ft, ${X.g.sign.nPost} post(s)${X.g.sign.nPost===2?' at '+fmt(gi.signSpacing,2)+' ft':''}</td></tr>`:`<tr><td>Fixtures</td><td>${X.g.fixtures.map((x,i)=>`#${i+1}: ${fmt(x.hf,1)} ft, arm ${fmt(x.a,1)} ft at ${fmt(x.th,0)}°, EPA ${fmt(x.epa,2)} ft², ${fmt(x.W,0)} lb`).join('<br>')}</td></tr>`}`
       +`<tr><td>Shaft</td><td>${gi.shaftShape==='square'?'square':'round'} ${fmt(gi.b,2)} ft${X.fd&&X.fd.gov?`, required embedment ${fmt(X.fd.gov.br.L,2)} ft (Broms, Shaft tab)`:''}</td></tr>`
       +`<tr><td>Base</td><td>${Math.round(gi.boltQty)} × ${fmt(gi.boltDia,3)} in rods on BC ${fmt(gi.boltBC,2)} in; plate ${gi.bpShape==='square'?lppBpTxt(gi,2):fmt(gi.bpDia,2)+' in'} × ${fmt(gi.bpT,3)} in</td></tr></table>`);
+    if(X.fd&&X.fd.gov&&X.fd.reo) ltsAddCard('geometry','ltsShaftCard','','Shaft detail','to scale, with the factored soil load, shear and moment',   // LP8
+      `<div class="lpf lpfPair"><div class="lpfA" id="shaftElev_lts"></div><div class="lpfB" id="shaftDia_lts"></div></div><div class="tbl-note lpfRead" id="shaftRead_lts"></div>
+      <div class="pairgrid"><div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop_lts"></div></div></div><div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot_lts"></div></div></div></div>`);
     ltsAddCard('drawings','ltsDwgCard','D','Drawings (LRFDLTS mode)','general notes',basis
-      +(X.g.mode==='sign'?`<p class="lts-dev">Sign mode: the dimensioned drawings and the DXF above use the LRFDLTS results (embedment L by Broms and the ACI 318-19 shaft cage of the Shaft tab); these notes are the GENERAL NOTES sheet of that set.</p>`   // LPSV (2026-11-02)
-        :`<p class="lts-dev">The dimensioned drawings and DXF of the Drawings tab are produced in the IBC mode only (they show the IBC §1807.3 embedment). In the LRFDLTS mode use the notes below with the Report; the shaft depth is the Broms embedment of the Shaft tab.</p>`)
+      +`<p class="lts-basis">The dimensioned drawings and the DXF above use the LRFDLTS results (embedment L by Broms and the ACI 318-19 shaft cage of the Shaft tab); these notes are the GENERAL NOTES sheet of that set.</p>`   // LPSV (2026-11-02), LP8: poles too
       +`<ol>${ltsDwgNotes(X).map(t=>`<li>${t}</li>`).join('')}</ol>`); }
   document.querySelectorAll('.ltsCard').forEach(c=>{ if(window.renderMathInElement) renderMathInElement(c,{delimiters:[{left:'\\[',right:'\\]',display:true}],throwOnError:false}); });
 }
@@ -10030,7 +9906,7 @@ function ltsReportModel(){
     if(X.wd.type!=='cjp') flags.push('Base weld per AWS D1.1 / AISC 360-16 §J2.4, φ = 0.75 (LRFDLTS Art. 5.14 gives no weld strength method; accepted by the engineer, 2026-11-02).'); }
   // 6. Foundation
   if(X.fd){ const it=[{type:'note',text:`Broms (Art. 13.6.1.1, C13.6.1.1) with the factored groundline actions (M × B) and the resistance factor φ = ${N(X.inp.bromsPhiR,2)} (Q-C7: the commentary gives none); shaft reinforcement per ACI 318-19 (engineer, Q-C4); LRFDLTS Art. 13.6.2 refers to the AASHTO LRFD BDS — not applied.`}];   // ASM (2026-11-10): φ stated
-    if(X.fd.gov){ it.push(steps('lts.f',X.fdSteps.concat(X.fd.vSteps||[]))); it.push({type:'kv',rows:[['Required embedment L',N(X.fd.gov.br.L,2)+' ft'],['Largest shaft moment',N(X.fd.gm.br.Mu,2)+' kip-ft'],['Shaft reinforcement (ACI 318-19)',X.fd.reo?'('+X.fd.reo.long.n+') '+X.fd.reo.long.bar.n+'; ties '+X.fd.reo.tie.bar.n+' @ '+N(X.fd.reo.tie.s,0)+' in':'—'],['Torsion',`T_u = ${N(X.fd.Tu,0)} lb·ft; φT_th = ${N(X.fd.tor.phiTth,0)} lb·ft (ACI 318-19 §22.7.1.1); soil torsion not checked (Art. 13.6 gives no method; see the REVIEW item under Assumptions)`]]});   // ASM (2026-11-10)
+    if(X.fd.gov){ if(X.fd.reo) it.push(...lpfShaftFigs(inp,X.fd.gov.br.L,X.fd.reo,lpfLtsBelow(X.fd),true)); it.push(steps('lts.f',X.fdSteps.concat(X.fd.vSteps||[]))); it.push({type:'kv',rows:[['Required embedment L',N(X.fd.gov.br.L,2)+' ft'],['Largest shaft moment',N(X.fd.gm.br.Mu,2)+' kip-ft'],['Shaft reinforcement (ACI 318-19)',X.fd.reo?'('+X.fd.reo.long.n+') '+X.fd.reo.long.bar.n+'; ties '+X.fd.reo.tie.bar.n+' @ '+N(X.fd.reo.tie.s,0)+' in':'—'],['Torsion',`T_u = ${N(X.fd.Tu,0)} lb·ft; φT_th = ${N(X.fd.tor.phiTth,0)} lb·ft (ACI 318-19 §22.7.1.1); soil torsion not checked (Art. 13.6 gives no method; see the REVIEW item under Assumptions)`]]});   // ASM (2026-11-10)
       if(X.fd.Tu>0) flags.push(`REVIEW: soil torsion resistance not computed — T_u = ${N(X.fd.Tu,0)} lb·ft; check per LRFDLTS Art. 13.6 (drilled shafts shall resist the applied torsion).`);   // LPM2
       { const SC=ltsShaftChecks(X.fd);   // LPH4: the shaft checks as on the Summary tab
         if(SC.length){ const nf=SC.filter(c=>!c.ok);
