@@ -368,11 +368,11 @@
     ['vx', 'vy'].forEach(function (key) {
       var V = cap[key], w = V.axis === 'x' ? 'h' : 'b';
       S.push(st(P + key, 'Shear strength, ' + (V.axis === 'x' ? 'H walls (with M_x)' : 'B walls (with M_y)'), '\\phi_v V_{n' + V.axis + '}', '0.90(0.6F_yA_wC_{v2}),\\ A_w = 2' + w + 't', '0.90(0.6)(' + f(p.Fy, 0) + ')(' + f(V.Aw, 3) + ')(' + f(V.Cv2, 3) + ')', V.phiVn, 'kip', 1, 'G4-1, ' + V.ref,
-        '$k_v$ = 5, ' + w + '/t = ' + f(V.lam, 1) + ' vs $1.10\\sqrt{k_vE/F_y}$ = ' + f(V.lim1, 1) + '.'));
+        '$k_v$ = 5, ' + w + '/t = ' + f(V.lam, 1) + ' vs ${}1.10\\sqrt{k_vE/F_y}$ = ' + f(V.lim1, 1) + '.'));
     });
     var T = cap.tor;
     S.push(st(P + 'tor', 'Torsional strength', '\\phi_T T_n', '0.90F_{cr}C', '0.90(' + f(T.Fcr, 1) + ')(' + f(T.C, 2) + ')', T.phiTn / 12, 'kip-ft', 2, 'H3-1, ' + T.ref,
-      'h/t = ' + f(T.ht, 1) + ' (longer wall) vs $2.45\\sqrt{E/F_y}$ = ' + f(T.lim1, 1) + '.'));
+      'h/t = ' + f(T.ht, 1) + ' (longer wall) vs ${}2.45\\sqrt{E/F_y}$ = ' + f(T.lim1, 1) + '.'));
     return S;
   }
   /* steps of one demand point against the capacities */
