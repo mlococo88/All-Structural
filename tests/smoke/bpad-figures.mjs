@@ -7,6 +7,9 @@
 //   3. worked by hand, default project, P = -60, Mx = 300 kip-in: DG1 q = 60/(18 x 8) = 0.41667 ksi, m = (18 - 0.95 x 9.73)/2 = 4.378 in,
 //      M = q m^2/2 = 3.994, t = sqrt(4(3.994)/(0.9 x 36)) = 0.702 in; Vy = -6 kip: Case 2, c_a1 = 9 + 12 = 21 in, A_Vc = 30 x 31.5 = 945 in^2.
 //   4. the tabs and the calculation report hold the figures; the anchor key names the row that carries the shear.
+//   5. (GFX-I) the plan and the elevations: the moment arrow lifts the side whose anchors are in tension (+M_y the -x side), V_x, V_y and T of the
+//      governing combination drawn with their sign, the ledges with the plate offset, a deep pedestal drawn broken with its real height; no raw
+//      subscript ("c_a") and no NaN in any drawing over 40 projects, a combination name with an underscore as typed.
 //   node tests/smoke/bpad-figures.mjs
 import path from 'path';
 import { openPage, REPO } from '../lib.mjs';
@@ -72,8 +75,8 @@ const page = await p.evaluate(() => {
   const tab = id => { S.ui.tab = id; buildTabs(); const n = document.getElementById('page_' + id); return n; };
   const T = n => [...n.querySelectorAll('svg text')].map(t => t.textContent);
   const pl = T(tab('tabPlate').querySelector('#pbBend')), vc = T(tab('tabVCase').querySelector('#vcCases')), sub = document.querySelectorAll('#vcCases tspan').length, an = T(tab('tabAnchor').querySelector('#anKey'));
-  const d = document.createElement('div'); document.body.appendChild(d); buildPrintReport(d); const caps = [...d.querySelectorAll('.cr-cap')].map(q => q.textContent); d.remove();
-  return { pl, vc, an, sub, caps };
+  const d = document.createElement('div'); document.body.appendChild(d); buildPrintReport(d); const caps = [...d.querySelectorAll('.cr-cap')].map(q => q.textContent), capSub = [...d.querySelectorAll('.cr-cap')].map(q => q.innerHTML).find(q => /TENSION BREAKOUT/.test(q)); d.remove();
+  return { pl, vc, an, sub, caps, capSub };
 });
 const has = (L, re) => L.some(t => re.test(t));
 ok(has(page.pl, /BASE PLATE BENDING/) && has(page.pl, /governing strip, side \+x/) && has(page.pl, /M = 19\.215 kip-in/) && has(page.pl, /= 1\.540 in/), 'Base Plate tab: figure with M = 19.215 kip-in per in and t = 1.540 in');
@@ -81,5 +84,31 @@ ok(has(page.vc, /^CASE 1/) && has(page.vc, /^CASE 2.*governs/) && has(page.vc, /
 ok(page.sub > 10 && !has(page.vc.concat(page.pl), /_\{/), 'subscripts are drawn as subscripts (' + page.sub + ')');
 ok(has(page.an, /carries shear \(rear row, Case 2\)/) && !has(page.an, /leading row/) && !has(page.an, /^compression$/), 'Anchor Bolts tab: the key names the rear row (Case 2)');
 ok(has(page.caps, /BASE PLATE BENDING/) && has(page.caps, /SECTION/) && has(page.caps, /CASE 1/) && has(page.caps, /CASE 2/), 'calculation report: the figures are printed with captions');
+const dr = await p.evaluate(() => {
+  const host = document.createElement('div'); host.style.width = '900px'; document.body.appendChild(host);
+  const set = (cb, f) => { const s = defaultState(); s.combos = [Object.assign({ name: 'C1', P: -10, Vx: 0, Vy: 0, Mx: 0, My: 0, T: 0 }, cb)]; if (f) f(s); S = mergeState(s); CC = computeAll(); return CC.combos[0]; };
+  const draw = fn => { host.innerHTML = ''; fn(host); return { T: [...host.querySelectorAll('text')].map(t => t.textContent), raw: host.innerHTML }; };
+  const arc = () => { const m = [...host.querySelectorAll('path')].find(q => /arrMom/.test(q.getAttribute('marker-end') || '')).getAttribute('d').match(/^M ([-\d.]+) ([-\d.]+) A .* ([-\d.]+) ([-\d.]+)$/).slice(1).map(Number), sw = +host.querySelector('path[marker-end*="arrMom"]').getAttribute('d').split(' ')[8]; return { m, sw }; };
+  /* over the top of the column: sweep 1 = clockwise = lifts the left side */
+  const lift = [['Mx', 480, 'x', 'y'], ['Mx', -480, 'x', 'y'], ['My', 480, 'y', 'x'], ['My', -480, 'y', 'x']].map(([k, v, view, ax]) => { const c = set({ [k]: v }), side = Math.sign(c.perAnchor.filter(q => q.t > 1e-6).reduce((a, q) => a + q[ax], 0)); draw(h => drawElevation(h, view)); const a = arc(); return [k + ' ' + v, side, a.sw ? -1 : 1, a.m[0] < a.m[2] ? -1 : 1]; });
+  const vec = () => [...host.querySelectorAll('line')].filter(q => /arrShear/.test(q.getAttribute('marker-end') || '')).map(q => ['x', 'y'].map(k => Math.sign(Math.round(+q.getAttribute(k + '2') - +q.getAttribute(k + '1')))).join());
+  set({ Vx: 8, Vy: -3, T: 60 }); const p1 = draw(drawPlan), v1 = vec(), t1 = arc().sw; set({ Vx: -8, Vy: 3, T: -60 }); draw(drawPlan); const v2 = vec(), t2 = arc().sw;
+  set({ My: 480 }, s => { s.conc.plate_off_x = 1.5; s.conc.Bx = 36; s.conc.H = 180; }); const e1 = draw(h => drawElevation(h, 'y')), e2 = draw(h => drawElevation(h, 'x')); set({ name: 'DL_1 c_a' }); const nm = draw(h => drawElevation(h, 'x'));
+  let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, u = (a, b) => a + (b - a) * rnd(), bad = [], RD = LIB.hss.filter(z => z.kind === 'HSSround');
+  for (let i = 0; i < 40; i++) { const k = i % 5, c = set({ P: u(-90, 30), Vx: u(-9, 9), Vy: u(-9, 9), Mx: u(-400, 400), My: u(-400, 400), T: i % 3 ? u(-90, 90) : 0 }, s => { s.conc.H = u(20, 160); s.plate.B = Math.round(u(16, 26)); s.conc.Bx = s.plate.B + u(-1, 30); s.conc.plate_off_x = u(-1, 1);
+      if (k === 1) { s.anchor.nx = 3; } if (k === 2) { s.conc.shape = 'circle'; s.conc.D = s.conc.Bx = s.conc.By = 48; s.conc.plate_off_x = 0; s.plate.B = s.plate.N = 20; } if (k === 3) { s.tRebar.present = true; s.vRebar.present = true; }
+      if (k === 4) { s.anchor.pattern = 'circle'; s.anchor.nCircle = 8; s.anchor.BC = 20; s.plate.shape = 'circle'; s.plate.D = s.plate.B = s.plate.N = 26; s.standoff.type = 'clamp'; s.conc.Bx = s.conc.By = 44; s.conc.plate_off_x = 0; s.col.shapeType = 'HSS'; s.col.shape = RD[RD.length - 1].name; } });
+    for (const [n, f] of [['plan', drawPlan], ['elevation x', h => drawElevation(h, 'x')], ['elevation y', h => drawElevation(h, 'y')], ['key', h => drawAnchorPlan(h, c)], ['force map', h => drawForceMap(h, c)], ['tension rebar', h => S.tRebar.present && drawRebarPlan(h)], ['hairpin', h => S.vRebar.present && drawHairpinPlan(h, c)]]) {
+      const d = draw(f), r = d.T.filter(t => /(^|[^\w])[A-Za-zσℓ]{1,2}_[A-Za-z0-9]/.test(t)); if (r.length) bad.push(i + ' ' + n + ' raw: ' + r[0]); if (/NaN|undefined|Infinity/.test(d.raw)) bad.push(i + ' ' + n + ' NaN'); } }
+  host.remove(); return { lift, p1: p1.T, v1, v2, t1, t2, e1: e1.T, e2: e2.T, nm: nm.T, bad };
+});
+ok(dr.lift.every(q => q[1] === q[2] && q[2] === q[3]) && dr.lift[2][1] === -1, 'elevations: the moment arrow lifts the tension side (side of the tension anchors, side lifted): ' + dr.lift.map(q => `${q[0]}: ${q[1]}, ${q[2]}`).join('; '));
+ok(has(dr.p1, /^Vx = 8\.00 kip$/) && has(dr.p1, /^Vy = -3\.00 kip$/) && has(dr.p1, /^T = 60 kip-in$/) && has(dr.p1, /governing combination C1/), 'plan: V_x, V_y, T of the governing combination');
+ok(dr.v1.join('|') === '1,0|0,1' && dr.v2.join('|') === '-1,0|0,-1' && dr.t1 === 0 && dr.t2 === 1, 'plan: the arrows follow the signs (+x right, +y up, +T counter-clockwise): ' + dr.v1.join(' ') + ' / ' + dr.v2.join(' '));
+ok(has(dr.e1, /^(ledge )?10\.50"$/) && has(dr.e1, /^(ledge )?7\.50"$/) && has(dr.e2, /^(ledge )?6\.00"$/), 'elevation: ledges 10.50 and 7.50 in with B_x = 36, B = 18 and an offset of +1.5 in');
+ok(has(dr.e1, /^H = 180\.00"$/) && has(dr.e1, /drawn broken: its height is H = 180\.00"/), 'elevation: a 180 in pedestal is drawn broken with its real height');
+ok(has(dr.nm, /governing combo DL_1 ca/) && has(dr.nm, /^hef = 12\.00"$/), 'subscripts: h_ef set, a combination name "DL_1" as typed');
+ok(dr.bad.length === 0, '40 projects, 5 to 7 drawings each: no raw subscript, no NaN' + (dr.bad.length ? ': ' + dr.bad.slice(0, 6).join(' | ') : ''));
+ok(has(page.caps, /^Figure 1 — PLAN with the shear and torsion of the governing combination/) && /A<sub>Nc<\/sub>$/.test(page.capSub), 'calculation report: the plan has its caption, a subscript stays one in a caption: ' + page.capSub);
 ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await b.close(); console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

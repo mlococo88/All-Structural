@@ -7277,7 +7277,7 @@ function bprModel(){
           return;}
         if(tag.toLowerCase()==='svg'){flush(c);let cap='';const nx=(ch.parentElement&&ch.parentElement.querySelector(':scope > p.cr-cap'))||null;
           const sib=ch.nextElementSibling&&ch.nextElementSibling.classList.contains('cr-cap')?ch.nextElementSibling:(ch.parentElement&&ch.parentElement.nextElementSibling&&ch.parentElement.nextElementSibling.classList.contains('cr-cap')?ch.parentElement.nextElementSibling:nx);
-          if(sib){cap=sib.textContent.trim();sib.dataset.used='1';}c.items.push({type:'figure',svg:ch.outerHTML,caption:cap});return;}
+          if(sib){cap=(sib.dataset.cap||sib.textContent).trim().replace(/([A-Za-zσℓ]′?)_\{([^}]*)\}/g,(m,a,q)=>'$'+a+'_{'+q+'}$');sib.dataset.used='1';}c.items.push({type:'figure',svg:ch.outerHTML,caption:cap});return;}
         if(tag==='P'&&cl.contains('cr-cap')){if(ch.dataset.used)return;}
         if(/^H[1-6]$/.test(tag)||cl.contains('cr-notesHd')||cl.contains('cr-resh')){flush(c);const t=ch.textContent.trim();if(t){c.head=t;c.items.push({type:'note',text:'— '+t+' —'});}return;}
         if(ch.querySelector('.eqBlock,table,svg,.cr-results')){walk(ch,c);return;}
@@ -8363,7 +8363,7 @@ function bpCircModelCard(body){
   bpadWorkedIn(body,[{card:"coTB",ci:S.detailCombo},{card:"coVB",ci:S.detailCombo}]);
 }
 function comboSelectorNote(pg){
-  const n=el("div","note","Schematics are to scale and update live with inputs. Force arrows on elevations reflect the governing combination.");
+  const n=el("div","note","Schematics are to scale and update live with inputs. The loads drawn are those of the governing combination: Vx, Vy and T on the plan, P, V and M on the elevations; a moment arrow lifts the side whose anchors it puts in tension. A pedestal much deeper than the embedment is drawn broken; its dimensions are the real ones.");
   pg.appendChild(n);
 }
 
@@ -9600,7 +9600,10 @@ function tip(elm,text){ if(!elm||!text) return elm;
 function circ(s,x,y,r,fill,st,sw){ const c=document.createElementNS(SVGNS,"circle");
   c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",r);c.setAttribute("fill",fill||"#fff");c.setAttribute("stroke",st||"#000");c.setAttribute("stroke-width",sw||1.2);
   svgHost(s).appendChild(c); regStroke(s,c,sw||1.2,null); return c; }
-function txt(s,x,y,str,cls,anchor,size,color){ const t=document.createElementNS(SVGNS,"text");
+/* GFX-I: the symbols a drawing label may hold; "c_a1" is drawn with a real subscript. A list, so that an underscore in a
+   combination name or a shape name stays as typed. */
+const BP_SUB=/(^|[^\w.])(h|c|A|e|s|t|V|M|B|σ|T|f|ℓ)_(ef|a,min|a,max|a\d?|top|Nco|Nc|Vco|Vc0|Vc|x|y|b|p|g|max|i|dh|d)(?![\w{])/g;
+function txt(s,x,y,str,cls,anchor,size,color){ const t=document.createElementNS(SVGNS,"text"); str=String(str).replace(BP_SUB,"$1$2_{$3}");
   t.setAttribute("x",x);t.setAttribute("y",y); if(anchor)t.setAttribute("text-anchor",anchor);
   const fsz=Math.max(size||11,9);   /* GFX-C (2026-10-23): no drawing text below 9 px, on screen or in print */
   t.setAttribute("font-size",fsz); t.setAttribute("font-family","Times New Roman"); if(cls)t.setAttribute("class",cls); if(color)t.setAttribute("fill",color);
@@ -9692,13 +9695,16 @@ function axisTriad(s,ox,oy,mode,L,noteAbove){
   else txt(s,ox+4,oy+14,"origin @ plate ¢","lblTxt","start",9,"#555");
 }
 
+/* the combination whose loads the plan and the elevations draw: the governing one */
+function bpFigCombo(){ const gi=(function(){ if(!CC){try{CC=computeAll();}catch(e){}} try{return bpGovBase();}catch(e){return 0;} })();
+  return S.combos[gi]||S.combos[0]||{name:"—",P:0,Vx:0,Vy:0,Mx:0,My:0,T:0}; }
 function drawPlan(body){
   const P=S.plate, col=colDims(), g=anchorGeom(), C=S.conc, A=S.anchor;
-  const W=900,H=720, pad=160;
+  const W=900,H=720, pad=112;   /* GFX-I: 160 → 112 (room for three dimension lanes) */
   /* scale to the largest footprint (pedestal) so everything fits */
   const spanX=Math.max(P.B,C.Bx), spanY=Math.max(P.N,C.By);
   const sc=Math.min((W-2*pad)/spanX,(H-2*pad)/spanY);
-  const cx=W/2, cy=H/2;
+  const cx=W/2, cy=H/2-8;
   const s=svg(W,H);
   const px=C.plate_off_x||0, py=C.plate_off_y||0;
   /* pedestal frame centered on canvas; plate frame shifted by (px,py) */
@@ -9717,7 +9723,7 @@ function drawPlan(body){
   if(bpCircPlate()) circ(s,XP(0),YP(0),(P.D/2)*sc,"#f6f4ee","#333",1.6);
   else rect(s,XP(-P.B/2),YP(P.N/2),P.B*sc,P.N*sc,"#f6f4ee","#333",1.6);
   /* column footprint (plate ecc, then plate offset) */
-  colPlanDraw(s,XP,YP,sc);   /* G1: I-shape for W columns */
+  const colK=colPlanDraw(s,XP,YP,sc,{label:false});   /* G1: I-shape for W columns; GFX-I: named with the loads below */
   /* BC-1: bolt circle (dashed) through the anchor centres, with its diameter and the rotation of bolt 1 */
   if(bpCircPattern()){ const rb=(+A.BC||0)/2*sc; const bc=circ(s,XP(0),YP(0),rb,"none","#7a4b00",1); bc.setAttribute("stroke-dasharray","5 4");
     g.pts.forEach((p,i)=>txt(s,XP(p.x*1.0)+(p.x>=0?1:-1)*(Math.max(4,bpHw().top.W/2*sc)+3),YP(p.y)-Math.max(4,bpHw().top.W/2*sc)-2,String(i+1),"lblTxt",p.x>=0?"start":"end",8,"#7a4b00")); }
@@ -9732,19 +9738,20 @@ function drawPlan(body){
      Outer lanes carry the larger (pedestal) dims; inner lanes the plate and
      anchor dims. All are click-to-edit. */
   const LN=30;
-  const topLane = i => Y(C.By/2) - 14 - i*LN;     /* above the pedestal */
-  const botLane = i => Y(-C.By/2) + 16 + i*LN;    /* below the pedestal */
-  const rgtLane = i => X(C.Bx/2) + 16 + i*LN;     /* right of pedestal   */
-  const lftLane = i => X(-C.Bx/2) - 16 - i*LN;    /* left of pedestal    */
+  /* GFX-I: outside the plate too, where it overhangs the pedestal */
+  const topLane = i => Math.min(Y(C.By/2),YP(P.N/2)) - 14 - i*LN;     /* above the pedestal */
+  const botLane = i => Math.max(Y(-C.By/2),YP(-P.N/2)) + 16 + i*LN;   /* below the pedestal */
+  const rgtLane = i => Math.max(X(C.Bx/2),XP(P.B/2)) + 16 + i*LN;     /* right of pedestal   */
+  const lftLane = i => Math.min(X(-C.Bx/2),XP(-P.B/2)) - 16 - i*LN;   /* left of pedestal    */
 
   /* pedestal (outermost lanes) */
   if(bpCircPier()){
     clickableDim(s,"h",X(-C.D/2),X(C.D/2),topLane(1),"D = "+fmt(C.D,2)+'" (pier)',
       {onEdit:()=>editNum("Pier diameter D (in)",C.D,applyGeomEdit(v=>{S.conc.D=v;S.conc.Bx=v;S.conc.By=v;}),'"')});
   } else {
-  clickableDim(s,"h",X(-C.Bx/2),X(C.Bx/2),topLane(1),"Bx = "+fmt(C.Bx,2)+'"',
+  clickableDim(s,"h",X(-C.Bx/2),X(C.Bx/2),topLane(1),"B_x = "+fmt(C.Bx,2)+'"',
     {onEdit:()=>editNum("Pedestal width Bx (in)",C.Bx,applyGeomEdit(v=>S.conc.Bx=v),'"')});
-  clickableDim(s,"v",Y(C.By/2),Y(-C.By/2),rgtLane(1),"By = "+fmt(C.By,2)+'"',
+  clickableDim(s,"v",Y(C.By/2),Y(-C.By/2),rgtLane(1),"B_y = "+fmt(C.By,2)+'"',
     {onEdit:()=>editNum("Pedestal depth By (in)",C.By,applyGeomEdit(v=>S.conc.By=v),'"')});
   }
 
@@ -9973,12 +9980,32 @@ function drawPlan(body){
 
   /* plate offset annotation */
   if(Math.abs(px)>0.01||Math.abs(py)>0.01)
-    txt(s,XP(0),YP(0)-2,"plate offset ("+fmt(px,2)+", "+fmt(py,2)+")","lblTxt","middle",9,"#b71c1c");
+    txt(s,cx,H-40,"plate offset from the concrete centre ("+fmt(px,2)+", "+fmt(py,2)+")″",null,"middle",9.5,"#b71c1c");   /* GFX-I: below the plan (it was on the column) */
+
+  /* GFX-I: V_x, V_y and T of the governing combination at the plate centre (P, M_x and M_y are on the elevations) */
+  const cb=bpFigCombo(), Fu=forceUnit(), Mu=momentUnit(), uf=forceFactor(), mf=momentFactor(), x0=XP(P.exc_x||0), y0=YP(P.exc_y||0);
+  const Vm=Math.max(Math.abs(cb.Vx||0),Math.abs(cb.Vy||0)), vlen=v=>28+22*Math.abs(v)/Vm, hasV=v=>Math.abs(v||0)>1e-9;
+  /* the shear arrows leave one quadrant free (sx, sy: its side, y up): the torsion arc goes there, the column name beside it */
+  const sx=cb.Vx>0?-1:1, sy=cb.Vy<0?1:-1, dc=colK.d/2*sc;
+  if(colK.kind==="W") txtHalo(s,x0-sx*(colK.tw/2*sc+4),y0-sy*(dc-colK.tf*sc-(sy>0?12:5)),colK.label,sx>0?"end":"start",9.5,"#1f4e79");
+  else txtHalo(s,x0,dc>66? y0-sy*(dc-(sy>0?14:7)) : y0+dc+13,colK.label,"middle",9.5,"#1f4e79");
+  if(hasV(cb.T)){   /* + = counter-clockwise from above */
+    const pos=cb.T>0, r=Math.max(24,Math.min(40,0.24*Math.min(P.B,P.N)*sc)), a0=Math.atan2(-sy,sx), h=Math.PI*0.3;   /* svg angles: y down */
+    momentArc(s,x0,y0,r,pos? a0+h : a0-h,pos? a0-h : a0+h,"#6a1b9a",null);
+    txtHalo(s,x0+sx*(r+8),y0-sy*17+4,"T = "+fM(cb.T)+" "+Mu,sx>0?"start":"end",11,"#6a1b9a");
+    clickableLoad(s,x0+sx*r*0.8,y0-sy*r*0.7,16,()=>editNum("Torsion T for combination “"+cb.name+"” ("+Mu+")\nPositive = counter-clockwise from above.",cb.T*mf,v=>{cb.T=v/mf;}," "+Mu)); }
+  if(hasV(cb.Vx)){ const d=cb.Vx>0?1:-1, L=vlen(cb.Vx); arrow(s,x0,y0,x0+d*L,y0,"#1f4e79","arrShear",2.6);
+    txtHalo(s,x0+d*(L+5),y0+4,"V_x = "+fF(cb.Vx)+" "+Fu,d>0?"start":"end",11,"#1f4e79");
+    clickableLoad(s,x0+d*L*0.65,y0,14,()=>editNum("V_x for combination “"+cb.name+"” ("+Fu+")",cb.Vx*uf,v=>{cb.Vx=v/uf;}," "+Fu)); }
+  if(hasV(cb.Vy)){ const d=cb.Vy>0?1:-1, L=vlen(cb.Vy); arrow(s,x0,y0,x0,y0-d*L,"#1f4e79","arrShear",2.6);
+    txtHalo(s,x0+sx*7,y0-d*(L*0.7)+4,"V_y = "+fF(cb.Vy)+" "+Fu,sx>0?"start":"end",11,"#1f4e79");   /* beside its arrow, on the side V_x leaves free */
+    clickableLoad(s,x0,y0-d*L*0.65,14,()=>editNum("V_y for combination “"+cb.name+"” ("+Fu+")",cb.Vy*uf,v=>{cb.Vy=v/uf;}," "+Fu)); }
 
   /* coordinate triad — lower-left */
-  axisTriad(s,pad-40,H-pad+50,"plan");
-  txt(s,cx,H-10,(S.ui.printing? "PLAN" : "PLAN — click any dimension to edit it (c_a dims override the concrete edge distance)"),"lblTxt","middle",10);
-  txt(s,cx,H-1,"Gap dimensions (c_a, e_x, e_y) ask which element should move before applying the change.","lblTxt","middle",8,"#8a6d1f");
+  axisTriad(s,56,H-62,"plan");
+  const ldTxt=(hasV(cb.Vx)||hasV(cb.Vy)||hasV(cb.T))? "V_x, V_y, T: governing combination "+cb.name+" (P, M_x, M_y on the elevations)" : "governing combination "+cb.name+": no shear or torsion (P, M_x, M_y on the elevations)";
+  txt(s,cx,H-24,"PLAN  ·  "+ldTxt,"lblTxt","middle",10); s.setAttribute("data-cap","PLAN with the shear and torsion of the governing combination "+cb.name);
+  if(!S.ui.printing) txt(s,cx,H-9,"Click any dimension or load to edit it. Gap dimensions (c_a, e_x, e_y) ask which element should move.","lblTxt","middle",9,"#8a6d1f");
   if(S.conc.ca_override){
     const bn=txt(s,cx,26,"\u26a0 c_a OVERRIDES ACTIVE — edge distances are pinned at the entered values; editing plate/pedestal/spacing does NOT change them. Click a c_a dimension and enter 0 to release a side.","lblTxt","middle",10,"#b45309");
     bn.style.fontWeight="bold";
@@ -9986,33 +10013,42 @@ function drawPlan(body){
   body.appendChild(svgWithControls(s));
 }
 
+/* break line across a member drawn shorter than it is: two zigzag lines with a white gap */
+function bpBreakLine(s,x1,x2,y){ const g=5, z=(x1+x2)/2, p=dy=>[[x1-10,y+dy],[z-9,y+dy],[z-3,y+dy-8],[z+3,y+dy+8],[z+9,y+dy],[x2+10,y+dy]];
+  polyg(s,p(-g/2).concat(p(g/2).reverse()),"#ffffff","none",0);
+  [-g/2,g/2].forEach(dy=>{ const q=p(dy); for(let i=0;i<5;i++) line(s,q[i][0],q[i][1],q[i+1][0],q[i+1][1],"#555",1); }); }
 function drawElevation(body,view){
-  /* view "x": looking along +x → see the y–z plane. In-plane shear = Vy, moment = Mx.
+  /* view "x": y to the right, z up → seen from the +x side, looking along −x. In-plane shear = Vy, moment = Mx.
      view "y": looking along +y → see the x–z plane. In-plane shear = Vx, moment = My. */
   const P=S.plate, col=colDims(), G=S.grout, C=S.conc, A=S.anchor, g=anchorGeom();
   const horiz = (view==="x")? "y" : "x";                 /* horizontal screen axis label */
   const spanPlate = (view==="x")? P.N : P.B;             /* plate dim shown horizontally */
   const spanPed   = (view==="x")? C.By : C.Bx;           /* pedestal dim shown horizontally */
   const colW      = (view==="x")? col.d : col.b;
-  const W=900,H=560,pad=150;
+  const W=900,H=600,pad=150,padT=142,padB=80;   /* GFX-I: room above for the loads and below for two dimension lanes; the rest is the drawing */
   const soE=standoffParams(), openGap=(soE.hasStandoff && !soE.groutFilled)? standoffClearGap() : 0;   /* G1: open stand-off gap */
-  const tgD=G.present? Math.max(+G.tg||0,0) : 0, grout_t=tgD+openGap, colStub=Math.max(0.18*C.H, 8/1);   /* stub height in inches (visual) */
-  const totalH = C.H + grout_t + P.t + colStub;
+  const tgD=G.present? Math.max(+G.tg||0,0) : 0, grout_t=tgD+openGap;
+  /* GFX-I: a pedestal much deeper than the embedment is drawn broken (Hd = drawn height), so that the plate and the anchors stay large */
+  const Hb=Math.max(1.6*A.hef, A.hef+8), Hd=(C.H>1.3*Hb)? Hb : C.H, broken=Hd<C.H;
+  const colStub=Math.max(0.18*Hd, 8/1);   /* stub height in inches (visual) */
+  const totalH = Hd + grout_t + P.t + colStub;
   const spanMax=Math.max(spanPed,spanPlate);
-  const sc=Math.min((W-2*pad)/spanMax,(H-2*pad)/totalH);
-  const cx=W/2, baseY=H-pad;                             /* bottom of pedestal */
+  const sc=Math.min((W-2*pad)/spanMax,(H-padT-padB)/totalH);
+  const cx=W/2, baseY=H-padB-Math.max(0,(H-padT-padB-totalH*sc)/2);   /* bottom of pedestal */
   const s=svg(W,H);
   const X=x=>cx+x*sc;
-  const pedTopY = baseY - C.H*sc;
+  const pedTopY = baseY - Hd*sc;
   /* pedestal */
-  rect(s,X(-spanPed/2),pedTopY,spanPed*sc,C.H*sc,"#eae7df","#555",1.3);
-  txt(s,X(-spanPed/2)+4,pedTopY+13,"concrete","lblTxt","start",9,"#777");
+  rect(s,X(-spanPed/2),pedTopY,spanPed*sc,Hd*sc,"#eae7df","#555",1.3);
+  txt(s,X(-spanPed/2)+4,Math.min(pedTopY+A.hef*sc+22,baseY-5),"concrete","lblTxt","start",9,"#777");   /* GFX-I: below the heads, clear of the rods */
   if(bpCageOn()){   /* BC-6 (display only): pier cage outline — bars at ±R_b, ties / spiral turns */
     const G=bpCageGeom(), K=S.conc.cage, yTopBar=pedTopY+Math.max(+K.topCover||0,0)*sc, yBotBar=baseY-3.0*sc;
     [-G.Rb,G.Rb].forEach(x=>line(s,X(x),yTopBar,X(x),yBotBar,"#2e7d32",1.2));
-    bpCageTieDepths().forEach(z=>line(s,X(-G.Rt),pedTopY+z*sc,X(G.Rt),pedTopY+z*sc,"#66bb6a",0.8));
+    bpCageTieDepths().filter(z=>z<Hd-1).forEach(z=>line(s,X(-G.Rt),pedTopY+z*sc,X(G.Rt),pedTopY+z*sc,"#66bb6a",0.8));
     txt(s,X(0),baseY-6,"cage "+G.n+"-"+K.barSize+", "+K.tieSize+(K.tieType==="spiral"?" spiral":" ties")+" @ "+fmt(K.pitch,2)+"\u2033","lblTxt","middle",8.5,"#2e7d32");
   }
+  const brkY=pedTopY+(A.hef+0.62*(Hd-A.hef))*sc;
+  if(broken) bpBreakLine(s,X(-spanPed/2),X(spanPed/2),brkY);
   /* plate offset along the drawn horizontal axis: view "x" shows our y (→ py); view "y" shows our x (→ px) */
   const hoff = (view==="x")? (C.plate_off_y||0) : (C.plate_off_x||0);
   const XP=x=>cx+(x+hoff)*sc;                            /* plate-frame horizontal mapping */
@@ -10026,41 +10062,41 @@ function drawElevation(body,view){
   const colStubPx=colStub*sc;
   const colCtr=(view==="x")? (P.exc_y||0) : (P.exc_x||0);   /* column ecc along drawn axis */
   colElevDraw(s,XP,colCtr,view,y,colStubPx,sc); const colTop=y-colStubPx;   /* G1: flanges / web shown */
-  txt(s,XP(colCtr+colW/2)+3,colTop+12,col.label,"lblTxt","start",9,"#1f4e79");
   /* anchors: from plate top down to embedment; head plate at hef depth */
   const embedTopY = plateTopY;                          /* rods start at plate top (through plate) */
-  const headY = baseY - (C.H - A.hef)*sc;               /* head sits at depth hef from concrete top */
+  const headY = pedTopY + A.hef*sc;                     /* head sits at depth hef from concrete top */
   const coords = (view==="x")? [...new Set(g.pts.map(p=>p.y))] : [...new Set(g.pts.map(p=>p.x))];
   /* BPAL (2026-11-06): the rods to scale with their nuts, washers, leveling nut and head (was a line, a bar head and a fixed-size nut) */
-  coords.sort((a,b)=>a-b).forEach(cval=>bpAnchorElevSvg(s,XP(cval),z=>baseY-z*sc,sc));
+  coords.sort((a,b)=>a-b).forEach(cval=>bpAnchorElevSvg(s,XP(cval),z=>pedTopY+(C.H-z)*sc,sc));
 
   /* ---- loads (governing combo), arrows scaled by magnitude with a fixed minimum ---- */
-  const gi=(function(){ if(!CC){try{CC=computeAll();}catch(e){}} try{return bpGovBase();}catch(e){return 0;} })();
-  const cb=S.combos[gi]||S.combos[0]||{name:"—",P:0,Vx:0,Vy:0,Mx:0,My:0};
+  const cb=bpFigCombo();
   const Vlab = (view==="x")? "V_y" : "V_x";  const Vval=(view==="x")? cb.Vy : cb.Vx;
   const Mlab = (view==="x")? "M_x" : "M_y";  const Mval=(view==="x")? cb.Mx : cb.My;
   const Pval=cb.P;
   /* scale forces (P, V) to a common length; moments scaled separately */
   const Fmax=Math.max(Math.abs(cb.P),Math.abs(cb.Vx),Math.abs(cb.Vy),1e-6);
   const Mmax=Math.max(Math.abs(cb.Mx),Math.abs(cb.My),1e-6);
-  const Fmaxlen=64, Fminlen=20;   /* px */
+  const Fmaxlen=56, Fminlen=24;   /* px */
   const flen=v=>{ const a=Math.abs(v); if(a<1e-9) return 0; return Fminlen+(Fmaxlen-Fminlen)*(a/Fmax); };
-  const apex=colTop-Fmaxlen-16;
+  const rM=Math.abs(Mval)>1e-9? 18+16*(Math.abs(Mval)/Mmax) : 0, yP=colTop-6-(rM? rM+8 : 0);   /* GFX-I: P is drawn above the moment arc */
   /* axial P */
   const compression = Pval<0; const pLen=flen(Pval);
   const uf=forceFactor(), Fu=forceUnit(), Mu=momentUnit();
   if(pLen>0){
-    if(compression){ arrow(s,XP(colCtr),colTop-6-pLen,XP(colCtr),colTop-6,"#b71c1c","arrForce",2.6); }
-    else { arrow(s,XP(colCtr),colTop-6,XP(colCtr),colTop-6-pLen,"#b71c1c","arrForce",2.6); }
-    txt(s,XP(colCtr)+8,colTop-8-pLen,"P = "+fF(Pval)+" "+Fu+(compression?" (compr.)":" (tension)"),null,"start",11,"#b71c1c");
-    clickableLoad(s,XP(colCtr),colTop-6-pLen/2,Math.max(14,pLen/2),()=>
+    if(compression){ arrow(s,XP(colCtr),yP-pLen,XP(colCtr),yP,"#b71c1c","arrForce",2.6); }
+    else { arrow(s,XP(colCtr),yP,XP(colCtr),yP-pLen,"#b71c1c","arrForce",2.6); }
+    txt(s,XP(colCtr)+9,yP-pLen/2,"P = "+fF(Pval)+" "+Fu+(compression?" (compr.)":" (tension)"),null,"start",11,"#b71c1c");
+    clickableLoad(s,XP(colCtr),yP-pLen/2,Math.max(14,pLen/2),()=>
       editNum("Axial P for combination \u201C"+cb.name+"\u201D ("+Fu+")\nNegative = compression.",cb.P*uf,
         v=>{cb.P=v/uf;}," "+Fu));
   }
-  /* shear V */
+  /* shear V; the column name goes on the side it leaves free */
+  const vSide=(Math.abs(Vval)>1e-9 && Vval>0)? -1 : 1;
+  txt(s,XP(colCtr+vSide*colW/2)+vSide*4,colTop+12,col.label,"lblTxt",vSide>0?"start":"end",9,"#1f4e79");
   if(Math.abs(Vval)>1e-9){ const dir=Vval>=0?1:-1, len=flen(Vval);
     /* G1: starts at the column face so the arrow and its label stay clear of the column and its name */
-    const vx0=XP(colCtr+dir*colW/2)+dir*4, vy=plateTopY-8;
+    const vx0=XP(colCtr+dir*colW/2)+dir*4, vy=Math.max(colTop+12,pedTopY+(C.H-bpHwStack().zTop)*sc-9);   /* GFX-I: just above the rods */
     arrow(s,vx0,vy,vx0+dir*len,vy,"#1f4e79","arrShear",2.4);
     txt(s,vx0+dir*len+dir*4,vy+4,Vlab+" = "+fF(Vval)+" "+Fu,null,dir>0?"start":"end",11,"#1f4e79");
     clickableLoad(s,vx0+dir*len/2,vy,Math.max(14,len/2),()=>
@@ -10068,9 +10104,9 @@ function drawElevation(body,view){
         v=>{ if(view==="x") cb.Vy=v/uf; else cb.Vx=v/uf; }," "+Fu));
   }
   /* moment M: arc radius scaled by magnitude with floor */
-  if(Math.abs(Mval)>1e-9){ const rmin=16,rmax=Math.max(22,colW*sc*0.5);
-    const r=rmin+(rmax-rmin)*(Math.abs(Mval)/Mmax);
-    const sgn=Mval>=0?1:-1;
+  if(rM){ const r=rM;
+    /* GFX-I: +M_x lifts the +y side (counter-clockwise here); +M_y lifts the −x side (clockwise here; it was drawn counter-clockwise) */
+    const sgn=(Mval>=0?1:-1)*(view==="x"?1:-1);
     /* G1: arc drawn ABOVE the column top (same rotational sense as before) and labelled at its
        left end, so it no longer sits on the plate / grout or under the P arrow label */
     momentArc(s,XP(colCtr),colTop-4, r, sgn>0?-Math.PI*0.15:-Math.PI*0.85, sgn>0?-Math.PI*0.85:-Math.PI*0.15, "#6a1b9a", null);
@@ -10090,73 +10126,60 @@ function drawElevation(body,view){
      the plate-to-pedestal ledge previously drew a bare "2.50″" with no name,
      which read as a stray number floating below the drawing. */
   const LANE=32;                                   /* px between vertical lanes */
-  let rN=0, lN=0;                                  /* next free lane, each side */
-  const rL = () => X(spanPed/2) + 20 + (rN++)*LANE;
-  const lL = () => X(-spanPed/2) - 20 - (lN++)*LANE;
+  let rN=0;                                        /* next free lane on the right */
+  const xR=Math.max(X(spanPed/2),XP(spanPlate/2)), xL=Math.min(X(-spanPed/2),XP(-spanPlate/2));
+  const rL = () => xR + 20 + (rN++)*LANE;
   const bL = i => baseY + 26 + i*22;               /* below-base horizontal lanes */
 
   /* witness line from a point on the geometry out to its dimension lane */
   const witness=(yPx,xFrom,xTo)=>line(s,xFrom,yPx,xTo,yPx,"#00427a",0.6,"3 3");
 
-  /* RIGHT: pedestal height, then the embedment chain (h_ef + below-head = H) */
-  const xH=rL();
+  /* RIGHT (GFX-I): the embedment chain, h_ef (concrete surface to the head) and the depth below the head, on one line;
+     the pedestal height H on the line outside it. Witness lines at the surface and at the head. */
+  const xCh=rL(), xH=rL();
+  clickableDim(s,"v",pedTopY,headY,xCh,"h_ef = "+fmt(A.hef,2)+'"',
+    {onEdit:()=>editNum("Effective embedment h_ef (in)",A.hef,v=>S.anchor.hef=v,'"')});
+  clickableDim(s,"v",headY,baseY,xCh,"below head "+fmt(C.H-A.hef,2)+'"',{});
   clickableDim(s,"v",pedTopY,baseY,xH,"H = "+fmt(C.H,2)+'"',
     {onEdit:()=>editNum("Pedestal height H (in)",C.H,v=>S.conc.H=v,'"')});
-  /* BUGFIX: h_ef was dimensioned headY..baseY — from the anchor head down to the
-     BASE of the pedestal. That span is (H - h_ef), not h_ef, so on a 49″ pedestal
-     with h_ef = 12″ the string measured 37″ while reading "h_ef = 12.00". h_ef is
-     defined from the concrete SURFACE to the head, so it spans pedTopY..headY. */
-  const xHef=rL();
-  clickableDim(s,"v",pedTopY,headY,xHef,"h_ef = "+fmt(A.hef,2)+'"',
-    {onEdit:()=>editNum("Effective embedment h_ef (in)",A.hef,v=>S.anchor.hef=v,'"')});
-  /* witness lines so the reader can see what h_ef keys to: the concrete surface
-     at the top, and the anchor head at the bottom */
-  witness(pedTopY, X(spanPed/2), xHef);
-  witness(headY,   cx+10,        xHef);
-  /* the remainder of the chain, on its own lane */
-  /* BUGFIX: this string spanned pedTopY..headY (which is h_ef) but was labelled
-     with (H - h_ef) and called "cover". Both were wrong: the two dimensions had
-     been swapped, and "cover" is the wrong term for the concrete below the head —
-     cover is a side/edge distance to reinforcement, not a depth below an anchor. */
-  const xBelow=rL();
-  clickableDim(s,"v",headY,baseY,xBelow,"below head "+fmt(C.H-A.hef,2)+'"',{});
-  witness(headY, cx+10, xBelow);
+  witness(pedTopY, X(spanPed/2), xH);
+  witness(headY,   cx+10,        xCh);
+  if(broken) [xCh,xH].forEach(x=>line(s,x-5,brkY+4,x+5,brkY-4,"#00427a",1));   /* the broken length on the dimension lines */
 
-  /* LEFT: the thin plate / grout stack, one lane each */
-  clickableDim(s,"v",plateTopY,plateTopY+P.t*sc,lL(),"t_p = "+fmt(P.t,2)+'"',
-    {onEdit:()=>editNum("Base plate thickness t (in)",P.t,v=>S.plate.t=v,'"')});
-  if(G.present){
-    clickableDim(s,"v",pedTopY-G.tg*sc,pedTopY,lL(),"t_g = "+fmt(G.tg,2)+'"',
-      {onEdit:()=>editNum("Grout thickness t_g (in)",G.tg,v=>S.grout.tg=v,'"')});
-  }
-  if(openGap>0)   /* G1: open stand-off clear gap */
-    clickableDim(s,"v",pedTopY-openGap*sc,pedTopY,lL(),"e_b = "+fmt(openGap,2)+'"',
-      {onEdit:()=>editNum("Stand-off clear gap e_b (in)",S.standoff.z,v=>S.standoff.z=v,'"')});
+  /* LEFT: the thin plate / gap / grout stack (GFX-I): one dimension line, the names beside it, top to bottom */
+  const stk=[["t_p",P.t,plateTopY,P.t*sc,()=>editNum("Base plate thickness t (in)",P.t,v=>S.plate.t=v,'"')]];
+  if(openGap>0) stk.push(["e_b",openGap,pedTopY-(tgD+openGap)*sc,openGap*sc,()=>editNum("Stand-off clear gap e_b (in)",S.standoff.z,v=>S.standoff.z=v,'"')]);
+  if(G.present) stk.push(["t_g",+G.tg,pedTopY-tgD*sc,tgD*sc,()=>editNum("Grout thickness t_g (in)",G.tg,v=>S.grout.tg=v,'"')]);
+  { const xD=xL-18, mid=stk.map(q=>q[2]+q[3]/2), n=stk.length, avg=mid.reduce((a,b)=>a+b,0)/n, close=mid.some((m,i)=>i>0 && m-mid[i-1]<15);
+    stk.forEach((q,i)=>{ const y1=q[2], y2=q[2]+q[3], ly=close? avg+(i-(n-1)/2)*15 : mid[i];
+      line(s,xD,y1,xD,y2,"#00427a",1); [y1,y2].forEach(v=>{ line(s,xD-4,v,xD+4,v,"#00427a",1); witness(v,xD+4,XP(-spanPlate/2)); });
+      line(s,xD,mid[i],xD-14,ly,"#00427a",0.8,"2 2");
+      const t=txt(s,xD-17,ly+3.5,q[0]+" = "+fmt(q[1],2)+'"',"dimTxt","end",11,"#00427a"); t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3");
+      const hit=rect(s,xD-85,ly-7.5,90,15,"transparent","none",0); hit.style.cursor="pointer"; hit.addEventListener("click",q[4]); }); }
 
-  /* TOP: plate width. Placed above the column stub, clear of the load arrows,
-     which start at colTop and rise — the label previously sat at plateTopY-18
-     and collided with both the column box and the P arrow. */
-  const topLane = colTop - Math.max(30, Math.max(22,colW*sc*0.5)+14);   /* G1: clear of the moment arc */
-  clickableDim(s,"h",XP(-spanPlate/2),XP(spanPlate/2),topLane,
-    (view==="x"?"N = ":"B = ")+fmt(spanPlate,2)+'"',
+  /* BOTTOM (GFX-I): ledge, plate, ledge in one chain, then the pedestal. With a plate offset the two ledges differ. */
+  const plateDim=(y)=>bpCircPlate()? clickableDim(s,"h",XP(-spanPlate/2),XP(spanPlate/2),y,"D = "+fmt(spanPlate,2)+'"',
+    {onEdit:()=>editNum("Plate diameter D (in)",P.D,v=>{S.plate.D=v;S.plate.B=v;S.plate.N=v;},'"')})
+   : clickableDim(s,"h",XP(-spanPlate/2),XP(spanPlate/2),y,(view==="x"?"N = ":"B = ")+fmt(spanPlate,2)+'"',
     {onEdit:()=>editNum((view==="x"?"Plate length N (in)":"Plate width B (in)"),spanPlate,
       v=>{ if(view==="x") S.plate.N=v; else S.plate.B=v; },'"')});
-
-  /* BOTTOM: pedestal width, then the plate-to-pedestal ledge (now named) */
-  clickableDim(s,"h",X(-spanPed/2),X(spanPed/2),bL(0),
-    (view==="x"?"By = ":"Bx = ")+fmt(spanPed,2)+'"',
+  const offL=spanPed/2-spanPlate/2+hoff, offR=spanPed/2-spanPlate/2-hoff, lg=v=>(v*sc>70? "ledge " : "")+fmt(v,2)+'"';
+  plateDim(bL(0));
+  if(offL>0.05) clickableDim(s,"h",X(-spanPed/2),XP(-spanPlate/2),bL(0),lg(offL),{});
+  if(offR>0.05) clickableDim(s,"h",XP(spanPlate/2),X(spanPed/2),bL(0),lg(offR),{});
+  if(bpCircPier()) clickableDim(s,"h",X(-spanPed/2),X(spanPed/2),bL(1),"D = "+fmt(spanPed,2)+'" (pier)',
+    {onEdit:()=>editNum("Pier diameter D (in)",C.D,v=>{S.conc.D=v;S.conc.Bx=v;S.conc.By=v;},'"')});
+  else clickableDim(s,"h",X(-spanPed/2),X(spanPed/2),bL(1),
+    (view==="x"?"B_y = ":"B_x = ")+fmt(spanPed,2)+'"',
     {onEdit:()=>editNum((view==="x"?"Pedestal depth By (in)":"Pedestal width Bx (in)"),spanPed,
       v=>{ if(view==="x") S.conc.By=v; else S.conc.Bx=v; },'"')});
-  const off=(spanPed-spanPlate)/2;
-  if(off>0.05){
-    clickableDim(s,"h",X(spanPlate/2),X(spanPed/2),bL(1),"ledge "+fmt(off,2)+'"',{});
-  }
 
   /* coordinate triad — lower-left; vertical axis is z (up), horizontal is y or x */
-  axisTriad(s,pad-46,H-28,(view==="x")?"elevX":"elevY");
+  axisTriad(s,40,H-36,(view==="x")?"elevX":"elevY");
 
-  txt(s,cx,20,"ELEVATION looking along +"+view+"  ·  in-plane: "+Vlab+", "+Mlab+"  ·  governing combo "+cb.name,"lblTxt","middle",10);
-  txt(s,cx,H-8,"Click any dimension or load arrow to edit it.","lblTxt","middle",9,"#00427a");
+  txt(s,cx,20,"ELEVATION looking along "+(view==="x"?"−x":"+y")+"  ·  in-plane: "+Vlab+", "+Mlab+"  ·  governing combo "+cb.name,"lblTxt","middle",10);
+  if(broken) txt(s,cx,H-8,"Pedestal drawn broken: its height is H = "+fmt(C.H,2)+'".'+(S.ui.printing?"":" Click any dimension or load arrow to edit it."),"lblTxt","middle",9,"#00427a");
+  else txt(s,cx,H-8,"Click any dimension or load arrow to edit it.","lblTxt","middle",9,"#00427a");
   body.appendChild(svgWithControls(s));
 }
 
@@ -10513,9 +10536,10 @@ function drawAnchorPlan(body, c){
                        : "Single-axis moment \u2014 the axis is parallel to a plate edge."));
     /* label with the inclination */
     const ang=Math.atan2(-(b),cc)*180/Math.PI;   /* direction of the zero contour */
-    const mx=(uniq[0][0]+uniq[1][0])/2, my=(uniq[0][1]+uniq[1][1])/2;
-    const t2=txt(s,XP(mx),YP(my)-8,"N.A."+(c.na.biaxial?(" @ "+fmt(((ang%180)+180)%180,1)+"\u00b0"):""),
-        null,"middle",9,"#1e7d32");
+    /* GFX-I: at the upper end of the axis, outside the plate (it was at its middle, on the shear arrow) */
+    const e=uniq[0][1]>uniq[1][1]+1e-9 || (Math.abs(uniq[0][1]-uniq[1][1])<1e-9 && uniq[0][0]>uniq[1][0])? uniq[0] : uniq[1], top=e[1]>=hy-1e-6, side=e[0]>0?1:-1;
+    const t2=txt(s,XP(e[0])+(top?0:side*5),YP(e[1])+(top?-6:3),"N.A."+(c.na.biaxial?(" @ "+fmt(((ang%180)+180)%180,1)+"\u00b0"):""),
+        null,top?"middle":(side>0?"start":"end"),9,"#1e7d32");
     t2.setAttribute("paint-order","stroke");t2.setAttribute("stroke","#fff");t2.setAttribute("stroke-width","3");
   })();
 
@@ -10588,10 +10612,10 @@ function drawAnchorPlan(body, c){
     circ(s,lx,ly,6,"rgba(0,0,0,0)",L[0],1.8);
     txt(s,lx+11,ly+4,L[1],"lblTxt","start",9,"#333");
   });
-  axisTriad(s,pad-40,H-18,"plan",28);
+  axisTriad(s,pad-40,H-20,"plan",28,true);
   txt(s,cx,18,"ANCHOR KEY — combination "+(c?c.name:"—"),"lblTxt","middle",10);
   if(c && c.perAnchor)
-    txt(s,cx,H-6,"Click any anchor for its forces, capacities and DCRs.","lblTxt","middle",9,"#00427a");
+    txt(s,cx+50,H-6,"Click any anchor for its forces, capacities and DCRs.","lblTxt","middle",9,"#00427a");
   body.appendChild(svgWithControls(s));
 }
 
@@ -10799,7 +10823,7 @@ function drawForceMap(body,c){
   const P=S.plate, W=620, H=500, pad=70, Fu=forceUnit();
   const sc=Math.min((W-2*pad)/P.B,(H-2*pad-60)/P.N);
   const cx=W/2, cy=(H-60)/2+30, X=x=>cx+x*sc, Y=y=>cy-y*sc;
-  const s=svg(W,H), tag=makeTagPlacer();
+  const s=svg(W,H), tag=makeTagPlacer(), halo=t=>{ t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3"); return t; };
   const hx=P.B/2, hy=P.N/2;
   if(bpCircPlate()) circ(s,X(0),Y(0),(P.D/2)*sc,"#fbfaf6","#333",1.4); else
   rect(s,X(-hx),Y(hy),P.B*sc,P.N*sc,"#fbfaf6","#333",1.4);
@@ -10841,7 +10865,7 @@ function drawForceMap(body,c){
         corners.forEach((p,i)=>{ const q=corners[(i+1)%4], wp=w(p[0],p[1])-wv, wq=w(q[0],q[1])-wv;
           if((wp<0)!==(wq<0) && Math.abs(wp-wq)>1e-15){ const t=wp/(wp-wq); pts.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]); } });
         if(pts.length>=2){ line(s,X(pts[0][0]),Y(pts[0][1]),X(pts[1][0]),Y(pts[1][1]),"#1e7d32",0.6,"2 3");
-          if(isoGap>=16) tag(s,X((pts[0][0]+pts[1][0])/2),Y((pts[0][1]+pts[1][1])/2)-3,fmt(f*na.smax,2)+" ksi","lblTxt","middle",9,"#1e7d32"); } });
+          if(isoGap>=16) halo(tag(s,X((pts[0][0]+pts[1][0])/2),Y((pts[0][1]+pts[1][1])/2)-3,fmt(f*na.smax,2)+" ksi",null,"middle",9,"#1e7d32")); } });
       /* neutral axis */
       const nl=[]; corners.forEach((p,i)=>{ const q=corners[(i+1)%4], wp=w(p[0],p[1]), wq=w(q[0],q[1]);
         if((wp<0)!==(wq<0) && Math.abs(wp-wq)>1e-15){ const t=wp/(wp-wq); nl.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]); } });
@@ -10850,10 +10874,10 @@ function drawForceMap(body,c){
         tag(s,X(e[0])+(e[0]>=hx-1e-6?6:(e[0]<=-hx+1e-6?-6:0)),Y(e[1])+(e[1]>=hy-1e-6?-6:(e[1]<=-hy+1e-6?14:3)),"N.A.",null,e[0]>=hx-1e-6?"start":(e[0]<=-hx+1e-6?"end":"middle"),10,"#1e7d32"); }
       /* peak and resultant */
       circ(s,X(pk[0]),Y(pk[1]),3,"#1e7d32","#1e7d32",1);
-      tag(s,X(pk[0])+(pk[0]>0?-6:6),Y(pk[1])+(pk[1]>0?14:-6),"σ_max = "+fmt(na.smax,3)+" ksi","lblTxt",pk[0]>0?"end":"start",9.5,"#1e7d32");
+      halo(tag(s,X(pk[0])+(pk[0]>0?7:-7),Y(pk[1])+(pk[1]>0?4:4),"σ_max = "+fmt(na.smax,3)+" ksi",null,pk[0]>0?"start":"end",10,"#1e7d32"));   /* GFX-I: outside the plate corner */
       const rc=circ(s,X(na.xc),Y(na.yc),5,"#fff","#1e7d32",1.6);
       line(s,X(na.xc)-3.5,Y(na.yc)-3.5,X(na.xc)+3.5,Y(na.yc)+3.5,"#1e7d32",1.2); line(s,X(na.xc)-3.5,Y(na.yc)+3.5,X(na.xc)+3.5,Y(na.yc)-3.5,"#1e7d32",1.2);
-      tag(s,X(na.xc)+8,Y(na.yc)+4,"C = "+fF(na.C)+" "+Fu,"lblTxt","start",9.5,"#1e7d32");
+      { const lC="C = "+fF(na.C)+" "+Fu, left=X(na.xc)+8+lC.length*5.2>X(hx)-3; halo(tag(s,X(na.xc)+(left?-8:8),Y(na.yc)+4,lC,null,left?"end":"start",10,"#0b4d1a")); }   /* GFX-I: on the side with room */
       bearTxt="bearing block from the neutral-axis solve: σ_max = "+fmt(na.smax,3)+" ksi, C = "+fF(na.C)+" "+Fu+" over "+fmt(na.Abear,1)+" in²";
     }
   } else if(na && na.method==="axial" && na.C>1e-9){
@@ -10875,14 +10899,14 @@ function drawForceMap(body,c){
     const cr=circ(s,X(p.x),Y(p.y),r,fill,ten?"#7f0000":(comp?"#0b4d1a":"#777"),1.4);
     tip(cr,"Anchor "+p.n+": "+(ten? "tension "+fF(p.t)+" "+Fu : comp? "compression "+fF(-p.t)+" "+Fu : "no axial force"));
     txt(s,X(p.x),Y(p.y)+3.5,String(p.n),null,"middle",10,(f>0.55&&(ten||comp))?"#fff":"#111").setAttribute("font-weight","bold");
-    tag(s,X(p.x)+r+3,Y(p.y)-r+4,(ten?"T = ":comp?"C = ":"")+fF(Math.abs(p.t))+" "+Fu,"lblTxt","start",9.5,ten?"#7f0000":(comp?"#0b4d1a":"#555"));
+    if(ten||comp) halo(tag(s,X(p.x)+r+3,Y(p.y)-r+4,(ten?"T = ":"C = ")+fF(Math.abs(p.t))+" "+Fu,null,"start",10,ten?"#7f0000":"#0b4d1a"));   /* GFX-I: none on an unloaded anchor */
   });
   /* scale bar */
   const sx0=pad, sy0=H-44, sw=140;
   for(let i=0;i<10;i++) rect(s,sx0+i*sw/10,sy0,sw/10,8,"rgba(183,28,28,"+(0.12+0.78*(i+0.5)/10).toFixed(3)+")","none",0);
   rect(s,sx0,sy0,sw,8,"none","#555",0.6);
   txt(s,sx0,sy0+20,"0","lblTxt","start",9,"#555"); txt(s,sx0+sw,sy0+20,"T = "+fF(tMax)+" "+Fu,"lblTxt","end",9,"#555");
-  txt(s,sx0+sw+10,sy0+8,"anchor tension (shade ∝ T_i)","lblTxt","start",9,"#555");
+  txt(s,sx0+sw+10,sy0+8,"anchor tension (shade ∝ T_i)"+(c.perAnchor.some(p=>Math.abs(p.t)<=1e-6)? "; an anchor without a value has no axial force" : ""),"lblTxt","start",9,"#555");
   txt(s,cx,18,"ANCHOR FORCE MAP — combination "+c.name,"lblTxt","middle",10);
   if(bearTxt) txt(s,cx,H-14,bearTxt,"lblTxt","middle",9,"#1e7d32");
   txt(s,cx,33,"plate "+fmt(P.B,2)+" × "+fmt(P.N,2)+"″, anchor coordinates from the plate centre (x right, y up)","lblTxt","middle",9,"#555");
@@ -12251,7 +12275,7 @@ function drawBreakout(body,c){
     "A_Nco = 9\u00b7h_ef\u00b2 = "+fmt(ANco,1)+" in\u00b2\n"+
     "Reference area of ONE anchor with no edge or spacing effects (\u00a717.6.2.1.4).\n"+
     "The capacity scales by A_Nc/A_Nco.");
-  txt(s,X(gcx-side/2)+3,Y(gcy+side/2)+11,"A_Nco = 9h²ef","lblTxt","start",8.5,"#1f4e79");
+  txt(s,X(gcx-side/2)+3,Y(gcy+side/2)+11,"A_Nco = 9·h_ef²","lblTxt","start",8.5,"#1f4e79");
   /* the actual clipped group area (BC-2: circular pier — the union of the squares clipped by the circle) */
   if(ext.circ){ const host=svgHost(s), id="bpclip"+(window.__bpClipN=(window.__bpClipN||0)+1);
     const cp=document.createElementNS(SVGNS,"clipPath"); cp.setAttribute("id",id);
@@ -12300,8 +12324,7 @@ function drawBreakout(body,c){
       circ(s,X(rx),Y(ry),4.5,"#b71c1c","#b71c1c",1);
       if(Math.hypot(rx-gx,ry-gy)>0.02){
         line(s,X(gx),Y(gy),X(rx),Y(ry),"#b71c1c",1.6);
-        txt(s,X((gx+rx)/2),Y((gy+ry)/2)-7,
-          "e'N = "+fmt(Math.hypot(rx-gx,ry-gy),3)+'"',"lblTxt","middle",9,"#b71c1c");
+        txtHalo(s,Math.max(X(gx),X(rx))+9,Y((gy+ry)/2)+3,"e′_{N} = "+fmt(Math.hypot(rx-gx,ry-gy),3)+'"',"start",10,"#b71c1c");   /* GFX-I: beside the two markers */
       }
     }
   }
@@ -12325,11 +12348,11 @@ function drawBreakout(body,c){
   const nT=(pa? pa.filter(p=>p.t>1e-9).length : 0)||1;
   const ratio=Math.min(ANc/ANco,nT);
   txt(s,cx,20,"TENSION BREAKOUT — projected area A_Nc","lblTxt","middle",10);
-  txt(s,cx,H-24,"A_Nc = "+fmt(ANc,1)+" in²   ·   A_Nco = 9h²ef = "+fmt(ANco,1)+
+  txt(s,cx,H-24,"A_Nc = "+fmt(ANc,1)+" in²   ·   A_Nco = 9·h_ef² = "+fmt(ANco,1)+
     " in²   ·   A_Nc/A_Nco = "+fmt(ratio,3)+
     (ANc/ANco>nT?"  (capped at n = "+nT+")":""),"lblTxt","middle",9.5);
   txt(s,cx,H-10,"h_ef used = "+fmt(hef,2)+'"'+
-    ((he.hefEff<he.hef-1e-9)?("  (reduced from "+fmt(he.hef,2)+"\u2033 per \u00a717.6.2.1.2, governed by "+he.gov+")"):"")+
+    ((he.hefEff<he.hef-1e-9)?("  (reduced from "+fmt(he.hef,2)+"\u2033 per \u00a717.6.2.1.2, governed by "+String(he.gov).replace(/\bca,max\b/,"c_a,max")+")"):"")+
     "   ·   1.5·h_ef = "+fmt(1.5*hef,2)+'"',"lblTxt","middle",9,
     (he.hefEff<he.hef-1e-9)?"#b45309":"#333");
   /* legend */
@@ -12341,7 +12364,7 @@ function drawBreakout(body,c){
     line(s,lx,ly,lx+18,ly,L[0],2,L[2]==="dash"?"3 3":null);
     txt(s,lx+23,ly+3.5,L[1],"lblTxt","start",8.5,"#333");
   });
-  axisTriad(s,pad-46,H-56,"plan",26);
+  axisTriad(s,pad-46,H-56,"plan",26,true);
   body.appendChild(svgWithControls(s));
 }
 
@@ -12510,7 +12533,8 @@ function drawHairpinPlan(body, cGov, opt){
       const rowTxt=(sb.nRows>1? (sb.back? "reference row: back row (Case 2)" : "reference row: front row") : "anchor row");
       if(Math.abs(vt[0])>0.5){   /* horizontal row line: inside, from the −t face, clear of the anchors (GFX-B: the y dimensions are outside) */
         vTag(s,X(rl[0])+vt[0]*4,Y(rl[1])+(vu[1]>0? -5 : 12),rowTxt,"lblTxt",vt[0]>0?"start":"end",9,"#b71c1c");
-      } else vTag(s,X(rl[0]),Y(rl[1])-vt[1]*14+3,rowTxt,"lblTxt","middle",9,"#b71c1c");
+      } else { const lf=X(rl[0])<=cx && X(rl[0])>130;   /* GFX-I: away from the section marker at the middle */
+        vTag(s,X(rl[0])+(lf?-4:4),Y(rl[1])-vt[1]*14+3,rowTxt,"lblTxt",lf?"end":"start",9,"#b71c1c"); }
       /* c_a1 dimension, reference row → governing face, outside the +t side face */
       const dOff=16, e0=sb.P2(sb.uRef,sb.tE), e1=sb.P2(sb.uE,sb.tE);
       const d0=[X(e0[0])+vt[0]*dOff, Y(e0[1])+vt[1]*dOff], d1=[X(e1[0])+vt[0]*dOff, Y(e1[1])+vt[1]*dOff];
@@ -12521,7 +12545,8 @@ function drawHairpinPlan(body, cGov, opt){
       [d0,d1].forEach(q=>line(s,q[0]-vu[0]*4-vt[0]*4,q[1]-vu[1]*4-vt[1]*4,q[0]+vu[0]*4+vt[0]*4,q[1]+vu[1]*4+vt[1]*4,"#00427a",1));
       const narrowTxt=(Math.abs(sb.caGeom-sb.ca1)>0.01)? " (§17.7.2.1.2 limit; row to edge "+fmt(sb.caGeom,2)+"″)" : "";
       const lx=(d0[0]+d1[0])/2+vt[0]*10, ly=(d0[1]+d1[1])/2+vt[1]*10+3;
-      vTag(s,lx,ly,"c_a1 = "+fmt(sb.ca1,2)+"″"+narrowTxt,"dimTxt",Math.abs(vt[0])>0.5?(vt[0]>0?"start":"end"):"middle",9,"#00427a");
+      { const t=vTag(s,lx,ly,"c_a1 = "+fmt(sb.ca1,2)+"″"+narrowTxt,"dimTxt",Math.abs(vt[0])>0.5?(vt[0]>0?"start":"end"):"middle",9,"#00427a");
+        t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3"); }
     }
     /* the 0.5·c_a1 proximity band around EACH leading anchor's transverse pos */
     /* HP-1: the 0.5·c_a1 band is around the anchors of the REFERENCE row (the lateral
@@ -12540,8 +12565,7 @@ function drawHairpinPlan(body, cGov, opt){
   const ar=Math.max(5,Math.min(11,A.dia*sc*0.6));
   const aw=Math.max(5,bpHw().top.W/2*sc);   /* BPAL: the anchor with its washer and nut; its number beside the washer */
   g.pts.forEach((p,i)=>{ bpAnchorPlanSvg(s,XP(p.x),YP(p.y),sc);
-    const t=txt(s,XP(p.x)+aw+2,YP(p.y)-aw-1,String(i+1),null,"start",9,"#111");
-    t.style.pointerEvents="none"; });
+  });
 
   /* legs, coloured by verdict — drawn as ACI Fig R17.5.2.1b(i) hairpins: the
      bend WRAPS the anchor rod (a bulge past the failure plane toward the edge),
@@ -12636,17 +12660,18 @@ function drawHairpinPlan(body, cGov, opt){
     }
   }
 
+  g.pts.forEach((p,i)=>txtHalo(s,XP(p.x)+aw+2,YP(p.y)-aw-1,String(i+1),"start",9,"#111",true));   /* GFX-I: drawn after the legs */
   if(Vres>1e-9){
     const ux=Vx/Vres, uy=Vy/Vres;
     const L=Math.min(70,Math.max(30,Vres*3));
     arrow(s,XP(0),YP(0),XP(0)+ux*L,YP(0)-uy*L,"#1f4e79","arrShear",2.6);
     /* G1: label on the TAIL side of the arrow, clear of the hairpin legs and labels at the loaded edge */
-    txt(s,XP(0)-ux*10,YP(0)+uy*10+(Math.abs(ux)>0.3?4:(uy>0?14:-6)),"V = "+fF(Vres)+" "+forceUnit(),null,ux>0.3?"end":(ux<-0.3?"start":"middle"),10,"#1f4e79");
+    txtHalo(s,XP(0)-ux*10,YP(0)+uy*10+(Math.abs(ux)>0.3?4:(uy>0?14:-6)),"V = "+fF(Vres)+" "+forceUnit(),ux>0.3?"end":(ux<-0.3?"start":"middle"),10,"#1f4e79");
   }
 
   txt(s,cx,18,(ic&&ic.isTie?"CLOSED-TIE PLAN":"HAIRPIN PLAN")+(cmp? "" : " — shear breakout body and leg verdicts"+(cGov?("  ·  combination "+cGov.name):"")),"lblTxt","middle",10);
   if(ic && ic.wrongEdge) txt(s,cx,33,"legs detailed toward the "+ic.legEdge+" face; the governing breakout is toward "+String(ic.govEdge).replace(/\s*\(parallel\)$/,"")+": not counted","lblTxt","middle",9,"#b71c1c");   /* VR-1 */
-  const cutMapV={X:XP,Y:YP,toX:sx=>(sx-cx)/sc-px,toY:sy=>(cy-sy)/sc-py};   /* GFX-G: plate frame (+ offset), as this plan */
+  const cutMapV={X:XP,Y:YP,toX:sx=>(sx-cx)/sc-px,toY:sy=>(cy-sy)/sc-py, extL:(cmp?40:66)+px*sc, extT:((ic && ic.nx!==0)?34:14)+(cmp?24:49)-py*sc};   /* GFX-G: plate frame (+ offset), as this plan */
   if(cmp){ bpPlanCutLines(s,cutMapV); body.appendChild(svgWithControls(s)); return null; }
   /* G1: legend split over two lines (it ran off both edges of the drawing) */
   if(ic){
@@ -12976,7 +13001,7 @@ function drawRebarPlan(body,opt){
     /* piece/leg tag */
     tag(s,X(b.x)-6,Yp(b.y)+3,b.piece+b.leg,"lblTxt","end",6.5,"#333");
   });
-  const cutMap={X,Y:Yp,toX:sx=>(sx-cx)/sc,toY:sy=>(cy-sy)/sc};   /* GFX-G: plate frame, as this plan */
+  const cutMap={X,Y:Yp,toX:sx=>(sx-cx)/sc,toY:sy=>(cy-sy)/sc, extL:cmp?40:66, extT:cmp?38:63};   /* GFX-G: plate frame, as this plan */
   if(cmp){ txt(s,cx,14,"PLAN \u2014 tension anchor reinforcement","lblTxt","middle",10); axisTriad(s,22,H-28,"plan",22); bpPlanCutLines(s,cutMap); body.appendChild(svgWithControls(s)); return; }
   txt(s,cx,18,"PLAN — anchor reinforcement vs the 0.5·h_ef effective zones"+(ic&&ic.govCombo&&ic.govCombo!=="—"? " · combination "+ic.govCombo : "")+(S.ui.printing? "" : " (click a leg for details)"),"lblTxt","middle",11);   /* RPT-1 */
   /* caption split across two lines — as one string it ran wider than the 620px
@@ -13061,7 +13086,8 @@ function bpPlanCutLines(s,o){
       const v=bpCutOf(key), on=(v!==null), pos=on? v : 0;
       g.setAttribute("opacity",on? 1 : 0.35);
       let x1,y1,x2,y2;
-      if(hz){ x1=o.X(-oth)-18; x2=o.X(oth)+18; y1=y2=o.Y(pos); } else { y1=o.Y(oth)-18; y2=o.Y(-oth)+18; x1=x2=o.X(pos); }
+      const eL=o.extL||18, eT=o.extT||18;   /* GFX-I: the left and top ends stand beyond the dimension lanes */
+      if(hz){ x1=o.X(-oth)-eL; x2=o.X(oth)+18; y1=y2=o.Y(pos); } else { y1=o.Y(oth)-eT; y2=o.Y(-oth)+18; x1=x2=o.X(pos); }
       [ln,hit].forEach(l=>{ l.setAttribute("x1",x1); l.setAttribute("y1",y1); l.setAttribute("x2",x2); l.setAttribute("y2",y2); });
       [[x1,y1],[x2,y2]].forEach(([x,y],i)=>{ const e=ends[i]; e.c.setAttribute("cx",x); e.c.setAttribute("cy",y); e.t.setAttribute("x",x); e.t.setAttribute("y",y+3.5);
         /* view arrow: A-A looks toward +y (up on the plan), B-B toward −x (left) */
@@ -15373,8 +15399,11 @@ function bpRptPolishDoc(bodyEl,addSection){
   let nf=0;
   bodyEl.querySelectorAll("svg").forEach(sv=>{ if(sv.closest(".katex,.cr-cap")) return;
     const vb=(sv.getAttribute("viewBox")||"").trim().split(/\s+/).map(Number); if(!(vb[2]>=250)) return;
-    const t=[...sv.querySelectorAll("text")].find(x=>(+x.getAttribute("y")||99)<=40 && x.textContent.trim().length>6);
-    const cap=el("p","cr-cap","Figure "+(++nf)+(t? " \u2014 "+t.textContent.trim() : ""));
+    const t=[...sv.querySelectorAll("text")].find(x=>(+x.getAttribute("y")||99)<=40 && x.textContent.trim().length>6 && !x.classList.contains("dimTxt"));
+    /* GFX-I: a figure with its title below gives its caption itself; a subscript of the title stays one in the caption (data-cap: "A_{Nc}") */
+    const ct=sv.getAttribute("data-cap") || (t? (t.children.length? [...t.childNodes].map(n=>n.nodeType===1 && n.getAttribute("dy")==="0.32em"? "_{"+n.textContent+"}" : n.textContent).join("") : t.textContent).trim() : "");
+    const cap=el("p","cr-cap"), full="Figure "+(++nf)+(ct? " \u2014 "+ct : ""); cap.dataset.cap=full;
+    full.split(/_\{([^}]*)\}/).forEach((q,i)=>{ if(!q) return; if(i%2){ const u=document.createElement("sub"); u.textContent=q; cap.appendChild(u); } else cap.appendChild(document.createTextNode(q)); });
     const par=sv.parentElement, anchor=(par && !par.classList.contains("secBody") && par.children.length<=2)? par : sv;
     anchor.parentNode.insertBefore(cap,anchor.nextSibling); });
   /* long background prose → the "Notes / basis" appendix, a one-line pointer left in place */
@@ -18397,7 +18426,7 @@ manPart("p1","1. Using the Program",[
 
 {h:"1.2 The tabs"},
 {tbl:{head:["Tab","Contents"],rows:[
- ["<b>Input &amp; Schematics</b>","A summary of everything entered, plus scaled plan and elevation drawings. Dimensions and load arrows are clickable &mdash; click one to edit that value directly."],
+ ["<b>Input &amp; Schematics</b>","A summary of everything entered, plus scaled plan and elevation drawings with the loads of the governing combination (V<sub>x</sub>, V<sub>y</sub> and T on the plan; P, V and M on the elevations). Dimensions and load arrows are clickable &mdash; click one to edit that value directly."],
  ["<b>Summary</b>","Every check as a coloured chip with its DCR, then a governing demand&ndash;capacity table across all load combinations."],
  ["<b>Base Plate</b>","Eccentricity classification, bearing, required plate thickness, and bolt bearing/tearout."],
  ["<b>Anchor Bolts</b>","Anchor layout and forces, the PROFIS-style tension and shear summary tables, steel checks, stand-off bending, the governing envelopes, and interaction."],
