@@ -4408,7 +4408,8 @@ function plateBending(combo, cc){
       if(bGov){ tReqC=tB; govC="biaxial bearing (rigid-plate solve), side "+g.nm+", ℓ = "+fmt(g.ell,2)+"″"; }
       biaxStep={title:"Compression side — biaxial bearing (rigid-plate solve, both moments)",ref:"AISC DG1 §3.1 cantilevers; bearing field of the anchor-force solve (BPM3)",
         lines:["\\sigma(x,y)=K_c\\max(0,-(a+bx+cy))",
-          "\\sigma_{max}=-"+fmt(bx.Kc,1)+"\\,[("+(1000*bx.plane.a).toFixed(5)+")+("+(1000*bx.plane.b).toFixed(5)+")("+fmt(bx.pk[0],2)+")+("+(1000*bx.plane.c).toFixed(5)+")("+fmt(bx.pk[1],2)+")]\\times10^{-3}="+fmt(bx.smax,3)+"\\ \\text{ksi}\\quad\\text{(at the plate corner }x="+fmt(bx.pk[0],2)+",\\ y="+fmt(bx.pk[1],2)+"\\ \\text{in)}"]
+          "\\sigma_{max}=-"+fmt(bx.Kc,1)+"\\,[("+(1000*bx.plane.a).toFixed(5)+")+("+(1000*bx.plane.b).toFixed(5)+")("+fmt(bx.pk[0],2)+")+("+(1000*bx.plane.c).toFixed(5)+")("+fmt(bx.pk[1],2)+")]\\times10^{-3}="+fmt(bx.smax,3)+"\\ \\text{ksi}",
+          "\\text{(at the plate corner }x="+fmt(bx.pk[0],2)+",\\ y="+fmt(bx.pk[1],2)+"\\ \\text{in)}"]
           .concat(st.map(o=>"\\text{side }"+o.nm+":\\ \\ell="+fmt(o.ell,3)+"\\ \\text{in},\\ M_{max}=\\int_0^{\\ell}\\sigma\\,u\\,du="+fmt(o.M,3)+"\\ \\text{kip-in/in}"))
           .concat(["t=\\sqrt{\\frac{4M_{max}}{\\phi F_y}}=\\sqrt{\\frac{4\\times"+fmt(g.M,3)+"}{"+fmt(phi,2)+"\\times"+fmt(Fy,0)+"}}="+fmt(tB,3)+"\\ \\text{in}\\ "+(bGov? "\\text{(governs the compression side)}" : "\\text{(DG1 governs)}")]),
         vars:[["a,\\ b,\\ c","","plane w = a + b·x + c·y of the anchor-force solve (rigid plate; w in inches, x and y from the plate centre; w < 0 bears)"],
@@ -8398,7 +8399,8 @@ function buildPlateTab(pg){
     if(soB.hasStandoff && !soB.groutFilled && !bpCircPlate()){
       body.appendChild(el("div","warnBox","Open stand-off (no grout): the DG1 cantilever model below assumes the plate bears on concrete, which does not occur here. With an air gap the plate spans between anchors and is governed by anchor reactions, not bearing pressure — treat this result as indicative only and check the plate as a beam/plate spanning the anchor pattern."));
     }
-    const pb=plateBending(c,CC); renderSteps(body,pb.steps);
+    const pb=plateBending(c,CC); drawPlateBending(body,c,pb);   /* GFX-E */
+    renderSteps(body,pb.steps);
     /* this DCR is a THICKNESS ratio, not a force ratio — label it as such rather
        than implying a load/capacity comparison that is not what was computed */
     dcrBox(body,pb.dcr,false,
@@ -9606,7 +9608,11 @@ function txt(s,x,y,str,cls,anchor,size,color){ const t=document.createElementNS(
      nothing happened — the most natural place to click was the one dead spot.
      Text is never itself interactive here, so it opts out of hit-testing. */
   t.style.pointerEvents="none";
-  t.textContent=str; svgHost(s).appendChild(t);
+  /* GFX-E: "c_{a1}" is drawn with a real subscript */
+  if(/_\{/.test(str)){ let dn=false; String(str).split(/(_\{[^}]*\})/).forEach(q=>{ if(!q) return; const u=q.slice(0,2)==="_{", n=document.createElementNS(SVGNS,"tspan"); n.textContent=u? q.slice(2,-1) : q;
+    if(u){ n.setAttribute("font-size","72%"); n.setAttribute("dy","0.32em"); } else if(dn) n.setAttribute("dy","-0.23em"); dn=u; t.appendChild(n); }); }
+  else t.textContent=str;
+  svgHost(s).appendChild(t);
   if(!s.__texts) s.__texts=[];
   s.__texts.push({el:t,size:fsz,x:x,y:y});
   return t; }
@@ -9678,7 +9684,8 @@ function axisTriad(s,ox,oy,mode,L,noteAbove){
   /* vertical axis (up) */
   arrow(s,ox,oy,ox,oy-L,"#111","arrAxis",1.6); txt(s,ox,oy-L-4,lab[1],null,"middle",11,"#111");
   circ(s,ox,oy,2.2,"#111","#111");
-  /* origin note */
+  /* origin note (GFX-E: none when noteAbove is false) */
+  if(noteAbove===false) return;
   if(noteAbove) txt(s,ox+L+16,oy+3,"origin @ plate ¢","lblTxt","start",9,"#555");   /* RPT-1: beside the x axis (it was cut off at the bottom) */
   else txt(s,ox+4,oy+14,"origin @ plate ¢","lblTxt","start",9,"#555");
 }
@@ -10319,7 +10326,7 @@ function openAnchorDetail(p, c, cap){
   sub.innerHTML="Position ("+fmt(p.x,3)+"″, "+fmt(p.y,3)+"″) from plate centre · "+
     fmt(S.anchor.dia,3)+"″ "+agrade(S.anchor.grade).name+" · h<sub>ef</sub> = "+fmt(S.anchor.hef,2)+"″ · "+
     (p.t>1e-6?"<b style='color:#b71c1c'>TENSION</b>":p.t<-1e-6?"<b style='color:#1e7d32'>COMPRESSION</b>":"no axial")+
-    (p.inFront&&p.V>1e-9?" · carries shear (leading row)":"");
+    ((p.inFront||c.tors)&&p.V>1e-9?" · "+bpShearRowTxt(c):"");
   box.appendChild(sub);
 
   /* ---- forces on this anchor ---- */
@@ -10520,7 +10527,7 @@ function drawAnchorPlan(body, c){
     const strk = ten? "#b71c1c" : comp? "#1e7d32" : "#777";
     circ(s,X0,Y0,r,fill,strk,1.8);
     /* front-row (shear-carrying) marker */
-    if(p.inFront && p.V>1e-9){
+    if((p.inFront||c&&c.tors) && p.V>1e-9){   /* GFX-E: with torsion every anchor carries shear */
       const ring=document.createElementNS(SVGNS,"circle");
       ring.setAttribute("cx",X0);ring.setAttribute("cy",Y0);ring.setAttribute("r",r+3.5);
       ring.setAttribute("fill","none");ring.setAttribute("stroke","#1f4e79");
@@ -10571,7 +10578,9 @@ function drawAnchorPlan(body, c){
 
   /* legend */
   let ly=H-46;
-  const legend=[["#b71c1c","tension"],["#1e7d32","compression"],["#1f4e79","carries shear (leading row)"]];
+  const legend=[["#b71c1c","tension"]];   /* GFX-E: only what the figure shows; the shear entry names the row that carries it */
+  if((pa||[]).some(p=>p.t<-1e-6)) legend.push(["#1e7d32","compression"]);
+  if((pa||[]).some(p=>p.V>1e-9)) legend.push(["#1f4e79",bpShearRowTxt(c)]);
   legend.forEach((L,i)=>{
     const lx=pad+i*168;
     circ(s,lx,ly,6,"rgba(0,0,0,0)",L[0],1.8);
@@ -10582,6 +10591,191 @@ function drawAnchorPlan(body, c){
   if(c && c.perAnchor)
     txt(s,cx,H-6,"Click any anchor for its forces, capacities and DCRs.","lblTxt","middle",9,"#00427a");
   body.appendChild(svgWithControls(s));
+}
+
+/* ---- GFX-E (2026-12-24): FIGURES OF THE PLATE BENDING AND SHEAR BREAKOUT CHECKS ------------------------------
+   Display only: every number is read from the result objects of plateBending() and shearCases(); nothing here
+   feeds a check. tests/smoke/bpad-figures.mjs checks that the drawn moment, width and depth give the results back. */
+function polyg(s,pts,fill,st,sw,dash){ const p=document.createElementNS(SVGNS,"polygon");
+  p.setAttribute("points",pts.map(q=>(+q[0]).toFixed(2)+","+(+q[1]).toFixed(2)).join(" "));
+  p.setAttribute("fill",fill||"none"); p.setAttribute("stroke",st||"none"); p.setAttribute("stroke-width",sw||1); if(dash) p.setAttribute("stroke-dasharray",dash);
+  svgHost(s).appendChild(p); if(st) regStroke(s,p,sw||1,dash); return p; }
+/* label with a white halo, readable on any fill */
+function txtHalo(s,x,y,str,anchor,size,color,bold){ const t=txt(s,x,y,str,null,anchor||"middle",size||10,color||"#333");
+  t.setAttribute("paint-order","stroke"); t.setAttribute("stroke","#fff"); t.setAttribute("stroke-width","3"); if(bold) t.setAttribute("font-weight","bold"); return t; }
+/* figures side by side, one under the other on a narrow screen */
+function bpFigRow(body){ const d=el("div","bpFigRow"); d.style.cssText="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;align-items:flex-start;margin:6px 0;"; body.appendChild(d);
+  return s=>{ const c=el("div"); c.style.cssText="flex:1 1 320px;max-width:"+s.__base.w+"px;min-width:0;"; c.appendChild(svgWithControls(s)); d.appendChild(c); return c; }; }
+/* the critical condition of plateBending(): which cantilever, its load and its moment.
+   mode "strip" (bearing on a cantilever strip), "panel" (λn′), "rod" (an anchor on its arm; also the circular plate), "none".
+   p(u): pressure at the distance u from the critical section. M: kip-in per in (strip, panel) or kip-in over beff (rod). */
+function bpPlateGov(c,pb){
+  const raw=c.raw||{}, near=(a,b)=>Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(b));
+  if(pb.lts) return pb.Prod>1e-9? {mode:"rod",n:pb.govN,T:pb.govT,arm:pb.m,beff:pb.beff,M:pb.Mu,t:pb.tReq} : {mode:"none"};
+  if(!(pb.tReq>1e-9)) return {mode:"none"};
+  if(pb.tReqT>pb.tReqC){ const i=(c.perAnchor||[]).findIndex(p=>near(p.t,pb.Tu_per)&&new RegExp("^anchor "+p.n+" ").test(pb.armNote));
+    return {mode:"rod",n:i>=0? c.perAnchor[i].n : null,T:pb.Tu_per,arm:pb.armT,beff:pb.beff,M:pb.Mu_t,t:pb.tReqT}; }
+  if(pb.biax && near(pb.biax.t,pb.tReqC)){ const g=pb.biax.gov, bx=bpBiaxBearing(c), P=S.plate, isX=g.nm[1]==="x", sg=g.nm[0]==="+"? 1 : -1, face=sg*((isX? P.B : P.N)/2-g.ell);
+    const p=u=>{ const q=face+sg*u, x=isX? q : g.at, y=isX? g.at : q; return bx.Kc*Math.max(0,-(bx.plane.a+bx.plane.b*x+bx.plane.c*y)); };
+    return {mode:"strip",src:"biax",side:g.nm,at:g.at,ell:g.ell,p,M:g.M,t:pb.biax.t}; }
+  if(near(pb.cL.t,pb.tReqC)) return {mode:"panel",ell:pb.lam_nprime,p:()=>pb.fp,q:pb.fp,M:pb.fp*pb.lam_nprime*pb.lam_nprime/2,t:pb.cL.t};
+  let o;
+  if(pb.eccSides) o=pb.eccSides.reduce((m,q)=>q.t>m.t? q : m);
+  else { const mN=near(pb.cM.t,pb.tReqC), Y=mN? pb.Ym : pb.Yn, ell=mN? pb.m : pb.n;
+    o={nm:mN? ((+raw.Mx||0)>0? "-y" : "+y") : ((+raw.My||0)<0? "-x" : "+x"),ell,q:mN? pb.qY : pb.qX,a:0,b:(Y>0&&Y<ell)? Y : ell}; }
+  return {mode:"strip",src:"DG1",side:o.nm,at:null,ell:o.ell,q:o.q,a:o.a,b:o.b,p:u=>{ const e=o.ell-u; return (e>=o.a-1e-9&&e<=o.b+1e-9)? o.q : 0; },
+    M:o.q*((o.ell-o.a)*(o.ell-o.a)-(o.ell-o.b)*(o.ell-o.b))/2,t:pb.tReqC};
+}
+function drawPlateBending(body,c,pb){
+  const P=S.plate, G=bpPlateGov(c,pb), raw=c.raw||{}, put=bpFigRow(body), Fu=forceUnit(), OR="#b45309", ORF="rgba(230,120,0,.28)";
+  const ex=+P.exc_x||0, ey=+P.exc_y||0, circP=!!pb.lts, hx=circP? P.D/2 : P.B/2, hy=circP? P.D/2 : P.N/2, col=colDims(), k=colShape();
+  /* ---- plan ---- */
+  const W=430,H=430, sc=Math.min((W-130)/(2*hx),(H-134)/(2*hy)), cx=W/2-12, cy=H/2-8, X=x=>cx+x*sc, Y=y=>cy-y*sc, s=svg(W,H);
+  txt(s,14,18,"BASE PLATE BENDING, "+c.name,null,"start",11,"#111");
+  if(circP) circ(s,X(0),Y(0),hx*sc,"#fbfaf6","#333",1.4); else rect(s,X(-hx),Y(hy),2*hx*sc,2*hy*sc,"#fbfaf6","#333",1.4);
+  /* bearing pressure used by the check */
+  let bearTxt="";
+  if(!circP){ const bx=pb.biax? bpBiaxBearing(c) : null;
+    if(bx && !(G.mode==="strip"&&G.src==="DG1")){ const pl=bx.plane, w=(x,y)=>pl.a+pl.b*x+pl.c*y, cr=[[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]], poly=[];
+      cr.forEach((p,i)=>{ const q=cr[(i+1)%4], wp=w(p[0],p[1]), wq=w(q[0],q[1]); if(wp<0) poly.push(p); if((wp<0)!==(wq<0)&&Math.abs(wp-wq)>1e-15){ const t=wp/(wp-wq); poly.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]); } });
+      const g2=pl.b*pl.b+pl.c*pl.c, wk=w(bx.pk[0],bx.pk[1]), ft=g2>1e-24? [bx.pk[0]-wk*pl.b/g2,bx.pk[1]-wk*pl.c/g2] : bx.pk, id="pbGrad"+(drawPlateBending.n=(drawPlateBending.n||0)+1);
+      s.querySelector("defs").insertAdjacentHTML("beforeend",'<linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+X(ft[0])+'" y1="'+Y(ft[1])+'" x2="'+X(bx.pk[0])+'" y2="'+Y(bx.pk[1])+'"><stop offset="0" stop-color="#f3f8f3"/><stop offset="1" stop-color="#84c08b"/></linearGradient>');
+      if(poly.length>=3) polyg(s,poly.map(q=>[X(q[0]),Y(q[1])]),"url(#"+id+")","#1e7d32",0.8);
+      bearTxt="Green: bearing pressure of the rigid-plate solve, up to σ_{max} = "+fmt(bx.smax,2)+" ksi.";
+    } else { const ax=G.mode==="strip"? G.side[1] : (pb.qY>=pb.qX? "y" : "x"), q=ax==="y"? pb.qY : pb.qX, L=ax==="y"? P.N : P.B, Yb=ax==="y"? pb.Ym : pb.Yn, b=(Yb>0&&Yb<L)? Yb : L,
+        pos=ax==="y"? !((+raw.Mx||0)>0) : !((+raw.My||0)<0);
+      if(q>0){ if(ax==="y") rect(s,X(-hx),pos? Y(hy) : Y(-hy+b),2*hx*sc,b*sc,"rgba(30,125,50,.22)","#1e7d32",0.8); else rect(s,pos? X(hx-b) : X(-hx),Y(hy),b*sc,2*hy*sc,"rgba(30,125,50,.22)","#1e7d32",0.8);
+        bearTxt="Green: DG1 bearing stress q = "+fmt(q,2)+" ksi over "+fmt(b,2)+" in."; } } }
+  colPlanDraw(s,X,Y,sc,{fill:"rgba(58,110,165,.30)",stroke:"#3a6ea5",sw:1.1,label:false});
+  if(circP){ const g=(c.perAnchor||[]).find(p=>p.n===pb.govN); const bc=circ(s,X(0),Y(0),pb.BC/2*sc,"none","#888",0.9); bc.setAttribute("stroke-dasharray","5 4");
+    if(g){ const r=Math.hypot(g.x,g.y)||1, u=[g.x/r,g.y/r], v=[-u[1],u[0]], f=pb.Dp/2, h=pb.beff/2;
+      polyg(s,[[f,-h],[f,h],[r,h],[r,-h]].map(q=>[X(u[0]*q[0]+v[0]*q[1]),Y(u[1]*q[0]+v[1]*q[1])]),ORF,OR,1.4);
+      line(s,X(u[0]*f-v[0]*h*1.6),Y(u[1]*f-v[1]*h*1.6),X(u[0]*f+v[0]*h*1.6),Y(u[1]*f+v[1]*h*1.6),OR,1.6,"7 4"); }
+  } else {
+    /* DG1 critical sections */
+    const fx=P.B/2-pb.n, fy=P.N/2-pb.m, fN=fx/(col.b/2), fM=fy/(col.d/2);
+    [[ex-fx,-hy,ex-fx,hy],[ex+fx,-hy,ex+fx,hy],[-hx,ey-fy,hx,ey-fy],[-hx,ey+fy,hx,ey+fy]].forEach(q=>line(s,X(q[0]),Y(q[1]),X(q[2]),Y(q[3]),"#7a4b00",0.9,"7 4"));
+    const rd=k.kind==="round"; txtHalo(s,X(ex+fx),Y(hy)-6,fmt(fN,2)+(rd? "D" : k.kind==="W"? "b_{f}" : "b"),"middle",10,"#7a4b00"); txtHalo(s,X(-hx)-5,Y(ey+fy)+3,fmt(fM,2)+(rd? "D" : "d"),"end",10,"#7a4b00");
+    if(G.mode==="strip"){ const isX=G.side[1]==="x", sg=G.side[0]==="+"? 1 : -1, w=(isX? P.N : P.B)/12, lim=(isX? hy : hx)-w/2, at=Math.max(-lim,Math.min(lim,G.at===null? (isX? ey : ex) : G.at)), e=sg*(isX? hx : hy), f=e-sg*G.ell;
+      const q=isX? [[f,at-w/2],[e,at-w/2],[e,at+w/2],[f,at+w/2]] : [[at-w/2,f],[at-w/2,e],[at+w/2,e],[at+w/2,f]];
+      tip(polyg(s,q.map(p=>[X(p[0]),Y(p[1])]),ORF,OR,1.8),"Governing cantilever strip, per inch of width");
+      if(isX) dimH(s,Math.min(X(f),X(e)),Math.max(X(f),X(e)),Y(-hy)+18,"ℓ = "+fmt(G.ell,2)+"″"); else dimV(s,Math.min(Y(f),Y(e)),Math.max(Y(f),Y(e)),X(hx)+22,"ℓ = "+fmt(G.ell,2)+"″",X(hx)+28);
+    } else if(G.mode==="panel"){ tip(rect(s,X(ex-col.b/2),Y(ey+col.d/2),col.b*sc,col.d*sc,ORF,OR,1.8),"λn′: yielding of the plate inside the column outline, between the flanges"); txtHalo(s,X(ex),Y(ey)-8,"λn′ = "+fmt(G.ell,2)+"″","middle",10,OR,true); }
+    dimH(s,X(-hx),X(hx),Y(-hy)+42,"B = "+fmt(P.B,2)+"″"); dimV(s,Y(hy),Y(-hy),X(-hx)-34,"N = "+fmt(P.N,2)+"″");
+  }
+  if(G.mode==="rod"&&!circP){ const p=(c.perAnchor||[]).find(q=>q.n===G.n); if(p){ const fx=P.B/2-pb.n, fy=P.N/2-pb.m, ax=Math.abs(p.x-ex)-fx, ay=Math.abs(p.y-ey)-fy;
+      const useY=ay>1e-9&&Math.abs(ay-G.arm)<1e-6, useX=!useY&&ax>1e-9&&Math.abs(ax-G.arm)<1e-6;
+      if(useY||useX){ const x2=useX? ex+Math.sign(p.x-ex)*fx : p.x, y2=useY? ey+Math.sign(p.y-ey)*fy : p.y; line(s,X(p.x),Y(p.y),X(x2),Y(y2),OR,3);
+        txtHalo(s,X((p.x+x2)/2)+(useY? 8 : 0),Y((p.y+y2)/2)+(useY? 3 : -7),"x = "+fmt(G.arm,2)+"″",useY? "start" : "middle",10,OR,true); } } }
+  const ar=Math.max(8,Math.min(12,S.anchor.dia*sc*0.6));
+  (c.perAnchor||[]).forEach(p=>{ const on=p.t>1e-9, cm=p.t<-1e-9, g=G.mode==="rod"&&p.n===G.n; circ(s,X(p.x),Y(p.y),ar,on? "#d9534f" : cm? "#5aa469" : "#fff",g? OR : on? "#8e1010" : "#6b7280",g? 3 : 1.4);
+    txt(s,X(p.x),Y(p.y)+3.6,String(p.n),null,"middle",10,on||cm? "#fff" : "#111").setAttribute("font-weight","bold");
+    if(on||cm) txtHalo(s,X(p.x),Y(p.y)+(p.y>=0? -ar-5 : ar+12),(on? "T = " : "C = ")+fF(Math.abs(p.t))+" "+Fu,"middle",10,on? "#b71c1c" : "#1e7d32",true); });
+  if(bearTxt) txt(s,12,H-8,bearTxt,null,"start",9.5,"#1e7d32");
+  axisTriad(s,W-58,H-34,"plan",22,false);
+  put(s);
+  /* ---- section through the governing strip ---- */
+  if(G.mode!=="none"){
+    const W2=430,H2=430, q=svg(W2,H2), x0=140, L=G.mode==="rod"? G.arm : G.ell, u1=G.mode==="rod"? L*1.35 : L, sx=(W2-x0-70)/Math.max(u1,1e-6), zt=140, tp=Math.max(14,Math.min(56,P.t*sx)), zb=zt+tp, U=u=>x0+u*sx;
+    txt(q,14,18,G.mode==="rod"? "SECTION: anchor "+(G.n||"")+" on its arm" : G.mode==="panel"? "SECTION: effective cantilever λn′" : "SECTION: governing strip, side "+G.side.replace("-","−"),null,"start",11,"#111");
+    rect(q,x0-62,zt,62+u1*sx,tp,"#d5d9de","#333",1.3); rect(q,x0-30,zt-50,16,50,"rgba(58,110,165,.38)","#3a6ea5",1.1);
+    line(q,x0,zt-30,x0,zb+(G.mode==="rod"? 64 : 124),"#7a4b00",1.2,"7 4"); txtHalo(q,x0+4,zt-34,"critical section","start",10,"#7a4b00");
+    dimV(q,zt,zb,x0-74,"t = "+fmt(P.t,3)+"″",x0-80);
+    let mTxt;
+    if(G.mode==="rod"){ const dn=G.T>=0, F="#b71c1c"; arrow(q,U(L),dn? zb+4 : zb+62,U(L),dn? zb+62 : zb+4,F,"arrForce",2.6); rect(q,U(L)-5,zt-9,10,9,"#8b929b","#333",0.9);
+      txtHalo(q,U(L)+9,zb+40,(dn? "T = " : "C = ")+fF(Math.abs(G.T))+" "+Fu,"start",10.5,F,true); dimH(q,x0,U(L),zt-14,(circP? "m = " : "x = ")+fmt(L,2)+"″");
+      mTxt="M = "+(dn? "T" : "C")+"·"+(circP? "m" : "x")+" = "+fmt(Math.abs(G.T),2)+" × "+fmt(L,2)+" = "+fmt(G.M,2)+" kip-in over b_{eff} = "+fmt(G.beff,2)+" in";
+      txt(q,W2/2,H2-28,mTxt,"lblTxt","middle",10.5); txt(q,W2/2,H2-10,"t = √(4M / (φF_{y}·b_{eff})) = "+fmt(G.t,3)+" in","lblTxt","middle",10.5);
+    } else { const n=48, pm=Math.max(1e-9,...Array.from({length:n+1},(_,i)=>G.p(L*i/n))), hp=112/pm, pts=[[x0,zb]];
+      if(G.src==="DG1"){ const a=L-G.b, b=L-G.a; pts.length=0; pts.push([U(a),zb],[U(a),zb+G.q*hp],[U(b),zb+G.q*hp],[U(b),zb]); } else { for(let i=0;i<=n;i++) pts.push([U(L*i/n),zb+G.p(L*i/n)*hp]); pts.push([U(L),zb]); }
+      polyg(q,pts,"rgba(30,125,50,.22)","#1e7d32",1.2);
+      for(let i=1;i<=7;i++){ const u=L*(i-0.5)/7, h=G.p(u)*hp; if(h>9){ const a=line(q,U(u),zb+h,U(u),zb+2,"#1e7d32",1.1); a.setAttribute("marker-end","url(#arrBear)"); } }
+      const p0=G.p(0), p1=G.p(L); if(G.src==="biax"){ if(p0>0) txtHalo(q,x0-6,zb+p0*hp+4,fmt(p0,2)+" ksi","end",10,"#1e7d32"); txtHalo(q,U(L)+5,zb+p1*hp+3,fmt(p1,2)+" ksi","start",10,"#1e7d32"); }
+      else txtHalo(q,U(L)+5,zb+60,(G.mode==="panel"? "f_{p} = " : "q = ")+fmt(G.q,2)+" ksi","start",10,"#1e7d32");
+      if(G.src==="DG1"&&(G.b-G.a)<L-1e-6) dimH(q,U(L-G.b),U(L-G.a),zb+134,fmt(G.b-G.a,2)+"″");
+      dimH(q,x0,U(L),zt-14,(G.mode==="panel"? "λn′ = " : "ℓ = ")+fmt(L,2)+"″");
+      txt(q,W2/2,H2-28,"M = "+fmt(G.M,3)+" kip-in per inch at the critical section","lblTxt","middle",10.5); txt(q,W2/2,H2-10,"t = √(4M / (φF_{y})) = "+fmt(G.t,3)+" in","lblTxt","middle",10.5); }
+    q.querySelector("defs").insertAdjacentHTML("beforeend",'<marker id="arrBear" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#1e7d32"/></marker>');
+    put(q);
+  }
+  if(circP) return;
+  /* every candidate thickness; the largest governs */
+  const rows=[], gv=t=>Math.abs(t-pb.tReq)<=1e-9*Math.max(1,pb.tReq)&&pb.tReq>1e-9;
+  rows.push(["Along N (DG1)","m = "+fmt(pb.m,2),pb.cM.t],["Along B (DG1)","n = "+fmt(pb.n,2),pb.cN.t]); if(pb.isW) rows.push(["Inside the column outline (DG1)","λn′ = "+fmt(pb.lam_nprime,2),pb.cL.t]);
+  if(pb.biax) rows.push(["Biaxial bearing, side "+pb.biax.gov.nm.replace("-","−"),"ℓ = "+fmt(pb.biax.gov.ell,2),pb.biax.t]);
+  rows.push(["Tension side"+(pb.Tu_per>1e-9? ", anchor T = "+fF(pb.Tu_per)+" "+Fu : " (no anchor in tension)"),pb.Tu_per>1e-9? "x = "+fmt(pb.armT,2) : "—",pb.tReqT]);
+  const tb=el("table","tbl"), hd=el("tr"); ["Candidate","Cantilever (in)","t required (in)",""].forEach(h=>hd.appendChild(el("th",null,h))); tb.appendChild(hd);
+  let done=false; rows.forEach(r=>{ const tr=el("tr"), g=!done&&gv(r[2]); if(g){ done=true; tr.style.background="#fff3cd"; } [r[0],r[1],r[2]>0? fmt(r[2],3) : "—",g? "governs" : ""].forEach((v,i)=>tr.appendChild(el("td",i===0?"lft":null,v))); tb.appendChild(tr); });
+  body.appendChild(tb);
+}
+/* which anchors carry shear in the per-anchor checks, for the anchor key */
+function bpShearRowTxt(c){
+  if(c&&c.tors) return "carries shear (V/n and torsion)";
+  if(S.shear&&S.shear.hiltiDist) return "carries shear (equal share V/n)";
+  const v=c&&c.vCase; if(!v) return "carries shear";
+  return "carries shear ("+(v.id==="single"? "single row" : (c.vCaseOffset>1e-9? "rear row" : "front row")+", Case "+v.id)+")";
+}
+/* geometry of one shear breakout case as drawn, in the frame of the pedestal / pier centre: n = outward normal of the edge
+   checked, t = along it. The faces come from the edge distances the check uses (c_a overrides and equivalent squares included). */
+function bpShearCaseGeom(q,r){
+  const sb=q.sb, C=S.conc, ox=C.plate_off_x||0, oy=C.plate_off_y||0, sut=(poly,inside,cut)=>{ const o=[]; poly.forEach((a,i)=>{ const b=poly[(i+1)%poly.length], ia=inside(a), ib=inside(b); if(ia) o.push(a); if(ia!==ib) o.push(cut(a,b)); }); return o; };
+  const half=(poly,nx,ny,d)=>sut(poly,p=>nx*p[0]+ny*p[1]<=d+1e-9,(a,b)=>{ const fa=nx*a[0]+ny*a[1]-d, fb=nx*b[0]+ny*b[1]-d, t=fa/(fa-fb); return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]; });
+  let n,t,uE,rowPts,aLo,aHi,cLo,cHi,parallel,name,rectF=null,R=null,all,E=null,crit=null;
+  if(sb.circ){ const ev=sb.evals.reduce((m,x)=>x.phiVcbg<m.phiVcbg? x : m, sb.evals[0]); all=bpPierPts(anchorGeom().pts); R=bpPierR(); n=[ev.nrm.x,ev.nrm.y]; t=[ev.tdir.x,ev.tdir.y]; uE=R; parallel=ev.parallel; name=ev.name; E=[ev.tangentPt.x,ev.tangentPt.y]; crit=[ev.crit.x,ev.crit.y];
+    if(!parallel) rowPts=all.filter((_,i)=>q.mask[i]); else { const d=r.dir, vs=[{x:-d.y,y:d.x},{x:d.y,y:-d.x}].map(v=>bpCircRowsFor(v,all)[0].idx.map(i=>all[i])); rowPts=vs.find(z=>z.some(p=>p.x===crit[0]&&p.y===crit[1]))||vs[0]; }
+    const al=rowPts.map(p=>p.x*t[0]+p.y*t[1]); aLo=Math.min(...al); aHi=Math.max(...al); cLo=ev.c2n; cHi=ev.c2p;
+  } else { name=sb.govEdge; parallel=/parallel/.test(name); const nm=name.slice(0,2); n=nm==="+x"? [1,0] : nm==="-x"? [-1,0] : nm==="+y"? [0,1] : [0,-1]; t=n[0]? [0,1] : [1,0];
+    const g=bpWithSqDir(nm,anchorGeom); all=g.pts.map(p=>Object.assign({},p,{x:p.x+ox,y:p.y+oy}));
+    rectF={x0:g.xmin+ox-g.ca_x_neg,x1:g.xmax+ox+g.ca_x_pos,y0:g.ymin+oy-g.ca_y_neg,y1:g.ymax+oy+g.ca_y_pos};
+    uE=nm==="+x"? rectF.x1 : nm==="-x"? -rectF.x0 : nm==="+y"? rectF.y1 : -rectF.y0;
+    const u=all.map(p=>p.x*n[0]+p.y*n[1]), um=Math.max(...u), tol=1e-6+0.02*Math.max(g.sx||1,g.sy||1,1); rowPts=parallel? all.filter((_,i)=>um-u[i]<=tol) : all.filter((_,i)=>q.mask[i]);
+    const al=(bpCircPattern()&&!parallel? rowPts : all).map(p=>p.x*t[0]+p.y*t[1]); aLo=Math.min(...al); aHi=Math.max(...al);
+    cLo=aLo-(n[0]? rectF.y0 : rectF.x0); cHi=(n[0]? rectF.y1 : rectF.x1)-aHi; }
+  const c1=sb.ca1, cRaw=sb.narrow? sb.narrow.c1raw : c1, w=1.5*c1, uR=uE-c1, tLo=aLo-Math.min(w,cLo), tHi=aHi+Math.min(w,cHi), P2=(u,v)=>[n[0]*u+t[0]*v,n[1]*u+t[1]*v];
+  let poly=[P2(uR,aLo),P2(uE,aLo-w),P2(uE,aHi+w),P2(uR,aHi)]; if(aHi-aLo<1e-9) poly=[P2(uR,aLo),P2(uE,aLo-w),P2(uE,aHi+w)];
+  if(R) for(let i=0;i<120;i++){ const a=i*Math.PI/60; poly=half(poly,Math.cos(a),Math.sin(a),R); }
+  else { poly=half(poly,1,0,rectF.x1); poly=half(poly,-1,0,-rectF.x0); poly=half(poly,0,1,rectF.y1); poly=half(poly,0,-1,-rectF.y0); }
+  return {n,t,uE,uRef:uR,uRow:uE-cRaw,c1,cRaw,aLo,aHi,tLo,tHi,width:tHi-tLo,depth:sb.depth,poly,rowPts,all,rect:rectF,R,E,crit,parallel,name,P2};
+}
+/* one case of ACI 318-19 Fig. R17.7.2.1b on the project's own anchors: plan, projected area on the edge face, and the factors */
+function drawShearCase(put,r,q,comboName){
+  const sb=q.sb, G=bpShearCaseGeom(q,r), C=S.conc, P=S.plate, Fu=forceUnit(), W=430,H=496, s=svg(W,H), OR="#a04000", BL="#1f4e79", ox=C.plate_off_x||0, oy=C.plate_off_y||0;
+  const nmE=v=>v.replace("-","−"), f0=G.R? {x0:-G.R,x1:G.R,y0:-G.R,y1:G.R} : G.rect, bw=f0.x1-f0.x0, bh=f0.y1-f0.y0, Dp=!G.R&&bpCircPier()? 2*bpPierR() : 0, sc=Math.min((W-120)/Math.max(bw,Dp),262/Math.max(bh,Dp)), cx=W/2-(f0.x0+f0.x1)/2*sc, cy=172+(f0.y0+f0.y1)/2*sc, X=x=>cx+x*sc, Y=y=>cy-y*sc, gov=q===r.gov, used=q===r.used;
+  const what={"1":"front row, its share of V","2":"row set back "+fmt(q.row.setback,2)+"″, the full V","3":"front row, the full V",single:"one row, the full V"}[q.id];
+  txt(s,14,18,(q.id==="single"? "SINGLE ROW" : "CASE "+q.id)+": "+what+(used&&r.forced? " — USED (forced)" : gov? " — governs" : ""),null,"start",11,gov||used? OR : "#111").setAttribute("font-weight","bold");
+  if(G.R) circ(s,X(0),Y(0),G.R*sc,"#f2efe8","#555",1.2); else rect(s,X(f0.x0),Y(f0.y1),bw*sc,bh*sc,"#f2efe8","#555",1.2);
+  if(!G.R && bpCircPier()){ const o=circ(s,X(0),Y(0),bpPierR()*sc,"none","#8a8577",1); o.setAttribute("stroke-dasharray","6 4"); tip(o,"The circular pier; the check uses the equivalent square."); }
+  tip(polyg(s,G.poly.map(p=>[X(p[0]),Y(p[1])]),"rgba(211,84,0,.24)",OR,1.5),"Breakout body in plan: it starts at the critical row and opens 1.5·c_a1 per c_a1 toward the edge; the concrete sides cut it.");
+  const XP=x=>X(x+ox), YP=y=>Y(y+oy); if(bpCircPlate()){ const o=circ(s,XP(0),YP(0),P.D/2*sc,"none","#6b7280",0.9); o.setAttribute("stroke-dasharray","5 3"); } else rect(s,XP(-P.B/2),YP(P.N/2),P.B*sc,P.N*sc,"none","#6b7280",0.9,"5 3");
+  colPlanDraw(s,XP,YP,sc,{fill:"rgba(58,110,165,.10)",stroke:"#9db4cc",sw:0.9,label:false});
+  if(G.R){ const e=[G.n[0]*G.R,G.n[1]*G.R], l=G.R*0.75; line(s,X(e[0]-G.t[0]*l),Y(e[1]-G.t[1]*l),X(e[0]+G.t[0]*l),Y(e[1]+G.t[1]*l),OR,1.2,"7 4"); }
+  if(G.R) line(s,X(G.crit[0]),Y(G.crit[1]),X(G.crit[0]+G.n[0]*G.cRaw),Y(G.crit[1]+G.n[1]*G.cRaw),"#00427a",1.3);
+  { const a=G.P2(G.uRow,G.aLo), b=G.P2(G.uRow,G.aHi); line(s,X(a[0]),Y(a[1]),X(b[0]),Y(b[1]),OR,1,"4 3"); }
+  const ar=Math.max(7,Math.min(10,S.anchor.dia*sc*0.6)), on=p=>G.rowPts.some(z=>z.x===p.x&&z.y===p.y);
+  G.all.forEach((p,i)=>{ const o=on(p); circ(s,X(p.x),Y(p.y),ar,o? BL : "#fff",o? BL : "#9aa5b1",1.3); txt(s,X(p.x),Y(p.y)+3.4,String(i+1),null,"middle",9,o? "#fff" : "#555").setAttribute("font-weight","bold"); });
+  /* shear on the anchors of the case, along the resultant */
+  { const d=r.dir, lab=G.rowPts.reduce((m,p)=>(p.x*-d.y+p.y*d.x)>(m.x*-d.y+m.y*d.x)+1e-9? p : m, G.rowPts[0]);
+    G.all.forEach((p,i)=>{ if(!q.mask[i]) return; arrow(s,X(p.x)+d.x*(ar+1),Y(p.y)-d.y*(ar+1),X(p.x)+d.x*(ar+27),Y(p.y)-d.y*(ar+27),BL,"arrShear",2.2);
+      if(p.x===lab.x&&p.y===lab.y||G.parallel&&i===q.mask.indexOf(true)) { const o=G.R? 14 : 0; txtHalo(s,X(p.x)+d.x*(ar+31)-G.t[0]*o,Y(p.y)-d.y*(ar+31)+G.t[1]*o+(G.R? 8 : Math.abs(d.x)>0.3? -6 : (d.y>0? -4 : 12)),fF(q.V/q.nRes)+" "+Fu+(q.nRes>1? " each" : ""),G.R? (G.t[0]>0? "end" : "start") : d.x>=-0.3? "start" : "end",10,BL,true); } }); }
+  /* c_a1 */
+  const cl="c_{a1} = "+fmt(G.cRaw,2)+"″";
+  if(G.R){ const a=G.crit, b=[a[0]+G.n[0]*G.cRaw,a[1]+G.n[1]*G.cRaw]; txtHalo(s,X((a[0]+b[0])/2)+G.t[0]*12,Y((a[1]+b[1])/2)-G.t[1]*12+(Math.abs(G.t[1])<0.5? 12 : 4),cl,"middle",10,"#00427a",true); }
+  else if(G.n[0]) { const a=X(G.n[0]*G.uRow), b=X(G.n[0]*G.uE); dimH(s,Math.min(a,b),Math.max(a,b),Y(f0.y0)+17,cl); }
+  else { const a=Y(G.n[1]*G.uRow), b=Y(G.n[1]*G.uE); dimV(s,Math.min(a,b),Math.max(a,b),X(f0.x1)+20,cl,X(f0.x1)+24); }
+  if(sb.narrow) txt(s,W-14,34,"c_{a1} limited to "+fmt(G.c1,2)+"″ (§17.7.2.1.2)",null,"end",9.5,"#52606d");
+  /* projected area on the face of the edge, seen from outside */
+  const sg=(G.n[0]>0||G.n[1]<0)? 1 : -1, fw=G.R? G.width : (G.n[0]? bh : bw), f1=G.R? (G.tLo+G.tHi)/2 : (G.n[0]? (f0.y0+f0.y1)/2 : (f0.x0+f0.x1)/2), hs=Math.min(C.H,Math.max(1.4*G.depth,0.75*fw)), f=Math.min(150/fw,112/hs), x0=26, yT=348, T=v=>x0+fw*f/2+sg*(v-f1)*f;
+  txt(s,x0,yT-9,G.R? "On the "+G.name : "Edge "+nmE(G.name)+", face seen from outside",null,"start",9.5,"#52606d");
+  rect(s,x0,yT,fw*f,hs*f,"#f2efe8","none",0.5); line(s,x0,yT,x0+fw*f,yT,"#555",1.2); line(s,x0,yT,x0,yT+hs*f,"#555",1.2); line(s,x0+fw*f,yT,x0+fw*f,yT+hs*f,"#555",1.2); line(s,x0,yT+hs*f,x0+fw*f,yT+hs*f,"#555",hs<C.H-1e-9? 0.8 : 1.2,hs<C.H-1e-9? "3 3" : null);
+  const a0=Math.min(T(G.tLo),T(G.tHi)); rect(s,a0,yT,G.width*f,G.depth*f,"rgba(211,84,0,.28)",OR,1.4);
+  G.rowPts.forEach(p=>circ(s,T(p.x*G.t[0]+p.y*G.t[1]),yT,3,BL,BL,1));
+  txtHalo(s,a0+G.width*f/2,yT+G.depth*f/2+4,"A_{Vc}","middle",11,OR,true);
+  dimH(s,a0,a0+G.width*f,yT+hs*f+15,fmt(G.width,2)+"″"); { const dx=x0+fw*f+12; line(s,dx,yT,dx,yT+G.depth*f,"#00427a",1); line(s,dx-4,yT,dx+4,yT,"#00427a",1); line(s,dx-4,yT+G.depth*f,dx+4,yT+G.depth*f,"#00427a",1); txt(s,dx+6,yT+G.depth*f/2+3,fmt(G.depth,2)+"″","dimTxt","start",10); }
+  /* factors */
+  const rows=[["V on the row",fF(q.V)+" "+Fu],["A_{Vc}/A_{Vco}",fmt(sb.AVc,0)+"/"+fmt(sb.AVco,0)+" = "+fmt(sb.AVcRatio,3)],["V_{b}",fF(sb.Vb)+" "+Fu],["ψ_{ed,V}",fmt(sb.psi_edV,3)],["ψ_{c,V}",fmt(sb.psi_cV,2)],["ψ_{h,V}",fmt(sb.psi_hV,3)],["φV_{cbg}"+(G.parallel? " (parallel, ×2)" : ""),fF(sb.phiVcbg)+" "+Fu],["D/C",fmtDCR(q.dcr,2)]];
+  rows.forEach((o,i)=>{ const y=yT+2+i*17, last=i===rows.length-1; line(s,246,y+5,W-14,y+5,"#dfe3e8",0.8); const a=txt(s,248,y,o[0],null,"start",10.5,"#333"), b=txt(s,W-16,y,o[1],null,"end",10.5,last? (q.dcr>1? "#b71c1c" : "#1e7d32") : "#111"); if(last){ a.setAttribute("font-weight","bold"); b.setAttribute("font-weight","bold"); } });
+  txt(s,W-16,H-8,"Combination "+(comboName||"—")+", V = "+fF(r.Vres)+" "+Fu,null,"end",9.5,"#52606d");
+  put(s); return G;
 }
 
 /* ---- GFX-C (2026-10-23): ANCHOR FORCE MAP -----------------------------------
@@ -15816,6 +16010,11 @@ function buildVCaseTab(pg){
       tb.appendChild(tr);
     });
     body.appendChild(tb);
+    /* GFX-E: each case on the project's own anchors; with more than four rows, the first four and the governing one */
+    {const put=bpFigRow(body), show=r.cases.filter((q,i)=>i<4||q===r.gov||q===r.used); show.forEach(q=>drawShearCase(put,r,q,cb.name));
+     body.appendChild(el("div","note","Figures: blue anchors are the row whose breakout is checked and the arrows are the shear it takes; the orange body starts at that row and is cut by the concrete faces. Edge distances, widths and factors are the ones worked below."+
+       (cb.tors? " The torsion is not in these figures: with torsion, breakout is checked toward every direction (Concrete Embedment tab)." : "")+
+       (show.length<r.cases.length? " "+(r.cases.length-show.length)+" more row(s) are in the table only." : "")));}
     r.cases.forEach(c=>{
       const h=el("h3",null,(c.id==="single"?"Single row":"Case "+c.id)+" \u2014 "+c.label);
       body.appendChild(h);
@@ -17858,12 +18057,12 @@ function openProfisExport(){
       "Sign mapping (confirmed against PROFIS reports, 2026-10-16): ForceZ = P (+ tension), ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = "+(res.combos.some(c=>c.MomentZ)?"T (+ counter-clockwise about +z; this sign is not confirmed).":"0.");
     host.appendChild(cv);
     const lt=el("table","tbl"); const lh=el("tr");
-    ["#","Name","P ("+forceUnit()+")","Vx","Vy","Mx ("+momentUnit()+")","My","→ ForceZ (N)","ForceX (N)","ForceY (N)","MomentX (N·mm)","MomentY (N·mm)"].forEach(h=>lh.appendChild(el("th",null,h)));
+    ["#","Name","P ("+forceUnit()+")","Vx","Vy","Mx ("+momentUnit()+")","My","T","→ ForceZ (N)","ForceX (N)","ForceY (N)","MomentX (N·mm)","MomentY (N·mm)","MomentZ (N·mm)"].forEach(h=>lh.appendChild(el("th",null,h)));
     lt.appendChild(lh);
     res.combos.forEach((c,i)=>{ const tr=el("tr"); const a=c.app;
-      [String(i+1)+(i===res.govIndex?" ★":""),c.name,fF(a.P),fF(a.Vx),fF(a.Vy),fM(a.Mx),fM(a.My),
-       fmt(c.ForceZ,1),fmt(c.ForceX,1),fmt(c.ForceY,1),fmt(c.MomentX,0),fmt(c.MomentY,0)].forEach((v,k)=>{
-        const td=el("td",k===1?"lft":null,v); if(k>=7) td.style.background="#eef3fa"; tr.appendChild(td); });
+      [String(i+1)+(i===res.govIndex?" ★":""),c.name,fF(a.P),fF(a.Vx),fF(a.Vy),fM(a.Mx),fM(a.My),fM(+a.T||0),
+       fmt(c.ForceZ,1),fmt(c.ForceX,1),fmt(c.ForceY,1),fmt(c.MomentX,0),fmt(c.MomentY,0),fmt(c.MomentZ,0)].forEach((v,k)=>{
+        const td=el("td",k===1?"lft":null,v); if(k>=8) td.style.background="#eef3fa"; tr.appendChild(td); });
       lt.appendChild(tr); });
     host.appendChild(lt);
     host.appendChild(el("div","note","★ = governing combination in this tool; it is made the active combination in PROFIS. Every combination is exported."));
@@ -18083,7 +18282,7 @@ manPart("p0","0. Read This First",[
  ["Shear along x","V<sub>x</sub>","+x direction"],
  ["Shear along y","V<sub>y</sub>","+y direction"],
  ["Moment about x","M<sub>x</sub>","Right-hand rule about the x axis; produces tension on the +y anchors"],
- ["Moment about y","M<sub>y</sub>","Right-hand rule about the y axis; produces tension on the +x anchors"],
+ ["Moment about y","M<sub>y</sub>","Right-hand rule about the y axis; produces tension on the &minus;x anchors"],
  ["Torsion","T","About the z axis, counter-clockwise seen from above; adds a shear perpendicular to its radius on every anchor"],
  ["Anchor tension","T<sub>i</sub>","Tension positive, compression negative (matches the PROFIS anchor-force table)"]
 ]}},
@@ -18157,7 +18356,7 @@ manPart("p1","1. Using the Program",[
  ["Loads","Every factored combination with its name; the governing combination in this tool is made the active one."]
 ]}},
 {p:"<b>Load signs:</b> ForceZ = P (+ = tension), ForceX = V<sub>x</sub>, ForceY = V<sub>y</sub>, MomentX = M<sub>x</sub>, MomentY = M<sub>y</sub> (confirmed against PROFIS reports, 2026-10-16) and MomentZ = T (+ = counter-clockwise about +z; this sign is <b>not</b> yet confirmed by a PROFIS file). Compare the anchor forces in PROFIS with the Anchor Bolts tab before relying on the PROFIS results; with a torsion, compare the anchor shears as well."},
-{warn:"<b>Catalog items.</b> PROFIS identifies anchors, profiles, steels, concrete grades and anchor layouts by catalog IDs, and only the IDs seen in real PROFIS files are known (\u00bd in heavy hex head F1554 Gr. 36 anchor; HSS4X4X.25; the 2 &times; 2 layout). Anything else is written as the template item and listed as <i>select in PROFIS after opening</i>. Not exported at all: stand-off/grout settings, edge and anchor reinforcement, seismic options, plate and column steel grades."},
+{warn:"<b>Catalog items.</b> PROFIS identifies anchors, profiles, steels, concrete grades and anchor layouts by catalog IDs, and only the IDs seen in real PROFIS files are known (\u00bd in heavy hex head F1554 Gr. 36 anchor; HSS4X4X.25; the 2 &times; 2 layout). Anything else is written as the template item and listed as <i>select in PROFIS after opening</i>. The stand-off, the edge reinforcement and the anchor reinforcement are exported. Not exported: seismic options, the stand-off nut and washer height, and steel grades without a known catalog ID; the dialog lists what to set in PROFIS."},
 {note:"Adding a catalog ID: open a PROFIS .pe file that uses the item in a text editor, copy its IDs into the table <code>PROFIS_PE_IDS</code> in this file (the comment above it says which fields), and note the source file. Nothing else needs changing."},
 
 {h:"1.6 Printing"},
@@ -18266,11 +18465,13 @@ manPart("p3","3. Output Reference",[
 {key:"The shear envelope includes <b>stand-off bending</b> when a stand-off exists. This is essential: bending is a shear design strength, and on a long stand-off it frequently governs. Omitting it from the envelope would allow the interaction check to use a higher capacity than the connection actually has."},
 
 {h:"3.5 Reading the interaction result"},
-{p:"The interaction section shows the 5/3 parabolic equation with values substituted, and the trilinear alternative alongside for comparison. Pass/fail uses the parabolic form to match PROFIS."},
-{warn:"The combined interaction ratio can read <b>lower</b> than an individual check. This is correct arithmetic, not an error &mdash; see §4C.6.3. Your governing number is the <b>highest</b> DCR anywhere in the calculation, which the Summary tab reports."},
+{p:"The interaction section shows the 5/3 parabolic equation and the trilinear alternative, both with values substituted. §17.8.2 comes first: with either ratio at or below 0.2 the interaction is neglected and the other ratio is reported. Above that, the larger of the two forms is used."},
+{warn:"The interaction ratio of a PROFIS report can read <b>lower</b> than an individual check. This is correct arithmetic, not an error &mdash; see §4C.6.3. Your governing number is the <b>highest</b> DCR anywhere in the calculation, which the Summary tab reports."},
 
 {h:"3.6 The breakout geometry diagram"},
 {p:"At the foot of the Concrete Embedment tab is a scaled plan showing the tension breakout projected area A<sub>Nc</sub>: the 1.5h<sub>ef</sub> envelope around the anchor cluster, clipped at the pedestal edges. This is the single most useful diagram for sanity-checking a breakout result, because an A<sub>Nc</sub> that looks wrong on the drawing usually means an edge distance or pedestal dimension was entered incorrectly."},
+
+{p:"The Base Plate tab draws the condition that sets the plate thickness: the DG1 critical sections, the bearing pressure, the governing strip or anchor, and a section with its load and moment. The Shear Distribution tab draws every shear breakout case on the anchors of the project, with the edge distance, the projected area and each factor. The anchor key on the Anchor Bolts tab rings the anchors that carry the shear and names their row."},
 
 {h:"3.7 Colour coding"},
 {tbl:{head:["Colour","DCR range","Meaning"],rows:[
@@ -18614,17 +18815,17 @@ manPart("p4c","4C. Shear & Interaction",[
 
 {h:"4C.6 Combined tension and shear interaction"},
 {p:"An anchor carrying both tension and shear fails at less than either capacity alone. ACI 318-19 §17.8 provides two acceptable formulations."},
-{h3:"4C.6.1 The 5/3 parabolic (used here, and by PROFIS)"},
+{h3:"4C.6.1 The 5/3 parabolic (used by PROFIS)"},
 {eqn:["\\left(\\frac{N_{ua}}{\\phi N_n}\\right)^{5/3} + \\left(\\frac{V_{ua}}{\\phi V_n}\\right)^{5/3} \\le 1.0",
       "ACI 318-19 §17.8.3 with ζ = 5/3"]},
 {h3:"4C.6.2 The trilinear alternative"},
 {p:"A simpler, more conservative set of straight lines: if either ratio is below 0.2, the other may be taken at full capacity; otherwise the two ratios must sum to no more than 1.2."},
 {h3:"4C.6.3 Why the combined ratio can read LOWER than an individual check"},
 {p:"This surprises people and is worth stating plainly, because it looks like an error and is not."},
-{p:"Raising a number less than 1.0 to the power 5/3 makes it <b>smaller</b>. If β<sub>V</sub> = 0.380, then β<sub>V</sub><sup>5/3</sup> = 0.200. So a connection whose shear check reads 0.38 can show a combined interaction of only 0.21."},
+{p:"Raising a number less than 1.0 to the power 5/3 makes it <b>smaller</b>. If β<sub>V</sub> = 0.380, then β<sub>V</sub><sup>5/3</sup> = 0.200. So a connection whose shear check reads 0.38 can show a combined interaction of only 0.21 in PROFIS. This program reports 0.38 there: β<sub>N</sub> = 0.079 is below 0.2, so §17.8.2 neglects the interaction and the shear ratio is kept."},
 {eq:"0.079^{5/3} + 0.380^{5/3} = 0.014 + 0.200 = 0.214"},
 {key:"The interaction equation and the individual checks answer different questions. The individual DCR tells you how close a single limit state is to its capacity. The interaction tells you whether the <b>combination</b> is acceptable. Both must pass, and the governing number for your design is the <b>highest</b> of all of them — not the interaction value. At β = 1.0 the interaction also equals 1.0, so it can never mask a failing individual check."},
-{note:"The program reports both formulations. The 5/3 parabolic governs pass/fail to match PROFIS; the trilinear value is shown alongside for comparison and will always be the more conservative of the two in the mid-range."},
+{note:"The program reports both formulations and uses the larger one when both ratios exceed 0.2. The trilinear value is the more conservative of the two in the mid-range."},
 
 {h:"4C.7 φ factors — Condition A and Condition B"},
 {p:"ACI 318-19 Table 17.5.3 assigns strength reduction factors by limit state and by whether supplementary reinforcement is present."},
@@ -18750,7 +18951,7 @@ manPart("p5","5. Verification vs PROFIS",[
 
 {h:"5.4 Other legitimate sources of difference"},
 {ul:[
- "<b>Rounding in the report.</b> PROFIS prints most values to three decimals and utilisations as whole percentages. Its reported 22% interaction is 21.4% rounded up; this program shows 21.4%. Neither is wrong.",
+ "<b>Rounding in the report.</b> PROFIS prints most values to three decimals and utilisations as whole percentages. Its reported 22% interaction is the 5/3 value 21.4% rounded up; this program shows 38%, the shear ratio, because the tension ratio is below the 0.2 limit of §17.8.2 (Part 6, §6.10). Neither is wrong.",
  "<b>Reconstructed geometry.</b> A PROFIS report gives anchor edge distances but never the pedestal plan dimensions. Any check depending on the full projected area cannot be reproduced exactly from the report alone — you need the real member size.",
  "<b>Shear distribution model.</b> PROFIS applies its own rules for which anchors carry shear. Where the choice differs from the one selected here, per-anchor shear demands will differ even though every capacity equation agrees.",
  "<b>&phi; factor condition.</b> Condition A versus B changes every concrete capacity by about 7%. Confirm both programs are using the same assumption about supplementary reinforcement."
@@ -18818,15 +19019,25 @@ manPart("p6","6. Worked Example",[
 {eq:"M^0_s = 1.2\\,S\\,f_{u,min} = 1.2 \\times 0.063414 \\times 58 = 4.414\\ \\text{kip-in}"},
 {eq:"M_s = 4.414\\left(1 - \\frac{0.750}{26.350}\\right) = 4.288\\ \\text{kip-in}"},
 {eq:"\\phi V^M_s = 0.65 \\times \\frac{2.0 \\times 4.288}{3.000} = 1.858\\ \\text{kip} \\quad \\Rightarrow \\quad \\text{DCR} = \\frac{0.707}{1.858} = 0.38"},
-{key:"This is the governing shear limit state for this connection &mdash; higher than steel shear (0.06), pryout (0.04), and edge breakout (0.36). On a stand-off, bending usually controls."},
+{key:"This is the governing shear limit state for this connection &mdash; higher than steel shear (0.06), pryout (0.04), and edge breakout (0.24). On a stand-off, bending usually controls."},
 
 {h:"6.8 Shear edge breakout"},
-{p:"The shear pushes toward the +x edge, where c<sub>a1</sub> = 7.000&Prime;. Both V<sub>b</sub> equations are evaluated and the lesser governs:"},
+{p:"The shear pushes toward the +x edge, where the front row has c<sub>a1</sub> = 7.000&Prime;. The rows are s = 14&Prime; apart, more than c<sub>a1</sub>, so Fig. R17.7.2.1b asks for both Case 1 and Case 2 (Shear Distribution tab)."},
+{h3:"Case 1: the front row with half of the shear"},
+{p:"Both V<sub>b</sub> equations are evaluated and the lesser governs:"},
 {eq:"\\text{(a)}\\ V_b = 7\\left(\\frac{8.000}{1.000}\\right)^{0.2}\\sqrt{1.000}\\times 1.0 \\times \\sqrt{4000} \\times 7.000^{1.5} = 12.428\\ \\text{kip}"},
 {eq:"\\text{(b)}\\ V_b = 9 \\times 1.0 \\times \\sqrt{4000} \\times 7.000^{1.5} = 10.542\\ \\text{kip} \\quad \\Leftarrow \\text{governs}"},
 {eq:"A_{Vc0} = 4.5 \\times 7.000^2 = 220.50\\ \\text{in}^2, \\qquad A_{Vc} = 273.00\\ \\text{in}^2"},
 {eq:"\\psi_{ed,V} = 0.7 + 0.3\\frac{6.000}{1.5 \\times 7.000} = 0.871"},
 {eq:"\\phi V_{cbg} = 0.70 \\times \\frac{273.00}{220.50} \\times 1.000 \\times 0.871 \\times 1.000 \\times 1.000 \\times 10.542 = 7.962\\ \\text{kip}"},
+{eq:"\\text{DCR} = \\frac{1.414}{7.962} = 0.18"},
+{h3:"Case 2: the rear row with the full shear"},
+{p:"For the rear row c<sub>a1</sub> = 7 + 14 = 21&Prime;. Both side edges (6&Prime;) and the 30&Prime; depth are less than 1.5c<sub>a1</sub> = 31.5&Prime;, so §17.7.2.1.2 limits c<sub>a1</sub>:"},
+{eq:"c_{a1} = \\max\\left(\\frac{6}{1.5},\\ \\frac{30}{1.5},\\ \\frac{14}{3}\\right) = 20.000\\ \\text{in}, \\qquad V_b = 9 \\times 1.0 \\times \\sqrt{4000} \\times 20.000^{1.5} = 50.912\\ \\text{kip}"},
+{eq:"A_{Vc0} = 4.5 \\times 20.000^2 = 1800\\ \\text{in}^2, \\qquad A_{Vc} = 26 \\times 30 = 780\\ \\text{in}^2"},
+{eq:"\\psi_{ed,V} = 0.7 + 0.3\\frac{6.000}{1.5 \\times 20.000} = 0.760"},
+{eq:"\\phi V_{cbg} = 0.70 \\times \\frac{780}{1800} \\times 0.760 \\times 1.000 \\times 1.000 \\times 50.912 = 11.737\\ \\text{kip} \\quad \\Rightarrow \\quad \\text{DCR} = \\frac{2.828}{11.737} = 0.24"},
+{note:"Case 2 governs with 0.24. PROFIS puts the full shear on the front row and reports 2.828 / 7.962 = 0.36."},
 
 {h:"6.9 Pryout"},
 {p:"Pryout reuses the tension breakout cone, with the eccentricity factor set to 1.0 but &psi;<sub>ed,N</sub> retained:"},
@@ -18835,12 +19046,13 @@ manPart("p6","6. Worked Example",[
 
 {h:"6.10 Interaction"},
 {eq:"\\beta_N = \\frac{3.000}{38.080} = 0.079, \\qquad \\beta_V = \\frac{2.828}{7.432} = 0.380"},
+{p:"&beta;<sub>N</sub> is below 0.2, so §17.8.2 lets the interaction be neglected. The program then reports the other ratio, &beta;<sub>V</sub> = 0.380. The parabolic form is shown for comparison:"},
 {eq:"0.079^{5/3} + 0.380^{5/3} = 0.014 + 0.200 = 0.214 \\le 1.0"},
-{note:"PROFIS reports 22% for this line, which is 21.4% rounded up to a whole percent."},
+{note:"PROFIS reports 22% for this line, which is the parabolic 21.4% rounded up to a whole percent."},
 
 {h:"6.11 Summary of results"},
 {tbl:{head:["Check","DCR","Governing?"],rows:[
- ["Base plate bending","0.14",""],
+ ["Base plate bending","0.18",""],
  ["Bolt bearing / tearout","0.01",""],
  ["Concrete bearing","0.00",""],
  ["Steel tension","0.03",""],
@@ -18848,11 +19060,11 @@ manPart("p6","6. Worked Example",[
  ["Tension breakout","0.08",""],
  ["Steel shear","0.06",""],
  ["<b>Stand-off bending</b>","<b>0.38</b>","<b>governs</b>"],
- ["Shear edge breakout","0.36",""],
+ ["Shear edge breakout (Case 2)","0.24",""],
  ["Pryout","0.04",""],
- ["Combined interaction","0.21",""]
+ ["Combined interaction (§17.8.2: the shear ratio)","0.38",""]
 ]}},
-{p:"The connection passes with a governing DCR of 0.38 in stand-off bending. Note that the interaction value of 0.21 is <b>not</b> the governing number &mdash; the individual bending check at 0.38 is."}
+{p:"The connection passes with a governing DCR of 0.38 in stand-off bending. The interaction line repeats that ratio because the tension ratio is below 0.2. With the default setting (the shear on the row that governs breakout, here the two rear anchors) steel shear is 0.13 and stand-off bending and interaction are 0.76."}
 ]);
 
 

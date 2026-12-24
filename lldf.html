@@ -595,8 +595,8 @@
             <div class="frow"><label>Stay-in-place forms <span class="sym">q<sub>SIP</sub></span> / girder top width <span class="sym">b<sub>f</sub></span> <span style="font-size:10.5px;color:var(--muted)">DC1: SIP on the clear bays; haunch t<sub>h</sub> × b<sub>f</sub></span></label><div class="fval"><input type="number" id="sipPsf" value="0" step="1" min="0" style="width:72px"/><span class="u">psf</span><input type="number" id="sipBf" value="0" step="1" min="0" style="width:72px"/><span class="u">in</span></div></div>
             <div class="frow"><label>Left overhang soffit — depth at fascia / at flange edge <span style="font-size:10.5px;color:var(--muted)">DC1, exterior beam (MassDOT 3.5.3.3); 0 = none</span></label><div class="fval"><input type="number" id="sofFL" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span><input type="number" id="sofBL" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span></div></div>
             <div class="frow"><label>Right overhang soffit — depth at fascia / at flange edge <span style="font-size:10.5px;color:var(--muted)">DC1, exterior beam (MassDOT 3.5.3.3); 0 = none</span></label><div class="fval"><input type="number" id="sofFR" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span><input type="number" id="sofBR" value="0" step="0.5" min="0" style="width:72px" title="MassDOT 3.5.3.3: the soffit concrete of a thickened overhang is DC1 on the exterior beam. Enter the overall overhang depth at the deck edge (fascia) and where the taper meets the edge of the exterior beam's top flange; both blank or 0 = no soffit concrete. The extra concrete below the deck slab, γc × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], goes to that side's exterior beam."/><span class="u">in</span></div></div>
-            <div class="frow" id="pcjRow1" style="display:none"><label>PCI Northeast beam / closure joint <span style="font-size:10.5px;color:var(--muted)">DC1, joints between the beams (PCI DB 03 / DB 09)</span></label><div class="fval"><select id="pcjBeam" style="width:110px" title="Type: PCI Northeast deck beams. The closure-joint concrete is DC1 on the bare beams: each joint J = 12 S − b wide at the top, the full beam depth h plus the two shear-key recesses (PCINER-25-DB sheet DB 09); each beam carries half of each joint beside it. b and h from the beam picked (sheet DB 03). Blank beam = not added (enter the joints as DC1 line loads)."><option value="">— none —</option></select><select id="pcjKind" style="width:120px" title="Type: PCI Northeast deck beams. The closure-joint concrete is DC1 on the bare beams: each joint J = 12 S − b wide at the top, the full beam depth h plus the two shear-key recesses (PCINER-25-DB sheet DB 09); each beam carries half of each joint beside it. b and h from the beam picked (sheet DB 03). Blank beam = not added (enter the joints as DC1 line loads)."><option value="conv">Conventional</option><option value="uhpc">UHPC</option></select></div></div>
-            <div class="frow" id="pcjRow2" style="display:none"><label>Closure-joint concrete unit weight <span style="font-size:10.5px;color:var(--muted)">blank = γ<sub>c</sub> (conventional) or 0.155 kcf (UHPC)</span></label><div class="fval"><input type="number" id="pcjWc" value="" step="0.005" min="0" style="width:72px" title="Type: PCI Northeast deck beams. The closure-joint concrete is DC1 on the bare beams: each joint J = 12 S − b wide at the top, the full beam depth h plus the two shear-key recesses (PCINER-25-DB sheet DB 09); each beam carries half of each joint beside it. b and h from the beam picked (sheet DB 03). Blank beam = not added (enter the joints as DC1 line loads)."/><span class="u">kcf</span></div></div>
+            <div class="frow" id="pcjRow1" style="display:none"><label>PCI Northeast beam / closure joint <span id="pcjSub" style="font-size:10.5px;color:var(--muted)">DC1, joints between the beams (PCI DB 03, DB 04 / DB 09)</span></label><div class="fval"><select id="pcjBeam" style="width:110px" title="PCI Northeast deck beams (PCINER-25-DB). Type PCI Northeast deck beams: the solid (sheet DB 03) and box (DB 04) deck beams; type (b/c): the spread box deck beams (DB 05). The closure-joint concrete is DC1 on the bare beams (sheet DB 09); each beam carries half of each joint beside it. Solid and box: J = 12 S − b wide at the top, the full beam depth h plus the two shear-key recesses. Spread box: J = 12 S − (b − 1.5 in) wide, 8½ in deep. Picking a beam also sets the beam depth d and the drawn shape. Blank = no PCI Northeast beam: nothing added (enter the joints as DC1 line loads)."><option value="">— none —</option></select><select id="pcjKind" style="width:120px" title="PCI Northeast deck beams (PCINER-25-DB). Type PCI Northeast deck beams: the solid (sheet DB 03) and box (DB 04) deck beams; type (b/c): the spread box deck beams (DB 05). The closure-joint concrete is DC1 on the bare beams (sheet DB 09); each beam carries half of each joint beside it. Solid and box: J = 12 S − b wide at the top, the full beam depth h plus the two shear-key recesses. Spread box: J = 12 S − (b − 1.5 in) wide, 8½ in deep. Picking a beam also sets the beam depth d and the drawn shape. Blank = no PCI Northeast beam: nothing added (enter the joints as DC1 line loads)."><option value="conv">Conventional</option><option value="uhpc">UHPC</option></select></div></div>
+            <div class="frow" id="pcjRow2" style="display:none"><label>Closure-joint concrete unit weight <span style="font-size:10.5px;color:var(--muted)">blank = γ<sub>c</sub> (conventional) or 0.155 kcf (UHPC)</span></label><div class="fval"><input type="number" id="pcjWc" value="" step="0.005" min="0" style="width:72px" title="PCI Northeast deck beams (PCINER-25-DB). Type PCI Northeast deck beams: the solid (sheet DB 03) and box (DB 04) deck beams; type (b/c): the spread box deck beams (DB 05). The closure-joint concrete is DC1 on the bare beams (sheet DB 09); each beam carries half of each joint beside it. Solid and box: J = 12 S − b wide at the top, the full beam depth h plus the two shear-key recesses. Spread box: J = 12 S − (b − 1.5 in) wide, 8½ in deep. Picking a beam also sets the beam depth d and the drawn shape. Blank = no PCI Northeast beam: nothing added (enter the joints as DC1 line loads)."/><span class="u">kcf</span></div></div>
           </div>
         </div>
 
@@ -847,6 +847,7 @@ const LLASM={
       if(p.Nb===3) it.push(["N<sub>b</sub> = 3:","interior girder: moment the lesser of the equation and the lever rule, shear by the lever rule; exterior girder, two or more lanes: moment the lesser of e·g<sub>M,2</sub> (e times the interior equation) and the lever rule, shear by the lever rule (Tables 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1)."]);
     } else if(t==="bc"){
       it.push(["d<sub>e</sub>:","below 0 it is taken as 0; above 4.5 ft the actual d<sub>e</sub> is used (the e-factors are extrapolated, Tables 4.6.2.2.2d-1 and 4.6.2.2.3b-1; a note is shown)."]);
+      { const bm=pciPick(p); if(bm) it.push(["PCI Northeast spread box deck beam:",`${bm.name} (PCINER-25-DB sheet DB 05): the factors of spread box beams, types (b)/(c), with d the beam depth, as Prestressed Bridge Design; the 8½ in top flange and the closure concrete are the deck. The strip of sheet DB 06 is for the solid and box deck beams, not these.`]); }   // PCIBX
     } else if(BOX.has(t)){
       it.push(["d<sub>e</sub>:","the actual d<sub>e</sub> is used; above 2.0 ft the e-factors are extrapolated (Tables 4.6.2.2.2d-1 and 4.6.2.2.3b-1; a note is shown)."]);
       it.push(["I or J outside Table 4.6.2.2.3a-1:","the shear factor is the larger of the shear equation and the moment factor (Art. 4.6.2.2.3a allows the moment factor for shear there), both before skew, times the shear skew correction. The fatigue shear factor keeps the one-lane shear equation."]);   // SHLL-IJ
@@ -901,14 +902,27 @@ function spacingVariation(p){
 }
 /* LLDSP (2026-12-24, engineer: keep t_s as entered, with a clear warning): the types without a cast-in-place structural deck, (g) and the PCI
    Northeast deck beams, whose t_s > 0 is still weighed as deck in DC1 (distribute). Text only: no result changes. */
-function noDeckTs(p){ return (p.type==="g"||p.type==="sdb")&&p.ts>0; }
+function noDeckTs(p){ return (p.type==="g"||p.type==="sdb"||!!pciPick(p))&&p.ts>0; }
+/* PCIBX (2026-12-24): the PCI Northeast beam `name` where cross-section type `type` takes it (shared/pcine-deckbeams.js), else null: type sdb the
+   solid (sheet DB 03) and box (DB 04) deck beams, type bc the spread box deck beams (DB 05); fam 'solid' | 'box' | 'spread'. */
+function pciBeamOf(type,name){ const P=typeof window!=="undefined"&&window.SharedPcine; if(!P||!name) return null;
+  const s=type==="sdb"?P.beam(name):null; if(s) return Object.assign({},s,{fam:"solid",dwg:"DB 03"});
+  const b=P.box(name); return b&&b.kind===({sdb:"box",bc:"spread"})[type]?Object.assign({},b,{fam:b.kind,dwg:b.kind==="box"?"DB 04":"DB 05"}):null; }
+function pciPick(p){ const e=typeof document!=="undefined"&&document.getElementById&&document.getElementById("pcjBeam"); return e&&e.value?pciBeamOf(p.type,e.value):null; }
+/* the joint width: { J (in), min, max (null: none), name, txt }: sheet DB 09; the spread boxes' faces are recessed 3/4 in over the 8 1/2 in flange */
+function pciJointLim(bm,kind){ const P=window.SharedPcine, L=(bm.fam==="spread"?P.JOINT_SPREAD:P.JOINT)[kind==="uhpc"?"uhpc":"conv"];
+  return Object.assign({txt:L.max==null?`${f2(L.min)} in or more`:`${f2(L.min)}–${f2(L.max)} in`},L); }
 function noDeckMsg(p){ const e=typeof document!=="undefined"&&document.getElementById&&document.getElementById("uwConc"), wc=e&&+e.value>0?+e.value:0.150;   // the γ_c of the deck row (concUW)
-  return `Slab thickness t_s = ${+(+p.ts).toFixed(2)} in: ${p.type==="g"?"type (g) boxes have":"the PCI Northeast deck beams have"} no structural deck slab, but this thickness is counted as deck weight in DC1 (${(p.ts/12*wc).toFixed(3)} ksf on each beam's tributary width). Keep it only for a cast-in-place topping of that thickness; enter 0 if there is none.`; }
+  return `Slab thickness t_s = ${+(+p.ts).toFixed(2)} in: ${p.type==="g"?"type (g) boxes have no structural deck slab":p.type==="bc"?"the deck of the PCI Northeast spread box deck beams is their own 8½ in top flange and the closure concrete, not a slab on top":"the PCI Northeast deck beams have no structural deck slab"}, but this thickness is counted as deck weight in DC1 (${(p.ts/12*wc).toFixed(3)} ksf on each beam's tributary width). Keep it only for a cast-in-place topping of that thickness; enter 0 if there is none.`; }
 function bridgeWarnings(p,geo,Kg){
   const w=[], warn=(m,l,nl)=>{ const o={msg:m,level:l||"warn"};
     /* LLNL: nl = [lead, items, act], the same text as msg split for display (renderNotes, Report 7.1); msg is unchanged. Not
        enumerable, so JSON (window.lldfLast, the lldf-hash harness) does not see it. */
     if(nl) Object.defineProperty(o,"nl",{value:nl}); w.push(o); };
+  /* PCIBX (2026-12-24): the joints of the PCI Northeast beam picked against sheet DB 09, and the depth entered against the box beam's own */
+  const pciJointWarn=(bm,kind)=>{ const L=pciJointLim(bm,kind), b=bm.w-(bm.fam==="spread"?2*window.SharedPcine.BOXG.key:0);
+    p.spacings.forEach((S,k)=>{ const J=12*S-b; if(J<L.min-1e-9||(L.max!=null&&J>L.max+1e-9)) warn(`PCI Northeast closure joint B${k+1}–B${k+2}: ${f2(J)} in wide (spacing ${f2(S)} ft − ${bm.fam==="spread"?"top flange":"beam"} ${f2(b)} in) is outside the ${L.txt} sheet DB 09 gives for ${L.name}; its dead load is computed all the same.`); });
+    if(bm.fam!=="solid"&&Math.abs(p.depth-bm.h)>0.01) warn(`Beam depth d = ${f2(p.depth)} in is not the ${f2(bm.h)} in depth of the PCI Northeast beam picked (${bm.name}, sheet ${bm.dwg})${bm.fam==="spread"?"; the live-load factors use the d entered":"; Figure 1 is drawn with the d entered"}.`); };
   { // LLDF-SAVG / LLDF-PG (engineer 2026-12-05): each girder's own spacing is used in the equations; flag a large variation from S_avg (default 25 %)
     const v=spacingVariation(p);
     if(v&&v.over.length) warn(`Beam spacing varies by up to ${f1(v.maxPct)}% from the average S_avg = ${f2(v.Savg)} ft (bay${v.over.length>1?"s":""} ${v.over.map(o=>`${o.k+1} at ${f2(o.S)} ft`).join(", ")}), more than the ${f0(v.lim)}% limit. The approximate equations use each girder's own spacing (an interior girder the average of its two adjacent bays, an exterior girder its one adjacent bay; 4.6.2.2.1); with spacing this uneven, confirm the factors by the lever rule or a refined analysis.`,undefined,
@@ -943,6 +957,10 @@ function bridgeWarnings(p,geo,Kg){
       warn(`${r.name} (${r.label}=${commas(Math.round(val*100)/100)} ${r.unit}) is outside the applicable range ${r.min}–${hi} ${r.unit}.`);}};
     chk("S",geo.Savg);chk("L",p.L);chk("d",p.depth);chk("Nb",p.Nb);
     warn("Type (b/c): concrete deck on spread box beams (Tables 4.6.2.2.2b/3a-1). Where S > 18 ft the lever rule is used automatically.","info");
+    const bm=pciPick(p); if(bm){ const kind=document.getElementById("pcjKind").value;   // PCIBX (2026-12-24)
+      warn(`PCI Northeast spread box deck beams (${bm.name}, PCINER-25-DB sheet DB 05): the live load as spread box beams, types (b)/(c), not the strip of sheet DB 06; their 8½ in top flange and the closure concrete between them are the deck. The closure-joint concrete is added to DC1 (${kind==="uhpc"?"UHPC":"conventional"} joints, 8½ in deep, sheet DB 09); the deck slab row is t_s on the tributary width: enter the cast-in-place topping, if any (0 for none).`,"info",
+        ["PCI Northeast spread box deck beams",[["Live load:","spread box beams, types (b)/(c) of Table 4.6.2.2.1-1, with d the beam depth (sheet DB 05), as Prestressed Bridge Design; not the equivalent strip of sheet DB 06, which is for the solid and box deck beams."],["Deck:","the beams' 8½ in top flange and the closure concrete between them. The deck slab row is t_s on the tributary width: enter the cast-in-place topping, if any (0 for none)."],["Closure joints:",`added to DC1: each joint J = 12 S − (b − 1.5 in) wide, between the faces recessed ¾ in, and 8½ in deep (sheet DB 09); half of each joint to the beam on either side (${bm.name}: b = ${bm.w} in); as Prestressed Bridge Design.`],["Not checked here:","the transverse reinforcement of the closure concrete, which spans between the beams as a cast-in-place deck (Art. 4.6.2.1)."]]]);
+      pciJointWarn(bm,kind); }
     if(p.skew>0) warn("Skew: moment ×(1.05−0.25 tanθ)≤1.0; shear ×[1+(√(Ld/12)/6S)·tanθ] (Table 4.6.2.2.3c-1 range 6≤S≤11.5).","info");
     /* LLWD (2026-12-01, I7): the shear skew correction of Table 4.6.2.2.3c-1 (b, c) applies for 6.0 ≤ S ≤ 11.5 ft (AASHTO LRFD 10th Ed.) */
     /* CTBC (2026-12-22): checked at each girder's own S (memberSpacing), the S its shear skew correction uses since SHLL-A; was S_avg only */
@@ -960,11 +978,11 @@ function bridgeWarnings(p,geo,Kg){
   else if(p.type==="sdb"){   // PCINE-SDB (2026-12-10): PCI Northeast deck beams, PCINER-25-DB sheet DB 06
     warn("PCI Northeast solid / box deck beams (PCINER-25-DB sheet DB 06): equivalent strip E of Art. 4.6.2.3 per beam: interior g = 12 S / E (S the larger of the two adjacent spacings), fascia g = 12 X / E (X from the traffic face to the centerline of the first joint); the same factor for moment and shear.","info",
       ["PCI Northeast deck beams: PCI sheet DB 06 (equivalent strip, per beam)",[["Interior:","g = 12 S / E, S the larger of the beam's two adjacent spacings."],["Fascia:","g = 12 X / E, X from the traffic face to the centerline of the joint to the first interior beam."],["Moment and shear:","the same factor."]]]);
-    { const a=(window.MD&&window.MD.readAppurt)?window.MD.readAppurt():{}, SPc=window.SharedPcine, bm=SPc&&a.pcjBeam?SPc.beam(a.pcjBeam):null;   // PCINE-SH (2026-12-10)
+    { const a=(window.MD&&window.MD.readAppurt)?window.MD.readAppurt():{}, bm=pciBeamOf(p.type,a.pcjBeam);   // PCINE-SH (2026-12-10)
       warn(bm?`PCI Northeast deck beams, dead load (Dead load tab): the closure-joint concrete is added to DC1 (${bm.name}, ${a.pcjKind==="uhpc"?"UHPC":"conventional"} joints; PCINER-25-DB sheet DB 09, as Prestressed Bridge Design); the deck slab row is t_s on the tributary width: enter the cast-in-place topping, if any (0 for none).`
         :"PCI Northeast deck beams, dead load (Dead load tab): pick the PCI Northeast beam (Dead load inputs) to add the closure-joint concrete to DC1 automatically; with none picked it is not added (enter it as DC1 line loads). The deck slab row is t_s on the tributary width: enter the cast-in-place topping, if any (0 for none).","info",
-        ["PCI Northeast deck beams: dead load",[["Deck slab row:","t_s on the tributary width: enter the cast-in-place topping, if any (0 for none)."],["Closure joints:",bm?`added to DC1 automatically: each joint J = 12 S − b wide, the full beam depth plus the two shear-key recesses (PCINER-25-DB sheet DB 09), half of each joint to the beam on either side (${bm.name}: b = ${bm.w} in, h = ${bm.h} in, sheet DB 03); as Prestressed Bridge Design.`:"pick the PCI Northeast beam to add them to DC1 automatically (sheet DB 09); none picked: not added."]]]);
-      if(bm&&SPc){ const L=SPc.JOINT[a.pcjKind==="uhpc"?"uhpc":"conv"]; p.spacings.forEach((S,k)=>{ const J=12*S-bm.w; if(J<L.min-1e-9||J>L.max+1e-9) warn(`PCI Northeast closure joint B${k+1}–B${k+2}: ${f2(J)} in wide (spacing ${f2(S)} ft − beam ${f2(bm.w)} in) is outside the ${f2(L.min)}–${f2(L.max)} in sheet DB 09 gives for ${L.name}; its dead load is computed all the same.`); }); } }
+        ["PCI Northeast deck beams: dead load",[["Deck slab row:","t_s on the tributary width: enter the cast-in-place topping, if any (0 for none)."],["Closure joints:",bm?`added to DC1 automatically: each joint J = 12 S − b wide, the full beam depth plus the two shear-key recesses (PCINER-25-DB sheet DB 09), half of each joint to the beam on either side (${bm.name}: b = ${bm.w} in, h = ${bm.h} in, sheet ${bm.dwg}); as Prestressed Bridge Design.`:"pick the PCI Northeast beam to add them to DC1 automatically (sheet DB 09); none picked: not added."]].concat(bm&&bm.fam==="box"?[["Box deck beam:","the live-load factors do not use the section (sheet DB 06: the same strip for solid and box deck beams). A of sheet DB 04 is used only for the self-weight shown for reference; the printed properties are those of an 8½ in top flange, which sheet DB 01 dimensions 6½ in (a difference inside the guide)."]]:[])]);
+      if(bm) pciJointWarn(bm,a.pcjKind); }
     [["left",0],["right",p.Nb-1]].forEach(([nm,j])=>{ const o=nm==="left"?p.OL:p.OR, r=nm==="left"?p.rL:p.rR, S1=nm==="left"?p.spacings[0]:p.spacings[p.spacings.length-1], X=o-r+S1/2;
       if(X<=1e-9) warn(`The ${nm} traffic face is at or beyond the centerline of the first closure joint (X = ${f2(X)} ft): the ${nm} fascia beam's live-load factor is taken as 0 (X = 0, DB 06). Check the deck edge, overhang and railing inputs.`); });
     if(Math.max(p.skew||0,p.skewV||0)>45+1e-9) warn(`Skew θ = ${f0(Math.max(p.skew||0,p.skewV||0))}° exceeds the 45° PCI Northeast recommends for deck beams (PCINER-25-DB, FAQ: bridge geometry 2). The factors are computed all the same; no skew factor is applied.`);
@@ -2488,9 +2506,10 @@ function steelDims(p){
   if(q&&q.src==="plate") return {bt:q.bt,tt:q.tt,bb:q.bb,tb:q.tb,tw:q.tw};
   return {bt:0.35*p.depth,tt:0.03*p.depth,bb:0.35*p.depth,tb:0.03*p.depth,tw:0.015*p.depth};
 }
-/* the width of a box or deck beam, in: the PCI Northeast beam picked (type sdb), else the b entered (types f, g) or of the library pick */
+/* the width of a box or deck beam, in: the PCI Northeast beam picked (types sdb, bc), else the b entered (types f, g) or of the library pick */
 function figBoxB(p){
-  if(p.type==="sdb"){ try{ const b=window.SharedPcine&&$("pcjBeam")&&$("pcjBeam").value?SharedPcine.beam($("pcjBeam").value):null; if(b&&b.w>0) return b.w; }catch(e){} return Math.max(12,12*Math.min(...p.spacings.filter(v=>v>0))-1); }
+  const q=pciPick(p); if(q) return q.w;
+  if(p.type==="sdb") return Math.max(12,12*Math.min(...p.spacings.filter(v=>v>0))-1);
   return p.boxB>0?p.boxB:48;
 }
 /* top flange width, in (the haunch is drawn this wide when no b_f is entered) */
@@ -2510,6 +2529,9 @@ function drawBeam(p,cx,topY,k,hL,hR){
   if(shape==="deck-solid") return R(cx-w/2,topY,w,h);
   if(shape==="deck-voided"){ const n=b>=42?3:2, dia=Math.max(0,Math.min(d-9,(b-12)/n-3)); let o=R(cx-w/2,topY,w,h);
     for(let i=0;i<n;i++) o+=`<circle cx="${n1(cx+(i-(n-1)/2)*(b-10)/n*k)}" cy="${n1(topY+h/2)}" r="${n1(dia/2*k)}"${V}/>`; return o; }
+  const q=pciPick(p), G=q&&q.fam!=="solid"&&SharedPcine.BOXG;   // PCIBX: the outline of sheet DB 01: void 3 x 3 in chamfers; the spread box recessed 3/4 in over the top flange
+  if(G&&d>G.top+G.bot+2*G.ch){ const x=b/2, r=q.fam==="spread"?G.key:0, v=x-G.web, y0=G.top, y1=d-G.bot, c=G.ch, at=P=>poly(P.concat(P.slice().reverse().map(([a,y])=>[-a,y])).map(([a,y])=>[cx+a*k,topY+y*k]));
+    return at([[x-r,0],[x-r,G.top],[x,G.top],[x,d]])+at([[v-c,y0],[v,y0+c],[v,y1-c],[v-c,y1]]).replace("/>",V+"/>"); }
   const tw=5, tf=5.5; return R(cx-w/2,topY,w,h)+(b>2*tw&&d>2*tf?R(cx-w/2+tw*k,topY+tf*k,w-2*tw*k,h-2*tf*k,V):"");
 }
 function rect(x,y,w,h){return `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;}
@@ -2541,7 +2563,7 @@ const nmOf=p=>i=>(p.type==="d"?"W":"B")+(i+1);
 function xsecSVG(p,geo,md,W,ui){
   const selJ=md?md.j:-1, padX=68, slabType=(p.type==="slab"), isCell=(p.type==="d"), shape=(slabType||isCell)?null:p.beamShape, nm=nmOf(p);
   const th=(BEAM_SLAB.has(p.type)&&kgMode()!=="simple"&&$("th")&&+$("th").value>0)?+$("th").value:0;   // the haunch, in
-  const noDeck=(p.type==="g"||p.type==="sdb")&&!(p.ts>0), dFt=slabType?0:p.depth/12;
+  const pci=pciPick(p), noDeck=(p.type==="g"||p.type==="sdb"||!!pci)&&!(p.ts>0), dFt=slabType?0:p.depth/12;
   // one scale for the deck, the beams and the spacings, the depth kept within 210 px
   let sc=Math.min((W-2*padX)/geo.Wdeck,210/Math.max(0.1,(p.ts+th)/12+dFt));
   if(window.MD&&MD.headroom){ try{ const h=MD.headroom(p,geo,sc); if(h>300) sc*=300/h; }catch(e){} }   // RLFNC: a tall fence, at the same scale, within 300 px
@@ -2567,6 +2589,8 @@ function xsecSVG(p,geo,md,W,ui){
     const u=girderU(p,geo), k=sc/12, N=p.Nb;
     if(isCell){ const tb=Math.max(6,deckH*0.8); s+=`<rect x="${(X(u[0])-5).toFixed(1)}" y="${(bot-tb).toFixed(1)}" width="${((u[N-1]-u[0])*sc+10).toFixed(1)}" height="${tb.toFixed(1)}" fill="${C.girderInt}"/>`; }
     const minBay=N>1?Math.min(...p.spacings)*sc:drawnW;
+    if(pci) p.spacings.forEach((S,i)=>{ const hw=(pci.w/2-(pci.fam==="spread"?SharedPcine.BOXG.key:0))*k, x0=X(u[i])+hw, x1=X(u[i+1])-hw;   // PCIBX: the closure joints (sheet DB 09), behind the beams
+      if(x1>x0) s+=`<rect class="xs-joint" x="${x0.toFixed(1)}" y="${beamTop.toFixed(1)}" width="${(x1-x0).toFixed(1)}" height="${(pci.fam==="spread"?SharedPcine.BOXG.top*k:beamH).toFixed(1)}" fill="${C.deck}" stroke="${C.deckEdge}" stroke-width="0.6"/>`; });
     u.forEach((x,i)=>{ const cx=X(x), isSel=(i===selJ), col=isSel?C.load:((i===0||i===N-1)?C.girder:C.girderInt);
       if(th>0){ const hb=(bf>0?bf:figTopB(p))*k; if(hb>0) s+=`<rect x="${(cx-hb/2).toFixed(1)}" y="${(deckY+deckH).toFixed(1)}" width="${hb.toFixed(1)}" height="${(th*k).toFixed(1)}" fill="${C.deck}" stroke="${C.deckEdge}" stroke-width="0.6"/>`; }
       if(isCell) s+=`<rect x="${(cx-5).toFixed(1)}" y="${beamTop.toFixed(1)}" width="10" height="${beamH.toFixed(1)}" fill="${col}"/>`;
@@ -2585,12 +2609,12 @@ function xsecSVG(p,geo,md,W,ui){
   H=Math.round(H);
   const ctx={p,geo,X,sc,deckY,deckH,beamTop,beamH,W,H,slabType,beams:!!(shape||isCell)};
   if(ui){ XS.ctx=ctx; s+=xsLayersSVG(); }
-  let cap=`Figure 1 — Typical cross-section: ${slabType?"":p.Nb+" × "}${family}${slabType?"":` (d=${+(+p.depth).toFixed(2)}″)`}, ${+(+p.ts).toFixed(2)}″ ${p.type==="g"||p.type==="sdb"?"slab thickness entered":"deck"}, S_avg=${f2(geo.Savg)} ft, d_e=${f2(geo.deGov)} ft`;
+  let cap=`Figure 1 — Typical cross-section: ${slabType?"":p.Nb+" × "}${family}${slabType?"":` (d=${+(+p.depth).toFixed(2)}″)`}, ${+(+p.ts).toFixed(2)}″ ${p.type==="g"||p.type==="sdb"||pci?"slab thickness entered":"deck"}, S_avg=${f2(geo.Savg)} ft, d_e=${f2(geo.deGov)} ft`;
   if(mdC){ const seen=[], names=[];
     mdC.cls.forEach(k=>{ if(k&&seen.indexOf(k)<0){ seen.push(k); const c=mdC.CLS[k]; if(c) names.push(`${c.ab} = ${c.lbl}`); } });
     cap+=`  ·  ${mdC.adjacent?`Adjacent box/deck beam system — MassDOT §3.8 (cross-section f/g)`:`Beam-slab system — MassDOT §3.5.3`}.  Beam types — ${names.join("; ")}.`; }
   if(barOn) cap+=`  ·  Bars under each girder: M = g_M, V = g_V, Δ = g_Δ, to one scale.`;
-  if(!slabType) cap+=`  ·  Deck, spacings and beam ${shape==="next"?"depth and stem spacing to one scale; NEXT flanges drawn to meet midway between the beams":"section to one scale"}; railings and fences at their real size${shape==="box"||shape==="deck-voided"?"; voids schematic":""}${isCell?"; webs and bottom slab schematic":""}.`;
+  if(!slabType) cap+=`  ·  Deck, spacings and beam ${shape==="next"?"depth and stem spacing to one scale; NEXT flanges drawn to meet midway between the beams":"section to one scale"}; railings and fences at their real size${pci?`; ${pci.name} with its closure joints (PCI sheets ${pci.dwg}, DB 09)`:""}${(shape==="box"&&!(pci&&pci.fam!=="solid"))||shape==="deck-voided"?"; voids schematic":""}${isCell?"; webs and bottom slab schematic":""}.`;
   return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">${s}</svg>`,H,ctx,cap};
 }
 
@@ -3521,7 +3545,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       swSpecial:chk("swSpecial"),
       pedPsf:num("pedPsf"), fwsPsf:num("fwsPsf"), swMountH:num("swMountH")||8, sipPsf:num("sipPsf"), sipBf:num("sipBf"),   // LLOW (2026-12-01)
       sofFL:num("sofFL"), sofBL:num("sofBL"), sofFR:num("sofFR"), sofBR:num("sofBR"),   // LLSOF (2026-12-03): overhang soffit depths (in), 0 = none
-      pcjBeam:val("pcjBeam")||"", pcjKind:val("pcjKind")==="uhpc"?"uhpc":"conv", pcjWc:num("pcjWc"),   // PCINE-SH (2026-12-10): PCI Northeast closure joints (type sdb)
+      pcjBeam:val("pcjBeam")||"", pcjKind:val("pcjKind")==="uhpc"?"uhpc":"conv", pcjWc:num("pcjWc"),   // PCINE-SH (2026-12-10): PCI Northeast closure joints (types sdb, bc)
       uwConc:num("uwConc")||0.150, uwWS:num("uwWS")||0.140
     }, e);   // e supplies curbL/curbWL/curbTL/…, railL/railOffL/railPlfL/…, swIncL/swL/swThkL/…
   }
@@ -3804,7 +3828,8 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     // DC1 base: deck slab by tributary area ONLY. Beam self-weight is deliberately EXCLUDED —
     // the design app applies the girder's own weight directly from its section, so including it
     // here would double-count it on handoff. selfWt is still reported for reference.
-    const tsFt=p.ts/12, steel=(p.beamShape==="steel-i"), selfUW=steel?0.490:concUW(), selfWt=(p.A||0)/144*selfUW;
+    const tsFt=p.ts/12, pcB=pciBeamOf(p.type,a.pcjBeam), pcX=!!pcB;   // PCIBX: a PCI Northeast beam picked: its own A (sheets DB 03 to DB 05)
+    const steel=!pcX&&p.beamShape==="steel-i", selfA=pcX?pcB.A:(p.A||0), selfUW=steel?0.490:concUW(), selfWt=selfA/144*selfUW;
     const deckDC1=ub.map((x,i)=>trib[i]*tsFt*concUW());
     /* LLOW (2026-12-01): stay-in-place forms, noncomposite DC1, on the clear bays, each half to the beam on either side (RIDOT BDM 3.3.1;
        the steel app's formula q_SIP/1000 × Σ(S − b_f)/2). 0 psf (every project saved before) adds nothing. */
@@ -3833,10 +3858,13 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
        picked: the closure-joint concrete, DC1 on the bare beams, as Prestressed Bridge Design (apps/ps-bridge/engine/pcine.js): each joint
        J = 12 S − b, A = J h + 2 t_k h_k (PCINER-25-DB sheet DB 09), each beam half of each joint beside it, w_i = (A_left + A_right)/2/144 × w_c;
        w_c = the entry, else γ_c (conventional) or 0.155 kcf (UHPC); b, h from sheet DB 03 (shared/pcine-deckbeams.js, one copy for both apps).
-       No beam picked (every project saved before): nothing added. */
-    const SPc=(typeof window!=="undefined"&&window.SharedPcine)||null, pcB=(p.type==="sdb"&&SPc&&a.pcjBeam)?SPc.beam(a.pcjBeam):null;
+       No beam picked (every project saved before): nothing added.
+       PCIBX (2026-12-24): also the box deck beams (BDB, sheet DB 04; type sdb, the same joint) and the spread box deck beams (SBDB, sheet DB 05;
+       type bc): J = 12 S − (b − 1.5), A = 8.5 J (jointSpread), as Prestressed Bridge Design. */
+    const SPc=(typeof window!=="undefined"&&window.SharedPcine)||null;
     const pcj=pcB&&N>=2?(()=>{ const uh=a.pcjKind==="uhpc", wcE=+a.pcjWc>0?+a.pcjWc:null, wc=wcE!=null?wcE:(uh?SPc.UHPC_WC:concUW()), bs=ub.slice(1).map((x,i)=>x-ub[i]);
-      const r=SPc.jointLoads(bs,pcB.w,pcB.h,wc); return {beam:pcB,kind:uh?"uhpc":"conv",wc,wcSrc:wcE!=null?"entered":(uh?"uhpc":"deck"),bays:bs,joints:r.joints,w:r.w,lim:SPc.JOINT[uh?"uhpc":"conv"]}; })():null;
+      const js=pcB.fam==="spread"?bs.map(S=>SPc.jointSpread(S,pcB.w)):null, r=js?{joints:js,w:ub.map((_,i)=>((i>0?js[i-1].A:0)+(i<N-1?js[i].A:0))/2/144*wc)}:SPc.jointLoads(bs,pcB.w,pcB.h,wc);
+      return {beam:pcB,kind:uh?"uhpc":"conv",wc,wcSrc:wcE!=null?"entered":(uh?"uhpc":"deck"),bays:bs,joints:r.joints,w:r.w,lim:pciJointLim(pcB,a.pcjKind)}; })():null;
     const dc1=deckDC1.map((v,i)=>v+sip[i]+haunch[i]+sof[i]+(pcj?pcj.w[i]:0));
     const dc2=ub.map(()=>0), dw=ub.map(()=>0), pl=ub.map(()=>0);
     const loads=allLoads(p,geo);
@@ -3848,7 +3876,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     });
     const rows=ub.map((x,i)=>({i,x,cls:cls[i],trib:trib[i],deckDC1:deckDC1[i],dc1:dc1[i],dc2:dc2[i],dw:dw[i],pl:pl[i],
       dcTot:dc1[i]+dc2[i],total:dc1[i]+dc2[i]+dw[i]+pl[i]}));
-    return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,haunch,thIn,sof,sofSide,pcj,cls,ctW,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
+    return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,haunch,thIn,sof,sofSide,pcj,cls,ctW,selfWt,selfA,selfOf:pcX?pcB.name:"",steel,selfUW,tsFt,loads,perLoad,CLS};
   }
   /* RLFNC: Figure 1c, the two deck edges enlarged: the curb, sidewalk, railing or barrier and fence at one scale, their heights, load points and weights */
   function edgeSVG(p,geo,W){ const {F,a}=footprints(p,geo), n1=v=>v.toFixed(1), n2=v=>+(+v).toFixed(2), fr=v=>{ const q=Math.round(v*8), w=Math.floor(q/8); return w+["","⅛","¼","⅜","½","⅝","¾","⅞"][q-8*w]; }, sides=["L","R"].map(sd=>({sd,E:edgeParts(a,sd),
@@ -3912,6 +3940,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   const fenceFill=sd=>{ const Q=RL&&RL.fence($("fenceType"+sd).value); if(Q) $("fencePlf"+sd).value=String(Q.lbft/1000); };
   ["L","R"].forEach(sd=>{ const on=(id,f)=>{ const e=$(id); if(e) e.addEventListener("change",f); };   // before wire()'s listeners, which recalculate
     on("railType"+sd,()=>railFill(sd)); on("fenceType"+sd,()=>fenceFill(sd)); });
+  if($("pcjBeam")) $("pcjBeam").addEventListener("change",()=>{ const b=pciBeamOf($("bridgeType").value,$("pcjBeam").value); if(b){ $("depth").value=b.h; $("beamShape").value=b.fam==="solid"?"deck-solid":"box"; } });   // PCIBX: as a library pick (applySection)
   document.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.target.closest("button[data-rl],button[data-fn]"); if(!b) return;
     if(b.dataset.rl) railFill(b.dataset.rl); else fenceFill(b.dataset.fn); try{ run(); }catch(x){} if(typeof scheduleAutosave==="function") scheduleAutosave(); });
   window.MD={edgeSVG,edgeStack,edgeParts,fenceAt,railStd,railSteps,barsSVG,classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS,footprints,heights};   // LLXI: footprints, heights
@@ -4032,12 +4061,12 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
           ["Curbs, railings / barriers, sidewalk slabs:","60 % to the fascia beam of that side (or evenly to every beam under a sidewalk that spans two or more beams), 40 % evenly to the interior beams that do not carry it."],
           ["Median and other permanent items:","60 % evenly to the beams carrying it, 40 % evenly to all the other beams."],
           ["Pedestrian LL:","to the two adjacent beams by the lever rule (RIDOT BDM 3.4.1.6)."],
-          ["Deck slab:","DC1 = deck slab by tributary area only — <b>beam self-weight is not included</b>."]])
+          ["Deck slab:","DC1 = deck slab by tributary area"+(D.pcj?", plus the PCI Northeast closure-joint concrete (half of each joint to the beam on either side, PCI sheet DB 09)":" only")+" — <b>beam self-weight is not included</b>."]])
       : mm ? llNL("Method: MassDOT §3.5.3.",[["Wearing surface (DW):","distributed equally to all beams."],
           ["Pile-cap analogy, by beam class (3.5.3.4, 3.5.3.5):","curbs, railings, fences, sidewalk slabs and median (DC2) and pedestrian LL: the <b>pile-cap analogy</b> (A = 1 for all beams, group centroid, <b>no uplift relief</b>) for the exterior beams, the 1st interior roadway beam and the sidewalk beams; <b>P/N</b> for the other interior beams, and for the exterior safety-curb beam under the pedestrian load."],
           ["Deck slab:","DC1 = deck slab by tributary area, plus the haunch t<sub>h</sub> × b<sub>f</sub>, any stay-in-place forms and the soffit concrete of a thickened overhang on the exterior beam of that side (3.5.3.3)"+(D.pcj?", and the PCI Northeast closure-joint concrete (half of each joint to the beam on either side, PCI sheet DB 09)":"")+" — <b>beam self-weight is not included</b>."]])
       : llNL("Method: typical AASHTO (all-equal).",[["Equal shares:","all superimposed dead load (DC2 + DW) and pedestrian LL are distributed <b>equally</b> to every beam (Σ/N)."],
-          ["Deck slab:","DC1 = deck slab by tributary area only — <b>beam self-weight is not included</b>."]]);
+          ["Deck slab:","DC1 = deck slab by tributary area"+(D.pcj?", plus the PCI Northeast closure-joint concrete (half of each joint to the beam on either side, PCI sheet DB 09)":" only")+" — <b>beam self-weight is not included</b>."]]);
     if(noDeckTs(p)) $("mdDistNote").insertAdjacentHTML("afterbegin",'<div class="llNLa">'+subTxt(noDeckMsg(p))+"</div>");   // LLDSP (2026-12-24)
     body.innerHTML=rows.map(r=>{ const cc=CLS[r.cls]||CLS.interior;
       return `<tr><td style="font-weight:600">B${r.i+1}</td>
@@ -4054,7 +4083,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       ["RIDOT 60 / 40:","0.6P evenly to the beams carrying the load, 0.4P evenly to the others (interior beams only for a curb, railing, fence or sidewalk), RIDOT BDM 3.3.1."],
       ["Two adjacent beams:","split by position to the beams either side; a load on an overhang is levered about the first interior beam: P(1+a/S) to the exterior beam; the relief −P·a/S on the first interior beam is ignored (taken as 0, conservative), so the shares of such a load add up to more than P."],
       ["Deck slab:",`<b>DC1 shown here = deck slab by tributary area only</b> (t<sub>s</sub>=${p.ts}″ × ${f3(concUW())} kcf) <i>plus</i> any DC1-category loads you add.`],
-      ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app, so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
+      ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app, so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(D.selfA)} in²${D.selfOf?" ("+D.selfOf+")":""} × ${D.steel?'0.490':'0.150'} kcf).`],
       ["Overhang soffit:","the concrete of a thickened overhang below the deck slab (MassDOT 3.5.3.3): γ<sub>c</sub> × (overhang − b<sub>f</sub>/2) × [(t<sub>fascia</sub> + t<sub>flange</sub>)/2 − t<sub>s</sub>], DC1 on the exterior beam of that side only, when both depths are entered (any owner); the taper is taken to end at the edge of the exterior beam's top flange (b<sub>f</sub> from the stay-in-place row; 0 = to the beam centreline)."],
       ["Railings and barriers:","picking a type fills in MassDOT's values (Bridge Manual Part II, Ch. 12, April 2024; any of them can be changed): the steel S3-MTL4 85 lb/ft on a curb or 90 lb/ft on a sidewalk (Dwg. 12.1.1 Note 10, 6'-6\" posts), at the middle of its base plate; a concrete barrier the larger of its outline × γ<sub>c</sub> and Note 10, at its centroid, with its own curb (so the curb of that side is unticked) and without a hand rail; barrier heights are above the wearing surface entered (3 in if none) or the sidewalk."],
       ["Traffic face of a railing:","the face of the curb or barrier base at the roadway; for the S3-MTL4 not less than the 16½ in to the front of its rails."],
@@ -4127,7 +4156,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,
         `<tr>${L1}w<sub>DC1,i</sub> — deck slab (klf)</td>${rows.map(r=>`<td>${f3(r.deckDC1)}</td>`).join("")}</tr>`),
       note:llNL("Beam self-weight is deliberately excluded from DC1.",[["Why:","the design app applies the girder's own weight directly from its section properties, so carrying it here would double-count it on handoff."],   // LLNL
-        ["For reference only:",`the current section (A = ${f2(p.A||0)} in², ${D.steel?"steel 0.490":("concrete "+f3(concUW()))} kcf) would weigh ${f3(D.selfWt)} klf per beam.`],
+        ["For reference only:",`the current section (${D.selfOf?D.selfOf+", ":""}A = ${f2(D.selfA)} in², ${D.steel?"steel 0.490":("concrete "+f3(concUW()))} kcf) would weigh ${f3(D.selfWt)} klf per beam.`],
         ["Also not auto-generated:","diaphragms — add them as DC1 rows in the loads table if they govern (the haunch, stay-in-place forms and overhang soffit concrete have their own steps below when entered)."]])});
     if(D.ctW) st.push({title:"CTDOT 4.6.2.2.1aCT — loads in proportion to each box's I",ref:"CTDOT BRSDM Vol. 2 4.6.2.2.1aCT",   // LLCT (2026-12-01)
       tex:`DL_k=DL_{total}\\,\\dfrac{I_k}{\\sum_{i=1}^{n} I_i}`,
@@ -4148,13 +4177,13 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       vars:[{s:"a_{oh}",d:"overhang, deck edge to the exterior beam's centreline",v:f2(o.ov),u:" ft"},{s:"b_f",d:"girder top width (stay-in-place row)",v:f2(D.sipBf*12),u:" in"},
             {s:"t_{fascia}",d:"overhang depth at the deck edge",v:f2(o.tf),u:" in"},{s:"t_{flange}",d:"overhang depth at the edge of the top flange",v:f2(o.tb),u:" in"},{s:"t_s",d:"deck slab thickness (already in the deck DC1)",v:f2(p.ts),u:" in"}],
       note:"The soffit concrete of a thickened overhang (MassDOT 3.5.3.3), tapering from the fascia to the edge of the exterior beam's top flange: only the concrete below the deck slab is added (the slab over the overhang is in the tributary deck DC1), as a trapezoid of mean depth d; all of it to the exterior beam of this side, added to its DC1. A mean depth below t_s adds nothing (taken as 0)."}));
-    if(D.pcj){ const q=D.pcj, k0=q.joints[0], u=q.beam;   // PCINE-SH (2026-12-10)
+    if(D.pcj){ const q=D.pcj, k0=q.joints[0], u=q.beam, sp=u.fam==="spread";   // PCINE-SH (2026-12-10)
       st.push({title:`DC1 — PCI Northeast closure joints (${u.name}, ${q.kind==="uhpc"?"UHPC":"conventional"})`,ref:"PCI PCINER-25-DB DB 09",
-        tex:`\\begin{aligned} J&=12S-b=12(${f3(k0.S)})-${f2(u.w)}=${f2(k0.J)}\\ ${T("in")}\\\\ A_j&=J\\,h+2t_k(h-a_t-a_b-t_k)=${f2(k0.J)}(${f2(u.h)})+2(0.75)(${f3(k0.hk)})=${f1(k0.A)}\\ ${T("in")}^2\\\\ w_{cj}&=\\dfrac{A_{j,left}+A_{j,right}}{2\\times144}\\,w_c\\;\\Rightarrow\\;\\text{interior: }\\dfrac{2(${f1(k0.A)})}{288}(${f3(q.wc)})=${f3(2*k0.A/288*q.wc)}\\ ${T("klf")}\\end{aligned}`,
-        vars:[{s:"b, h",d:`beam width and depth (${u.name}, PCI sheet DB 03)`,v:`${f2(u.w)}, ${f2(u.h)}`,u:" in"},{s:"t_k, a_t, a_b",d:"shear-key recess depth, from the top, from the bottom (sheet DB 09)",v:"0.75, 3.125, 3.75",u:" in"},
+        tex:`\\begin{aligned} ${sp?`J&=12S-(b-2t_k)=12(${f3(k0.S)})-(${f2(u.w)}-2(0.75))=${f2(k0.J)}\\ ${T("in")}\\\\ A_j&=8.5\\,J=8.5(${f2(k0.J)})=${f1(k0.A)}\\ ${T("in")}^2`:`J&=12S-b=12(${f3(k0.S)})-${f2(u.w)}=${f2(k0.J)}\\ ${T("in")}\\\\ A_j&=J\\,h+2t_k(h-a_t-a_b-t_k)=${f2(k0.J)}(${f2(u.h)})+2(0.75)(${f3(k0.hk)})=${f1(k0.A)}\\ ${T("in")}^2`}\\\\ w_{cj}&=\\dfrac{A_{j,left}+A_{j,right}}{2\\times144}\\,w_c\\;\\Rightarrow\\;\\text{interior: }\\dfrac{2(${f1(k0.A)})}{288}(${f3(q.wc)})=${f3(2*k0.A/288*q.wc)}\\ ${T("klf")}\\end{aligned}`,
+        vars:[{s:"b, h",d:`beam width and depth (${u.name}, PCI sheet ${u.dwg})`,v:`${f2(u.w)}, ${f2(u.h)}`,u:" in"},sp?{s:"t_k, 8.5",d:"recess of the side faces over the top flange, and the flange's depth = the joint's (sheets DB 01, DB 09)",v:"0.75, 8.5",u:" in"}:{s:"t_k, a_t, a_b",d:"shear-key recess depth, from the top, from the bottom (sheet DB 09)",v:"0.75, 3.125, 3.75",u:" in"},
               {s:"w_c",d:q.wcSrc==="entered"?"joint concrete unit weight (entered)":(q.wcSrc==="uhpc"?"UHPC unit weight (default)":"joint concrete = γ_c (conventional)"),v:f3(q.wc),u:" kcf"}],
         extra:tbl(`<th style="text-align:left">Beam</th>${bh}`,`<tr>${L1}w<sub>cj,i</sub> (klf)</td>${rows.map((r,i)=>`<td>${f3(q.w[i])}</td>`).join("")}</tr>`),
-        note:`The concrete of the closure joints between the PCI Northeast deck beams (PCINER-25-DB sheet DB 09): each joint is J = 12 S − b wide at the top (the neighbouring beam the same width, DB 02), the full beam depth plus the two shear-key recesses; each beam carries half of each joint beside it (a fascia beam half of one), as DC1 on the bare beams; as Prestressed Bridge Design (shared/pcine-deckbeams.js). DB 09 recommends ${f1(q.lim.min)}–${f1(q.lim.max)} in for ${q.lim.name}.`}); }
+        note:`The concrete of the closure joints between the PCI Northeast ${sp?"spread box ":""}deck beams (PCINER-25-DB sheet DB 09): each joint is ${sp?"J = 12 S − (b − 1.5 in) wide, between the faces recessed ¾ in (the neighbouring beam the same width), and as deep as the 8½ in top flange":"J = 12 S − b wide at the top (the neighbouring beam the same width, DB 02), the full beam depth plus the two shear-key recesses"}; each beam carries half of each joint beside it (a fascia beam half of one), as DC1 on the bare beams; as Prestressed Bridge Design (shared/pcine-deckbeams.js). DB 09 recommends ${q.lim.txt} for ${q.lim.name}.`}); }
 
     /* --- 4D.3 pile-cap group properties --- */
     st.push({title:"Beam group properties — pile-cap analogy",ref:"MassDOT §3.5.3.4",
@@ -4344,8 +4373,13 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
 
   /* PCINE-SH (2026-12-10): the PCI Northeast closure-joint rows, shown for type sdb; the beam list from shared/pcine-deckbeams.js */
   function pcjOpts(){ const s=$("pcjBeam"); if(!s||!window.SharedPcine||s.options.length>1) return;
-    window.SharedPcine.beams().forEach(b=>{ const o=document.createElement("option"); o.value=b.name; o.textContent=b.name; s.appendChild(o); }); }
-  function pcjUI(p){ pcjOpts(); const on=p.type==="sdb"; ["pcjRow1","pcjRow2"].forEach(id=>{ const e=$(id); if(e) e.style.display=on?"":"none"; }); }
+    const P=window.SharedPcine, bx=k=>P.boxes().filter(b=>b.kind===k);   // PCIBX: a group for each kind, with the cross-section type that takes it
+    [["sdb","Solid deck beams (DB 03)",P.beams()],["sdb","Box deck beams (DB 04)",bx("box")],["bc","Spread box deck beams (DB 05)",bx("spread")]].forEach(([ty,lb,L])=>{ const g=document.createElement("optgroup"); g.label=lb; g.dataset.type=ty;
+      L.forEach(b=>{ const o=document.createElement("option"); o.value=b.name; o.textContent=b.name; g.appendChild(o); }); s.appendChild(g); }); }
+  function pcjUI(p){ pcjOpts(); const on=p.type==="sdb"||p.type==="bc", s=$("pcjBeam"); ["pcjRow1","pcjRow2"].forEach(id=>{ const e=$(id); if(e) e.style.display=on?"":"none"; });
+    if(!on||!s) return;   // PCIBX: only the beams this type takes; a beam of the other type is not used by it, so the list goes back to none
+    s.querySelectorAll("optgroup").forEach(g=>{ g.hidden=g.disabled=g.dataset.type!==p.type; }); if(s.value&&!pciBeamOf(p.type,s.value)) s.value="";
+    if($("pcjSub")) $("pcjSub").textContent=p.type==="bc"?"spread box deck beams: DC1, joints between the beams (PCI DB 05 / DB 09); none = not a PCI beam":"DC1, joints between the beams (PCI DB 03, DB 04 / DB 09)"; }
   function renderMD(){
     let p,geo; try{ p=readInputs(); geo=computeBridge(p).geo; }catch(e){ return; }
     const K=classify(p,geo);
@@ -4385,7 +4419,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       const setC=(id,v)=>{ const el=document.getElementById(id); if(el&&v!==undefined) el.checked=!!v; };
       setV("mdMethod",a.method); setV("wsThk",a.wsThk); [["fwsPsf",0],["swMountH",8],["sipPsf",0],["sipBf",0],["sofFL",0],["sofBL",0],["sofFR",0],["sofBR",0]].forEach(([id,d])=>{ const e=document.getElementById(id); if(e) e.value=(a[id]!=null&&isFinite(+a[id]))?a[id]:d; });   // LLOW: absent = the defaults
       { pcjOpts(); const pb=document.getElementById("pcjBeam"), pk=document.getElementById("pcjKind"), pw=document.getElementById("pcjWc");   // PCINE-SH: absent = none / conventional / blank
-        if(pb) pb.value=(window.SharedPcine&&window.SharedPcine.beam(a.pcjBeam))?a.pcjBeam:""; if(pk) pk.value=a.pcjKind==="uhpc"?"uhpc":"conv"; if(pw) pw.value=(a.pcjWc!=null&&isFinite(+a.pcjWc)&&+a.pcjWc>0)?a.pcjWc:""; }
+        if(pb) pb.value=(window.SharedPcine&&(window.SharedPcine.beam(a.pcjBeam)||window.SharedPcine.box(a.pcjBeam)))?a.pcjBeam:""; if(pk) pk.value=a.pcjKind==="uhpc"?"uhpc":"conv"; if(pw) pw.value=(a.pcjWc!=null&&isFinite(+a.pcjWc)&&+a.pcjWc>0)?a.pcjWc:""; }
       setV("medW",a.medW); setV("medThk",a.medThk); setV("pedPsf",a.pedPsf);
       setC("medJoint",a.medJoint); setC("swSpecial",a.swSpecial);
       setC("curbL",a.curbL); setV("curbWL",a.curbWL); setV("curbTL",a.curbTL);
@@ -4647,6 +4681,7 @@ function model(){
     if(beam) kv.push(["Slab thickness t_s",N(p.ts,2)+" in"],["Beam I / A / e_g",SharedSteps.g(p.I,0).replace(/\{,\}/g,",")+" in⁴ / "+N(p.A,1)+" in² / "+N(p.eg,2)+" in"],["Modular ratio n",N(p.n,3)]);
     if(box) kv.push(["Box width b / I / J",N(p.boxB,2)+" in / "+SharedSteps.g(p.boxI,0).replace(/\{,\}/g,",")+" in⁴ / "+SharedSteps.g(p.boxJ,0).replace(/\{,\}/g,",")+" in⁴"]);
     if(p.type==="bc"||p.type==="d"||box) kv.push(["Beam depth d",N(p.depth,2)+" in"]);
+    { var pc=pciPick(p); if(pc) kv.push(["PCI Northeast beam",pc.name+": b "+N(pc.w,1)+" in, h "+N(pc.h,0)+" in, A "+N(pc.A,0)+" in² (PCINER-25-DB sheet "+pc.dwg+")"]); }   // PCIBX
     if(useLever) kv.push(["Gaps between adjacent trucks (wheel line to wheel line, ≥ 4 ft)",(p.truckGaps||[]).slice(0,Math.max(1,geo.NL-1)).map(function(g){ return N(Math.max(4,+g||4),1); }).join(", ")+" ft"]);
     if(p.fcGirder||p.fcDeck) kv.push(["f′c girder / deck",(p.fcGirder?N(p.fcGirder,1):"—")+" / "+(p.fcDeck?N(p.fcDeck,1):"—")+" ksi"]);
     var in1=[{type:"kv",rows:kv},{type:"note",text:"As entered in the [[tab:inputs|input panel]]. Every input, tab by tab, follows (1.2 on)."}];
@@ -4787,8 +4822,9 @@ function model(){
       w5.add({id:k+".w",label:"Overhang soffit concrete, "+sd+" side, on exterior beam "+BL(o.j)+" (DC1)",sym:"w_{sof}",eq:"\\gamma_{c} L_{taper} \\frac{d}{12}",sub:"("+N(gc,3)+")("+N(o.L,3)+")\\frac{"+N(o.d,3)+"}{12}",value:o.w,unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
     if(D.pcj){ var q=D.pcj, u=q.beam;   // PCINE-SH (2026-12-10): PCI Northeast closure joints (DC1)
       q.joints.forEach(function(jt,k){ var nm=BL(k)+"–B"+(k+2);
-        w5.add({id:"pcj.J"+(k+1),label:"PCI Northeast closure joint "+nm+": width at the top ("+u.name+", b = "+N(u.w,2)+" in)",sym:"J",eq:"12 S - b",sub:"12("+N(jt.S,3)+") - "+N(u.w,2),value:jt.J,unit:"in",d:2,ref:"PCI Northeast PCINER-25-DB sheet DB 09"});
-        w5.add({id:"pcj.A"+(k+1),label:"Closure joint "+nm+": area, the full depth h = "+N(u.h,2)+" in plus the two shear-key recesses",sym:"A_{j}",eq:"J h + 2 t_{k} (h - a_{t} - a_{b} - t_{k})",sub:N(jt.J,2)+"("+N(u.h,2)+") + 2(0.75)("+N(u.h,2)+" - 3.125 - 3.75 - 0.75)",value:jt.A,unit:"in^{2}",d:1,ref:"PCI Northeast PCINER-25-DB sheet DB 09"}); });
+        w5.add({id:"pcj.J"+(k+1),label:"PCI Northeast closure joint "+nm+": width at the top ("+u.name+", b = "+N(u.w,2)+" in)",sym:"J",eq:u.fam==="spread"?"12 S - (b - 2 t_{k})":"12 S - b",sub:"12("+N(jt.S,3)+") - "+(u.fam==="spread"?"("+N(u.w,2)+" - 2(0.75))":N(u.w,2)),value:jt.J,unit:"in",d:2,ref:"PCI Northeast PCINER-25-DB sheet DB 09"});
+        if(u.fam==="spread") w5.add({id:"pcj.A"+(k+1),label:"Closure joint "+nm+": area, as deep as the 8½ in top flange",sym:"A_{j}",eq:"8.5 J",sub:"8.5("+N(jt.J,2)+")",value:jt.A,unit:"in^{2}",d:1,ref:"PCI Northeast PCINER-25-DB sheet DB 09"});   // PCIBX
+        else w5.add({id:"pcj.A"+(k+1),label:"Closure joint "+nm+": area, the full depth h = "+N(u.h,2)+" in plus the two shear-key recesses",sym:"A_{j}",eq:"J h + 2 t_{k} (h - a_{t} - a_{b} - t_{k})",sub:N(jt.J,2)+"("+N(u.h,2)+") + 2(0.75)("+N(u.h,2)+" - 3.125 - 3.75 - 0.75)",value:jt.A,unit:"in^{2}",d:1,ref:"PCI Northeast PCINER-25-DB sheet DB 09"}); });
       rw.forEach(function(r,i){ var aL=i>0?q.joints[i-1].A:0, aR=i<rw.length-1?q.joints[i].A:0;
         w5.add({id:"pcj."+BL(i),label:"Closure-joint concrete on beam "+BL(i)+" (DC1; half of each joint beside it)",sym:"w_{cj}",eq:"\\frac{A_{j,left} + A_{j,right}}{2 \\times 144} w_{c}",sub:"\\frac{"+N(aL,1)+" + "+N(aR,1)+"}{288}("+N(q.wc,3)+")",value:q.w[i],unit:"klf",d:4,ref:"PCI Northeast PCINER-25-DB sheet DB 09"}); }); }
     rw.forEach(function(r,i){ w5.add({id:"dc1."+BL(i),label:"DC1, deck slab on the tributary width, beam "+BL(i),sym:"w_{DC1}",eq:"w_{trib}\\frac{t_{s}}{12}\\gamma_{c}",sub:N(r.trib,3)+"\\left(\\frac{"+N(p.ts,2)+"}{12}\\right)("+N(gc,3)+")",value:r.deckDC1,unit:"klf",d:4,ref:"MassDOT LRFD Bridge Manual Part I §3.5.3.3"}); });
@@ -4809,8 +4845,8 @@ function model(){
     if(it0.length) subs5.push({title:"Distribution method and the loads on the beams",items:it0});
     subs5.push({title:"Deck slab (DC1) on the tributary widths",items:[topics("dl",w5.steps,[{key:"trib",title:"Tributary deck widths",ref:"",ids:/^trib/}].concat(D.haunch.some(function(v){ return v>0; })?[{key:"hh",title:"Haunch (DC1)",ref:"MassDOT §3.5.3.3",ids:/^hh/}]:[]).concat(D.sipQ>0?[{key:"sip",title:"Stay-in-place forms (DC1)",ref:"RIDOT BDM 3.3.1",ids:/^sip/}]:[]).concat(D.sofSide.length?[{key:"sof",title:"Overhang soffit concrete (DC1, exterior beam)",ref:"MassDOT §3.5.3.3",ids:/^sof/}]:[]).concat(D.pcj?[{key:"pcj",title:"PCI Northeast closure joints (DC1)",ref:"PCI PCINER-25-DB DB 09",ids:/^pcj/}]:[]).concat([{key:"dc1",title:"DC1, deck slab",ref:"MassDOT §3.5.3.3",ids:/^dc1/}])),
       {type:"note",text:"Beam self-weight and the distribution method:"},   // LLNL: a lead and a list (one Report line each)
-      {type:"note",text:"• Beam self-weight: not included in DC1 (the design app applies it from the section): "+N(D.selfWt,3)+" klf per beam, for reference."},
-      {type:"note",text:"• PCI Northeast closure joints (type: PCI Northeast deck beams): "+(D.pcj?"the joint concrete is added to DC1 ("+D.pcj.beam.name+", "+(D.pcj.kind==="uhpc"?"UHPC":"conventional")+" joints, w_c = "+N(D.pcj.wc,3)+" kcf): each joint J = 12 S − b wide, the full beam depth plus the two shear-key recesses (PCINER-25-DB sheet DB 09), half of each joint to the beam on either side; as Prestressed Bridge Design.":(p.type==="sdb"?"no PCI Northeast beam picked: the joint concrete is not added (enter it as DC1 line loads).":"not this type."))},
+      {type:"note",text:"• Beam self-weight: not included in DC1 (the design app applies it from the section): "+N(D.selfWt,3)+" klf per beam"+(D.selfOf?" ("+D.selfOf+", A = "+N(D.selfA,0)+" in²)":"")+", for reference."},
+      {type:"note",text:"• PCI Northeast closure joints (types: PCI Northeast deck beams; (b/c) with a spread box deck beam picked): "+(D.pcj?"the joint concrete is added to DC1 ("+D.pcj.beam.name+", "+(D.pcj.kind==="uhpc"?"UHPC":"conventional")+" joints, w_c = "+N(D.pcj.wc,3)+" kcf): each joint "+(D.pcj.beam.fam==="spread"?"J = 12 S − (b − 1.5 in) wide and 8½ in deep":"J = 12 S − b wide, the full beam depth plus the two shear-key recesses")+" (PCINER-25-DB sheet DB 09), half of each joint to the beam on either side; as Prestressed Bridge Design.":(p.type==="sdb"?"no PCI Northeast beam picked: the joint concrete is not added (enter it as DC1 line loads).":"not this type."))},
       {type:"note",text:"• Overhang soffit concrete (MassDOT 3.5.3.3): a thickened overhang tapering from the fascia to the edge of the exterior beam's top flange; only the concrete below the deck slab, γ_c × (overhang − b_f/2) × [(t_fascia + t_flange)/2 − t_s], DC1 on that side's exterior beam, when both depths are entered"+(D.sofSide.length?"":" (none entered)")+"."},
       {type:"note",text:"• Distribution method: "+(D.method==="aashto"?"typical AASHTO (all beams equal)":(D.method==="ridot"?"RIDOT Bridge Design Manual 3.3.1, 60 / 40":"MassDOT §3.5.3"))+"."},
       {type:"note",text:"• In the app: [[tab:dl|Dead load tab (3.6 distribution, 4D worked steps)]]."}]});
@@ -4897,7 +4933,7 @@ function model(){
   secs.push({title:"References",subs:[{title:"Codes and references cited",items:[{type:"table",head:["Reference","Provisions used"],rows:[
     ["AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024)","Art. 3.6.1.1.1, Table 3.6.1.1.2-1, Art. 3.6.1.3.1, Art. 3.6.1.4.3b, C3.6.1.1.2; Art. 4.6.2.2 (Tables 4.6.2.2.1-1, 4.6.2.2.1-3, C4.6.2.2.1-1, 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1; Eqs. 4.6.2.2.1-1, 4.6.2.2.1-2, C4.6.2.2.2d-1); Art. 4.6.2.3, Eqs. 4.6.2.3-1 and 4.6.2.3-2 (equivalent strip, CIP slab); Art. 4.6.3 (refined analysis, referred to only); Table 3.5.1-1 and Eq. 5.4.2.4-1 (w_c and E_c, modular ratio n)"],
     ["MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition, Part I","§3.5.3 (3.5.3.3–3.5.3.5, Fig. 3.5.3-1; dead-load distribution, pile-cap analogy), §3.8 (3.8.1.3, 3.8.2, Fig. 3.8.1-1; adjacent beam systems)"],
-    ["MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition, Part II","Dwg 10.1.5 (deck beam sections)"]]}]}]});
+    ["MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition, Part II","Dwg 10.1.5 (deck beam sections)"]].concat(p.type==="sdb"||pciPick(p)?[["PCI Northeast, Northeast Deck Beam Guide Details, PCINER-25-DB, 1st Ed. (12/15/2025)","Sheets DB 01, "+(p.type==="sdb"?"DB 03, DB 04 (section properties), DB 06 (live-load distribution)":"DB 05 (section properties)")+", DB 09 (closure joints)"]]:[])}]}]});
   var pj=meta("mProject"), st=meta("mStruct"), by=meta("mBy"), dt=meta("mDate"), ck=meta("mChk");
   return {title:"Live Load & Dead Load Distribution — Calculation Report",subtitle:pj||"Untitled",code:"AASHTO LRFD 10th Ed. (2024), Art. 4.6.2.2 · MassDOT Bridge Manual Part I §3.5.3",
     info:[["Project",pj],["Structure No.",st],["Calculated by",by],["Date",dt],["Checked by",ck],["Checked date",""]],

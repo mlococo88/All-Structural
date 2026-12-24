@@ -9228,3 +9228,64 @@ index 32153e4..953d349 100644
 - **Check case:** `node tests/smoke/spread-footing-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-24 — SFRV: calculation review, seven corrections   [CALC]
+- **Request:** engineer 2026-12-24: "do an indepth review of the app to verify engineering calculations …", then "Just fix all the issues you think need to be fixed and make any improvements you suggest".
+- **Test:** `tests/smoke/spread-footing-calc-review.mjs` works each check case below by hand and compares it with the tool.
+- **How verified:** all results (`computeAll`, `computePhase2`, `sfdDevAll`) of 28 projects (default, 24 random isolated and combined footings, wall, resultant off the footing, uplift) dumped before and after: only the values named below change. **Saved data (§5):** no key, field or format changed. **Other copies:** none.
+
+### SFRV-1. One-way shear: ρ_w and d of the tension steel at the section   [CALC, more conservative where the footing hogs]
+- **Where:** `computePhase2`, `directionDesign(dir)`. Anchor: `let maxV=0,govV=null,govVloc=null`.
+- **Before:** one capacity for the whole direction, always with the bottom mat: `const dV=dBot; const rhoW=(dV>0)?AsBot/(12*dV):0; … const phiV=0.75*Vc;` and the largest |V_u| of all sections: `const vv=Math.abs(pressShearBeyond(c.pp,dir,sc,side,c.nr.pl,c.nr)); if(vv>maxV){maxV=vv;govV=c;govVloc=sc;}`.
+- **After:** `vcap(As,d)` gives φV_c for one mat; `vSagCap=vcap(AsBot,dBot)`, `vHogCap=vcap(AsTop,dTop)`. At each critical section M_u (`pressMomentAbout`) decides: M_u < −0.01 k-ft → the top mat (and the section at d_top where that is the smaller d), else the bottom mat. The largest V_u/φV_c governs (`vG`). New fields `vAs, vd, vHogs, vM, vSag, vHog`; `rhoW, lam_s, vcCoef, Vc, phiV, maxV, govV, govVloc, dcrV` are those of the governing section.
+- **Governing provision:** ACI 318-19 22.5.5.1, Table 22.5.5.1(c), R22.5.5.1 (A_s in ρ_w is the longitudinal tension reinforcement), 22.5.5.1.3 (λ_s from d).
+- **Check case:** B 24 × L 8 × t 2.5 ft, two 18 in pedestals at x = ±9 ft, D 100 + L 70 k each, bottom x #8 @ 6, top x #6 @ 8, f'c 4000. Between the pedestals M_u = −334 k-ft, V_u ≈ 118.6 k. Before: ρ_w = 0.00516, φV_c = 120.5 k, D/C 0.98 PASS. After: d = 30 − 2 − 0.375 = 27.625 in, ρ_w = 0.66/(12·27.625) = 0.00199, λ_s = √(2/(1 + 2.7625)) = 0.729, φV_c = 0.75·8·0.729·0.00199^(1/3)·63.25·96·27.625/1000 = **92.3 k**, D/C **1.28 FAIL**.
+- **Hogging with no top bars:** ρ_w = 0, φV_c = 0, D/C = ∞; the row reads "hogging section with no top x-bars …; enter the top mat (sagging sections: DCR …)". The flexure row already failed such a direction (A_s < A_s,min, top).
+
+### SFRV-2. Passive resistance below the water table   [CALC, less resistance where d_w < D_f and f_p > 0]
+- **Where:** `computeAll`. Anchor: `const PpX=`.
+- **Before:** `const PpX=pf*0.5*Kp*gs*Df*Df*L; const PpY=pf*0.5*Kp*gs*Df*Df*B;`
+- **After:** `const wetP=dwc<Df, EpA=wetP?gs*dwc*dwc/2+gs*dwc*(Df-dwc)+(gs-gw)*(Df-dwc)*(Df-dwc)/2:0.5*gs*Df*Df;` and `PpX = wetP ? pf*Kp*EpA*L : (the old expression)`; `PpY` with B.
+- **Governing provision:** passive pressure on the vertical effective stress (Rankine; AASHTO LRFD 10th Ed. 3.11.3, 3.11.5.4). The water pressure is equal on the two faces and cancels. The height stays the full D_f (engineer decision Q-SF4).
+- **Check case:** φ 32° (K_p 3.255), γ 0.120, D_f 4 ft, L 8 ft, f_p 0.5: dry 0.5·3.255·8·(0.120·4²/2 = 0.96) = 12.50 k (unchanged). d_w = 0: 0.0576·16/2 = 0.461 → **6.00 k** (before 12.50). d_w = 2 ft: 0.240 + 0.480 + 0.115 = 0.835 → **10.87 k** (before 12.50).
+
+### SFRV-3. γ_f transfer: b_slab across the bars   [CALC where b_x ≠ b_y or the pedestal is near an edge]
+- **Where:** `computePhase2`, `punchAt`, `gfChk`. Anchor: `const bandY=`.
+- **Before:** `const bandY=Math.min(by+3*hIn,L*12); const bandX=Math.min(bx+3*hIn,B*12);` (the two sides exchanged: the x-bars, which carry M about y, are spaced along y).
+- **After:** `const sd=e=>Math.min(1.5*hIn,Math.max(e,0)); const bandY=bx+sd(edgeXpos)+sd(edgeXneg); const bandX=by+sd(edgeYpos)+sd(edgeYneg);`
+- **Governing provision:** ACI 318-19 8.4.2.2.3, Table 8.4.2.2.3 (cited before as 8.4.2.3.3).
+- **Check case:** pedestal 12 in (x) × 48 in (y), h 24 in, B 10, L 14 ft: x-bars b_slab = 48 + 72 = **120 in** (before 12 + 72 = 84); y-bars 12 + 72 = **84 in** (before 120). At x = 3.5 ft (12 in to the edge): y-bars 12 + 36 + 12 = **60 in**.
+- The check now also reaches the dashboard ("Steel at the pedestals", REVIEW where short) and is worked in the Report; before it was only a table on the Footing Design tab.
+
+### SFRV-4. Punching for uplift   [CALC, new demand case]
+- **Where:** `computePhase2`: the per-pedestal punching block is now `punchAt(p,i,up)`. Anchor: `const Vu=`.
+- **Before:** `const Vu=Math.max(pl.P-relief+bodyIn,0);` (an upward net shear counted as 0).
+- **After:** `const Vnet=pl.P-relief+bodyIn;if(up&&!(Vnet<-1e-9))return; const Vu=up?-Vnet:Math.max(Vnet,0);`; `punch=peds.map(…)` runs `punchAt(p,i,false)` and `punchAt(p,i,true)` and keeps the larger D/C; `other` holds the other one. For uplift d is the average of the top mat where both top mats are entered, else the bottom-mat average.
+- **Governing provision:** ACI 318-19 22.6.4.1, 22.6.5.2, 8.4.4.2 (the same section and stresses, either sense of the shear).
+- **Check case:** B 30 × L 14 × t 3 ft, pedestal 1 with D 30, W −180 k: net shear 142.5 k upward, d_top,avg = 33.1 in, v_u ≈ 21 psi vs φv_c 129 psi, D/C 0.17 (before: not checked). The downward case governs there, so the reported D/C is unchanged.
+
+### SFRV-5. Strength combinations without equilibrium   [CALC, pedestal checks; status of the footing checks]
+- **Where:** `computePhase2`, anchor `const offFooting=[];`; `renderDashboard`.
+- **Before:** `const combos=R.combosLRFD.map(…).filter(c=>c.pp);` and every check, also the pedestal's own, ran on that filtered list: a combination with the resultant off the footing (or a net uplift) was left out and the rows read PASS.
+- **After:** `const combosPed=R.combosLRFD.map(…), combos=combosPed.filter(c=>c.pp);`. `combosPed` (all of them) feeds P_u,max, pedestal P–M, pedestal shear, torsion, dowels, shear friction, concrete bearing and the wall checks, which use only the factored pedestal actions. Footing flexure, one-way shear, punching and bar development keep `combos`. New NG row "Strength combinations: n of m have no equilibrium", and a footing row that would read PASS reads REVIEW "covers k of m strength combinations". With no combination in equilibrium the "Structural design" row is NG (before N/A).
+- **Governing provision:** ACI 318-19 4.4.1, 5.3.1 (a load path in equilibrium for every load combination).
+- **Check case:** 7 × 7 × 2 ft, D 60 k, W_x V 10 k + M_y 380 k-ft: 4 of 5 combinations have no equilibrium. Pedestal P–M before 0.00 PASS; after **1.77 FAIL** (0.9D + 1.0W: P_u 54.6 k, M_u 400 k-ft). Dowels before 0.26 PASS, after 2.08 FAIL.
+
+### SFRV-6. Required steel where no section carries M_u   [CALC, display and the γ_f check]
+- **Where:** `function reqAs(`.
+- **Before:** the iteration ran where it has no solution and returned a meaningless number, positive or negative (a negative one passed the γ_f check).
+- **After:** `if(!(2*Mu*1000/(0.9*0.85*fc*b*d*d)<=1))return Infinity;` before the iteration, and `Infinity` where the solution is not tension-controlled. Every display writes "section too thin" instead of a number.
+- **Governing provision:** ACI 318-19 7.3.3.1, 8.3.3.1 (ε_t ≥ ε_ty + 0.003), 22.2.
+- **Check case:** b 12, d 14.625 in, f'c 4000, Grade 60: A_s 1.30 in² gives φM_n; `reqAs(φM_n)` = 1.300 (unchanged). M_u = 4,500 k-in > the largest possible 0.9·0.85·4·12·14.625²/2 = 3,927 k-in: none (before: a number).
+
+### SFRV-7. ACI 318-19 8.6.1.2, minimum steel within b_slab   [CALC, new check, REVIEW only]
+- **Where:** `punchAt`, `gfChk.sm`; `sfdMinSteelNote`, `sfdNearPed`; Report, Two-way (punching) shear.
+- **Added:** where v_uv = V_u/(b_o d) > φ2λ_sλ√f'c: A_s,min = 5·v_uv·b_slab·b_o/(φ·α_s·f_y), φ = 0.75, each way within b_slab.
+- **Decision:** a shortfall is REVIEW, not NG. 8.6.1.2 is a two-way slab rule and ACI 318-19 does not state whether it applies to a footing. The tab and the Report say so.
+- **Check case:** 8 × 8 × 1.5 ft, 18 in pedestal, D 100 + L 60 k, #6 @ 12 each way: b_o = 4(18 + 14.25) = 129 in, λ_s = √(2/2.425) = 0.908, limit 0.75·2·0.908·63.25 = 86.2 psi, v_uv = 104.4 psi; b_slab = 72 in; A_s,min = 5·104.4·72·129/(0.75·40·60,000) = **2.69 in²** vs 0.44·6 = 2.64 in² provided: REVIEW. (0.0018A_g asks 0.389 in²/ft, 2.33 in² in that width.)
+
+### SFRV-8. Citations, notes, new-project example   [no computed result of a saved project changes]
+- `'ASCE 7-16 2.4.1(6a)'` → `'ASCE 7-16 2.4.1(6)'` (two places in `genCombos`).
+- Pedestal Design 6.1: the notes "Bresler framework" and "moment magnification … deferred to v2" were out of date; they now state the strain-compatibility P–M (22.4) and the sway magnification (6.6.4, 6.2.5.3) the tool does, and that anchor-bolt ties at the pedestal top (10.7.6.1.5) are not checked.
+- Limitations: no 100 % + 30 % orthogonal combination of E.
+- `newState()` (new projects only; `defaultState()` is unchanged, it also fills fields missing from saved files): bottom x #5 @ 5 hooked, top x #6 @ 8, top y #5 @ 12, so the opening example passes its checks (before: 2 NG, no top x-bars and #8 bottom x-bars that cannot develop in 12 in).
