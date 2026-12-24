@@ -78,9 +78,9 @@ const change = async p => {   // HDRS: the chip (lib()) leaves the Project rail 
   await p.evaluate(() => { const i = [...document.querySelectorAll('.input-rail input[type=number]')].find(x => x.offsetParent && x.value !== '');
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, String((+i.value || 0) + 1)); i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); }); await p.waitForTimeout(1500); };
 // PDSB (2026-12-24): figures, subscripts, new rows and wording of the review. While A predates it (A's file has no "PDSB (2026-12-24"),
-// only the autosaved inputs are compared A vs B; with A at or after it: exact.
+// only the autosaved inputs are compared A vs B; with A at or after it: exact. PDMG (2026-12-24, same date): new option and preset notes, same rule.
 let PDSB_MASK = false;
-const sameAB = (a, b, m) => PDSB_MASK ? ok(a.inputs === b.inputs, m + ' (inputs only: A predates PDSB)') : same(a, b, m);
+const sameAB = (a, b, m) => PDSB_MASK ? ok(a.inputs === b.inputs, m + ' (inputs only: A predates PDSB / PDMG)') : same(a, b, m);
 const same = (a, b, m) => { const eq = JSON.stringify(a) === JSON.stringify(b); ok(eq, m);
   if (!eq && a && b && typeof a.text === 'string') { let i = 0; while (i < a.text.length && a.text[i] === b.text[i]) i++; console.log('       A: …' + a.text.slice(Math.max(0, i - 80), i + 120) + '\n       B: …' + b.text.slice(Math.max(0, i - 80), i + 120) + '\n       inputs same: ' + (a.inputs === b.inputs)); } };
 
@@ -88,7 +88,7 @@ console.log(`pile-library: ${FILE}  A = ${REF} (${sha})  B = working tree`);
 PDLB_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDLB (2026-11-10');
 PDRL_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDRL (2026-11-12');
 PDPHI_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDPHI (2026-12-22');
-PDSB_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDSB (2026-12-24');
+PDSB_MASK = ['PDSB (2026-12-24', 'PDMG (2026-12-24'].some(t => !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes(t));
 if (PDLB_MASK) console.log('  (A predates PDLB: L_b,req values, its check and the PDLB note masked in the A vs B text)');
 const A = await run(path.join(ADIR, FILE)), B = await run(path.join(REPO, FILE));
 const a0 = await state(A.p), b0 = await state(B.p); sameAB(a0, b0, 'on load: page text and autosaved inputs identical');
