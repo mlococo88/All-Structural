@@ -4531,3 +4531,999 @@ index ea4ace2..89f7db7 100644
 - **How verified:** new `tests/smoke/steel-beam-schematic.mjs` (scale, sense of couples, uplift arrows, no colliding text, outline areas of 1,141 shapes, no raised letters; it fails on the code before); `steel-beam-xsec-graphics`, `-analysis-summary`, `-builtup`, `-compression-flange` (expected texts now L_b), `-h1-composite`, `-popout`, `-xlsx-hss`; `node tests/engine/run.mjs sbeam` (44 pass); `node tests/check-syntax.mjs`.
 - **Saved data (§5):** unchanged.
 - **Other copies:** none.
+
+## 2026-12-24 — PR: (branch `ccr-1e389d6a-nudjqq`) (SBR12) — calculation fixes of the 2026-12-24 review, items 1 to 28 of the pending log [CALC]
+
+Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 360-16 and its Commentary, AISC Design Guide 9, ASCE 7-16. Each item: what was wrong → what the tool does now, the provision, and a check case (before → after). The exact before/after code of every change is the diff at the end of this entry. All cases are worked independently in `tests/smoke/steel-beam-review-2026-12.mjs`, which fails on the code before in every item.
+
+**Status REVIEW (SBRV, new).** `buildDesignChecks` → `sbReview(D,A)`. A condition the tool sees but cannot check is a line of the check list with the status REVIEW (Summary chips and table, left panel, header strip, Report, Excel): neither a pass nor a ratio. The Summary card "Items to Review" has a tick per line. The tick is saved in the new optional field `S.design.rv = {key: text of the line}`, so the line returns when its numbers change.
+
+### Unsafe before, or could hide a failing check
+1. **Composite: slab and deck weight not in the final combinations (SBSL).** REVIEW line while the Dead loads on the beam are smaller than slab + deck + beam + superimposed dead of the composite inputs; new option "Add the slab and deck weight to the Dead case" (`S.composite.constr.slabDL`, default off) makes the generated load `g_slab` in `syncGenLoads`, derived on the Load Derivation tab. §B2. W18X35, 40 ft, 10 ft spacing, DL 0.150 + beam 0.035, LL 0.400 klf: M_u = (1.2×0.185 + 1.6×0.400)(40²)/8 = 172.4; with 10(6/12)(0.145) + 0.020 = 0.745 klf added: 172.4 + 1.2(0.745)(200) = 351.2 kip-ft. D/C 0.284 → 0.578.
+2. **Composite, shored: total deflection (SBSH).** `constructionStage`: + 5wL⁴/(384EI_LB) of slab, deck and beam, less the camber. Same beam, w = 0.780 klf: 0.869 in added, total 0.446 → 1.315 in, D/C 0.223 → 0.657. Creep and shrinkage not included (note).
+3. **Composite without a beam spacing (SBSP).** Blank was read as "no limit" (b_eff = L/8 each side) and as tributary width 0. §I3.1a. `compositeFor` now returns an input error, shown as the failing line "Composite section" and in the header strip. W18X35, 40 ft: pre-composite D/C 0.307 PASS → blocked (9.76 with 10 ft entered).
+4. **Compression: blank L_cy, L_cz (SBLC).** Were L_b of the top flange; now the longest span; in member check mode L_cx, L_cy, L_cz are the member span (before: L_b). §E3, §E4. W18X50, 30 ft, L_b 5 ft: F_e = π²(29,000)/(360/1.65)² = 6.01 ksi, φP_n = 0.9(0.877)(6.01)(14.7) = 69.8 kip (before 534.9).
+5. **Free end with K = 1.0:** REVIEW line. Commentary Table C-A-7.1. W8X31, 15 ft, P_u 150: 0.652; with K = 2.1, 2.55.
+6. **T_u of an open section without a torsion case, or beside one:** REVIEW line. §H3.3. Before: "all implemented checks pass".
+7. **Torsion, one end fixed (SBTF).** The fixed end was always the left one. `torFixEnd`: from the supports, or stated in the new optional field `S.design.tor.fixEnd` ('L' / 'R'); `torsionOpen` solves the mirrored beam and mirrors the result back. W12X40, 20 ft, 1 kip-ft at 5 ft from the fixed end: σ_w 5.96 ksi for both hands (before 5.96 and 4.97; D/C 0.300 and 0.151).
+8. **Negative entries (SBNG).** `memberDefl`, `batchCheckRow`: |Δ| against the limit; member mode J10: |R| for J10.2 and J10.3, and J10.1 for a pulling force. W18X50, 20 ft, 6 klf up: −1.397 PASS → 1.397 FAIL; W16X26, R = −90 kip, l_b 1 in at the end: no rows → WLY 2.51, WLC 3.03, FLB 5.38.
+9. **J10 with one bearing length only:** REVIEW line that names the places without one.
+10. **Pattern live load (SBPT).** `sbPatterns` in `computeAll`: for two spans or more all strength and deflection checks are run again with the live and roof live loads on alternate spans, and on the two spans next to each interior support plus alternate spans beyond. New check "Pattern live load", table on the Analysis tab. ASCE 7-16 §4.3.3. Three 30 ft spans, w_D 0.3, w_L 0.5 klf: support moment (0.1000×1.2×0.3 + 0.11667×1.6×0.5)(30²) = 116.4 kip-ft with spans 1, 2 loaded (104.4 with all). Not generated: partial loading within one span.
+11. **Snow deflection rows (SBSV).** `svcOn`: a default-off row with a limit runs when its own load case carries load, unless the user has set its On box (new optional flag `c.set`). REVIEW line for a loaded case in no row with a limit. W14X22, 25 ft, DL 0.4, SL 1.0 klf: 0.514 → 1.828.
+12. **M_ux < 0 with composite action, batch and member check mode (SBBN).** §I3.2b: bare steel strength. W18X50, 20 ft, M_ux = −150: 0.185 → 0.834. (Member check mode was not in the pending list; same cause.)
+13. **Studs between a concentrated load and zero moment (SBPL).** §I8.2c. `compPointStuds`: studs spread evenly, C_P = C|x_P − x_0|/|x_max − x_0|, M_u(x_P) ≤ φM_n(C_P); the studs needed are printed. W18X35, 40 ft, 50 % composite (C = 257.5), w_u = 1.28 klf, 32 kip at 8 ft from each end: C_P = 103.0, M_u = 57.6×8 − 1.28×32 = 419.8 (425.2 with the beam weight) against 358.9: 1.18 FAIL; before not checked.
+14. **Web compression buckling (SBWB).** §J10.5, `j10WCB`: R_n = 24t_w³√(EF_yw)/h, φ = 0.90, halved within d/2 of the end, where a point load stands over a support reaction; force = the smaller of the two. W21X44, 192 kip: R_n = 24(0.35)³√(29,000×50)/18.76 = 66.0 kip, D/C 192/59.4 = 3.23; before not checked. §J10.7: note.
+15. **Continuous composite beams (SBCS).** Each positive-moment region uses b_eff of its own span (§I3.1a), table by span; the loads after the pour use I_t = 0.6I_LB + 0.4I_x (Commentary Eq. C-I3-5). 40 + 20 ft: φM_n of the 20 ft span 607.1 → 582.8 kip-ft (b_eff 10 → 5 ft).
+
+### Other
+16. **Member mode, H3.3 (SBSW):** self-weight ΔM, ΔV included: f_bx = 103(12)/88.9 = 13.90 ksi (before 13.50 with 100 kip-ft).
+17. **`cant_conc`:** torque at the free end once. W12X40, 10 ft, 1 kip-ft: θ = T/(GJ)·(L − a·tanh(L/a)) = 0.06956 rad, σ_w 11.62 ksi (before 0.0928, 19.29).
+18. **Square HSS (SBSQ):** no lateral-torsional buckling. §F7.4 User Note.
+19. **Deflections (SBDI):** `deflCurve` integrates M/EI between all nodes, load points and load ends with 3-point Gauss quadrature (exact). 10 + 40 ft, couple of 50 kip-ft in span 2: span 1 0.00957 in = M_B L²/(9√3 EI) (before 0.00903). Uniform loads move in the 6th digit.
+20. **F4 (SBAW):** a_w of Eq. F4-12 without the limit of 10. The pending log had it the wrong way round: the tool applied a limit that §F4 does not have (it belongs to R_pg, §F5.2). Reaches a result only beyond the F13.2 limit. a_w = 12: r_t = 2.5/√(12(1 + 12/6)) = 0.417 in (before 0.442).
+21. **Edge beams (SBED):** `compInherit`, `compSide`: tributary width = half the spacing + the slab edge distance: 10/2 + 3 = 8 ft (before 5).
+22., 25., 26. **Composite detailing (SBDT):** f′_c ≤ 6 ksi for lightweight concrete (§I1.3); studs up to 1 in in a solid slab, 3/4 in on deck (§I8.1, §I3.2c); minimum pitch 4d in ribs perpendicular to the beam, 6d otherwise (§I8.2d(d)); maximum pitch 8 × slab thickness without the haunch; new Summary check "Composite detailing": PASS without a ratio when all are met, else the largest ratio, FAIL.
+23. **Wind or seismic with one sign only:** REVIEW line. ASCE 7-16 §2.3.1.
+24. **Summary statement** of φM_n without the continuous top-flange bracing (L_b = longest span, C_b = 1.0). W18X35, 30 ft: 249.4 with, 39.2 kip-ft without.
+27. **Citations:** F6.2(c), F8.2(c), §I8.2 for the stud length, §I3.2a(a) / (b) (were (1) / (2)), §I3.2d.1(a)/(b) with Eqs. C-I3-7/-6 the right way round, DG 9 Eq. 4.2a. Text only. New row "Pre-composite shear" (the ratio was worked on the tab, not listed).
+28. **C_b (SBCB; replaces decision SBD-O5):** for a region shorter than L_b, `regionCheck` also takes C_b over segments of length L_b that contain it, between the supports, and keeps the lower C_b. Eq. F1-1 is written for the segment between brace points. Never higher than before. W18X50, 40 ft, 1.6(0.14 klf + 13.9 kip at 32.64 ft + 67.4 kip-ft at the end): M_max 107.6, M_A/M_B/M_C 47.5/72.6/75.4, C_b 1.449, D/C 0.945 → 1.058.
+
+- **Assumptions stated in the tool:** in each card named above and in the user manual (pattern loading, C_b, compression lengths, composite chapter).
+- **Header strip:** a check that cannot run for a missing input (D/C infinite) now makes the strip read FAIL; it named the largest finite ratio before.
+- **Saved data (§5):** no key or format changed. New optional fields: `S.design.rv`, `S.design.tor.fixEnd`, `S.composite.constr.slabDL`, `svc[i].set`; old files open and get the defaults above.
+- **What changes in saved projects:** D/C of compression with blank L_cy/L_cz, of calculated-C_b regions shorter than L_b, of beams with two spans or more and live load, of snow deflection, and of composite beams (items 1 to 3, 12, 13, 15, 21, 25).
+- **How verified:** `tests/smoke/steel-beam-review-2026-12.mjs` (26 cases, 0 pass on the code before); all `steel-beam-*` smokes (`-h1-composite`: the member case now enters the 10 ft spacing, same values); `node tests/engine/run.mjs sbeam`; phone-layout, decimal-entry, project-library; nine models old against new: every difference is one of the items above.
+- **`tests/smoke/list-input.mjs` (part sbeam):** compares with an older commit, so it reports these result changes. Set the part's `base` to the merge commit afterwards (as RLI17).
+- **Not done:** partial loading within a span; elastic composite strength (§I3.2a(b)) stays blocked; transverse stud spacing.
+- **Other copies:** none.
+
+<details><summary>Exact code, before (−) and after (+)</summary>
+
+````diff
+@@ -130,2 +130,3 @@ body{font-family:var(--font-doc);font-size:10pt;color:var(--ink);background:#efe
+   .sbdChip .vl b{display:block;font-size:8pt}
++  .sbdChip.warn{border-color:#F0C36D} .sbdChip.warn .dot{background:var(--warn)} .sbdChip.warn .vl b{color:var(--warn)}
+   .sbdChip.pass .vl b{color:var(--pass)} .sbdChip.fail .vl b{color:var(--fail)} .sbdChip.na .vl b{color:#64748B}
+@@ -963,2 +964,8 @@ function syncGenLoads(){
+   }
++  /* SBSL (2026-12-24): option (S.composite.constr.slabDL, new optional field, default off): slab and deck weight as a Dead load */
++  if(S.composite&&S.composite.on&&S.composite.constr&&S.composite.constr.slabDL){
++    const q=compSlabW(compEffCfg()),w=q.wSlab+q.wDeck;
++    if(w>1e-9)S.loads.push({id:'g_slab',nm:'slab + deck',type:'uniform',lc:'DL',
++      allSpans:true,mag:w,off:offMap['slab|DL']||false,gen:{src:'slab',lc:'DL',w,q}});
++  }
+ }
+@@ -1600,5 +1607,16 @@ function userXList(){
+ function deflCurve(R,fac,Iin4){
+-  const L=totalL(),nX=nodeXs(),n=600;
+-  const xs=[],Ms=[];
+-  for(let i=0;i<=n;i++){const x=i/n*L;xs.push(x);Ms.push(evalVM(x,R,fac).M);}
++  /* SBDI (2026-12-24): M/EI is integrated piece by piece between a 600-part grid AND every node, point load, couple and load
++     end, with 3-point Gauss quadrature inside each piece (exact for the polynomial M of these loads). Before: the trapezoid rule on
++     the grid alone, which smeared the jump of M at a couple over one grid step (up to \u221214 % on multi-span beams with couples). */
++  const L=totalL(),nX=nodeXs(),sp0=S.geom.spans;
++  const cut=[];for(let i=0;i<=600;i++)cut.push(i/600*L);
++  nX.forEach(x=>cut.push(x));
++  S.loads.forEach(ld=>{   /* every load, also those switched off, so that two curves of one model have the same stations */
++    if(ld.allSpans&&ld.type==='uniform')return;
++    const si=Math.min(ld.si||0,sp0.length-1),x0=nX[si],q=v=>cut.push(x0+Math.max(0,Math.min(sp0[si].L,v||0)));
++    if(ld.type==='point'||ld.type==='moment')q(ld.pos);else if(ld.type==='trap'){q(ld.sx);q(ld.ex||sp0[si].L);}
++  });
++  cut.sort((a,b)=>a-b);
++  const xs=[];cut.forEach(x=>{if(!xs.length||x-xs[xs.length-1]>1e-7)xs.push(x);});
++  const n=xs.length-1;
+   const EIat=x=>{
+@@ -1608,13 +1626,13 @@ function deflCurve(R,fac,Iin4){
+   const F1=new Array(n+1).fill(0),F2=new Array(n+1).fill(0);
++  const GP=[[0.5-Math.sqrt(0.15),5/18],[0.5,8/18],[0.5+Math.sqrt(0.15),5/18]];
+   for(let i=1;i<=n;i++){
+-    const dx=xs[i]-xs[i-1];
+-    F1[i]=F1[i-1]+.5*(Ms[i-1]/EIat(xs[i-1]-1e-9)+Ms[i]/EIat(xs[i]-1e-9))*dx;
++    const dx=xs[i]-xs[i-1];let s1=0,s2=0;
++    GP.forEach(([u,w])=>{const x=xs[i-1]+u*dx,k=evalVM(x,R,fac).M/EIat(x);s1+=w*k;s2+=w*k*(1-u);});
++    F1[i]=F1[i-1]+s1*dx;F2[i]=F2[i-1]+F1[i-1]*dx+s2*dx*dx;
+   }
+-  for(let i=1;i<=n;i++){const dx=xs[i]-xs[i-1];F2[i]=F2[i-1]+.5*(F1[i-1]+F1[i])*dx;}
+   const sup=S.geom.nodes.map((nd2,j)=>nd2.t!=='free'?j:-1).filter(j=>j>=0);
+   if(sup.length<2&&!S.geom.nodes.some(n2=>n2.t==='fixed'))return null;
+-  const F2at=x=>{
+-    const t=x/L*n,i0=Math.max(0,Math.min(n-1,Math.floor(t))),fr=t-i0;
+-    return F2[i0]+(F2[i0+1]-F2[i0])*fr;
+-  };
++  const atX=(arr,x)=>{let lo=0,hi=n;while(hi-lo>1){const m=(lo+hi)>>1;if(xs[m]<=x)lo=m;else hi=m;}
++    const fr=(x-xs[lo])/((xs[hi]-xs[lo])||1);return arr[lo]+(arr[hi]-arr[lo])*Math.max(0,Math.min(1,fr));};
++  const F2at=x=>atX(F2,x);
+   let C1,C2;
+@@ -1627,4 +1645,3 @@ function deflCurve(R,fac,Iin4){
+     const xa=nX[j];
+-    const F1at=x=>{const t=x/L*n,i0=Math.max(0,Math.min(n-1,Math.floor(t))),fr=t-i0;return F1[i0]+(F1[i0+1]-F1[i0])*fr;};
+-    C1=F1at(xa);C2=F2at(xa)-C1*xa;
++    C1=atX(F1,xa);C2=F2at(xa)-C1*xa;
+   }
+@@ -1637,2 +1654,50 @@ function deflCurve(R,fac,Iin4){
+ let AN=null;
++/* SBPT (2026-12-24): pattern live load (ASCE 7-16 \u00A74.3.3). Beams of two spans or more with live load are solved and checked again
++   with the live load on alternate spans, and on the two spans next to each interior support plus alternate spans beyond. The dead,
++   snow and wind loads stay where they are. The largest D/C of these runs is one more check (\u201CPattern live load\u201D), worked in the
++   table of the Analysis tab; the other tabs keep showing the loads as entered (live load on every loaded span). */
++let SB_PAT=false;
++function sbCaseIs(id,re,reName){const c=S.cases.find(x=>x.id===id);return re.test(id)||reName.test((c&&c.name)||'');}
++function sbLiveCase(id){return sbCaseIs(id,/^(LL|L|LR)$/i,/\blive\b/i);}
++function sbDeadCase(id){return sbCaseIs(id,/^(DL|D|SDL)$/i,/\bdead\b/i);}
++function sbPatSets(n){
++  const alt=o=>Array.from({length:n},(_,i)=>i).filter(i=>i%2===o),out=[alt(0),alt(1)];
++  for(let i=0;n>2&&i<n-1;i++){const s2=[i,i+1];for(let j=i-2;j>=0;j-=2)s2.push(j);for(let j=i+3;j<n;j+=2)s2.push(j);out.push(s2.sort((a,b)=>a-b));}
++  return out;
++}
++function sbPatterns(res){
++  const n=S.geom.spans.length;
++  if(SB_PAT||n<2||!res.design)return;
++  if(!S.loads.some(l=>!l.off&&sbLiveCase(l.lc)))return;
++  const keep=S.loads,skip=/^(Pre-composite|Composite (live|total|detailing)|Proportioning|Studs)/,base={},rows=[];
++  const take=D=>D.checks.filter(c=>!c.na&&c.dcr!=null&&isFinite(c.dcr)&&!skip.test(c.label));
++  take(res.design).forEach(c=>{base[c.label]=c;});
++  SB_PAT=true;
++  try{
++    sbPatSets(n).forEach(set=>{
++      const loads=[];let drop=0;
++      keep.forEach(l=>{
++        if(l.off||!sbLiveCase(l.lc)){loads.push(l);return;}
++        if(l.allSpans&&l.type==='uniform'){set.forEach(si=>loads.push(Object.assign({},l,{allSpans:false,si})));drop++;}
++        else if(set.includes(Math.min(l.si||0,n-1)))loads.push(l);else drop++;
++      });
++      if(!drop)return;
++      S.loads=loads;const r=computeAll();
++      if(r&&r.design)take(r.design).forEach(c=>rows.push({set,c}));
++    });
++  }finally{S.loads=keep;SB_PAT=false;DZ=res.design;}
++  const by={};rows.forEach(q=>{const k=q.c.label;if(!by[k]||q.c.dcr>by[k].c.dcr)by[k]=q;});
++  const list=Object.keys(by).map(k=>({label:k,base:base[k]||null,set:by[k].set,c:by[k].c}));
++  if(!list.length)return;
++  const up=list.filter(q=>!q.base||q.c.dcr>q.base.dcr+1e-6),pool=up.length?up:list;
++  const w=pool.reduce((m,q)=>q.c.dcr>m.c.dcr?q:m,pool[0]);
++  res.pattern={list,worst:w,sets:sbPatSets(n)};
++  res.design.checks.push({label:'Pattern live load',ref:'ASCE 7-16 \u00A74.3.3',dcr:w.c.dcr,combo:w.c.combo,dem:w.c.dem,cap:w.c.cap,unit:w.c.unit,capSym:w.c.capSym,
++    tab:'tabAnalysis',detail:w.label+', live load on '+sbSpansTxt(w.set)+(up.length?'':' (no check is above its value with the loads as entered)')});
++}
++function sbSpansTxt(set){return 'span'+(set.length>1?'s ':' ')+set.map(i=>i+1).join(', ');}
++/* SBSV (2026-12-24): a deflection row that is off by default is evaluated when its own load case (other than Dead and Live) carries
++   load and it has a limit, unless the user has set its On box (c.set). Before: the snow rows stayed off with snow on the beam. */
++function sbCaseLoaded(id){return S.loads.some(l=>!l.off&&l.lc===id&&(l.type==='trap'?(l.sm||l.em):l.mag));}
++function svcOn(c){return c.on!==false||(!c.set&&c.den>0&&Object.keys(c.f||{}).some(k=>c.f[k]&&!sbDeadCase(k)&&k!=='LL'&&sbCaseLoaded(k)));}
+ function computeAll(){
+@@ -1640,3 +1705,3 @@ function computeAll(){
+   if(S.mode==='member')return computeMember();
+-  syncGenLoads();
++  if(!SB_PAT)syncGenLoads();
+   const sect=resolveSection();
+@@ -1717,3 +1782,3 @@ function computeAll(){
+   res.svc=[];
+-  S.svc.filter(c=>c.on!==false).forEach(c=>{
++  S.svc.filter(svcOn).forEach(c=>{
+     const sol=solveFor(c.f,Iin4);
+@@ -1749,2 +1814,3 @@ function computeAll(){
+   if(res.combos&&res.combos.length){try{designAll(res);}catch(e){res.designError=''+(e&&e.message?e.message:e);}}
++  sbPatterns(res);
+   AN=res;return res;
+@@ -1919,3 +1985,3 @@ function flexMajorIC(p,Lb,Cb){
+     Rpc=Math.min(Mp/Myc,(Mp/Myc)-((Mp/Myc)-1)*((lamW-lpw)/(lrw-lpw)));
+-    const aw=Math.min(10,(p.hClear*p.tw)/(p.bf*p.tf));
++    const aw=(p.hClear*p.tw)/(p.bf*p.tf);   /* SBAW (2026-12-24): Eq. F4-12 has no upper limit in \u00A7F4; the limit of 10 belongs to R_pg (\u00A7F5.2). A web area ratio above 10 is also flagged by \u00A7F13.2 */
+     const rt2=p.bf/SQ(12*(1+aw/6));
+@@ -1976,3 +2042,3 @@ function flexMinorIC(p){
+   else if(f.cls==='slender'){const Fcr=0.69*E/(f.lam*f.lam);
+-    out.ls.push({name:'Flange local buckling',clause:'F6.3 (F6-3/4)',Mn:Fcr*p.Sy,applies:true,note:'F_cr = 0.69E/\u03BB\u00B2 = '+fmt(Fcr,1)+' ksi'});}
++    out.ls.push({name:'Flange local buckling',clause:'F6.2(c) (F6-3/4)',Mn:Fcr*p.Sy,applies:true,note:'F_cr = 0.69E/\u03BB\u00B2 = '+fmt(Fcr,1)+' ksi'});}
+   else out.ls.push({name:'Flange local buckling',clause:'F6.2',Mn:Infinity,applies:false,note:'compact flange \u2014 N/A'});
+@@ -2013,3 +2079,5 @@ function flexRectHSS(p,axis,Lb,Cb){
+   else push('Web local buckling','F7.3',Infinity,false,'compact web \u2014 N/A');
+-  if(axis==='x'&&Lb>0){
++  /* SBSQ (2026-12-24): \u00A7F7.4 User Note: lateral-torsional buckling does not occur in square sections (nor about the minor axis) */
++  if(axis==='x'&&Lb>0&&p.Ht<=p.B*(1+1e-6))push('Lateral-torsional buckling','F7.4',Infinity,false,'square section \u2014 N/A (\u00A7F7.4 User Note)');
++  else if(axis==='x'&&Lb>0){
+     const ry=p.ry,JA=SQ(p.J*p.A);
+@@ -2038,3 +2106,3 @@ function flexRound(p){
+     out.ls.push({name:'Yielding (reference)',clause:'F8-1',Mn:Mp,applies:false,note:''});
+-    out.ls.push({name:'Local buckling',clause:'F8.3 (F8-3/4)',Mn:Fcr*p.Sx,applies:true,note:'slender wall, F_cr = '+fmt(Fcr,1)+' ksi'});
++    out.ls.push({name:'Local buckling',clause:'F8.2(c) (F8-3/4)',Mn:Fcr*p.Sx,applies:true,note:'slender wall, F_cr = '+fmt(Fcr,1)+' ksi'});
+   }
+@@ -2395,2 +2463,8 @@ function j10WLC(p,lbIn,endDistIn){
+    phi = 0.90, halved within 10 t_f of the member end. The 0.15 b_f loading-width exemption is not taken (width unknown). */
++/* SBWB (2026-12-24): \u00A7J10.5 web compression buckling, a pair of compressive single forces at both flanges at one location:
++   R_n = 24 t_w^3 sqrt(E F_yw)/h Q_f (J10-8), Q_f = 1.0 (I-shapes and channels), phi = 0.90, halved within d/2 of the member end */
++function j10WCB(p,endDistIn){
++  const h=webH(p),half=endDistIn<p.d/2,Rn=24*Math.pow(p.tw,3)*SQ(EKSI*p.mat.Fy)/h*(half?0.5:1);
++  return{h,Rn,phi:0.90,half,clause:'J10-8'};
++}
+ function j10FLB(p,endDistIn){
+@@ -2504,4 +2578,19 @@ function regionCheck(cb,reg,A,p){
+   }
++  /* SBCB (2026-12-24): a region shorter than L_b lies inside an unbraced segment that runs past the inflection point, which is not a
++     brace point; Eq. F1-1 is written for that whole segment. C_b is therefore also taken over segments of length L_b that contain
++     the region (between the supports on either side, or the beam end), and the lower C_b is used. Before: the region alone. */
++  if(regLen<LbFt-1e-6&&!worst.cap.blocked){
++    const sup=A.nX.filter((x,j)=>S.geom.nodes[j].t!=='free'),cuts=[reg.x1].concat(sup.filter(x=>x>reg.x1+1e-6&&x<reg.x2-1e-6),[reg.x2]);
++    let m=null;
++    for(let i=0;i<cuts.length-1;i++){
++      const p1=cuts[i],p2=cuts[i+1],a0=Math.max(0,...sup.filter(x=>x<=p1+1e-6)),b0=Math.min(A.L,...sup.filter(x=>x>=p2-1e-6)),w=Math.min(LbFt,b0-a0);
++      if(w<=p2-p1+1e-6)continue;
++      const lo=Math.max(a0,p2-w),hi=Math.max(lo,Math.min(p1,b0-w));
++      for(let k2=0;k2<=16;k2++){const a=lo+(hi-lo)*k2/16,b=a+w,q=cbQuarter(cb,a,b,crit),Cb=touchesFreeEnd(a,b,A)?1:q.Cb;if(!m||Cb<m.Cb)m={a,b,q,Cb};}
++    }
++    if(m&&m.Cb<worst.Cb-1e-9){const cap=flexFor(p,'x',Lb,m.Cb),phiMn=cap.blocked?1e-9:cap.phiMn/12;
++      worst={a:m.a,b:m.b,q:Object.assign({},m.q,{Mreg:worst.q.Mmax}),Cb:m.Cb,cap,phiMn,dcr:worst.q.Mmax/phiMn,seg:true};}
++  }
+   out.Cb=worst.Cb;out.win=worst;out.cap=worst.cap;
+-  out.phiMn=worst.phiMn;out.Mu=worst.q.Mmax;out.dcr=worst.dcr;
++  out.phiMn=worst.phiMn;out.Mu=worst.q.Mreg!=null?worst.q.Mreg:worst.q.Mmax;out.dcr=worst.dcr;
+   if(worst.cap.blocked)out.blocked=worst.cap.blocked;
+@@ -2582,4 +2671,6 @@ function designAll(A){
+   D.Lcx=(dsn.Lcx!=null?dsn.Lcx:Ltot)*(dsn.Kx||1)*12;
+-  D.Lcy=(dsn.Lcy!=null?dsn.Lcy:(D.LbTop||longestSpan()))*(dsn.Ky||1)*12;
+-  D.Lcz=(dsn.Lcz!=null?dsn.Lcz:(D.LbTop||longestSpan()))*(dsn.Kz||1)*12;
++  /* SBLC (2026-12-24): blank L_cy, L_cz = the longest span. The unbraced length of one flange (L_b,top) is not used: a brace on one
++     flange need not stop minor-axis buckling of the whole section or its twist (\u00A7E3, \u00A7E4). Before: L_b,top where one was entered. */
++  D.Lcy=(dsn.Lcy!=null?dsn.Lcy:longestSpan())*(dsn.Ky||1)*12;
++  D.Lcz=(dsn.Lcz!=null?dsn.Lcz:longestSpan())*(dsn.Kz||1)*12;
+   D.comp=(D.Lcx>0&&D.Lcy>0)?compStrength(p,D.Lcx,D.Lcy,D.Lcz):null;
+@@ -2611,2 +2702,6 @@ function designAll(A){
+     D.j10={locs,lbSup:dsn.lbSup,lbPt:dsn.lbPt};
++    /* SBWB: point loads over a support (bearing lengths overlap, or within 1/2 in) form a pair with the reaction */
++    const near=Math.max(0.5,((+dsn.lbSup||0)+(+dsn.lbPt||0))/2)/12;
++    D.j10.pairs=[];locs.filter(l=>l.kind==='support').forEach(sp2=>{const q=locs.filter(l=>l.kind==='load'&&Math.abs(l.x-sp2.x)<=near+1e-9);
++      if(q.length)D.j10.pairs.push({label:sp2.label,node:sp2.node,loads:q.flatMap(l=>l.loads),w:j10WCB(p,sp2.endDist)});});
+   }
+@@ -2711,2 +2806,5 @@ function designAll(A){
+     }
++    if(D.j10&&D.j10.pairs.length)C.wcb=D.j10.pairs.map(q=>{   /* SBWB */
++      const Rr=cb.R[q.node].v,P=q.loads.reduce((s2,l)=>s2+(cb.f[l.lc]||0)*(l.mag||0),0),dem=Math.min(Rr,P);
++      return dem>1e-9?{label:q.label,R:Rr,P,dem,w:q.w,dcr:dem/(q.w.phi*q.w.Rn)}:null;}).filter(Boolean);
+     /* SBHK: the force at each HSS location, as J10 (support: reaction up = compressive; point loads: factored sum, down = compressive) */
+@@ -2781,3 +2879,3 @@ function buildDesignChecks(D,A){
+     detail:D.perCombo.some(c=>c.man.Tu)?'T\u1D64 entered but no torsional case defined \u2014 enable open-section torsion':'no T\u1D64 entered',
+-    tab:'tabTors'});
++    tab:'tabTors',review:D.perCombo.some(c=>c.man.Tu),key:'tu'});
+   const iGov=gv(c=>({d:c.inter.value,c}));
+@@ -2834,2 +2932,5 @@ function buildDesignChecks(D,A){
+       dem:bGov.r.demT,cap:bGov.r.flb.phi*bGov.r.flb.Rn,unit:'kip',capSym:'\u03C6R\u2099'});
++    const wGv=gv(c=>{let m=null;(c.wcb||[]).forEach(r=>{if(!m||r.dcr>m.d)m={d:r.dcr,c,r};});return m;});   /* SBWB */
++    if(wGv)D.checks.push({label:'Web compression buckling',ref:'J10.5',dcr:wGv.d,combo:wGv.c.name,detail:wGv.r.label+', point load over the support',tab:'tabJ10',
++      dem:wGv.r.dem,cap:wGv.r.w.phi*wGv.r.w.Rn,unit:'kip',capSym:'\u03C6R\u2099'});
+   }else if(D.hssK)sbHssKCheck(D);   /* SBHK */
+@@ -2847,2 +2948,13 @@ function buildDesignChecks(D,A){
+   }
++  /* SBSP: composite action switched on with an input missing is a failing line, not a silent return to the bare steel section */
++  if(A&&A.comp&&A.comp.blocked)D.checks.push({label:'Composite section',ref:'Ch. I',fail:true,dcr:Infinity,combo:'input needed',detail:A.comp.blocked,tab:'tabMx'});
++  if(A&&A.comp&&!A.comp.blocked){
++    A.compPt=compPointStuds(A,D);const q=A.compPt;   /* SBPL */
++    if(q)D.checks.push({label:'Studs at concentrated loads',ref:'I8.2c',dcr:q.dcr,combo:q.name,dem:q.M,cap:q.phi,unit:'kip\u00B7ft',capSym:'\u03C6M\u2099',tab:'tabMx',
++      detail:q.nm+' at x = '+fmt(q.x,2)+' ft, studs spread evenly'});
++    const its=compositeDetailing(D.p,compEffCfg(),A.comp),ng=its.filter(i=>!i.ok),it=ng.reduce((m,i)=>!m||i.ratio>m.ratio?i:m,null);   /* SBDT */
++    /* all met: PASS without a ratio (a limit just met, as a 3 in rib, would read as D/C 1.000 and hide the governing strength check) */
++    D.checks.push(it?{label:'Composite detailing',ref:it.clause.replace(/\u00A7/g,''),dcr:it.ratio,combo:'\u2014',detail:it.item+': '+it.val+', limit '+it.req+(ng.length>1?' (and '+(ng.length-1)+' more)':''),tab:'tabMx'}:
++      {label:'Composite detailing',ref:'I1.3, I3.2c, I8',dcr:null,combo:'\u2014',detail:'all '+its.length+' requirements met',tab:'tabMx'});
++  }
+   if(A&&A.comp&&!A.comp.blocked&&A.constr&&!A.constr.blocked){
+@@ -2852,2 +2964,4 @@ function buildDesignChecks(D,A){
+         dem:cs.Mu,cap:cs.phiMn,unit:'kip\u00B7ft',capSym:'\u03C6M\u2099',tab:'tabMx'});
++      D.checks.push({label:'Pre-composite shear',ref:cs.shRoute,dcr:cs.dcrV,combo:'1.2D+1.6L construction',
++        dem:cs.Vu,cap:cs.phiVn,unit:'kip',capSym:'\u03C6V\u2099',tab:'tabMx'});
+       D.checks.push({label:'Pre-composite deflection',ref:'DG 3',dcr:cs.dcrPre,combo:'concrete + self wt',
+@@ -2863,3 +2977,54 @@ function buildDesignChecks(D,A){
+   if(blockedRegions)D.warns.push('One or more flexural routes are blocked \u2014 see the Flexure tab.');
+-}
++  if(!SB_PAT)sbReview(D,A);
++}
++/* SBRV (2026-12-24): status REVIEW. A condition the tool sees but cannot check by itself is one line of the check list with the status
++   REVIEW: not a pass, not a ratio. The engineer ticks it on the Summary once it is dealt with; the tick is kept with the text of the
++   line (new optional field S.design.rv = {key: text}), so the line comes back when its numbers change. */
++function sbReview(D,A){
++  const add=(key,label,ref,detail,tab)=>D.checks.push({na:true,review:true,key,label,ref,detail,tab:tab||'tabSummary'});
++  const act=isMember()?[]:S.loads.filter(l=>!l.off&&(l.type==='trap'?(l.sm||l.em):l.mag)),dsn=S.design||{};
++  const cs=A&&A.constr&&!A.constr.blocked?A.constr:null;
++  if(cs&&!isMember()){
++    /* dead load on the beam against the slab, deck, self weight and superimposed dead of the composite inputs */
++    const sp=S.geom.spans,Lt=totalL();
++    const W=act.filter(l=>sbDeadCase(l.lc)).reduce((t,l)=>{
++      const L=l.allSpans&&l.type==='uniform'?Lt:(sp[Math.min(l.si||0,sp.length-1)]||{}).L||0;
++      return t+(l.type==='uniform'?l.mag*L:l.type==='trap'?((+l.sm||0)+(+l.em||0))/2*Math.max(0,((l.ex||L)-(l.sx||0))):l.type==='point'?l.mag:0);},0)/(Lt||1);
++    const need=cs.wDpre+cs.wSuper;
++    if(W<0.98*need)add('slabDL','Slab weight in the Dead loads','B2',
++      'the Dead loads on the beam average '+fmt(W,3)+' kip/ft; the slab, deck, beam and superimposed dead of the composite inputs weigh '+fmt(need,3)+' kip/ft. The final strength checks do not carry the difference: tick \u201CAdd the slab and deck weight to the Dead case\u201D (Composite section) or enter it as a Dead load','tabDerive');
++  }
++  if(cs&&isMember()){
++    const M0=1.2*cs.wDpre*cs.L*cs.L/8,Mx=Math.max(0,...S.member.rows.map(r=>+r.Mux||0));
++    if(Mx>0&&Mx<0.98*M0)add('slabDL','Slab weight in the entered moment','B2','the largest M\u1D64\u2093 entered is '+fmt(Mx,1)+' kip\u00B7ft; the slab, deck and beam alone give 1.2wL\u00B2/8 = '+fmt(M0,1)+' kip\u00B7ft on a simple span of '+fmt(cs.L,1)+' ft. Check that the entered moments include them','tabMx');
++  }
++  if(!isMember()){
++    const nd=S.geom.nodes,free=nd[0].t==='free'||nd[nd.length-1].t==='free';
++    const kx=(dsn.Kx||1)===1&&dsn.Lcx==null,ky=(dsn.Ky||1)===1&&dsn.Lcy==null;
++    if(free&&(kx||ky)&&D.perCombo.some(c=>(+c.man.Pu||0)>0))add('cantK','Effective length with a free end','E2, App. 7',
++      'the member has a free end and is in compression with '+[kx?'K\u2093 = 1.0':'',ky?'K\u1D67 = 1.0':''].filter(Boolean).join(' and ')+' and no effective length entered. A column fixed at one end and free at the other has K = 2.0 in theory and 2.1 recommended (Commentary Table C-A-7.1)','tabComp');
++    if(D.j10&&(D.j10.lbSup>0)!==(D.j10.lbPt>0)){
++      const kind=D.j10.lbSup>0?'load':'support',m=D.j10.locs.filter((l,i)=>l.kind===kind&&D.perCombo.some(c=>c.j10&&c.j10[i]&&c.j10[i].dem!=null));
++      if(m.length)add('j10lb','Bearing length missing','J10.2, J10.3','no bearing length is entered for the '+(kind==='load'?'point loads':'supports')+' ('+m.map(l=>l.label.replace(/^support /,'support ')).join('; ')+'): web local yielding and crippling are not checked there','tabJ10');
++    }
++    const rows=S.svc.filter(c=>svcOn(c)&&c.den>0),noRow=S.cases.filter(cs2=>!sbDeadCase(cs2.id)&&act.some(l=>l.lc===cs2.id)&&!rows.some(c=>c.f&&c.f[cs2.id]));
++    if(noRow.length)add('svcRow','Deflection under '+noRow.map(c=>c.id).join(', '),'L3','the beam carries '+noRow.map(c=>c.id+' ('+(c.name||c.id)+')').join(', ')+' load, and no service combination with a limit contains '+(noRow.length>1?'these cases':'this case')+'. Add one under Loads, Service combinations','tabService');
++    const one=S.cases.filter(cs2=>sbCaseIs(cs2.id,/^(WL|W|EL|E|EQ|EH)$/i,/\b(wind|seismic|earthquake)\b/i)&&act.some(l=>l.lc===cs2.id)).filter(cs2=>{
++      const f=S.combos.filter(c=>c.on!==false).map(c=>+((c.f||{})[cs2.id])||0).filter(v=>v);return f.length&&(f.every(v=>v>0)||f.every(v=>v<0));});
++    if(one.length)add('rev','Reversal of '+one.map(c=>c.id).join(', '),'ASCE 7-16 \u00A72.3.1','the combinations use '+one.map(c=>c.id).join(', ')+' with one sign only. Where the load can act the other way (uplift, suction), add the combinations with the opposite sign, for example 0.9DL \u2212 1.0WL','tabAnalysis');
++  }
++  if(D.torOpen&&!D.torOpen.blocked&&!(D.p._fam==='HSSR'||D.p._fam==='HSSP')&&D.perCombo.some(c=>c.man.Tu))add('tuCase','T\u1D64 of the combinations','H3.3',
++    'T\u1D64 is also entered in the table of other demands ('+D.perCombo.filter(c=>c.man.Tu).map(c=>c.name).join(', ')+'). An open section is checked for the torque of the torsion case only; that T\u1D64 is not added','tabTors');
++  /* ticked by the engineer */
++  const rv=dsn.rv||{};
++  D.checks.forEach(c=>{if(c.review&&c.key&&rv[c.key]===c.detail){c.review=false;c.reviewed=true;}});
++  /* the bracing that the flexure checks rest on (statement, not a check) */
++  D.info=[];
++  const cont=isMember()?!!S.member.cont:!!S.bracing.topCont,Lr=isMember()?(memberSpan().v||0):longestSpan();
++  if(cont&&Lr>0&&D.capTop&&!D.capTop.blocked){
++    const c0=flexFor(D.p,'x',Lr*12,1);
++    if(!c0.blocked&&c0.phiMn<D.capTop.phiMn*0.999)D.info.push('The '+(isMember()?'compression':'top')+' flange is taken as <b>continuously braced</b> (Lateral Bracing): lateral-torsional buckling does not reduce the strength '+(isMember()?'':'where M > 0 ')+'(L\u1D47 = 0, \u03C6M\u2099 = '+fmt(D.capTop.phiMn/12,1)+' kip\u00B7ft). Without that bracing, with L\u1D47 = '+fmt(Lr,1)+' ft and C\u1D47 = 1.0, \u03C6M\u2099 = <b>'+fmt(c0.phiMn/12,1)+' kip\u00B7ft</b>.');
++  }
++}
++function sbRvCount(){return((AN&&AN.design&&AN.design.checks)||[]).filter(c=>c.review).length;}
+ /* =====================================================================
+@@ -3213,3 +3378,3 @@ function comboTable(list,isSvc){
+     const tr=el('tr');
+-    const tdOn=el('td');tdOn.appendChild(chkInput(()=>c.on!==false,v=>{c.on=v;},(isSvc?'sv':'cb')+'on'+i));tr.appendChild(tdOn);
++    const tdOn=el('td');tdOn.appendChild(chkInput(()=>isSvc?svcOn(c):c.on!==false,v=>{c.on=v;if(isSvc)c.set=true;},(isSvc?'sv':'cb')+'on'+i));tr.appendChild(tdOn);
+     S.cases.forEach(cs=>{
+@@ -3244,3 +3409,3 @@ function loadTable(){
+     const tdN=el('td');tdN.style.textAlign='left';
+-    tdN.innerHTML=(ld.nm||'')+(locked?'<span class="genBadge">'+(ld.gen.src==='sw'?'auto SW':'trib')+'</span>':'')+(ld.bx?'<span class="genBadge" title="Imported building load (hand-off); see the Load Derivation tab">imported</span>':'');
++    tdN.innerHTML=(ld.nm||'')+(locked?'<span class="genBadge">'+(ld.gen.src==='sw'?'auto SW':ld.gen.src==='slab'?'slab':'trib')+'</span>':'')+(ld.bx?'<span class="genBadge" title="Imported building load (hand-off); see the Load Derivation tab">imported</span>':'');
+     tr.appendChild(tdN);
+@@ -3702,3 +3867,4 @@ function buildDeriveTab(pg){
+   if(typeof bxDeriveBuilding==='function')bxDeriveBuilding(pg);   /* imported building loads (HANDOFF.md §4.7) */
+-  if(!S.trib.on&&!S.trib.sw){
++  const slabL=S.loads.find(l=>l.gen&&l.gen.src==='slab');   /* SBSL */
++  if(!S.trib.on&&!S.trib.sw&&!slabL){
+     pg.appendChild(el('div','note','The tributary generator and auto self-weight are both off; all loads are entered directly. Nothing to derive.'));
+@@ -3734,2 +3900,10 @@ function buildDeriveTab(pg){
+   },pg);
++  if(slabL)mkSection('dvSlab','Slab and Deck Weight \u2192 Dead Case',body=>{const q=slabL.gen.q,c=compCfg(),k=constrCfg();
++    body.appendChild(eqBlock({title:'Slab and deck weight on the tributary width',lines:[
++      'w_{slab}=\\tfrac{t_{eq}}{12}\\,\\tfrac{w_c}{1000}\\,b_{trib}=\\tfrac{'+fmt(q.tEq,3)+'}{12}\\times\\tfrac{'+fmt(c.wc||145,0)+'}{1000}\\times '+fmt(q.trib,2)+'='+fmt(q.wSlab,4)+'\\ \\text{kip/ft}',
++      'w_{deck}=\\tfrac{'+fmt(k.deckPsf||0,1)+'}{1000}\\times '+fmt(q.trib,2)+'='+fmt(q.wDeck,4)+'\\ \\text{kip/ft}',
++      'w_{slab}+w_{deck}=\\mathbf{'+fmt(slabL.mag,4)+'}\\ \\text{kip/ft}'],
++      vars:[['t_{eq}',fmt(q.tEq,3)+' in','slab above the deck + the counted part of the ribs + haunch'],['b_{trib}',fmt(q.trib,2)+' ft','construction tributary width']]}));
++    body.appendChild(el('div','note','Added to the Dead case because \u201CAdd the slab and deck weight to the Dead case\u201D is ticked. The tributary generator\u2019s DL pressure must not include the slab as well.'));
++  },pg);
+   mkSection('dvFact','Factored Line Loads per Combination',body=>{
+@@ -3831,2 +4005,11 @@ function buildAnalysisTab(pg){
+   },pg);
++  if(AN.pattern)mkSection('anPat','Pattern Live Load',body=>{   /* SBPT */
++    const P=AN.pattern;
++    body.appendChild(el('div','note sbNL',sbNL('Partial live loading (ASCE 7-16 \u00A74.3.3).',[['Patterns:',P.sets.map(sbSpansTxt).join('; ')+'.'],['Moved:','the live and roof live loads only; dead, snow and wind loads stay on every span they are entered on.'],['Table:','the largest D/C of each check over the patterns; the other tabs work the loads as entered.'],['To see a pattern worked:','enter the live load per span and switch off the spans that are not listed.']])));
++    const t=el('table','tbl'),h=el('tr');['Check','D/C as entered','D/C with patterns','Live load on','Combination'].forEach(x=>h.appendChild(el('th',null,x)));t.appendChild(h);
++    P.list.forEach(q=>{const tr=el('tr');
++      [q.label,q.base?fmt(q.base.dcr,3):'\u2014',(q.c.dcr>1.0001?'<b style="color:var(--fail)">'+fmt(q.c.dcr,3)+'</b>':fmt(q.c.dcr,3)),sbSpansTxt(q.set),q.c.combo||'\u2014'].forEach((v,i)=>tr.appendChild(el('td',i===0||i>2?'lft':null,''+v)));
++      if(q===P.worst)tr.className='gov';t.appendChild(tr);});
++    body.appendChild(t);
++  },pg);
+ }
+@@ -4217,3 +4400,3 @@ function extraInputSections(P){
+     body.appendChild(el('div','hint','Calculated mode slides a window of length L\u1D47 through each moment region, evaluates C\u1D47 from the quarter-point moments (Eq. F1-1), and keeps the worst-DCR window \u2014 valid for any real brace layout of that spacing.'));
+-    body.appendChild(el('div','hint','<b>Compression effective lengths</b> (blank \u2192 defaults: L\u1D9C\u2093 = full length; L\u1D9C\u1D67, L\u1D9C\u1DBB = top-flange bracing / longest span):'));
++    body.appendChild(el('div','hint','<b>Compression effective lengths</b> (blank \u2192 defaults: L\u1D9C\u2093 = full length; L\u1D9C\u1D67, L\u1D9C\u1DBB = longest span):'));
+     const g=el('div');g.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px';
+@@ -4513,3 +4696,3 @@ function buildFlexTab(pg){
+           const q=g.win.q;
+-          body.appendChild(eqBlock({title:'Worst window ['+fmt(g.win.a,2)+', '+fmt(g.win.b,2)+'] ft \u2014 C\u1D47',ref:'Eq. F1-1',
++          body.appendChild(eqBlock({title:(g.win.seg?'Unbraced segment that contains the region [':'Worst window [')+fmt(g.win.a,2)+', '+fmt(g.win.b,2)+'] ft \u2014 C\u1D47',ref:'Eq. F1-1',
+             lines:['C_b=\\tfrac{12.5M_{max}}{2.5M_{max}+3M_A+4M_B+3M_C}=\\tfrac{12.5('+fmt(q.Mmax,1)+')}{2.5('+fmt(q.Mmax,1)+')+3('+fmt(q.MA,1)+')+4('+fmt(q.MB,1)+')+3('+fmt(q.MC,1)+')}=\\mathbf{'+fmt(g.Cb,2)+'}'],
+@@ -4916,3 +5099,3 @@ manPart('p0','0. Read This First',[
+ '<b>No composite action.</b> Bare-steel stiffness only. (Groundwork for staged/composite EI exists internally but is inactive.)',
+-'<b>No moving/pattern load automation.</b> Live load is applied where you put it. For continuous beams, pattern (skip) loading governs positive moments and must currently be built by the user as separate cases/combinations \u2014 see \u00A70.3.',
++'<b>No moving loads.</b> Live load is applied where you put it. With two spans or more the strength and deflection checks are run again with the live load on alternate and on adjacent spans (Pattern live load, \u00A70.3).',
+ '<b>No unbalanced snow, drift, partial or sliding snow generation</b> \u2014 pressures you enter are applied as given.',
+@@ -4926,4 +5109,4 @@ manPart('p0','0. Read This First',[
+ {p:'The load generator treats the deck as simply supported strips delivering p\u00D7TW to this beam. Where the deck is structurally continuous over this beam, the true delivered reaction can exceed p\u00D7TW (up to ~25% for two equal continuous deck spans). This is the near-universal office convention, but it is a modeling choice, disclosed here.'},
+-{h3:'Pattern live load is the user\u2019s responsibility'},
+-{p:'Uniform live load on all spans simultaneously under-predicts both peak positive span moments (alternate-span pattern governs) and peak support moments (adjacent-span pattern governs) in continuous beams. Create additional live cases (e.g. LL1, LL2 on alternating spans) and combinations if pattern effects matter for your configuration.'},
++{h3:'Pattern live load'},
++{p:'Uniform live load on all spans simultaneously under-predicts both peak positive span moments (alternate-span pattern governs) and peak support moments (adjacent-span pattern governs) in continuous beams. For two spans or more the tool therefore repeats every strength and deflection check with the live (and roof live) load on alternate spans, and on the two spans next to each interior support plus alternate spans beyond (ASCE 7-16 \u00A74.3.3). The largest D/C is the check \u201CPattern live load\u201D; the table is on the Analysis tab. The diagrams and the other tabs show the loads as entered. Partial loading within one span is not generated.'},
+ {h3:'Deflection integration'},
+@@ -5165,3 +5348,3 @@ MANUAL.p0.blocks=[
+ '<b>No block shear or connection checks.</b> Axial tension (P\u1D64 < 0) is checked for \u00A7D2 yielding and rupture and in the \u00A7H1.2 interaction; block shear (\u00A7J4.3) and the end connection are not.',
+-'<b>No moving/pattern load automation, unbalanced snow generation, support settlement, springs, haunches, vibration, ponding, fatigue, or fire checks.</b> Pattern live load on continuous beams remains the user\u2019s responsibility (\u00A70.3).',
++'<b>No moving loads, unbalanced or pattern snow generation, support settlement, springs, haunches, vibration, ponding, fatigue, or fire checks.</b> Pattern live load on continuous beams is run by the tool (\u00A70.3).',
+ '<b>No noncompact/slender-element channels, slender-web HSS in flexure, or round sections beyond D/t = 0.45E/F\u1D67</b> \u2014 each raises an explicit block.'
+@@ -5170,3 +5353,3 @@ MANUAL.p0.blocks=[
+ {h3:'Bracing model'},
+-{p:'Bracing is entered as unbraced lengths, not brace coordinates. The engine splits each combination\u2019s moment diagram into sign regions, assigns the compression flange (top for M > 0, bottom for M < 0), and applies the corresponding L\u1D47. Inflection points are never treated as brace points; the default bottom-flange L\u1D47 is the longest span (support-to-support). In calculated-C\u1D47 mode, a window of length L\u1D47 slides through each region and the worst-DCR window governs \u2014 valid for any physical brace layout at that spacing, and never less conservative than a stated brace layout would allow. Regions touching a free (cantilever) end force C\u1D47 = 1.'},
++{p:'Bracing is entered as unbraced lengths, not brace coordinates. The engine splits each combination\u2019s moment diagram into sign regions, assigns the compression flange (top for M > 0, bottom for M < 0), and applies the corresponding L\u1D47. Inflection points are never treated as brace points; the default bottom-flange L\u1D47 is the longest span (support-to-support). In calculated-C\u1D47 mode, a window of length L\u1D47 slides through each region and the worst-DCR window governs. A region shorter than L\u1D47 lies inside an unbraced segment that runs past the inflection point, so C\u1D47 is also taken over segments of length L\u1D47 that contain the region, between supports, and the lower C\u1D47 is used (Eq. F1-1 is written for the segment between brace points). Regions touching a free (cantilever) end force C\u1D47 = 1.'},
+ {h3:'One-way tributary model'},
+@@ -5174,3 +5357,3 @@ MANUAL.p0.blocks=[
+ {h3:'Pattern live load'},
+-{p:'Uniform live load on all spans under-predicts both peak positive moments (alternate-span pattern) and support moments (adjacent-span pattern) in continuous beams. Build additional live cases and combinations when pattern effects matter.'},
++{p:'Uniform live load on all spans under-predicts both peak positive moments (alternate-span pattern) and support moments (adjacent-span pattern) in continuous beams; the tool runs both (\u201CPattern live load\u201D, Analysis tab).'},
+ {h3:'Euler-Bernoulli bending; deflection integration'},
+@@ -5219,6 +5402,8 @@ manPart('pS','V-b. Strength Methodology',[
+ {h:'Composite beams (Chapter I)'},
+-{p:'Ticking <i>Composite beam (Ch. I)</i> designs the section compositely for <b>positive moment</b>. The effective slab width follows \u00A7I3.1a (least of L/8, half the beam spacing, and the distance to the slab edge, taken each side); the concrete area within that width counts the solid slab above the deck plus a stated fraction of the ribs (0.50 perpendicular, 1.00 parallel by default, both editable).'},
+-{p:'The compressive force is the least of concrete crushing (0.85f\u2032\u1D9CA\u1D9C), steel yielding (A\u209bF\u1D67), and the horizontal shear transferred by the studs \u2014 entered either as a composite percentage or as a stud count with Q\u2099 computed from Eq. I8-1 with the R\u1D4D and R\u209a factors of \u00A7I8.2a. Flexural strength uses the plastic stress distribution of \u00A7I3.2a(1) (Commentary Eq. C-I3-10), with the plastic neutral axis located in the slab, the flange or the web as the force balance requires. The lower-bound moment of inertia I\u1D38\u1D2E for post-composite deflection follows Manual Part 3.'},
+-{p:'\u00A7I3.2a(1) is available only where h/t\u02B7 \u2264 3.76\u221A(E/F\u1D67); a section that fails that limit is blocked rather than switched silently to the elastic distribution of \u00A7I3.2a(2), which is not implemented.'},
+-{warn:'<b>Not checked in the composite module:</b> construction-stage strength and deflection on the bare steel section (unshored erection \u2014 switch composite off to check it), camber, stud detailing and spacing limits (\u00A7I8.2d), deck attachment (\u00A7I3.2c), negative-moment composite action with slab reinforcement (\u00A7I3.2b), concrete breakout, and ponding. Shear is always carried by the steel section alone and is checked on the V\u2093 tab.'},
++{p:'Ticking <i>Composite beam (Ch. I)</i> designs the section compositely for <b>positive moment</b>. The effective slab width follows \u00A7I3.1a (least of L/8, half the beam spacing, and the distance to the slab edge, taken each side); the concrete area within that width counts the solid slab above the deck plus a stated fraction of the ribs (0.50 perpendicular, 1.00 parallel by default, both editable). The beam spacing, or the distance to the slab edge, is required on each side: without it composite action is reported as a failing line. In a beam of several spans each positive-moment region uses b\u2091\u1DA0\u1DA0 of its own span, and the loads after the pour deflect I\u209C = 0.6I\u1D38\u1D2E + 0.4I\u2093 (Commentary Eq. C-I3-5).'},
++{p:'<b>Slab weight.</b> The construction stage computes the slab and deck weight; the strength combinations carry it only when it is in the Dead loads. Tick <i>Add the slab and deck weight to the Dead case</i>, or enter it. The Summary shows a REVIEW line while the Dead loads are smaller than the slab, deck, beam and superimposed dead of the composite inputs.'},
++{p:'<b>Studs at concentrated loads (\u00A7I8.2c).</b> With the studs spread evenly between zero and maximum moment, the share up to a point load must develop M\u1D64 at that load.'},
++{p:'The compressive force is the least of concrete crushing (0.85f\u2032\u1D9CA\u1D9C), steel yielding (A\u209bF\u1D67), and the horizontal shear transferred by the studs \u2014 entered either as a composite percentage or as a stud count with Q\u2099 computed from Eq. I8-1 with the R\u1D4D and R\u209a factors of \u00A7I8.2a. Flexural strength uses the plastic stress distribution of \u00A7I3.2a(a) (Commentary Eq. C-I3-10), with the plastic neutral axis located in the slab, the flange or the web as the force balance requires. The lower-bound moment of inertia I\u1D38\u1D2E for post-composite deflection follows Manual Part 3.'},
++{p:'\u00A7I3.2a(a) is available only where h/t\u02B7 \u2264 3.76\u221A(E/F\u1D67); a section that fails that limit is blocked rather than switched silently to the elastic distribution of \u00A7I3.2a(b), which is not implemented.'},
++{warn:'<b>Not checked in the composite module:</b> transverse stud spacing and edge distance (\u00A7I8.2d), deck attachment (\u00A7I3.2c), creep and shrinkage, negative-moment composite action with slab reinforcement (\u00A7I3.2b), concrete breakout, and ponding. Shear is always carried by the steel section alone and is checked on the V\u2093 tab.'},
+ {h3:'Slab geometry'},
+@@ -5234,3 +5419,3 @@ manPart('pS','V-b. Strength Methodology',[
+ {p:'For <b>unshored</b> erection the bare steel section carries the wet concrete, and this frequently sizes the beam rather than the composite check. The stage loads are derived from the tributary width and the slab geometry (solid concrete plus the counted rib fraction plus haunch, at the stated unit weight), the deck weight and the beam self weight, with a construction live load defaulting to 25 psf per ASCE/SEI 37. The bare steel section is then checked for 1.2D + 1.6L flexure and shear at a stated construction unbraced length, and for deflection against the Design Guide 3 recommendation of the lesser of L/360 and 1 in, net of camber.'},
+-{p:'A <b>simple span</b> is assumed for the construction-stage moments, shears and deflections, and this is stated in the output. The construction unbraced length defaults to the full span, which is conservative: attached deck normally braces the compression flange, and a shorter L\u1D47 must be stated deliberately rather than assumed. Ticking <i>shored</i> omits the pre-composite strength rows and says why, since the shores carry the wet concrete and the whole dead load then acts on the composite section.'},
++{p:'A <b>simple span</b> is assumed for the construction-stage moments, shears and deflections, and this is stated in the output. The construction unbraced length defaults to the full span, which is conservative: attached deck normally braces the compression flange, and a shorter L\u1D47 must be stated deliberately rather than assumed. Ticking <i>shored</i> omits the pre-composite strength rows and says why, since the shores carry the wet concrete and the whole dead load then acts on the composite section; the total deflection includes it on I\u1D38\u1D2E, less the camber.'},
+ {p:'Loads applied after the concrete cures deflect on the lower-bound I\u1D38\u1D2E, not the bare I\u2093. The total-deflection row adds the residual pre-composite deflection net of camber, because that residual is locked into the finished floor; the composite rows are shown separately for limits intended to cover only post-pour loads.'},
+@@ -5286,3 +5471,3 @@ MANUAL.p2.blocks.push(
+ ['C\u1D47 basis','\u2014','1.0 (conservative default) or calculated worst-window per Eq. F1-1'],
+-['L\u1D9C\u2093, L\u1D9C\u1D67, L\u1D9C\u1DBB / K\u2093, K\u1D67, K\u1DBB','ft / \u2014','Compression effective lengths; blanks default to full length (x) and top-flange bracing or longest span (y, z)'],
++['L\u1D9C\u2093, L\u1D9C\u1D67, L\u1D9C\u1DBB / K\u2093, K\u1D67, K\u1DBB','ft / \u2014','Compression effective lengths; blanks default to the full length (x) and the longest span (y, z), in member check mode to the member span; the bracing of one flange is not used'],
+ ['l\u1D47 at supports / point loads','in','Bearing lengths for J10; blank \u2192 explicit N/A'],
+@@ -5474,3 +5659,8 @@ function sbdChkTarget(ch){
+   const pc=pfx=>C?[tab,pfx+C.id,(isMember()?'Case ':'Combination ')+C.name]:null;
+-  if(L==='Pre-composite flexure')return['tabMx','cpConstr','Pre-Composite Strength \u2014 Bare Steel Section'];
++  if(L==='Pattern live load')return['tabAnalysis','anPat','Pattern Live Load'];
++  if(L==='Studs at concentrated loads')return['tabMx','cpPt','Studs at Concentrated Loads'];
++  if(L==='Composite detailing')return['tabMx','cpDet','Deck and Anchor Requirements'];
++  if(L==='Composite section')return null;
++  if(L==='Web compression buckling')return['tabJ10','j1More','Web Compression Buckling (\u00A7J10.5)'];
++  if(L==='Pre-composite flexure'||L==='Pre-composite shear')return['tabMx','cpConstr','Pre-Composite Strength \u2014 Bare Steel Section'];
+   if(L==='Pre-composite deflection'||/^Composite .*deflection$/.test(L))return['tabService','cpDefl','Composite and Construction-Stage Deflections'];
+@@ -5662,5 +5852,6 @@ function memberDesignAll(A){
+   const dsn=S.design||{};
+-  D.Lcx=(dsn.Lcx!=null?dsn.Lcx:Lb)*(dsn.Kx||1)*12;
+-  D.Lcy=(dsn.Lcy!=null?dsn.Lcy:Lb)*(dsn.Ky||1)*12;
+-  D.Lcz=(dsn.Lcz!=null?dsn.Lcz:Lb)*(dsn.Kz||1)*12;
++  const Lcd=memberSpan().v||Lb;   /* SBLC (2026-12-24): blank = the member span L (its fallback is L_b); before: L_b */
++  D.Lcx=(dsn.Lcx!=null?dsn.Lcx:Lcd)*(dsn.Kx||1)*12;
++  D.Lcy=(dsn.Lcy!=null?dsn.Lcy:Lcd)*(dsn.Ky||1)*12;
++  D.Lcz=(dsn.Lcz!=null?dsn.Lcz:Lcd)*(dsn.Kz||1)*12;
+   if(anyPu&&!(D.Lcx>0&&D.Lcy>0))
+@@ -5704,3 +5895,3 @@ function memberDesignAll(A){
+     const cap=D.capTop;
+-    const reg={x1:null,x2:null,tag:C.name,sign:1,flange:'compression',LbFt:Lb,mode:'unity',Cb,
++    const reg={x1:null,x2:null,tag:C.name,sign:(r.Mux||0)<0?-1:1,flange:'compression',LbFt:Lb,mode:'unity',Cb,
+       Mu:Math.abs(r.Mux||0)+dM,cap,phiMn:cap.blocked?0:cap.phiMn/12,
+@@ -5723,3 +5914,3 @@ function memberDesignAll(A){
+     if(D.torOpen&&!D.torOpen.blocked)
+-      C.h33=h33Check(p,D.torOpen,{Pu:r.Pu||0,Mux:r.Mux||0,Muy:r.Muy||0,Vux:r.Vux||0,Vuy:r.Vuy||0});
++      C.h33=h33Check(p,D.torOpen,{Pu:r.Pu||0,Mux:Math.abs(r.Mux||0)+dM,Muy:r.Muy||0,Vux:Math.abs(r.Vux||0)+dV,Vuy:r.Vuy||0});   /* SBSW (2026-12-24): with the self-weight additions, as the flexure and shear checks (before: without) */
+     if(r.Tu&&D.tors){
+@@ -5734,7 +5925,11 @@ function memberDesignAll(A){
+     else C.inter={eq:'H1-1b',value:rp/2+(rx+ry),terms:{P:rp,Mx:rx,My:ry}};
+-    if(D.j10&&S.member.j10.R>0){
+-      const lo=D.j10.locs[0];
+-      C.j10=[{label:lo.label,x:null,dem:S.member.j10.R,lb:lo.lb,endDist:lo.endDist,
++    /* SBNG (2026-12-24): a negative R_u is checked with its size for web local yielding and crippling, and as a tensile force for
++       flange local bending (\u00A7J10.1). Before: no \u00A7J10 check at all, without a message. */
++    const Rj=+S.member.j10.R||0;
++    if(D.j10&&Rj!==0){
++      const lo=D.j10.locs[0],Ra=Math.abs(Rj);
++      C.j10=[{label:lo.label,x:null,dem:Ra,lb:lo.lb,endDist:lo.endDist,
+         wly:lo.wly,wlc:lo.wlc,
+-        dcrWLY:S.member.j10.R/(lo.wly.phi*lo.wly.Rn),dcrWLC:S.member.j10.R/(lo.wlc.phi*lo.wlc.Rn)}];
++        dcrWLY:Ra/(lo.wly.phi*lo.wly.Rn),dcrWLC:Ra/(lo.wlc.phi*lo.wlc.Rn)}];
++      if(Rj<0){const flb=j10FLB(p,lo.endDist);Object.assign(C.j10[0],{demT:Ra,flb,dcrFLB:Ra/(flb.phi*flb.Rn)});}
+     }
+@@ -5750,3 +5945,3 @@ function memberDesignAll(A){
+     D.checks.push({label:'Deflection',ref:'L/'+dfr2.den,dcr:dfr2.dcr,combo:'service',tab:'tabSummary',
+-      dem:dfr2.d,cap:dfr2.lim,unit:'in',capSym:'\u03B4_allow',detail:dfr2.cfgLab});
++      dem:Math.abs(dfr2.d),cap:dfr2.lim,unit:'in',capSym:'\u03B4_allow',detail:dfr2.cfgLab});
+   else D.checks.push({label:'Deflection',ref:'serviceability',na:true,
+@@ -5790,4 +5985,4 @@ function sbSumChecks(){
+   if(D)D.checks.forEach(ch=>checks.push({ch,dcr:ch.na?null:ch.dcr,label:ch.label,ref:ch.ref,
+-    status:ch.na?'na':(ch.dcr>1.0001?'fail':'pass'),
+-    detail:ch.na?(ch.detail||'N/A'):('DCR '+fmt(ch.dcr,2)+(ch.combo?(' \u2014 '+ch.combo):'')),tab:ch.tab}));
++    status:ch.review?'warn':ch.na?'na':(ch.dcr>1.0001?'fail':'pass'),
++    detail:ch.na?(ch.detail||'N/A'):ch.dcr==null?'OK':('DCR '+fmt(ch.dcr,2)+(ch.combo?(' \u2014 '+ch.combo):'')),tab:ch.tab}));
+   if(isMember()){
+@@ -5802,2 +5997,17 @@ function sbSumChecks(){
+ }
++/* SBRV: the REVIEW lines with their tick */
++function sbReviewCard(pg,D){
++  const L=((D&&D.checks)||[]).filter(c=>c.review||c.reviewed);if(!L.length)return;
++  mkSection('sumRv','Items to Review',body=>{
++    const n=L.filter(c=>c.review).length;
++    body.appendChild(el('div','note',(n?'<b>'+n+' item'+(n>1?'s':'')+' to review.</b> ':'All items are ticked as reviewed. ')+'The tool sees these conditions but does not check them, so they are not in the pass message above. Tick an item once it is dealt with; it comes back when its values change.'));
++    const t=el('table','tbl'),h=el('tr');['Item','What to look at','Status','Reviewed'].forEach(x=>h.appendChild(el('th',null,x)));t.appendChild(h);
++    L.forEach(c=>{const tr=el('tr');
++      tr.appendChild(el('td','lft','<b>'+c.label+'</b> ['+c.ref+']'));tr.appendChild(el('td','lft',c.detail.charAt(0).toUpperCase()+c.detail.slice(1)+'.'));
++      tr.appendChild(el('td',null,c.review?'<b style="color:var(--warn)">REVIEW</b>':'Reviewed'));
++      const td=el('td');td.appendChild(chkInput(()=>!!c.reviewed,v=>{const r=S.design.rv=S.design.rv||{};if(v)r[c.key]=c.detail;else delete r[c.key];},'rv_'+c.key));
++      tr.appendChild(td);t.appendChild(tr);});
++    body.appendChild(t);
++  },pg);
++}
+ function buildSummaryTab(pg){
+@@ -5813,3 +6023,3 @@ function buildSummaryTab(pg){
+     chip.appendChild(el('span',null,c.label+' ['+c.ref+']'));
+-    chip.appendChild(el('span','ratio',c.status==='na'?'N/A':c.detail));
++    chip.appendChild(el('span','ratio',c.status==='na'?'N/A':c.status==='warn'?'REVIEW':c.detail));
+     chip.title=c.detail;
+@@ -5823,2 +6033,3 @@ function buildSummaryTab(pg){
+     'All implemented checks pass for '+(AN.sect?AN.sect.lbl:'')+'. N/A chips state why they do not run \u2014 nothing is silently skipped.'));
++  sbReviewCard(pg,D);
+   AN.bracingNotes.forEach(n=>pg.appendChild(sbWarnEl(n)));
+@@ -5827,2 +6038,3 @@ function buildSummaryTab(pg){
+   if(D)D.warns.forEach(n=>pg.appendChild(sbWarnEl(n)));
++  if(D)(D.info||[]).forEach(n=>pg.appendChild(el('div','note',n)));
+   mkSection('sumGov','Governing Results',body=>{
+@@ -5834,3 +6046,3 @@ function buildSummaryTab(pg){
+       const tr=el('tr');
+-      const st=ch.na?'N/A':(ch.dcr>1.0001?'<b style="color:var(--fail)">FAIL</b>':'<b style="color:var(--pass)">PASS</b>');
++      const st=ch.review?'<b style="color:var(--warn)">REVIEW</b>':ch.na?(ch.reviewed?'N/A (reviewed)':'N/A'):(ch.dcr>1.0001?'<b style="color:var(--fail)">FAIL</b>':'<b style="color:var(--pass)">PASS</b>');
+       const dp=(ch.unit==='\u2014'||ch.unit==='in')?3:2;
+@@ -5840,3 +6052,3 @@ function buildSummaryTab(pg){
+       [ch.label+' ['+ch.ref+']',ch.combo||'\u2014',ch.detail||'\u2014',dem,cap,
+-       (!ch.na&&ch.unit)?ch.unit:'\u2014',ch.na?'\u2014':fmt(ch.dcr,3),st]
++       (!ch.na&&ch.unit)?ch.unit:'\u2014',ch.na||ch.dcr==null?'\u2014':fmt(ch.dcr,3),st]
+         .forEach((v,i)=>tr.appendChild(el('td',(i<3||i===4)?'lft':null,''+v)));
+@@ -5893,3 +6105,4 @@ MANUAL.p1.blocks.splice(0,0,
+ '<b>L\u1D65 (round HSS shear) and the J10 concentrated force + bearing length</b> become direct inputs, since there are no reactions or load points to read them from.',
+-'<b>Compression requires L\u1D9C\u2093 and L\u1D9C\u1D67</b> in Design Parameters; entering P\u1D64 without them withholds the result and says so.',
++'<b>Compression lengths</b> L\u1D9C\u2093, L\u1D9C\u1D67, L\u1D9C\u1DBB left blank use the member span.',
++'<b>REVIEW</b> on the Summary (both modes) marks a condition the tool sees but does not check, such as a slab weight missing from the Dead loads, T\u1D64 without a torsion case, a free end with K = 1.0, or wind in one direction only. It is neither a pass nor a ratio. Tick it under Items to Review once it is dealt with; it returns when its values change.',
+ '<b>Self-weight is available in both modes.</b> In beam analysis it is a generated uniform load from the shape weight (checkbox in the load generator, on by default). In member check mode there is no model, so enabling it asks for a span and a condition (simple span wL\u00B2/8, cantilever wL\u00B2/2, or custom k and c) plus the dead-load factor, derives \u0394M\u1D64\u2093 and \u0394V\u1D64\u2093 with the full substitution shown, adds them to every case, and both deliverables state whether self-weight was or was not included. The weight tracks the selected shape \u2014 change the section and the additions update.',
+@@ -6019,3 +6232,3 @@ function buildMxTab(pg){
+         const q=g.win.q;
+-        body.appendChild(eqBlock({title:'Worst window ['+fmt(g.win.a,2)+', '+fmt(g.win.b,2)+'] ft \u2014 C\u1D47',ref:'Eq. F1-1',
++        body.appendChild(eqBlock({title:(g.win.seg?'Unbraced segment that contains the region [':'Worst window [')+fmt(g.win.a,2)+', '+fmt(g.win.b,2)+'] ft \u2014 C\u1D47',ref:'Eq. F1-1',
+           lines:['C_b=\\tfrac{12.5M_{max}}{2.5M_{max}+3M_A+4M_B+3M_C}=\\tfrac{12.5('+fmt(q.Mmax,1)+')}{2.5('+fmt(q.Mmax,1)+')+3('+fmt(q.MA,1)+')+4('+fmt(q.MB,1)+')+3('+fmt(q.MC,1)+')}=\\mathbf{'+fmt(g.Cb,2)+'}'],
+@@ -6399,3 +6612,4 @@ function buildJ10Tab(pg){
+       ['Direction:','a downward point load or an upward support reaction is a compressive force on the web (web local yielding, web local crippling and, at point loads, \u00A7J10.4); an upward point load or an uplift reaction is a tensile force (web local yielding and \u00A7J10.1).'],
+-      ['End distance:','measured from the nearer end of the beam.']])));
++      ['End distance:','measured from the nearer end of the beam.'],
++      ['Unframed ends (\u00A7J10.7):','not evaluated. An end that is not framed or otherwise held against rotation about the beam axis needs a pair of full-depth transverse stiffeners.']])));
+     body.appendChild(el('div','hint',isMember()?'<b>Sidesway web buckling (J10.4) is not checked in member mode</b> \u2014 verify separately where the flanges are not restrained at the load.':
+@@ -6430,9 +6644,17 @@ function buildJ10Tab(pg){
+ function j10More(pg,D,p){
+-  if(isMember()||!D.j10)return;
++  if(!D.j10)return;
+   const anyPt=D.j10.locs.some(l=>l.kind==='load');
+   const anyT=D.perCombo.some(C=>(C.j10||[]).some(r=>r.dcrFLB!=null));
+-  if(!anyPt&&!anyT)return;
++  const wcbG=(D.j10.pairs||[]).length?D.perCombo.reduce((m,C)=>{(C.wcb||[]).forEach(r=>{if(!m||r.dcr>m.r.dcr)m={r,C};});return m;},null):null;   /* SBWB */
++  if(!anyPt&&!anyT&&!wcbG)return;
+   const md={env:'not stated: the lower of J10.4(a) and (b) where either applies (conservative)',rot:'compression flange restrained against rotation, J10.4(a)',
+     free:'compression flange not restrained against rotation, J10.4(b)',braced:'relative lateral movement of the flanges restrained at the point loads: J10.4 does not apply'}[S.design.wsb||'env']||'';
+-  mkSection('j1More','Web Sidesway Buckling (\u00A7J10.4) and Flange Local Bending (\u00A7J10.1)',body=>{
++  mkSection('j1More','Web Sidesway Buckling (\u00A7J10.4), Web Compression Buckling (\u00A7J10.5) and Flange Local Bending (\u00A7J10.1)',body=>{
++    if(wcbG){const r=wcbG.r,w=r.w;
++      body.appendChild(el('div','note sbNL',sbNL('<b>J10.5</b> is checked where a downward point load stands over an upward support reaction: a pair of compressive forces, one on each flange.',[['Force:','the smaller of the two, R\u1D64 = min(reaction, point loads over the support).'],['End:','R\u2099 is halved within d/2 of the member end.'],['No bearing length','is needed for this check.']])));
++      body.appendChild(eqBlock({title:'Governing location: '+r.label+', combination '+wcbG.C.name,ref:'\u00A7J10.5',
++        lines:['R_n=\\tfrac{24t_w^3\\sqrt{EF_{yw}}}{h}'+(w.half?'\\times 0.5':'')+'=\\tfrac{24\\times '+fmt(p.tw,3)+'^3\\sqrt{'+EKSI+'\\times '+p.mat.Fy+'}}{'+fmt(w.h,3)+'}'+(w.half?'\\times 0.5':'')+'=\\mathbf{'+fmt(w.Rn,1)+'\\ \\text{kip}}\\ \\text{(Eq. J10-8)}',
++          '\\text{DCR}=\\tfrac{R_u}{\\phi R_n}=\\tfrac{\\min('+fmt(r.R,1)+',\\ '+fmt(r.P,1)+')}{0.90\\times '+fmt(w.Rn,1)+'}=\\mathbf{'+fmt(r.dcr,3)+'}'+(r.dcr>1?'\\ \\color{#B42318}{\\text{FAIL}}':'\\ \\checkmark')]}));
++      if(r.dcr>1)body.appendChild(el('div','errBox','J10.5 DCR > 1: provide a transverse stiffener, a pair of stiffeners or a doubler over the full depth of the web.'));
++    }
+     if(anyPt){
+@@ -6819,3 +7041,3 @@ function buildMemDeflSection(pg){
+           '\\Delta_{allow}=\\tfrac{L}{'+r.den+'}=\\tfrac{'+fmt(r.L,2)+'\\times 12}{'+r.den+'}='+fmt(r.lim,4)+'\\ \\text{in}',
+-          '\\text{DCR}=\\tfrac{\\Delta}{\\Delta_{allow}}=\\tfrac{'+fmt(r.d,4)+'}{'+fmt(r.lim,4)+'}=\\mathbf{'+fmt(r.dcr,3)+'}'+
++          '\\text{DCR}=\\tfrac{|\\Delta|}{\\Delta_{allow}}=\\tfrac{'+fmt(Math.abs(r.d),4)+'}{'+fmt(r.lim,4)+'}=\\mathbf{'+fmt(r.dcr,3)+'}'+
+             (r.dcr>1?'\\ \\color{#B42318}{\\text{FAIL}}':'\\ \\checkmark')]}));
+@@ -6874,2 +7096,6 @@ function torsionOpen(p,cfg){
+   const conc=cs.load==='conc';
++  /* SBTF (2026-12-24): the ends of a case are [fixed end, other end]. cfg.fixEnd 'R' = the fixed end is the right one: the mirrored
++     beam is solved and the result mirrored back. A cantilever case has its torque at the free end only (it was applied at the entered
++     or middle point AND at the free end, twice in all). */
++  const mir=cfg.fixEnd==='R'&&cs.ends[0]!==cs.ends[1],tip=conc&&cs.ends[1]==='free';
+   const T=conc?(cfg.T*12):0;                 /* kip·in */
+@@ -6877,4 +7103,5 @@ function torsionOpen(p,cfg){
+   /* node positions: 0, (load point), L */
+-  const zc=conc?Math.min(Math.max(cfg.pos!=null?cfg.pos*12:L/2,1e-6),L-1e-6):null;
+-  const nodes=conc?[0,zc,L]:[0,L];
++  const pos0=cfg.pos!=null?(mir?L-cfg.pos*12:cfg.pos*12):L/2;
++  const zc=conc?(tip?L:Math.min(Math.max(pos0,1e-6),L-1e-6)):null;
++  const nodes=conc&&!tip?[0,zc,L]:[0,L];
+   const NS=nodes.length-1;                    /* segments */
+@@ -6965,2 +7192,4 @@ function torsionOpen(p,cfg){
+   }
++  if(mir){[th,th1,th2,th3].forEach(a2=>a2.reverse());th1.forEach((v,i)=>{th1[i]=-v;});th3.forEach((v,i)=>{th3[i]=-v;});}
++  out.fixEnd=cs.ends[0]!==cs.ends[1]?(mir?'R':'L'):null;
+   /* --- DG9 stresses --- */
+@@ -6971,3 +7200,3 @@ function torsionOpen(p,cfg){
+     sigW:E*p.Wno*th2[i],                /* warping normal stress,            DG9 Eq. 4.3a */
+-    tauW:-E*p.Sw1*th3[i]/p.tf           /* warping shear stress in flange,   DG9 Eq. 4.3b */
++    tauW:-E*p.Sw1*th3[i]/p.tf           /* warping shear stress in flange,   DG9 Eq. 4.2a */
+   }));
+@@ -6975,3 +7204,3 @@ function torsionOpen(p,cfg){
+   out.a=a;out.L=L;out.zs=zs;out.th=th;out.th1=th1;out.th2=th2;out.th3=th3;out.st=st;
+-  out.caseLab=cs.lab;out.conc=conc;out.T=conc?T:t0*L;out.zc=zc;out.tmax=tmax;
++  out.caseLab=cs.lab;out.conc=conc;out.T=conc?T:t0*L;out.zc=zc!=null&&mir?L-zc:zc;out.tmax=tmax;
+   out.thMax=th.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0);
+@@ -6990,3 +7219,3 @@ function torsionOpen(p,cfg){
+      flange tip, normal:  f_n  = |P_u|/A + |M(z)|/S_x + |M_uy|/S_y + |sigma_w(z)|                 (DG 9 Eq. 4.5, 4.3a)
+-     flange, shear:       f_vf = |V(z)| Q_f/(I_x t_f) + |V_uy|/(2 b_f t_f) + G t_f |theta'(z)| + |tau_w(z)|   (DG 9 Eq. 4.6, 4.1, 4.3b)
++     flange, shear:       f_vf = |V(z)| Q_f/(I_x t_f) + |V_uy|/(2 b_f t_f) + G t_f |theta'(z)| + |tau_w(z)|   (DG 9 Eq. 4.6, 4.1, 4.2a)
+      web, shear:          f_vw = |V(z)| Q_w/(I_x t_w) + G t_w |theta'(z)|                          (DG 9 Eq. 4.6, 4.1)
+@@ -7106,2 +7335,12 @@ function torsionSelfTest(){
+    ===================================================================== */
++/* SBTF: which end of a one-end-fixed torsion case is the fixed one. Stated (S.design.tor.fixEnd 'L' / 'R', new optional field), or from
++   the supports of the beam: the fixed support, or the end away from a free end; 'L' when the supports do not tell. */
++function torFixEnd(t){
++  if(t&&(t.fixEnd==='L'||t.fixEnd==='R'))return{v:t.fixEnd,src:'as stated'};
++  if(!isMember()){const nd=S.geom.nodes,a=(nd[0]||{}).t,b=(nd[nd.length-1]||{}).t;
++    if(b==='fixed'&&a!=='fixed')return{v:'R',src:'from the supports'};
++    if(a==='fixed'&&b!=='fixed')return{v:'L',src:'from the supports'};
++    if(a==='free'&&b!=='free')return{v:'R',src:'from the supports'};}
++  return{v:'L',src:'default: the supports do not tell'};
++}
+ function torCfg(){
+@@ -7154,2 +7393,5 @@ function torsionInputs(body){
+     fRow(body,'Torque location from left end',numInput(()=>t.pos,v=>{t.pos=v;},1,'torPos'),'ft','blank \u2192 midspan');
++  {const e2=TOR_CASES[t.caseId].ends;if(e2[0]!==e2[1]){const fe=torFixEnd(t);
++    fRow(body,'Fixed end',selInput(['auto','L','R'],()=>t.fixEnd||'auto',v=>{if(v==='auto')delete t.fixEnd;else t.fixEnd=v;rebuildInputs();schedule(false);},
++      o=>o==='auto'?'From the supports':o==='L'?'Left end':'Right end',null,'torFix'),'','Used: the '+(fe.v==='R'?'right':'left')+' end ('+fe.src+')'+(e2[1]==='free'?'; the torque of a concentrated case acts at the free end':''));}}
+   body.appendChild(el('div','hint sbNL',sbNL('End restraint against warping:',[['Warping-free ("fork") supports:','resist twist but let the flanges warp.'],['Warping-fixed ends:','prevent flange warping (e.g. a heavy end plate or a boxed-in end).'],['The difference is large','\u2014 compare the cases.']])));
+@@ -7215,3 +7457,4 @@ function buildTorsTab(pg){
+       'Torque entered per load case. Solved for the largest factored torque T\u1D64 = '+fmt(tor.T/12,2)+' kip\u00B7ft'+(tor.byCase.refId?' ('+((AN.combos.find(c=>c.id===tor.byCase.refId)||{}).name||'')+')':'')+' over '+fmt(tor.L/12,2)+' ft; each combination scales the torsional stresses by its own T\u1D64.':
+-      'Applied factored torque '+fmt(tor.T/12,2)+' kip\u00B7ft over '+fmt(tor.L/12,2)+' ft, the same in every '+(isMember()?'case':'combination')+'.')));
++      'Applied factored torque '+fmt(tor.T/12,2)+' kip\u00B7ft over '+fmt(tor.L/12,2)+' ft, the same in every '+(isMember()?'case':'combination')+'.')+
++      (tor.fixEnd?'<br>Warping-fixed end: the <b>'+(tor.fixEnd==='R'?'right':'left')+'</b> end ('+torFixEnd(torCfg()).src+'); z is measured from the left end.':'')));
+     body.appendChild(eqBlock({title:'Governing differential equation and torsional constant',ref:'DG 9 \u00A73',
+@@ -7313,3 +7556,3 @@ function secBracing(P){
+       o=>o==='unity'?'C\u1D47 = 1.0 (conservative)':'Calculated (worst window, Eq. F1-1)',null,'cbMode'),'');
+-    body.appendChild(el('div','hint sbNL',sbNL('How bracing is applied:',[['Compression flange:','the engine picks it from the sign of M in each region.'],['Inflection point:','not a brace point.'],['Calculated C\u1D47:','slides a window of length L\u1D47 through each region and keeps the worst-DCR window.']])));
++    body.appendChild(el('div','hint sbNL',sbNL('How bracing is applied:',[['Compression flange:','the engine picks it from the sign of M in each region.'],['Inflection point:','not a brace point.'],['Calculated C\u1D47:','slides a window of length L\u1D47 through each region and keeps the worst-DCR window; for a region shorter than L\u1D47 also the segments of length L\u1D47 around it, lower C\u1D47 used.']])));
+   },P,secOpts());
+@@ -7380,4 +7623,4 @@ function secCompLengths(P){
+     body.appendChild(el('div','hint',isMember()?
+-      'Required whenever P\u1D64 is entered \u2014 there is no model to infer them from.':
+-      'Blank \u2192 defaults: L\u2093 = full member length; L\u1D67 and L\u1DBB = top-flange bracing, or the longest span.'));
++      'Used when P\u1D64 is entered. Blank \u2192 the member span L (or L\u1D47 when no span is entered) for all three.':
++      'Blank \u2192 defaults: L\u2093 = full member length; L\u1D67 and L\u1DBB = the longest span. The bracing of one flange (L\u1D47) is not used as a column brace: it need not hold the other flange or stop the section from twisting (\u00A7E3, \u00A7E4). Enter a shorter length where the brace does both.'));
+     const g=el('div');g.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px';
+@@ -7506,3 +7749,3 @@ function secJ10(P){
+     if(isMember()){
+-      fRow(body,'Concentrated force  R\u1D64',numInput(()=>S.member.j10.R,v=>{S.member.j10.R=v;},1,'memJR'),'kip');
++      fRow(body,'Concentrated force  R\u1D64',numInput(()=>S.member.j10.R,v=>{S.member.j10.R=v;},1,'memJR'),'kip','> 0 pushes on the web, < 0 pulls. A negative force is checked with its size for \u00A7J10.2 and \u00A7J10.3, and for \u00A7J10.1');
+       fRow(body,'Bearing length  l\u1D47',numInput(()=>S.member.j10.lb,v=>{S.member.j10.lb=v;},0.5,'memJlb'),'in');
+@@ -7799,6 +8042,6 @@ async function exportExcel(){
+         ok?ch.unit:'\u2014',
+-        ch.na?'\u2014':{v:N2(ch.dcr,3),dp:3,kind:ch.dcr>1?'bad':'ok'},
+-        ch.na?'N/A':{v:ch.dcr>1?'FAIL':'OK',kind:ch.dcr>1?'bad':'ok'}];
++        ch.na||ch.dcr==null?'\u2014':{v:N2(ch.dcr,3),dp:3,kind:ch.dcr>1?'bad':'ok'},
++        ch.review?'REVIEW':ch.na?'N/A':{v:ch.dcr>1?'FAIL':'OK',kind:ch.dcr>1?'bad':'ok'}];
+     }));
+-  D.checks.filter(c=>c.na&&c.detail).forEach(c=>X.note('   N/A \u2014 '+c.label+': '+c.detail));
++  D.checks.filter(c=>c.na&&c.detail).forEach(c=>X.note('   '+(c.review?'REVIEW':'N/A')+' \u2014 '+c.label+': '+c.detail));
+   X.gap();
+@@ -8333,4 +8576,4 @@ async function xlChecks(X,p,D,mem,Fy,E){
+     X.eq('Concrete crushing 0.85 f\u2032c Ac  vs  steel yielding As Fy \u2014 the lesser limits the horizontal shear');
+-    X.line('Concrete crushing','0.85f\u2032cAc',{formula:'0.85*\u00ABfc\u00BB*\u00ABAc\u00BB',result:N2(cmp.Cconc,1)},'kip','Comm. C-I3-6','',{dp:1});
+-    X.line('Steel yielding','AsFy',{formula:'\u00ABA\u00BB*\u00ABFy\u00BB',result:N2(cmp.Py,1)},'kip','Comm. C-I3-7','',{dp:1,ref:'Py'});
++    X.line('Concrete crushing','0.85f\u2032cAc',{formula:'0.85*\u00ABfc\u00BB*\u00ABAc\u00BB',result:N2(cmp.Cconc,1)},'kip','\u00A7I3.2d.1(a), Comm. C-I3-7','',{dp:1});
++    X.line('Steel yielding','AsFy',{formula:'\u00ABA\u00BB*\u00ABFy\u00BB',result:N2(cmp.Py,1)},'kip','\u00A7I3.2d.1(b), Comm. C-I3-6','',{dp:1,ref:'Py'});
+     if(cmp.stud){
+@@ -10071,3 +10314,3 @@ function compositeMn(p,cfg){
+   if(p.htw>lim){out.blocked='h/t\u02B7 = '+fmt(p.htw,1)+' > 3.76\u221A(E/F\u1D67) = '+fmt(lim,1)+
+-    ' \u2014 the plastic stress distribution of \u00A7I3.2a(1) does not apply; \u00A7I3.2a(2) (elastic distribution) is not implemented.';return out;}
++    ' \u2014 the plastic stress distribution of \u00A7I3.2a(a) does not apply; \u00A7I3.2a(b) (elastic distribution) is not implemented.';return out;}
+   const ew=effWidth(cfg);out.ew=ew;
+@@ -10156,17 +10399,22 @@ function ilbCalc(p,C,d1,Fy){
+ /* ---- §I1.3, §I3.2c and §I8 deck and anchor requirements ---- */
++/* SBDT (2026-12-24): each row has its ratio (needed / provided, or provided / limit) for the Composite detailing check of the Summary.
++   Limits that \u00A7I3.2c sets for formed steel deck apply only with deck; \u00A7I8.1: 3/4 in studs, up to 1 in in a solid slab; \u00A7I8.2d(d): 4d in any
++   direction, and 6d along the beam unless the studs are in deck ribs perpendicular to the beam; \u00A7I8.2d(e): 8 x the slab thickness
++   (without the haunch); \u00A7I1.3(a): f'c up to 10 ksi, 6 ksi for lightweight concrete (w_c up to 115 lb/ft3). */
+ function compositeDetailing(p,cfg,r){
+   const g=slabGeom(cfg),out=[];
+-  const add=(item,req,val,ok,clause)=>out.push({item,req,val,ok,clause});
+-  const fc=cfg.fc||4;
+-  add('Concrete strength','3 ksi \u2264 f\u2032\u1D9C \u2264 10 ksi',fmt(fc,2)+' ksi',fc>=3&&fc<=10,'\u00A7I1.3');
+-  if(g.hr>0){
+-    add('Deck rib height','h\u1D63 \u2264 3 in',fmt(g.hr,2)+' in',g.hr<=3.0,'\u00A7I3.2c');
+-    add('Average rib width','w\u1D63 \u2265 2 in',fmt(cfg.wr||0,2)+' in',(cfg.wr||0)>=2.0,'\u00A7I3.2c');
++  const add=(item,req,val,ratio,clause)=>out.push({item,req,val,ratio,ok:ratio<=1+1e-6,clause});
++  const min=(lim,v)=>v>0?Math.min(99,lim/v):99,max=(lim,v)=>v/lim;
++  const fc=cfg.fc||4,lw=(cfg.wc||145)<=115,fmx=lw?6:10,deck=g.hr>0;
++  add('Concrete strength','3 ksi \u2264 f\u2032\u1D9C \u2264 '+fmx+' ksi'+(lw?' (lightweight)':''),fmt(fc,2)+' ksi',Math.max(min(3,fc),max(fmx,fc)),'\u00A7I1.3');
++  if(deck){
++    add('Deck rib height','h\u1D63 \u2264 3 in',fmt(g.hr,2)+' in',max(3,g.hr),'\u00A7I3.2c');
++    add('Average rib width','w\u1D63 \u2265 2 in',fmt(cfg.wr||0,2)+' in',min(2,cfg.wr||0),'\u00A7I3.2c');
++    add('Solid slab above deck','t \u2265 2 in',fmt(g.tSolid,2)+' in',min(2,g.tSolid),'\u00A7I3.2c');
+   }
+-  add('Solid slab above deck','t \u2265 2 in',fmt(g.tSolid,2)+' in',g.tSolid>=2.0,'\u00A7I3.2c');
+   {
+     const d=cfg.dia||0.75;
+-    add('Stud diameter','d\u209b\u2090 \u2264 \u00BE in',fmt(d,3)+' in',d<=0.75+1e-9,'\u00A7I3.2c');
++    add('Stud diameter',deck?'d\u209b\u2090 \u2264 \u00BE in':'d\u209b\u2090 \u2264 1 in (solid slab)',fmt(d,3)+' in',max(deck?0.75:1,d),deck?'\u00A7I3.2c':'\u00A7I8.1');
+     if(!cfg.overWeb)add('Stud diameter vs flange','d\u209b\u2090 \u2264 2.5t\u1DA0 = '+fmt(2.5*p.tf,3)+' in',fmt(d,3)+' in',
+-      d<=2.5*p.tf+1e-9,'\u00A7I8.1 (not welded over the web)');
++      max(2.5*p.tf,d),'\u00A7I8.1 (not welded over the web)');
+     const Ls=cfg.studLen;
+@@ -10175,7 +10423,7 @@ function compositeDetailing(p,cfg,r){
+       const proj=Ls-g.haunch-g.hr;
+-      add('Stud projection above the '+(g.hr>0?'deck':(g.haunch>0?'haunch':'flange')),'\u2265 1\u00BD in',
+-        'L \u2212 haunch \u2212 h\u1D63 = '+fmt(Ls,2)+' \u2212 '+fmt(g.haunch,2)+' \u2212 '+fmt(g.hr,2)+' = '+fmt(proj,2)+' in',proj>=1.5-1e-9,'\u00A7I3.2c');
+-      add('Stud length','L \u2265 4d\u209B\u2090 = '+fmt(4*d,2)+' in',fmt(Ls,2)+' in',Ls>=4*d-1e-9,'\u00A7I8.1');
++      if(deck)add('Stud projection above the deck','\u2265 1\u00BD in',
++        'L \u2212 haunch \u2212 h\u1D63 = '+fmt(Ls,2)+' \u2212 '+fmt(g.haunch,2)+' \u2212 '+fmt(g.hr,2)+' = '+fmt(proj,2)+' in',min(1.5,proj),'\u00A7I3.2c');
++      add('Stud length','L \u2265 4d\u209B\u2090 = '+fmt(4*d,2)+' in',fmt(Ls,2)+' in',min(4*d,Ls),'\u00A7I8.2');
+       const cov=g.Ycon-Ls;
+-      add('Cover above stud','\u2265 \u00BD in','Y\u1D9C\u2092\u2099 \u2212 L = '+fmt(g.Ycon,2)+' \u2212 '+fmt(Ls,2)+' = '+fmt(cov,2)+' in',cov>=0.5-1e-9,'\u00A7I3.2c');
++      add('Cover above stud','\u2265 \u00BD in','Y\u1D9C\u2092\u2099 \u2212 L = '+fmt(g.Ycon,2)+' \u2212 '+fmt(Ls,2)+' = '+fmt(cov,2)+' in',min(0.5,cov),deck?'\u00A7I3.2c':'\u00A7I3.2c (deck rule, kept for a solid slab)');
+     }
+@@ -10183,5 +10431,6 @@ function compositeDetailing(p,cfg,r){
+     if(s>0){
+-      add('Stud spacing, minimum','\u2265 6d\u209b\u2090 = '+fmt(6*d,2)+' in',fmt(s,2)+' in',s>=6*d-1e-9,'\u00A7I8.2d');
+-      const smax=Math.min(8*g.Ycon,36);
+-      add('Stud spacing, maximum','\u2264 min(8\u00D7slab, 36 in) = '+fmt(smax,2)+' in',fmt(s,2)+' in',s<=smax+1e-9,'\u00A7I8.2d');
++      const nd=(cfg.orient==='perp'&&deck)?4:6;
++      add('Stud spacing, minimum','\u2265 '+nd+'d\u209b\u2090 = '+fmt(nd*d,2)+' in',fmt(s,2)+' in',min(nd*d,s),'\u00A7I8.2d(d)');
++      const smax=Math.min(8*(g.tSolid+g.hr),36);
++      add('Stud spacing, maximum','\u2264 min(8\u00D7slab, 36 in) = '+fmt(smax,2)+' in',fmt(s,2)+' in',max(smax,s),'\u00A7I8.2d(e)');
+     }
+@@ -10345,3 +10594,3 @@ function compositeInputs(body){
+     }
+-    fRow(body,'Stud length after welding',numInput(()=>c.studLen,v=>{c.studLen=v;},0.5,'cpLs'),'in','for the \u00A7I3.2c / \u00A7I8.1 detailing checks');
++    fRow(body,'Stud length after welding',numInput(()=>c.studLen,v=>{c.studLen=v;},0.5,'cpLs'),'in','for the \u00A7I3.2c / \u00A7I8.2 detailing checks');
+     fRow(body,'Stud pitch along the beam',numInput(()=>c.pitch,v=>{c.pitch=v;},1,'cpPitch'),'in','for the \u00A7I8.2d spacing limits');
+@@ -10696,2 +10945,4 @@ function constrInputs(body){
+   fRow(body,'Metal deck weight',numInput(()=>k.deckPsf,v=>{k.deckPsf=v;},1,'ckDeck'),'psf');
++  if(!isMember())fRow(body,'Add the slab and deck weight to the Dead case',chkInput(()=>!!k.slabDL,v=>{k.slabDL=v;},'ckSlabDL'),'',
++    'On: the final strength and service combinations carry the slab and deck computed from the geometry above. Leave off only when they are already in the Dead loads you entered.');
+   if(!k.shored){
+@@ -10786,2 +11037,39 @@ function buildConstrSections(pg,p,r){
+    ===================================================================== */
++/* SBCS (2026-12-24): \u00A7I3.1a is written with the span of the beam: a positive-moment region uses b_eff of its own span (the shorter one
++   when it crosses a support). Before: b_eff of the longest span in every span. A stated span L or b_eff is used as entered. */
++function compForRegion(A,r){
++  const base=A.comp,c=compCfg(),sp=S.geom.spans;
++  if(isMember()||sp.length<2||c.L>0||c.beffOvr>0||r.x1==null)return{cm:base,L:null};
++  const nX=A.nX||nodeXs();let L=Infinity,span=null;
++  sp.forEach((q,i)=>{if(Math.min(r.x2,nX[i+1])-Math.max(r.x1,nX[i])>1e-6&&q.L<L){L=q.L;span=i;}});
++  const cfg=compEffCfg();if(!isFinite(L)||L>=cfg.L-1e-9)return{cm:base,L:cfg.L,span};
++  if(!A.compBy)A.compBy={};
++  const k=L.toFixed(6);if(!A.compBy[k]){const m=compositeMn(A.sect,Object.assign({},cfg,{L}));A.compBy[k]=m.blocked?base:m;}
++  return{cm:A.compBy[k],L,span};
++}
++/* SBPL (2026-12-24): \u00A7I8.2c: between a concentrated load and the nearest point of zero moment the studs must develop the moment required at the
++   load. The studs are taken as spread evenly between zero and maximum moment (\u00A7I8.2d(a)), so the part up to the load transfers
++   C_P = C (x_P - x_0)/(x_max - x_0); \u03C6M_n is worked with that force. */
++function compPointStuds(A,D){
++  if(isMember()||!A.comp||A.comp.blocked)return null;
++  const p=A.sect,nX=A.nX||nodeXs(),sp=S.geom.spans,cfg0=compEffCfg();let g=null;
++  D.perCombo.forEach((C,ci)=>{const cb=A.combos[ci];if(!cb)return;
++    (C.regions||[]).forEach(r=>{
++      if(r.basis!=='composite'||r.xMu==null||!r.cm||!(r.cm.C>0))return;
++      const at={};S.loads.forEach(l=>{if(l.off||l.type!=='point')return;const F=(cb.f[l.lc]||0)*(l.mag||0);if(!F)return;
++        const si=Math.min(l.si||0,sp.length-1),x=nX[si]+Math.max(0,Math.min(sp[si].L,l.pos||0)),k=x.toFixed(6);at[k]=at[k]||{x,P:0,nm:[]};at[k].P+=F;at[k].nm.push(l.nm||l.lc);});
++      Object.keys(at).forEach(k=>{const q=at[k];
++        if(!(q.P>0)||q.x<=r.x1+1e-6||q.x>=r.x2-1e-6||Math.abs(q.x-r.xMu)<1e-4)return;
++        const x0=q.x<r.xMu?r.x1:r.x2,ratio=(q.x-x0)/(r.xMu-x0),M=Math.abs(evalVM(q.x,cb.R,cb.f).M);
++        const cfg=Object.assign({},cfg0,{mode:'pct'});if(r.compL)cfg.L=r.compL;
++        const at2=C2=>compositeMn(p,Object.assign({},cfg,{pct:100*C2/r.cm.Cmax})),CP=r.cm.C*ratio,m=at2(CP),phi=m.phiMn/12,dcr=M/(phi||1e-9);
++        if(!g||dcr>g.dcr)g={dcr,M,phi,CP,ratio,x:q.x,x0,xm:r.xMu,P:q.P,nm:q.nm.join(' + '),name:C.name,cm:r.cm,at2};
++      });
++    });
++  });
++  if(!g)return null;
++  const Qn=studQn(cfg0,p).Qn;let lo=0,hi=g.cm.Cmax;
++  if(g.at2(hi).phiMn/12>=g.M){for(let i=0;i<40;i++){const mid=(lo+hi)/2;if(g.at2(mid).phiMn/12>=g.M)hi=mid;else lo=mid;}g.Creq=hi;g.Nreq=Math.ceil(hi/Qn-1e-6);}
++  g.Qn=Qn;g.Nhalf=g.cm.C/Qn;delete g.at2;return g;
++}
+ function applyCompositeToRegions(A,D){
+@@ -10799,3 +11087,5 @@ function applyCompositeToRegions(A,D){
+         r.steelGov=r.cap&&r.cap.gov?r.cap.gov.name:null;
+-        r.phiMn=phiC;
++        const cr=compForRegion(A,r),phiR=cr.cm.phiMn/12;   /* SBCS */
++        r.cm=cr.cm;if(cr.L){r.compL=cr.L;r.compSpan=cr.span;}
++        r.phiMn=phiR;
+         r.LbFt=0;                  /* the cured slab braces the compression flange continuously */
+@@ -10804,4 +11094,4 @@ function applyCompositeToRegions(A,D){
+         r.cap={route:'I3.2a',blocked:null,ls:[],Lb:null,Cb:null,
+-          gov:{name:'Composite plastic moment',clause:'\u00A7I3.2a(1)'}};
+-        r.dcr=r.Mu/(phiC||1e-9);
++          gov:{name:'Composite plastic moment',clause:'\u00A7I3.2a(a)'}};
++        r.dcr=r.Mu/(phiR||1e-9);
+       }else{anyNeg=true;r.basis='steel';}
+@@ -10968,4 +11258,19 @@ function compositeFor(A){
+   if(!(cfg.L>0))return{blocked:'No composite span is available. Enter L, or define the beam geometry (beam mode) or the unbraced length (member check mode).'};
++  /* SBSP (2026-12-24): \u00A7I3.1a needs, on each side, the distance to the next beam or to the slab edge; blank was read as \u201Cno limit\u201D (L/8) and as a construction tributary width of 0 */
++  const has=(a,b)=>a>0||b>0;
++  if(!(cfg.beffOvr>0)&&!(has(cfg.sLeft,cfg.edgeLeft)&&has(cfg.sRight,cfg.edgeRight)))
++    return{blocked:'Enter the beam spacing, or the distance to the slab edge, on '+(has(cfg.sLeft,cfg.edgeLeft)?'the right side':has(cfg.sRight,cfg.edgeRight)?'the left side':'each side')+' (Composite section). It limits the effective width (\u00A7I3.1a) and gives the width of wet concrete the beam carries.'};
++  if(!(compSlabW(cfg).trib>0))return{blocked:'Enter the construction tributary width, or the beam spacing (Composite section): without it the weight of the wet concrete is zero.'};
++  if(cfg.mode==='studs'&&!(cfg.nStuds>0))return{blocked:'Enter the number of studs each side of the maximum moment (Composite section, basis \u201CStud count\u201D).'};
+   return compositeMn(A.sect,cfg);
+ }
++function compSide(sp2,edge){return edge>0?+edge:(sp2>0?sp2/2:0);}
++/* weight of the wet slab and the deck on the construction tributary width, kip/ft (used by the construction stage and by the slab Dead load) */
++function compSlabW(cfg){
++  const k=cfg.constr,g=slabGeom(cfg),trib=(k.trib!=null&&k.trib>0)?k.trib:compSide(cfg.sLeft,cfg.edgeLeft)+compSide(cfg.sRight,cfg.edgeRight);
++  const fill=(cfg.orient==='perp')?(cfg.ribFill!=null?cfg.ribFill:0.5):
++             (cfg.orient==='para')?(cfg.ribFill!=null?cfg.ribFill:1.0):0;
++  const tEq=g.tSolid+fill*g.hr+g.haunch;
++  return{trib,tEq,wSlab:trib*(tEq/12)*(cfg.wc||145)/1000,wDeck:trib*(k.deckPsf||0)/1000};
++}
+ function constructionStage(p,r){
+@@ -10976,11 +11281,4 @@ function constructionStage(p,r){
+   out.L=L;
+-  const g=slabGeom(cfg);
+-  const trib=(k.trib!=null&&k.trib>0)?k.trib:(((cfg.sLeft||0)+(cfg.sRight||0))/2);
+-  out.trib=trib;
+-  const fill=(cfg.orient==='perp')?(cfg.ribFill!=null?cfg.ribFill:0.5):
+-             (cfg.orient==='para')?(cfg.ribFill!=null?cfg.ribFill:1.0):0;
+-  const tEq=g.tSolid+fill*g.hr+g.haunch;
+-  out.tEq=tEq;
+-  out.wSlab=trib*(tEq/12)*(cfg.wc||145)/1000;
+-  out.wDeck=trib*(k.deckPsf||0)/1000;
++  const q0=compSlabW(cfg),trib=q0.trib;
++  out.trib=trib;out.tEq=q0.tEq;out.wSlab=q0.wSlab;out.wDeck=q0.wDeck;
+   out.wSelf=(p.Wt||0)/1000;
+@@ -11019,3 +11317,5 @@ function constructionStage(p,r){
+   out.dcrLL=out.limLL==null?null:out.dLL/out.limLL;
+-  out.dTot=(out.shored?0:out.dPreNet)+out.dSuper+out.dLL;
++  /* SBSH (2026-12-24): shored: the slab, deck and self weight act on the composite section when the shores are struck (before: left out of the total) */
++  out.dDeadComp=out.shored?dfl(out.wDpre,I2):0;
++  out.dTot=(out.shored?out.dDeadComp-out.camber:out.dPreNet)+out.dSuper+out.dLL;
+   const dnT=(k.denTot==null||k.denTot==='')?240:k.denTot;
+@@ -11075,3 +11375,5 @@ function applyCompositeDeflection(A){
+   if(!cp||cp.blocked||!(cp.ILB>0))return;
+-  const Ibare=A.sect.Ix,Icomp=cp.ILB;
++  /* SBCS: a beam with negative-moment regions uses the weighted average of Commentary Eq. C-I3-5, I_t = 0.6 I_pos + 0.4 I_neg, with
++     I_pos = I_LB and I_neg = the bare steel I_x (before: I_LB over the full length) */
++  const Ibare=A.sect.Ix,cont=S.geom.spans.length>1||S.geom.nodes.some(q=>q.t==='fixed'),Icomp=cont?0.6*cp.ILB+0.4*Ibare:cp.ILB;
+   let used=false;
+@@ -11094,3 +11396,3 @@ function applyCompositeDeflection(A){
+   });
+-  A.compDefl=used?{Ibare,Icomp}:null;
++  A.compDefl=used?{Ibare,Icomp,ILB:cp.ILB,cont}:null;
+ }
+@@ -11301,4 +11603,4 @@ function sbrxCover(secs){
+   if(isMember())items.push({type:'note',warn:true,text:'MEMBER CHECK MODE — section capacity only. Demands were entered directly; no structural model was solved. Equilibrium, reactions, moment distribution and deflection are not verified by this document.'});
+-  const govAll=(AN&&AN.design&&AN.design.checks||[]).filter(c=>!c.na),worst=govAll.reduce((m,c)=>c.dcr>(m?m.dcr:-1)?c:m,null);
+-  if(worst){const g=sbdChkTarget(worst);items.push({type:'note',warn:worst.dcr>1||undefined,text:'Governing: '+worst.label+' — DCR = '+fmt(worst.dcr,3)+(worst.combo?' ('+worst.combo+')':'')+(worst.dcr>1?' — DESIGN FAILS':' — all implemented checks pass')+(g&&SBRX.first&&SBRX.first[g[0]+'|'+g[1]]?' (worked in [['+SBRX.first[g[0]+'|'+g[1]]+']])':'')});}
++  const govAll=(AN&&AN.design&&AN.design.checks||[]).filter(c=>!c.na&&c.dcr!=null),worst=govAll.reduce((m,c)=>c.dcr>(m?m.dcr:-1)?c:m,null);
++  if(worst){const g=sbdChkTarget(worst);items.push({type:'note',warn:worst.dcr>1||undefined,text:'Governing: '+worst.label+' — DCR = '+fmt(worst.dcr,3)+(worst.combo?' ('+worst.combo+')':'')+(worst.dcr>1?' — DESIGN FAILS':' — all implemented checks pass')+(sbRvCount()?'; '+sbRvCount()+' item(s) to review':'')+(g&&SBRX.first&&SBRX.first[g[0]+'|'+g[1]]?' (worked in [['+SBRX.first[g[0]+'|'+g[1]]+']])':'')});}
+   if(!items.length)return;
+@@ -11314,3 +11616,3 @@ function sbrxResults(order,firstKey){
+     const fail=!ch.na&&ch.dcr>1.0001,g=sbdChkTarget(ch),k=g?firstKey[g[0]+'|'+g[1]]:null;
+-    ((out[s]=out[s]||{rows:[]}).rows).push([ch.label,{t:ch.na?'n/a':sbdFmtDC(ch.dcr),n:true,key:k||undefined},[ch.ref?sbrRef(ch.ref):'',ch.combo||'',ch.na?(ch.detail||''):''].filter(x=>x).join('; '),{t:ch.na?'N/A':(fail?'FAIL':'PASS'),cls:ch.na?'na':fail?'ng':'ok'}]);
++    ((out[s]=out[s]||{rows:[]}).rows).push([ch.label,{t:ch.na?'n/a':sbdFmtDC(ch.dcr),n:true,key:k||undefined},[ch.ref?sbrRef(ch.ref):'',ch.combo||'',ch.na?(ch.detail||''):''].filter(x=>x).join('; '),{t:ch.review?'REVIEW':ch.na?'N/A':(fail?'FAIL':'PASS'),cls:ch.review?'hi':ch.na?'na':fail?'ng':'ok'}]);
+   });
+@@ -11373,3 +11675,3 @@ function sbrModel(){
+   if(chk.length){
+-    const st=c=>c.na?{t:'N/A',cls:'na'}:(c.dcr>1.0001?{t:'FAIL',cls:'ng'}:{t:'PASS',cls:c.dcr>=0.9?'hi':'ok'});
++    const st=c=>c.review?{t:'REVIEW',cls:'hi'}:c.na?{t:'N/A',cls:'na'}:(c.dcr>1.0001?{t:'FAIL',cls:'ng'}:{t:'PASS',cls:c.dcr>=0.9?'hi':'ok'});
+     secs.push({title:'Summary of checks',subs:[{title:'All checks with the governing '+(isMember()?'case':'combination'),items:[{type:'table',head:['Check','Reference','Governing','D/C','Status'],
+@@ -11453,4 +11755,7 @@ function govSummary(){
+   D.checks.forEach(ch=>{if(!ch.na&&ch.dcr!=null&&isFinite(ch.dcr)&&(!g||ch.dcr>g.dcr))g=ch;});
++  const inf=D.checks.find(ch=>!ch.na&&ch.dcr===Infinity);   /* a check that cannot run for a missing input fails: the strip says so (before: it named the largest finite ratio and could read PASS) */
++  if(inf)return{txt:inf.label+' \u00B7 not evaluated'+(inf.detail?': '+String(inf.detail).split('. ')[0]:''),cls:'fail',tab:inf.tab,dcr:Infinity};
+   if(!g)return{txt:'No check produced a ratio',cls:'na',tab:'tabSummary'};
+-  return{txt:'Governing: '+g.label+' \u00B7 DCR '+fmt(g.dcr,3)+(g.combo?(' \u00B7 '+g.combo):''),
++  const nRv=sbRvCount();   /* SBRV */
++  return{txt:'Governing: '+g.label+' \u00B7 DCR '+fmt(g.dcr,3)+(g.combo?(' \u00B7 '+g.combo):'')+(nRv?' \u00B7 '+nRv+' item'+(nRv===1?'':'s')+' to review':''),
+     cls:g.dcr>1.0001?'fail':'pass',tab:g.tab,dcr:g.dcr};
+@@ -11478,3 +11783,3 @@ function sbDashRender(){
+       tip:(r.row&&r.row.desc?r.row.desc+' \u2014 ':'')+(r.status||''),go:()=>sbdGoto('tabBatch')}));
+-    else items=sbSumChecks().map(c=>({nm:c.label,st:c.status,dcr:c.status==='na'?null:c.dcr,tip:c.label+' ['+c.ref+'] \u2014 '+(c.status==='na'?'N/A: ':'')+c.detail,
++    else items=sbSumChecks().map(c=>({nm:c.label,st:c.status,dcr:c.status==='na'||c.status==='warn'?null:c.dcr,tip:c.label+' ['+c.ref+'] \u2014 '+(c.status==='na'?'N/A: ':c.status==='warn'?'REVIEW: ':'')+c.detail,
+       go:()=>{const t=c.ch?sbdChkTarget(c.ch):(c.sec?[c.tab,c.sec]:null);if(t)sbdGoto(t[0],t[1]);else sbdGoto(c.tab);}}));
+@@ -11490,3 +11795,3 @@ function sbDashRender(){
+     b.appendChild(el('span','nm'));b.lastChild.textContent=c.nm;
+-    const vl=el('span','vl',c.dcr!=null&&isFinite(c.dcr)?fmt(c.dcr,2):'\u2014');vl.appendChild(el('b',null,c.st==='na'?'N/A':c.st==='fail'?'FAIL':'PASS'));
++    const vl=el('span','vl',c.dcr!=null&&isFinite(c.dcr)?fmt(c.dcr,2):'\u2014');vl.appendChild(el('b',null,c.st==='na'?'N/A':c.st==='warn'?'REVIEW':c.st==='fail'?'FAIL':'PASS'));
+     b.appendChild(vl);
+@@ -11497,3 +11802,4 @@ function sbDashRender(){
+   cnt.className=nFail?'fail':'pass';
+-  cnt.title='Maximum D/C = '+fmt(worst,2)+(nFail?'; '+nFail+' check'+(nFail===1?'':'s')+' fail':'; all checks pass');
++  const nRv=isBatch()?0:sbRvCount();   /* SBRV */
++  cnt.title='Maximum D/C = '+fmt(worst,2)+(nFail?'; '+nFail+' check'+(nFail===1?'':'s')+' fail':'; all checks pass')+(nRv?'; '+nRv+' item'+(nRv===1?'':'s')+' to review':'');
+ }
+@@ -11568,3 +11874,4 @@ function compInherit(){
+     const sl=(c.sLeft!=null?c.sLeft:(out.sLeft?out.sLeft.v:0)),sr=(c.sRight!=null?c.sRight:(out.sRight?out.sRight.v:0));
+-    if(sl||sr)out.trib={v:(sl+sr)/2,src:'half the beam spacing each side'};
++    const tw=compSide(sl,c.edgeLeft)+compSide(sr,c.edgeRight);   /* SBED (2026-12-24): the slab edge distance on an edge side (before: half the spacing only) */
++    if(tw>0)out.trib={v:tw,src:(c.edgeLeft>0||c.edgeRight>0)?'half the beam spacing, and the distance to the slab edge on the edge side':'half the beam spacing each side'};
+   }
+@@ -11591,4 +11898,5 @@ function memberDefl(p){
+   const lim=den>0?(cant?2:1)*L*12/den:null;
++  /* SBNG (2026-12-24): the size of the deflection is compared with the limit, whatever the sign of the entered load */
+   return{d,lim,den,c,I,pt,cant,cfgLab:cfg.lab,L,w:df.w,
+-    dcr:lim!=null?d/lim:null,pass:lim!=null?d<=lim*1.0001:null};
++    dcr:lim!=null?Math.abs(d)/lim:null,pass:lim!=null?Math.abs(d)<=lim*1.0001:null};
+ }
+@@ -11600,3 +11908,3 @@ function openTorsionFor(A){
+   const bc=torByCase(A,cfg);
+-  const r=torsionOpen(A.sect,{L,caseId:cfg.caseId,T:bc?bc.Tref:(cfg.T||0),pos:cfg.pos});
++  const r=torsionOpen(A.sect,{L,caseId:cfg.caseId,T:bc?bc.Tref:(cfg.T||0),pos:cfg.pos,fixEnd:torFixEnd(cfg).v});
+   if(bc&&r&&!r.blocked)r.byCase=bc;
+@@ -11675,5 +11983,8 @@ function batchExtras(R){
+         R.dcrMxSteel=R.dcrMx;R.phiMnSteel=R.phiMnx;
+-        R.phiMnx=R.phiMnComp;R.dcrMx=R.dem.Mux/(R.phiMnComp||1e-9);
+-        R.compPct=cm.pct;R.compBasis='Ch. I';
++        const neg=(num(row.Mux)||0)<0;   /* SBBN (2026-12-24): Mux < 0 puts the slab in tension: bare steel (\u00A7I3.2b). Before: the composite strength for either sign */
++        if(!neg){R.phiMnx=R.phiMnComp;R.dcrMx=R.dem.Mux/(R.phiMnComp||1e-9);R.compBasis='Ch. I';}
++        R.compPct=cm.pct;
+         (cm.warns||[]).forEach(w=>R.warns.push('Composite: '+String(w).replace(/<[^>]+>/g,'')));
++        if(neg)R.notes.push('M\u1D64\u2093 is negative (slab in tension): checked against the bare steel section, \u03C6M\u2099 = '+fmt(R.phiMnSteel,1)+' kip\u00B7ft at Lbx and Cb (\u00A7I3.2b). The construction stage is NOT checked in batch.');
++        else
+         R.notes.push('Positive-moment capacity is the composite section (\u00A7I3.2a): \u03C6M\u2099 = '+
+@@ -11685,3 +11996,3 @@ function batchExtras(R){
+   /* --- J10 --- */
+-  const lb=num(row.lb),Rc=num(row.Rconc);
++  const lb=num(row.lb),Rc=num(row.Rconc)==null?null:Math.abs(num(row.Rconc));   /* SBNG: the size of the force */
+   if(lb>0&&(p._kind==='I'||p._kind==='C')){
+@@ -11701,3 +12012,3 @@ function batchExtras(R){
+     const lim=den>0?R.Lx*12/den:null;
+-    R.defl={w,I,d,den,lim,dcr:lim==null?null:d/lim};
++    R.defl={w,I,d,den,lim,dcr:lim==null?null:Math.abs(d)/lim};   /* SBNG */
+     R.notes.push('Deflection uses a simple span of '+fmt(R.Lx,2)+' ft and I = '+fmt(I,0)+
+@@ -11783,2 +12094,6 @@ function buildConstrSections(pg,p,r,which){
+       }
++      else{
++        row('Slab, deck and self weight, composite (shores struck)',cs.ILB,cs.dDeadComp,null,null);
++        if(cs.camber)row('\u2026 less camber of '+fmt(cs.camber,2)+' in',cs.ILB,cs.dDeadComp-cs.camber,null,null);
++      }
+       row('Superimposed dead, composite',cs.ILB,cs.dSuper,null,null);
+@@ -11787,3 +12102,3 @@ function buildConstrSections(pg,p,r,which){
+       body.appendChild(t);
+-      body.appendChild(el('div','note','The <b>Total</b> row adds the residual pre-composite deflection (net of camber) to the composite superimposed-dead and live-load deflections, because that residual is locked into the finished floor. Cambering removes it.'));
++      body.appendChild(el('div','note','The <b>Total</b> row adds '+(cs.shored?'the deflection of the slab, deck and self weight on the composite section, which takes them when the shores are struck,':'the residual pre-composite deflection (net of camber)')+' to the composite superimposed-dead and live-load deflections'+(cs.shored?'. I\u1D38\u1D2E is a short-term stiffness: creep and shrinkage of the concrete under the sustained load are not included.':', because that residual is locked into the finished floor. Cambering removes it.')));
+       cs.warns.forEach(w=>body.appendChild(el('div','warnBox',w)));
+@@ -11824,2 +12139,10 @@ function compositeFlexSections(pg,p,r){
+         ('b_{eff}='+fmt(r.ew.left.v,3)+'+'+fmt(r.ew.right.v,3)+'=\\mathbf{'+fmt(r.ew.beffFt,3)+'\\ \\text{ft}}='+fmt(r.ew.beff,1)+'\\ \\text{in}')]}));
++    if(!isMember()&&S.geom.spans.length>1){   /* SBCS */
++      const ow=c.L>0||c.beffOvr>0;
++      body.appendChild(el('div','note',ow?'The stated '+(c.L>0?'span L':'b\u2091\u1DA0\u1DA0')+' is used in every span.':'The equations here and below are for the longest span. Each positive-moment region is checked with b\u2091\u1DA0\u1DA0 of its own span (the shorter one when it crosses a support):'));
++      if(!ow){const t2=el('table','tbl'),h2=el('tr');['Span','L (ft)','b\u2091\u1DA0\u1DA0 (ft)','C (kip)','a (in)','\u03C6M\u2099 (kip\u00B7ft)'].forEach(x=>h2.appendChild(el('th',null,x)));t2.appendChild(h2);
++        S.geom.spans.forEach((q,i)=>{const m=q.L>=eff.L-1e-9?r:compositeMn(p,Object.assign({},eff,{L:q.L})),tr=el('tr');
++          [i+1,fmt(q.L,2)].concat(m.blocked?['\u2014','\u2014','\u2014',m.blocked]:[fmt(m.ew.beffFt,3),fmt(m.C,1),fmt(m.a,3),fmt(m.phiMn/12,1)]).forEach(v=>tr.appendChild(el('td',null,''+v)));t2.appendChild(tr);});
++        body.appendChild(t2);}
++    }
+     body.appendChild(el('div','note','Y\u1D9C\u2092\u2099 = '+fmt(r.sa.tAbove,2)+' in solid + '+fmt(r.sa.hr,2)+
+@@ -11831,3 +12154,3 @@ function compositeFlexSections(pg,p,r){
+       vars:[['f\\,h_r',fmt(r.sa.fill*r.sa.hr,2)+' in','rib concrete counted \u2014 '+r.sa.note]]}));
+-    body.appendChild(eqBlock({title:'Limits on the compressive force',ref:'Comm. Eqs. C-I3-6, C-I3-7',
++    body.appendChild(eqBlock({title:'Limits on the compressive force',ref:'\u00A7I3.2d.1(a), (b); Comm. Eqs. C-I3-7, C-I3-6',
+       lines:['0.85f\\prime_cA_c=\\mathbf{'+fmt(r.Cconc,0)+'}\\ \\text{kip}\\quad\\text{(concrete crushing)}',
+@@ -11849,3 +12172,3 @@ function compositeFlexSections(pg,p,r){
+   mkSection('cpMn','Composite Flexural Strength \u2014 Plastic Stress Distribution',body=>{
+-    body.appendChild(el('div','note','\u00A7I3.2a(1) applies because h/t\u02B7 = '+fmt(r.htw,1)+' \u2264 3.76\u221A(E/F\u1D67) = '+fmt(r.htwLim,1)+'.'));
++    body.appendChild(el('div','note','\u00A7I3.2a(a) applies because h/t\u02B7 = '+fmt(r.htw,1)+' \u2264 3.76\u221A(E/F\u1D67) = '+fmt(r.htwLim,1)+'.'));
+     body.appendChild(eqBlock({title:'Compression block and plastic neutral axis',ref:'Comm. Fig. C-I3.3',
+@@ -11872,2 +12195,13 @@ function compositeFlexSections(pg,p,r){
+   },pg);
++  const q=AN.compPt;   /* SBPL */
++  if(q)mkSection('cpPt','Studs at Concentrated Loads',body=>{
++    body.appendChild(el('div','note sbNL',sbNL('\u00A7I8.2c: the studs between a concentrated load and the nearest point of zero moment must develop the moment required at the load.',[['Assumed:','the studs are spread evenly between the points of zero and maximum moment (\u00A7I8.2d(a)), so the length up to the load transfers its share of C.'],['If the row does not pass,','place more studs between the load and the point of zero moment (the number is given below), or increase the total.']])));
++    body.appendChild(eqBlock({title:q.nm+' at x = '+fmt(q.x,2)+' ft, combination '+q.name,ref:'\u00A7I8.2c',
++      lines:['C_P=C\\,\\tfrac{|x_P-x_0|}{|x_{max}-x_0|}='+fmt(q.cm.C,1)+'\\times\\tfrac{|'+fmt(q.x,2)+'-'+fmt(q.x0,2)+'|}{|'+fmt(q.xm,2)+'-'+fmt(q.x0,2)+'|}=\\mathbf{'+fmt(q.CP,1)+'\\ \\text{kip}}',
++        '\\phi M_n(C_P)=\\mathbf{'+fmt(q.phi,1)+'}\\ \\text{kip\u00B7ft};\\qquad \\text{DCR}=\\tfrac{M_u(x_P)}{\\phi M_n(C_P)}=\\tfrac{'+fmt(q.M,1)+'}{'+fmt(q.phi,1)+'}=\\mathbf{'+fmt(q.dcr,3)+'}'+(q.dcr>1?'\\ \\color{#B42318}{\\text{FAIL}}':'\\ \\checkmark')],
++      vars:[['x_0,\\ x_{max}','ft','points of zero and maximum moment'],['Q_n',fmt(q.Qn,2)+' kip/stud','Eq. I8-1'],
++        ['N',fmt(q.Nhalf,1)+' studs','C/Q\u2099, between zero and maximum moment']]}));
++    body.appendChild(el('div',q.Nreq==null?'errBox':'note',q.Nreq==null?'M\u1D64 at the load exceeds \u03C6M\u2099 at full composite action: more studs cannot carry it.':
++      'Needed between the load and the point of zero moment: C = '+fmt(q.Creq,1)+' kip, <b>'+q.Nreq+' stud'+(q.Nreq===1?'':'s')+'</b>; even spacing puts '+fmt(q.Nhalf*q.ratio,1)+' there.'));
++  },pg);
+   mkSection('cpDet','Deck and Anchor Requirements',body=>{
+@@ -11969,3 +12303,3 @@ function buildMxTab(pg){
+         const q=g.win.q;
+-        body.appendChild(eqBlock({title:'Worst window ['+fmt(g.win.a,2)+', '+fmt(g.win.b,2)+'] ft \u2014 C\u1D47',ref:'Eq. F1-1',
++        body.appendChild(eqBlock({title:(g.win.seg?'Unbraced segment that contains the region [':'Worst window [')+fmt(g.win.a,2)+', '+fmt(g.win.b,2)+'] ft \u2014 C\u1D47',ref:'Eq. F1-1',
+           /* L4 (2026-11-07): the moments substituted (section 6, show the work) */
+@@ -11978,3 +12312,3 @@ function buildMxTab(pg){
+       if(g.basis==='composite')body.appendChild(el('div','note','\u03C6M\u2099 = '+fmt(g.phiMn,1)+
+-        ' kip\u00B7ft is the composite plastic moment derived above. The bare steel section here would give '+
++        ' kip\u00B7ft is the composite plastic moment derived above'+(g.compSpan!=null&&g.cm&&g.cm!==AN.comp?' (span '+(g.compSpan+1)+', b\u2091\u1DA0\u1DA0 = '+fmt(g.cm.ew.beffFt,2)+' ft, table by span)':'')+'. The bare steel section here would give '+
+         fmt(g.steelPhiMn,1)+' kip\u00B7ft'+(g.steelGov?(' governed by '+g.steelGov.toLowerCase()):'')+'.'));
+@@ -11982,3 +12316,3 @@ function buildMxTab(pg){
+   });
+-  if(cmp&&!cmp.blocked)pg.appendChild(el('div','warnBox sbNL',sbNL('Composite scope.',[['Checked here:','effective width (\u00A7I3.1a), horizontal shear (\u00A7I3.2d), plastic flexural strength (\u00A7I3.2a(1)), stud strength (\u00A7I8.2a) and the deck/anchor requirements.'],['Serviceability tab:','deflection and I\u1D38\u1D2E.'],['Not checked:','camber, negative-moment composite action with slab reinforcement (\u00A7I3.2b), concrete breakout and ponding.'],['Shear:','carried entirely by the steel section \u2014 see the V\u2093 tab.']])));
++  if(cmp&&!cmp.blocked)pg.appendChild(el('div','warnBox sbNL',sbNL('Composite scope.',[['Checked here:','effective width (\u00A7I3.1a), horizontal shear (\u00A7I3.2d), plastic flexural strength (\u00A7I3.2a(a)), stud strength (\u00A7I8.2a), studs at concentrated loads (\u00A7I8.2c) and the deck/anchor requirements.'],['Serviceability tab:','deflection and I\u1D38\u1D2E.'],['Not checked:','transverse stud spacing, negative-moment composite action with slab reinforcement (\u00A7I3.2b), concrete breakout, creep and ponding.'],['Shear:','carried entirely by the steel section \u2014 see the V\u2093 tab.']])));
+ }
+@@ -11999,3 +12333,3 @@ function buildServiceTab(pg){
+       pg.appendChild(el('div','okBox','<b>Composite stiffness in use.</b> Loads applied after the concrete cures deflect the composite section on I\u1D38\u1D2E = '+
+-        fmt(AN.compDefl.Icomp,0)+' in\u2074; everything else on the bare steel I\u2093 = '+fmt(AN.compDefl.Ibare,0)+
++        fmt(AN.compDefl.ILB,0)+' in\u2074'+(AN.compDefl.cont?', averaged for the negative-moment regions of a continuous beam: I\u209C = 0.6I\u1D38\u1D2E + 0.4I\u2093 = 0.6('+fmt(AN.compDefl.ILB,0)+') + 0.4('+fmt(AN.compDefl.Ibare,0)+') = '+fmt(AN.compDefl.Icomp,0)+' in\u2074 (Commentary Eq. C-I3-5)':'')+'; everything else on the bare steel I\u2093 = '+fmt(AN.compDefl.Ibare,0)+
+         ' in\u2074, and the two curves are summed.<br>Post-composite loads: <b>'+(post.length?post.join(', '):'none')+'</b>.'));
+````
+
+</details>

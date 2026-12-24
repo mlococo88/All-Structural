@@ -392,6 +392,10 @@ node tests/smoke/cbc-figures.mjs [--file <Concrete Beam Capacity.html>]
 # tabulated area; no raised stand-in letters (SBSCH, SBFMT, SBFIG). ~15 s
 node tests/smoke/steel-beam-schematic.mjs [--file <Steel Beam Design - AISC 15th.html>]
 
+# Steel Beam Design: the check cases of the 2026-12-24 review fixes, each worked in the test from the provision (composite slab weight, shored
+# deflection, L_cy / L_cz, torsion fixed end, pattern live load, I8.2c, J10.5, C_b, detailing ...), and the REVIEW lines (SBR12). ~25 s
+node tests/smoke/steel-beam-review-2026-12.mjs [--file <Steel Beam Design - AISC 15th.html>]
+
 # Beam Capacity tab, ACI: minimum thickness, Tables 9.3.1.1 / 7.3.1.1 (CBMH): span blank = N/A "not checked"; beam 20 ft both ends continuous
 # 11.43 in (f_y 80: 13.71), cantilever 10 ft 15.00 (lightweight, w_c 90: 18.00; w_c 110: 16.50); slab 12 ft simply supported 7.20 PASS at
 # h 9, FAIL at h 7; check summary, card, Report; AASHTO without the row; 1400 and 390 px, 0 console errors. ~30 s

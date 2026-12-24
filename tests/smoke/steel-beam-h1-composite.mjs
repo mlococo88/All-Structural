@@ -26,7 +26,7 @@ const run = cfg => p.evaluate(cfg => {
   if (cfg.spans) { S.geom.spans = cfg.spans.map(L => ({ L })); S.geom.nodes = cfg.spans.concat([0]).map(() => ({ t: 'pin' })); }
   S.composite.on = !!cfg.comp;
   if (cfg.man) Object.assign(S.design.man, cfg.man);
-  if (cfg.member) { S.mode = 'member'; S.member.L = 20; S.member.Lb = 20; S.member.rows = cfg.rows; }
+  if (cfg.member) { S.mode = 'member'; S.member.L = 20; S.member.Lb = 20; S.member.rows = cfg.rows; S.composite.sLeft = S.composite.sRight = 10; }   /* SBSP: the spacing is required; b_eff stays L/8 each side */
   fullRebuild();
   const D = AN.design, gov = D.checks.filter(c => c.dcr != null && isFinite(c.dcr)).reduce((m, c) => (!m || c.dcr > m.dcr) ? c : m, null);
   return { comp: !!D.compActive, gov: gov && [gov.label, gov.dcr], ic: D.checks.find(c => c.label === 'Interaction').dcr,

@@ -412,6 +412,7 @@
   "steel-beam-compression-flange.mjs": 8,
   "steel-beam-h1-composite.mjs": 7,
   "steel-beam-xlsx-hss.mjs": 3,
+  "steel-beam-review-2026-12.mjs": 25,
   "steel-beam-schematic.mjs": 15,
   "steel-beam-xsec-graphics.mjs": 135,
   "steel-bridge-adtypes.mjs": 51,
