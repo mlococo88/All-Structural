@@ -95,10 +95,11 @@ r = await run('S.soil.heq5 = 0; S.soil.heq10 = 0; S.soil.heq20 = 0;', R => ['Str
 
 console.log('saved projects');
 const nt = await o.p.evaluate(() => { const go = (rev, js) => { S = defaultState(); seedExampleReactions(); migrate(); eval(js); S.meta.defRev = rev; DEFAULTS_NOTICE = null; migrate(); const n = (DEFAULTS_NOTICE || []).slice(); DEFAULTS_NOTICE = null; recalcAll(); return { n, rev: S.meta.defRev, id: LAST_R.fingerprint }; };
-  const js = 'S.geom.beta = 20; S.soil.Kmode = "atrest"; S.fnd.branch = "pile"; S.seismic.on = true; S.seismic.kv = 0.05; S.reinf.stem.size = "11"; S.reinf.stem.sp = 3; S.geom.tsb = 1.25; S.geom.tst = 1.25;'; return { all: go(12, js), base: go(12, ''), integ: go(12, 'S.iab.type = "integral"; S.wing.on = false;'), again: go(15, js), newId: go(13, '').id }; });
+  const js = 'S.geom.beta = 20; S.soil.Kmode = "atrest"; S.fnd.branch = "pile"; S.seismic.on = true; S.seismic.kv = 0.05; S.reinf.stem.size = "11"; S.reinf.stem.sp = 3; S.geom.tsb = 1.25; S.geom.tst = 1.25;'; return { all: go(12, js), base: go(12, ''), integ: go(12, 'S.iab.type = "integral"; S.wing.on = false;'), again: go(16, js), newId: go(13, '').id }; });
 // revision 14 (ABROW / ABHBS, 2026-12-23) adds one line to each: a pile project the pile rows, a spread footing the heel bottom steel;
-// revision 15 (ABHV / ABRPC) the heel shear along the heel to each, and every combination to the pile project
-check(nt.all.n.length === 9 && nt.all.rev === 15 && nt.base.n.length === 4 && nt.integ.n.length === 0 && nt.again.n.length === 0, `one-time notice: ${nt.all.n.length} lines where every item applies, ${nt.base.n.length} for the default project, none for an integral abutment or a second time`);
+// revision 15 (ABHV / ABRPC) the heel shear along the heel to each, and every combination to the pile project;
+// revision 16 (ABHM, 2026-12-24) the heel top bars to the pile project
+check(nt.all.n.length === 10 && nt.all.rev === 16 && nt.base.n.length === 4 && nt.integ.n.length === 0 && nt.again.n.length === 0, `one-time notice: ${nt.all.n.length} lines where every item applies, ${nt.base.n.length} for the default project, none for an integral abutment or a second time`);
 check(nt.all.id === nt.again.id && nt.base.id === nt.newId, 'Input ID independent of the notice revision');
 check(!o.errs.length, `console errors: ${o.errs.length}`);
 await o.b.close();

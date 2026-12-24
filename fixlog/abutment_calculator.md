@@ -18491,3 +18491,47 @@ function pileRowsPm(act,B,dir,to){
 - **Governing provision:** none (display only).
 - **Check case:** `node tests/smoke/abutment-popout.mjs`.
 - **Other copies:** none (fixlog/shared-popout.md).
+
+## 2026-12-24 — ABHM: heel top bars, the largest top moment along the heel   [CALC]
+- **Request (engineer 2026-12-24):** "1, ok", to the question of the pending log: take the largest top moment along the heel, as the shear (ABHV) and the bottom moment (ABRW, ABHBS).
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.6.3.2, 5.6.3.3, 5.6.7 (flexure, minimum steel, crack control at the section of the largest moment), 5.12.8.4 (footing moment), 10.6.5 (linear contact pressure), 5.10.8.1.2a, 5.10.8.2.1a, 5.10.8.2.1c (development of the bars from that section).
+- **Before:** M_u = max(0, M_dn − M_up) of the whole heel at the stem back face; M_s the same at Service I.
+- **After:** M_u = the largest M_dn(s) − M_up(s) of the loads beyond any section s, from the stem back face (s = 0) to the heel end, in every strength and extreme combination; M_s the same at Service I. Spread footing: 60 stations, refined about the largest. Piles: the face and each pile row; between them the moment curves upward (its second derivative is the downward load), so no larger value lies there. The section resistance does not change; with a heel longer than 3d_v the general method for shear takes the new M_u in ε_s.
+- **Code, new before `heelShearOf`** (`heelMat` is the function of ABRW):
+```js
+  function heelRowsOf(loads){ const by={}; activePiles().forEach((p,i)=>{ const s=B/2+p.x-xStemBack; if(s>0){ const k=p.x.toFixed(4); (by[k]=by[k]||{s,w:0,P:0}).w+=loads[i]/Lftg; by[k].P+=loads[i]; } }); return Object.values(by).sort((a,b)=>a.s-b.s); }   // pile rows behind the stem back face
+  function heelTopOf(hl,cc,rows,segs){ const L=g.Lheel, upAt=s=>segs? pressMoment(segs,xStemBack+s,B,xStemBack+s) : rows.reduce((a,q)=>a+(q.s>s? q.w*(q.s-s) : 0),0), up0=upAt(0), face=hl.MheelDn-up0;
+    let m={M:face, s:0}; const f=s=>heelMat(hl,cc,rows||[],s,segs), take=s=>{ const v=f(s); if(v>Math.max(m.M,0)+1e-6) m={M:v, s}; };
+    if(segs){ const N=60; let i0=0, v0=face; for(let i=1;i<=N;i++){ const v=f(L*i/N); if(v>v0){ v0=v; i0=i; } }
+      let lo=Math.max(0,L*(i0-1)/N), hi=Math.min(L,L*(i0+1)/N); for(let k=0;k<50;k++){ const a=lo+(hi-lo)/3, b=hi-(hi-lo)/3; if(f(a)<f(b)) lo=a; else hi=b; } take((lo+hi)/2); }
+    else rows.forEach(q=>take(q.s));
+    const up=m.s>0? upAt(m.s) : up0; return {M:m.M, s:m.s, dn:m.s>0? m.M+up : hl.MheelDn, up, face}; }
+```
+  Spread branch: `hMu=Math.max(0,hl.MheelDn-MheelUp)` → `hT=heelTopOf(hl,!!LIMITS[lsName].noSuper,null,segs), hMu=Math.max(0,hT.M)`. Pile branch: `Mnet=hl.MheelDn-MhU` → `hT=heelTopOf(hl,!!LIMITS[lsName].noSuper,heelRowsOf(loads)), Mnet=hT.M`. `heelDem.top` = `{M, s, dn, up, face, hl, cc}`. Service I: `hNet=heelLoads(c).MheelDn-MhU` → `hT.M` with `heelTopOf(hl,false,…)`; `footSvc.heelD` also carries `s`. `heelNetOf` (V-M diagram) uses `heelTopOf`; the diagram also has a station at each pile row, so that its peak is M_u.
+- **New, development of the top bars where the largest moment is behind the stem back face** (worked in Tab 5 §5.4; a warning when it does not fit; no dashboard row). After `R.checks.heelFlex=…`:
+```js
+  if(heelDem.top&&heelDem.top.s>0){ const c=R.checks.heelFlex, q=heelDem.top; q.ld=c.ld; q.lAv=(g.Lheel-q.s)*12-m.coverF; q.full=q.lAv>=q.ld-1e-9;
+    q.ler=Math.min(1,c.AsReq/c.As); q.ldR=q.full? q.ld : Math.max(12,c.ldb*q.ler*q.ler*c.lamRlCf*c.lamRc); q.devOK=q.lAv>=q.ldR-1e-9;
+    if(!q.devOK) warnFor("conv",`Heel top bars: the largest top tension is ${fmt(q.s,2)} ft behind the stem back face; the ${fmt(Math.max(0,q.lAv),1)} in from there to the heel end is less than ℓ_d = ${fmt(q.ldR,1)} in for the stress needed — hook the bars at the heel end [5.10.8.1.2a, 5.10.8.2.1c] (Tab 5 §5.4).`); }
+```
+- **Check case (hand):** three rows of 8 piles at 7 ft, toe 3 ft, heel 10 ft (B = 17.5 ft, L_ftg = 44 ft), the rest as the default project; Strength I with 0.90 DC, 0.65 DW, 1.00 EV, 1.50 EH, 1.75 LL, surcharge over the heel left out. w_dn = 1.00(2.280) + 0.90(0.450) = 2.685 ksf. V = 2889.30 kip; moment about the pile centroid 23409.17 − 6209.11 − 2889.30(8.75) = −8081.3 kip-ft (toward the toe). Row at the centroid, 1.25 ft behind the stem: 8(2889.30/24) = 963.10 kip = 21.889 kip/ft. Row 7 ft behind it: 963.10 − 8(8081.3)(7)/784 = 385.86 kip = 8.770 kip/ft.
+  Before, at the stem back face: 2.685(10²)/2 − 21.889(1.25) − 8.770(8.25) = 134.25 − 99.71 = 34.54 kip-ft/ft. After, at the row 1.25 ft behind it: 2.685(8.75²)/2 − 8.770(7.00) = 102.79 − 61.39 = 41.40 kip-ft/ft. φM_n = 150.4: D/C 0.230 → 0.275.
+- **Other cases:**
+
+  | Layout | M_u before → after (kip-ft/ft) | Flexure D/C | M_s | Crack control D/C |
+  |---|---|---|---|---|
+  | default project (spread) | 25.77, no change | 0.171 | 9.67, no change | 0.076 |
+  | default pile grid | 27.75, no change | 0.185 | 11.57, no change | 0.091 |
+  | 3 rows at 7 ft, heel 10 ft | 34.54 → 41.40 | 0.230 → 0.275 | 7.09 → 17.45 | 0.055 → 0.143 |
+  | the same, backfill slope 15° | 79.09 → 82.38 | 0.526 → 0.548 | 36.34 → 44.46 | 0.339 → 0.440 |
+  | 3 rows at 5.5 ft, heel 8 ft | 51.96 → 53.03 | 0.346 → 0.353 | 26.95 → 28.91 | 0.235 → 0.256 |
+  | 2 rows at 11 ft, heel 6 ft | 0 → 6.22 | 0 → 0.041 | 0 → 4.55 | 0 → 0.034 |
+  | 2 rows at 8 ft, heel 5 ft | 15.55, no change | 0.103 | 0 → 7.52 | 0 → 0.058 |
+
+  Shear D/C (ε_s with the new M_u): slope 15° 0.766 → 0.777; 3 rows at 5.5 ft 0.514 → 0.516. Spread footings, 13 geometries: M_u does not change; M_s changes by 0.06 kip-ft/ft at most. No other check changes in any of the 22 layouts compared.
+- **Shown:** Tab 5 §5.4 (section, M_dn(s) and M_up(s) worked, the value at the stem back face, development, M_s with its section; the rule in the note), Report (note in the heel section), V-M diagram note of the heel (it said that the design shear is at d_v from the face, which is the rule of the toe). New `heelMdnTex` works M_dn(s) for §5.4 and §5.4a, with the wedge term written out (§5.4a showed its value only). On piles §5.4 now also shows the strip / line / point loads over the heel (their moment was in the result, the line was missing).
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice for a saved project on piles (`meta.defRev` 16).
+- **How verified:** new `tests/smoke/abutment-heel-moment.mjs` (15 geometries against an independent integration, strength and Service I, and the diagram; the hand check; 14 of its checks fail on the version before). `abutment-calc-review.mjs`: the diagram is compared at its peak (was at the stem end; one Service I moment is 14.476 → 14.480 kip-ft/ft at s = 0.09 ft).
+- **Decided with it, no change (engineer 2026-12-24):** the heel shear stays at the pile's center line (conservative against 5.7.3.2); the faces loaded by wind on the substructure stay entered by the user (panel I-8); compaction pressure stays out, as stated in Tab 1 §1.0.
+- **Other copies:** Retaining Wall Designer, footing on piles: note in its pending log.

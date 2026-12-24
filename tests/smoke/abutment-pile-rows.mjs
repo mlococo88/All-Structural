@@ -88,8 +88,8 @@ check(/Table 10\.7\.2\.4-1/.test(t.txt) && /leading row/.test(t.txt) && t.tbl ==
 check(/10\.7\.2\.4/.test(t.v) && !/H\/n/.test(t.v) && /Largest shear on one pile/.test(t.s45) && t.bad === 0, 'dashboard row and section 4.5 point to the row shares; no equation error');
 // 7. one-time notice for a saved pile project, and only then
 const nt = await o.p.evaluate(() => { const go = (rev, js) => { S = defaultState(); seedExampleReactions(); migrate(); eval(js); S.meta.defRev = rev; DEFAULTS_NOTICE = null; migrate(); return (DEFAULTS_NOTICE || []).join(' | '); };
-  return { p: go(13, 'S.fnd.branch="pile";'), n: go(0, 'S.fnd.branch="pile";'), d: go(15, 'S.fnd.branch="pile";'), rev: S.meta.defRev }; });
-check(/p-multipliers/.test(nt.p) && !/p-multipliers/.test(nt.n) && nt.d === '' && nt.rev === 15, 'saved pile project: one-time notice; a new project: none');
+  return { p: go(13, 'S.fnd.branch="pile";'), n: go(0, 'S.fnd.branch="pile";'), d: go(16, 'S.fnd.branch="pile";'), rev: S.meta.defRev }; });
+check(/p-multipliers/.test(nt.p) && !/p-multipliers/.test(nt.n) && nt.d === '' && nt.rev === 16, 'saved pile project: one-time notice; a new project: none');
 check(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs[0] : ''));
 await o.b.close();
 console.log(fails ? fails + ' FAILED' : 'all checks pass'); process.exit(fails ? 1 : 0);
