@@ -4569,6 +4569,7 @@ Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 3
 28. **C_b (SBCB; replaces decision SBD-O5):** for a region shorter than L_b, `regionCheck` also takes C_b over segments of length L_b that contain it, between the supports, and keeps the lower C_b. Eq. F1-1 is written for the segment between brace points. Never higher than before. W18X50, 40 ft, 1.6(0.14 klf + 13.9 kip at 32.64 ft + 67.4 kip-ft at the end): M_max 107.6, M_A/M_B/M_C 47.5/72.6/75.4, C_b 1.449, D/C 0.945 → 1.058.
 
 - **Assumptions stated in the tool:** in each card named above and in the user manual (pattern loading, C_b, compression lengths, composite chapter).
+- **Speed:** the sensitivity table re-runs only the governing live-load pattern for each probe (`SB_PAT_ONLY`), and no longer recomputes after putting an input back; its rows are unchanged (three models compared). Three spans: 0.2 s per rebuild.
 - **Header strip:** a check that cannot run for a missing input (D/C infinite) now makes the strip read FAIL; it named the largest finite ratio before.
 - **Saved data (§5):** no key or format changed. New optional fields: `S.design.rv`, `S.design.tor.fixEnd`, `S.composite.constr.slabDL`, `svc[i].set`; old files open and get the defaults above.
 - **What changes in saved projects:** D/C of compression with blank L_cy/L_cz, of calculated-C_b regions shorter than L_b, of beams with two spans or more and live load, of snow deflection, and of composite beams (items 1 to 3, 12, 13, 15, 21, 25).
@@ -4646,7 +4647,7 @@ Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 3
 +   with the live load on alternate spans, and on the two spans next to each interior support plus alternate spans beyond. The dead,
 +   snow and wind loads stay where they are. The largest D/C of these runs is one more check (\u201CPattern live load\u201D), worked in the
 +   table of the Analysis tab; the other tabs keep showing the loads as entered (live load on every loaded span). */
-+let SB_PAT=false;
++let SB_PAT=false,SB_PAT_ONLY=null;   /* SB_PAT_ONLY: the sets to run in place of all (sensitivity: the governing one) */
 +function sbCaseIs(id,re,reName){const c=S.cases.find(x=>x.id===id);return re.test(id)||reName.test((c&&c.name)||'');}
 +function sbLiveCase(id){return sbCaseIs(id,/^(LL|L|LR)$/i,/\blive\b/i);}
 +function sbDeadCase(id){return sbCaseIs(id,/^(DL|D|SDL)$/i,/\bdead\b/i);}
@@ -4664,7 +4665,7 @@ Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 3
 +  take(res.design).forEach(c=>{base[c.label]=c;});
 +  SB_PAT=true;
 +  try{
-+    sbPatSets(n).forEach(set=>{
++    (SB_PAT_ONLY||sbPatSets(n)).forEach(set=>{
 +      const loads=[];let drop=0;
 +      keep.forEach(l=>{
 +        if(l.off||!sbLiveCase(l.lc)){loads.push(l);return;}
@@ -4747,8 +4748,8 @@ Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 3
 +    for(let i=0;i<cuts.length-1;i++){
 +      const p1=cuts[i],p2=cuts[i+1],a0=Math.max(0,...sup.filter(x=>x<=p1+1e-6)),b0=Math.min(A.L,...sup.filter(x=>x>=p2-1e-6)),w=Math.min(LbFt,b0-a0);
 +      if(w<=p2-p1+1e-6)continue;
-+      const lo=Math.max(a0,p2-w),hi=Math.max(lo,Math.min(p1,b0-w));
-+      for(let k2=0;k2<=16;k2++){const a=lo+(hi-lo)*k2/16,b=a+w,q=cbQuarter(cb,a,b,crit),Cb=touchesFreeEnd(a,b,A)?1:q.Cb;if(!m||Cb<m.Cb)m={a,b,q,Cb};}
++      const lo=Math.max(a0,p2-w),hi=Math.max(lo,Math.min(p1,b0-w)),st=hi-lo>1e-6?16:0;
++      for(let k2=0;k2<=st;k2++){const a=lo+(st?(hi-lo)*k2/st:0),b=a+w,q=cbQuarter(cb,a,b,crit),Cb=touchesFreeEnd(a,b,A)?1:q.Cb;if(!m||Cb<m.Cb)m={a,b,q,Cb};}
 +    }
 +    if(m&&m.Cb<worst.Cb-1e-9){const cap=flexFor(p,'x',Lb,m.Cb),phiMn=cap.blocked?1e-9:cap.phiMn/12;
 +      worst={a:m.a,b:m.b,q:Object.assign({},m.q,{Mreg:worst.q.Mmax}),Cb:m.Cb,cap,phiMn,dcr:worst.q.Mmax/phiMn,seg:true};}
@@ -5524,6 +5525,21 @@ Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 3
 -        fmt(AN.compDefl.Icomp,0)+' in\u2074; everything else on the bare steel I\u2093 = '+fmt(AN.compDefl.Ibare,0)+
 +        fmt(AN.compDefl.ILB,0)+' in\u2074'+(AN.compDefl.cont?', averaged for the negative-moment regions of a continuous beam: I\u209C = 0.6I\u1D38\u1D2E + 0.4I\u2093 = 0.6('+fmt(AN.compDefl.ILB,0)+') + 0.4('+fmt(AN.compDefl.Ibare,0)+') = '+fmt(AN.compDefl.Icomp,0)+' in\u2074 (Commentary Eq. C-I3-5)':'')+'; everything else on the bare steel I\u2093 = '+fmt(AN.compDefl.Ibare,0)+
          ' in\u2074, and the two curves are summed.<br>Post-composite loads: <b>'+(post.length?post.join(', '):'none')+'</b>.'));
+@@ -12582,3 +12916,3 @@ function runSensitivity(){
+      closures hold its span / combination objects, so a replaced S left typed spans and factors unread */
+-  const S0=S;S=JSON.parse(key);
++  const S0=S;S=JSON.parse(key);SB_PAT_ONLY=AN.pattern?[AN.pattern.worst.set]:[];   /* SBPT: each probe re-runs the governing live-load pattern only */
+   const rows=[];
+@@ -12596,3 +12930,3 @@ function runSensitivity(){
+     }catch(e){}
+-    try{pr.set(pr.v);computeAll();}catch(e){}
++    try{pr.set(pr.v);}catch(e){}
+     return out;
+@@ -12609,3 +12943,3 @@ function runSensitivity(){
+   });
+-  }finally{ S=S0;computeAll(); }
++  }finally{ S=S0;SB_PAT_ONLY=null;computeAll(); }
+   rows.sort((a,b)=>b.span-a.span);
 ````
 
 </details>

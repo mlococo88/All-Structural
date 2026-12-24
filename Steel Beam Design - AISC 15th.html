@@ -1656,7 +1656,7 @@ let AN=null;
    with the live load on alternate spans, and on the two spans next to each interior support plus alternate spans beyond. The dead,
    snow and wind loads stay where they are. The largest D/C of these runs is one more check (\u201CPattern live load\u201D), worked in the
    table of the Analysis tab; the other tabs keep showing the loads as entered (live load on every loaded span). */
-let SB_PAT=false;
+let SB_PAT=false,SB_PAT_ONLY=null;   /* SB_PAT_ONLY: the sets to run in place of all (sensitivity: the governing one) */
 function sbCaseIs(id,re,reName){const c=S.cases.find(x=>x.id===id);return re.test(id)||reName.test((c&&c.name)||'');}
 function sbLiveCase(id){return sbCaseIs(id,/^(LL|L|LR)$/i,/\blive\b/i);}
 function sbDeadCase(id){return sbCaseIs(id,/^(DL|D|SDL)$/i,/\bdead\b/i);}
@@ -1674,7 +1674,7 @@ function sbPatterns(res){
   take(res.design).forEach(c=>{base[c.label]=c;});
   SB_PAT=true;
   try{
-    sbPatSets(n).forEach(set=>{
+    (SB_PAT_ONLY||sbPatSets(n)).forEach(set=>{
       const loads=[];let drop=0;
       keep.forEach(l=>{
         if(l.off||!sbLiveCase(l.lc)){loads.push(l);return;}
@@ -2585,8 +2585,8 @@ function regionCheck(cb,reg,A,p){
     for(let i=0;i<cuts.length-1;i++){
       const p1=cuts[i],p2=cuts[i+1],a0=Math.max(0,...sup.filter(x=>x<=p1+1e-6)),b0=Math.min(A.L,...sup.filter(x=>x>=p2-1e-6)),w=Math.min(LbFt,b0-a0);
       if(w<=p2-p1+1e-6)continue;
-      const lo=Math.max(a0,p2-w),hi=Math.max(lo,Math.min(p1,b0-w));
-      for(let k2=0;k2<=16;k2++){const a=lo+(hi-lo)*k2/16,b=a+w,q=cbQuarter(cb,a,b,crit),Cb=touchesFreeEnd(a,b,A)?1:q.Cb;if(!m||Cb<m.Cb)m={a,b,q,Cb};}
+      const lo=Math.max(a0,p2-w),hi=Math.max(lo,Math.min(p1,b0-w)),st=hi-lo>1e-6?16:0;
+      for(let k2=0;k2<=st;k2++){const a=lo+(st?(hi-lo)*k2/st:0),b=a+w,q=cbQuarter(cb,a,b,crit),Cb=touchesFreeEnd(a,b,A)?1:q.Cb;if(!m||Cb<m.Cb)m={a,b,q,Cb};}
     }
     if(m&&m.Cb<worst.Cb-1e-9){const cap=flexFor(p,'x',Lb,m.Cb),phiMn=cap.blocked?1e-9:cap.phiMn/12;
       worst={a:m.a,b:m.b,q:Object.assign({},m.q,{Mreg:worst.q.Mmax}),Cb:m.Cb,cap,phiMn,dcr:worst.q.Mmax/phiMn,seg:true};}
@@ -12914,7 +12914,7 @@ function runSensitivity(){
   const baseInfo={dcr:base.dcr,label:base.label,combo:base.combo};
   /* SBBX (2026-11-02): probe a copy and put the user's own state object back after, not a copy of it: the input panel's
      closures hold its span / combination objects, so a replaced S left typed spans and factors unread */
-  const S0=S;S=JSON.parse(key);
+  const S0=S;S=JSON.parse(key);SB_PAT_ONLY=AN.pattern?[AN.pattern.worst.set]:[];   /* SBPT: each probe re-runs the governing live-load pattern only */
   const rows=[];
   try{   /* SBBX-2 (2026-11-02): S comes back (finally) even if a probe throws */
   const params=sensParams();
@@ -12928,7 +12928,7 @@ function runSensitivity(){
         if(w)out={dcr:w.dcr,label:w.label};
       }
     }catch(e){}
-    try{pr.set(pr.v);computeAll();}catch(e){}
+    try{pr.set(pr.v);}catch(e){}
     return out;
   };
   params.forEach(pr=>{
@@ -12941,7 +12941,7 @@ function runSensitivity(){
       flip:(hi.label&&hi.label!==baseInfo.label)||(lo.label&&lo.label!==baseInfo.label),
       crosses:((lo.dcr!=null&&(lo.dcr>1)!==(baseInfo.dcr>1))||(hi.dcr!=null&&(hi.dcr>1)!==(baseInfo.dcr>1)))});
   });
-  }finally{ S=S0;computeAll(); }
+  }finally{ S=S0;SB_PAT_ONLY=null;computeAll(); }
   rows.sort((a,b)=>b.span-a.span);
   SENS_CACHE={key,rows,base:baseInfo};
   return{rows,base:baseInfo};
