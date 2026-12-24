@@ -1,5 +1,22 @@
 # Fix log — shared/railings.js (window.SharedRailings)
 
+## 2026-12-24 — RLFNC: the S3-MTL4 parts, fences, and the CF-MTL5 widened for a fence   [NEW; loaded by lldf.html and apps/steel-bridge/index.html; no existing result changes]
+**Request.** Engineer, for LL & DL Distribution: the railing "drawn like a real railing", typically the MassDOT S3-MTL4, and a snow fence or an electrification barrier "on top of the railing or concrete barrier".
+
+**Added** (nothing removed; `LIST` still holds the 7 presets, and `compute` without `o.fence` is unchanged)
+- `metalParts(id)`: the S3-MTL4 in inches, x from the deck edge, y from the curb or sidewalk (Dwg. 12.3.1, 12.3.9 and the S3-MTL4 construction sheet): W6x25 post, HSS5x4x1/4 top rail, two HSS5x5x1/4, 1 1/2 in pickets, 12x12x1 1/4 base plate; top 34 1/8 in above a safety curb, 42 1/8 in above a sidewalk; rail face 16 1/2 in from the edge. Empty for the concrete systems.
+- `FENCES`, `fence(id)`, `fenceParts(id)`: snow fence 11 lb/ft, 3'-1" (`MD-SNOW`); Type II electrification barrier 47 lb/ft, 6'-10" (`MD-ELEC2`); Type II screen 21 lb/ft, 6'-1" (`MD-SCR2`); Type I screen 34 lb/ft, 9'-0", clamped behind the S3-MTL4 posts (`MD-SCR1`). `with`: the railings of Part I Table 3.1.7-1 each is paired with.
+- `seat(id, o)`: where a fence stands on a railing: top, x, the width of the top, and the post line for the Type I screen.
+- `compute('MD-CF-MTL5', {fence: true})`: the outline modified for the snow fence (Dwg. 12.5.7) with Note 10's 706 lb/ft.
+
+**Governing provisions.** MassDOT LRFD Bridge Manual Part II (April 2024), Ch. 12, Dwg. 12.1.1 Note 10 and the sheets above; Part I (January 2025) Table 3.1.7-1 and 3.1.7.4.
+
+**Decisions.** The electrification barrier's 47 lb/ft is taken as the whole assembly, screen frame included (its aluminium adds up to that). The small chamfers of the modified CF-MTL5 are left out.
+
+**Check case.** CF-MTL5, 3 in HMA, γ = 0.150 kcf. Typical: A = 636.75 in², w = 636.75/144 × 0.150 = 0.6633 klf (Note 10: 0.644). With a fence: A = 698.78 in², w = 0.7279 klf (Note 10: 0.706). The outline adds 62.0 in² = 65 lb/ft; Note 10 adds 706 − 644 = 62 lb/ft.
+
+**Verified.** `tests/engine/railings.test.mjs` (new test RLFNC), the steel app's barrier and railing engine tests, `tests/smoke/steel-bridge-railing.mjs`.
+
 ## 2026-12-09 — SBRAIL: new shared file, MassDOT standard railings and barriers (outline, DC2 weight, Note 10 check)   [NEW CALCULATION; loaded by apps/steel-bridge/index.html; no existing result changes]
 ### Request (engineer, 2026-12-08 / 2026-12-09)
 "Preload the standard bridge railings and barriers of the three owners so the user picks one instead of entering it." MassDOT first; all four systems: S3-MTL4, CP-MTL3, CF-MTL5, CT-MTL2.

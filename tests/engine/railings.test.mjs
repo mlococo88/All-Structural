@@ -51,6 +51,19 @@ test('inputs: unknown preset, the CP-MTL3 top rail required, bad HMA, γ and pil
   assert.equal(R.OPTIONS.length, 7); R.LIST.forEach(P => assert.equal(P.owner, 'MassDOT'));
 });
 
+// RLFNC (2026-12-24): the drawings and fences, from the MassDOT standard drawings of April 2024. Hand checks: the CF-MTL5 widened for a fence
+// (Dwg. 12.5.7) is about 62 in² larger than the typical one (Note 10: 706 − 644 = 62 lb/ft = 59.5 in² at 0.150 kcf, its chamfers left out here).
+test('RLFNC: S3-MTL4 tubes and heights, the fences of Note 10, the CF-MTL5 widened for a fence, where a fence stands', () => {
+  const S = R.metalParts('MD-S3-MTL4-SW'), t = S.filter(q => q.t === 'tube').map(q => [q.p[0][0], q.p[0][1], q.p[2][0], q.p[2][1]]);
+  assert.equal(t.length, 3); near(t[0][3], 42.125, 1e-9, "3'-6 1/8\" over a sidewalk"); near(t[0][2] - t[0][0], 4, 1e-9, 'HSS5x4 top rail'); near(t[1][2], 16.5, 1e-9, 'rail face 16.5 in'); near((t[0][1] + t[0][3] - t[1][1] - t[1][3]) / 2, 11.5, 1e-9); near((t[1][1] - t[2][1]), 13, 1e-9);
+  near(R.seat('MD-S3-MTL4-SC').top, 34.125, 1e-9, "2'-10 1/8\" over a curb"); assert.equal(R.metalParts('MD-CF-MTL5').length, 0);
+  assert.equal(R.FENCES.map(q => [q.lbft, q.h]).join(' '), '11,37 47,82 21,73 34,108');
+  for (const q of R.FENCES) for (const z of R.fenceParts(q.id)) assert.ok(z.p.length > 3 && z.p.flat().every(Number.isFinite));
+  for (const hma of [0, 3]) { const a = R.compute('MD-CF-MTL5', { hma }), c = R.compute('MD-CF-MTL5', { hma, fence: true }); assert.ok(c.A - a.A > 59.5 && c.A - a.A < 63); near(c.bDeck, a.bDeck, 1e-12, 'the traffic face does not move'); near(c.w, Math.max(c.A / 144 * 0.15, 0.706), 1e-12); }
+  for (const P of R.LIST) if (P.sys !== 'CF-MTL5') assert.equal(JSON.stringify(R.compute(P.id, { metal: 0, fence: true })), JSON.stringify(R.compute(P.id, { metal: 0 })), P.id + ': fence changes nothing');
+  near(R.seat('MD-CP-MTL3-SC', { hma: 3 }).x, 7.25, 1e-9, 'CP-MTL3: front bolts 4 in from the 14 in top face, plate middle 2 3/4 in behind them');
+});
+
 // N10MAX (2026-12-10, engineer: "if we're lower, then we should use whatever MassDOT provides"): the concrete weight used is
 // max(outline, Note 10). Check case, CT-MTL2 on a sidewalk (Dwg. 12.2.11): A = 460 − 73.33 = 386.67 in², w_c = 386.67/144 × 0.150 =
 // 0.40278 klf; Note 10 0.435 klf (−7.4 %); w = max(0.40278, 0.435) = 0.435 klf (before: 0.40278 klf). The worked step wg carries the DC2 id.
