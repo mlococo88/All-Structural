@@ -135,7 +135,7 @@ for (const vw of [1400, 390]) {
   await f.evaluate(() => [...document.querySelectorAll('#inputPanel button')].find(x => x.textContent === 'use slab width').click()); r = await st();
   ok(near(r.wD, 0.1) && r.b0 === 0 && r.auto === '1.00|true', 'use slab width: back to b_trib = 1.00 ft, b saved as 0');
   r = await f.evaluate(() => { S.ui.tab = 'tabLoads'; refresh(); return { ann: [...document.querySelectorAll('#ldLine annotation')].map(a => a.textContent).join(' ‖ '), t: SharedReport.text(SharedReport.build(mrModel()), { legacy: true }) }; });
-  ok(r.ann.includes('(1.00\\text{ ft, slab width})}{1000} = 0.100') && /b_trib = the slab width, 1\.00 ft/.test(r.t) && /1\.00 ft \(= slab width\)/.test(r.t) && /3\.00 ft \(entered\)/.test(r.t) && !/NaN|undefined|\[\[/.test(r.t),
+  ok(r.ann.includes('(1.00\\text{ ft, slab width})}{1000} = 0.100') && /b_\(?trib\)? = the slab width, 1\.00 ft/.test(r.t) && /1\.00 ft \(= slab width\)/.test(r.t) && /3\.00 ft \(entered\)/.test(r.t) && !/NaN|undefined|\[\[/.test(r.t),
     'worked step w = q·b/1000 with b = slab width (tab and Report); the entered row flagged in the Report');
   const sw = await sideways(f); ok(!sw.length, 'slab: no sideways scroll' + (sw.length ? ': ' + sw.join(', ') : ''));
   if (SHOTS) { await f.evaluate(() => { const e = [...document.querySelectorAll('#inputPanel h3')].find(h => h.textContent === 'Line loads (optional)'); e.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200);
@@ -158,7 +158,7 @@ for (const vw of [1400, 390]) {
     return { on: R.on, dD: R.D.D, dDL: R.DL.D, dL: R.dL, dA: R.dA, t, ann, link: !!(c && c.querySelector('a.wkA[data-card="ldLine"]')), fig: !!(c && c.querySelector('svg.cbdf')) }; });
   ok(r.on && n3(r.dD, 0.188) && n3(r.dDL, 0.291) && n3(r.dL, 0.103) && n3(r.dA, 0.479), `Δ_D ${r.dD.toFixed(4)}, Δ_D+L ${r.dDL.toFixed(4)}, Δ_L ${r.dL.toFixed(4)}, after attachment ${r.dA.toFixed(4)} (0.188, 0.291, 0.103, 0.479)`);
   ok(/Deflection, immediate, live load ≤ ℓ\/360\s+ACI Table 24\.2\.2\s+0\.15/.test(r.t) && /after attachment, long-term \+ live ≤ ℓ\/240\s+ACI Table 24\.2\.2\s+0\.48/.test(r.t) && /Serviceability · Deflection/.test(r.t), 'Summary: ℓ/360 0.15, ℓ/240 0.48, linked to the Deflection card');
-  ok(['I_g = \\dfrac{b h^3}{12} = \\dfrac{(12.00)(24.00)^3}{12} = 13824', '= 45.54\\text{ k-ft}', '= 5377\\text{ in}^4', '= 6375\\text{ in}^4', '= 5832\\text{ in}^4', '= 0.188\\text{ in}', '= 0.291\\text{ in}',
+  ok(['I_g = \\dfrac{b h^3}{12} = \\dfrac{(12.00)(24.00)^3}{12} = 13824', '= 45.54\\text{ kip-ft}', '= 5377\\text{ in}^4', '= 6375\\text{ in}^4', '= 5832\\text{ in}^4', '= 0.188\\text{ in}', '= 0.291\\text{ in}',
     '0.291-0.188 = 0.103', '2.000(0.188)+0.103 = 0.479', '\\dfrac{240.0}{360} = 0.667'].every(x => r.ann.includes(x)) && r.link && r.fig, 'Deflection card: worked steps (I_g, M_cr, I_cr, I_e, Δ, limits), Figure DF-1, link to Line Loads');
   if (SHOTS) { await f.evaluate(() => document.querySelector('#svcDefl').scrollIntoView()); await p.waitForTimeout(200); await (await f.$('#svcDefl')).screenshot({ path: path.join(SHOTS, `cb-defl-card-${vw}.png`) }); }
   await pick(f, 'dfMem', 'floorDmg'); await typeIn(p, f, 'dfSus', '50'); await pick(f, 'dfDur', '12');

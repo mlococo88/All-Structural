@@ -7681,3 +7681,66 @@ Add an ACI 318-19 deflection check (ACI mode only; AASHTO keeps "not evaluated")
 - **Governing provision:** unchanged (AASHTO LRFD 10th Ed. 5.10.8.2.4a; C5.10.8.2.4 for #14 / #18). **Check case:** #8, f'c 4, f_y 60: ℓ_dh = 55.479 in, before and after.
 - **How verified:** `tests/engine/shared-aashto-hook.test.mjs`, the old and new frame code over 5,376 AASHTO input sets, every returned field identical; smokes rebar-big-hook, rebar-comp-lap, rebar-redirect, cbc-drawing-marks, cbc-bar-size.
 - **Saved data (§5):** none. **Other copies:** the abutment calculator has its own simpler hook ℓ_dh (stem dowels, ABCHK; keeper bars, AB-4); it is not changed.
+
+## 2026-12-24 — branch ccr-1e389d6a-nudjqq (review of the graphics, units and layout: CBSEC, CBASV, ASBAR, RBFIG, CBSYM, CBNLD; display only)
+
+Engineer's request: deep review of the suite, in particular the graphics (accurate, to scale, clearer) and the formatting of inputs and outputs. **No computed result changes.** Old and new page compared: every number of `CC` and `allChecks()`, every number printed in the Report, the ASD results in both senses and the development and splice results (27 sets, six sections in ACI and AASHTO, about 20,000 values): identical. Calculation findings of the same review are in `pending/Concrete Beam Capacity.md`, for the engineer's decision. The frames are escaped `srcdoc` text (`&` as `&amp;`, `"` as `&quot;`); the code below is unescaped.
+
+### CBSEC. Beam Capacity: section, elevation, force diagram and 3-D view   [display only]
+- **`svgSection(neg)`** (whole function replaced): one scale; the bars at their true diameter; the stirrup as one bent bar with its bend radius and 135° hooks (`cbdwStirHook`, as the drawing sheets), the interior legs evenly spaced (their places are not an input: stated in the figure's note); a callout per layer ("T1: 4-#8, A_s = 3.16 in²"), for the stirrups, skin bars, T&S bars and A_ℓ; h, d of every layer, b_w, b_f and h_f dimensioned; the extreme compression fibre marked. Before: stirrup without bends or hooks, layers named only by letters, texts over each other. A one-way slab strip is drawn with dashed sides.
+- **`barXs(n,db,s)`**, slab strip. Before `m=cbcSlabAct()?Math.round(n):Math.max(1,Math.floor((x1-x0)/sp+1e-9)+1)` (x0, x1 inside a side cover that a strip does not have); after `m=cbcSlabAct()?Math.round(n):Math.max(1,Math.round(bw/sp))`. **Check case:** b = 12 in, #5 @ 4 in: A_s = 0.31(12/4) = 0.93 in², i.e. 3 bars; drawn 2 before, 3 now (sketches, 3-D view, drawing sheet). `cbcStBars()`: x0, x1 = ∓b_w/2 for a strip (it stopped at a side cover).
+- **`svgElevation()`**: break lines at both ends, the underside of a T-beam's flange, bars on the compression side as solid blue lines (were dashed, which reads as hidden).
+- **`govSmaxInfo(row)`**: with a row, that combination's limit; without one (the elevations and the drawing sheet) the smallest limit of all the combinations (`CC.combos.map(govSmaxInfo)`, minimum `smax`). Before: the limit of the overall governing combination only. **Check case:** b_w 14, h 28, c_c 2, #4 stirrups, U1 (M 320, V 62, T 9) and U2 (M −70, V 62, T 0), U2 governing overall: green band to 12.56 in (ACI 9.7.6.2.2) before, to p_h/8 = 2(9.5 + 23.5)/8 = 8.25 in (ACI 9.7.6.3.3) now. The Detailing and Torsion checks already used both limits.
+- **`cbcForceSVG`**: section up to 300 px wide (200), text over lines with a white edge, room for the lever arms, forces in kip ("k" before), a shallow c dimensioned with outside arrows.
+- **`plotStrain`, `plotDCR`**: subscripts, labels off the points; the D/C chart has the ratio on each bar (up to 8 combinations) and no "Torsion" legend entry when no combination has torsion.
+- **`cbc3DScene`**: stirrups as round bent bars with hooks (`THREE.TubeGeometry` along the section drawing's line) and interior legs; were four square bars. `build3D`: start distance 1.15 (was 1.7) times the larger of length and h, device pixel ratio up to 2.
+- **Drawing sheet 1**: `[4,8,12,16,24]` (was `[8,12,16,24]`): 3" = 1'-0" when the section fits.
+
+### CBASV. Capacity curves (Visuals)   [display only]
+- **`plotAssistM`**: varies the outermost layer in tension under the combination with the largest flexure D/C; `outerTensionIndex(neg)` (was `outerTensionIndex()`, always the bottom layer). **Check case:** the T-beam above with M_u = −90 governing: the curve was flat at 116 kip-ft whatever the number of (bottom) bars; now top layer T3, 116 with 2 and 370 with 8 #6 bars. Up to 1.5 times the current number of bars (was 8).
+- **`plotAssistV`**: the permitted range ends at `govSmaxInfo(row)` of the combination with the largest shear D/C. Before: a second rule, d/2 or d/4 by the V_s **provided** at each spacing, no torsion limit; ACI 318-19 Table 9.7.6.2.2 goes by the **required** V_s, as the Detailing check does.
+     ```js
+     function plotAssistV(divId){
+       const host=document.getElementById(divId); if(!host) return;
+       if(!window.Plotly){ host.innerHTML=""; return; }   /* note already shown by plotAssistM */
+       if(!S.stir.present){ host.innerHTML='<div class="infoBox">Stirrups are switched off, so a spacing curve does not apply.</div>'; return; }
+       const gov=cbcAsRow("dcV","Vu")||CC.govRow, info=govSmaxInfo(gov), sm=info?info.smax:Infinity;
+       const A={x:[],y:[]}, N={x:[],y:[]}, top=Math.max(24,Math.ceil(S.stir.s*1.15));
+       const at=sp=>shear(gov.F,Math.abs(gov.Mu),Math.abs(gov.Vu),sp).phiVn;
+       for(let sp=1;sp<=top+1e-9;sp+=0.25){ const T=sp<=sm+1e-9?A:N; T.x.push(sp); T.y.push(at(sp)); }
+       if(isFinite(sm)&&sm>1&&sm<top){ A.x.push(sm); A.y.push(at(sm)); N.x.unshift(sm); N.y.unshift(at(sm)); }
+       const cur=shear(gov.F,Math.abs(gov.Mu),Math.abs(gov.Vu));
+       const traces=[
+         {x:A.x,y:A.y,mode:"lines",name:"permitted spacing",line:{color:"#1E3A5F",width:2.5},
+          hovertemplate:"s = %{x:.2f} in<br>\u03c6V<sub>n</sub> = %{y:.1f} kip<extra></extra>"}];
+       if(N.x.length) traces.push({x:N.x,y:N.y,mode:"lines",name:"exceeds s<sub>max</sub>",line:{color:"#DC2626",width:2,dash:"dot"},
+          hovertemplate:"s = %{x:.2f} in (NOT permitted)<br>\u03c6V<sub>n</sub> = %{y:.1f} kip<extra></extra>"});
+       traces.push({x:[S.stir.s],y:[cur.phiVn],mode:"markers",name:"current design",marker:CBAS_STAR,
+          hovertemplate:"current: s = "+fmt(S.stir.s)+" in<br>\u03c6V<sub>n</sub> = "+fmt(cur.phiVn)+" kip<extra></extra>"});
+       const Vu=Math.abs(gov.Vu), D=Vu>1e-9?cbcDemLine(Vu,"|V<sub>u</sub>| = "+fmt(Vu)+" kip ("+gov.name+")",true):null, shapes=D?[D.s]:[], annos=D?[D.a]:[];
+       if(isFinite(sm)&&sm<top){ shapes.push({type:"line",yref:"paper",y0:0,y1:1,x0:sm,x1:sm,line:{color:"#166534",width:1.4}},{type:"rect",yref:"paper",y0:0,y1:1,x0:sm,x1:top,fillcolor:"#FEE2E2",opacity:0.45,line:{width:0},layer:"below"});
+         annos.push({x:sm,yref:"paper",y:1,yanchor:"top",xanchor:sm>0.55*top?"right":"left",text:" s<sub>max</sub> = "+fmt(sm)+" in, "+info.src+" ",showarrow:false,font:{size:11,color:"#166534"}}); }
+       Plotly.newPlot(host,traces,CBAS_L("\u03c6V<sub>n</sub> and the stirrup spacing ("+S.stir.legs+"-leg #"+S.stir.size+")","stirrup spacing, s (in)","\u03c6V<sub>n</sub> (kip)",
+         {xaxis:{range:[0,top]},top:{shapes,annotations:annos}}),{displayModeBar:false,responsive:true});
+     }
+     ```
+
+### CBNLD. Status chip with no loads   [display only]
+- **`updateStatusChip`**: when no check fails and every factored M_u, V_u and T_u is zero the chip reads "NO LOADS" (tooltip: the detailing checks pass, largest ratio). Before: "DCR 1.00 ✓", from the clear-cover ratio, which reads as a passing design.
+
+### ASBAR. ASD Beam Calcs: both section figures   [display only]
+- **`asdSecSVG`, `asdDim`** (new), **`drawSection`**, **`asdStressSVG`** (replaced): drawn the way up the beam is built. Before, under negative moment, a T-beam was drawn with the compression block across the **flange**, though the calculation (correctly) uses the web, b_w, with the bottom in compression. **Check case:** b_w 14, b_eff 60, h 28, negative: kd = 4.55 in, now at the bottom, 14 in wide.
+- The bars are those of Beam Capacity at their depth and size: the message `sharedInputs` (`derive()` in the Beam Capacity frame) also carries `bars_pos`, `bars_neg` ([{n,size,db,d}]) and `side` (cover + stirrup), kept in `ASDBARS` in memory only: not saved, not used in a calculation, drawn only when their area agrees with A_s. Without them, a line at d as before.
+
+### RBFIG. Development & Splice: hook, bar and chart   [display only]
+- `hookSchematic`, `schematicSVG`: the concrete shown from the critical section / one concrete surface at the left, one typeface and bar colour with the other tabs. `drawChart`, `chartLayout`: the current design marked and labelled; the legend read "#" with no number; axes from 0; subscripts.
+- The c_b row read "Lesser of cover and half clear spacing"; now "Lesser of the distance from the bar centre to the nearest concrete surface and half the centre-to-centre bar spacing" (ACI 318-19 25.4.2.4; the value and its use are unchanged). The empty "Calc Date" row of the title block is hidden (its field and saved value are kept).
+
+### CBSYM. Symbols and units   [display only]
+- New `shared/symbols.js` (fixlog/shared-symbols.md) loaded by the three frames: "M_u" typed as text is shown with a real subscript on the pages, in the SVG figures and in the Reports (`mrModel()` of Beam Capacity and ASD ends with `return window.SharedSymbols?SharedSymbols.model(M):M;`). Several hundred raw underscores before (360 in one Report).
+- `text-transform:uppercase` removed from the card titles and table headings that hold symbols or units (they showed "M_U (K-FT)", "Ψ" for ψ, "D_b (IN)").
+- "k-ft", "k-in" → "kip-ft", "kip-in" on every page: the Reports already used kip-ft.
+
+- **How verified:** new `tests/smoke/cbc-figures.mjs` (measures the drawings against the inputs, the charts against the checks, every page for symbols and units; fails on the code before); all `cbc-*` and `rebar-*` smokes, `dxf-print-sheets`, `phone-layout` (cbc, aci), `decimal-entry`, `project-library`, `home-projects`; engine `cbc-*`, `shared-aashto-hook`; `check-syntax`. Expected texts changed in `cbc-lineloads` (kip-ft; b_(trib)), `cbc-bar-size` (chip NO LOADS), `cbc-slab-st-drawings` (T&S bar through the strip, ±6 in).
+- **Saved data (§5):** unchanged.
+- **Other copies:** none (`Spread Footing.html` and `Light Pole and Sign Post.html` have their own section figures).

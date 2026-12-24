@@ -3,7 +3,7 @@
 // are drawn on every sketch and sheet that shows the slab reinforcement. Slab h 9 in, #5 @ 12 in bottom (auto d), c_c 0.75 in, no stirrups,
 // T&S #4 @ 12 in. Placement: on the bottom bars, centre at y = yTop(main) − d_b,main/2 − d_b,T&S/2 = (9 − 0.75 − 0.3125) − 0.3125 − 0.25
 // = 7.375 in from the top; d of the main layer unchanged (8.25 − 0.3125 = 7.9375 in). Checked:
-//  - cross-section sketch (Input Echo, Visuals, Report overview): a bar line across the width (x = ±(6 − 0.75)) at y 7.375, labelled
+//  - cross-section sketch (Input Echo, Visuals, Report overview): a bar line through the 12 in strip (x = ±6; to the cover, ±(6 − 0.75), until CBSEC, 2026-12-24) at y 7.375, labelled
 //    "#4 @ 12.00 in T&S (transverse)";
 //  - elevation along the span (Input Echo, Visuals, Report overview; there was none for a slab without stirrups): T&S bars as circles at 12 in;
 //  - 3-D view: T&S bars across the width at 12 in along the length;
@@ -29,8 +29,8 @@ for (const vw of [1400, 390]) {
   await f.waitForFunction(() => typeof computeAll === 'function' && typeof CC !== 'undefined' && CC, null, { timeout: 30000 });
   await p.waitForTimeout(800);
   let r = await f.evaluate(() => { const ST = cbcStBars(), G = layerGeom(false); return { ST: ST && { yTop: ST.yTop, x0: ST.x0, x1: ST.x1, up: ST.up, txt: ST.txt }, d: G[0].d, yTop: G[0].yTop, As: CC.combos[0].F.As, phiMn: CC.combos[0].phiMn, CC: JSON.stringify(CC), V: JSON.stringify(VALIDATION) }; });
-  ok(r.ST && near(r.ST.yTop, 7.375, 1e-9) && r.ST.up && near(r.ST.x0, -5.25, 1e-9) && near(r.ST.x1, 5.25, 1e-9) && r.ST.txt === '#4 @ 12.00 in T&S (transverse)',
-    `T&S bar on the bottom bars at y ${r.ST && r.ST.yTop} in from the top (7.375), across x = ±5.25 in; "${r.ST && r.ST.txt}"`);
+  ok(r.ST && near(r.ST.yTop, 7.375, 1e-9) && r.ST.up && near(r.ST.x0, -6, 1e-9) && near(r.ST.x1, 6, 1e-9) && r.ST.txt === '#4 @ 12.00 in T&S (transverse)',
+    `T&S bar on the bottom bars at y ${r.ST && r.ST.yTop} in from the top (7.375), through the 12 in strip, x = ±6 in; "${r.ST && r.ST.txt}"`);
   ok(near(r.d, 7.9375, 1e-9), `main layer d ${r.d} in (8.25 − 0.3125 = 7.9375): the T&S bars are inside the main bars`);
   const withST = r;
   r = await f.evaluate(() => { const st = S.slab.stSize; S.slab.stSize = ''; refresh(); const o = { d: layerGeom(false)[0].d, CC: JSON.stringify(CC), V: JSON.stringify(VALIDATION), ST: cbcStBars(), sec: svgSection(false), el: svgElevation() }; S.slab.stSize = st; refresh(); return o; });
