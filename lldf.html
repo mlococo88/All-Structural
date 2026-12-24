@@ -832,8 +832,8 @@ const LLASM={
     ["Bridge Geometry hand-off:","sets θ = the smallest support |θ| (0 where adjacent supports differ by more than 10°) and θ<sub>V</sub> = the largest, for the whole bridge."],
     ["Above 60°:","θ is taken as 60° for both the moment reduction and the shear correction (the limit of the tables; a note is shown)."],
     ["Cast-in-place slab:","no skew factor is applied (Eq. 4.6.2.3-3 is not used; it is not greater than 1.0)."]]],
-  region:()=>["Continuous spans (Table C4.6.2.2.1-2)",[
-    ["Design span length L:","a span region (positive moment and shear) uses that span; a pier region (negative moment) uses the average of the two adjacent spans."],
+  region:()=>["Continuous spans ("+SharedLLDF.USE_L.ref+")",[
+    ["Design span length L:","the region selected sets it: a span region, or a pier region (negative moment and the interior reaction). "+SharedLLDF.USE_L.text+" So for positive moment near a pier, take the factor of the span region, not the pier region."],
     ["Same section in every region:","the n, I, A and e<sub>g</sub> entered (so K<sub>g</sub>), the skew and the layout are used for every region; there is no separate negative-moment section."],
     ["Results:","shown for the region selected; the DF hand-off sends the envelope of the span regions and, separately, of the pier regions."]]],
   n:()=>["Modular ratio n = E<sub>B</sub>/E<sub>D</sub> (AASHTO LRFD 10th Ed. Eq. 4.6.2.2.1-2)",[
@@ -985,7 +985,7 @@ function bridgeWarnings(p,geo,Kg){
     if(p.owner==="RIDOT"&&Math.max(p.skew||0,p.skewV||0)>15+1e-9) warn(`RIDOT BDM Table 5-1 (Beam Usage Guide): a NEXT Type F beam is recommended for support skews up to 15°; the skew here is ${f1(Math.max(p.skew||0,p.skewV||0))}°.`);
   }
   if(BEAM_SLAB.has(p.type)&&p.Nb===3) warn("N_b = 3: per Tables 4.6.2.2.2b/3a-1 the moment factors are the lesser of the equation or the lever rule, and shear uses the lever rule — applied automatically.","info");
-  if(p.spans&&p.spans.length>1) warn(`Continuous structure: L = ${f1(p.L)} ft for the selected design region (${p.Ldesc||""}) per Table C4.6.2.2.1-2.`,"info");
+  if(p.spans&&p.spans.length>1) warn(`Continuous structure: L = ${f1(p.L)} ft for the selected design region (${p.Ldesc||""}) per ${SharedLLDF.USE_L.ref}.`,"info");
   { /* d_e range of applicability (Tables 4.6.2.2.2d-1 / 4.6.2.2.3b-1). memberDF clamps d_e for some
        girder types; say so whenever d_e is outside the range, and say which way the clamp acts. */
     let lo=null,hi=null,clampLo=false,clampHi=false;
@@ -1197,8 +1197,8 @@ function memberSteps(p,geo,Kg,skew,md){
        V("m","multiple presence, 1 lane","1.20","")]);
   };
   if(p.spans&&p.spans.length>1&&p.Ltex){
-    add("Design span length for this region",p.Ltex,"Table C4.6.2.2.1-2",
-      `${p.Ldesc||""}. Positive moment/shear regions use the span itself; negative-moment regions between points of contraflexure and interior reactions use the average of the adjacent spans.`,
+    add("Design span length for this region",p.Ltex,SharedLLDF.USE_L.ref,
+      `${p.Ldesc||""}. ${SharedLLDF.USE_L.text}`,
       p.spans.map((s,i)=>V(`L_{${i+1}}`,`span ${i+1}`,f1(s),"ft")));
   }
   const n3Step=()=>{
@@ -4696,8 +4696,8 @@ function model(){
     var subs=[], w=SharedSteps.work("");
     SS.geometry(w,p,geo);
     if(p.spans.length>1){ var d=designL(p.spans,p.region);
-      if(d.kind==="p") w.add({id:"L",label:"Design span length for the negative-moment region (average of the adjacent spans)",sym:"L",eq:"\\frac{L_{"+(d.i+1)+"} + L_{"+(d.i+2)+"}}{2}",sub:"\\frac{"+N(p.spans[d.i],2)+" + "+N(p.spans[d.i+1],2)+"}{2}",value:p.L,unit:"ft",d:2,ref:ED+" Table C4.6.2.2.1-2"});
-      else w.add({id:"L",label:"Design span length for the positive-moment and shear region",sym:"L",eq:"L_{"+(d.i+1)+"}",sub:"",value:p.L,unit:"ft",d:2,ref:ED+" Table C4.6.2.2.1-2",note:plain(p.Ldesc)}); }
+      if(d.kind==="p") w.add({id:"L",label:"Design span length for the negative-moment region (average of the adjacent spans)",sym:"L",eq:"\\frac{L_{"+(d.i+1)+"} + L_{"+(d.i+2)+"}}{2}",sub:"\\frac{"+N(p.spans[d.i],2)+" + "+N(p.spans[d.i+1],2)+"}{2}",value:p.L,unit:"ft",d:2,ref:ED+" "+SharedLLDF.USE_L.ref,note:SharedLLDF.USE_L.text});
+      else w.add({id:"L",label:"Design span length for the positive-moment and shear region",sym:"L",eq:"L_{"+(d.i+1)+"}",sub:"",value:p.L,unit:"ft",d:2,ref:ED+" "+SharedLLDF.USE_L.ref,note:plain(p.Ldesc)+". "+SharedLLDF.USE_L.text}); }
     var it=[one("geo",w.steps,"Deck, roadway, design lanes and girder layout",ED+" Art. 3.6.1.1.1")];
     /* LLFIG (2026-12-24): the figures drawn for the page (660 px wide), without the handles and trucks (LLXI) */
     var smd=R.members[Math.max(0,Math.min(selectedMember,p.Nb-1))], fx=xsecSVG(p,geo,smd,660,false), fpl=planSVG(p,geo,smd,660), fcap=function(t){ return plain(t).replace(/^Figure 1[bc]?\s*[—-]\s*/,"").replace(/\s*·\s*/g,". ").replace(/\.\.\s/g,". ").replace(/\s+/g," "); };
@@ -4895,7 +4895,7 @@ function model(){
   }
   /* ---------- 8. References ---------- */
   secs.push({title:"References",subs:[{title:"Codes and references cited",items:[{type:"table",head:["Reference","Provisions used"],rows:[
-    ["AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024)","Art. 3.6.1.1.1, Table 3.6.1.1.2-1, Art. 3.6.1.3.1, Art. 3.6.1.4.3b, C3.6.1.1.2; Art. 4.6.2.2 (Tables 4.6.2.2.1-1, 4.6.2.2.1-3, C4.6.2.2.1-2, 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1; Eqs. 4.6.2.2.1-1, 4.6.2.2.1-2, C4.6.2.2.2d-1); Art. 4.6.2.3, Eqs. 4.6.2.3-1 and 4.6.2.3-2 (equivalent strip, CIP slab); Art. 4.6.3 (refined analysis, referred to only); Table 3.5.1-1 and Eq. 5.4.2.4-1 (w_c and E_c, modular ratio n)"],
+    ["AASHTO LRFD Bridge Design Specifications, 10th Ed. (2024)","Art. 3.6.1.1.1, Table 3.6.1.1.2-1, Art. 3.6.1.3.1, Art. 3.6.1.4.3b, C3.6.1.1.2; Art. 4.6.2.2 (Tables 4.6.2.2.1-1, 4.6.2.2.1-3, C4.6.2.2.1-1, 4.6.2.2.2b-1, 4.6.2.2.2d-1, 4.6.2.2.2e-1, 4.6.2.2.3a-1, 4.6.2.2.3b-1, 4.6.2.2.3c-1; Eqs. 4.6.2.2.1-1, 4.6.2.2.1-2, C4.6.2.2.2d-1); Art. 4.6.2.3, Eqs. 4.6.2.3-1 and 4.6.2.3-2 (equivalent strip, CIP slab); Art. 4.6.3 (refined analysis, referred to only); Table 3.5.1-1 and Eq. 5.4.2.4-1 (w_c and E_c, modular ratio n)"],
     ["MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition, Part I","§3.5.3 (3.5.3.3–3.5.3.5, Fig. 3.5.3-1; dead-load distribution, pile-cap analogy), §3.8 (3.8.1.3, 3.8.2, Fig. 3.8.1-1; adjacent beam systems)"],
     ["MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition, Part II","Dwg 10.1.5 (deck beam sections)"]]}]}]});
   var pj=meta("mProject"), st=meta("mStruct"), by=meta("mBy"), dt=meta("mDate"), ck=meta("mChk");

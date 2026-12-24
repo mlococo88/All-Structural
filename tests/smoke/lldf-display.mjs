@@ -6,7 +6,8 @@
 //      or for type k; DC1 unchanged by the warning (t_s stays as entered: 8 in x 9.75 ft x 0.150 kcf = 0.975 klf);
 //   3. lever rule tab: an interior type (k) girder's lever value is "largest", for comparison; an exterior girder's "governs"; NEXT F: the
 //      exterior stem (lever 0.360 on the default layout: 1.2 x 0.5 x (5 - 2)/5) and "not used" for an interior beam;
-//   4. range table: S = 9.75 ft shown as checked (not 10 ft); NEXT F's stem rows; captions keep their capitals; no console errors.
+//   4. range table: S = 9.75 ft shown as checked (not 10 ft); NEXT F's stem rows; captions keep their capitals; no console errors;
+//   5. continuous spans 110 / 140 / 110 ft (SHLL-W): L = 140 ft in span 2, 125 ft at pier 1; the span length rule in the steps and the Report.
 //   node tests/smoke/lldf-display.mjs [--file <file>]
 import { openPage, resolveFile } from '../lib.mjs';
 const SRC = resolveFile((process.argv.includes('--file') ? process.argv[process.argv.indexOf('--file') + 1] : 'lldf.html'), 'lldf.html');
@@ -46,6 +47,13 @@ try {
   await set('memberSelect', '1'); check(/lever rule not used/.test(await L()), '3. NEXT F interior: not used');
   check(/S = 4\.875 ft/.test(await txt('applTable')) && /813,657/.test(await txt('applTable')), '4. NEXT F range table on the stem values');
   await tab('steps'); check(!/\{,\}/.test(await p.evaluate(() => { const c = document.getElementById('steps').cloneNode(true); c.querySelectorAll('.katex').forEach(e => e.remove()); return c.textContent; })), '4. NEXT F worked steps: no raw LaTeX');
+  await set('bridgeType', 'k');   // 5.
+  for (const [rg, L] of [['s1', 140], ['p0', 125]]) {
+    await p.evaluate(r => { state.spans = [110, 140, 110]; state.region = r; renderSpanRows(); run(); }, rg);
+    const own = /own L, also inside a pier region/; await tab('steps'); const st = await txt('steps');
+    await tab('report'); await p.waitForSelector('.rp-doc'); await p.waitForTimeout(1200);
+    const r = await p.evaluate(() => ({ L: window.lldfLast.p.L, t: document.querySelector('.rp-doc').textContent, bad: /undefined|NaN/.test(document.querySelector('.rp-doc').textContent) }));
+    check(r.L === L && own.test(st) && own.test(r.t) && /take the factor of the span region, not the pier region/.test(r.t) && /C4\.6\.2\.2\.1-1/.test(r.t) && !/C4\.6\.2\.2\.1-2/.test(r.t + st) && !r.bad, `5. spans 110/140/110, region ${rg}: L = ${r.L} ft, the rule in the steps and the Report`); }
   check(errs.length === 0, 'no console errors ' + errs.join('; ').slice(0, 200));
 } finally { await b.close(); }
 console.log(F ? `${F} of ${N} checks FAILED` : `all ${N} checks pass`); process.exit(F ? 1 : 0);

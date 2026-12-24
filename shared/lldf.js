@@ -96,6 +96,9 @@ function designL(spans,region){
      factor; then the larger of the two adjacent spans').
    skewTaper(c, x, a, L): Art. 4.6.2.2.3c: the ratio of the shear skew correction at x (span from a, length L) to its value c at the support: full
      at each support, decreasing linearly to 1.0 at mid-span. */
+/* the rule of useL in words, for the apps' notes and reports (SHLL-W) */
+const USE_L={ref:"Table C4.6.2.2.1-1",
+  text:"Positive moment and shear use the span's own L, also inside a pier region. Negative moment near an interior support, between the points of contraflexure under a uniform load on all spans, and the reaction at that support use the average of the two adjacent spans. Negative moment elsewhere uses the span; the reaction at an end support, the end span."};
 function useL(spans,effect,k){
   if((effect==="M-"||effect==="R")&&k>0&&k<spans.length) return (spans[k-1]+spans[k])/2;
   if(effect==="M-"||effect==="R") return spans[k===0?0:spans.length-1];
@@ -919,7 +922,7 @@ const STEPS=(function(){
   return { ED, geometry, skew, emp, lever, rigid, member, withC, other, sdb, DB06 };
 })();
 
-window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,useL,pierRun,supportG,skewTaper,spreadDF,multicellDF,geometry,
+window.SharedLLDF={multiplePresence,RANGES,BEAM_SLAB,BOX,BOXR,SPREADR,CELLR,FAMILY,KG_SIMPLE,KG_SIMPLE_BY,kgSimpleOf,designL,useL,USE_L,pierRun,supportG,skewTaper,spreadDF,multicellDF,geometry,
   memberType,memberSpacing,avgSpacing,girderU,skewFactors,boxDF,boxE,boxSkew,boxShear,nextStems,nextDF,empiricalInterior,leverContribution,truckGap,leverConfig,leverAll,leverMulti,
   rigidMethod,memberSkew,memberDF,stripE,sdbDF,nextMember,inputErrors,computeBridge,momentSkewNoReduction,momentSkewNoReductionPier,steps:STEPS};
 })();

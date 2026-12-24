@@ -120,8 +120,12 @@ export const shllCase = (p, NL) => (['a', 'e', 'k'].includes(p.type) && Math.abs
 //   applied to every exterior girder (was "Required only for EXTERIOR beams ... with cross-frames or diaphragms"). No value changes.
 export const TEXT = [
   ['Required only for EXTERIOR beams of types a/e/k with cross-frames or diaphragms; the exterior DF shall not be less than this. ★ = governing lane count.',
-   'Applied by this tool to every exterior girder, whether or not cross-frames or diaphragms are present (Art. 4.6.2.2.2d; conservative where there are none): the exterior DF is not less than this. ★ = governing lane count.']];
-const retext = v => typeof v === 'string' ? TEXT.reduce((s, [a, b]) => s === a ? b : s, v) : Array.isArray(v) ? v.map(retext) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, retext(x)])) : v;
+   'Applied by this tool to every exterior girder, whether or not cross-frames or diaphragms are present (Art. 4.6.2.2.2d; conservative where there are none): the exterior DF is not less than this. ★ = governing lane count.'],
+//   SHLL-W (2026-12-24): the design span length L: the shared rule's words (SharedLLDF.USE_L) and its table, C4.6.2.2.1-1 (was -2). No value changes.
+  ['Positive moment/shear regions use the span itself; negative-moment regions between points of contraflexure and interior reactions use the average of the adjacent spans.',
+   'Positive moment and shear use the span\'s own L, also inside a pier region. Negative moment near an interior support, between the points of contraflexure under a uniform load on all spans, and the reaction at that support use the average of the two adjacent spans. Negative moment elsewhere uses the span; the reaction at an end support, the end span.'],
+  ['Table C4.6.2.2.1-2', 'Table C4.6.2.2.1-1']];
+const retext = v => typeof v === 'string' ? TEXT.reduce((s, [a, b]) => s.split(a).join(b), v) : Array.isArray(v) ? v.map(retext) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, retext(x)])) : v;
 const hash = o => crypto.createHash('sha256').update(JSON.stringify(o, (k, v) => ADDED.includes(k) ? undefined : v)).digest('hex');
 
 export function run(rev = BASE_REV) {
@@ -129,7 +133,7 @@ export function run(rev = BASE_REV) {
   const newHtml = fs.readFileSync(path.join(ROOT, 'lldf.html'), 'utf8');
   const A = context(oldHtml, false), B = context(newHtml, true);
   const C = cases(A.__E.SECTIONS, A.__E.boxJest, A.__E.rectJ);
-  const ra = runAll(A, C).map(o => o.steps ? { ...o, steps: retext(o.steps) } : o), rb = runAll(B, C), diffs = [];
+  const ra = runAll(A, C).map(retext), rb = runAll(B, C), diffs = [];
   let nOut = 0;
   const changed = [], shll = new Set(ra.filter((o, i) => o.R && shllCase(C[i].p, o.R.geo.NL)).map(o => o.name)), keep = o => !CHANGED.some(re => re.test(o.name)) && !shll.has(o.name);
   ra.forEach((a, i) => { const b = rb[i]; for (const k of Object.keys(a)) { nOut++; if (hash(a[k]) !== hash(b[k])) (keep(a) ? diffs : changed).push(`${a.name}: ${k}`); } });
