@@ -175,6 +175,8 @@ body.sfdStale .tabbar button:not([data-tab="tab-manual"])::after{content:" \26A0
 .v3d-panel{position:absolute;background:rgba(255,255,255,0.94);border:1px solid #99a;font-size:11px;padding:6px 8px}
 .v3d-controls{top:8px;left:8px;max-width:210px}
 .v3d-controls label{display:block;margin:2px 0;cursor:pointer;font-family:inherit}
+.sfdwNotes{margin:4px 0 6px;font-size:12px}.sfdwNotes>summary{cursor:pointer;color:#1f4e8c;padding:2px 0}
+.v3dViews{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.v3dViews button{font-size:11px;padding:2px 7px;margin:0}
 .v3d-controls .grp{border-top:1px solid #ccd;margin-top:5px;padding-top:4px}
 .v3d-controls select,.v3d-controls input[type=range]{font-family:inherit;font-size:11px;width:100%;margin:2px 0}
 .v3d-legend{bottom:8px;left:8px;font-size:10px;line-height:1.5}
@@ -2500,7 +2502,6 @@ function renderSchematic(){
  if(R.fatal)return;
  const b1=secPanel(T,'o-schem-plan','1.1  Plan Schematic (to scale, live)');
  b1.appendChild(planSVG());
- b1.appendChild(el('div','legendbox sfNL',sfNL('Legend:',[['Dashed:','kern (middle-third diamond).'],['Red ⊗:','service resultant of the governing bearing combination.'],['Shaded band:','zero-pressure (neutral-axis) line when contact is partial.'],['Shaded tan:','soil cover (EV) region.']])));   /* SFNL */
  const b2=secPanel(T,'o-schem-sect','1.2  Section Schematic (to scale, live)');
  b2.appendChild(sectSVG());
  const b3=secPanel(T,'o-schem-sign','1.3  Sign Convention');
@@ -2535,130 +2536,199 @@ function sftsPedH(){return (R.peds||[]).reduce((m,p)=>Math.max(m,num(p.h)||0),0)
 function sftsNice(v){if(!(v>0)||!isFinite(v))return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f>=5?5:f>=2?2:1)*e;}
 function sftsScaleNote(W,y,sc,qsc,txt){
  const L=sftsNice(70/sc),px=L*sc,x0=8;
- let s='<g class="sftsScale" font-size="8" fill="#555">';
+ let s='<g class="sftsScale" font-size="10" fill="#59636e">';
  s+='<path d="M '+x0+' '+(y-3)+' v 3 h '+px.toFixed(1)+' v -3" fill="none" stroke="#555" stroke-width="1"/>';
- s+='<text x="'+(x0+px+4)+'" y="'+(y+1)+'">'+L+' ft — '+(txt||'footing and pedestals to scale (same scale across and up)')+'</text>';
- if(qsc){const q=sftsNice(30/qsc),qp=q*qsc,xq=W-70;
+ s+='<text x="'+(x0+px+4)+'" y="'+(y+1)+'">'+L+' ft, '+(txt||'to scale (same scale across and up)')+'</text>';
+ if(qsc){const q=sftsNice(30/qsc),qp=q*qsc,xq=W-84;
   s+='<path d="M '+(xq-3)+' '+(y-qp)+' h 3 v '+qp.toFixed(1)+' h -3" fill="none" stroke="#4a6f9b" stroke-width="1"/>';
   s+='<text x="'+(xq+3)+'" y="'+(y+1)+'" fill="#4a6f9b">'+q+' ksf (ordinates)</text>';}
  return s+'</g>';
 }
+/* ================= SFGX (2026-12-24): the figure kit =================
+   One set of drawing helpers for the SVG figures (Schematic, Bearing, Stability, Footing Design), so they share one look: labels never
+   smaller than 10 px, dimensions with extension lines and arrowheads, loads with a shaft and a solid head, stacked load labels that do
+   not overprint. Display only: every number drawn is a result of computeAll / computePhase2.
+   No <marker>, <pattern> or clip ids are used (arrowheads and hatching are plain paths), so a copy in the Report needs no new ids and
+   the PDF export draws the same thing. Subscripts: T('φV_c'), T('M_{u,neg}') -> tspans shifted with dy. */
+const SFG=(()=>{
+ const C={ink:'#1f2933',mut:'#59636e',dim:'#6b7580',concS:'#3b444d',load:'#b3261e',shear:'#1f6f43',mom:'#7a3e9d',water:'#1f6fb2',waterF:'#cfe3f4',soilL:'#7b6a45',
+  sag:'#b3261e',hog:'#1d4f91',sec:'#c2410c',ok:'#1b5e20',ng:'#b71c1c'};
+ const n=v=>(Math.round(v*100)/100).toString();
+ let cv=null;
+ const plain=s=>String(s).replace(/_\{([^}]*)\}/g,'$1').replace(/_(.)/g,'$1');
+ /* text width (px), from a canvas at the drawn size; subscripts count at 72% */
+ function tw(s,fs,b){
+  if(!cv&&typeof document!=='undefined'){try{cv=document.createElement('canvas').getContext('2d');}catch(e){cv=null;}}
+  const t=plain(s);if(!cv)return t.length*fs*0.48;
+  cv.font=(b?'bold ':'')+fs+'px "Times New Roman", Times, serif';return cv.measureText(t).width;}
+ function rich(s,fs){
+  const out=[],re=/_\{([^}]*)\}|_(.)/g;let i=0,m,dn=0;const d=fs*0.24;
+  const put=(t,sub)=>{if(!t)return;const want=sub?1:0,dy=(want-dn)*d;dn=want;
+   out.push(dy||sub?'<tspan'+(dy?' dy="'+n(dy)+'"':'')+(sub?' font-size="'+n(fs*0.74)+'"':'')+'>'+sfEsc(t)+'</tspan>':sfEsc(t));};
+  while((m=re.exec(s))){put(s.slice(i,m.index),false);put(m[1]!==undefined?m[1]:m[2],true);i=re.lastIndex;}
+  put(s.slice(i),false);return out.join('');}
+ /* o: a = start|middle|end, fs, c, b (bold), i (italic), rot (deg about x,y), bg (white plate behind) */
+ function T(x,y,s,o){o=o||{};const fs=o.fs||11,a=o.a||'start';let r='';
+  if(o.bg&&!o.rot){const w=tw(s,fs,o.b),x0=a==='middle'?x-w/2:a==='end'?x-w:x;r='<rect x="'+n(x0-2)+'" y="'+n(y-fs*0.82)+'" width="'+n(w+4)+'" height="'+n(fs*1.12)+'" fill="'+(o.bg===true?'#fff':o.bg)+'" fill-opacity="0.88"/>';}
+  if(o.bg&&o.rot){const w=tw(s,fs,o.b);r='<rect x="'+n(x-fs*0.82)+'" y="'+n(y-w/2-2)+'" width="'+n(fs*1.12)+'" height="'+n(w+4)+'" fill="#fff" fill-opacity="0.88"/>';}
+  return r+'<text x="'+n(x)+'" y="'+n(y)+'"'+(a!=='start'?' text-anchor="'+a+'"':'')+' font-size="'+fs+'" fill="'+(o.c||C.ink)+'"'+(o.b?' font-weight="bold"':'')+(o.i?' font-style="italic"':'')+(o.rot?' transform="rotate('+o.rot+' '+n(x)+' '+n(y)+')"':'')+'>'+rich(String(s),fs)+'</text>';}
+ const L=(x1,y1,x2,y2,c,w,d)=>'<line x1="'+n(x1)+'" y1="'+n(y1)+'" x2="'+n(x2)+'" y2="'+n(y2)+'" stroke="'+(c||C.ink)+'" stroke-width="'+(w||1)+'"'+(d?' stroke-dasharray="'+d+'"':'')+'/>';
+ const RC=(x,y,w,h,f,s,sw,ex)=>'<rect x="'+n(x)+'" y="'+n(y)+'" width="'+n(w)+'" height="'+n(h)+'" fill="'+(f||'none')+'"'+(s?' stroke="'+s+'" stroke-width="'+(sw||1)+'"':'')+(ex||'')+'/>';
+ const PG=(pts,f,s,sw,ex)=>'<path d="M '+pts.map(p=>n(p[0])+' '+n(p[1])).join(' L ')+' Z" fill="'+(f||'none')+'"'+(s?' stroke="'+s+'" stroke-width="'+(sw||1)+'"':'')+(ex||'')+'/>';
+ function head(x,y,ux,uy,c,s){const bx=x-ux*s,by=y-uy*s,px=-uy*s*0.42,py=ux*s*0.42;return '<path d="M '+n(x)+' '+n(y)+' L '+n(bx+px)+' '+n(by+py)+' L '+n(bx-px)+' '+n(by-py)+' Z" fill="'+c+'"/>';}
+ /* arrow with the head at (x2,y2) */
+ function A(x1,y1,x2,y2,c,w,s){const l=Math.hypot(x2-x1,y2-y1);if(l<1e-6)return '';const ux=(x2-x1)/l,uy=(y2-y1)/l;s=Math.min(s||9,l);c=c||C.ink;
+  return L(x1,y1,x2-ux*s*0.8,y2-uy*s*0.8,c,w||2)+head(x2,y2,ux,uy,c,s);}
+ /* horizontal dimension between x1 and x2 at y; ext = y of the point measured from (extension lines); the text sits on the line, or
+    beyond the end of it when it does not fit */
+ function H(x1,x2,y,s,o){o=o||{};const c=o.c||C.dim,fs=o.fs||10.5,a=Math.min(x1,x2),b=Math.max(x1,x2),w=tw(s,fs,o.b),fit=b-a>w+18;let r='';
+  if(o.ext!==undefined)[a,b].forEach(x=>{r+=L(x,o.ext+(y>o.ext?3:-3),x,y+(y>o.ext?4:-4),c,0.6);});
+  if(b-a>=14)r+=L(a,y,b,y,c,0.9)+head(a,y,-1,0,c,6)+head(b,y,1,0,c,6);else r+=L(a-10,y,b+10,y,c,0.9)+head(a,y,1,0,c,5)+head(b,y,-1,0,c,5);
+  if(fit)r+=T((a+b)/2,y+fs*0.33,s,{a:'middle',fs,c:o.tc||C.ink,bg:true,b:o.b});
+  else{let q=o.out;if(q==='r'&&b+13+w>(o.W||1e9)-4)q='l';else if(q==='l'&&a-13-w<4)q='r';
+   r+=T(q==='l'?a-13:q==='r'?b+13:(a+b)/2,q?y+fs*0.33:y-(o.up||4),s,{a:q==='l'?'end':q==='r'?'start':'middle',fs,c:o.tc||C.ink,b:o.b,bg:!!q});}
+  return r;}
+ /* vertical dimension between y1 and y2 at x; ext = x of the point measured from; text rotated on the line, or beside it when short */
+ function V(y1,y2,x,s,o){o=o||{};const c=o.c||C.dim,fs=o.fs||10.5,a=Math.min(y1,y2),b=Math.max(y1,y2),w=tw(s,fs,o.b),fit=b-a>w+18&&!o.side;let r='';
+  if(o.ext!==undefined)[a,b].forEach(y=>{r+=L(o.ext+(x>o.ext?3:-3),y,x+(x>o.ext?4:-4),y,c,0.6);});
+  if(b-a>=14)r+=L(x,a,x,b,c,0.9)+head(x,a,0,-1,c,6)+head(x,b,0,1,c,6);else r+=L(x,a-10,x,b+10,c,0.9)+head(x,a,0,1,c,5)+head(x,b,0,-1,c,5);
+  if(fit)r+=T(x+fs*0.33,(a+b)/2,s,{a:'middle',fs,c:o.tc||C.ink,rot:-90,bg:true,b:o.b});
+  else {const rt=o.side?o.side==='r':(o.ext===undefined||x>o.ext);r+=T(x+(rt?6:-6),(a+b)/2+fs*0.33,s,{a:rt?'start':'end',fs,c:o.tc||C.ink,b:o.b,bg:!!o.bg});}
+  return r;}
+ const uniq=(a,e)=>a.slice().sort((x,y)=>x-y).filter((x,i,q)=>!i||x-q[i-1]>(e||1e-6));
+ /* 45 deg hatching of a convex polygon */
+ function hatch(pts,c,step,w){let r='';step=step||7;const k=pts.map(p=>p[0]+p[1]),lo=Math.min(...k),hi=Math.max(...k);
+  for(let q=Math.ceil(lo/step)*step;q<hi;q+=step){const X=[];pts.forEach((p,i)=>{const z=pts[(i+1)%pts.length],a=p[0]+p[1]-q,b=z[0]+z[1]-q;if((a<0)!==(b<0)){const t=a/(a-b);X.push([p[0]+t*(z[0]-p[0]),p[1]+t*(z[1]-p[1])]);}});
+   if(X.length>1)r+='M '+n(X[0][0])+' '+n(X[0][1])+' L '+n(X[1][0])+' '+n(X[1][1])+' ';}
+  return r?'<path d="'+r+'" fill="none" stroke="'+(c||C.mut)+'" stroke-width="'+(w||0.8)+'"/>':'';}
+ /* moment: an arc about (x,y), cw = clockwise on the page */
+ function M(x,y,r,cw,c,w){const a0=-160*Math.PI/180,a1=-20*Math.PI/180,p=a=>[x+r*Math.cos(a),y+r*Math.sin(a)],s=cw?p(a0):p(a1),e=cw?p(a1):p(a0),t=cw?a1+Math.PI/2-0.22:a0-Math.PI/2+0.22;
+  return '<path d="M '+n(s[0])+' '+n(s[1])+' A '+n(r)+' '+n(r)+' 0 0 '+(cw?1:0)+' '+n(e[0])+' '+n(e[1])+'" fill="none" stroke="'+c+'" stroke-width="'+(w||2)+'"/>'+head(e[0]+Math.cos(t)*3,e[1]+Math.sin(t)*3,Math.cos(t),Math.sin(t),c,9);}
+ /* label blocks above the loads. B = [{x, lines:[{s,c,b}]}]; each block is centred on its x, kept inside [x0,x1], and lifted to the
+    lowest row where it clears the blocks already placed. Returns the rows used, and draw(yBase, tipOf) with leaders for lifted blocks. */
+ function blocks(B,x0,x1,fs){fs=fs||10.5;const lh=fs+2.5;let mx=0;
+  const Q=B.map(b=>{const w=Math.max(...b.lines.map(l=>tw(l.s,fs,l.b)))+8,cx=Math.max(x0+w/2,Math.min(x1-w/2,b.x));return {b,w,cx,h:b.lines.length*lh+3,row:0};}).sort((p,q)=>p.b.x-q.b.x);
+  const done=[];Q.forEach(q=>{let y=0;for(let g=0;g<40;g++){const hit=done.find(d=>Math.abs(d.cx-q.cx)<(d.w+q.w)/2+4&&y<d.y+d.h+3&&d.y<y+q.h+3);if(!hit)break;y=hit.y+hit.h+4;}q.y=y;q.ld=y>0&&!done.some(d=>d.y<y&&Math.abs(d.cx-q.b.x)<d.w/2);done.push(q);mx=Math.max(mx,y+q.h);});
+  return {h:mx,draw:(yb)=>{let r='';Q.forEach(q=>{if(q.ld||Math.abs(q.cx-q.b.x)>q.w/2)r+=L(q.b.x,yb,Math.abs(q.cx-q.b.x)>q.w/2?q.cx:q.b.x,yb-q.y,C.dim,0.7,'2,2');});
+   Q.forEach(q=>{r+=RC(q.cx-q.w/2,yb-q.y-q.h,q.w,q.h,'#fff',null,0,' fill-opacity="0.9"');q.b.lines.forEach((l,i)=>{r+=T(q.cx,yb-q.y-q.h+lh*(i+0.86),l.s,{a:'middle',fs,c:l.c,b:l.b});});});return r;}};}
+ const svg=(W,H,body,o)=>'<svg class="svgbox" width="'+n(W)+'" height="'+n(H)+'" viewBox="0 0 '+n(W)+' '+n(H)+'" style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman, Times, serif" font-size="11"'+(o||'')+'>'+body+'</svg>';
+ const title=(x,s,sub)=>T(x,17,s,{b:true,fs:12.5})+(sub?T(x,32,sub,{fs:10.5,c:C.mut}):'');
+ /* wrap a text to a width: a list of lines */
+ function wrap(s,w,fs,b){const out=[];let l='';String(s).split(' ').forEach(k=>{const t=l?l+' '+k:k;if(l&&tw(t,fs,b)>w){out.push(l);l=k;}else l=t;});if(l)out.push(l);return out;}
+ /* sequential pressure ramp, one hue light -> dark; f = 0..1 */
+ const RAMP=['#f1f7fd','#cfe2f3','#a6c9e8','#7db0dc','#5a97cd','#3d7fbb'];
+ const ramp=f=>{f=Math.max(0,Math.min(1,f))*(RAMP.length-1);const i=Math.min(RAMP.length-2,Math.floor(f)),t=f-i,h=k=>[1,3,5].map(j=>parseInt(RAMP[k].substr(j,2),16)),a=h(i),b=h(i+1);return 'rgb('+a.map((v,j)=>Math.round(v+t*(b[j]-v))).join(',')+')';};
+ /* two decimals with a true minus sign, for text in a figure */
+ const f=v=>f2(v).replace(/^-/,'−');
+ const wall=i=>((state.peds[i]||{}).elemType==='wall');
+ /* clip a polygon to a*x + b*y + c >= 0 */
+ function clip(P,a,b,c){const out=[];P.forEach((p,i)=>{const q=P[(i+1)%P.length],u=a*p[0]+b*p[1]+c,v=a*q[0]+b*q[1]+c;if(u>=0)out.push(p);if((u>=0)!==(v>=0)){const t=u/(u-v);out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);}});return out;}
+ return {C,n,tw,T,L,R:RC,PG,A,H,V,M,head,uniq,hatch,blocks,svg,title,wrap,RAMP,ramp,wall,clip,f};
+})();
+const sfgFt=v=>f2(v)+' ft';
+/* SFGX: plan. Dimension chains along both sides (edge to pedestal centres to edge) and the overall sizes; the no-contact zone, the kern
+   and the resultant of the governing bearing combination; the key and that combination's values beside the drawing. The first rectangle
+   with fill #e8dcc8 is the footing, B·sc wide (sfovSchem reads its scale from it). */
 function planSVG(){
- const {B,L,peds}=R;
- const Wpx=560,pad=52;
- const sc=Math.min((Wpx-2*pad)/B,((L>1.5*B?560:420)-2*pad)/L);   /* SFTS (2026-11-05): a long footing (L > 1.5 B) may grow to 560 px tall (was 420) */
- const w=B*sc+2*pad,h=L*sc+2*pad;
- const X=x=>pad+(x+B/2)*sc, Y=y=>h-pad-(y+L/2)*sc;
- let s='<svg class="svgbox" width="'+w+'" height="'+h+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="11">';
- s+='<rect x="'+X(-B/2)+'" y="'+Y(L/2)+'" width="'+(B*sc)+'" height="'+(L*sc)+'" fill="#e8dcc8" stroke="#333" stroke-width="1.5"/>';
- peds.forEach(p=>{s+='<rect x="'+X(p.x-p.bx/2)+'" y="'+Y(p.y+p.by/2)+'" width="'+(p.bx*sc)+'" height="'+(p.by*sc)+'" fill="#fff" stroke="#555"/>';});
- s+='<line x1="'+X(-B/2)+'" y1="'+Y(0)+'" x2="'+X(B/2)+'" y2="'+Y(0)+'" stroke="#888" stroke-dasharray="6,3"/>';
- s+='<line x1="'+X(0)+'" y1="'+Y(-L/2)+'" x2="'+X(0)+'" y2="'+Y(L/2)+'" stroke="#888" stroke-dasharray="6,3"/>';
- s+='<text x="'+(X(B/2)+4)+'" y="'+(Y(0)+4)+'">+x</text><text x="'+(X(0)-4)+'" y="'+(Y(L/2)-6)+'" text-anchor="end">+y</text>';
- // labeled axis triad (bottom-left corner) matching 3D-view colors: +x red, +y green
- {const ax=28, ox=pad-6, oy=h-14;
-  s+='<defs><marker id="axr" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#cc2222"/></marker>';
-  s+='<marker id="axg" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#228822"/></marker>';
-  /* SFPA (2026-11-05): the arrowhead of the B dimension below (url(#a1)), which was referenced but never defined, so the dimension had
-     no arrowheads on screen or in print; auto-start-reverse points the start head outward too. The Report copies get their own id
-     (sfxUniq / sfxUniqDom, SFCB). Display only. */
-  s+='<marker id="a1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,1 L7,4 L0,7 z" fill="#333"/></marker></defs>';
-  s+='<line x1="'+ox+'" y1="'+oy+'" x2="'+(ox+ax)+'" y2="'+oy+'" stroke="#cc2222" stroke-width="1.5" marker-end="url(#axr)"/>';
-  s+='<text x="'+(ox+ax+3)+'" y="'+(oy+3)+'" fill="#cc2222" font-weight="bold" font-size="10">+x</text>';
-  s+='<line x1="'+ox+'" y1="'+oy+'" x2="'+ox+'" y2="'+(oy-ax)+'" stroke="#228822" stroke-width="1.5" marker-end="url(#axg)"/>';
-  s+='<text x="'+(ox+2)+'" y="'+(oy-ax-2)+'" fill="#228822" font-weight="bold" font-size="10">+y</text>';
-  s+='<circle cx="'+ox+'" cy="'+oy+'" r="2" fill="#333"/>';}
- s+='<path d="M '+X(B/6)+' '+Y(0)+' L '+X(0)+' '+Y(L/6)+' L '+X(-B/6)+' '+Y(0)+' L '+X(0)+' '+Y(-L/6)+' Z" fill="none" stroke="#2a6" stroke-dasharray="4,3"/>';
- /* SFLO: load point on each pedestal (x + e_x, y + e_y): red cross-hair; dashed leader from the centroid when offset */
- peds.forEach(p=>{const lx=X(p.x+p.lex),ly=Y(p.y+p.ley),off=(Math.abs(p.lex)>1e-12||Math.abs(p.ley)>1e-12);
-  if(off)s+='<line x1="'+X(p.x)+'" y1="'+Y(p.y)+'" x2="'+lx+'" y2="'+ly+'" stroke="#b00" stroke-width="1" stroke-dasharray="2,2"/>';
-  s+='<circle cx="'+lx+'" cy="'+ly+'" r="3.2" fill="#b00" stroke="#fff" stroke-width="0.8"><title>'+sfEsc(p.label)+' load point'+(off?' (e\u2093 = '+f3(p.lex)+', e\u1D67 = '+f3(p.ley)+' ft)':' (centred)')+'</title></circle>';
-  if(off)s+='<text x="'+X(p.x)+'" y="'+(Y(p.y-p.by/2)+11)+'" text-anchor="middle" font-size="9" fill="#b00">load e = ('+f2(p.lex)+', '+f2(p.ley)+') ft</text>';});
- peds.forEach(p=>{s+='<text x="'+X(p.x)+'" y="'+(Y(p.y)+15)+'" text-anchor="middle" font-weight="bold">'+p.label+'</text>';   /* SFLO: below the load-point dot */
-  s+='<text x="'+X(p.x)+'" y="'+(Y(p.y)+26)+'" text-anchor="middle" font-size="9">('+f2(p.x)+', '+f2(p.y)+')</text>';});
- if(R.govBear){
-  const r=R.govBear.r;
-  s+='<circle cx="'+X(r.ex)+'" cy="'+Y(r.ey)+'" r="5" fill="none" stroke="#c00" stroke-width="1.5"/>';
-  s+='<line x1="'+(X(r.ex)-5)+'" y1="'+(Y(r.ey)-5)+'" x2="'+(X(r.ex)+5)+'" y2="'+(Y(r.ey)+5)+'" stroke="#c00" stroke-width="1.5"/>';
-  s+='<line x1="'+(X(r.ex)-5)+'" y1="'+(Y(r.ey)+5)+'" x2="'+(X(r.ex)+5)+'" y2="'+(Y(r.ey)-5)+'" stroke="#c00" stroke-width="1.5"/>';
-  const bp=R.govBear.bear;
-  if(bp.mode==='partial'&&bp.plane){
-   const {q0,gx,gy}=bp.plane,pts=[];
-   const cand=[];
-   if(Math.abs(gx)>1e-12){cand.push([-(q0+gy*(L/2))/gx,L/2]);cand.push([-(q0+gy*(-L/2))/gx,-L/2]);}
-   if(Math.abs(gy)>1e-12){cand.push([B/2,-(q0+gx*(B/2))/gy]);cand.push([-B/2,-(q0+gx*(-B/2))/gy]);}
-   cand.forEach(pt=>{if(pt[0]>=-B/2-1e-6&&pt[0]<=B/2+1e-6&&pt[1]>=-L/2-1e-6&&pt[1]<=L/2+1e-6)pts.push(pt);});
-   if(pts.length>=2)s+='<line x1="'+X(pts[0][0])+'" y1="'+Y(pts[0][1])+'" x2="'+X(pts[1][0])+'" y2="'+Y(pts[1][1])+'" stroke="#c60" stroke-width="3" opacity="0.7"/>';
-  }
- }
- const dy=h-16;
- s+='<line x1="'+X(-B/2)+'" y1="'+dy+'" x2="'+X(B/2)+'" y2="'+dy+'" stroke="#333" marker-start="url(#a1)" marker-end="url(#a1)"/>';
- s+='<text x="'+X(0)+'" y="'+(dy-3)+'" text-anchor="middle">B = '+f2(B)+' ft</text>';
- const dx2=16;
- s+='<line x1="'+dx2+'" y1="'+Y(-L/2)+'" x2="'+dx2+'" y2="'+Y(L/2)+'" stroke="#333"/>';
- s+='<text x="'+(dx2+3)+'" y="'+Y(0)+'" writing-mode="tb">L = '+f2(L)+' ft</text>';
- s+='</svg>';
- const d=el('div');d.innerHTML=s;return d;
+ const {B,L,peds}=R,G=SFG,C=G.C;
+ const W=680,pw=214,ml=78,mt=56,mb=66,aw=W-pw-ml-24;
+ const sc=Math.min(aw/B,(L>1.5*B?500:330)/L);
+ const ox=ml+(aw-B*sc)/2, X=x=>ox+(x+B/2)*sc, Y=y=>mt+(L/2-y)*sc;
+ const xs=G.uniq([-B/2,B/2].concat(peds.map(p=>p.x)),1e-4), ys=G.uniq([-L/2,L/2].concat(peds.map(p=>p.y)),1e-4);
+ let s=G.title(12,'Plan','Distances to the pedestal centres and overall size, ft');
+ s+=G.R(X(-B/2),Y(L/2),B*sc,L*sc,'#e8dcc8',C.concS,1.6);
+ const gb=R.govBear,bp=gb&&gb.bear,pl=bp&&bp.plane;
+ const part=!!(pl&&bp.mode==='partial'), rect=[[-B/2,-L/2],[B/2,-L/2],[B/2,L/2],[-B/2,L/2]], P=a=>a.map(p=>[X(p[0]),Y(p[1])]);
+ if(part){const off=G.clip(rect,-pl.gx,-pl.gy,-pl.q0);if(off.length>2)s+=G.PG(P(off),'#fff',null,0,' fill-opacity="0.75"')+G.hatch(P(off),'#8a6d3b',8,0.7);
+  const na=G.clip(G.clip(rect,-pl.gx,-pl.gy,-pl.q0+1e-9),pl.gx,pl.gy,pl.q0+1e-6*Math.max(1,Math.abs(pl.q0)));if(na.length>1)s+=G.L(X(na[0][0]),Y(na[0][1]),X(na[na.length-1][0]),Y(na[na.length-1][1]),C.sec,2);}
+ /* axes through the centroid */
+ s+=G.L(X(-B/2)-8,Y(0),X(B/2)+2,Y(0),'#87919b',0.8,'9,3,2,3')+G.L(X(0),Y(-L/2)+8,X(0),Y(L/2)-2,'#87919b',0.8,'9,3,2,3');
+ s+=G.A(X(B/2)+2,Y(0),X(B/2)+18,Y(0),'#cc2222',1.6,7)+G.T(X(B/2)+7,Y(0)-6,'+x',{c:'#cc2222',b:true,fs:10.5});
+ s+=G.A(X(0),Y(L/2)-1,X(0),Y(L/2)-15,'#228822',1.6,7)+G.T(X(0)+5,Y(L/2)-6,'+y',{c:'#228822',b:true,fs:10.5});
+ peds.forEach((p,i)=>{const w=p.bx*sc,h=p.by*sc,x0=X(p.x-p.bx/2),y0=Y(p.y+p.by/2),dim=f2(p.bx)+' × '+f2(p.by)+' ft';
+  s+='<g><title>'+sfEsc(p.label)+': '+dim+' at ('+f2(p.x)+', '+f2(p.y)+') ft</title>'+G.R(x0,y0,w,h,'#fff','#444',1.3)+'</g>';
+  const lw=G.tw(p.label,11.5,true),in1=w>lw+10&&h>30,off=Math.abs(p.lex)>1e-12||Math.abs(p.ley)>1e-12;
+  if(in1){s+=G.T(X(p.x),Y(p.y)-5,p.label,{a:'middle',b:true,fs:11.5});if(w>G.tw(dim,10)+6&&h>44)s+=G.T(X(p.x),Y(p.y)+15,dim,{a:'middle',fs:10,c:C.mut});}
+  else{const rt=x0+w+4+lw<X(B/2)-2;s+=G.T(rt?x0+w+4:x0-4,y0+9,p.label,{a:rt?'start':'end',b:true,fs:11.5,bg:'#e8dcc8'});}
+  const lx=X(p.x+p.lex),ly=Y(p.y+p.ley);
+  if(off)s+=G.L(X(p.x),Y(p.y),lx,ly,C.load,1,'2,2');
+  s+='<circle cx="'+G.n(lx)+'" cy="'+G.n(ly)+'" r="3" fill="'+C.load+'" stroke="#fff" stroke-width="0.8"><title>'+sfEsc(p.label)+' load point'+(off?' (eₓ = '+f3(p.lex)+', eᵧ = '+f3(p.ley)+' ft)':' (centred)')+'</title></circle>';
+  if(off)s+=G.T(X(p.x),Y(p.y-p.by/2)+12,'load e = ('+f2(p.lex)+', '+f2(p.ley)+') ft',{a:'middle',fs:10,c:C.load,bg:'#e8dcc8'});});
+ s+=G.PG(P([[B/6,0],[0,L/6],[-B/6,0],[0,-L/6]]),'none','#1b7f4d',1.2,' stroke-dasharray="4,3"');
+ if(gb){const r=gb.r,rx=X(Math.max(-B/2,Math.min(B/2,r.ex))),ry=Y(Math.max(-L/2,Math.min(L/2,r.ey)));
+  s+='<circle cx="'+G.n(rx)+'" cy="'+G.n(ry)+'" r="6" fill="#fff" fill-opacity="0.7" stroke="'+C.sec+'" stroke-width="1.8"/>'+G.L(rx-4.2,ry-4.2,rx+4.2,ry+4.2,C.sec,1.8)+G.L(rx-4.2,ry+4.2,rx+4.2,ry-4.2,C.sec,1.8);
+  if(pl){let k=null;rect.forEach(z=>{const q=pl.q0+pl.gx*z[0]+pl.gy*z[1];if(!k||q>k.q)k={q,z};});
+   if(Math.abs(pl.gx)*B+Math.abs(pl.gy)*L>1e-9)s+=G.R(X(k.z[0])-(k.z[0]>0?9:0),Y(k.z[1])-(k.z[1]>0?0:9),9,9,C.sec);}}
+ /* dimension chains */
+ const chain=(a,px,lab)=>a.slice(1).map((v,i)=>lab(px(a[i]),px(v),v-a[i])).join('');
+ const yb=Y(-L/2)+20, xl=X(-B/2)-20;
+ s+=chain(xs,X,(a,b,v)=>G.H(a,b,yb,f2(v),{ext:Y(-L/2)}))+G.H(X(-B/2),X(B/2),yb+22,'B = '+sfgFt(B),{ext:Y(-L/2)+18,b:true});
+ s+=chain(ys,Y,(a,b,v)=>G.V(a,b,xl,f2(v),{ext:X(-B/2)}))+G.V(Y(-L/2),Y(L/2),xl-24,'L = '+sfgFt(L),{ext:X(-B/2)-18,b:true});
+ /* key */
+ const kx=W-pw+6;let ky=mt+4;const kw=pw-18;
+ const row=(t,o)=>{s+=G.T(kx+((o&&o.dx)||0),ky,t,Object.assign({fs:10.5},o));ky+=15;};
+ if(gb){row('Governing bearing combination',{b:true});G.wrap(gb.cb.name,kw,10.5).forEach(t=>row(t,{c:C.mut}));
+  row('ΣP = '+f2(gb.r.P)+' k');row('e_x = '+G.f(gb.r.ex)+' ft, e_y = '+G.f(gb.r.ey)+' ft');
+  if(bp.mode!=='unstable'){row('q_{max} = '+f2(bp.qmax)+' ksf');row('Base in contact: '+f2(100*(part?bp.contactFrac:1))+' %');}else row('No equilibrium on the base',{c:C.ng,b:true});ky+=8;}
+ row('Key',{b:true});
+ const key=(g,t)=>{s+=g(kx+9,ky-4);s+=G.T(kx+26,ky,t,{fs:10.5});ky+=16;};
+ key((x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+C.load+'"/>','load point of a pedestal');
+ if(gb)key((x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="5.5" fill="#fff" stroke="'+C.sec+'" stroke-width="1.7"/>'+G.L(x-3.8,y-3.8,x+3.8,y+3.8,C.sec,1.7)+G.L(x-3.8,y+3.8,x+3.8,y-3.8,C.sec,1.7),'resultant, service');
+ if(gb&&pl)key((x,y)=>G.R(x-4.5,y-4.5,9,9,C.sec),'corner with q_{max}');
+ key((x,y)=>G.PG([[x+9,y],[x,y+5.5],[x-9,y],[x,y-5.5]],'none','#1b7f4d',1.2,' stroke-dasharray="3,2"'),'kern (full contact inside)');
+ if(part){key((x,y)=>G.R(x-9,y-5,18,10,'#fff','#8a6d3b',0.6)+G.hatch([[x-9,y-5],[x+9,y-5],[x+9,y+5],[x-9,y+5]],'#8a6d3b',6,0.7),'no contact (q = 0)');key((x,y)=>G.L(x-9,y,x+9,y,C.sec,2),'zero-pressure line');}
+ if(R.covEff>0)key((x,y)=>G.R(x-9,y-5,18,10,'#e8dcc8',C.concS,0.8),'footing, soil cover '+sfgFt(R.covEff));else key((x,y)=>G.R(x-9,y-5,18,10,'#e8dcc8',C.concS,0.8),'footing');
+ const d=el('div');d.innerHTML=G.svg(W,Math.max(Y(-L/2)+mb,ky+4),s);return d;
 }
+/* SFGX: elevation with +x to the right and z up, i.e. looking along +y (the caption said -y until 2026-12-24). Pedestal, load, water,
+   soil and footing with the bottom and top mats at their entered cover; labels stacked so they do not overprint. The first rectangle
+   with fill #d9d9d9 is the footing, B·sc wide (sfovSchem reads its scale from it). */
 function sectSVG(){
- const {B,t,Df,peds,dw,covEff,topDepth}=R;
- const hped=peds.length?Math.max(...peds.map(p=>p.h)):0;
- const Wpx=560,pad=50;
- const totH=Df+Math.max(hped-topDepth,0)+1;
- const sc=Math.min((Wpx-2*pad)/B,(300-2*pad)/totH);
- const w=Math.max(B*sc+2*pad+60,470),h=totH*sc+2*pad, capH=26;   /* SFPR (review E6): room for the caption (two lines, above the drawing) */
- const gradeY=pad+Math.max(hped-topDepth,0)*sc+0.5*sc;
- const X=x=>pad+(x+B/2)*sc;
- const D=dep=>gradeY+dep*sc;
- let s='<svg class="svgbox" width="'+w+'" height="'+(h+capH)+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="11">';
- s+='<defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c00"/></marker>';
- s+='<marker id="arg" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#2a7d2a"/></marker></defs>';
- s+='<text x="'+(pad-30)+'" y="12" font-size="10" fill="#555" font-style="italic">Elevation looking along \u2212y (x horizontal, z up).</text>';
- s+='<text x="'+(pad-30)+'" y="24" font-size="10" fill="#555" font-style="italic">Shows P and V\u2093 (service values as labelled); V\u1D67 acts out of plane.</text>';
- s+='<g transform="translate(0,'+capH+')">';
- s+='<rect x="'+(pad-30)+'" y="'+gradeY+'" width="'+(B*sc+60)+'" height="'+(Df*sc)+'" fill="#f0e6d2"/>';
- s+='<line x1="'+(pad-30)+'" y1="'+gradeY+'" x2="'+(pad+B*sc+30)+'" y2="'+gradeY+'" stroke="#553" stroke-width="1.5"/>';
- s+='<text x="'+(pad-28)+'" y="'+(gradeY-3)+'">grade</text>';
- s+='<rect x="'+X(-B/2)+'" y="'+D(Df-t)+'" width="'+(B*sc)+'" height="'+(t*sc)+'" fill="#d9d9d9" stroke="#333" stroke-width="1.5"/>';
- // x/z axis triad (bottom-left) — this elevation shows +x horizontal, +z up
- {const ax=24, ox=pad-24, oy=h-12;
-  s+='<defs><marker id="sxr" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#cc2222"/></marker>';
-  s+='<marker id="sxb" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#2255cc"/></marker></defs>';
-  s+='<line x1="'+ox+'" y1="'+oy+'" x2="'+(ox+ax)+'" y2="'+oy+'" stroke="#cc2222" stroke-width="1.5" marker-end="url(#sxr)"/>';
-  s+='<text x="'+(ox+ax+3)+'" y="'+(oy+3)+'" fill="#cc2222" font-weight="bold" font-size="10">+x</text>';
-  s+='<line x1="'+ox+'" y1="'+oy+'" x2="'+ox+'" y2="'+(oy-ax)+'" stroke="#2255cc" stroke-width="1.5" marker-end="url(#sxb)"/>';
-  s+='<text x="'+(ox+2)+'" y="'+(oy-ax-2)+'" fill="#2255cc" font-weight="bold" font-size="10">+z</text>';
-  s+='<circle cx="'+ox+'" cy="'+oy+'" r="2" fill="#333"/>';}
- // compute a representative axial load per pedestal for arrow labeling (governing ASD combo if available)
- const arrowLen=26; // fixed, readable
- peds.forEach((p,i)=>{
-  const near=q=>Math.abs(q.x-p.x)*sc<((q.bx+p.bx)/2*sc+60), j=peds.slice(0,i).filter(near).length, off=13*j, tRef=Math.min(...peds.filter(near).map(q=>D(Df-t)-q.h*sc));   /* SFPR (review E6): labels of pedestals in line with each other stacked, not overprinted */
-  s+='<rect x="'+X(p.x-p.bx/2)+'" y="'+(D(Df-t)-p.h*sc)+'" width="'+(p.bx*sc)+'" height="'+(p.h*sc)+'" fill="#d9d9d9" stroke="#333"/>';
-  const topY=D(Df-t)-p.h*sc;
-  // load arrow: fixed readable length pointing down onto pedestal top
-  const lxp=X(p.x+p.lex);   // SFLO: arrow at the load point (offset e_x in this elevation)
-  s+='<line x1="'+lxp+'" y1="'+(topY-arrowLen)+'" x2="'+lxp+'" y2="'+(topY-3)+'" stroke="#c00" stroke-width="2.5" marker-end="url(#ar)"/>';
-  // label with axial magnitude
-  let Pdisp=null,Vxdisp=0;
-  if(R.directMode&&p.direct){Pdisp=num(p.direct.P);Vxdisp=num(p.direct.Vx);}
-  else{const d0=p.loads&&p.loads.D?num(p.loads.D.P):0,l0=p.loads&&p.loads.L?num(p.loads.L.P):0;Pdisp=d0+l0;
-   Vxdisp=(p.loads&&p.loads.D?num(p.loads.D.Vx):0)+(p.loads&&p.loads.Wx?num(p.loads.Wx.Vx):0);}
-  if(Pdisp!==null&&Math.abs(Pdisp)>1e-9)s+='<text x="'+(lxp+4)+'" y="'+(tRef-arrowLen+4-off)+'" fill="#c00" font-size="10">'+sfEsc(p.label)+': P'+(R.directMode?' (factored)':' (D + L)')+' = '+f2(Math.abs(Pdisp))+' k'+(Math.abs(p.lex)>1e-12?' (e\u2093='+f2(p.lex)+' ft)':'')+'</text>';
-  // horizontal shear Vx arrow (in-plane for this X-Z elevation)
-  if(Math.abs(Vxdisp)>1e-9){const dir=Math.sign(Vxdisp);const ax0=X(p.x),ax1=X(p.x)+dir*24;
-   s+='<line x1="'+ax0+'" y1="'+(topY+6)+'" x2="'+ax1+'" y2="'+(topY+6)+'" stroke="#2a7d2a" stroke-width="2.5" marker-end="url(#arg)"/>';
-   s+='<text x="'+(ax1+dir*2)+'" y="'+(tRef+2+off)+'" fill="#2a7d2a" font-size="9" text-anchor="'+(dir>0?'start':'end')+'">'+sfEsc(p.label)+': V\u2093'+(R.directMode?'':' (D + Wx)')+' = '+f2(Vxdisp)+' k</text>';}
-  if(!(Pdisp!==null&&Math.abs(Pdisp)>1e-9))s+='<text x="'+X(p.x)+'" y="'+(tRef-arrowLen-4-off)+'" text-anchor="middle" font-size="9" fill="#555">'+p.label+'</text>';
- });
- if(covEff>0)s+='<rect x="'+X(-B/2)+'" y="'+D(topDepth-covEff)+'" width="'+(B*sc)+'" height="'+(covEff*sc)+'" fill="#cbb994" opacity="0.7"/>';
- if(dw!==Infinity&&dw<Df+1){s+='<line x1="'+(pad-30)+'" y1="'+D(dw)+'" x2="'+(pad+B*sc+30)+'" y2="'+D(dw)+'" stroke="#06c" stroke-dasharray="8,4" stroke-width="1.5"/>';
-  s+='<text x="'+(pad+B*sc+2)+'" y="'+(D(dw)-3)+'" fill="#06c">WT dw='+f2(dw)+' ft</text>';}
- s+='<line x1="'+(X(B/2)+8)+'" y1="'+gradeY+'" x2="'+(X(B/2)+8)+'" y2="'+D(Df)+'" stroke="#333"/>';
- s+='<text x="'+(X(B/2)+11)+'" y="'+D(Df/2)+'">Df='+f2(Df)+' ft</text>';
- s+='<line x1="'+(X(-B/2)-8)+'" y1="'+D(Df-t)+'" x2="'+(X(-B/2)-8)+'" y2="'+D(Df)+'" stroke="#333"/>';
- s+='<text x="'+(X(-B/2)-11)+'" y="'+D(Df-t/2)+'" text-anchor="end">t='+f2(R.t)+' ft</text>';
- s+='</g></svg>';
- const d=el('div');d.innerHTML=s;return d;
+ const {B,t,Df,peds,dw,covEff,topDepth}=R,G=SFG,C=G.C;
+ const hped=peds.length?Math.max(...peds.map(p=>p.h)):0, up=Math.max(hped-topDepth,0);
+ const W=680,ml=92,mr=132,sc=Math.min((W-ml-mr)/B,250/(Df+up));
+ const ox=ml+((W-ml-mr)-B*sc)/2, X=x=>ox+(x+B/2)*sc;
+ /* loads per pedestal (service D + L and D + Wx, or the factored direct loads), as entered */
+ const LD=peds.map((p,i)=>{let P=0,V=0;if(R.directMode&&p.direct){P=num(p.direct.P);V=num(p.direct.Vx);}
+  else{const a=p.loads||{},g=(q,k)=>a[q]?num(a[q][k]):0;P=g('D','P')+g('L','P');V=g('D','Vx')+g('Wx','Vx');}
+  const ln=[{s:p.label,b:true}];if(Math.abs(P)>1e-9)ln.push({s:'P = '+f2(Math.abs(P))+' k'+(P<0?' (up)':''),c:C.load});if(Math.abs(V)>1e-9)ln.push({s:'V_x = '+G.f(V)+' k',c:C.shear});
+  return {p,P,V,ln,x:X(p.x+p.lex)};});
+ const Bk=G.blocks(LD.map(z=>({x:z.x,lines:z.ln})),8,W-8);
+ const top=40+Bk.h+34, gy=top+up*sc, D=z=>gy+z*sc, x0=X(-B/2), x1=X(B/2), yt=D(Df-t), yb=D(Df);
+ let s=G.title(12,'Elevation, +x to the right','Looking along +y. Loads shown: '+(R.directMode?'the factored loads entered':'service, P = D + L and V_x = D + W_x')+'; V_y acts out of the page.');
+ const sx0=Math.max(4,x0-88),sx1=Math.min(W-4,x1+40);
+ s+=G.R(sx0,gy,sx1-sx0,yb-gy,'#efe5d0');
+ if(dw!==Infinity&&dw<Df)s+=G.R(sx0,D(Math.max(dw,0)),sx1-sx0,yb-D(Math.max(dw,0)),C.waterF,null,0,' fill-opacity="0.75"');
+ let cv='';if(covEff>0){s+=G.R(x0,D(topDepth-covEff),B*sc,covEff*sc,'#d9c59c',null,0,' fill-opacity="0.8"');
+  cv=covEff*sc>=13&&covEff<topDepth-1e-9&&(B/2-Math.max(-B/2,...peds.map(p=>p.x+p.bx/2)))*sc>G.tw('soil counted '+sfgFt(covEff),10)+10?G.T(x1-5,D(topDepth-covEff/2)+4,'soil counted '+sfgFt(covEff),{a:'end',fs:10,c:C.soilL}):'';}
+ s+=G.R(x0,yt,B*sc,t*sc,'#d9d9d9',C.concS,1.6);
+ peds.forEach(p=>{s+=G.R(X(p.x-p.bx/2),yt-p.h*sc,p.bx*sc,p.h*sc,'#d9d9d9',C.concS,1.3);});
+ s+=cv;
+ /* the mats at their cover: bars along x drawn as lines, bars along y as dots */
+ {const m=state.mat||{},cb=num(m.coverBot)/12,ct=num(m.coverTop)/12,ce=sfdEndCover()/12,bo=(state.freinf||{}).botOuter==='x';
+  const mat=(kx,ky,bot)=>{const a=sfdMat(kx),b=sfdMat(ky),da=a.As>0?a.db/12:0,db=b.As>0?b.db/12:0,c=bot?cb:ct,xo=bot?bo:true,col=bot?C.sag:C.hog;let r='';
+   const za=c+(xo?0:db)+da/2, zb=c+(xo?da:0)+db/2, yy=z=>bot?yb-z*sc:yt+z*sc;
+   if(da>0)r+=G.L(X(-B/2+ce),yy(za),X(B/2-ce),yy(za),col,Math.max(1.2,da*sc));
+   if(db>0){const k=Math.max(b.n,2),w=B-2*ce-db,rr=Math.max(1.3,db*sc/2);if(w>0&&k<400)for(let i=0;i<k;i++)r+='<circle cx="'+G.n(X(-B/2+ce+db/2+w*i/(k-1)))+'" cy="'+G.n(yy(zb))+'" r="'+G.n(rr)+'" fill="'+col+'"/>';}
+   return r;};
+  s+=mat('botX','botY',true)+mat('topX','topY',false);}
+ s+=G.L(sx0,gy,sx1,gy,C.soilL,1.6);for(let x=sx0+4;x<sx0+34;x+=8)s+=G.L(x,gy+6,x+6,gy,C.soilL,0.9);
+ s+=G.T(sx0,gy-5,'grade',{fs:10.5,c:C.soilL});
+ /* loads */
+ const yl=top-34;s+=Bk.draw(yl);
+ const seen={};LD.forEach(z=>{const k=G.n(z.x),y=yt-z.p.h*sc;if(Math.abs(z.P)>1e-9&&!seen[k]){seen[k]=1;s+=z.P>0?G.A(z.x,yl+3,z.x,y-1,C.load,2.4,10):G.A(z.x,y-1,z.x,yl+3,C.load,2.4,10);}
+  if(Math.abs(z.V)>1e-9){const d=Math.sign(z.V),xf=X(z.p.x-d*z.p.bx/2);s+=G.A(xf-d*24,y+7,xf-d*1,y+7,C.shear,2.4,9);}});
+ /* dimensions */
+ const xr=x1+26,xl=x0-24,q=peds.reduce((a,p)=>!a||p.x-p.bx/2<a.x-a.bx/2?p:a,null);
+ s+=G.V(yt,yb,xl,'t = '+sfgFt(t),{ext:x0,side:'l'});
+ if(q&&q.h>0&&q.h*sc>13)s+=G.V(yt-q.h*sc,yt,X(q.x-q.bx/2)-(Math.abs(LD[peds.indexOf(q)].V)>1e-9?34:12),'h = '+sfgFt(q.h),{side:'l',bg:true});
+ s+=G.V(gy,yb,xr,'D_f = '+sfgFt(Df),{ext:x1,side:Df*sc<80?'r':undefined});
+ if(dw!==Infinity&&dw<Df+1&&dw>=0){const yw=D(dw);s+=G.L(sx0,yw,sx1,yw,C.water,1.4,'8,4')+G.PG([[sx0+20,yw],[sx0+15,yw-8],[sx0+25,yw-8]],'#fff',C.water,1.2);
+  if(dw*sc>=14)s+=G.V(gy,yw,xr+(Df*sc<80?78:24),'d_w = '+sfgFt(dw),{ext:xr+4,side:'r',tc:C.water});else s+=G.T(sx1+4,yw+4,'d_w = '+sfgFt(dw),{fs:10.5,c:C.water});}
+ s+=G.H(x0,x1,yb+20,'B = '+sfgFt(B),{ext:yb,b:true});
+ const bar=k=>{const e=sfdMat(k);return e.As>0?'#'+e.size+' @ '+f2(e.spc)+' in':'none';};
+ s+=G.T(12,yb+44,'Bottom mat: x-bars '+bar('botX')+', y-bars '+bar('botY')+'.   Top mat: x-bars '+bar('topX')+', y-bars '+bar('topY')+'.',{fs:10.5,c:C.mut});
+ const d=el('div');d.innerHTML=G.svg(W,yb+54,s);return d;
 }
 /* SFIE: the 1.4 General Inputs rows [quantity, value, unit, note], shared by the tab (buildInputEcho) and the Report's copy (sfxEcho) */
 function sfEchoGen(){
@@ -3028,101 +3098,37 @@ function sfqcCard(bp,r){
  return box;
 }
 function pressureBlockSVG(bp,r){
- // global pressure range over the whole footing (same basis as the plan heatmap legend)
- const plane0=bp.plane;
- let gmin=Infinity,gmax=-Infinity;
- if(plane0){const NB=24;
-  for(let i=0;i<=NB;i++)for(let j=0;j<=NB;j++){
-   const xx=-R.B/2+R.B*i/NB, yy=-R.L/2+R.L*j/NB;
-   const qq=Math.max(0,plane0.q0+plane0.gx*xx+plane0.gy*yy);
-   if(qq<gmin)gmin=qq; if(qq>gmax)gmax=qq;}
- } else {gmin=0;gmax=Math.max(bp.qmax||1,0.01);}
- const gspan=Math.max(gmax-gmin,1e-6);
- // three-stop colorscale matching the plan heatmap: green(min) -> yellow(mid) -> red(max)
- function heatColor(qv){
-  let t=(qv-gmin)/gspan; t=Math.max(0,Math.min(1,t));
-  const stops=[[0,[26,152,80]],[0.5,[254,224,139]],[1,[215,48,39]]];
-  let a=stops[0],b=stops[stops.length-1];
-  for(let k=0;k<stops.length-1;k++){if(t>=stops[k][0]&&t<=stops[k+1][0]){a=stops[k];b=stops[k+1];break;}}
-  const f=(b[0]-a[0])<1e-9?0:(t-a[0])/(b[0]-a[0]);
-  const c=a[1].map((ch,idx)=>Math.round(ch+f*(b[1][idx]-ch)));
-  return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
- }
- // draws the footing elevation with the linear pressure profile beneath it.
- // profile(dir, off): section along `dir`, taken at perpendicular offset `off` (ft).
- //  dir='x' -> sweep x at fixed y=off ; dir='y' -> sweep y at fixed x=off.
+ /* SFGX: one row per label under the diagram (end values, contact length, values on the cut), so nothing overprints in partial contact;
+    the pressure is shaded with the same one-hue scale as the plan map (light = low, dark = q_max; no contact = no shading). */
+ const G=SFG,C=G.C,plane=bp.plane,qm=Math.max(bp.qmax||0,0.01);
  function profile(dir,off){
-  const B=(dir==='x')?R.B:R.L;              // span along the section (ft)
-  const other=(dir==='x')?R.L:R.B;          // perpendicular dimension (ft)
-  const plane=bp.plane;
-  const q=(s)=> {
-   if(!plane)return 0;
-   const x=(dir==='x')?s:off, y=(dir==='x')?off:s;
-   return Math.max(0, plane.q0+plane.gx*x+plane.gy*y);
-  };
-  const atCentroid=Math.abs(off)<1e-6;
-  const W=440,padL=52,padR=52,padT=44;
-  /* SFTS (2026-11-05): one scale for the footing and pedestals (width, t and pedestal h); the geometry is at most SFTS_GH px tall,
-     so a narrow section with tall pedestals is drawn smaller rather than distorted. Pressure ordinates keep their own scale (bar). */
-  const hp=sftsPedH(), sc=Math.min((W-padL-padR)/B, SFTS_GH/(R.t+hp));   // ft->px, both directions
-  const X0=padL+((W-padL-padR)-B*sc)/2, X=(sft)=>X0+(sft+B/2)*sc;
-  const tPx=R.t*sc;                         // thickness at the same scale
-  const slabTop=padT+16+hp*sc, slabBot=slabTop+tPx;
-  const qm=Math.max(bp.qmax,0.01);
-  const qsc=78/qm;                          // shared scale (all cuts use qmax) so slices compare
-  const H=slabBot+134;                      // canvas grows with thickness so pressure diagram + labels fit (SFTS: + scale line)
-  const offLabel=(dir==='x')?'y':'x';
-  let s='<svg class="svgbox" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="10">';
-  s+='<text x="'+padL+'" y="16" font-weight="bold" font-size="11">Base pressure \u2014 section along '+dir+' at '+offLabel+' = '+f2(off)+' ft'+(atCentroid?' (centroid)':'')+'</text>';
-  s+='<defs><marker id="pbA" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#4a6f9b"/></marker>';
-  s+='<marker id="pbD" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#888"/></marker></defs>';
-  const spanY=padT+2;   /* SFTS: span dimension above the tallest pedestal */
-  s+='<line x1="'+X(-B/2)+'" y1="'+spanY+'" x2="'+X(B/2)+'" y2="'+spanY+'" stroke="#888" marker-start="url(#pbD)" marker-end="url(#pbD)"/>';
-  s+='<text x="'+X(0)+'" y="'+(spanY-3)+'" text-anchor="middle" font-size="9" fill="#666">'+dir.toUpperCase()+' = '+f2(B)+' ft</text>';
-  s+='<rect x="'+X(-B/2)+'" y="'+slabTop+'" width="'+(B*sc)+'" height="'+(slabBot-slabTop)+'" fill="#e8e8e8" stroke="#333" stroke-width="1.2"/>';
-  (R.peds||[]).forEach(p=>{const c=(dir==='x')?p.x:p.y, hw=((dir==='x')?p.bx:p.by)/2;
-   s+='<rect x="'+X(c-hw)+'" y="'+(slabTop-p.h*sc)+'" width="'+((2*hw)*sc)+'" height="'+(p.h*sc)+'" fill="#d9d9d9" stroke="#333"/>';});
-  const N=40;let path='M '+X(-B/2)+' '+slabBot;
-  const pts=[];let firstContact=null,lastContact=null;
-  for(let i=0;i<=N;i++){const sft=-B/2+B*i/N;const qq=q(sft);const py=slabBot+qq*qsc;
-   path+=' L '+X(sft)+' '+py.toFixed(1);
-   if(qq>1e-6){if(firstContact===null)firstContact=sft;lastContact=sft;}
-   pts.push([sft,qq]);}
-  path+=' L '+X(B/2)+' '+slabBot+' Z';
-  // horizontal gradient across the section, colored by local pressure on the same global scale as the plan
-  const gid='pbgrad_'+dir+'_'+Math.abs(off).toFixed(2).replace('.','');
-  let grad='<linearGradient id="'+gid+'" x1="0" y1="0" x2="1" y2="0">';
-  const NG=12;
-  for(let i=0;i<=NG;i++){const sft=-B/2+B*i/NG;grad+='<stop offset="'+(100*i/NG).toFixed(1)+'%" stop-color="'+heatColor(q(sft))+'"/>';}
-  grad+='</linearGradient>';
-  s+='<defs>'+grad+'</defs>';
-  s+='<path d="'+path+'" fill="url(#'+gid+')" fill-opacity="0.55" stroke="#4a6f9b" stroke-width="1.5"/>';
-  for(let i=0;i<=10;i++){const sft=-B/2+B*i/10;const qq=q(sft);if(qq<=1e-6)continue;const py=slabBot+qq*qsc;
-   s+='<line x1="'+X(sft)+'" y1="'+py.toFixed(1)+'" x2="'+X(sft)+'" y2="'+slabBot+'" stroke="#4a6f9b" stroke-width="0.8" marker-end="url(#pbA)"/>';}
-  const qL=q(-B/2), qR=q(B/2);
-  const qcut=Math.max(...pts.map(p=>p[1]));
-  const qBaseY=slabBot+Math.max(qL,qR)*qsc+14;
-  /* SFTS: end values beside the ordinate, outside the footing (a narrow section no longer puts them under the cut text) */
-  if(qL>1e-6)s+='<text x="'+(X(-B/2)-3)+'" y="'+(slabBot+qL*qsc+3)+'" text-anchor="end" fill="#22508a" font-size="9">'+f2(qL)+'</text>';
-  if(qR>1e-6)s+='<text x="'+(X(B/2)+3)+'" y="'+(slabBot+qR*qsc+3)+'" text-anchor="start" fill="#22508a" font-size="9">'+f2(qR)+'</text>';
-  // report the peak pressure ON THIS cut (not the global qmax) so the slider is quantitative
-  s+='<text x="'+X(0)+'" y="'+qBaseY+'" text-anchor="middle" fill="#c00" font-size="9">q on this cut: '+f2(qL)+' \u2192 '+f2(qR)+' ksf (max '+f2(qcut)+')'+(atCentroid?'   \u2014 global q_max='+f2(bp.qmax):'')+'</text>';
-  if(firstContact!==null){const cf=Math.abs(lastContact-firstContact)/B;
-   if(cf<0.999){
-    const bl=Math.abs(lastContact-firstContact);
-    const upStart=(qL<=1e-6)?-B/2:B/2, upEnd=(qL<=1e-6)?firstContact:lastContact;
-    s+='<line x1="'+X(upStart)+'" y1="'+(slabBot+5)+'" x2="'+X(upEnd)+'" y2="'+(slabBot+5)+'" stroke="#b26a00" stroke-width="1.3" stroke-dasharray="3,2"/>';
-    s+='<text x="'+((X(upStart)+X(upEnd))/2)+'" y="'+(qBaseY+13)+'" text-anchor="middle" fill="#b26a00" font-size="9">uplift zone (no contact)</text>';
-    s+='<text x="'+X((firstContact+lastContact)/2)+'" y="'+(H-8)+'" text-anchor="middle" fill="#22508a" font-size="9">bearing length \u2248 '+f2(bl)+' ft ('+f2(cf*100)+'% of '+dir.toUpperCase()+' on this cut)</text>';
-   }
-  }
-  // eccentricity tick only meaningful on the centroid cut
-  if(atCentroid){const res=(dir==='x')?r.ex:r.ey;
-   s+='<line x1="'+X(res)+'" y1="'+(slabTop-12)+'" x2="'+X(res)+'" y2="'+slabBot+'" stroke="#c00" stroke-width="1" stroke-dasharray="4,2"/>';
-   s+='<text x="'+X(res)+'" y="'+(slabTop-2)+'" text-anchor="middle" fill="#c00" font-size="8">e'+dir+'='+f2(res)+"'</text>";}
-  s+=sftsScaleNote(W,H-22,sc,qsc);   /* SFTS */
-  s+='</svg>';
-  return s;
+  const B=(dir==='x')?R.B:R.L, q=s=>!plane?0:Math.max(0,plane.q0+plane.gx*((dir==='x')?s:off)+plane.gy*((dir==='x')?off:s));
+  const cen=Math.abs(off)<1e-6, e=(dir==='x')?r.ex:r.ey, ol=(dir==='x')?'y':'x';
+  const W=460,m=56,hp=sftsPedH(), sc=Math.min((W-2*m)/B,SFTS_GH/(R.t+hp));
+  const X=s=>W/2+s*sc, top=74+hp*sc, bot=top+R.t*sc, qh=80, qs=qh/qm, xa=X(-B/2), xb=X(B/2);
+  let s=G.title(12,'Base pressure, section along '+dir+' at '+ol+' = '+G.f(off)+' ft'+(cen?' (centroid)':''));
+  s+=G.H(xa,xb,34,(dir==='x'?'B':'L')+' = '+sfgFt(B));
+  s+=G.R(xa,top,B*sc,bot-top,'#d9d9d9',C.concS,1.4);
+  (R.peds||[]).forEach(p=>{const c=(dir==='x')?p.x:p.y,w=((dir==='x')?p.bx:p.by);s+=G.R(X(c-w/2),top-p.h*sc,w*sc,p.h*sc,'#e9ebed',C.concS,1.1);});
+  /* pressure block, in strips of the shared scale */
+  const N=60;let c0=null,c1=null;
+  for(let i=0;i<N;i++){const a=-B/2+B*i/N,b=a+B/N,qa=q(a),qb=q(b);if(qa+qb<=1e-9)continue;s+=G.PG([[X(a),bot],[X(b)+0.4,bot],[X(b)+0.4,bot+qb*qs],[X(a),bot+qa*qs]],G.ramp((qa+qb)/2/qm));}
+  const pts=[];for(let i=0;i<=400;i++){const a=-B/2+B*i/400,v=q(a);if(v>1e-6){if(c0===null)c0=a;c1=a;}pts.push([X(a),bot+v*qs]);}
+  if(c0!==null){s+='<path d="M '+pts.map(p=>G.n(p[0])+' '+G.n(p[1])).join(' L ')+'" fill="none" stroke="#0b3f78" stroke-width="1.6"/>';
+   for(let i=0;i<=10;i++){const a=-B/2+B*i/10,v=q(a);if(v*qs>9)s+=G.A(X(a),bot+v*qs,X(a),bot+1,'#0b3f78',0.9,6);}}
+  const qL=q(-B/2),qR=q(B/2),qc=Math.max(...pts.map(p=>(p[1]-bot)/qs)), low=bot+qh;
+  if(qL>1e-6)s+=G.T(xa-5,bot+qL*qs+4,f2(qL),{a:'end',b:true});
+  if(qR>1e-6)s+=G.T(xb+5,bot+qR*qs+4,f2(qR),{b:true});
+  const partial=c0!==null&&(c1-c0)/B<0.997;
+  if(partial){s+=G.H(X(c0),X(c1),low+18,'contact '+sfgFt(c1-c0),{ext:bot,tc:'#0b3f78'});
+   const u0=qL<=1e-6?-B/2:c1,u1=qL<=1e-6?c0:B/2;s+=G.H(X(u0),X(u1),low+18,'no contact',{ext:bot,tc:C.sec,out:u1>0?'r':'l'});}
+  else if(c0===null)s+=G.T(W/2,bot+20,'no contact on this cut',{a:'middle',c:C.sec});
+  const y2=low+(partial?42:22);
+  s+=G.T(W/2,y2,'On this cut: q = '+f2(qL)+' to '+f2(qR)+' ksf, largest '+f2(qc)+' ksf'+(cen?' (whole base: q_{max} = '+f2(bp.qmax)+')':''),{a:'middle'});
+  if(cen){const xe=X(Math.max(-B/2,Math.min(B/2,e))),yt=top-hp*sc-22;s+=G.L(X(0),yt+4,X(0),bot,'#87919b',0.8,'9,3,2,3')+G.A(xe,yt,xe,bot,C.sec,1.8,8);
+   s+=G.T(xe+(e<0?-6:6),yt+6,'ΣP at e_'+dir+' = '+G.f(e)+' ft',{a:e<0?'end':'start',c:C.sec,b:true,bg:true});}
+  s+=sftsScaleNote(W,y2+38,sc,qs);
+  return G.svg(W,y2+46,s);
  }
  // build a section + slider unit; slider is screen-only (default at centroid so print is unchanged)
  function unit(dir){
@@ -3807,80 +3813,49 @@ function sfrBous(){
 </script>
 <script>
 /* ---------- Tab 4: stability ---------- */
-/* ---- original SVG: overturning free-body, elevation about the critical edge (to scale) ---- */
+/* ---- overturning free body, section about the critical edge (to scale) ---- */
 function overturningSVG(go,oe,lr){
- // determine axis from edge name: '+x','-x' => tip about x-edge, section along x; '+y','-y' => along y
- const nm=oe.name;
- const alongX = nm.indexOf('x')>=0 && nm.indexOf('y')<0;
- const dir = alongX ? 'x' : 'y';
- const B=(dir==='x')?R.B:R.L;
- const pivotPos = (nm.indexOf('+')>=0) ? B/2 : -B/2;  // tipping edge location in this direction
- // taller canvas: dedicated bands for span dim, weight labels/arrows, slab, then stacked arm dims below
- const W=520,padL=54,padR=54;
- /* SFTS (2026-11-05): one scale for span, t and pedestal h (geometry at most SFTS_GH px tall); the slab moves down below the
-    tallest pedestal so the weight labels stay clear. Weight-arrow lengths stay indicative (labelled values). */
- const hp=sftsPedH(), sc=Math.min((W-padL-padR)/B, SFTS_GH/(R.t+hp));
- const X0=padL+((W-padL-padR)-B*sc)/2, X=(sft)=>X0+(sft+B/2)*sc;
- const spanY=42;                       // top span dimension row
- const weightTop=58;                   // where weight arrows/labels live
- const tPx=R.t*sc;                     // thickness at the same scale
- const slabTop=Math.max(150,weightTop+24+hp*sc), slabBot=slabTop+tPx;
- const nArm=go.r.verts.filter(v=>Math.abs(v.w)>1e-6).length;   /* SFTS: room for every stacked arm row, the scale line and the legend */
- const H=Math.max(slabBot+124,slabBot+16+nArm*12+50);   // canvas grows with thickness so stacked arm dims + legend fit
- let s='<svg class="svgbox" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="10">';
- s+='<text x="'+padL+'" y="16" font-weight="bold" font-size="11">Overturning free-body \u2014 about edge '+nm+' (section along '+dir+', to scale)</text>';
- s+='<defs><marker id="otA" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#888"/></marker>';
- s+='<marker id="otW" markerWidth="9" markerHeight="9" refX="4.5" refY="8" orient="auto"><path d="M0,1 L4.5,8 L9,1" fill="none" stroke="#1b5e20" stroke-width="1.4"/></marker>';
- s+='<marker id="otWu" markerWidth="9" markerHeight="9" refX="4.5" refY="1" orient="auto"><path d="M0,8 L4.5,1 L9,8" fill="none" stroke="#b26a00" stroke-width="1.4"/></marker>';
- s+='<marker id="otH" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c00"/></marker></defs>';
- // top span dimension (its own row, well above everything)
- s+='<line x1="'+X(-B/2)+'" y1="'+spanY+'" x2="'+X(B/2)+'" y2="'+spanY+'" stroke="#888" marker-start="url(#otA)" marker-end="url(#otA)"/>';
- s+='<text x="'+X(0)+'" y="'+(spanY-4)+'" text-anchor="middle" font-size="9" fill="#666">'+dir.toUpperCase()+' = '+f2(B)+" ft</text>";
- // slab
- s+='<rect x="'+X(-B/2)+'" y="'+slabTop+'" width="'+(B*sc)+'" height="'+(slabBot-slabTop)+'" fill="#e8e8e8" stroke="#333" stroke-width="1.2"/>';
- (R.peds||[]).forEach(p=>{const c=(dir==='x')?p.x:p.y, hw=((dir==='x')?p.bx:p.by)/2;
-  s+='<rect x="'+X(c-hw)+'" y="'+(slabTop-p.h*sc)+'" width="'+((2*hw)*sc)+'" height="'+(p.h*sc)+'" fill="#d9d9d9" stroke="#333"/>';});
- // pivot marker at tipping edge
- const pv=X(pivotPos);
- s+='<path d="M '+pv+' '+slabBot+' l -7 12 l 14 0 z" fill="#c00"/>';
- s+='<text x="'+pv+'" y="'+(slabBot+52)+'" text-anchor="'+(pivotPos>0?'end':'start')+'" fill="#c00" font-size="9">pivot ('+nm.replace(/\s*\(.*/,'')+' edge)</text>';
- // weight vectors — magnitude-scaled arrow lengths, labels above the arrows, alternating heights to avoid collision
- const dispVerts=go.r.verts.filter(v=>Math.abs(v.w)>1e-6);
- const wmax=Math.max.apply(null,dispVerts.map(v=>Math.abs(v.w)).concat([1]));
- // sort by position so arm-dim rows stack cleanly left->right
- const sorted=dispVerts.map((v)=>({v,pos:(dir==='x')?v.x:v.y})).sort((a,b)=>a.pos-b.pos);
- sorted.forEach((o,i)=>{
-  const v=o.v, pos=o.pos, vx=X(pos), arm=Math.abs(pivotPos-pos);
-  const isUp=v.w<0; const col=isUp?'#b26a00':'#1b5e20';
-  const len=20+40*(Math.abs(v.w)/wmax);        // 20..60px scaled by magnitude
-  const labY=weightTop-6+((i%2)*11);            // alternate label rows to prevent overprint
-  if(isUp){
-   s+='<line x1="'+vx+'" y1="'+(slabTop-2)+'" x2="'+vx+'" y2="'+(slabTop-2-len)+'" stroke="'+col+'" stroke-width="1.6" marker-end="url(#otWu)"/>';
-   s+='<text x="'+vx+'" y="'+labY+'" text-anchor="middle" fill="'+col+'" font-size="8">'+f2(Math.abs(v.w))+'k \u2191</text>';
-  }else{
-   const y1=slabTop-2, y0=y1-len;
-   s+='<line x1="'+vx+'" y1="'+y0+'" x2="'+vx+'" y2="'+y1+'" stroke="'+col+'" stroke-width="1.6" marker-end="url(#otW)"/>';
-   s+='<text x="'+vx+'" y="'+labY+'" text-anchor="middle" fill="'+col+'" font-size="8">'+f2(Math.abs(v.w))+'k</text>';
-  }
-  // arm dimension: each on its own stacked row below the slab
-  const ay=slabBot+16+i*12;
-  s+='<line x1="'+vx+'" y1="'+ay+'" x2="'+pv+'" y2="'+ay+'" stroke="#bbb" stroke-width="0.8" marker-start="url(#otA)" marker-end="url(#otA)"/>';
-  const midx=(vx+pv)/2;
-  s+='<text x="'+midx+'" y="'+(ay-2)+'" text-anchor="middle" fill="#888" font-size="8">'+f2(arm)+"'</text>";
- });
- // tipping-sense curved arrow + Mo label, up in the clear top-right/left
- const cyp=weightTop+2, rr=22;
- const tipToPos = pivotPos>0;
- s+='<path d="M '+(pv-(tipToPos?rr:-rr))+' '+cyp+' A '+rr+' '+rr+' 0 0 '+(tipToPos?1:0)+' '+pv+' '+(cyp-rr)+'" fill="none" stroke="#c00" stroke-width="1.6" marker-end="url(#otH)"/>';
- s+='<text x="'+(pv+(tipToPos?-rr-4:rr+4))+'" y="'+(cyp-rr-2)+'" text-anchor="'+(tipToPos?'end':'start')+'" fill="#c00" font-size="9">M\u2092 (tips '+(tipToPos?'\u2192':'\u2190')+')</text>';
- // legend for arrow colors
- s+='<text x="'+padL+'" y="'+(H-22)+'" font-size="8" fill="#1b5e20">\u25BC stabilizing weight</text>';
- s+='<text x="'+(padL+120)+'" y="'+(H-22)+'" font-size="8" fill="#b26a00">\u25B2 buoyancy (uplift)</text>';
- s+=sftsScaleNote(W,H-36,sc,0,'footing and pedestals to scale; arrow lengths indicative');   /* SFTS */
- // summary
- s+='<text x="'+padL+'" y="'+(H-8)+'" font-size="9" font-weight="bold">M\u1D63 = '+f2(oe.Mr)+' k-ft,  M\u2092 = '+f2(oe.Mo)+' k-ft,  '+(lr?'M\u1D63/M\u2092 = '+f2(oe.FS)+' (LRFD factored, reference only)':'FS = '+f2(oe.FS)+(oe.FS>=num(state.stab.FSot)?' \u2713':' NG'))+'</text>';   /* SFLS: lr = LRFD reference row */
- s+='</svg>';
- const wrap=el('div');wrap.innerHTML=s;return wrap;
+ /* SFGX: free body about the governing edge. Every action drawn is one of the terms of the breakdown below the figure: the vertical
+    loads of r.verts (summed where they act at the same distance from the edge), buoyancy upward on the base, and per pedestal the shear
+    at its top with the lever of the shear couple and the applied moment (r.maT). One arm dimension per line of action. */
+ const G=SFG,C=G.C,nm=oe.name,dir=(nm.indexOf('x')>=0)?'x':'y',pos=nm.indexOf('+')>=0;
+ const B=(dir==='x')?R.B:R.L,pv=pos?B/2:-B/2,sg=pos?1:-1;
+ const W=680,m=128,hp=sftsPedH(),sc=Math.min((W-2*m)/B,260/(R.t+hp)),X=s=>W/2+s*sc;
+ const at=v=>(dir==='x')?v.x:v.y,V=go.r.verts.filter(v=>Math.abs(v.w)>1e-6),own=v=>(R.peds||[]).slice().sort((a,b)=>b.label.length-a.label.length).find(p=>v.src===p.label||v.src.indexOf(p.label+' ')===0);
+ /* vertical loads by line of action; buoyancy apart */
+ const g=[];V.filter(v=>v.src!=='Buoyancy U').forEach(v=>{let q=g.find(z=>Math.abs(z.s-at(v))*sc<6&&(z.w<0)===(v.w<0));if(!q)g.push(q={s:at(v),w:0,parts:{},top:0});
+  if(Math.abs(q.s-at(v))>1e-3)q.s=(q.s*q.w+at(v)*v.w)/(q.w+v.w);   /* closer than 6 px: one arrow at their resultant (the same moment) */
+  q.w+=v.w;const p=own(v),k=p?p.label:v.src==='EV'?'soil':/surcharge/.test(v.src)?'surcharge':'footing';q.parts[k]=(q.parts[k]||0)+v.w;if(p)q.top=Math.max(q.top,p.h);});
+ g.sort((a,b)=>a.s-b.s);
+ const U=V.find(v=>v.src==='Buoyancy U');
+ /* shear and moment at the pedestal tops, in the plane of the figure */
+ const T=(R.peds||[]).map(p=>{let H=0,Mo=0,lev=0;(go.r.maT||[]).forEach(z=>{const o=own({src:z.src});if(!o||o!==p)return;H+=z.f*(dir==='x'?z.vx:z.vy);Mo+=z.f*(dir==='x'?z.my:z.mx);lev=z.lev;});return {p,H,Mo,lev,c:dir==='x'?p.x:p.y,w:dir==='x'?p.bx:p.by};});
+ const bl=g.map(z=>{const k=Object.keys(z.parts),l=[{s:f2(Math.abs(z.w))+' k'+(z.w<0?' up':''),b:true,c:z.w<0?C.hog:C.ok}];
+  if(k.length===1)l.push({s:k[0],c:C.mut});else k.forEach(a=>l.push({s:a+' '+f2(Math.abs(z.parts[a]))+(z.parts[a]<0?' up':''),c:C.mut}));return {x:X(z.s),lines:l};});
+ const Bk=G.blocks(bl,8,W-8,10.5),anyM=T.some(z=>Math.abs(z.Mo)>1e-9),gap=anyM?64:34;
+ const yl=48+Bk.h, top=yl+gap+hp*sc, bot=top+R.t*sc, xa=X(-B/2), xb=X(B/2), xp=X(pv);
+ let s=G.title(12,'Overturning about the '+nm.replace(/\s*\(.*/,'')+' edge, '+go.cb.name,'Section along '+dir+'. The footing tips about the marked edge; arms are measured to it.');
+ s+=G.R(xa,top,B*sc,bot-top,'#d9d9d9',C.concS,1.5);
+ T.forEach(z=>{s+=G.R(X(z.c-z.w/2),top-z.p.h*sc,z.w*sc,z.p.h*sc,'#e9ebed',C.concS,1.2);});
+ s+=Bk.draw(yl);
+ g.forEach(z=>{const y=top-z.top*sc;s+=z.w>0?G.A(X(z.s),yl+3,X(z.s),y-1,C.ok,2.4,10):G.A(X(z.s),y-1,X(z.s),yl+3,C.hog,2.4,10);});
+ T.forEach(z=>{const y=top-z.p.h*sc;
+  if(Math.abs(z.H)>1e-9){const d=Math.sign(z.H),xf=X(z.c-d*z.w/2);s+=G.A(xf-d*30,y+8,xf-d,y+8,C.shear,2.4,9)+G.T(xf-d*34,y+12,'V = '+f2(Math.abs(z.H))+' k',{a:d>0?'end':'start',c:C.shear,b:true,bg:true});}
+  if(Math.abs(z.Mo)>1e-9){s+=G.M(X(z.c),y-10,Math.max(17,z.w*sc/2+5),z.Mo>0,C.mom,2)+G.T(X(z.c)+Math.max(17,z.w*sc/2+5)+9,y-13,'M = '+f2(Math.abs(z.Mo))+' k-ft',{c:C.mom,b:true,bg:true});}});
+ {const z=T.filter(q=>Math.abs(q.H)>1e-9&&q.lev>0).sort((a,b)=>b.lev-a.lev)[0];
+  if(z){const lx=T.filter(q=>Math.abs(q.H)>1e-9).map(q=>{const d=Math.sign(q.H),w=G.tw('V = '+f2(Math.abs(q.H))+' k',11,true)+42;return X(q.c-d*q.w/2)-d*w;}),x=pos?Math.min(xa-30,...lx.map(v=>v-6)):Math.max(xb+30,...lx.map(v=>v+6));s+=G.V(bot-z.lev*sc,bot,x,'arm of V = '+sfgFt(z.lev),{ext:pos?xa:xb,tc:C.shear});if(z.lev>R.t+1e-9)s+=G.L(x,bot-z.lev*sc,X(z.c-(pos?1:-1)*z.w/2),bot-z.lev*sc,C.dim,0.6,'3,3');}}
+ /* tipping edge */
+ s+='<path d="M '+G.n(xp)+' '+G.n(bot+1)+' l -8 13 l 16 0 z" fill="'+C.ng+'"/>'+G.T(xp+sg*13,bot+13,'tipping edge',{a:pos?'start':'end',c:C.ng,b:true});
+ s+=G.M(xp+sg*42,top-10,20,pos,C.ng,2)+G.T(xp+sg*42,top+6,'M_o',{a:'middle',c:C.ng,b:true})+G.M(xp+sg*92,top-10,20,!pos,C.ok,2)+G.T(xp+sg*92,top+6,'M_r',{a:'middle',c:C.ok,b:true});
+ let y=bot+30;
+ if(U){s+=G.A(X(at(U)),bot+30,X(at(U)),bot+1,C.water,2.4,10)+G.T(X(at(U))+(pos?-7:7),bot+22,'U = '+f2(Math.abs(U.w))+' k',{a:pos?'end':'start',c:C.water,b:true});y+=12;}
+ const arms=G.uniq(g.map(z=>z.s).concat(U?[at(U)]:[]),1e-3).filter(a=>Math.abs(pv-a)>1e-3).sort((a,b)=>Math.abs(pv-a)-Math.abs(pv-b));
+ arms.forEach(a=>{s+=G.H(X(a),xp,y,f2(Math.abs(pv-a))+' ft',{ext:bot+(U&&Math.abs(a-at(U))<1e-3?30:0)});y+=17;});
+ s+=G.H(xa,xb,y+3,(dir==='x'?'B':'L')+' = '+sfgFt(B),{ext:bot+16,b:true});y+=26;
+ const t=num(state.stab.FSot),ok=oe.FS>=t;
+ s+=G.T(12,y,'M_r = '+f2(oe.Mr)+' k-ft,   M_o = '+f2(oe.Mo)+' k-ft,   M_r / M_o = '+f2(oe.FS)+(lr?'   (LRFD factored, reference only)':(ok?' ≥ ':' < ')+f2(t)),{b:true,c:lr?C.ink:ok?C.ok:C.ng,fs:11.5});
+ s+=sftsScaleNote(W,y+18,sc,0,'footing and pedestals to scale; arrow lengths indicative');
+ const wrap=el('div');wrap.innerHTML=G.svg(W,y+26,s);return wrap;
 }
 function renderStability(){
  const T=$('#tab-stab');T.innerHTML='';
@@ -4201,51 +4176,58 @@ function sfpvScale(cmax){const c=Math.max(1,cmax),q=v=>v/c;
  const L=[[0,'#1a9850'],[q(0.6),'#91cf60'],[q(0.9),'#e0c020'],[q(1),'#f08030']];if(c>1+1e-6)L.push([1,'#b2182b']);return L;}
 function sfpvRmax(pts){return Math.max(1,...pts.map(z=>z.ratio).filter(v=>isFinite(v)));}
 function sfpvHover(z){return z.name+'<br>P_u = '+f2(z.P)+' k<br>M_ux = '+f2(z.Mx)+', M_uy = '+f2(z.My)+' k-ft<br>ratio = '+(isFinite(z.ratio)?f3(z.ratio):(z.ratio===Infinity?'∞':'n/a'))+(z.mode&&z.mode!=='radial'?' ('+sfpmModeTxt(z)+')':'');}
+/* SFGX (2026-12-24): where the numbers of neighbouring points would overprint, only the point with the larger ratio keeps its number (the
+   governing one always does); every point still names its combination on hover. A long list of numbers is cut to the first one and a count. */
+function sfpvThin(pts,mx,text,Mr,Pr0){
+ const M=Math.max(1e-9,...pts.map(mx)),Ps=pts.map(z=>z.P),sp=Math.max(M,Mr||0),Pr=Pr0||Math.max(1e-9,2.5*(Math.max(...Ps)-Math.min(...Ps,0))),rk=k=>isFinite(pts[k].ratio)?pts[k].ratio:-1;
+ const sh=text.map(s=>{const a=s.split(',');return a.length>3?a[0]+' +'+(a.length-1):s;}),keep=[];
+ pts.map((z,k)=>k).filter(k=>sh[k]).sort((a,b)=>rk(b)-rk(a)).forEach(k=>{if(keep.every(q=>Math.abs(mx(pts[q])-mx(pts[k]))>0.22*sp||Math.abs(pts[q].P-pts[k].P)>0.09*Pr))keep.push(k);});
+ return sh.map((s,k)=>keep.includes(k)?s:'');}
 /* demand markers at (mx(z), P): coloured by ratio; labels = the combination numbers, merged where points coincide (readable in print) */
-function sfpvDemand(pts,mx,showScale){
+function sfpvDemand(pts,mx,showScale,Mr,Pr){
  const lab={},txt=pts.map((z,k)=>{const key=f2(z.P)+'|'+f2(mx(z));if(lab[key]){lab[key].push(k+1);return '';}lab[key]=[k+1];return key;});
- const text=txt.map(key=>key?lab[key].join(','):''), cmax=sfpvRmax(pts), fin=pts.map(z=>isFinite(z.ratio)), tr=[];
+ const text=sfpvThin(pts,mx,txt.map(key=>key?lab[key].join(','):''),Mr,Pr), cmax=sfpvRmax(pts), fin=pts.map(z=>isFinite(z.ratio)), tr=[];
  const I=pts.map((z,k)=>k).filter(k=>fin[k]), J=pts.map((z,k)=>k).filter(k=>!fin[k]);
- if(I.length)tr.push({x:I.map(k=>mx(pts[k])),y:I.map(k=>pts[k].P),type:'scatter',mode:'markers+text',name:'LRFD combinations (colour = ratio)',
-  text:I.map(k=>text[k]),textposition:'top center',textfont:{size:9},hovertext:I.map(k=>sfpvHover(pts[k])),hoverinfo:'text',
+ if(I.length)tr.push({x:I.map(k=>mx(pts[k])),y:I.map(k=>pts[k].P),type:'scatter',mode:'markers+text',name:'LRFD combinations',
+  text:I.map(k=>text[k]),textposition:'middle right',textfont:{size:10.5},hovertext:I.map(k=>sfpvHover(pts[k])),hoverinfo:'text',
   marker:{size:9,color:I.map(k=>pts[k].ratio),cmin:0,cmax,colorscale:sfpvScale(cmax),showscale:!!showScale,
    colorbar:showScale?{title:{text:'ratio',side:'top'},thickness:10,len:0.6,x:1.02,y:0.5}:undefined,line:{color:I.map(k=>pts[k].ratio>1?'#7f0000':'#333'),width:I.map(k=>pts[k].ratio>1?2:1)}}});
  if(J.length)tr.push({x:J.map(k=>mx(pts[k])),y:J.map(k=>pts[k].P),type:'scatter',mode:'markers+text',name:'ratio not computed / ∞',
-  text:J.map(k=>text[k]),textposition:'top center',textfont:{size:9},hovertext:J.map(k=>sfpvHover(pts[k])),hoverinfo:'text',marker:{size:10,symbol:'x',color:'#8b0000'}});
+  text:J.map(k=>text[k]),textposition:'middle right',textfont:{size:10.5},hovertext:J.map(k=>sfpvHover(pts[k])),hoverinfo:'text',marker:{size:10,symbol:'x',color:'#8b0000'}});
  return tr;}
 /* (a) uniaxial P–M diagram about one axis (ax 'x': P–M_x, NA angle 90 deg; 'y': P–M_y, NA angle 0) */
 function sfpmPlotAxis(id,S,pts,ax,o){
  o=o||{};const font={family:'Times New Roman',size:12}, ang=ax==='x'?Math.PI/2:0, C=sfpmAxisCurve(S,ang), B=sfpmBalanced(S,ang);
  const mx=z=>Math.abs(ax==='x'?z.Mx:z.My), Mmax=Math.max(...C.map(q=>q.M),...pts.map(mx)), Pmin=Math.min(S.Pt,...pts.map(z=>z.P));
  const tr=[
-  {x:C.map(q=>q.M),y:C.map(q=>q.Pn),type:'scatter',mode:'lines',name:'nominal (M_n, P_n)',line:{color:'#888',width:1.5,dash:'dash'},hovertemplate:'M_n = %{x:.1f} k-ft<br>P_n = %{y:.1f} k<extra>nominal</extra>'},
-  {x:C.map(q=>q.phiM),y:C.map(q=>q.phiPn),type:'scatter',mode:'lines',name:'design (φM_n, φP_n)',line:{color:'#1f4e8c',width:2.5},
+  {x:C.map(q=>q.M),y:C.map(q=>q.Pn),type:'scatter',mode:'lines',name:'nominal (M<sub>n</sub>, P<sub>n</sub>)',line:{color:'#888',width:1.5,dash:'dash'},hovertemplate:'M<sub>n</sub> = %{x:.1f} k-ft<br>P<sub>n</sub> = %{y:.1f} k<extra>nominal</extra>'},
+  {x:C.map(q=>q.phiM),y:C.map(q=>q.phiPn),type:'scatter',mode:'lines',name:'design (φM<sub>n</sub>, φP<sub>n</sub>)',line:{color:'#1f4e8c',width:2.5},
    customdata:C.map(q=>q.phi),hovertemplate:'φM_n = %{x:.1f} k-ft<br>φP_n = %{y:.1f} k<br>φ = %{customdata:.3f}<extra>design</extra>'},
-  {x:[B.M,B.phi*B.M],y:[B.Pn,B.phi*B.Pn],type:'scatter',mode:'markers+text',name:'balanced point (ε_t = ε_ty)',text:['','balanced'],textposition:'middle right',textfont:{size:10},
+  {x:[B.M,B.phi*B.M],y:[B.Pn,B.phi*B.Pn],type:'scatter',mode:'markers+text',name:'balanced (ε<sub>t</sub> = ε<sub>ty</sub>)',text:['','balanced'],textposition:'middle right',textfont:{size:10.5},
    marker:{symbol:['diamond-open','diamond'],size:10,color:'#000'},hovertemplate:'balanced, c_b = '+f2(B.cb)+' in<br>M = %{x:.1f} k-ft<br>P = %{y:.1f} k<extra></extra>'},
-  ...sfpvDemand(pts,mx,o.scale)];
- sfpPlot(id,tr,{font,title:{text:(o.title||S.label)+' — P–M'+(ax==='x'?'x (about x)':'y (about y)'),font:{size:12}},margin:{t:34,r:o.scale?70:20,l:60,b:40},
-  xaxis:{title:(ax==='x'?'M_x':'M_y')+' (k-ft)',rangemode:'tozero',range:[0,1.12*Mmax]},yaxis:{title:'P (kip)',zeroline:true,zerolinewidth:1.5},
+  ...sfpvDemand(pts,mx,o.scale,Mmax,Math.max(...C.map(q=>q.Pn))-Pmin)];
+ sfpPlot(id,tr,{font,title:{text:(o.title||S.label)+', P–M<sub>'+(ax==='x'?'x':'y')+'</sub> (about '+(ax==='x'?'x':'y')+')',font:{size:13}},margin:{t:38,r:o.scale?70:20,l:60,b:102},
+  xaxis:{title:{text:(ax==='x'?'M<sub>x</sub>':'M<sub>y</sub>')+' (k-ft)',standoff:6},range:[-0.035*Mmax,1.12*Mmax],zeroline:true,zerolinewidth:1.2,gridcolor:SFGP.grid},yaxis:{title:{text:'P (kip), compression +',standoff:6},zeroline:true,zerolinewidth:1.5,gridcolor:SFGP.grid},
   shapes:[{type:'rect',xref:'paper',x0:0,x1:1,yref:'y',y0:Math.min(Pmin,S.Pt)*1.05,y1:0,fillcolor:'rgba(198,40,40,0.06)',line:{width:0},layer:'below'},
    {type:'line',xref:'paper',x0:0,x1:1,yref:'y',y0:S.phiPnMax,y1:S.phiPnMax,line:{color:'#c62828',width:1,dash:'dot'}}],
-  annotations:[{xref:'paper',x:0.99,y:S.phiPnMax,yref:'y',xanchor:'right',yanchor:'bottom',showarrow:false,text:'φP_n,max = '+f2(S.phiPnMax)+' k',font:{size:10,color:'#c62828'}},
+  annotations:[{xref:'paper',x:0.99,y:S.phiPnMax,yref:'y',xanchor:'right',yanchor:'bottom',showarrow:false,text:'φP<sub>n,max</sub> = '+f2(S.phiPnMax)+' k',font:{size:10.5,color:'#c62828'}},
    {xref:'paper',x:0.99,y:S.Pt*0.5,yref:'y',xanchor:'right',showarrow:false,text:'tension',font:{size:10,color:'#a33'}}],
-  legend:{orientation:'h',y:-0.2,font:{size:10}}},SFPV_CFG);
+  legend:{orientation:'h',x:0,xanchor:'left',y:0,yref:'container',yanchor:'bottom',font:{size:10.5}}},SFPV_CFG);
  return {C,B};}
 /* (b) design P–M curve along the moment direction theta of one demand (the curve its ratio is measured on: at constant P_u) */
 function sfpmPlotTheta(id,S,g,o){
  o=o||{};const font={family:'Times New Roman',size:12}, th=g&&g.theta!=null?g.theta:0, C=sfpmThetaCurve(S,th,o.n||36);
- const tr=[{x:C.map(q=>q.M),y:C.map(q=>q.P),type:'scatter',mode:'lines',name:'design |φM_n|_θ at each P (θ = '+f2(th)+'°)',line:{color:'#6a3d9a',width:2.5},
+ const tr=[{x:C.map(q=>q.M),y:C.map(q=>q.P),type:'scatter',mode:'lines',name:'design |φM<sub>n</sub>|<sub>θ</sub> at each P (θ = '+f2(th)+'°)',line:{color:'#6a3d9a',width:2.5},
   hovertemplate:'|φM_n|_θ = %{x:.1f} k-ft<br>P = %{y:.1f} k<extra></extra>'}], ann=[];
  if(g){const Md=Math.hypot(g.Mx,g.My);
   if(g.mode==='radial'&&g.Rc!=null){tr.push({x:[0,g.Rc],y:[g.P,g.P],type:'scatter',mode:'lines+markers',name:'capacity at P_u = '+f2(g.P)+' k: '+f2(g.Rc)+' k-ft',line:{color:'#6a3d9a',dash:'dot',width:1},marker:{size:[0,8],color:'#6a3d9a',symbol:'circle-open'},hoverinfo:'skip'});
-   ann.push({x:g.Rc,y:g.P,xref:'x',yref:'y',ax:30,ay:-26,text:'ratio = '+f2(Md)+' / '+f2(g.Rc)+' = '+f3(g.ratio),font:{size:10},arrowsize:0.7});}
+   ann.push({x:g.Rc,y:g.P,xref:'x',yref:'y',ax:30,ay:-26,text:'D/C = '+f2(Md)+' / '+f2(g.Rc)+' = '+f3(g.ratio),font:{size:10},arrowsize:0.7});}
   tr.push({x:[Md],y:[g.P],type:'scatter',mode:'markers+text',name:'governing demand: '+g.name,text:['|M_u|'],textposition:'top left',textfont:{size:10},
    marker:{size:11,color:isFinite(g.ratio)&&g.ratio<=1?'#1a9850':'#b2182b',line:{color:'#333',width:1}},hovertext:[sfpvHover(g)],hoverinfo:'text'});}
- sfpPlot(id,tr,{font,title:{text:(o.title||S.label)+' — P–M along θ = '+f2(th)+'°'+(g?' ('+g.name+')':''),font:{size:12}},margin:{t:34,r:20,l:60,b:40},
-  xaxis:{title:'|M| in the direction θ (k-ft)',rangemode:'tozero'},yaxis:{title:'P (kip)',zeroline:true,zerolinewidth:1.5},
+ sfpPlot(id,tr,{font,title:{text:(o.title||S.label)+' — P–M along θ = '+f2(th)+'°'+(g?' ('+g.name+')':''),font:{size:13}},margin:{t:38,r:20,l:60,b:102},
+  xaxis:{title:{text:'|M| in the direction θ (k-ft)',standoff:6},rangemode:'tozero'},yaxis:{title:'P (kip)',zeroline:true,zerolinewidth:1.5},
   shapes:[{type:'line',xref:'paper',x0:0,x1:1,yref:'y',y0:S.phiPnMax,y1:S.phiPnMax,line:{color:'#c62828',width:1,dash:'dot'}}],annotations:ann,
-  legend:{orientation:'h',y:-0.2,font:{size:10}}},SFPV_CFG);}
+  legend:{orientation:'h',x:0,xanchor:'left',y:0,yref:'container',yanchor:'bottom',font:{size:10.5}}},SFPV_CFG);}
 /* (c) 3D phi failure surface (M_y, M_x, P) from load contours, with the demand points */
 function sfpmPlot3D(id,S,pts,o){
  o=o||{};const R3=sfpmSurface(S,o.nP||24,o.nA||36);
@@ -4257,7 +4239,7 @@ function sfpmPlot3D(id,S,pts,o){
   marker:{size:5,color:fin.map(z=>z.ratio),cmin:0,cmax,colorscale:sfpvScale(cmax),showscale:true,colorbar:{title:{text:'ratio'},thickness:10,len:0.6},line:{color:'#333',width:1}}});
  if(inf.length)tr.push({type:'scatter3d',mode:'markers',name:'ratio not computed / ∞',x:inf.map(z=>z.My),y:inf.map(z=>z.Mx),z:inf.map(z=>z.P),text:inf.map(sfpvHover),hoverinfo:'text',marker:{size:5,symbol:'x',color:'#8b0000'}});
  sfpPlot(id,tr,{font:{family:'Times New Roman',size:12},title:{text:(o.title||S.label)+' — φ failure surface',font:{size:12}},margin:{t:34,l:0,r:0,b:0},showlegend:false,
-  scene:{xaxis:{title:'M_y (k-ft)'},yaxis:{title:'M_x (k-ft)'},zaxis:{title:'P (kip)'},aspectmode:'cube',camera:{eye:{x:1.6,y:1.6,z:0.9}}}},SFPV_CFG);}
+  scene:{xaxis:{title:{text:'M<sub>y</sub> (k-ft)'}},yaxis:{title:{text:'M<sub>x</sub> (k-ft)'}},zaxis:{title:'P (kip)'},aspectmode:'cube',camera:{eye:{x:1.6,y:1.6,z:0.9}}}},SFPV_CFG);}
 /* per-pedestal view selector (SFPV): the chosen view per pedestal, kept for the session only */
 const SFPMV={};
 function sfpmViewOf(i){return SFPMV[i]||'ux';}
@@ -4270,106 +4252,117 @@ function sfpmApply(w,v){
 function sfpmPedSec(pd){return sfpmSec(pd.pmBars,pd.bx,pd.by,pd.fc,pd.fy,pd.phiPn_max,pd.label);}
 function sfpmPedPts(pd){const rat=pd.pmRat||[];return pd.pmPts.map((p,k)=>({name:p.name,P:p.P,Mx:p.Mx,My:p.My,ratio:rat[k]?rat[k].ratio:NaN,mode:rat[k]?rat[k].mode:''}));}
 function sfpmDraw3D(i){const pd=P2.pedDes[i];sfpmPlot3D('plot-pm3-'+i,sfpmPedSec(pd),sfpmPedPts(pd));}
+/* SFGX (2026-12-24): layouts of the by-combination charts. One row per combination, so the names read level and each value stands beside
+   its own mark; the height follows the number of rows. Display only. */
+const SFGP={cfg:{responsive:true,displaylogo:false},font:{family:'Times New Roman, Times, serif',size:12},grid:'#e6e9ec',ink:'#1f2933',
+ h:(id,px)=>{const e=document.getElementById(id);if(e)e.style.height=Math.round(px)+'px';return e;},
+ rows:(names,o)=>Object.assign({type:'category',categoryorder:'array',categoryarray:names.slice().reverse(),automargin:true,tickfont:{size:11},ticks:'',showgrid:true,gridcolor:'#f0f2f4'},o)};
+function sfgPlotDcr(names){
+ const A=R.asd,fin=A.map(a=>a.DCR).filter(v=>v!==null&&isFinite(v)),big=Math.max(1.5,1.1*Math.max(0,...fin)),v=A.map(a=>a.DCR===null?0:isFinite(a.DCR)?a.DCR:a.DCR===Infinity?big:0),hi=Math.max(1.12,1.14*Math.max(...v,0));
+ SFGP.h('plot-dcr',96+22*names.length);
+ sfpPlot('plot-dcr',[{y:names,x:v,type:'bar',orientation:'h',showlegend:false,marker:{color:A.map((a,i)=>v[i]>1?'#b3261e':a===R.govBear?'#1d4f91':'#9db9d6')},text:A.map(a=>a.DCR===null?'n/a':f2(a.DCR)),textposition:'outside',cliponaxis:false,textfont:{size:11,color:SFGP.ink},hovertemplate:'%{y}<br>D/C = %{text}<extra></extra>'}],
+  {font:SFGP.font,bargap:0.35,margin:{t:44,b:42,l:60,r:40},title:{text:'Bearing D/C by service combination (dark: governing; red: above 1.0)',font:{size:13},x:0,xref:'paper',xanchor:'left'},
+   xaxis:{title:{text:'D/C = q<sub>max</sub> / allowable',standoff:6},range:[0,hi],gridcolor:SFGP.grid,zeroline:true,zerolinecolor:'#9aa3ab',fixedrange:true},yaxis:SFGP.rows(names,{fixedrange:true}),
+   shapes:[{type:'line',xref:'x',yref:'paper',x0:1,x1:1,y0:0,y1:1,line:{color:'#b3261e',width:1.5,dash:'dash'}}],annotations:[{x:1,y:1,xref:'x',yref:'paper',yanchor:'bottom',text:'limit 1.0',showarrow:false,font:{size:11,color:'#b3261e'}}]},SFGP.cfg);
+}
+function sfgPlotFS(names){
+ const A=R.asd,cap=20,tO=num(state.stab.FSot),tS=num(state.stab.FSsl);
+ const S=[['Overturning (least edge)',a=>a.otMin.FS,'#2a78d6','circle'],['Sliding, x',a=>a.FSslx,'#c2610c','square'],['Sliding, y',a=>a.FSsly,'#1b9e77','triangle-up'],['Sliding, resultant',a=>a.FSslr,'#8e44ad','diamond-open']];
+ const all=A.flatMap(a=>S.map(s=>s[1](a))).filter(v=>v>0&&isFinite(v)),lo=Math.max(0.05,Math.min(0.9,0.85*Math.min(...all,1))),px=v=>Math.max(lo,Math.min(cap,v));
+ const tick=[0.1,0.2,0.5,1,1.5,2,3,5,10,20].filter(v=>v>=lo*0.99);
+ SFGP.h('plot-fs',130+22*names.length);
+ const ln=(x,c,d)=>({type:'line',xref:'x',yref:'paper',x0:x,x1:x,y0:0,y1:1,line:{color:c,width:1.5,dash:d}}),an=(x,s,c,xa)=>({x:Math.log10(x),y:1,xref:'x',yref:'paper',yanchor:'bottom',xanchor:xa,text:s,showarrow:false,font:{size:11,color:c}});
+ const one=Math.abs(tO-tS)<1e-9;
+ sfpPlot('plot-fs',S.map(s=>({y:names,x:A.map(a=>px(s[1](a))),type:'scatter',mode:'markers',name:s[0],marker:{color:s[2],symbol:s[3],size:9,line:{width:s[3]==='diamond-open'?1.8:1,color:s[3]==='diamond-open'?s[2]:'#fff'}},customdata:A.map(a=>f2(s[1](a))),hovertemplate:'%{y}<br>'+s[0]+': FS = %{customdata}<extra></extra>'})),
+  {font:SFGP.font,margin:{t:64,b:70,l:60,r:30},title:{text:'Stability factors of safety by service combination (log scale; 20 and above drawn at 20)',font:{size:13},x:0,xref:'paper',xanchor:'left',y:0.99,yanchor:'top'},
+   xaxis:{type:'log',range:[Math.log10(lo),Math.log10(cap*1.06)],tickvals:tick,ticktext:tick.map(v=>v===cap?'≥ 20':String(v)),gridcolor:SFGP.grid,title:{text:'factor of safety',standoff:6},fixedrange:true},yaxis:SFGP.rows(names,{fixedrange:true}),
+   shapes:one?[ln(tO,'#b3261e','dash')]:[ln(tO,'#b3261e','dash'),ln(tS,'#7a4b00','dot')],
+   annotations:one?[an(tO,'required '+f2(tO),'#b3261e','center')]:[an(tO,'overturning '+f2(tO),'#b3261e',tO>tS?'left':'right'),an(tS,'sliding '+f2(tS),'#7a4b00',tO>tS?'right':'left')],
+   legend:{orientation:'h',x:0,xanchor:'left',y:0,yref:'container',yanchor:'bottom',font:{size:11}}},SFGP.cfg);
+}
+/* the pressure map: q ≥ 0 of the plane of the selected combination on the plan, with isobars, the pedestals, the kern, the resultant and
+   the part of the base without contact; axes limited to the footing at one scale */
+function sfgPlotHeat(bear,r,title,ann){
+ const {B,L}=R,bp=bear.plane,N=80,xs=[],ys=[],z=[],G=SFG;
+ for(let i=0;i<=N;i++){xs.push(-B/2+B*i/N);ys.push(-L/2+L*i/N);}
+ let qm=0;for(let j=0;j<=N;j++)z.push(xs.map(x=>{const q=Math.max(0,bp.q0+bp.gx*x+bp.gy*ys[j]);qm=Math.max(qm,q);return q;}));
+ const e=document.getElementById('plot-heat'),W=(e&&e.clientWidth)||700,mt=48,mb=88,mw=170,H=Math.max(360,Math.min(560,mt+mb+(W-2*mw)*L/B)),pw=Math.min(W-2*mw,(H-mt-mb)*B/L*1.0);
+ SFGP.h('plot-heat',H);
+ const T=[{x:xs,y:ys,z,type:'heatmap',zmin:0,zmax:Math.max(qm,1e-6),zsmooth:'best',colorscale:G.RAMP.map((c,i)=>[i/(G.RAMP.length-1),c]),colorbar:{title:{text:'q (ksf)',side:'top'},thickness:14,len:0.9,x:1.03},hovertemplate:'x = %{x:.2f} ft<br>y = %{y:.2f} ft<br>q = %{z:.2f} ksf<extra></extra>'}];
+ const span=Math.abs(bp.gx)*B+Math.abs(bp.gy)*L;
+ if(span>0.02*qm){const st=sftsNice(Math.min(span,qm)/5);T.push({x:xs,y:ys,z,type:'contour',autocontour:false,contours:{coloring:'none',start:st,end:qm,size:st,showlabels:true,labelfont:{size:11,color:'#0d2238'}},line:{color:'rgba(13,34,56,0.55)',width:1},showscale:false,hoverinfo:'skip',showlegend:false});}
+ const poly=(P,o)=>T.push(Object.assign({x:P.map(p=>p[0]).concat(P[0][0]),y:P.map(p=>p[1]).concat(P[0][1]),type:'scatter',mode:'lines',hoverinfo:'skip'},o)), rect=[[-B/2,-L/2],[B/2,-L/2],[B/2,L/2],[-B/2,L/2]];
+ const off=bear.mode==='partial'?G.clip(rect,-bp.gx,-bp.gy,-bp.q0):[];
+ if(off.length>2)poly(off,{fill:'toself',fillcolor:'#f3efe6',line:{color:'#c2410c',width:1.5},name:'no contact (q = 0)'});
+ poly([[B/6,0],[0,L/6],[-B/6,0],[0,-L/6]],{line:{color:'#1b7f4d',width:1.6,dash:'dash'},name:'kern'});
+ (R.peds||[]).forEach(p=>poly([[p.x-p.bx/2,p.y-p.by/2],[p.x+p.bx/2,p.y-p.by/2],[p.x+p.bx/2,p.y+p.by/2],[p.x-p.bx/2,p.y+p.by/2]],{fill:'toself',fillcolor:'rgba(255,255,255,0.82)',line:{color:'#333',width:1.2},showlegend:false}));
+ T.push({x:R.peds.map(p=>p.x),y:R.peds.map(p=>p.y),type:'scatter',mode:'text',text:R.peds.map(p=>sfEsc(p.label)),textfont:{size:11,color:SFGP.ink},hoverinfo:'skip',showlegend:false});
+ T.push({x:[r.ex],y:[r.ey],type:'scatter',mode:'markers',name:'resultant ΣP',marker:{symbol:'circle-x-open',size:13,color:'#c2410c',line:{width:2.2,color:'#c2410c'}},hovertemplate:'ΣP = '+f2(r.P)+' k<br>e_x = '+f2(r.ex)+' ft, e_y = '+f2(r.ey)+' ft<extra></extra>'});
+ const px=0.03*Math.max(B,L);
+ sfpPlot('plot-heat',T,{font:SFGP.font,title:{text:title,font:{size:13},x:0.5,xanchor:'center'},margin:{t:mt,b:mb,l:Math.max(60,(W-pw)/2),r:Math.max(90,(W-pw)/2)},
+  xaxis:{title:{text:'x (ft)',standoff:4},range:[-B/2-px,B/2+px],scaleanchor:'y',constrain:'domain',showgrid:false,zeroline:false,ticks:'outside'},yaxis:{title:{text:'y (ft)',standoff:4},range:[-L/2-px,L/2+px],constrain:'domain',showgrid:false,zeroline:false,ticks:'outside'},
+  legend:{orientation:'h',x:0.5,xanchor:'center',y:0,yref:'container',yanchor:'bottom',font:{size:11}},annotations:ann},SFGP.cfg);
+}
+/* shear and moment along one direction: two panels on one x axis (each quantity its own scale), the pedestals as bands. With no
+   combination picked each panel shows the combination that governs it: V the largest V_u/φV_c, M the largest sagging and, where the
+   footing hogs, the largest hogging moment (dashed). Until 2026-12-24 both curves were those of the moment-governing combination, so the
+   shear marker did not carry the governing V_u. */
+function sfgPlotVM(dir){
+ const id='plot-vm-'+dir,des=(dir==='x')?P2.desX:P2.desY;
+ let sel=null;if(SEL.lrfd!=null&&R.lrfd[SEL.lrfd])sel=P2.combos.find(c=>c.cb.name===R.lrfd[SEL.lrfd].cb.name)||null;
+ const cM=sel||des.govPos||P2.combos[0],cV=sel||(des.govV&&des.govV.pp?des.govV:null)||cM,hg=des.MuNeg>0.01,cN=sel?null:(hg&&des.govNeg&&des.govNeg!==cM?des.govNeg:null);
+ if(!cM)return;
+ const bV=P2.beamDiagram(dir,cV.pp,cV.nr),bM=cM===cV?bV:P2.beamDiagram(dir,cM.pp,cM.nr),bN=cN?P2.beamDiagram(dir,cN.pp,cN.nr):null;
+ const at=(bd,a,x)=>{let i=1;while(i<bd.xs.length-1&&bd.xs[i]<x)i++;const t=(x-bd.xs[i-1])/(bd.xs[i]-bd.xs[i-1]);return a[i-1]+t*(a[i]-a[i-1]);};
+ const span=(dir==='x')?R.B:R.L,Vm=Math.max(...bV.V.map(Math.abs)),Mm=Math.max(...bM.M.map(Math.abs),...(bN?bN.M.map(Math.abs):[0])),flat=Vm===0&&Mm===0;
+ const cSag='#b3261e',cHog='#1d4f91',cV0='#1f6f43',T=[],A=[],S=[];
+ const curve=(bd,a,y,c,nm,dash)=>T.push({x:bd.xs,y:a,yaxis:y,type:'scatter',mode:'lines',line:{color:c,width:2,dash:dash||'solid'},fill:dash?undefined:'tozeroy',fillcolor:dash?undefined:c+'14',name:nm,hovertemplate:dir+' = %{x:.2f} ft<br>'+nm+' = %{y:.2f}<extra></extra>'});
+ curve(bV,bV.V,'y',cV0,'V (k)');curve(bM,bM.M,'y2',cSag,'M (k-ft)');if(bN)curve(bN,bN.M,'y2',cHog,'M (k-ft), '+cN.cb.name,'dash');
+ const mark=(x,v,y,c,sy,s)=>{if(x===null||x===undefined||flat)return;T.push({x:[x],y:[v],yaxis:y,type:'scatter',mode:'markers',marker:{size:10,color:c,symbol:sy,line:{color:'#fff',width:1.5}},hovertemplate:s+' at '+dir+' = '+f2(x)+' ft<extra></extra>'});
+  A.push({x,y:v,xref:'x',yref:y,text:s+'<br>at '+dir+' = '+SFG.f(x)+' ft',showarrow:true,arrowhead:0,arrowwidth:1,arrowcolor:c,ax:x>0?-52:52,ay:v>=0?-26:26,font:{size:11,color:c},bgcolor:'rgba(255,255,255,0.85)',align:'center'});};
+ if(!des.oneWayOutside){const a=at(bV,bV.V,des.govVloc||0),v=!sel&&cV===des.govV?Math.sign(a||1)*des.maxV:a;mark(des.govVloc,v,'y',cV0,'circle','V<sub>u</sub> = '+f2(Math.abs(v))+' k');}
+ if(des.govMloc!=null){const v=!sel&&cM===des.govPos?des.MuPos:at(bM,bM.M,des.govMloc);mark(des.govMloc,v,'y2',cSag,'diamond','M<sub>u</sub> = '+f2(Math.abs(v))+' k-ft');}
+ if(hg&&des.govNegLoc!=null){const b=bN||bM,v=sel?at(b,b.M,des.govNegLoc):-des.MuNeg;mark(des.govNegLoc,v,'y2',cHog,'diamond','M<sub>u</sub> = '+SFG.f(v)+' k-ft');}
+ /* capacities where they fit the scale, else in the panel heading */
+ const cap=(v,m,y,c,s)=>{if(!(Math.abs(v)>0)||flat)return '';if(Math.abs(v)<=2.2*m){S.push({type:'line',xref:'x',yref:y,x0:-span/2,x1:span/2,y0:v,y1:v,line:{color:c,width:1.3,dash:'dot'}});if(v>0||y==='y2')A.push({x:-span/2,y:v,xref:'x',yref:y,text:s,showarrow:false,xanchor:'left',yanchor:v>0?'bottom':'top',font:{size:10.5,color:c}});return '';}return s;};
+ const off=[];if(!des.oneWayOutside&&des.phiV>0){off.push(cap(des.phiV,Vm,'y',cV0,'φV<sub>c</sub> = '+f2(des.phiV)+' k'));cap(-des.phiV,Vm,'y',cV0,'');}
+ const offM=des.plain?[]:[cap(des.capBot.phiMn/12,Mm,'y2',cSag,'φM<sub>n</sub> bottom bars = '+f2(des.capBot.phiMn/12)+' k-ft'),hg&&des.topProvided?cap(-des.capTop.phiMn/12,Mm,'y2',cHog,'φM<sub>n</sub> top bars = '+f2(des.capTop.phiMn/12)+' k-ft'):''];
+ const more=a=>{const q=a.filter(Boolean);return q.length?'; off scale: '+q.join(', '):'';},hd=(y,s)=>A.push({x:0,y,xref:'paper',yref:'paper',xanchor:'left',yanchor:'bottom',showarrow:false,text:s,font:{size:12,color:SFGP.ink}});
+ hd(1.0,'<b>Shear V (k)</b>, '+sfEsc(cV.cb.name)+(sel?' (selected)':' (governs one-way shear)')+more(off));
+ hd(0.445,'<b>Moment M (k-ft), sagging +</b>, '+sfEsc(cM.cb.name)+(sel?' (selected)':bN?' (governs sagging); dashed: '+sfEsc(cN.cb.name)+' (governs hogging)':' (governs)')+more(offM));
+ const seen={};(R.peds||[]).forEach(p=>{const c=(dir==='x')?p.x:p.y,w=(dir==='x')?p.bx:p.by,k=f2(c)+'|'+f2(w);(seen[k]=seen[k]||{c,w,l:[]}).l.push(p.label);});
+ Object.values(seen).forEach(q=>{['y','y2'].forEach(y=>S.push({type:'rect',xref:'x',yref:y+' domain',x0:q.c-q.w/2,x1:q.c+q.w/2,y0:0,y1:1,fillcolor:'#8b949e',opacity:0.16,line:{width:0},layer:'below'}));
+  A.push({x:q.c,y:0.575,xref:'x',yref:'paper',yanchor:'top',showarrow:false,text:sfEsc(q.l.join(', ')),font:{size:10.5,color:'#59636e'}});});
+ if(flat)A.push({x:0.5,y:0.78,xref:'paper',yref:'paper',showarrow:false,text:'V = 0.00 k, M = 0.00 k-ft throughout: every bearing element spans the full footing width in '+dir+', so there is no net transverse shear or moment',font:{color:'#555',size:11}});
+ const rg=m=>flat?[-1,1]:undefined;
+ SFGP.h(id,500);
+ sfpPlot(id,T,{font:SFGP.font,showlegend:false,margin:{t:36,b:46,l:64,r:24},hovermode:'closest',
+  xaxis:{title:{text:dir+' (ft)',standoff:6},range:[-span/2,span/2],anchor:'y2',gridcolor:SFGP.grid,zeroline:false},
+  yaxis:{domain:[0.58,0.985],range:rg(),gridcolor:SFGP.grid,zeroline:true,zerolinecolor:'#59636e',zerolinewidth:1.4,automargin:true},
+  yaxis2:{domain:[0,0.44],range:rg(),gridcolor:SFGP.grid,zeroline:true,zerolinecolor:'#59636e',zerolinewidth:1.4,automargin:true},shapes:S,annotations:A},SFGP.cfg);
+}
 function renderPlots(){
  if(R.fatal)return;
  SFPLT.skip=false;
  const font={family:'Times New Roman',size:12};
  /* DCR bar */
  const names=R.asd.map((a,i)=>(i+1)+'. '+a.cb.name);
- /* SFNB-2: a D/C of \u221e is drawn as a red bar above the tallest finite one (at least 1.5), labelled \u221e */
- const dFin=R.asd.map(a=>a.DCR).filter(v=>v!==null&&isFinite(v)), dTop=Math.max(1.5,1.1*Math.max(0,...dFin));
- const dcrs=R.asd.map(a=>a.DCR===null?0:(isFinite(a.DCR)?a.DCR:(a.DCR===Infinity?dTop:0)));
- if(sfpOn('plot-dcr'))sfpPlot('plot-dcr',[
-  {x:names,y:dcrs,type:'bar',name:'Bearing DCR',marker:{color:dcrs.map(v=>v>1?'#c62828':'#4a6f9b')},...(R.asd.some(a=>a.DCR===Infinity)?{text:R.asd.map(a=>a.DCR===Infinity?'\u221e':''),textposition:'outside'}:{})},
-  {x:names,y:names.map(()=>1),type:'scatter',mode:'lines',name:'DCR = 1.0',line:{color:'#c00',dash:'dash'}}],
-  {font,margin:{t:20,b:130},xaxis:{title:'Service combination',tickangle:-40,tickfont:{size:9}},yaxis:{title:'Bearing DCR'},legend:{orientation:'h'}},{responsive:true,displaylogo:false});
+ if(sfpOn('plot-dcr'))sfgPlotDcr(names);   /* SFNB-2: a D/C of ∞ is drawn above the tallest finite one (at least 1.5), labelled ∞ */
  /* heatmap */
  const hv=sfdLrView();   /* SFLS: an LRFD (factored) combination selected on the Bearing tab is plotted instead, reference only */
  const hs=R.govBear?selASD(R.govBear):null;   /* SFHS: else the selected service combination (governing by default) */
  if(sfpOn('plot-heat')&&R.govBear&&(hv?hv.bear:hs.bear).plane){
-  const bp=(hv?hv.bear:hs.bear).plane,{B,L}=R,N=60;
-  const xs=[],ys=[],z=[];
-  for(let i=0;i<=N;i++)xs.push(-B/2+B*i/N);
-  for(let j=0;j<=N;j++)ys.push(-L/2+L*j/N);
-  for(let j=0;j<=N;j++){const row=[];for(let i=0;i<=N;i++){row.push(Math.max(0,bp.q0+bp.gx*xs[i]+bp.gy*ys[j]));}z.push(row);}
   /* SFQC: the solver's corner pressures, labelled just inside each corner (inside the plot area, clear of the colour scale) */
   const qcAnn=(sfqcRows(hv?hv.bear:hs.bear)||[]).map(c=>({x:c.x,y:c.y,xref:'x',yref:'y',text:'q'+SFQC_SUB[c.i]+' = '+sfqcTxt(c),showarrow:false,
    xanchor:c.sx>0?'right':'left',yanchor:c.sy>0?'top':'bottom',xshift:-4*c.sx,yshift:-4*c.sy,bgcolor:'rgba(255,255,255,0.85)',bordercolor:'#444',borderwidth:1,borderpad:2,font:{size:11,color:'#111'}}));
-  sfpPlot('plot-heat',[{x:xs,y:ys,z:z,type:'heatmap',colorscale:[[0,'#1a9850'],[0.5,'#fee08b'],[1,'#d73027']],reversescale:false,colorbar:{title:'q (ksf)'},hovertemplate:'x=%{x:.2f} ft<br>y=%{y:.2f} ft<br>q=%{z:.2f} ksf<extra></extra>'}],
-  {font,title:{text:hv?'Base pressure \u2014 LRFD (factored), reference only: '+hv.cb.name+'  (green = min, red = max)':hs===R.govBear?'Base pressure \u2014 governing combination: '+R.govBear.cb.name+'  (green = min, red = max)':'Base pressure \u2014 selected service combination: '+hs.cb.name+' (governing: '+R.govBear.cb.name+')  (green = min, red = max)',font:{size:12}},margin:{t:30},xaxis:{title:'x (ft)',scaleanchor:'y'},yaxis:{title:'y (ft)'},annotations:qcAnn},{responsive:true,displaylogo:false});
+  const {B,L}=R;
+  sfgPlotHeat(hv?hv.bear:hs.bear,hv?hv.r:hs.r,hv?'Base pressure q (ksf), LRFD factored, reference only: '+hv.cb.name:hs===R.govBear?'Base pressure q (ksf), governing service combination: '+R.govBear.cb.name:'Base pressure q (ksf), selected service combination: '+hs.cb.name+' (governing: '+R.govBear.cb.name+')',qcAnn);
   sfqcFit('plot-heat',B,L,qcAnn.map(a=>a.text));   /* SFQC; SFQL: the full texts */
  }
  /* FS chart */
- if(sfpOn('plot-fs')){
-  const fsot=R.asd.map(a=>Math.min(a.otMin.FS,20));
-  const fsx=R.asd.map(a=>Math.min(a.FSslx,20));
-  const fsy=R.asd.map(a=>Math.min(a.FSsly,20));
-  const fsr=R.asd.map(a=>Math.min(a.FSslr,20));
-  sfpPlot('plot-fs',[
-   {x:names,y:fsot,type:'scatter',mode:'lines+markers',name:'FS overturning (min edge)'},
-   {x:names,y:fsx,type:'scatter',mode:'lines+markers',name:'FS sliding x'},
-   {x:names,y:fsy,type:'scatter',mode:'lines+markers',name:'FS sliding y'},
-   {x:names,y:fsr,type:'scatter',mode:'lines+markers',name:'FS sliding resultant'},
-   {x:names,y:names.map(()=>num(state.stab.FSot)),type:'scatter',mode:'lines',name:'FS target OT',line:{dash:'dash',color:'#c00'}},
-   {x:names,y:names.map(()=>num(state.stab.FSsl)),type:'scatter',mode:'lines',name:'FS target sliding',line:{dash:'dot',color:'#e65100'}}],
-   {font,title:{text:'Stability factors of safety by combination (capped at 20 for display)',font:{size:12}},margin:{t:30,b:130},xaxis:{tickangle:-40,tickfont:{size:9}},yaxis:{title:'FS'},legend:{orientation:'h'}},{responsive:true,displaylogo:false});
- }
+ if(sfpOn('plot-fs'))sfgPlotFS(names);
  /* Phase 2 shear/moment envelope diagrams */
- if(P2&&!P2.noCombo){
-  ['x','y'].forEach(dir=>{
-   const elid='plot-vm-'+dir;if(!sfpOn(elid))return;
-   const des=(dir==='x')?P2.desX:P2.desY;
-   let gm=des.govPos||P2.combos[0];
-   // if the user selected a specific LRFD combo, plot that one instead
-   if(SEL.lrfd!=null&&R.lrfd[SEL.lrfd]){
-    const selName=R.lrfd[SEL.lrfd].cb.name;
-    const found=P2.combos.find(c=>c.cb.name===selName);
-    if(found)gm=found;
-   }
-   if(!gm)return;
-   const bd=P2.beamDiagram(dir,gm.pp,gm.nr);
-   const isGov=(gm===(des.govPos||P2.combos[0]));
-   // helper: interpolate a series value at station x
-   const at=(arr,xq)=>{const half=bd.half;const idx=Math.min(bd.xs.length-2,Math.max(0,Math.floor((xq+half)/bd.span*(bd.xs.length-1))));const t2=(xq-bd.xs[idx])/(bd.xs[idx+1]-bd.xs[idx]);return arr[idx]+t2*(arr[idx+1]-arr[idx]);};
-   // CODE critical sections: moment at pedestal face (govMloc), shear at d from face (govVloc).
-   // Fall back to curve peak only if the design didn't record a section (e.g. section outside footing).
-   /* A marker is drawn ONLY where a critical section was actually recorded. Previously a
-      null section fell back to "the largest point on the curve", which on a flat-zero
-      diagram picked whatever station held the biggest rounding residue - a marker that
-      moved from run to run and looked like a real critical section. */
-   const xM=des.govMloc, xV=des.govVloc;
-   const vM=(xM!=null)?at(bd.M,xM):null, vV=(xV!=null)?at(bd.V,xV):null;
-   const maxV=Math.max.apply(null,bd.V.map(Math.abs));
-   const maxM=Math.max.apply(null,bd.M.map(Math.abs));
-   const flat=(maxV===0&&maxM===0);
-   const traces=[
-    {x:bd.xs,y:bd.V,type:'scatter',mode:'lines',name:'Shear V (k)',line:{color:'#4a6f9b'},yaxis:'y1'},
-    {x:bd.xs,y:bd.M,type:'scatter',mode:'lines',name:'Moment M (k-ft)',line:{color:'#c0392b'},yaxis:'y2'}
-   ];
-   if(xV!=null)traces.push({x:[xV],y:[vV],type:'scatter',mode:'markers',name:'crit V (d from face)',marker:{color:'#4a6f9b',size:9,symbol:'circle',line:{color:'#fff',width:1}},yaxis:'y1',hovertemplate:'critical V = '+f2(vV)+' k at '+dir+' = '+f2(xV)+' ft (d from face)<extra></extra>'});
-   if(xM!=null)traces.push({x:[xM],y:[vM],type:'scatter',mode:'markers',name:'crit M (pedestal face)',marker:{color:'#c0392b',size:9,symbol:'diamond',line:{color:'#fff',width:1}},yaxis:'y2',hovertemplate:'critical M = '+f2(vM)+' k-ft at '+dir+' = '+f2(xM)+' ft (pedestal face)<extra></extra>'});
-   const shapes=[];
-   if(xV!=null)shapes.push({type:'line',xref:'x',yref:'paper',x0:xV,x1:xV,y0:0,y1:1,line:{color:'#4a6f9b',width:1,dash:'dot'}});
-   if(xM!=null)shapes.push({type:'line',xref:'x',yref:'paper',x0:xM,x1:xM,y0:0,y1:1,line:{color:'#c0392b',width:1,dash:'dash'}});
-   /* When the two critical sections coincide (or nearly), stacking both labels at y=1
-      overstrikes them into an unreadable blur in the PDF. Offset the second one. */
-   const span=(dir==='x')?R.B:R.L;
-   const collide=(xV!=null&&xM!=null)&&(Math.abs(xV-xM)<0.08*span);
-   const annos=[];
-   if(xV!=null)annos.push({x:xV,y:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:'crit V (d) @ '+f2(xV)+"'",font:{color:'#4a6f9b',size:9}});
-   if(xM!=null)annos.push({x:xM,y:collide?1.075:1,xref:'x',yref:'paper',yanchor:'bottom',showarrow:false,text:'crit M (face) @ '+f2(xM)+"'",font:{color:'#c0392b',size:9}});
-   if(flat)annos.push({x:0.5,y:0.5,xref:'paper',yref:'paper',showarrow:false,
-    text:'V = 0.00 k, M = 0.00 k-ft throughout \u2014 every bearing element spans the full footing width in '+dir+', so there is no net transverse shear or moment',
-    font:{color:'#555',size:10},align:'center'});
-   sfpPlot(elid,traces,
-    {font,title:{text:dir+'-direction shear & moment \u2014 combo: '+gm.cb.name+(isGov?' (governing)':' (selected)'),font:{size:12}},margin:{t:62},
-     xaxis:{title:dir+' (ft)'},
-     yaxis:{title:'V (k)',side:'left',tickformat:'.2f',range:flat?[-1,1]:undefined,zeroline:true},
-     yaxis2:{title:'M (k-ft)',overlaying:'y',side:'right',tickformat:'.2f',range:flat?[-1,1]:undefined},
-     shapes:shapes,annotations:annos,
-     legend:{orientation:'h'}},{responsive:true,displaylogo:false});
-  });
- }
+ if(P2&&!P2.noCombo)['x','y'].forEach(dir=>{if(sfpOn('plot-vm-'+dir))sfgPlotVM(dir);});
  /* biaxial P-M interaction diagrams (one per pedestal) */
  if(P2&&P2.pedDes){
   P2.pedDes.forEach((pd,i)=>{
@@ -4388,15 +4381,15 @@ function renderPlots(){
    const colors=pd.pmPts.map((p,k)=>!rat[k]||isNaN(rat[k].ratio)?'#b8860b':(rat[k].ratio<=1?'#1b8a3a':'#c62828'));
    const tr=[];const g=pd.pmGov;
    if(g&&g.mode==='radial'&&Math.abs(g.P-Pu)>1e-6){const cg=pmContour(pd.pmBars,pd.bx,pd.by,pd.fc,pd.fy,g.P,28);
-    if(cg.length)tr.push({x:cg.map(p=>p.phiMny).concat([cg[0].phiMny]),y:cg.map(p=>p.phiMnx).concat([cg[0].phiMnx]),type:'scatter',mode:'lines',name:'contour @ governing combo P_u='+f2(g.P)+' k',line:{color:'#8e44ad',width:1.5,dash:'dash'}});}
+    if(cg.length)tr.push({x:cg.map(p=>p.phiMny).concat([cg[0].phiMny]),y:cg.map(p=>p.phiMnx).concat([cg[0].phiMnx]),type:'scatter',mode:'lines',name:'\u03c6 capacity at the governing P<sub>u</sub> = '+f2(g.P)+' k',line:{color:'#8e44ad',width:1.5,dash:'dash'}});}
    if(g&&g.mode==='radial'&&g.Rc)tr.push({x:[0,g.cMy],y:[0,g.cMx],type:'scatter',mode:'lines+markers',name:'governing: ratio '+f3(g.ratio),line:{color:'#8e44ad',width:1,dash:'dot'},marker:{size:[0,7],color:'#8e44ad'},hoverinfo:'skip'});
    sfpPlot(elid,[
-    {x:cx,y:cy,type:'scatter',mode:'lines',name:'\u03c6 capacity contour @ P_u,max='+f2(Pu)+' k (reference)',line:{color:'#4a6f9b',width:2},fill:'toself',fillcolor:'rgba(74,111,155,0.08)'},...tr,
-    {x:dxIn,y:dyIn,type:'scatter',mode:'markers+text',name:'Combo demand',text:pd.pmPts.map((p,k)=>k+1),textposition:'top center',textfont:{size:9},
+    {x:cx,y:cy,type:'scatter',mode:'lines',name:'\u03c6 capacity at P<sub>u,max</sub> = '+f2(Pu)+' k (reference)',line:{color:'#4a6f9b',width:2},fill:'toself',fillcolor:'rgba(74,111,155,0.08)'},...tr,
+    {x:dxIn,y:dyIn,type:'scatter',mode:'markers+text',name:'Combo demand',text:sfpvThin(sfpmPedPts(pd).map(z=>({My:z.My,P:z.Mx,ratio:z.ratio})),z=>z.My,pd.pmPts.map((p,k)=>String(k+1)),1.6*Math.max(...cx.map(Math.abs)),2*Math.max(...cy.map(Math.abs))),textposition:'top right',textfont:{size:10.5},
      marker:{color:colors,size:9,line:{color:'#333',width:1}},hovertext:dtext,hoverinfo:'text'}],
-    {font,title:{text:pd.label+' \u2014 biaxial interaction (solid contour at P_u,max = '+f2(Pu)+' k; colours: ratio at own P_u)',font:{size:12}},
-     margin:{t:34},xaxis:{title:'\u03c6M_ny (k-ft) \u2014 about y',zeroline:true},yaxis:{title:'\u03c6M_nx (k-ft) \u2014 about x',zeroline:true,scaleanchor:'x'},
-     legend:{orientation:'h',y:-0.22}},{responsive:true,displaylogo:false});
+    {font,title:{text:pd.label+', biaxial moments (green: inside its own contour, red: outside)',font:{size:13}},
+     margin:{t:38,b:102,l:64,r:20},xaxis:{title:{text:'M<sub>uy</sub>, \u03c6M<sub>ny</sub> (k-ft), about y',standoff:6},zeroline:true,gridcolor:SFGP.grid},yaxis:{title:{text:'M<sub>ux</sub>, \u03c6M<sub>nx</sub> (k-ft), about x',standoff:6},zeroline:true,scaleanchor:'x',gridcolor:SFGP.grid},
+     legend:{orientation:'h',x:0,xanchor:'left',y:0,yref:'container',yanchor:'bottom',font:{size:10.5}}},{responsive:true,displaylogo:false});
    /* SFPV: the added views (display only) */
    const S=sfpmPedSec(pd), pts=sfpmPedPts(pd);
    if(document.getElementById('plot-pmx-'+i)){sfpmPlotAxis('plot-pmx-'+i,S,pts,'x',{});sfpmPlotAxis('plot-pmy-'+i,S,pts,'y',{scale:true});}
@@ -4639,7 +4632,7 @@ function sfrModel(){
    subs.push({title:'Wall loads entered per foot',key:'S-wpf',items:its});}
   const pl=planSVG(), se=sectSVG();
   subs.push({title:'Plan and elevation',items:[{type:'figure',svg:(pl.querySelector('svg')||{}).outerHTML||'',caption:'Plan: footing, pedestals, load points (red), kern (green), resultant of the governing bearing combination (red ⊗)'},
-   {type:'figure',svg:(se.querySelector('svg')||{}).outerHTML||'',caption:'Elevation looking along −y: grade, soil cover, water table, P and V_x arrows'}]});
+   {type:'figure',svg:(se.querySelector('svg')||{}).outerHTML||'',caption:'Elevation looking along +y: grade, soil cover, water table, P and V_x arrows'}]});
   secs.push({title:'Project and inputs',subs});
  }
  /* ---------- 2. Loads and combinations ---------- */
@@ -5748,6 +5741,7 @@ function sfovSchem(el,fl,maxH){
  const sc=(+m[2])/R.B,ft=sfovBarFt(R.B),bl=ft*sc,x0=+m[1],y=H+10;
  const bar='<g font-size="10" fill="#000"><rect x="'+x0+'" y="'+y+'" width="'+bl+'" height="5" fill="#000" stroke="#000" stroke-width="0.8"/><rect x="'+(x0+bl)+'" y="'+y+'" width="'+bl+'" height="5" fill="#fff" stroke="#000" stroke-width="0.8"/>'+
   '<text x="'+x0+'" y="'+(y+17)+'" text-anchor="middle">0</text><text x="'+(x0+bl)+'" y="'+(y+17)+'" text-anchor="middle">'+ft+'</text><text x="'+(x0+2*bl)+'" y="'+(y+17)+'" text-anchor="middle">'+(2*ft)+' ft</text></g>';
+ s=s.replace(/^<svg[^>]*>/,g=>g.replace(/\s(viewBox|style)="[^"]*"/g,''));   /* SFGX: replaced by the ones below */
  s=s.replace(/^<svg([^>]*?)\swidth="[\d.]+"([^>]*?)\sheight="[\d.]+"/,'<svg$1$2 viewBox="0 0 '+W+' '+(H+26)+'" style="width:100%;height:auto;max-height:'+maxH+';display:block;margin:0 auto"');
  return sfxUniq(s.replace(/<\/svg>\s*$/,bar+'</svg>'));   /* SFCB: its own marker ids */
 }
@@ -5765,15 +5759,15 @@ function sfovSnap3D(){
   const list=v3dActiveList(),gi=R.asd.indexOf(R.govBear),def=list.some(o=>o.key==='GOV')?'GOV':(gi>=0?'ASD:'+gi:list[0].key);
   const lyr=$$('#v3dwrap [data-lyr]'),cx=$('#v3dClipX'),cy=$('#v3dClipY'),col=$$('#v3dwrap input[name="v3dcolor"]');
   const keep={combo:V3D.combo,lyr:lyr.map(c=>c.checked),cx:cx&&cx.value,cy:cy&&cy.value,op:V3D.opacity,cm:V3D.colorMode,col:col.map(r=>r.checked)};
-  const off=keep.combo!==def||keep.lyr.some(v=>!v)||(cx&&cx.value!=='100')||(cy&&cy.value!=='100')||Math.abs(V3D.opacity-0.92)>1e-9||V3D.colorMode!=='plain';
-  const setDef=()=>{V3D.combo=def;lyr.forEach(c=>c.checked=true);if(cx)cx.value='100';if(cy)cy.value='100';V3D.opacity=0.92;V3D.colorMode='plain';col.forEach(r=>r.checked=r.value==='plain');rebuildScene();};
+  const off=keep.combo!==def||keep.lyr.some(v=>!v)||(cx&&cx.value!=='100')||(cy&&cy.value!=='100')||Math.abs(V3D.opacity-0.45)>1e-9||V3D.colorMode!=='plain';
+  const setDef=()=>{V3D.combo=def;lyr.forEach(c=>c.checked=true);if(cx)cx.value='100';if(cy)cy.value='100';V3D.opacity=0.45;V3D.colorMode='plain';col.forEach(r=>r.checked=r.value==='plain');rebuildScene();};
   const restore=()=>{V3D.combo=keep.combo;lyr.forEach((c,i)=>c.checked=keep.lyr[i]);if(cx)cx.value=keep.cx;if(cy)cy.value=keep.cy;V3D.opacity=keep.op;V3D.colorMode=keep.cm;col.forEach((r,i)=>r.checked=keep.col[i]);rebuildScene();};
   if(off)setDef();
   try{
    const W=1000,H=600,c2=document.createElement('canvas');
    rr=new THREE.WebGLRenderer({canvas:c2,antialias:true,preserveDrawingBuffer:true});rr.setSize(W,H,false);rr.setPixelRatio(1);rr.localClippingEnabled=true;
-   const cam=new THREE.PerspectiveCamera(45,W/H,0.1,2000),span=Math.max(R.B,R.L,R.Df+4),r=span*2.1,az=0.9,el=0.5,ty=-R.t/2;   /* the Reset view camera */
-   cam.position.set(r*Math.cos(el)*Math.cos(az),ty+r*Math.sin(el),r*Math.cos(el)*Math.sin(az));cam.up.set(0,1,0);cam.lookAt(0,ty,0);
+   const cam=new THREE.PerspectiveCamera(45,W/H,0.1,2000),az=0.9,el=0.5,ft=v3dFitCalc(az,el,W,H,0),r=ft.r,[tx,ty,tz]=ft.t;   /* the Reset view camera */
+   cam.position.set(tx+r*Math.cos(el)*Math.cos(az),ty+r*Math.sin(el),tz+r*Math.cos(el)*Math.sin(az));cam.up.set(0,1,0);cam.lookAt(tx,ty,tz);
    /* the load labels are sprites sized and placed for a camera and a canvas (v3dLayoutLabels): placed for this one, then for the live view again */
    const kc=V3D.cam,kr=V3D.renderer;V3D.cam=cam;V3D.renderer={domElement:{clientWidth:W,clientHeight:H,getBoundingClientRect:()=>({left:0,top:0,width:W,height:H})}};
    try{v3dLayoutLabels();}finally{V3D.cam=kc;V3D.renderer=kr;}
@@ -5798,7 +5792,7 @@ function sfovReport(M){
  const sh=id=>Bd&&Bd.S.find(s=>s.id===id),scN=k=>(SFDW_SCALES.find(q=>q[0]===k)||[0,'1:'+k])[1],no=s=>Bd.S.indexOf(s)+1;
  const cap=(s,t)=>t+' — Drawings tab[[tab:drawings| ↗]], sheet '+no(s)+' ('+s.title.toLowerCase()+'), drawn at '+scN(s.k)+' on the 11 × 17 sheet and reduced here: use the scale bar or the dimensions.';
  fi(sfovSchem(planSVG(),'#e8dcc8','3.4in'),'Plan: footing, pedestals, load points (red), kern (green), resultant of the governing bearing combination (red ⊗) — Schematic tab[[tab:schem| ↗]] card 1.1, to scale, with a scale bar; B = '+sfrN(R.B)+' ft (x), L = '+sfrN(R.L)+' ft (y).');
- fi(sfovSchem(sectSVG(),'#d9d9d9','2.4in'),'Elevation looking along −y: grade, embedment D_f, footing t, pedestals, soil cover, water table and the P / V_x arrows — Schematic tab[[tab:schem| ↗]] card 1.2, to scale (one scale across and up), with a scale bar.');
+ fi(sfovSchem(sectSVG(),'#d9d9d9','2.4in'),'Elevation looking along +y: grade, embedment D_f, footing t, pedestals, soil cover, water table and the P / V_x arrows — Schematic tab[[tab:schem| ↗]] card 1.2, to scale (one scale across and up), with a scale bar.');
  const sa=sh('secA'),sb=sh('secB');
  [sa,sb].forEach((q,j)=>{if(q)fi(sfovSheetView(Bd,q),cap(q,'Cross section '+(j?'B-B (along y)':'A-A (along x)')+': footing, pedestals, bars and dowels, dimensioned'));});
  if(!Bd)items.push({type:'note',text:'Plan and cross sections not included: the drawing sheets could not be built.'});
@@ -6049,7 +6043,7 @@ function sfdwBuild(){
   D.rect(L.out,x0,y0,x1,y1);
   const ext=0.5*k;
   D.line(L.cl,x0-ext,0,x1+ext,0,D.ltype('CENTER'));D.line(L.cl,0,y0-ext,0,y1+ext,D.ltype('CENTER'));
-  T(L.txt,x1+ext+0.06*k,-h/2,h,'+x',0);T(L.txt,0,y1+ext+0.06*k,h,'+y',1);
+  T(L.txt,x1+ext,0.05*k,h,'+x',2);T(L.txt,0.05*k,y1+ext-h,h,'+y',0);
   T(L.txt,0.06*k,y0-ext-0.04*k,0.08*k,'CL FTG',0);
   ped.forEach((p,i)=>{const px=p.x*12,py=p.y*12,bx=p.bx*12,by=p.by*12;
    D.rect(L.ped,px-bx/2,py-by/2,px+bx/2,py+by/2);
@@ -6060,10 +6054,13 @@ function sfdwBuild(){
     T(L.ld,px,py-by/2-0.16*k,0.08*k,'LOAD PT e = '+sfdwFI(p.lex*12)+', '+sfdwFI(p.ley*12),1);}});
   /* section cuts */
   const cutE=0.85*k;
-  D.line(L.cut,x0-cutE,yA,x0-ext-0.35*k,yA);D.line(L.cut,x1+ext+0.35*k,yA,x1+cutE,yA);
+  /* SFGX (2026-12-24): each mark = the cut line clear of the view, and an arrow the way the section is viewed (A-A toward +y, B-B toward -x);
+     before, the lines had no length (ext + 0.35 = cutE = 0.85), so only the letters showed */
+  const cL=(...q)=>{for(let j=0;j<q.length-3;j+=2)D.line(L.cut,q[j],q[j+1],q[j+2],q[j+3]);sfdwArrow(D,L.cut,q.slice(-2),q.slice(-4,-2));},cS=ext+0.08*k,cA=0.3*k;
+  cL(x0-cS,yA,x0-cutE,yA,x0-cutE,yA+cA);cL(x1+cS,yA,x1+cutE,yA,x1+cutE,yA+cA);
   T(L.cut,x0-cutE-0.05*k,yA-0.06*k,0.14*k,'A',2);T(L.cut,x1+cutE+0.05*k,yA-0.06*k,0.14*k,'A',0);
-  D.line(L.cut,xB,y0-cutE,xB,y0-ext-0.35*k);D.line(L.cut,xB,y1+ext+0.35*k,xB,y1+cutE);
-  T(L.cut,xB,y0-cutE-0.2*k,0.14*k,'B',1);T(L.cut,xB,y1+cutE+0.05*k,0.14*k,'B',1);
+  cL(xB,y0-cS,xB,y0-cutE,xB-cA,y0-cutE);cL(xB,y1+cS,xB,y1+cutE,xB-cA,y1+cutE);
+  T(L.cut,xB-cA-0.05*k,y0-cutE-0.06*k,0.14*k,'B',2);T(L.cut,xB-cA-0.05*k,y1+cutE-0.06*k,0.14*k,'B',2);   /* beside the arrow: the pedestal dimension's extension line runs along x = xB */
   /* dimensions: pedestal centres from the edges, then the overall size */
   const xs=[x0,...[...new Set(ped.map(p=>+(p.x*12).toFixed(4)))].sort((a,b)=>a-b),x1];
   const ys=[y0,...[...new Set(ped.map(p=>+(p.y*12).toFixed(4)))].sort((a,b)=>a-b),y1];
@@ -6295,8 +6292,7 @@ function renderDrawings(){
   '<button type="button" id="sfdwPrintSel" title="Print the sheets ticked in the sheet index, in sheet order: one 11 x 17 in landscape page per sheet, each at its plot scale">Print selected (0)</button>'+   /* SFDA (SBSEL) */
   '<button type="button" id="sfdwDxfSel" title="One DXF file holding only the sheets ticked in the sheet index">Download DXF of selected (0)</button>'+
   '<label>Section fills <select id="sfdwFill">'+SFDW_FILLS.map(q=>'<option value="'+q[0]+'"'+(q[0]===sfdwFillMode()?' selected':'')+'>'+q[1]+'</option>').join('')+'</select></label></div>'+   /* SFDA (SFIL) */
-  '<div class="note">'+sfEsc(SharedDxf.PRINT_NOTE)+'</div>'+
-  '<div class="note sfNL">'+sfNL('One DXF file (AutoCAD R12, model space, full size in inches):',[   /* SFNL */
+  '<details class="sfdwNotes"><summary>Printing, the DXF file and the drawing conventions</summary><div class="note">'+sfEsc(SharedDxf.PRINT_NOTE)+'</div><div class="note sfNL">'+sfNL('One DXF file (AutoCAD R12, model space, full size in inches):',[   /* SFNL */
    ['Sheets:','each sheet is a B-size sheet (17 × 11 in) drawn at its plot scale inside its border and title block, side by side; plot each sheet at its scale.'],
    ['Layers:','S-CONC, S-PED, S-REBAR, S-DIMS, S-TEXT, S-CNTR, S-LOAD, S-SOIL, S-CUT, S-TBLK, S-BRDR; dimensions are DIMENSION entities.'],
    ['Preview:','drawn from the same entities as the file.'],
@@ -6304,7 +6300,8 @@ function renderDrawings(){
    ['Dowel hooks:','the tails point toward the pedestal centre, face bars normal to their face and corner bars diagonally (as ACI 318-19 18.13.2.3 asks of column bars hooked in a foundation); each section shows the hook in its true shape in its plane.'],
    ['Dimensions:','feet-inches to the nearest 1/16 in with filled arrowheads; a run of equal spaces that does not add up exactly reads "n@d = sum", with its total and exact spacing beside it where that note fits along the run. Callout leaders end at the bar in a filled arrowhead. Bar lengths in the reinforcement schedule are to the nearest 1/8 in.'],   /* SFDA */
    ['Section fills:','the concrete cut by a section (footing and pedestals in sections A-A and B-B, the pedestal plan sections): '+({off:'off (outlines only)',color:'grey, 50 % transparent',hatch:'black and white stipple',both:'grey at 30 % under a stipple'})[sfdwFillMode()]+'. The choice is kept in this browser, not in the project. In the DXF the fills are opaque SOLIDs on S-CONC-FILL / S-PED-FILL and the stipple on S-CONC-HATCH / S-PED-HATCH: freeze those layers or set their transparency in CAD.'],
-   ['Selection:','tick sheets in the index (or type numbers and ranges, e.g. 2-4, 7) to print or download only those, in sheet order; each keeps its place and its sheet number of the full set. The ticks are kept while the page is open (not saved).']])+'</div>'+
+   ['Selection:','tick sheets in the index (or type numbers and ranges, e.g. 2-4, 7) to print or download only those, in sheet order; each keeps its place and its sheet number of the full set. The ticks are kept while the page is open (not saved).'],
+   ['Section marks:','the arrows on the footing plan point the way each section is viewed: A-A toward +y (with +x to the right), B-B toward −x (with +y to the right).']])+'</div></details>'+
   '<div class="sfdwHead"><b>'+(B.S.indexOf(cur)+1)+'. '+sfEsc(cur.title)+'</b> · scale '+sfEsc(scName(cur.k))+(cur.over?' · <span style="color:#b71c1c">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
   '<div class="sfdwBox"></div><div class="note">Wheel: zoom about the cursor · drag: pan · pinch on a touch screen · double-click: fit · + / − / Fit buttons.</div>'+
   '<div class="sfdwBar sfdwSelBar"><span id="sfdwSelN">0 of '+B.S.length+' sheets selected</span><button type="button" id="sfdwSelAll">All</button><button type="button" id="sfdwSelNone">None</button>'+   /* SFDA (SBSEL) */
@@ -8507,62 +8504,36 @@ function sfpmSurface(S,nP,nA){
 <script>
 /* ================= PHASE 2 rendering ================= */
 let P2=null;
-/* ---- original SVG: flexure critical section, plan view (to scale) ---- */
+/* ---- flexure: governing sections in plan (to scale) ---- */
 function flexureSVG(des,dir){
- const B=(dir==='x')?R.B:R.L;          // span in bending direction (ft)
- const other=(dir==='x')?R.L:R.B;      // perpendicular width (ft)
- // generous margins so annotations never sit on geometry
- const W=460,padL=54,padR=54,padT=62,padB=56;
- /* SFTS (2026-11-05): when the plan is long across the bending direction (other > 1.5 span) it may grow to 380 px tall (was 182);
-    10 px more above it so the span dimension clears the title */
- const scX=(W-padL-padR)/B, scY=(other>1.5*B?380:182)/other;
- const sc=Math.min(scX,scY), H=Math.max(300,padT+padB+other*sc);
- const cx=padL+(B*sc)/2, cy=padT+(other*sc)/2;
- const X=(sft)=>cx+sft*sc, Y=(oft)=>cy-oft*sc;
- let s='<svg class="svgbox" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="10">';
- s+='<text x="'+padL+'" y="16" font-weight="bold" font-size="11">Flexure critical section ('+dir+'-direction) \u2014 governing cantilever face</text>';
- s+='<defs><pattern id="hatchf'+dir+'" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="6" stroke="#c08a2a" stroke-width="1"/></pattern>';
- s+='<marker id="fA'+dir+'" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#c00"/></marker></defs>';
- // footing outline
- s+='<rect x="'+X(-B/2)+'" y="'+Y(other/2)+'" width="'+(B*sc)+'" height="'+(other*sc)+'" fill="#f4efe4" stroke="#333" stroke-width="1.5"/>';
- const ped=(R.peds||[]).reduce((a,b)=>((dir==='x'?b.bx:b.by)>(dir==='x'?a.bx:a.by)?b:a),R.peds[0]);
- if(ped){const c=(dir==='x')?ped.x:ped.y, co=(dir==='x')?ped.y:ped.x;
-  const hw=((dir==='x')?ped.bx:ped.by)/2, hwo=((dir==='x')?ped.by:ped.bx)/2;
-  // GOVERNING side = the LARGER cantilever (bigger moment). Compare +face->+edge vs -face->-edge.
-  const armPos=(B/2)-(c+hw);   // cantilever length beyond +face
-  const armNeg=(c-hw)-(-B/2);  // cantilever length beyond -face
-  const usePos=armPos>=armNeg;
-  const face=usePos?(c+hw):(c-hw);
-  const edge=usePos?(B/2):(-B/2);
-  const arm=Math.abs(edge-face);
-  // hatched cantilever region (critical face -> governing edge)
-  if(arm>1e-4){
-   const rx=Math.min(X(face),X(edge)), rw=Math.abs(X(edge)-X(face));
-   s+='<rect x="'+rx+'" y="'+Y(other/2)+'" width="'+rw+'" height="'+(other*sc)+'" fill="url(#hatchf'+dir+')" opacity="0.6"/>';
-   // cantilever label placed BELOW the footing (clear of section line & pedestal)
-   s+='<text x="'+((X(face)+X(edge))/2)+'" y="'+(Y(-other/2)+30)+'" text-anchor="middle" fill="#8a5a10" font-size="9">cantilever (governing)</text>';
-  }
-  // pedestal
-  s+='<rect x="'+X(c-hw)+'" y="'+Y(co+hwo)+'" width="'+((2*hw)*sc)+'" height="'+((2*hwo)*sc)+'" fill="#d9d9d9" stroke="#333" stroke-width="1.3"/>';
-  s+='<text x="'+X(c)+'" y="'+(Y(co)+3)+'" text-anchor="middle" font-size="8">'+ped.label+'</text>';
-  // critical section line at the governing pedestal face
-  s+='<line x1="'+X(face)+'" y1="'+(Y(other/2)-6)+'" x2="'+X(face)+'" y2="'+(Y(-other/2)+6)+'" stroke="#c00" stroke-width="1.8" stroke-dasharray="6,3"/>';
-  // section label placed ABOVE the footing near the face (clear of arm dim below)
-  s+='<text x="'+X(face)+'" y="'+(Y(other/2)-10)+'" text-anchor="'+(usePos?'end':'start')+'" fill="#c00" font-size="8">critical section (face)</text>';
-  // cantilever arm dimension BELOW the footing, its own row
-  const armY=Y(-other/2)+16;
-  s+='<line x1="'+X(face)+'" y1="'+armY+'" x2="'+X(edge)+'" y2="'+armY+'" stroke="#c00" marker-start="url(#fA'+dir+')" marker-end="url(#fA'+dir+')"/>';
-  s+='<text x="'+((X(face)+X(edge))/2)+'" y="'+(armY-3)+'" text-anchor="middle" fill="#c00" font-size="9">arm = '+f2(arm)+" ft</text>";
- }
- // overall dims — span above title area, width to the far left
- s+='<line x1="'+X(-B/2)+'" y1="'+(Y(other/2)-30)+'" x2="'+X(B/2)+'" y2="'+(Y(other/2)-30)+'" stroke="#666" marker-start="url(#fA'+dir+')" marker-end="url(#fA'+dir+')" opacity="0.6"/>';
- s+='<text x="'+X(0)+'" y="'+(Y(other/2)-33)+'" text-anchor="middle" font-size="9" fill="#666">'+dir.toUpperCase()+' = '+f2(B)+" ft</text>";
- s+='<line x1="'+(X(-B/2)-20)+'" y1="'+Y(-other/2)+'" x2="'+(X(-B/2)-20)+'" y2="'+Y(other/2)+'" stroke="#666" marker-start="url(#fA'+dir+')" marker-end="url(#fA'+dir+')" opacity="0.6"/>';
- s+='<text x="'+(X(-B/2)-24)+'" y="'+Y(0)+'" text-anchor="middle" font-size="9" fill="#666" transform="rotate(-90 '+(X(-B/2)-24)+' '+Y(0)+')">'+(dir==='x'?'L':'B')+' = '+f2(other)+" ft</text>";
- // summary
- s+='<text x="'+padL+'" y="'+(H-8)+'" font-size="9">M\u1D64='+f2(des.MuPos)+' k-ft, \u03c6M\u2099='+f2(des.capBot.phiMn/12)+' k-ft, DCR='+f2(des.dcrBotFull)+(des.dcrBotFull<=1?' \u2713':' NG')+(des.strip&&des.strip.applies?' (full width; strip '+f2(des.strip.dcr)+')':'')+'</text>';
- s+='</svg>';
- const wrap=el('div');wrap.innerHTML=s;return wrap;
+ /* SFGX: the sections the check used: sagging (des.govMloc, bottom bars) and, where the footing hogs, the largest hogging section
+    (des.govNegLoc, top bars). Until 2026-12-24 the figure picked a face of the widest pedestal by its longest cantilever, which is not
+    the governing section with more than one pedestal. */
+ const G=SFG,C=G.C,B=(dir==='x')?R.B:R.L, O=(dir==='x')?R.L:R.B, c=p=>(dir==='x')?[p.x,p.y,p.bx,p.by]:[p.y,p.x,p.by,p.bx];
+ const W=680,m=74,sc=Math.min((W-2*m)/B,(O>1.5*B?380:230)/O),X=s=>W/2+s*sc,top=78,bot=top+O*sc,Y=o=>(top+bot)/2-o*sc,xa=X(-B/2),xb=X(B/2);
+ let s=G.title(12,'Flexure, bars along '+dir+': plan with the governing section'+(des.MuNeg>0.01?'s':''),'Section across the full width '+(dir==='x'?'L':'B')+' = '+sfgFt(O)+'; the footing beyond the sagging section is hatched.');
+ s+=G.R(xa,top,B*sc,O*sc,'#f4efe4',C.concS,1.5);
+ const loc=des.govMloc,has=loc!==null&&loc!==undefined&&des.MuPos>0;let side=1,face=null;
+ if(has){const at=(R.peds||[]).filter(p=>{const q=c(p),a=Math.abs(q[0]+q[2]/2-loc)<1e-6,b=Math.abs(q[0]-q[2]/2-loc)<1e-6;if(a||b)side=a?1:-1;return a||b;});if(at.length)face=at.map(p=>p.label).join(', ');else side=loc>=0?1:-1;
+  const e=side*B/2;s+=G.hatch([[X(loc),top],[X(e),top],[X(e),bot],[X(loc),bot]],'#d08a4a',8,0.8);}
+ s+=G.L(xa,Y(0),xb,Y(0),'#a9b1b8',0.7,'9,3,2,3');
+ (R.peds||[]).forEach(p=>{const q=c(p),w=q[2]*sc,h=q[3]*sc,lw=G.tw(p.label,11,true);s+=G.R(X(q[0]-q[2]/2),Y(q[1]+q[3]/2),w,h,'#fff','#444',1.3);
+  s+=(w>lw+6&&h>14)?G.T(X(q[0]),Y(q[1])+4,p.label,{a:'middle',b:true}):(()=>{const r=has&&Math.abs(q[0]+q[2]/2-loc)<1e-6,l=has&&Math.abs(q[0]-q[2]/2-loc)<1e-6;return G.T(X(q[0]+(r?1:l?-1:0)*q[2]/2)+(r?-4:l?4:0),Y(q[1]+q[3]/2)-4,p.label,{a:r?'end':l?'start':'middle',b:true});})();});
+ /* the hogging label sits on the lower row, on the side away from the sagging section, whose line runs up to the upper row */
+ const nl=des.govNegLoc,hg=des.MuNeg>0.01&&nl!==null&&nl!==undefined,rt=has&&loc>(hg?nl:0);
+ const line=(x,col,t,row,a,dash)=>G.L(X(x),top-8-14*row,X(x),bot+8,col,2.2,dash)+G.T(X(x)+(a==='end'?-6:6),top-10-14*row,t,{a,c:col,b:true,bg:true});
+ if(has)s+=line(loc,C.sag,'M_u = '+f2(des.MuPos)+' k-ft, sagging'+(face?', face of '+face:''),hg?1:0,loc>0?'end':'start');
+ if(hg)s+=line(nl,C.hog,'M_u = '+f2(des.MuNeg)+' k-ft, hogging',0,has?(rt?'end':'start'):(nl>0?'end':'start'),'7,5');
+ let y=bot+22;
+ if(has){const e=side*B/2,oth=(R.peds||[]).some(p=>{const q=c(p);return side>0?q[0]>loc+1e-6:q[0]<loc-1e-6;});
+  s+=G.H(X(loc),X(e),y,(oth?'':'cantilever ')+sfgFt(Math.abs(e-loc)),{ext:bot+4,c:C.sag,tc:C.sag,out:side>0?'r':'l',W});y+=18;}
+ s+=G.H(xa,xb,y,(dir==='x'?'B':'L')+' = '+sfgFt(B),{ext:bot,b:true})+G.V(top,bot,xa-26,(dir==='x'?'L':'B')+' = '+sfgFt(O),{ext:xa});
+ s+=G.A(xb+10,Y(0),xb+30,Y(0),dir==='x'?'#cc2222':'#228822',1.6,7)+G.T(xb+34,Y(0)+4,'+'+dir,{c:dir==='x'?'#cc2222':'#228822',b:true});
+ y+=26;const ck=(a,Mu,ph,d)=>a+': M_u = '+f2(Mu)+' k-ft, φM_n = '+f2(ph)+' k-ft, D/C = '+f2(d)+(d<=1?' OK':' NG');
+ if(!des.plain){s+=G.T(12,y,ck('Bottom '+dir+'-bars',des.MuPos,des.capBot.phiMn/12,des.dcrBotFull)+(des.strip&&des.strip.applies?' (full width; strip under a pedestal '+f2(des.strip.dcr)+')':''),{b:true,c:des.dcrBotFull<=1?C.ok:C.ng});y+=15;
+  if(des.MuNeg>0.01){s+=G.T(12,y,des.topProvided?ck('Top '+dir+'-bars',des.MuNeg,des.capTop.phiMn/12,des.dcrTop):'Top '+dir+'-bars: M_u = '+f2(des.MuNeg)+' k-ft hogging, no top bars entered',{b:true,c:des.topProvided&&des.dcrTop<=1?C.ok:C.ng});y+=15;}}
+ s+=sftsScaleNote(W,y+4,sc,0,'plan to scale');
+ const wrap=el('div');wrap.innerHTML=G.svg(W,y+12,s);return wrap;
 }
 /* SFRP: development data of the bottom bars in one direction (bar, ℓ_d detail, governing section, available length);
    moved out of renderFootingDesign unchanged so the Report tab uses the same values. null when no bars. */
@@ -9184,109 +9155,74 @@ function sfdoRender(bb,only){   /* SFWD: as sfsfRender */
     :('L_{proj} = '+f2(z.Lprov)+'\\;\\mathrm{in}\\;'+(z.projIn!==null?'(entered)':'(required, used on the Drawings)')+(z.projOK?'\\;\\checkmark':(z.projOKpf?'\\;\\text{REVIEW (shear friction only: proportional credit)}':'\\;\\text{NG}')))));
  });
 }
-/* ---- original SVG: two-way (punching) critical perimeter, plan + elevation ---- */
+/* ---- two-way (punching) critical section, plan + elevation ---- */
 function punchingSVG(pu,ped){
- const d=P2.dAvg;                      // in
- const bx=ped.bx*12, by=ped.by*12;     // in
- const c1=bx+d, c2=by+d;               // critical perimeter dims (d/2 each face)
- const span=Math.max(c1,c2)*1.7;
- const W=300,H=300,pad=30;
- const sc=(Math.min(W,H)-2*pad)/span;
- const cx=W/2, cy=H/2;
- const PX=(xin)=>cx+xin*sc, PY=(yin)=>cy-yin*sc;
- let s='<svg class="svgbox" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="10">';
- s+='<text x="'+pad+'" y="14" font-weight="bold" font-size="11">Plan \u2014 punching critical perimeter</text>';
- s+='<defs><pattern id="hatchp" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="6" stroke="#4a6f9b" stroke-width="1"/></pattern>';
- s+='<marker id="a1b" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#c00"/></marker></defs>';
- s+='<rect x="'+PX(-c1/2)+'" y="'+PY(c2/2)+'" width="'+(c1*sc)+'" height="'+(c2*sc)+'" fill="url(#hatchp)" stroke="#4a6f9b" stroke-width="1.5" stroke-dasharray="5,3"/>';
- s+='<rect x="'+PX(-bx/2)+'" y="'+PY(by/2)+'" width="'+(bx*sc)+'" height="'+(by*sc)+'" fill="#d9d9d9" stroke="#333" stroke-width="1.5"/>';
- s+='<text x="'+cx+'" y="'+(cy+3)+'" text-anchor="middle" font-size="9">pedestal<tspan x="'+cx+'" dy="11">'+f2(bx)+'\u00d7'+f2(by)+'"</tspan></text>';
- s+='<line x1="'+PX(bx/2)+'" y1="'+PY(-by/2-2)+'" x2="'+PX(c1/2)+'" y2="'+PY(-by/2-2)+'" stroke="#c00" marker-start="url(#a1b)" marker-end="url(#a1b)"/>';
- s+='<text x="'+PX((bx/2+c1/2)/2)+'" y="'+(PY(-by/2-2)+12)+'" text-anchor="middle" fill="#c00" font-size="9">d/2='+f2(d/2)+'"</text>';
- s+='<text x="'+PX(0)+'" y="'+(PY(c2/2)-4)+'" text-anchor="middle" fill="#4a6f9b" font-size="9">b\u2080 = '+f2(pu.bo)+'" ('+pu.pos+')</text>';
- s+='</svg>';
- /* SFTS (2026-11-05): elevation at one scale (in -> px both ways; was: depth drawn at half the width scale, so the "45°" lines were
-    not at 45° and the slab was not t). Slab = t, d from the top face, 45° lines from the pedestal faces down to d, critical
-    section at d/2 from the faces (c₁ = b + d) over the depth d; the pedestal is a stub cut by a break line (true width). */
- const tin=R.t*12;
- const esc=Math.min((W-2*pad)/((c1+d)*1.1), 150/tin);   // px per in, both directions
- const ex0=W/2, etop=64, ebot=etop+tin*esc, edd=etop+d*esc, EH=ebot+64;
- let e='<svg class="svgbox" width="'+W+'" height="'+EH+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="10">';
- e+='<text x="'+pad+'" y="14" font-weight="bold" font-size="11">Elevation — punching frustum (45° through d)</text>';
- e+='<defs><marker id="ar2b" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c00"/></marker>';
- e+='<marker id="a1e" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#c00"/></marker></defs>';
- const pedTopW=bx*esc, critBotW=c1*esc;
- // footing slab (a strip of the footing: ends broken)
- e+='<rect x="'+pad+'" y="'+etop+'" width="'+(W-2*pad)+'" height="'+(ebot-etop)+'" fill="#e8e8e8" stroke="#333"/>';
- // pedestal stub, cut by a break line (true width; height not shown)
- const pl=ex0-pedTopW/2, pr=ex0+pedTopW/2, pt=etop-24;
- e+='<path d="M '+pl+' '+etop+' L '+pl+' '+(pt+4)+' L '+(ex0-pedTopW/6)+' '+(pt+4)+' L '+(ex0-pedTopW/12)+' '+(pt-2)+' L '+(ex0+pedTopW/12)+' '+(pt+8)+' L '+(ex0+pedTopW/6)+' '+(pt+2)+' L '+pr+' '+(pt+2)+' L '+pr+' '+etop+' Z" fill="#d9d9d9" stroke="#333"/>';
- e+='<text x="'+(pr+4)+'" y="'+(etop-6)+'" font-size="8">pedestal '+f2(bx)+'" (cut)</text>';
- // 45° lines from the pedestal faces through d
- e+='<line x1="'+pl+'" y1="'+etop+'" x2="'+(pl-d*esc)+'" y2="'+edd+'" stroke="#4a6f9b" stroke-width="1.5" stroke-dasharray="5,3"/>';
- e+='<line x1="'+pr+'" y1="'+etop+'" x2="'+(pr+d*esc)+'" y2="'+edd+'" stroke="#4a6f9b" stroke-width="1.5" stroke-dasharray="5,3"/>';
- // critical section at d/2 from the faces, over the depth d
- e+='<line x1="'+(ex0-critBotW/2)+'" y1="'+etop+'" x2="'+(ex0-critBotW/2)+'" y2="'+edd+'" stroke="#4a6f9b" stroke-width="1"/>';
- e+='<line x1="'+(ex0+critBotW/2)+'" y1="'+etop+'" x2="'+(ex0+critBotW/2)+'" y2="'+edd+'" stroke="#4a6f9b" stroke-width="1"/>';
- // d depth dimension (left)
- e+='<line x1="'+(pad+8)+'" y1="'+etop+'" x2="'+(pad+8)+'" y2="'+edd+'" stroke="#c00" marker-start="url(#a1e)" marker-end="url(#a1e)"/>';
- e+='<text x="'+(pad+12)+'" y="'+((etop+edd)/2+3)+'" fill="#c00" font-size="9">d='+f2(d)+'"</text>';
- e+='<text x="'+(W-pad-4)+'" y="'+((etop+ebot)/2+3)+'" text-anchor="end" font-size="8" fill="#666">t='+f2(tin)+'"</text>';
- // critical dim (c1 = bx + d), below the slab
- e+='<line x1="'+(ex0-critBotW/2)+'" y1="'+(ebot+10)+'" x2="'+(ex0+critBotW/2)+'" y2="'+(ebot+10)+'" stroke="#4a6f9b" marker-start="url(#a1e)" marker-end="url(#a1e)"/>';
- e+='<text x="'+ex0+'" y="'+(ebot+22)+'" text-anchor="middle" fill="#4a6f9b" font-size="9">c₁ = b + d = '+f2(c1)+'"</text>';
- e+='<text x="'+pad+'" y="'+(EH-22)+'" font-size="8" fill="#555">to scale (same scale across and up); pedestal cut</text>';
- // Pu arrow
- e+='<text x="'+ex0+'" y="'+(etop-40)+'" text-anchor="middle" font-size="9" fill="#c00">P\u1D64 = '+f2(pu.detail&&pu.detail.Vu?pu.detail.Vu:0)+' k</text>';
- e+='<line x1="'+ex0+'" y1="'+(etop-38)+'" x2="'+ex0+'" y2="'+(etop-26)+'" stroke="#c00" stroke-width="2" marker-end="url(#ar2b)"/>';
- e+='<text x="'+pad+'" y="'+(EH-8)+'" font-size="9">v\u1D64 = '+f2(pu.vuMax)+' psi,  \u03c6v<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(pu.phiVc)+' psi,  DCR = '+f2(pu.dcr)+(pu.dcr<=1?' \u2713':' NG')+'</text>';
- e+='</svg>';
- const wrap=el('div');wrap.style.display='flex';wrap.style.flexWrap='wrap';wrap.style.gap='8px';
- const d1=el('div');d1.innerHTML=s;const d2=el('div');d2.innerHTML=e;
- wrap.appendChild(d1);wrap.appendChild(d2);return wrap;
+ /* SFGX: the critical section of the check as built (the faces that close inside the footing; an open side is drawn to the footing edge),
+    with the footing edges near it; the elevation shows the d of the check (from the top face, or from the bottom face for uplift). */
+ const G=SFG,C=G.C,d=pu.d,bx=pu.bx,by=pu.by,e=pu.edges,h2=d/2,what=G.wall(pu.idx)?'wall':'pedestal',tin=R.t*12;
+ const xp=bx/2+Math.min(h2,Math.max(e.edgeXpos,0)),xn=bx/2+Math.min(h2,Math.max(e.edgeXneg,0)),yp=by/2+Math.min(h2,Math.max(e.edgeYpos,0)),yn=by/2+Math.min(h2,Math.max(e.edgeYneg,0));
+ const oX=e.edgeXpos<h2,oXn=e.edgeXneg<h2,oY=e.edgeYpos<h2,oYn=e.edgeYneg<h2;
+ /* window: the critical section plus up to 0.9d of footing all round */
+ const W=400,mg=Math.max(0.9*d,0.12*Math.max(bx,by)),wx0=-bx/2-Math.min(e.edgeXneg,h2+mg),wx1=bx/2+Math.min(e.edgeXpos,h2+mg),wy0=-by/2-Math.min(e.edgeYneg,h2+mg),wy1=by/2+Math.min(e.edgeYpos,h2+mg);
+ const sc=Math.min(270/(wx1-wx0),270/(wy1-wy0)),cx=W/2-(wx0+wx1)/2*sc+8,top=66,X=v=>cx+v*sc,Y=v=>top+(wy1-v)*sc,H0=Y(wy0);
+ let s=G.title(12,'Two-way shear, plan at '+pu.label+' ('+f2(bx)+' × '+f2(by)+' in)','Section at d/2 = '+f2(h2)+' in from the '+what+'; '+pu.pos+' position');
+ const ed=(x1,y1,x2,y2,real)=>real?G.L(x1,y1,x2,y2,C.concS,2):G.L(x1,y1,x2,y2,'#b8bfc6',1,'2,3');
+ s+=G.R(X(wx0),Y(wy1),(wx1-wx0)*sc,(wy1-wy0)*sc,'#f4efe4');
+ s+=ed(X(wx0),Y(wy1),X(wx0),Y(wy0),e.edgeXneg<=h2+mg)+ed(X(wx1),Y(wy1),X(wx1),Y(wy0),e.edgeXpos<=h2+mg)+ed(X(wx0),Y(wy0),X(wx1),Y(wy0),e.edgeYneg<=h2+mg)+ed(X(wx0),Y(wy1),X(wx1),Y(wy1),e.edgeYpos<=h2+mg);
+ const box=[[X(-xn),Y(-yn)],[X(xp),Y(-yn)],[X(xp),Y(yp)],[X(-xn),Y(yp)]];
+ s+=G.PG(box,'#dce8f4')+G.hatch(box,'#8fb0d0',8,0.7);
+ [[0,1,oYn],[1,2,oX],[2,3,oY],[3,0,oXn]].forEach(([a,b,open])=>{if(!open)s+=G.L(box[a][0],box[a][1],box[b][0],box[b][1],C.hog,2.4);});
+ s+=G.R(X(-bx/2),Y(by/2),bx*sc,by*sc,'#fff','#444',1.4);
+ if(bx*sc>G.tw(pu.label,11,true)+4)s+=G.T(X(0),Y(0)+4,pu.label,{a:'middle',b:true});
+ s+=G.H(X(-xn),X(xp),H0+18,f2(xn+xp)+' in',{ext:Y(-yn),tc:C.hog,out:'r',W})+G.V(Y(-yn),Y(yp),X(wx0)-20,f2(yn+yp)+' in',{ext:X(-xn),tc:C.hog});
+ {const r=!oX,xx=r?[bx/2,xp]:[-xn,-bx/2];if(!(oX&&oXn))s+=G.H(X(xx[0]),X(xx[1]),Y(yp)-9,'d/2',{tc:C.ng,c:C.ng,out:r?'r':'l',W});}
+ s+=G.T(12,H0+42,'b_o = '+f2(pu.bo)+' in (blue sides)'+(oX||oXn||oY||oYn?'; open where the footing edge is closer than d/2':''),{b:true,c:C.hog});
+ s+=sftsScaleNote(W,H0+62,sc*12,0,'to scale');
+ /* elevation */
+ const span=bx+2*(d+0.35*d),es=Math.min(330/span,150/tin),ex=W/2+14,et=92,eb=et+tin*es,EH=eb+92,up=!!pu.up,dy=d*es,z0=up?eb:et,z1=up?eb-dy:et+dy,EX=v=>ex+v*es,xw=330/2;
+ let q=G.title(12,'Two-way shear, elevation','45° planes through d = '+f2(d)+' in'+(up?', from the bottom face (net upward shear)':''));
+ q+=G.R(ex-xw,et,2*xw,eb-et,'#e4e6e8')+G.L(ex-xw,et,ex+xw,et,C.concS,1.5)+G.L(ex-xw,eb,ex+xw,eb,C.concS,1.5);
+ q+=G.PG([[EX(-bx/2),z0],[EX(bx/2),z0],[EX(bx/2+d),z1],[EX(-bx/2-d),z1]],'#dce8f4',C.hog,1.3,' stroke-dasharray="5,3"');
+ [-1,1].forEach(k=>{q+=G.L(EX(k*(bx/2+h2)),z0,EX(k*(bx/2+h2)),z1,C.hog,2.4);});
+ q+=G.L(ex-xw,z1,ex+xw,z1,up?C.hog:C.sag,2);
+ const ph=30,pl=EX(-bx/2),pr=EX(bx/2);q+=G.PG([[pl,et],[pl,et-ph],[ex-5,et-ph],[ex-2,et-ph-5],[ex+2,et-ph+5],[ex+5,et-ph],[pr,et-ph],[pr,et]],'#fff','#444',1.3);
+ const Vu=pu.detail&&pu.detail.Vu?Math.abs(pu.detail.Vu):0;
+ q+=(up?G.A(ex,et-ph-4,ex,et-ph-26,C.load,2.4,9):G.A(ex,et-ph-28,ex,et-ph-6,C.load,2.4,9))+G.T(ex+9,et-ph-14,'V_u = '+f2(Vu)+' k'+(up?' upward':'')+' on the section',{c:C.load,b:true,bg:true});
+ q+=G.V(z0,z1,ex-xw-10,'d',{tc:C.ink,side:'l'})+G.V(et,eb,ex+xw+10,'t = '+f2(tin)+' in',{side:eb-et>70?undefined:'r'});
+ q+=G.H(EX(-bx/2-h2),EX(bx/2+h2),eb+18,f2(pu.c1)+' in',{ext:eb,tc:C.hog});
+ let y=eb+44;q+=G.T(12,y,'v_u = '+f2(pu.vuMax)+' psi,  φv_c = '+f2(pu.phiVc)+' psi,  D/C = '+f2(pu.dcr)+(pu.dcr<=1?' OK':' NG'),{b:true,c:pu.dcr<=1?C.ok:C.ng,fs:11.5});
+ if(pu.other&&pu.other.dcr!==undefined){y+=16;q+=G.T(12,y,(pu.other.up?'Net upward shear':'Downward shear')+' (other direction): V_u = '+f2(Math.abs(pu.other.Vu))+' k, D/C = '+f2(pu.other.dcr),{c:C.mut});}
+ q+=sftsScaleNote(W,y+20,es*12,0,'to scale; '+what+' cut');
+ const w=el('div');w.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start';
+ const a=el('div'),b=el('div');a.innerHTML=G.svg(W,H0+70,s);b.innerHTML=G.svg(W,y+28,q);w.appendChild(a);w.appendChild(b);return w;
 }
-/* ---- original SVG: one-way (beam) shear critical section, elevation ---- */
+/* ---- one-way (beam) shear: sections at d, elevation ---- */
 function onewaySVG(des,dir){
- const d=des.dBot;                     // in
- const B=(dir==='x')?R.B:R.L;          // span in this direction (ft)
- /* SFTS (2026-11-05): one scale for span, t and pedestal h (geometry at most SFTS_GH px tall; was: t capped at 120 px,
-    pedestals a fixed 18 px stub) */
- const hp=sftsPedH(), sc=Math.min((460-2*48)/B, SFTS_GH/(R.t+hp));   // ft -> px, both directions
- const tPx=R.t*sc;
- const pad=48, W=460, slabTop=Math.max(96,40+hp*sc), slabBot=slabTop+tPx;
- const H=slabBot+84;                   // canvas grows with thickness so labels stay clear (SFTS: + scale line)
- const X0=pad+((W-2*pad)-B*sc)/2, X=(xft)=>X0+(xft+B/2)*sc;
- let s='<svg class="svgbox" width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman" font-size="10">';
- s+='<text x="'+pad+'" y="16" font-weight="bold" font-size="11">One-way shear critical section ('+dir+'-direction) \u2014 at d from pedestal face (to scale)</text>';
- s+='<defs><pattern id="hatcho" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="6" stroke="#4a6f9b" stroke-width="1"/></pattern>';
- s+='<marker id="a1c" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7" fill="none" stroke="#c00"/></marker></defs>';
- // Vu hatch first (so section line & pedestal draw on top)
- if(des.govVloc!==undefined&&des.govVloc!==null){
-  const gl=des.govVloc, edge=(gl>0)?B/2:-B/2;
-  s+='<rect x="'+Math.min(X(gl),X(edge))+'" y="'+slabTop+'" width="'+Math.abs(X(edge)-X(gl))+'" height="'+(slabBot-slabTop)+'" fill="url(#hatcho)" opacity="0.5"/>';
-  // label ABOVE the slab, over the hatched side (clear of pedestal which sits mid-span)
-  s+='<text x="'+((X(gl)+X(edge))/2)+'" y="'+((slabTop+slabBot)/2+3)+'" text-anchor="middle" font-size="9" fill="#4a6f9b">shear area (V\u1D64 side)</text>';   /* SFTS: inside the slab (the pedestals are now drawn full height above it) */
- }
- s+='<rect x="'+X(-B/2)+'" y="'+slabTop+'" width="'+(B*sc)+'" height="'+(slabBot-slabTop)+'" fill="#e8e8e8" fill-opacity="0.4" stroke="#333"/>';
- // thickness dimension (left edge) — now to scale
- s+='<line x1="'+(X0-10)+'" y1="'+slabTop+'" x2="'+(X0-10)+'" y2="'+slabBot+'" stroke="#666" marker-start="url(#a1c)" marker-end="url(#a1c)"/>';
- s+='<text x="'+(X0-13)+'" y="'+((slabTop+slabBot)/2+3)+'" text-anchor="end" font-size="8" fill="#666" transform="rotate(-90 '+(X0-13)+' '+((slabTop+slabBot)/2+3)+')">t = '+f2(R.t)+" ft</text>";
- (R.peds||[]).forEach(p=>{const c=(dir==='x')?p.x:p.y, hw=((dir==='x')?p.bx:p.by)/2;
-  s+='<rect x="'+X(c-hw)+'" y="'+(slabTop-p.h*sc)+'" width="'+((2*hw)*sc)+'" height="'+(p.h*sc)+'" fill="#d9d9d9" stroke="#333"/>';
-  const dft=d/12;
-  [c+hw+dft,c-hw-dft].forEach(cs=>{if(Math.abs(cs)>=B/2)return;
-   s+='<line x1="'+X(cs)+'" y1="'+(slabTop-2)+'" x2="'+X(cs)+'" y2="'+(slabBot+10)+'" stroke="#c00" stroke-width="1.5" stroke-dasharray="5,3"/>';});
-  // d dimension on the governing side (or +side if unknown)
-  const govSide=(des.govVloc!==undefined&&des.govVloc!==null)?(des.govVloc>c?1:-1):1;
-  const cs=c+govSide*(hw+dft);
-  if(Math.abs(cs)<B/2){const faceX=c+govSide*hw;
-   s+='<line x1="'+X(faceX)+'" y1="'+(slabBot+8)+'" x2="'+X(cs)+'" y2="'+(slabBot+8)+'" stroke="#c00" marker-start="url(#a1c)" marker-end="url(#a1c)"/>';
-   s+='<text x="'+X((faceX+cs)/2)+'" y="'+(slabBot+20)+'" text-anchor="middle" fill="#c00" font-size="9">d = '+f2(d)+'"</text>';}
- });
- s+=sftsScaleNote(W,H-26,sc,0);   /* SFTS */
- s+='<text x="'+X(0)+'" y="'+(H-10)+'" text-anchor="middle" font-size="9">V\u1D64 = '+f2(des.maxV)+' k,  \u03c6V<tspan baseline-shift="sub" font-size="7">c</tspan> = '+f2(des.phiV)+' k,  DCR = '+f2(des.dcrV)+(des.dcrV<=1?' \u2713':' NG')+'</text>';
- s+='</svg>';
- const wrap=el('div');wrap.innerHTML=s;return wrap;
+ /* SFGX: every section at d from a pedestal face that was checked (dashed), and the governing one (solid) with its tension face, bars and
+    inclined crack from the pedestal face. */
+ const G=SFG,C=G.C,B=(dir==='x')?R.B:R.L,W=680,m=96,hp=sftsPedH(),sc=Math.min((W-2*m)/B,SFTS_GH/(R.t+hp)),X=s=>W/2+s*sc;
+ const c=p=>(dir==='x')?[p.x,p.bx]:[p.y,p.by],loc=des.govVloc,has=loc!==null&&loc!==undefined,g=des.vHogs?des.vHog:des.vSag,df=des.dBot/12;
+ const top=80+hp*sc,tp=R.t*sc,bot=top+tp,xa=X(-B/2),xb=X(B/2);
+ let s=G.title(12,'One-way shear along '+dir+': sections at d from the pedestal faces','Solid red: the section with the largest V_u / φV_c. Dashed: the other sections checked.');
+ let side=1,fc=null;if(has){let best=1e9;(R.peds||[]).forEach(p=>{const q=c(p);[1,-1].forEach(k=>{const e=Math.abs(q[0]+k*(q[1]/2+df)-loc);if(e<best-1e-9){best=e;fc=q[0]+k*q[1]/2;side=k;}});});}
+ s+=G.R(xa,top,B*sc,tp,'#e4e6e8',C.concS,1.5);
+ if(has){const e=side*B/2;s+=G.hatch([[X(loc),top],[X(e),top],[X(e),bot],[X(loc),bot]],'#7ea3c6',8,0.8);}
+ (R.peds||[]).forEach(p=>{const q=c(p),w=q[1]*sc,lw=G.tw(p.label,11,true);s+=G.R(X(q[0]-q[1]/2),top-p.h*sc,w,p.h*sc,'#fff','#444',1.3)+G.T(X(q[0]),w>lw+4&&p.h*sc>14?top-p.h*sc/2+4:top-p.h*sc-5,p.label,{a:'middle',b:true});
+  [1,-1].forEach(k=>{const x=q[0]+k*(q[1]/2+df);if(Math.abs(x)<B/2-1e-9&&!(has&&Math.abs(x-loc)<1e-6)&&!(R.peds||[]).some(o=>{const z=c(o);return Math.abs(x-z[0])<z[1]/2-1e-9;}))s+=G.L(X(x),top-4,X(x),bot+4,C.sec,1.1,'5,3');});});
+ /* tension bars at the governing section */
+ if(has&&g){const dp=g.vd/12,yb=des.vHogs?bot-dp*sc:top+dp*sc,ce=sfdEndCover()/12,col=des.vHogs?C.hog:C.sag;
+  if(dp>0)s+=G.L(X(-B/2+ce),yb,X(B/2-ce),yb,col,2.4);
+  s+=G.L(X(fc),top,X(loc),top+df*sc,'#6b7580',1.3,'3,2');   /* the inclined crack: its slope follows the sign of the shear, not of the moment */
+  s+=G.L(X(loc),62,X(loc),bot+10,C.ng,2.4);
+  s+=G.H(X(fc),X(loc),bot+20,'d = '+f2(des.dBot)+' in',{ext:bot,tc:C.ng,out:side>0?'r':'l',W});
+  s+=G.T(X(loc)+side*6,60,'V_u = '+f2(des.maxV)+' k at '+dir+' = '+G.f(loc)+' ft',{a:(side>0?X(loc)+190>W:X(loc)<190)?(side>0?'end':'start'):(side>0?'start':'end'),b:true,c:C.ng,bg:true});}
+ s+=G.V(top,bot,xa-24,'t = '+sfgFt(R.t),{ext:xa,side:'l'});
+ s+=G.H(xa,xb,bot+40,(dir==='x'?'B':'L')+' = '+sfgFt(B),{ext:bot,b:true});
+ let y=bot+66;
+ if(has&&g){s+=G.T(12,y,'Tension at the '+(des.vHogs?'top (hogging, blue bars)':'bottom (sagging, red bars)')+' of the governing section: M_u = '+f2(Math.abs(des.vM))+' k-ft, d = '+f2(g.vd)+' in, A_s = '+f3(g.vAs)+' in²/ft.',{fs:11});y+=16;}
+ s+=G.T(12,y,'V_u = '+f2(des.maxV)+' k,   φV_c = '+f2(des.phiV)+' k,   D/C = '+f2(des.dcrV)+(des.dcrV<=1?' OK':' NG'),{b:true,c:des.dcrV<=1?C.ok:C.ng,fs:11.5});
+ s+=sftsScaleNote(W,y+18,sc,0);
+ const wrap=el('div');wrap.innerHTML=G.svg(W,y+26,s);return wrap;
 }
 /* SFRV-7: 8.6.1.2 worked for the pedestal nearest its limit, and the statement of how the tool applies it */
 function sfdMinSteelNote(b){
@@ -9826,7 +9762,7 @@ function renderPedestalDesign(){
 const V3D={inited:false,scene:null,cam:null,renderer:null,raf:null,layers:{},
  groups:{},clip:{x:null,y:null},sel:null,combo:null,basis:'ASD',
  orbit:{az:0.9,el:0.5,r:null,tx:0,ty:0,tz:0},needsRender:true,
- opacity:0.92,colorMode:'plain'};
+ opacity:0.45,colorMode:'plain'};   /* SFGX: 0.45, so the bars show inside the concrete (was 0.92) */
 function e2v(x,y,z){return new THREE.Vector3(x,z,-y);} // eng -> three
 /* SF3L (2026-11-05): selector = Governing (service) [default] + unfactored load cases + service (ASD) + LRFD (reference only);
    direct (factored envelope) mode: the envelope only. 'grp' = optgroup. Display only. */
@@ -9863,8 +9799,8 @@ function renderView3D(){
      lyrChk('ev','EV soil cover')+lyrChk('press','Bearing pressure')+
      lyrChk('rebar','Reinforcement')+lyrChk('loads','Load arrows')+
     '</div>'+
-    '<div class="grp"><b>Concrete transparency</b>'+
-     '<input type="range" id="v3dOpacity" min="10" max="100" value="92">'+
+    '<div class="grp"><b>Concrete opacity</b>'+
+     '<input type="range" id="v3dOpacity" min="10" max="100" value="45">'+
     '</div>'+
     '<div class="grp"><b>Footing color</b>'+
      '<label><input type="radio" name="v3dcolor" value="plain" checked> Plain concrete</label>'+
@@ -9876,7 +9812,7 @@ function renderView3D(){
      '<label>Y-cut <input type="range" id="v3dClipY" min="0" max="100" value="100"></label>'+
      '<div id="v3dCutReadout" class="cls" style="font-size:10px"></div>'+
     '</div>'+
-    '<div class="grp"><button id="v3dReset" type="button">Reset view</button></div>'+
+    '<div class="grp"><b>View</b><div class="v3dViews"><button id="v3dReset" type="button" title="Isometric, fitted to the model">Reset view</button><button type="button" data-v3dview="plan">Plan</button><button type="button" data-v3dview="front" title="Looking along +y, +x to the right">Front</button><button type="button" data-v3dview="side" title="Looking along \u2212x, +y to the right">Side</button></div></div>'+
    '</div>'+
    '<div class="v3d-panel v3d-inspect" id="v3dInspect"></div>'+
    '<div class="v3d-panel v3d-legend" id="v3dLegend"></div>'+
@@ -9926,7 +9862,7 @@ function updateCamera(){
  const cx=o.tx+r*Math.cos(o.el)*Math.cos(o.az);
  const cy=o.ty+r*Math.sin(o.el);
  const cz=o.tz+r*Math.cos(o.el)*Math.sin(o.az);
- V3D.cam.position.set(cx,cy,cz);V3D.cam.up.set(0,1,0);V3D.cam.lookAt(o.tx,o.ty,o.tz);
+ V3D.cam.position.set(cx,cy,cz);V3D.cam.up.set(0,1,0);V3D.cam.lookAt(o.tx,o.ty,o.tz);v3dShift();
 }
 function attachOrbit(canvas){
  let mode=null,px=0,py=0;
@@ -9947,17 +9883,36 @@ function attachOrbit(canvas){
  let downX,downY;canvas.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;V3D.dragMoved=false;});
  canvas.addEventListener('pointerup',e=>{V3D.dragMoved=(Math.abs(e.clientX-downX)+Math.abs(e.clientY-downY))>5;});
 }
-function resetView(){
- const B=R.B,L=R.L;const span=Math.max(B,L,R.Df+4);
- V3D.orbit.az=0.9;V3D.orbit.el=0.5;V3D.orbit.r=span*2.1;
- V3D.orbit.tx=0;V3D.orbit.ty=-R.t/2;V3D.orbit.tz=0;V3D.needsRender=true;
+function resetView(){V3D.orbit.az=0.9;V3D.orbit.el=0.5;v3dFit();}
+/* SFGX (2026-12-24): the free part of the canvas right of the control and legend panels, and a camera that fits the model into it: the
+   footing, the pedestals with their load arrows, the pressure block and the axes. Before, the distance was 2.1 times the footing size with
+   the model centred on the whole canvas, so the load arrows ran off the top and the panels covered the footing. Display only. */
+function v3dFree(W){const c=$('#v3dwrap .v3d-controls'),l=$('#v3dLegend');if(!c||!(W>560))return 0;return Math.min(0.45*W,8+Math.max(c.offsetWidth||0,l?l.offsetWidth||0:0)+6);}
+function v3dFitCalc(az,el,W,H,left){
+ const {B,L,t}=R,P=[],Lc=Math.max(B,L),add=(x,y,z)=>P.push([x,z,-y]);
+ [-1,1].forEach(i=>[-1,1].forEach(j=>{add(i*B/2,j*L/2,0);add(i*B/2,j*L/2,-t-0.05-0.18*Lc);}));
+ R.peds.forEach(p=>{[-1,1].forEach(i=>[-1,1].forEach(j=>add(p.x+i*p.bx/2,p.y+j*p.by/2,p.h)));add(p.x+(p.lex||0),p.y+(p.ley||0),p.h+V3D_ARR*Lc);add(p.x+0.3*Lc,p.y,p.h);});
+ add(-B/2-1.5,-L/2-1.5,0.25*Lc);add(-B/2-1.5,-L/2-1.5,0);
+ const bk=[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],rt=[Math.sin(az),0,-Math.cos(az)],up=[bk[1]*rt[2]-bk[2]*rt[1],bk[2]*rt[0]-bk[0]*rt[2],bk[0]*rt[1]-bk[1]*rt[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const ky=Math.tan(45*Math.PI/360)*0.92,kx=ky*Math.max(0.2,(W-left)/H),Q=P.map(p=>[dt(p,rt),dt(p,up),dt(p,bk)]);let c=[0,0,0],r=10;
+ const mid=i=>(Math.max(...Q.map(q=>q[i]))+Math.min(...Q.map(q=>q[i])))/2;c=[mid(0),mid(1),mid(2)];
+ for(let n=0;n<25;n++){r=Math.max(...Q.map(q=>Math.max(Math.abs(q[0]-c[0])/kx,Math.abs(q[1]-c[1])/ky)+q[2]-c[2]));
+  /* centre the projected extents */
+  const pr=i=>Q.map(q=>(q[i]-c[i])/(r-(q[2]-c[2]))),a=pr(0),b=pr(1);c[0]+=0.5*r*(Math.max(...a)+Math.min(...a))/2;c[1]+=0.5*r*(Math.max(...b)+Math.min(...b))/2;}
+ return {r:Math.max(4,Math.min(400,r)),t:[0,1,2].map(i=>c[0]*rt[i]+c[1]*up[i]+c[2]*bk[i])};
 }
+function v3dFit(){const w=$('#v3dwrap');if(!w||!R||R.fatal)return;const W=w.clientWidth||800,H=w.clientHeight||620,o=V3D.orbit,f=v3dFitCalc(o.az,o.el,W,H,v3dFree(W));
+ o.r=f.r;o.tx=f.t[0];o.ty=f.t[1];o.tz=f.t[2];V3D.needsRender=true;}
+/* the model is centred in the free part: the projection is shifted right by half the width of the panels */
+function v3dShift(){const w=$('#v3dwrap');if(!w||!V3D.cam)return;const W=w.clientWidth,H=w.clientHeight,l=v3dFree(W);if(!W||!H)return;if(l>0)V3D.cam.setViewOffset(W,H,-l/2,0,W,H);else V3D.cam.clearViewOffset();}
+const V3D_ARR=0.4;   /* longest load arrow, as a part of the longer footing side */
 function wireV3DControls(){
  $('#v3dCombo').addEventListener('change',e=>{V3D.combo=e.target.value;rebuildScene();});
  $$('#v3dwrap [data-lyr]').forEach(chk=>chk.addEventListener('change',()=>applyLayerVis()));
  $('#v3dClipX').addEventListener('input',applyClips);
  $('#v3dClipY').addEventListener('input',applyClips);
  $('#v3dReset').addEventListener('click',resetView);
+ $$('#v3dwrap [data-v3dview]').forEach(b=>b.addEventListener('click',()=>{const o=V3D.orbit,q={plan:[Math.PI/2,1.5],front:[Math.PI/2,0.02],side:[0,0.02]}[b.dataset.v3dview];o.az=q[0];o.el=q[1];v3dFit();}));
  $('#v3dOpacity').addEventListener('input',e=>{V3D.opacity=e.target.value/100;applyOpacity();});
  $$('#v3dwrap input[name="v3dcolor"]').forEach(r=>r.addEventListener('change',e=>{V3D.colorMode=e.target.value;buildFootingColor();V3D.needsRender=true;}));
 }
@@ -9995,12 +9950,12 @@ function rebuildScene(){
   if(!V3D.groups[k]){V3D.groups[k]=new THREE.Group();V3D.scene.add(V3D.groups[k]);}
   else clearGroup(V3D.groups[k]);
  });
- if(V3D.orbit.r===null)resetView();
  V3D.labels=[];   /* SF3L */
  buildFooting();buildGradeSoil();buildEV();buildRebar();
  buildPressure(item);buildLoads(item);buildAxisTriad();
  buildBasisNote(item);buildLegend();
  applyLayerVis();applyClips();applyOpacity();
+ {const k=[R.B,R.L,R.t,...R.peds.flatMap(p=>[p.x,p.y,p.bx,p.by,p.h])].map(v=>f3(v)).join();if(V3D.orbit.r===null||V3D.fitKey!==k){V3D.fitKey=k;v3dFit();}}   /* SFGX: fitted at the first draw and again when the geometry changes */
  if(V3D.sel!=null)showInspect(V3D.sel);
  V3D.needsRender=true;
 }
@@ -10076,17 +10031,17 @@ function buildGradeSoil(){
  const g=V3D.groups.grade;const {B,L,t,Df}=R;
  const pad=Math.max(B,L)*0.55;
  // grade plane at z=0 (top of footing is at z=0; embed Df to grade above)
- const gp=new THREE.Mesh(new THREE.PlaneGeometry(B+2*pad,L+2*pad),mat(0xd9c7a3,{transparent:true,opacity:0.35}));
+ const gp=new THREE.Mesh(new THREE.PlaneGeometry(B+2*pad,L+2*pad),mat(0xd9c7a3,{transparent:true,opacity:0.14,depthWrite:false}));
  gp.rotation.x=-Math.PI/2;gp.position.set(0,Df-t,0);g.add(gp); // grade sits Df above bearing plane(=bottom). top of footing at z=0 => grade at Df-t above bearing? position in three Y
  // Represent embedment as translucent soil volume around footing from bearing plane up to grade
  const soilTop=Df-t; // relative to top-of-footing datum (z=0 top). bearing plane at z=-t.
  // We'll draw a thin ring band as reference plane only (kept simple): grid helper at grade
- const grid=new THREE.GridHelper(Math.max(B,L)+2*pad,12,0xbbaa88,0xcfc3a8);
+ const grid=new THREE.GridHelper(Math.max(B,L)+2*pad,12,0xcdbf9f,0xddd4c0);
  grid.position.set(0,soilTop,0);g.add(grid);
 }
 function buildEV(){
  const g=V3D.groups.ev;const cover=R.covEff;if(!cover||cover<=0)return;
- const {B,L}=R;const evm=mat(0xcbb187,{transparent:true,opacity:0.5});
+ const {B,L}=R;const evm=mat(0xcbb187,{transparent:true,opacity:0.22,depthWrite:false});
  // EV sits on top of footing (z=0) outside pedestal footprints, thickness = cover (capped display)
  const th=Math.min(cover,R.Df-R.t>0?R.Df-R.t:cover);
  // build as footing-size slab minus pedestal columns: approximate with slab + subtract via rendering pedestals over it
@@ -10192,16 +10147,20 @@ function buildPressure(item){
  const zb=-R.t-0.05;const scale=Math.max(B,L)*0.18/qmax; // visual height scale
  const posArr=[],colArr=[],idx=[];
  const q=(x,y)=>Math.max(0,pl.q0+pl.gx*x+pl.gy*y);
- const cLow=new THREE.Color(0x3b7a3b),cHi=new THREE.Color(0xb71c1c),cMid=new THREE.Color(0xf4d35e);
- function colFor(t){return t<0.5?cLow.clone().lerp(cMid,t/0.5):cMid.clone().lerp(cHi,(t-0.5)/0.5);}
+ const colFor=t=>new THREE.Color(SFG.ramp(0.12+0.88*t));   /* SFGX: the one-hue scale of the pressure map */
  for(let j=0;j<=N;j++){const y=-L/2+L*j/N;for(let i=0;i<=N;i++){const x=-B/2+B*i/N;
   const qq=q(x,y);const v=e2v(x,y,zb-qq*scale);posArr.push(v.x,v.y,v.z);
-  const t=qq/qmax;const c=(qq<=1e-9)?new THREE.Color(0x8090a0):colFor(t);colArr.push(c.r,c.g,c.b);}}
+  const t=qq/qmax;const c=(qq<=1e-9)?new THREE.Color(0xf3efe6):colFor(t);colArr.push(c.r,c.g,c.b);}}
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+(N+1),d=c+1;idx.push(a,c,b, b,c,d);}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(posArr,3));
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colArr,3));geo.setIndex(idx);geo.computeVertexNormals();
  const surf=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:0.9}));
  g.add(surf);
+ {const V=[],E=(a,b)=>V.push(a,b),c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[i*B/2,j*L/2]);   /* SFGX: outline of the pressure block and its corner values */
+  c.forEach((p,i)=>{const n=c[(i+1)%4],zp=(x,y)=>zb-q(x,y)*scale;E(e2v(p[0],p[1],zb),e2v(p[0],p[1],zp(p[0],p[1])));E(e2v(p[0],p[1],zb),e2v(n[0],n[1],zb));
+   for(let k=0;k<16;k++){const s=k/16,u=(k+1)/16,x=a=>p[0]+(n[0]-p[0])*a,y=a=>p[1]+(n[1]-p[1])*a;E(e2v(x(s),y(s),zp(x(s),y(s))),e2v(x(u),y(u),zp(x(u),y(u))));}});
+  const ln=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(V),new THREE.LineBasicMaterial({color:0x1f4f7d}));g.add(ln);
+  c.forEach(p=>{const v=q(p[0],p[1]);v3dLoadLabel(g,v>1e-9?f2(v)+' ksf':'no contact',e2v(p[0],p[1],zb-v*scale),v>1e-9?'#1f4f7d':'#c2410c');const s=V3D.labels&&V3D.labels[V3D.labels.length-1];if(s)s.userData.lbl.q=1;});}
  // contact polygon edge (where q crosses 0) for partial contact
  if(cb.contactFrac!==undefined&&cb.contactFrac<0.999){
   const segs=[];const step=B/60;
@@ -10240,7 +10199,7 @@ function buildLoads(item){
  // magnitude scale with floor (use max of any force component so shears are visible)
  let maxMag=0,maxM=0;R.peds.forEach(p=>{const l=pedLoads(p);maxMag=Math.max(maxMag,Math.abs(l.P),Math.abs(l.Vx),Math.abs(l.Vy));maxM=Math.max(maxM,Math.abs(l.Mx),Math.abs(l.My));});
  if(maxMag<=1e-9)maxMag=1; if(maxM<=1e-9)maxM=1;
- const Lc=Math.max(R.B,R.L);const lenFull=Lc*0.5,floor=Lc*0.14;
+ const Lc=Math.max(R.B,R.L);const lenFull=Lc*V3D_ARR,floor=Lc*0.14;
  R.peds.forEach(p=>{
   const {P,Vx,Vy,Mx,My}=pedLoads(p);
   const top=e2v(p.x,p.y,p.h);
@@ -10285,7 +10244,9 @@ function v3dLoadLabel(g,txt,anchor,color){
 }
 function v3dLayoutLabels(){
  const ld=document.getElementById('v3dLeaders');if(ld)ld.innerHTML='';
- const L=(V3D.labels||[]).filter(s=>s.parent&&s.parent.visible);if(!L.length)return;
+ let L=(V3D.labels||[]).filter(s=>s.parent&&s.parent.visible);
+ {const Q=L.filter(s=>s.userData.lbl.q),c=V3D.cam.position,d=s=>s.position.distanceTo(c);if(Q.length===4&&c.y>0){const far=Q.reduce((a,s)=>d(s)>d(a)?s:a);far.visible=false;L=L.filter(s=>s!==far);}}   /* SFGX: the far corner of the pressure block is behind the footing */
+ if(!L.length)return;
  const cv=V3D.renderer.domElement,W=cv.clientWidth||1,H=cv.clientHeight||1,k=2/(H*V3D.cam.projectionMatrix.elements[5]);
  V3D.cam.updateMatrixWorld();
  const it=L.map(s=>{const v=s.position.clone().project(V3D.cam);const ax=(v.x+1)/2*W,ay=(1-v.y)/2*H;const {w,h}=s.userData.lbl;
@@ -10360,13 +10321,14 @@ function v3dTitle(item){
   ['Sign convention:','<span style="font-size:11px;color:#445">+P downward (compression); +V<sub>x</sub>, +V<sub>y</sub> act toward +x, +y; +M<sub>x</sub> shifts the resultant toward +y, +M<sub>y</sub> toward +x (arcs drawn in that sense).</span>'],
   ['Reading the arrows:','<span style="font-size:11px;color:#445">labels give the signed value; the arrow points the way the load acts; a zero component is not drawn.</span>']]);
  }
+function v3dQmaxTxt(){const it=v3dActiveList().find(o=>o.key===V3D.combo);if(!it||it.basis==='CASE')return 'q_max';const cb=comboBearing(it);return cb&&cb.plane?f2(cb.qmax)+' ksf':'q_max';}
 function buildLegend(){
  const lg=$('#v3dLegend');if(!lg)return;
  lg.innerHTML='<b>Legend</b><br>'+
   '<span class="sw" style="background:#c9ccd1"></span>Footing / pedestal &nbsp;'+
   '<span class="sw" style="background:#2f6f9f"></span>Reinforcement<br>'+
   '<span class="sw" style="background:#cbb187"></span>EV soil cover &nbsp;'+
-  '<span class="sw" style="background:linear-gradient(90deg,#3b7a3b,#f4d35e,#b71c1c)"></span>Bearing pressure (low\u2192high)<br>'+
+  '<span class="sw" style="background:linear-gradient(90deg,'+SFG.RAMP.join(',')+')"></span>Bearing pressure, 0 to '+v3dQmaxTxt()+'<br>'+
   '<span class="sw" style="background:#c0392b"></span>Axial P &nbsp;<span class="sw" style="background:#2e7d32"></span>Vx &nbsp;<span class="sw" style="background:#1565c0"></span>Vy<br>'+
   '<span class="sw" style="background:#d48806"></span>Mx (arc) &nbsp;<span class="sw" style="background:#9c27b0"></span>My (arc) &nbsp;<span style="font-size:9px;color:#666">right-hand rule</span><br>'+
   '<b>Axes:</b> <span style="color:#cc2222;font-weight:bold">+x</span> (toward B/2 edge) &nbsp;<span style="color:#228822;font-weight:bold">+y</span> (toward L/2 edge) &nbsp;<span style="color:#2255cc;font-weight:bold">+z</span> (up)';
