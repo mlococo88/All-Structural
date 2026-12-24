@@ -3333,3 +3333,96 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **Check case:** `node tests/smoke/light-pole-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-24 — PR: claude/optimistic-cerf-9bbg0e (LP7): calculation fixes from the in-depth review   [CALC: results change as listed]
+Engineer's request: an in-depth review, then "Just fix all the issues you think need to be fixed and make any improvements you suggest". Basis: IBC mode = IBC 2021, ASCE 7-16, AISC 360-16, ACI 318-19; LRFDLTS mode = AASHTO LRFDLTS 1st Ed. (2015) with the 2017 Interims. "Default pole" = the tool's defaults (35 ft tapered round pole, three cables, 3 ft shaft, 115 mph, Exposure C).
+
+### LP7V. Shaft moment and shear below grade   [more conservative]
+- **Where:** new `lppShaftBelow`, `lppShaftBelowAll`, `bromsBelow`, `lppShaftBelowHTML`, `lppBelowOut`; used in `designFoundationStack` and `calc()` (light-pole path); `ltsFoundation` for the LRFDLTS mode.
+- **Problem:** the shaft section was designed for the moment and shear at grade. IBC §1807.3 gives a depth, not the forces in the shaft; below grade both are larger. In the LRFDLTS mode the Broms moment was used, but with the shear at grade.
+- **Governing provision:** ACI 318-19 §22.4 and §22.5 need the largest M_u and V_u of the member. The forces are statics: rigid pier, soil pressure proportional to depth × displacement (IBC 2021 §1807.3 and Table 1806.2: S₁ grows linearly with depth). LRFDLTS: Fig. C13.6.1.1-1 / -2.
+- **Before (`designFoundationStack`):**
+  ```js
+  const Vu=Math.max(...sc.map(c=>c.P));
+  const reo=designRebar(inp, lrfd.M, lrfd.axial, Vu, sc.map(c=>({Mu:c.M,Pu:c.axial,name:c.name})));
+  ```
+- **After:**
+  ```js
+  const below=lppShaftBelowAll(sc,d), Vu=below.v.bl.Vmax;
+  const reo=designRebar(inp, lrfd.M, lrfd.axial, Vu, below.all.map(x=>({Mu:x.bl.Mmax,Pu:x.axial,name:x.name})));
+  below.m=below.all.find(x=>x.name===gd.name)||below.all[0]; const MuG=below.m.bl.M, VuG=below.P;
+  ```
+  The same three lines in `calc()` with `shaftCands`. `lppShaftBelow(P,M,d,con)`:
+  - free at grade: w = uz − vz², u = (24M + 18Pd)/d³, v = (36M + 24Pd)/d⁴ (force and moment balance at the tip); V = P − uz²/2 + vz³/3; M(z) = M + Pz − uz³/6 + vz⁴/12; largest M where V = 0; largest V at z₀ = u/v.
+  - restrained at grade: w = cz², c = 4M/d⁴; largest M at grade; V = 4M/(3d) just below the restraint.
+  - The Broms check still takes the actions at grade: `MuG`, `VuG` in place of `Mu`, `Vu`.
+- **Check case (default pole, 1.2D + 1.0W):** P = 877.3 lb, M = 21,961 lb·ft, d = 6.464 ft.
+  - u = [24(21,961) + 18(877.3)(6.464)]/6.464³ = 629,140/270.1 = 2,329; v = [36(21,961) + 24(877.3)(6.464)]/6.464⁴ = 926,700/1,746 = 530.8; z₀ = 4.39 ft.
+  - V_u: before 877 lb. After |877 − 2,329³/(6·530.8²)| = |877 − 7,477| = 6,600 lb (φV_c 30,295, OK).
+  - M_u: before 21,961. After 22,498 lb·ft at z = 0.94 ft (φM_n 353,244, OK).
+  - Balance: ∫w dz over d = 2,329(6.464²)/2 − 530.8(6.464³)/3 = 48,660 − 47,790 ≈ 877 = P.
+- **Other cases:** 8 × 4 one-post sign: 11,483 → 12,510 lb·ft, 1,304 → 4,419 lb. Two-post 16 × 5 sign, 130 mph: 40.5 → 46.8 k-ft, 4.29 → 10.6 k. LRFDLTS shear (M unchanged): pole at 130 mph, c 1.0 ksf, D 3 ft: 0.80 → 24.98 k = √(9cD·M_u) = √(27·23.10).
+
+### LP7I. Wind on the iced round pole, post and arm: C_f of the iced surface   [more conservative]
+- **Where:** `cfPoleFig2941` (`out.cfIce`), `lppApplyCfPole` (`inp.cfPoleI`), `poleWindNominal`, `signWind`, `fixtureComponents`.
+- **Governing provision:** ASCE 7-16 §10.5.1 (ice-covered round structures take the D√q_z ≤ 2.5 row of Fig. 29.4-1 for all ice thicknesses, wind speeds and diameters).
+- **Before:** `FI=…*inp.Vice*inp.Vice*inp.G*inp.cfPole*((w_in+2*td)/12)*dzs`. **After:** `…*inp.G*cfI*…`, with
+  ```js
+  out.cfIce=(shape==='round'&&row!=='poly')?interp1(CF2941.hD, CF2941.lowq, hD):cf;
+  inp.cfPoleI=inp.cfPoleMode==='auto'?inp.cfAuto.cfIce:inp.cfPole;
+  ```
+  A C_f entered by hand is kept with ice, and the tool says so. Square and multi-sided rows are unchanged. The short round shaft projection above grade keeps its rough-surface row.
+- **Check case:** default pole, V_ice 50 mph, h/D 52.5: C_f,ice = 0.7 → 1.2; iced mast wind 88.6 → 151.9 lb (× 1.2/0.7), moment 1,494 → 2,561 lb·ft. The ice combinations do not govern this pole.
+
+### LP7S. Fig. 29.3-1: the s/h = 0.7 row
+- **Where:** `SIGN_SH`, `SIGN_CF`. **Problem:** the row was missing, so s/h between 0.5 and 0.9 was interpolated across it.
+- **Governing provision:** ASCE 7-16 Fig. 29.3-1 (Cases A and B).
+- **Before:** `[0.16,0.2,0.3,0.5,0.9,1.0]`. **After:** `[0.16,0.2,0.3,0.5,0.7,0.9,1.0]` with the row `[1.90,1.85,1.75,1.70,1.65,1.60,1.60,1.55,1.55,1.55,1.55,1.55]` (the values already used by the ASCE 7-16 Load Generator in this repository; not compared with the printed figure).
+- **Check case, s/h 0.7:** B/s 4: (1.60 + 1.55)/2 = 1.575 → 1.60. B/s 5: 1.575 → 1.55. B/s 0.1: 1.80 → 1.85.
+
+### LP7T. Shaft ties: shear spacing limit, ties at the anchor rods, φV_n
+- **Where:** `designRebar` (`sMaxV`, `nTop5`, `phiVn`), `collectChecks`.
+- **Governing provision:** ACI 318-19 Table 10.7.6.5.2 (s ≤ d/2 and 24 in, or d/4 and 12 in when V_s > 4√f'c·b_w·d); §10.7.6.1.5 (two #4 or three #3 ties within 5 in of the top, around the anchor rods); §22.5.1.1 and §22.5.8.5.3 (V_n = V_c + V_s).
+- **Before:** `sTie=Math.min(sLimit, sShear, sAvMin);`, shear check V_u ≤ φV_c. **After:** `sTie=Math.min(sLimit, sShear, sAvMin, sMaxV);`, `sMaxV=Vs<=4*sqfc*Acv?Math.min(dEff/2,24):Math.min(dEff/4,12)`, shear check V_u ≤ φV_n, V_s = min(A_v f_yt d/s, 8√f'c·b_w·d), counted only where V_u > ½φV_c.
+- **Check case:** b = 24 in, d = 0.8(24) = 19.2 in, shear ties needed: d/2 = 9.6 in; 11 in → 9 in. φV_n = 0.75(45,779 + 0.22·60,000·19.2/9) = 55,454 lb.
+
+### LP7W. LRFDLTS torsion of poles with arms   [more conservative for opposite arms]
+- **Where:** `apps/light-pole/lts-engine.js`, `sectionWind`; the fixture and arm forces now carry `arm: k`.
+- **Governing provision:** LRFDLTS Fig. 3.9-2 (p. 3-27): for torque, wind on one side of the support only.
+- **Before:** `T += q.T` over all arms (0 for equal opposite arms). **After:** the torques are summed per sense of rotation and the larger sum is used. V and M are unchanged; a single arm is unchanged.
+- **Check case, Extreme I:** default twin arms 0 → 640 lb·ft. Unequal 8 ft + 4 ft arms: 550 → 935 lb·ft.
+
+### LP7Q. LRFDLTS slender square and rectangular tubes: effective width
+- **Where:** `lts-engine.js`, `pnc` (`be`) and `interaction` (`pr`).
+- **Governing provision:** LRFDLTS Eq. 5.10.2.3-2, an expression for slender walls (b/t > 1.40√(E/f)); a wall below that limit is fully effective.
+- **Problem:** for a long tube f is small and the expression, applied below its limit, falls to zero or less: Q became 0, P_r became 0 and the axial term was dropped (`d.Pr > 0 ? … : 0`), which was unconservative.
+- **Before:** `be = w => Math.min(w, 1.92·t√(E/f)(1 − 0.34/(w/t)·√(E/f)))`. **After:** `w` when w/t ≤ 1.40√(E/f), else the same; P_r = 0 with P_u > 0 is now a failure.
+- **Check case:** 4 × 12 × ¼ in, F_y 50 ksi, H 20 ft: Q 0 → 1.0, P_r 20.4 kip, interaction 0.443 → 0.463.
+
+### LP7R. LRFDLTS rectangular tubes: shear by direction   [more conservative for shear along the short walls]
+- **Where:** `lts-engine.js`, shear strength (`Vny`) and `Vrat`.
+- **Governing provision:** LRFDLTS Art. 5.11 (the walls parallel to the shear carry it).
+- **Before:** the longer walls for both directions. **After:** V_x on the walls of depth H, V_y on those of width B.
+- **Check case:** 4 × 12 × ¼ in, F_y 50 ksi, along the short walls: V_n 168.75 → 48.8 kip.
+
+### LP7F. LRFDLTS shaft: P_u with the shaft projection; governing rows
+- **Where:** `ltsFoundation` (`fd.gm`, `fd.gv`, `fd.vSteps`). P_u of the shaft check now includes the projected concrete and its ice. 40 ft pole, V 160 mph, ice, p = 2 ft: 572 → 2,905 lb.
+
+### LP7K. References and labels (no result changes)
+- ASCE 7-16 §2.3.4 → §2.3.3 (ice combinations, strength); LRFDLTS Art. 10.4.2.1 p. 10-1 → p. 10-2; "ADT < 100" → "ADT ≤ 100"; K_d wording for round masts (the value 1.0 is unchanged).
+
+**How verified:** `tests/engine/lightpole-lp7.test.mjs` (hand cases above, and closed forms against numerical integration); all light-pole engine tests; `tests/lightpole-compare.mjs --a origin/main` over 34 cases: only the changes above, and no case went from passing to failing. **Other copies:** none.
+
+**Left as recorded engineer decisions:** four wind directions; cables outside the off-axis warning; C_f of iced cables as entered; groundwater × 0.5; full transverse cable wind; K_d = 1.0; 2.5 % H as information only.
+
+## 2026-12-24 — PR: claude/optimistic-cerf-9bbg0e (LP8): interface, figures, 3D view and drawing sheets   [display only; no computed result, key or saved-data format changes]
+- **New file `apps/light-pole/lp-figures.js`** (`window.LpFig`), loaded before `lts-engine.js`: to-scale SVG drawings `shaft`, `diagrams`, `section`, `elevation`, `plan`, plus `tieDepths`.
+- **Geometry tab:** card "Plan and elevation" in both code modes (`lpfGeometry`, `lpfViews`); card "Shaft detail" with every tie, bar and rod, two sections, and the factored soil load, shear and moment against depth (`drawShaftDetail`, `lpfShaftData`, `lpfShaftPut`; hover reads the values). LRFDLTS: card `ltsShaftCard`. Replaced: `drawPlan`, `drawElev`, `drawSignSchematic`, `lpdElevGeometry` and the old `drawShaftDetail`, which showed a rotation point at d/3 that the calculation never used and the bars turned 90° from the design layout.
+- **Shaft tab · Forces:** the same diagrams. **Reports, both modes:** shaft detail and diagrams as figures (`lpfShaftFigs`).
+- **3D view:** labels of constant size on an overlay with leaders and no overlaps (`lpsvLabel`, `lpsvLabels`); the view fits the structure (`lpsvHome`); ties at their design spacing (`lpfTies`).
+- **Drawing sheets:** SHAFT DETAIL (elevation and section, replacing the section alone; sheet id unchanged), schedule beside the pole elevation, labels on the plan, "MIN." on the embedment, ties within the top 5 in in the cage note; pole sheets also in the LRFDLTS mode (`lpdCtx`).
+- **Summary:** the verdict states what was checked, the largest strength D/C apart from detailing limits, and the open anchor-rod check (`lppVerdictHTML`). LRFDLTS: the limits of the mode follow the results; the list of finished development steps is gone.
+- **Text:** true subscripts in place of `M_u`, `f_y` (`lppSubs`, also on every redraw of the strips and the check panel); one interface font; compact header with the scope text one click away; sheet selection in a collapsed section.
+- **Stated in the tool (§6):** `LPF_NOM` under the shaft detail and in the report caption: first tie 2 in below the top, bars stopped at the cover, plate on the shaft top are drawn, not inputs.
+- **Governing provision:** none (display). **Check case:** default pole: the diagrams read w 2.56 kip/ft, V −6.60 kip at 4.39 ft, M 22.5 kip-ft at 0.94 ft, as worked in the Shaft tab.
+- **How verified:** `tests/lightpole-compare.mjs --a 6a84c01` (the LP7 commit) over 34 cases: no number changes; `node tests/check-syntax.mjs`; all twelve light-pole smokes. Smokes updated for the new layout and below-grade values: combo-view, drawings, projection, shaft-subtabs, watertable. **Other copies:** none.

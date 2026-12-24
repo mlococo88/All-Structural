@@ -1261,6 +1261,7 @@
           <div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop"></div></div></div>
           <div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot"></div></div></div>
         </div>
+        <div class="tbl-note" id="shaftNom"></div>
       </div>
     </section>
 
@@ -5962,7 +5963,7 @@ function rebarWorkedHTML(reo, inp, Mu, Pu, Vu, below){   // below (LP7V): the IB
       ${T.checks?`
       <tr><td style="text-align:left">Tie size</td><td style="text-align:left">≥ ${T.tieAuto.n} for ${L.bar.n} longitudinal  <span class="eq-ref">[§25.7.2.2]</span></td><td>${T.bar.n}</td><td>${T.tieAuto.n}</td><td>${pill(T.checks.sizeMin)}</td></tr>
       <tr><td style="text-align:left">Tie spacing limit</td><td style="text-align:left">s ≤ min(16d_b, 48d_tie, b)  <span class="eq-ref">[§25.7.2.1]</span></td><td>${fmt(T.s,1)} in</td><td>${fmt(T.sLimit,1)} in</td><td>${pill(T.checks.limit)}</td></tr>
-      <tr><td style="text-align:left">Tie spacing, shear</td><td style="text-align:left">${T.mode==='min'?'V_u ≤ ½φV_c — min ties govern':'s ≤ min(A_v f_y d / V_s, A_v / A_v,min per inch, d/2)'}  <span class="eq-ref">[§22.5 / §10.7.6]</span></td><td>${fmt(T.s,1)} in</td><td>${T.mode==='min'?'—':(isFinite(Math.min(T.sShear,T.sAvMin,T.sMaxV))?fmt(Math.min(T.sShear,T.sAvMin,T.sMaxV),1)+' in':'not limiting (V<sub>s</sub> = 0)')}</td><td>${pill(T.checks.shear)}</td></tr>`:''}
+      <tr><td style="text-align:left">Tie spacing, shear</td><td style="text-align:left">${T.mode==='min'?'V_u ≤ ½φV_c — min ties govern':'s ≤ min(A_v f_y d / V_s, A_v / A_v,min per inch, Table 10.7.6.5.2: d/2 ≤ 24 in or d/4 ≤ 12 in)'}  <span class="eq-ref">[§22.5 / §10.7.6]</span></td><td>${fmt(T.s,1)} in</td><td>${T.mode==='min'?'—':(isFinite(Math.min(T.sShear,T.sAvMin,T.sMaxV))?fmt(Math.min(T.sShear,T.sAvMin,T.sMaxV),1)+' in':'not limiting (V<sub>s</sub> = 0)')}</td><td>${pill(T.checks.shear)}</td></tr>`:''}
     </table>`;
     H+=`<p class="eq-why">The full derivation below substantiates each row — same strain-compatibility, spacing, and shear derivations as design mode, evaluated for the specified bars.</p>`;
   }
@@ -8056,6 +8057,7 @@ const lpfTieTxt=T=>['('+T.nTop5+') '+T.bar.n+' in the top 5 in', T.bar.n+' @ '+f
 const lpfRodTxt=inp=>['('+Math.round(inp.boltQty)+') '+lpfIn(inp.boltDia)+' in rods', 'h_{ef} = '+lpfIn(inp.boltHef)+' in'];
 const lpfPole=inp=>({shape:inp.poleShape==='round'?'round':'box', w_in:inp.poleDiaBase, dp_in:inp.poleShape==='rect'?inp.poleDepthBase:inp.poleDiaBase});
 // the shaft detail and its diagrams: {S, G, top, bot, note, out} (inputs of LpFig.shaft / diagrams / section); below = {m, v} (LP7V) or null
+const LPF_NOM='Drawn, not inputs: the first tie 2 in below the top (or at the cover when that is less), the bars stopped at the cover from the top and the bottom, and the plate on the shaft top.';   // LP8: stated on the card and in the report
 function lpfShaftData(inp,d,reo,below,lts){
   const sh=lpdShaft({found:{reo,d}},inp), T=reo.tie, pj=inp.pProj>0?inp.pProj:0, n=Math.round(inp.boltQty), ang=Array.from({length:n},(_,j)=>inp.boltTheta+j*360/n), R=inp.boltBC/2, sym=lts?'L':'d';
   const zw=inp.gwOn&&lts&&inp.bromsSoil==='cohesionless'?(inp.gw||0):null, barTxt=['('+sh.n+') '+sh.bar.n+' vertical', 'A_{s} = '+fmt(reo.long.As,2)+' in²'];
@@ -8075,7 +8077,7 @@ function lpfShaftData(inp,d,reo,below,lts){
 }
 function lpfShaftPut(o,sfx){
   const put=(id,h)=>{ if($(id+sfx)) $(id+sfx).innerHTML=h; };
-  put('shaftElev',LpFig.shaft(o.S)); put('shaftSecTop',LpFig.section(o.top)); put('shaftSecBot',LpFig.section(o.bot));
+  put('shaftElev',LpFig.shaft(o.S)); put('shaftNom',LPF_NOM); put('shaftSecTop',LpFig.section(o.top)); put('shaftSecBot',LpFig.section(o.bot));
   [['shaftDia','shaftRead'],['shaftDiaF','shaftReadF']].forEach(([a,r])=>{ const el=$(a+sfx), rd=$(r+sfx); if(!el) return;
     el.innerHTML=o.G?LpFig.diagrams(o.G):''; if(!o.G) return; if(rd) rd.innerHTML=o.note;
     LpFig.wire(el,o.G,z=>{ if(rd) rd.innerHTML=z==null?o.note:lppEsc(o.out(z)); }); });
@@ -8083,7 +8085,7 @@ function lpfShaftPut(o,sfx){
 function drawShaftDetail(inp,d,reo,below,sfx){ if(window.LpFig) lpfShaftPut(lpfShaftData(inp,d,reo,below,false),sfx||''); }
 // report: the shaft detail and the diagrams of one shaft as figures
 function lpfShaftFigs(inp,d,reo,below,lts){
-  const o=lpfShaftData(inp,d,reo,below,lts), F=[{type:'figure',svg:lpfPrint(LpFig.shaft(o.S)),caption:'Shaft detail, to scale'}], tx=s=>s.replace(/<sub>(.*?)<\/sub>/g,'_$1').replace(/<[^>]+>/g,'');
+  const o=lpfShaftData(inp,d,reo,below,lts), F=[{type:'figure',svg:lpfPrint(LpFig.shaft(o.S)),caption:'Shaft detail, to scale. '+LPF_NOM}], tx=s=>s.replace(/<sub>(.*?)<\/sub>/g,'_$1').replace(/<[^>]+>/g,'');
   if(o.G) F.push({type:'figure',svg:lpfPrint(LpFig.diagrams(o.G)),caption:'Soil load, shear and moment below grade. '+tx(o.note).replace('M_u =','largest moment').replace('V_u =','largest shear')});
   return F;
 }
@@ -8220,6 +8222,7 @@ function detailStackHTML(sfx, titlePrefix){
           <div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop${sfx}"></div></div></div>
           <div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot${sfx}"></div></div></div>
         </div>
+        <div class="tbl-note" id="shaftNom${sfx}"></div>
       </div>
     </section>`;
 }
@@ -9838,7 +9841,7 @@ function ltsCalc(){
       +`<tr><td>Base</td><td>${Math.round(gi.boltQty)} × ${fmt(gi.boltDia,3)} in rods on BC ${fmt(gi.boltBC,2)} in; plate ${gi.bpShape==='square'?lppBpTxt(gi,2):fmt(gi.bpDia,2)+' in'} × ${fmt(gi.bpT,3)} in</td></tr></table>`);
     if(X.fd&&X.fd.gov&&X.fd.reo) ltsAddCard('geometry','ltsShaftCard','','Shaft detail','to scale, with the factored soil load, shear and moment',   // LP8
       `<div class="lpf lpfPair"><div class="lpfA" id="shaftElev_lts"></div><div class="lpfB" id="shaftDia_lts"></div></div><div class="tbl-note lpfRead" id="shaftRead_lts"></div>
-      <div class="pairgrid"><div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop_lts"></div></div></div><div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot_lts"></div></div></div></div>`);
+      <div class="pairgrid"><div><div class="subhead2">Section in the anchor zone</div><div class="lpf"><div id="shaftSecTop_lts"></div></div></div><div><div class="subhead2">Section below the anchor zone</div><div class="lpf"><div id="shaftSecBot_lts"></div></div></div></div><div class="tbl-note" id="shaftNom_lts"></div>`);
     ltsAddCard('drawings','ltsDwgCard','D','Drawings (LRFDLTS mode)','general notes',basis
       +`<p class="lts-basis">The dimensioned drawings and the DXF above use the LRFDLTS results (embedment L by Broms and the ACI 318-19 shaft cage of the Shaft tab); these notes are the GENERAL NOTES sheet of that set.</p>`   // LPSV (2026-11-02), LP8: poles too
       +`<ol>${ltsDwgNotes(X).map(t=>`<li>${t}</li>`).join('')}</ol>`); }
