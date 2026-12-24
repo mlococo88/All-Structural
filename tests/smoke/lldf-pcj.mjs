@@ -2,7 +2,7 @@
 // LL & DL Distribution (lldf.html), PCINE-SH (2026-12-10, engineer: the LL & DL app to mimic Prestressed Bridge Design): type sdb with a
 // PCI Northeast beam picked adds the closure-joint concrete to DC1 (shared/pcine-deckbeams.js, PCINER-25-DB sheets DB 03 / DB 09). Headless
 // Chromium, file://:
-//   1. the rows show for type sdb only; the beam list is the 16 DB 03 beams; none picked (every saved project): DC1 unchanged;
+//   1. the rows show for type sdb only; the beam list has the 16 DB 03 beams (the box deck beams: lldf-pcibox.mjs); none picked (every saved project): DC1 unchanged;
 //   2. 7 SDB48-15 at 61/12 ft, conventional joints, γ_c 0.150 kcf: J = 13.50 in, A_j = 213.5625 in², interior +0.22246 klf, fascia
 //      +0.11123 klf (the hand check of Prestressed Bridge Design PCINE-SDB-2); UHPC with the default 0.155 kcf; an entered 0.145 kcf;
 //   3. a joint outside the DB 09 width (spacing 5.5 ft: J = 18.5 in > 18) warns; the 4D step and the Report topic are shown;
@@ -19,17 +19,18 @@ try {
     if (k === 'spacings') { state.spacings = x; renderSpacingTable(); continue; } if (k === 'spans') { state.spans = x; continue; }
     const e = document.getElementById(k); if (!e) continue; if (e.type === 'checkbox') e.checked = x; else e.value = x;
     e.dispatchEvent(new Event(e.tagName === 'SELECT' || e.type === 'checkbox' ? 'change' : 'input', { bubbles: true })); } run(); }, v);
-  const dc1 = () => p.evaluate(() => { const D = window.MD.distribute(readInputs(), window.lldfLast.R.geo); return { dc1: D.rows.map(r => r.dc1), pcj: D.pcj && { w: D.pcj.w, J: D.pcj.joints.map(j => j.J), A: D.pcj.joints.map(j => j.A), wc: D.pcj.wc } }; });
+  const dc1 = () => p.evaluate(() => { const D = window.MD.distribute(readInputs(), window.lldfLast.R.geo); return { dc1: D.rows.map(r => r.dc1), pcj: D.pcj && { w: D.pcj.w, J: D.pcj.joints.map(j => j.J), A: D.pcj.joints.map(j => j.A), wc: D.pcj.wc }, self: D.selfWt }; });
   const vis = () => p.evaluate(() => ['pcjRow1', 'pcjRow2'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
   const S = 61 / 12, o = 47.5 / 24, I = 213.5625 / 144;
   await set({ owner: 'AASHTO', bridgeType: 'a', ts: 0 });
   check((await vis()).every(v => !v), '1. type (a): the closure-joint rows are hidden');
   await set({ bridgeType: 'sdb', spans: [37.5], spacings: Array(6).fill(S), OL: o, OR: o, uwConc: 0.150, ts: 0, sipBf: 0, th: 0, pcjBeam: '', pcjWc: '' });
-  const opts = await p.evaluate(() => [...document.getElementById('pcjBeam').options].map(o => o.value).filter(Boolean));
+  const opts = await p.evaluate(() => [...document.getElementById('pcjBeam').options].map(o => o.value).filter(v => /^SDB/.test(v)));
   check((await vis()).every(Boolean) && opts.length === 16 && opts.includes('SDB48-15') && opts.includes('SDB36-21'), `1. type sdb: rows shown, ${opts.length} DB 03 beams`);
   const d0 = await dc1(); check(d0.pcj === null, '1. no beam picked: nothing added');
   await set({ pcjBeam: 'SDB48-15', pcjKind: 'conv' }); let d = await dc1();
   check(d.pcj && d.pcj.J.every(J => near(J, 13.5)) && d.pcj.A.every(A => near(A, 213.5625)), '2. J 13.50 in, A_j 213.5625 in² (DB 09)');
+  check(near(d.self, 700 / 144 * 0.150), `2. self-weight for reference ${d.self.toFixed(4)} klf (A 700 in², sheet DB 03; not in DC1)`);
   const inc = d.dc1.map((v, i) => v - d0.dc1[i]);
   check(near(inc[3], I * 0.150, 1e-12) && near(inc[0], I / 2 * 0.150, 1e-12) && near(inc[6], I / 2 * 0.150, 1e-12), `2. interior +${inc[3].toFixed(5)} (0.22246), fascia +${inc[0].toFixed(5)} (0.11123) klf`);
   await set({ pcjKind: 'uhpc' }); d = await dc1(); check(near(d.pcj.wc, 0.155) && near(d.dc1[3] - d0.dc1[3], I * 0.155, 1e-12), '2. UHPC: 0.155 kcf by default');

@@ -10,4 +10,3 @@ Open items, decisions for the engineer and notes from other chats for `lldf.html
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->
-- 2026-12-22, from the ps-bridge chat (PCINE-BOX): `shared/pcine-deckbeams.js` now also has the PCI Northeast box deck beams (BDB, sheet DB 04) and spread box deck beams (SBDB, sheet DB 05): `SharedPcine.boxes()` / `box(name)`, and `jointSpread(S, b, bn)` for the 8½ in deep closure joint of the spread boxes. Type sdb could offer the BDB in its beam list (sheet DB 06 and the full-depth joint `joint()` cover solid and box deck beams alike); the SBDB are cross-section type (b) / (c). The two differences inside the guide (the 6½ in top flange, two misprinted I) are in the file's header.
