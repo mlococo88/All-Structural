@@ -351,7 +351,7 @@
     function sizeRule(M, comp, h, div, hMin, f) {
       const G = M.members.map(m => { const a = [Math.cos(m.ang), Math.sin(m.ang)]; return { a, H: m.holes.map(q => ({ s: q.s, t: q.t, x: a[0] * q.s - a[1] * q.t, y: a[1] * q.s + a[0] * q.t })) }; }), zones = [];
       for (const i of comp) { const { a, H } = G[i], s1 = Math.min(...H.map(q => q.s)), row = H.filter(q => q.s < s1 + 4), ts = H.map(q => q.t), lo = Math.min(...ts), hi = Math.max(...ts), oth = G.flatMap((q, j) => j === i ? [] : q.H).map(q => ({ x: q.x, y: q.y, s: q.x * a[0] + q.y * a[1], t: q.y * a[0] - q.x * a[1] })).filter(q => q.s < s1), gap = [lo, (lo + hi) / 2, hi].map(t => s1 - Math.max(...oth.filter(q => Math.abs(q.t - t) < 2.5).map(q => q.s))).filter(isFinite); if (!gap.length) continue;
-        const L = gap.reduce((x, y) => x + y) / gap.length; zones.push({ i, L, P: hull(row.concat(oth.filter(q => q.t > lo - 2.5 && q.t < hi + 2.5 && s1 - q.s < 1.4 * L)).map(q => [q.x, q.y])) }); }
+        const L = gap.reduce((x, y) => x + y) / gap.length; zones.push({ i, L, P: hull(row.concat(oth.filter(q => Math.hypot(s1 - q.s, Math.max(lo - q.t, 0, q.t - hi)) < 1.4 * L)).map(q => [q.x, q.y])) }); }
       const loss = M.faces.flatMap(q => q.zones || []).map(q => ({ P: q.poly, h: Math.max(hMin / 4, Math.abs(area2(q.poly)) / q.poly.reduce((a, p, i, P) => a + Math.hypot(p[0] - P[(i + 1) % P.length][0], p[1] - P[(i + 1) % P.length][1]), 0)) }));
       const size = (x, y) => { let s = h; for (const z of loss) s = Math.min(s, z.h + 0.3 * polyDist([x, y], z.P)); for (const z of zones) { const hf = Math.min(h, Math.max(hMin, z.L / div)), d = z.P.length > 2 && inPoly([x, y], z.P) ? 0 : polyDist([x, y], z.P); s = Math.min(s, hf + 0.3 * d); } return s * f; }; size.zones = zones; return size;
     }
