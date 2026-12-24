@@ -58,6 +58,19 @@
                                  weight), w (klf, the weight used: max(wc, Note 10), N10MAX), wBy ('outline' | 'note10') }
                                 errors: key 'preset' | 'hma' | 'gam' | 'metal' | 'pilSp'; msg "the … must …" (LBL[key] + why; the app prefixes the side)
      steps(C, o)                the worked steps (shared/steps.js, read at call time): o = { prefix, base, wId, wLabel }
+     RLFNC (2026-12-24; engineer: "make sure the railing is drawn like a real railing", with "a snow fence or an electrification barrier on
+     top of the railing or concrete barrier"): the metal parts for the drawings, and the fences. Sources: the MassDOT Bridge Manual standard
+     drawings of April 2024: S3-MTL4 Bridge Railing; Snow Fence for CF-MTL5 Barrier (1 of 2); Type I Protective Screen; Type II Protective
+     Screen for CP-MTL3 Barrier (1 of 2); Type II Electrification Barrier; and Part II Dwg. 12.5.7 (the CF-MTL5 modified for the snow fence).
+     compute(id, { fence: true })  a preset with a `fenced` variant (CF-MTL5: Dwg. 12.5.7, 706 lb/ft) takes it: a fence stands on its top
+     metalParts(id)             the S3-MTL4 post, tubes, picket and base plate, [[part]] as below ([] for the others); x from the edge as the
+                                outlines, y up from the top of the curb or sidewalk under the railing
+     FENCES, fence(id)          { id, name, short, sheets, lbft (Note 10), h (in, above its base), on: 'top' (base plate on a top) | 'post'
+                                (clamped behind the S3-MTL4 posts), with: [the sys of the railings MassDOT Part I Table 3.1.7-1 pairs it with] }
+     fenceParts(id)             its parts about the middle of its base plate (post centre for 'post'), + x toward the roadway, y up from its base
+     seat(id, o)                where a fence stands on that railing (o as compute): { top (in, y of the railing's top), x (in from the edge, the
+                                middle of the fence's base plate), x0, x1 (the width of the top), post (x of a 'post' fence, or null) }
+     A part is { t: 'plate' | 'post' | 'tube' | 'picket' | 'rail' | 'mesh' | 'panel', p: [[x, y], …] } (closed), in.
    Units: in (outline, areas in²), kcf (γ), klf (w), ft (bDeck, xc, x of the parts). */
 (function () {
   'use strict';
@@ -76,10 +89,16 @@
   const S3c = X => { const H = 8 + X; return [[0, 0], [19.5, 0], [19.5, X], [18.5, H], [2, H], [0, H - 2]]; };
   const CT = X => { const H = 42 + X; return [[3, 0], [17, 0], [17, H - 35], [16, H - 34], [14, H - 34], [14, H - 5], [15, H - 4], [15, H], [3, H], [3, H - 4], [4, H - 5], [4, H - 34], [3, H - 35]]; };
 
+  /* CF-MTL5 modified for the snow fence (Dwg. 12.5.7): 14 in top from the same traffic face, the back 1 in out over 9 7/8 in, then 45° to the
+     typical back (4 in in over the height) */
+  const CFs = X => { const H = 42 + X, yb = H - 9.875, m = H / 4, y = m * (yb - 2) / (m + 1); return [[0, 0], [21.25, 0], [21.25, 3 + X], [16.25, 10 + X], [13, H], [-1, H], [-2, yb], [y / m, y]]; };
+
   const P0 = { owner: 'MassDOT' };
   const LIST = [
     { ...P0, id: 'MD-CF-MTL5', sys: 'CF-MTL5', seat: 'deck', name: 'CF-MTL5 barrier (TL-5)', sheets: 'Dwg. 12.5.1', out: CF,
       note10: 644, note10Txt: 'CF-MTL5: 644 lb/ft', metal: null, pil: null, voidA: 0, faceTxt: 'the toe of the traffic face, 21¼ in from the deck edge',
+      fenced: { name: 'CF-MTL5 barrier modified for the snow fence (TL-5)', sheets: 'Dwg. 12.5.1, 12.5.7', out: CFs, note10: 706, note10Txt: 'CF-MTL5 (Modified for Snow Fence): 706 lb/ft',
+        notes: ['CF-MTL5 with its top widened to 14 in for the fence base plates: the back 1 in farther out 9 7/8 in below the top, then 45° to the typical back (Dwg. 12.5.7); the traffic face as Dwg. 12.5.1.'] },
       notes: ['F-shape: 42 in above the HMA (3 in vertical, then 5 in over 7 in, then 3¼ in over 32 in), 9 in top, back battered 4 in to the deck edge; base 21¼ in (Dwg. 12.5.1).',
         'The snow fence (Note 10: 11 lb/ft; CF-MTL5 modified for snow fence 706 lb/ft) is not included: enter it as a fence on the barrier.'] },
     { ...P0, id: 'MD-CP-MTL3-SC', sys: 'CP-MTL3', seat: 'deck', name: 'CP-MTL3 barrier on safety curb (TL-3)', sheets: 'Dwg. 12.4.1, 12.7.6', out: CPc,
@@ -121,7 +140,7 @@
     return p.filter((q, i) => !same(q, p[(i + p.length - 1) % p.length])); };
 
   function compute(id, o0) {
-    const o = o0 || {}, P = get(id), errors = [], E = (key, msg) => errors.push({ key, msg: `${LBL[key]} ${msg}` });
+    const o = o0 || {}, P1 = get(id), P = P1 && o.fence && P1.fenced ? { ...P1, ...P1.fenced } : P1, errors = [], E = (key, msg) => errors.push({ key, msg: `${LBL[key]} ${msg}` });
     if (!P) { E('preset', 'must be one of the standard railings listed (choose one)'); return { ok: false, errors }; }
     const hIn = o.hma == null || o.hma === '' ? null : num(o.hma), gIn = o.gam == null || o.gam === '' ? null : num(o.gam);
     if (P.seat === 'deck' && hIn !== null && !(hIn >= 0)) E('hma', 'must be zero or positive (in)');
@@ -188,5 +207,35 @@
     return w.steps;
   }
 
-  window.SharedRailings = { SOURCE, NOTE10_REF, HMA_MIN, GAMMA, LBL, LIST, OPTIONS, get, outline, compute, steps };
+  /* RLFNC: the drawings. Parts in inches (header) */
+  const box = (t, x0, y0, x1, y1) => ({ t, p: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+  /* S3-MTL4 (its standard drawing, SECTION 1): the front of the tubes 16.5 in from the edge (Dwg. 12.3.1, 12.3.9), so the 12 in base plate starts at
+     4.12 in; W6x25 post (6.38 in deep, flanges 0.455 in) 1 in in from the back of the plate, its top 3/4 in under the top rail, 2 in flat then
+     sloped to the back flange 7 1/2 in down; HSS5x4 top rail and two HSS5x5, centres 11 1/2 and 13 in apart, the lowest 15 in (safety curb 7 in) above the 1/8 in pad; heights above the curb 34 1/8 in, above a sidewalk 42 1/8 in */
+  const metalParts = id => { if (!/^MD-S3-MTL4/.test(id)) return [];
+    const H = id === 'MD-S3-MTL4-SW' ? 42.125 : 34.125, x0 = 4.12, b = x0 + 1, f = b + 6.38, t = 0.455, y0 = 1.375, yt = H - 0.75;
+    return [{ t: 'post', p: [[b, y0], [f, y0], [f, yt], [f - 2, yt], [b, yt - 7.5]] }, box('post', b, y0, b + t, yt - 7.5), box('post', f - t, y0, f, yt), box('picket', f - 1.875, 2, f - 0.375, H - 1.375),
+      box('tube', f, H - 5, f + 4, H), box('tube', f, H - 16.5, f + 5, H - 11.5), box('tube', f, H - 29.5, f + 5, H - 24.5), box('plate', x0, 0.125, x0 + 12, y0)]; };
+  const FENCES = [
+    { id: 'MD-SNOW', name: 'Snow fence, 3 ft', short: 'snow fence', sheets: 'Snow Fence for CF-MTL5 Barrier', lbft: 11, h: 37, on: 'top', with: ['CF-MTL5', 'CP-MTL3'] },
+    { id: 'MD-ELEC2', name: 'Type II electrification barrier, 6 ft 10 in', short: 'electrification barrier', sheets: 'Type II Electrification Barrier', lbft: 47, h: 82, on: 'top', with: ['CP-MTL3'] },
+    { id: 'MD-SCR2', name: 'Type II protective screen, 6 ft', short: 'Type II screen', sheets: 'Type II Protective Screen for CP-MTL3 Barrier', lbft: 21, h: 73, on: 'top', with: ['CP-MTL3'] },
+    { id: 'MD-SCR1', name: 'Type I protective screen, 9 ft (behind the S3-MTL4 posts)', short: 'Type I screen', sheets: 'Type I Protective Screen', lbft: 34, h: 108, on: 'post', with: ['S3-MTL4'] },
+  ];
+  const fence = id => FENCES.find(q => q.id === id) || null;
+  const fenceParts = id => { const F = fence(id); if (!F) return [];
+    if (F.on === 'post') return [box('mesh', -2, 0.5, -1.2, F.h), box('post', -1.1875, 0.5, 1.1875, F.h), ...[5.5, 60, F.h - 3].map(y => box('rail', -0.8125, y - 0.8125, 0.8125, y + 0.8125)), box('plate', 1.1875, 6.4, 3.75, 10.4), box('plate', 1.1875, 25, 3.75, 29)];
+    const hp = id === 'MD-ELEC2' ? 73 : F.h, yr = [3.5, hp - 1.5];   // the frame of the Type II screen (6'-1") under the electrification panels
+    const out = [box('plate', -4.25, 0, 4.25, 0.75), { t: 'post', p: [[-3.05, 0.75], [2.75, 0.75], [2.75, hp], [-3.05, hp - 3.35]] }, ...yr.map(y => box('rail', 2.75, y - 1.25, 4.15, y + 1.25))];
+    if (id === 'MD-ELEC2') out.push(box('post', 2.75, 5, 6.45, F.h), ...yr.map(y => box('rail', 4.15, y - 1.25, 6.45, y + 1.25)), box('panel', 6.45, -0.25, 6.65, F.h + 0.25)); else out.push(box('mesh', 4.15, 0.25, 5.45, hp));
+    return out; };
+  /* the place of a fence: the front anchor bolts 4 in from the traffic face of a concrete top (CF-MTL5, CP-MTL3 sheets), so the middle of the 8 1/2 in plate is
+     6 3/4 in from it; on the S3-MTL4, above its base plate; a Type I screen 3 3/4 in behind the back flange of the W6x25 */
+  function seat(id, o) { const P = get(id), m = metalParts(id); if (!P) return null;
+    if (m.length) return { top: Math.max(...m.flatMap(q => q.p.map(a => a[1]))), x: P.metal.x, x0: 4.12, x1: 16.5, post: 1.37 };
+    const C = compute(id, { metal: 0, ...(o || {}) }); if (!C.ok || !C.pts) return null;
+    const xt = C.pts.filter(q => Math.abs(q[1] - C.h) < 1e-9).map(q => q[0]), x0 = Math.min(...xt), x1 = Math.max(...xt);
+    return { top: C.h, x: Math.max((x0 + x1) / 2, x1 - 6.75), x0, x1, post: null }; }
+
+  window.SharedRailings = { FENCES, fence, fenceParts, metalParts, seat, SOURCE, NOTE10_REF, HMA_MIN, GAMMA, LBL, LIST, OPTIONS, get, outline, compute, steps };
 })();

@@ -102,6 +102,9 @@
   .fval select{text-align:left;font-family:var(--body);cursor:pointer}
   .fval input:focus,.fval select:focus{outline:none;box-shadow:0 0 0 2px rgba(31,78,121,.25);border-color:var(--accent)}
   .fval .u{font-size:11px;color:var(--muted);min-width:26px;text-align:left;font-family:var(--body)}
+  .rl-std{font-size:11px;color:var(--muted);line-height:1.45;padding:1px 0 5px 20px}
+  .rl-std:empty{display:none}
+  .rl-std button{font:inherit;color:var(--accent);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
   .typerow{grid-column:1 / -1;grid-template-columns:1fr;margin-bottom:2px}
   .typerow .fval{justify-content:stretch}
   .typerow .fval select{width:100%}
@@ -555,11 +558,21 @@
           </div>
         </div>
         <div>
-          <div class="igroup"><h3>Curbs / Railings <span style="font-size:11px;color:var(--muted);font-weight:400">— curb at deck edge; railing load point + interior-face distance from edge</span></h3>
+          <div class="igroup"><h3>Curbs / Railings / Fences <span style="font-size:11px;color:var(--muted);font-weight:400">— curb at deck edge; railing load point + interior-face distance from edge; a fence stands on the railing or barrier it overlaps</span></h3>
             <div class="frow"><label><input type="checkbox" id="curbL" checked style="width:auto;margin-right:6px"/>Left curb — width / height</label><div class="fval"><input type="number" id="curbWL" value="18" step="1" style="width:72px"/><span class="u">in</span><input type="number" id="curbTL" value="12" step="1" style="width:72px"/><span class="u">in</span></div></div>
             <div class="frow"><label><input type="checkbox" id="railL" style="width:auto;margin-right:6px"/>Left railing — load pt / wt</label><div class="fval"><input type="number" id="railOffL" value="1.5" step="0.25" style="width:72px" title="Deck edge to the railing centroid — where the dead load is applied."/><span class="u">ft</span><input type="number" id="railPlfL" value="0.050" step="0.01" style="width:72px"/><span class="u">klf</span></div></div><div class="frow"><label style="padding-left:20px;font-size:12px;color:var(--muted)">↳ edge → interior face <span class="sym">f<sub>L</sub></span></label><div class="fval"><input type="number" id="faceL" step="0.25" placeholder="= load pt" style="width:72px" title="Deck edge to the interior (roadway-side) face of the railing. Drives d_e. Leave blank to fall back to the load-point offset."/><span class="u">ft</span></div></div>
+            <div class="frow" id="railTypeRowL"><label style="padding-left:20px;font-size:12px;color:var(--muted)">↳ left railing type</label><div class="fval"><select id="railTypeL" title="Drawn at its real size from the MassDOT sheets. Picking a type fills in its load point, weight and interior face; each can still be changed."><option value="S3-MTL4">S3-MTL4 steel</option><option value="CP-MTL3">CP-MTL3 concrete</option><option value="CF-MTL5">CF-MTL5 concrete</option><option value="CT-MTL2">CT-MTL2 concrete</option><option value="other">Other (as entered)</option></select></div></div>
+            <div class="rl-std" id="railStdL"></div>
+            <div class="frow"><label><input type="checkbox" id="fenceL" style="width:auto;margin-right:6px"/>Left fence — load pt / wt</label><div class="fval"><input type="number" id="fenceXL" value="" step="0.25" min="0" placeholder="auto" style="width:72px" title="Deck edge to the middle of the fence. Blank = on the railing or barrier of this side, where the MassDOT sheets put it."/><span class="u">ft</span><input type="number" id="fencePlfL" value="0.011" step="0.001" min="0" style="width:72px"/><span class="u">klf</span></div></div>
+            <div class="frow" id="fenceTypeRowL"><label style="padding-left:20px;font-size:12px;color:var(--muted)">↳ left fence type</label><div class="fval"><select id="fenceTypeL" title="Picking a type fills in its weight (MassDOT Bridge Manual Part II, Dwg. 12.1.1 Note 10)."><option value="MD-SNOW">Snow fence, 3 ft</option><option value="MD-ELEC2">Electrification barrier</option><option value="MD-SCR2">Type II screen, 6 ft</option><option value="MD-SCR1">Type I screen, 9 ft</option></select></div></div>
+            <div class="rl-std" id="fenceStdL"></div>
             <div class="frow"><label><input type="checkbox" id="curbR" checked style="width:auto;margin-right:6px"/>Right curb — width / height</label><div class="fval"><input type="number" id="curbWR" value="18" step="1" style="width:72px"/><span class="u">in</span><input type="number" id="curbTR" value="12" step="1" style="width:72px"/><span class="u">in</span></div></div>
             <div class="frow"><label><input type="checkbox" id="railR" style="width:auto;margin-right:6px"/>Right railing — load pt / wt</label><div class="fval"><input type="number" id="railOffR" value="1.5" step="0.25" style="width:72px" title="Deck edge to the railing centroid — where the dead load is applied."/><span class="u">ft</span><input type="number" id="railPlfR" value="0.050" step="0.01" style="width:72px"/><span class="u">klf</span></div></div><div class="frow"><label style="padding-left:20px;font-size:12px;color:var(--muted)">↳ edge → interior face <span class="sym">f<sub>R</sub></span></label><div class="fval"><input type="number" id="faceR" step="0.25" placeholder="= load pt" style="width:72px" title="Deck edge to the interior (roadway-side) face of the railing. Drives d_e. Leave blank to fall back to the load-point offset."/><span class="u">ft</span></div></div>
+            <div class="frow" id="railTypeRowR"><label style="padding-left:20px;font-size:12px;color:var(--muted)">↳ right railing type</label><div class="fval"><select id="railTypeR" title="Drawn at its real size from the MassDOT sheets. Picking a type fills in its load point, weight and interior face; each can still be changed."><option value="S3-MTL4">S3-MTL4 steel</option><option value="CP-MTL3">CP-MTL3 concrete</option><option value="CF-MTL5">CF-MTL5 concrete</option><option value="CT-MTL2">CT-MTL2 concrete</option><option value="other">Other (as entered)</option></select></div></div>
+            <div class="rl-std" id="railStdR"></div>
+            <div class="frow"><label><input type="checkbox" id="fenceR" style="width:auto;margin-right:6px"/>Right fence — load pt / wt</label><div class="fval"><input type="number" id="fenceXR" value="" step="0.25" min="0" placeholder="auto" style="width:72px" title="Deck edge to the middle of the fence. Blank = on the railing or barrier of this side, where the MassDOT sheets put it."/><span class="u">ft</span><input type="number" id="fencePlfR" value="0.011" step="0.001" min="0" style="width:72px"/><span class="u">klf</span></div></div>
+            <div class="frow" id="fenceTypeRowR"><label style="padding-left:20px;font-size:12px;color:var(--muted)">↳ right fence type</label><div class="fval"><select id="fenceTypeR" title="Picking a type fills in its weight (MassDOT Bridge Manual Part II, Dwg. 12.1.1 Note 10)."><option value="MD-SNOW">Snow fence, 3 ft</option><option value="MD-ELEC2">Electrification barrier</option><option value="MD-SCR2">Type II screen, 6 ft</option><option value="MD-SCR1">Type I screen, 9 ft</option></select></div></div>
+            <div class="rl-std" id="fenceStdR"></div>
           </div>
         </div>
         <div>
@@ -676,7 +689,7 @@
 
     <!-- 3.0 GEOMETRY -->
     <div class="section">
-      <h2><span><span class="num">3.0</span>Bridge Geometry</span><span class="ref">to scale; railings schematic</span></h2>
+      <h2><span><span class="num">3.0</span>Bridge Geometry</span><span class="ref">to scale</span></h2>
       <figure>
         <!-- LLXI (2026-12-03, engineer): trucks on the deck, factor bars, drag to edit the layout, click a beam for its details -->
         <div class="figctl noprint xs-ctl" id="xsCtl">
@@ -691,6 +704,9 @@
       </figure>
       <figure>
         <div class="figbox" id="fig-plan" style="height:260px"></div><figcaption id="cap-plan"></figcaption>
+      </figure>
+      <figure id="figEdge" style="display:none">
+        <div class="figbox" id="fig-edge" style="height:300px"></div><figcaption id="cap-edge"></figcaption>
       </figure>
       <figure>
         <div class="figctl noprint" id="leverCtl">
@@ -774,6 +790,7 @@
 <script src="shared/aisc-w.js"></script><!-- LLKG (2026-12-01): the AISC W shapes for the steel K_g section (window.SharedAiscW) -->
 <!-- LLRP: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
 <script src="shared/steps.js"></script>
+<script src="shared/railings.js"></script>   <!-- RLFNC (2026-12-24): MassDOT standard railings and fences (window.SharedRailings), shared with Steel Bridge Design -->
 <script src="shared/report.js"></script>
 <script src="shared/report-pdf.js"></script>   <!-- LLPDF (2026-12-08): "Save PDF" on the Report tab, beside Print report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use) -->
 <!-- PLIB (2026-11-02): Undo / Redo (shared with the other tools) -->
@@ -1593,12 +1610,17 @@ function edgeInputs(){
   const ck=id=>{const e=$(id);return e?!!e.checked:false;}, nf=id=>{const e=$(id);return e?(+e.value||0):0;};
   // blank -> null, so a face distance that was never entered falls back to the
   // load-point offset rather than reading as 0 and pinning d_e to the whole overhang.
+  const sv=id=>{const e=$(id);return e?e.value:"";};
   const nfN=id=>{const e=$(id); if(!e||e.value==="")return null; const v=+e.value; return isFinite(v)?v:null;};
   return {
     curbL:ck("curbL"),curbWL:nf("curbWL"),curbTL:nf("curbTL"),
     curbR:ck("curbR"),curbWR:nf("curbWR"),curbTR:nf("curbTR"),
     railL:ck("railL"),railOffL:nf("railOffL"),railPlfL:nf("railPlfL"),faceL:nfN("faceL"),
     railR:ck("railR"),railOffR:nf("railOffR"),railPlfR:nf("railPlfR"),faceR:nfN("faceR"),
+    // RLFNC (2026-12-24): the railing type (drawing, standard values) and a fence: its own DC2 line load; it does not move the traffic face
+    railTypeL:sv("railTypeL")||"S3-MTL4",railTypeR:sv("railTypeR")||"S3-MTL4",
+    fenceL:ck("fenceL"),fenceXL:nfN("fenceXL"),fencePlfL:nf("fencePlfL"),fenceTypeL:sv("fenceTypeL")||"MD-SNOW",
+    fenceR:ck("fenceR"),fenceXR:nfN("fenceXR"),fencePlfR:nf("fencePlfR"),fenceTypeR:sv("fenceTypeR")||"MD-SNOW",
     swIncL:ck("swIncL"),swL:nf("swL"),swThkL:nf("swThkL"),
     swIncR:ck("swIncR"),swR:nf("swR"),swThkR:nf("swThkR")
   };
@@ -2278,7 +2300,8 @@ function xsLayersSVG(){
       F.forEach(f=>{
         if(f.kind==="sidewalk") s+=hd("sw",f.side,X(f.side==="L"?f.x1:f.x0),swTop(f.side),deckY,`${f.side==="L"?"Left":"Right"} sidewalk inner edge: drag to change its width`);
         if(f.kind==="curb") s+=hd("curb",f.side,X(f.side==="L"?f.x1:f.x0),curbTop(f.side),swTop(f.side),`${f.side==="L"?"Left":"Right"} curb inner face: drag to change its width`);
-        if(f.kind==="railing") s+=hd("rail",f.side,X(f.x),curbTop(f.side)-32,curbTop(f.side),`${f.side==="L"?"Left":"Right"} railing load point: drag to move it`);
+        if(f.kind==="railing"||f.kind==="fence"){ const E=MD.edgeStack(p,geo,f.side,sc), y0=deckY-(f.kind==="fence"?E.yF:E.yR);   // RLFNC: as tall as drawn
+          s+=hd(f.kind==="fence"?"fence":"rail",f.side,X(f.x),y0-(f.kind==="fence"?E.hF:E.hR),y0,`${f.side==="L"?"Left":"Right"} ${f.kind==="fence"?"fence":"railing load point"}: drag to move it`); }
       }); }catch(e){} }
   }
   return s+`</g><g id="xsTruckG" class="xs-ui">${xsTrucksSVG()}</g><g id="xsGhost" class="xs-ui"></g>`;
@@ -2310,6 +2333,7 @@ function xsMove(t,dRaw){
   }
   const e=edgeInputs(), L=(t.side==="L"), sg=L?1:-1;
   if(t.kind==="rail"){ const v0=L?e.railOffL:e.railOffR, v=clampS(v0+sg*sn,0,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`railing load point ${f2(v)} ft from the ${L?"left":"right"} edge`}; }
+  if(t.kind==="fence"){ const v0=MD.fenceAt(MD.readAppurt(),t.side), v=clampS(v0+sg*sn,0,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`fence ${f2(v)} ft from the ${L?"left":"right"} edge`}; }
   if(t.kind==="curb"){ const v0=(L?e.curbWL:e.curbWR)/12, v=clampS(v0+sg*sn,0.25,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`curb width ${f0(v*12)} in`}; }
   if(t.kind==="sw"){ const v0=L?e.swL:e.swR, v=clampS(v0+sg*sn,0,Wd/2); return {d:sg*(v-v0),x:L?v:Wd-v,text:`sidewalk width ${f2(v)} ft`}; }
   if(t.kind==="load"){ const u=(state.userLoads||[]).find(z=>z.id===t.id); const v0=u?+u.x||0:0, v=clampS(v0+sn,0,Wd); return {d:v-v0,x:v,text:`${u?u.desc||"added load":"load"} at x = ${f2(v)} ft`}; }
@@ -2337,6 +2361,8 @@ function xsCommit(t,mv){
     const sd=t.side, sg=sd==="L"?1:-1, f=$("face"+sd);
     setv("railOff"+sd,(+$("railOff"+sd).value||0)+sg*d);
     if(f&&f.value!==""&&isFinite(+f.value)&&+f.value>0) setv("face"+sd,Math.max(0,+f.value+sg*d));   // the interior face moves with the railing
+  } else if(t.kind==="fence"){
+    const sd=t.side; setv("fenceX"+sd,MD.fenceAt(MD.readAppurt(),sd)+(sd==="L"?1:-1)*d);
   } else if(t.kind==="curb"){
     const sd=t.side, sg=sd==="L"?1:-1; setv("curbW"+sd,(+$("curbW"+sd).value||0)+sg*d*12);
   } else if(t.kind==="sw"){
@@ -2517,7 +2543,9 @@ function xsecSVG(p,geo,md,W,ui){
   const th=(BEAM_SLAB.has(p.type)&&kgMode()!=="simple"&&$("th")&&+$("th").value>0)?+$("th").value:0;   // the haunch, in
   const noDeck=(p.type==="g"||p.type==="sdb")&&!(p.ts>0), dFt=slabType?0:p.depth/12;
   // one scale for the deck, the beams and the spacings, the depth kept within 210 px
-  const sc=Math.min((W-2*padX)/geo.Wdeck,210/Math.max(0.1,(p.ts+th)/12+dFt)), drawnW=geo.Wdeck*sc, xoff=(W-drawnW)/2, X=v=>xoff+v*sc;
+  let sc=Math.min((W-2*padX)/geo.Wdeck,210/Math.max(0.1,(p.ts+th)/12+dFt));
+  if(window.MD&&MD.headroom){ try{ const h=MD.headroom(p,geo,sc); if(h>300) sc*=300/h; }catch(e){} }   // RLFNC: a tall fence, at the same scale, within 300 px
+  const drawnW=geo.Wdeck*sc, xoff=(W-drawnW)/2, X=v=>xoff+v*sc;
   let headPx=6; if(window.MD&&window.MD.headroom){ try{ headPx=window.MD.headroom(p,geo,sc); }catch(e){} }
   const R0=window.lldfLast&&window.lldfLast.R, barOn=!slabType&&xsOn("xsBars")&&R0&&R0.members&&R0.members.length===p.Nb;   // LLXI: factor bars
   const deckY=72+Math.max(headPx+20,50,(ui&&(state.userLoads||[]).length)?68:0), deckH=noDeck?0:Math.max(5,p.ts/12*sc);
@@ -2562,7 +2590,7 @@ function xsecSVG(p,geo,md,W,ui){
     mdC.cls.forEach(k=>{ if(k&&seen.indexOf(k)<0){ seen.push(k); const c=mdC.CLS[k]; if(c) names.push(`${c.ab} = ${c.lbl}`); } });
     cap+=`  ·  ${mdC.adjacent?`Adjacent box/deck beam system — MassDOT §3.8 (cross-section f/g)`:`Beam-slab system — MassDOT §3.5.3`}.  Beam types — ${names.join("; ")}.`; }
   if(barOn) cap+=`  ·  Bars under each girder: M = g_M, V = g_V, Δ = g_Δ, to one scale.`;
-  if(!slabType) cap+=`  ·  Deck, spacings and beam ${shape==="next"?"depth and stem spacing to one scale; NEXT flanges drawn to meet midway between the beams":"section to one scale"}; railings${shape==="box"||shape==="deck-voided"?", voids":""}${isCell?", webs and bottom slab":""} schematic.`;
+  if(!slabType) cap+=`  ·  Deck, spacings and beam ${shape==="next"?"depth and stem spacing to one scale; NEXT flanges drawn to meet midway between the beams":"section to one scale"}; railings and fences at their real size${shape==="box"||shape==="deck-voided"?"; voids schematic":""}${isCell?"; webs and bottom slab schematic":""}.`;
   return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">${s}</svg>`,H,ctx,cap};
 }
 
@@ -2601,6 +2629,7 @@ function drawCrossSection(p,geo,md){
   xsAfterDraw();
   $("cap-xsec").innerHTML=subTxt(g.cap);   // LLDSP: subscripts; the caption is fixed text and numbers only
   if($("fig-plan")) $("cap-plan").innerHTML=subTxt(figPut($("fig-plan"),W=>planSVG(p,geo,md,W)).cap);
+  const fe=$("figEdge"); if(fe&&window.MD&&MD.edgeSVG){ const A=MD.readAppurt(), on=A.railL||A.railR||A.fenceL||A.fenceR; fe.style.display=on?"":"none"; if(on) $("cap-edge").innerHTML=subTxt(figPut($("fig-edge"),W=>MD.edgeSVG(p,geo,W)).cap); }   // RLFNC
 }
 
 /* LLFIG (2026-12-24): Figure 2 at any width: the wheels, the hinges, and the influence line of the girder's reaction (leverContribution, the
@@ -3496,6 +3525,47 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       uwConc:num("uwConc")||0.150, uwWS:num("uwWS")||0.140
     }, e);   // e supplies curbL/curbWL/curbTL/…, railL/railOffL/railPlfL/…, swIncL/swL/swThkL/…
   }
+  /* RLFNC (2026-12-24, engineer: "make sure the railing is drawn like a real railing" (S3-MTL4), with "a snow fence or an electrification barrier
+     on top of the railing or concrete barrier"; "they could tack on each other if they overlap"). Shapes and weights: shared/railings.js.
+     onSw / onCurb: what the railing of side sd stands on; railStd: MassDOT's load point, weight and interior face for the type picked;
+     edgeParts: the drawing, in inches from the deck edge, each part with its own base (the curb, else the sidewalk, else the deck). */
+  const RL=window.SharedRailings, onSw=(a,sd)=>a["swInc"+sd]&&a["sw"+sd]>0, onCurb=(a,sd)=>a["curb"+sd]&&a["curbW"+sd]>0&&a["curbT"+sd]>0;
+  const railId=(a,sd)=>{ const t=a["railType"+sd]; return !RL||t==="other"?null:t==="CF-MTL5"?"MD-CF-MTL5":"MD-"+t+(onSw(a,sd)?"-SW":"-SC"); };
+  const topFence=(a,sd)=>{ const F=RL&&a["fence"+sd]&&RL.fence(a["fenceType"+sd]); return !!F&&F.on==="top"; };
+  const railCo=(a,sd,seat)=>({hma:onSw(a,sd)||seat?0:(a.wsThk>0?a.wsThk:null),gam:a.uwConc,metal:0,fence:topFence(a,sd)});
+  function railStd(a,sd){ const id=railId(a,sd), P=id&&RL.get(id); if(!P) return null;
+    const cw=onCurb(a,sd)?a["curbW"+sd]:0;
+    if(P.sys==="S3-MTL4") return {id,P,plf:P.metal.lbft/1000,x:P.metal.x/12,face:Math.max(16.5,cw)/12};
+    const C=RL.compute(id,railCo(a,sd)); return C.ok?{id,P:C.P,C,plf:C.w,x:C.xc,face:C.bDeck,conc:true}:null; }
+  const railIs=(a,sd)=>{ const q=railStd(a,sd); return !!q&&Math.abs(a["railPlf"+sd]-q.plf)<0.0006&&Math.abs(a["railOff"+sd]-q.x)<0.006; };
+  /* ft from the deck edge: entered, else where the sheets put it on that railing (moved with the railing's load point); no railing: on the curb */
+  function fenceAt(a,sd){ const v=a["fenceX"+sd]; if(v!=null&&v>=0) return v;
+    const F=RL&&RL.fence(a["fenceType"+sd]); if(a["rail"+sd]){ const q=railStd(a,sd), S=q&&RL.seat(q.id,railCo(a,sd)); if(!S) return a["railOff"+sd];
+      return Math.max(0,a["railOff"+sd]-q.x+(F&&F.on==="post"&&S.post!=null?S.post:S.x)/12); }
+    return onCurb(a,sd)?a["curbW"+sd]/24:0.5; }
+  function edgeParts(a,sd){ const o={rail:null,fence:null}, mv=(P,d,y)=>P.map(q=>({t:q.t,p:q.p.map(v=>[v[0]+d,v[1]+(y||0)])})), cb=onCurb(a,sd); let S=null, sh=0, s3=false;
+    if(a["rail"+sd]){ const q=railStd(a,sd); let P;
+      if(q){ const co=railCo(a,sd,cb); S=RL.seat(q.id,co); s3=!q.conc; sh=(a["railOff"+sd]-q.x)*12;
+        P=q.conc?[{t:"conc",p:RL.compute(q.id,co).pts}]:RL.metalParts(q.id);
+        if(q.P.sys==="CT-MTL2"){ const t=S.top; P.push({t:"open",p:[[4,t-31],[14,t-31],[14,t-9],[4,t-9]]}); } }
+      else { const b=(t,x0,y0,x1,y1)=>({t,p:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}); sh=a["railOff"+sd]*12; S={top:42,x0:-3,x1:3};   // another railing: a 42 in post and three rails, schematic
+        P=[b("plate",-3,0,3,0.75),b("post",-1,0.75,1,42),b("tube",1,38,3,41),b("tube",1,24,3,27),b("tube",1,10,3,13)]; }
+      o.rail={parts:mv(P,sh),top:S.top,seat:cb?"curb":"deck",q}; }
+    const F=a["fence"+sd]&&RL&&RL.fence(a["fenceType"+sd]);
+    if(F){ const x=fenceAt(a,sd)*12, behind=F.on==="post"&&s3&&x<S.x0+sh+1, on=!!o.rail&&!behind&&x>=S.x0+sh-1&&x<=S.x1+sh+1;   // over the railing or barrier: it stands on its top
+      o.fence={parts:mv(RL.fenceParts(F.id),x,on?S.top:0),top:F.h+(on?S.top:0),h:F.h,y0:on?S.top:0,on:on?"rail":(cb&&x<=a["curbW"+sd]?"curb":"deck"),seat:on?o.rail.seat:(cb&&x<=a["curbW"+sd]?"curb":"deck"),F,x}; }
+    return o; }
+  const PCOL={conc:["#d6d3cb","#6f6d64"],post:["#8b95a1","#39424e"],tube:["#e4e9ee","#1f2937"],picket:["#c5ccd4","#6b7280"],plate:["#39424e","#1f2937"],rail:["#e4e9ee","#1f2937"],mesh:["none","#5b6470"],panel:["#39424e","#1f2937"],open:["none","#6f6d64"]};
+  /* parts at k px per in; xe: the px of the deck edge, sg: +1 left, −1 right, yb: the px of their base. Mesh: a zigzag where it is wide enough */
+  function partsSVG(P,xe,sg,yb,k){ const n1=v=>v.toFixed(1), X=x=>xe+sg*x*k, Y=y=>yb-y*k;
+    return P.map(q=>{ const [f,c]=PCOL[q.t], d="M "+q.p.map(v=>n1(X(v[0]))+" "+n1(Y(v[1]))).join(" L ")+" Z", w=k<2?0.7:1;
+      if(q.t==="mesh"){ const [x0,y0]=q.p[0], [x1,y1]=q.p[2], n=Math.max(2,Math.round((y1-y0)*k/Math.max(4,(x1-x0)*k))), z=h=>"M "+Array.from({length:n+1},(_,i)=>n1(X((i+h)%2?x1:x0))+" "+n1(Y(y0+(y1-y0)*i/n))).join(" L ");
+        return `<path class="ed-mesh" d="${z(0)} ${z(1)}" fill="none" stroke="${c}" stroke-width="${k<2?0.6:0.9}"/>`; }
+      return `<path class="ed-${q.t}" d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}"${q.t==="open"?' stroke-dasharray="4 3"':""}/>`; }).join(""); }
+  /* px above the deck in Figure 1: the bases and heights of the railing and the fence of a side, and the top of all */
+  function edgeStack(p,geo,sd,sc){ const {F,a}=footprints(p,geo), {swH,curbH}=heights(F,sc), k=sc/12, E=edgeParts(a,sd), b=q=>(swH[sd]||0)+(q&&q.seat==="curb"?(curbH[sd]||0):0);
+    const yR=b(E.rail), hR=E.rail?E.rail.top*k:0, yF=b(E.fence)+(E.fence?E.fence.y0*k:0), hF=E.fence?E.fence.h*k:0;
+    return {E,yR,hR,yF,hF,top:Math.max((swH[sd]||0)+(curbH[sd]||0),E.rail?yR+hR:0,E.fence?yF+hF:0)}; }
   // ---- footprints in deck-x (ft) derived from those inputs ----
   function footprints(p,geo){
     const Wd=geo.Wdeck, a=readAppurt(), F=[];
@@ -3506,6 +3576,8 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     // Railings — a line load set back from the deck edge by its offset.
     if(a.railL) F.push({kind:"railing",side:"L",x:a.railOffL,plf:a.railPlfL});
     if(a.railR) F.push({kind:"railing",side:"R",x:Wd-a.railOffR,plf:a.railPlfR});
+    if(a.fenceL) F.push({kind:"fence",side:"L",x:fenceAt(a,"L"),plf:a.fencePlfL});   // RLFNC
+    if(a.fenceR) F.push({kind:"fence",side:"R",x:Wd-fenceAt(a,"R"),plf:a.fencePlfR});
     // Sidewalks run all the way to the deck edge; curb/railing sit on top (see draw()).
     if(swWL>0) F.push({kind:"sidewalk",side:"L",x0:0,x1:swWL,thk:a.swThkL,plf:swWL*a.swThkL/12*concUW()});
     if(swWR>0) F.push({kind:"sidewalk",side:"R",x0:Wd-swWR,x1:Wd,thk:a.swThkR,plf:swWR*a.swThkR/12*concUW()});
@@ -3559,18 +3631,16 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   }
   // per-side drawn heights (px): sidewalk, curb; used for stacking and headroom
   function heights(F,sc){
-    const swH={},curbH={},railHas={};
+    const swH={},curbH={};
     F.filter(f=>f.kind==="sidewalk").forEach(f=>{ swH[f.side]=Math.max(7,Math.min(24,(f.thk/12)*sc*1.6)); });
     F.filter(f=>f.kind==="curb").forEach(f=>{ curbH[f.side]=Math.max(6,Math.min(70,(f.hIn/12)*sc)); });
-    F.filter(f=>f.kind==="railing").forEach(f=>{ railHas[f.side]=true; });
-    return {swH,curbH,railHas};
+    return {swH,curbH};
   }
-  const RAIL_PX=26;
   // px of clear space needed above the deck for the tallest edge stack (sidewalk+curb+railing) or median
   function headroom(p,geo,sc){
-    const {F}=footprints(p,geo), {swH,curbH,railHas}=heights(F,sc);
+    const {F}=footprints(p,geo);
     let h=0;
-    ["L","R"].forEach(sd=>{ const stack=(swH[sd]||0)+(curbH[sd]||0)+(railHas[sd]?RAIL_PX:0); if(stack>h) h=stack; });
+    ["L","R"].forEach(sd=>{ const stack=edgeStack(p,geo,sd,sc).top; if(stack>h) h=stack; });
     F.filter(f=>f.kind==="median").forEach(f=>{ const m=Math.max(8,Math.min(28,(f.thk/12)*sc*1.6)); if(m>h) h=m; });
     return h;
   }
@@ -3592,7 +3662,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       s+=`<rect x="${x0}" y="${topY}" width="${wpx}" height="${hpx}" fill="${SW.col}" stroke="${SW.edge}" rx="1.5"/>`;
       s+=`<text x="${f.side==="L"?x0+wpx+5:x0-5}" y="${deckY-(a.wsThk>0?22:8)}" font-size="10.5" fill="#4338ca" text-anchor="${f.side==="L"?"start":"end"}">SW ${f.side} · ${f3(f.plf)} klf</text>`;
       // pedestrian arrows over the walkable part (inboard of any curb on this side)
-      if(a.pedPsf>0){ const cw=curbWpx(f.side);
+      if(a.pedPsf>0){ const cw=Math.max(curbWpx(f.side),edgeFace(f.side,a)*sc);   // RLFNC: clear of the railing, as the load is taken (LLOW item 21)
         const pw0=(f.side==="L")?x0+cw:x0, pw1=(f.side==="L")?x0+wpx:x0+wpx-cw;
         for(let xa=pw0+6;xa<pw1-3;xa+=13){ s+=`<path d="M ${xa} ${topY-11} V ${topY-4}" stroke="${PED}" stroke-width="1.2"/><path d="M ${xa-3} ${topY-6} H ${xa+3} L ${xa} ${topY-1} Z" fill="${PED}"/>`; } }
     });
@@ -3610,20 +3680,17 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     });
     // 4) curbs — block at the deck edge (on top of the sidewalk if present)
     F.filter(f=>f.kind==="curb").forEach(f=>{
-      const bY=swTop(f.side), x0=X(f.x0), wpx=Math.max(3,(f.x1-f.x0)*sc), hpx=curbH[f.side], railed=F.some(g=>g.kind==="railing"&&g.side===f.side);
+      const bY=swTop(f.side), x0=X(f.x0), wpx=Math.max(3,(f.x1-f.x0)*sc), hpx=curbH[f.side], railed=F.some(g=>(g.kind==="railing"||g.kind==="fence")&&g.side===f.side);
       s+=`<rect x="${x0}" y="${bY-hpx}" width="${wpx}" height="${hpx}" fill="${BAR.col}" stroke="${BAR.edge}" rx="1"/>`;
       // only label the curb here if there's no railing above it (the railing label carries the stack otherwise)
       if(!railed) s+=`<text x="${f.side==="L"?x0:x0+wpx}" y="${bY-hpx-6}" font-size="10.5" fill="#4b5563" text-anchor="${f.side==="L"?"start":"end"}">curb ${f.side} · ${f3(f.plf)} klf</text>`;
     });
-    // 5) railings — post + rails ON TOP of the curb (or sidewalk / deck), at the offset from the edge
-    F.filter(f=>f.kind==="railing").forEach(f=>{
-      const bY=curbTop(f.side), xr=X(f.x), rH=RAIL_PX, arm=6;
-      s+=`<line x1="${xr}" y1="${bY}" x2="${xr}" y2="${bY-rH}" stroke="${BAR.edge}" stroke-width="2"/>`;
-      s+=`<line x1="${xr-arm}" y1="${bY-rH+3}" x2="${xr+arm}" y2="${bY-rH+3}" stroke="${BAR.edge}" stroke-width="1.6"/>`;
-      s+=`<line x1="${xr-arm}" y1="${bY-rH*0.55}" x2="${xr+arm}" y2="${bY-rH*0.55}" stroke="${BAR.edge}" stroke-width="1.4"/>`;
-      const cf=F.find(g=>g.kind==="curb"&&g.side===f.side), lbl=cf?`curb+rail ${f.side} · ${f3(cf.plf)}+${f3(f.plf)} klf`:`rail ${f.side} · ${f3(f.plf)} klf`;
-      s+=`<text x="${f.side==="L"?X(0):X(Wd)}" y="${bY-rH-6}" font-size="10.5" fill="#4b5563" text-anchor="${f.side==="L"?"start":"end"}">${lbl}</text>`;
-    });
+    // 5) railings, barriers and fences (RLFNC), at their size, on the curb (or sidewalk / deck); a fence over a railing on its top
+    ["L","R"].forEach(sd=>{ const S=edgeStack(p,geo,sd,sc), E=S.E, xe=sd==="L"?X(0):X(Wd), sg=sd==="L"?1:-1; if(!E.rail&&!E.fence) return;
+      if(E.fence) s+=`<g class="xs-fence">${partsSVG(E.fence.parts,xe,sg,deckY-S.yF+E.fence.y0*sc/12,sc/12)}</g>`;
+      if(E.rail) s+=`<g class="xs-rail">${partsSVG(E.rail.parts,xe,sg,deckY-S.yR,sc/12)}</g>`;
+      const g=k=>F.find(f=>f.kind===k&&f.side===sd), L=[["curb","curb"],["railing",E.rail&&E.rail.q&&E.rail.q.conc?"barrier":"rail"],["fence","fence"]].filter(([k])=>g(k));
+      s+=`<text x="${xe}" y="${deckY-S.top-6}" font-size="10.5" fill="#4b5563" text-anchor="${sd==="L"?"start":"end"}">${L.map(q=>q[1]).join("+")} ${sd} · ${L.map(([k])=>f3(g(k).plf)).join("+")} klf</text>`; });
     return s;
   }
   // ---- unified per-beam load distribution (MassDOT §3.5.3.3–.5 / typical AASHTO) ----
@@ -3648,6 +3715,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
         x:(o.x!=null?+o.x:x), plf:(o.plf!=null?+o.plf:plf), dist:(o.dist||distDef)}); };
     F.filter(f=>f.kind==="curb").forEach(f=>push("curb"+f.side,(f.side==="L"?"Left":"Right")+" curb","DC2",(f.x0+f.x1)/2,+f.plf||0,dcDist,f));
     F.filter(f=>f.kind==="railing").forEach(f=>push("rail"+f.side,(f.side==="L"?"Left":"Right")+" railing","DC2",f.x,+f.plf||0,dcDist));
+    F.filter(f=>f.kind==="fence").forEach(f=>push("fence"+f.side,(f.side==="L"?"Left ":"Right ")+((RL&&RL.fence(a["fenceType"+f.side])||{}).short||"fence"),"DC2",f.x,+f.plf||0,dcDist));   // RLFNC: as a railing
     F.filter(f=>f.kind==="sidewalk").forEach(f=>push("sw"+f.side,(f.side==="L"?"Left":"Right")+" sidewalk slab","DC2",(f.x0+f.x1)/2,+f.plf||0,dcDist,f));
     F.filter(f=>f.kind==="median").forEach(f=>push("median","Raised median","DC2",(f.x0+f.x1)/2,+f.plf||0,dcDist,f));
     const ws=F.find(f=>f.kind==="wearing"); if(ws) push("wearing","Wearing surface","DW",(ws.x0+ws.x1)/2,+ws.plf||0,"equal");
@@ -3782,7 +3850,71 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       dcTot:dc1[i]+dc2[i],total:dc1[i]+dc2[i]+dw[i]+pl[i]}));
     return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,haunch,thIn,sof,sofSide,pcj,cls,ctW,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
   }
-  window.MD={barsSVG,classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS,footprints,heights};   // LLXI: footprints, heights
+  /* RLFNC: Figure 1c, the two deck edges enlarged: the curb, sidewalk, railing or barrier and fence at one scale, their heights, load points and weights */
+  function edgeSVG(p,geo,W){ const {F,a}=footprints(p,geo), n1=v=>v.toFixed(1), n2=v=>+(+v).toFixed(2), fr=v=>{ const q=Math.round(v*8), w=Math.floor(q/8); return w+["","⅛","¼","⅜","½","⅝","¾","⅞"][q-8*w]; }, sides=["L","R"].map(sd=>({sd,E:edgeParts(a,sd),
+      sw:onSw(a,sd)?a["swThk"+sd]:0,cb:onCurb(a,sd)?a["curbT"+sd]:0})), up=(q,o)=>q?q.top+o.sw+(q.seat==="curb"?o.cb:0):0;
+    const top=Math.max(...sides.map(o=>Math.max(o.sw+o.cb,up(o.E.rail,o),up(o.E.fence,o)))), k=Math.min(4,330/Math.max(top,1)), y0=26+top*k, ts=Math.max(p.ts||0,5)*k, mid=W/2, reach=Math.min(52*k,mid-92); let s="", rows=1;
+    sides.forEach(o=>{ const {sd,E}=o, sg=sd==="L"?1:-1, xe=sd==="L"?78:W-78, X=x=>xe+sg*x*k, an=sd==="L"?"start":"end", ys=y0-o.sw*k, yc=ys-o.cb*k, xr=(x0,x1)=>Math.min(X(x0),X(x1));
+      const box=(x0,x1,y,h,f,c)=>`<rect x="${n1(xr(x0,x1))}" y="${n1(y)}" width="${n1(Math.abs(X(x1)-X(x0)))}" height="${n1(h)}" fill="${f}" stroke="${c}"/>`, T=(x,y,t,c,A)=>`<text x="${n1(x)}" y="${n1(y)}" font-size="${FT}" fill="${c||C.ink}" text-anchor="${A||an}">${t}</text>`;
+      const R=reach/k; s+=box(0,R,y0,ts,C.deck,C.deckEdge);
+      const f0=(sd==="L"?p.rL:p.rR)*12; if(a.wsThk>0&&f0<R) s+=box(f0,R,y0-a.wsThk*k,a.wsThk*k,"#fde68a","#d97706");
+      if(o.sw) s+=box(0,Math.min(a["sw"+sd]*12,R),ys,o.sw*k,"#c7d2fe","#6366f1");
+      if(o.cb) s+=box(0,a["curbW"+sd],yc,o.cb*k,"#d6d3cb","#6f6d64");
+      s+=`<path d="M ${n1(X(R))} ${n1(y0-6)} v ${n1(ts/2)} l ${-5*sg} 4 l ${10*sg} 5 l ${-5*sg} 4 V ${n1(y0+ts+6)}" fill="none" stroke="${C.dim}"/>`;
+      const bq=q=>q.seat==="curb"?yc:ys; if(E.fence) s+=`<g class="ed-fence">${partsSVG(E.fence.parts,xe,sg,bq(E.fence),k)}</g>`; if(E.rail) s+=`<g class="ed-rail">${partsSVG(E.rail.parts,xe,sg,bq(E.rail),k)}</g>`;
+      // heights, outside the deck edge
+      const V=(yb,yt,t)=>{ if(yb-yt<6) return; const x=xe-sg*18; s+=`<g stroke="${C.dim}"><line x1="${x}" y1="${n1(yb)}" x2="${x}" y2="${n1(yt)}"/><line x1="${x-4}" y1="${n1(yb)}" x2="${x+4}" y2="${n1(yb)}"/><line x1="${x-4}" y1="${n1(yt)}" x2="${x+4}" y2="${n1(yt)}"/></g>`+T(x-sg*7,(yb+yt)/2+4,`${fr(t)}″`,C.ink,sd==="L"?"end":"start"); };
+      if(o.cb) V(ys,yc,o.cb); if(E.rail) V(bq(E.rail),bq(E.rail)-E.rail.top*k,E.rail.top); if(E.fence) { const b=bq(E.fence)-E.fence.y0*k; if(E.fence.on==="rail"||!E.rail) V(b,b-E.fence.h*k,E.fence.h); }
+      // names and weights, beside the parts
+      const pl=q=>F.find(f=>f.kind===q&&f.side===sd), xr1=Math.max(o.cb?a["curbW"+sd]:0,...[E.rail,E.fence].filter(Boolean).flatMap(q=>q.parts.flatMap(z=>z.p.map(v=>v[0])))), xt=X(xr1)+sg*12;
+      const L=[]; if(E.fence) L.push([bq(E.fence)-(E.fence.on==="rail"||!E.rail?E.fence.y0+E.fence.h/2:E.fence.h-10)*k,E.fence.F.name.replace(/ \(.*/,""),`${f3(pl("fence").plf)} klf at ${f2(fenceAt(a,sd))} ft`+(E.fence.on==="rail"?", on the "+(E.rail.q&&E.rail.q.conc?"barrier":"railing"):"")]);
+      if(E.rail) L.push([bq(E.rail)-E.rail.top*k/2,E.rail.q?(E.rail.q.conc?E.rail.q.P.sys+(/modified/.test(E.rail.q.P.name)?" widened for the fence":E.rail.q.P.sys==="CT-MTL2"?" concrete railing":" barrier"):"S3-MTL4 steel railing"):"Railing (as entered)",`${f3(pl("railing").plf)} klf at ${f2(a["railOff"+sd])} ft`]);
+      if(o.cb) L.push([yc+Math.min(12,o.cb*k/2),`Curb ${n2(a["curbW"+sd])} × ${n2(a["curbT"+sd])} in`,`${f3(pl("curb").plf)} klf`]);
+      let yl=1e9; L.slice().reverse().forEach(q=>{ q[0]=Math.min(q[0],yl-32); yl=q[0]; });   // no two labels on each other
+      L.forEach(([y,t,u])=>{ s+=T(xt,Math.max(12,y),t,C.ink)+T(xt,Math.max(12,y)+13,u,"#5f5d56"); });
+      // distances from the deck edge
+      let y=y0+ts+24; const D=(x,t)=>{ s+=dimSeg(xe,X(x*12),Math.round(y),t,sd==="L"?"r":"l"); y+=22; };
+      if(E.rail) D(a["railOff"+sd],`railing load ${f2(a["railOff"+sd])}′`); if(E.fence) D(fenceAt(a,sd),`fence load ${f2(fenceAt(a,sd))}′`); if(f0>0&&f0<=R) D(f0/12,`traffic face ${f2(f0/12)}′`); else if(f0>R){ s+=T(xe,y+4,`traffic face at ${f2(f0/12)}′ (the sidewalk edge)`); y+=22; }
+      rows=Math.max(rows,(y-y0-ts-24)/22); });
+    const H=Math.round(y0+ts+24+rows*22);
+    const nm=sides.map(o=>{ const w=[o.E.rail&&(o.E.rail.q?o.E.rail.q.P.sys:"railing as entered"),o.E.fence&&o.E.fence.F.short].filter(Boolean).join(" with a ").replace(/ a (?=[aeiou])/," an "); return w&&`${o.sd==="L"?"left":"right"}: ${w}`; }).filter(Boolean).join("; ");
+    return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter,sans-serif">${s}</svg>`,H,
+      cap:`Figure 1c — Deck edges, enlarged, to one scale (${nm}). Railing, barrier and fence shapes from the MassDOT Bridge Manual sheets (April 2024); distances from the deck edge; f = the traffic face used for d_e and the lanes (a fence does not move it).`}; }
+  /* RLFNC: the worked weights (klf) of the railings and fences: SharedSteps for the Report, and the rows of the 4D step */
+  function railSteps(a){ const w=SharedSteps.work(""), N=(v,d)=>SharedSteps.n(v,d), used=[];
+    ["L","R"].forEach(sd=>{ const S=sd==="L"?"Left":"Right";
+      if(a["rail"+sd]){ const q=railStd(a,sd), is=railIs(a,sd), v=a["railPlf"+sd];
+        if(q&&is&&!q.conc) w.add({id:"r"+sd,label:S+" S3-MTL4 railing: posts, tubes, pickets and base plates (6'-6\" posts), "+q.P.metal.lbft+" lb/ft "+(onSw(a,sd)?"on a sidewalk":"on a safety curb"),sym:"w_{rail}",eq:"\\frac{w_{N10}}{1000}",sub:"\\frac{"+q.P.metal.lbft+"}{1000}",value:q.plf,unit:"klf",d:4,ref:RL.NOTE10_REF});
+        if(q&&is&&q.conc){ const c=q.C; w.add({id:"A"+sd,label:S+" "+q.P.name+": area of its outline"+(c.Av>0?", less the openings":""),sym:"A",eq:"\\frac{1}{2}|\\sum (x_{i}y_{i+1} - x_{i+1}y_{i})|"+(c.Av>0?" - A_{v}":""),sub:"\\frac{1}{2}("+N(Math.abs(c.S),2)+")"+(c.Av>0?" - "+N(c.Av,2):""),value:c.A,unit:"in^{2}",d:2,ref:"MassDOT Bridge Manual Part II, "+q.P.sheets,
+            note:"Points (in, from the deck edge and up from the "+(onSw(a,sd)?"sidewalk":"deck")+"): "+c.pts.map(z=>"("+N(z[0],2)+", "+N(z[1],2)+")").join(" ")+"."});
+          w.add({id:"r"+sd,label:S+" "+q.P.sys+" weight: the larger of its outline and MassDOT's Note 10 ("+q.P.note10+" lb/ft)",sym:"w_{rail}",eq:"\\max\\left(\\frac{A}{144}\\gamma_{c}, w_{N10}\\right)",sub:"\\max\\left(\\frac{"+N(c.A,2)+"}{144}("+N(c.gam,3)+"), "+N(q.P.note10/1000,3)+"\\right)",value:c.w,unit:"klf",d:4,ref:RL.NOTE10_REF}); }
+        used.push([S+" "+(q?(q.conc?q.P.sys:"S3-MTL4 railing"):"railing"),is?(q.conc?`max(${f3(q.C.wc)}, ${f3(q.P.note10/1000)})`:`${q.P.metal.lbft} lb/ft / 1000`):"entered",v,a["railOff"+sd]]); }
+      if(a["fence"+sd]){ const Q=RL.fence(a["fenceType"+sd]), v=a["fencePlf"+sd], is=Math.abs(v-Q.lbft/1000)<0.0006;
+        if(is) w.add({id:"f"+sd,label:S+" "+Q.short+", "+Q.lbft+" lb/ft",sym:"w_{fence}",eq:"\\frac{w_{N10}}{1000}",sub:"\\frac{"+Q.lbft+"}{1000}",value:Q.lbft/1000,unit:"klf",d:4,ref:RL.NOTE10_REF});
+        used.push([S+" "+Q.short,is?`${Q.lbft} lb/ft / 1000`:"entered",v,fenceAt(a,sd)]); } });
+    return {steps:w.steps,used}; }
+  /* the line under each railing and fence: MassDOT's values for it, what differs, and the button that fills them in */
+  function railNotes(){ const a=readAppurt(); ["L","R"].forEach(sd=>{ const S=sd==="L"?"left":"right", sh=(id,on)=>{ const e=$(id); if(e) e.style.display=on?"":"none"; };
+      sh("railTypeRow"+sd,a["rail"+sd]); sh("fenceTypeRow"+sd,a["fence"+sd]);
+      const h=$("railStd"+sd), q=a["rail"+sd]?railStd(a,sd):null; let t="";
+      if(q){ const face=a["face"+sd]!=null&&a["face"+sd]>0?a["face"+sd]:a["railOff"+sd], ok=railIs(a,sd)&&Math.abs(face-q.face)<0.006;
+        t=`MassDOT ${q.P.sys}${/modified/.test(q.P.name)?", widened for the fence":""}: ${f3(q.plf)} klf at ${f2(q.x)} ft, face ${f2(q.face)} ft${ok?" (used).":`. <button type="button" data-rl="${sd}">Use these</button>`}`;
+        if(q.conc&&onCurb(a,sd)) t+=` <b>Its own curb is included: untick the ${S} curb.</b>`;
+        if(!q.conc&&!onCurb(a,sd)&&!onSw(a,sd)) t+=` It stands on a safety curb or sidewalk: tick the ${S} curb.`; }
+      if(h&&h.dataset.t!==t){ h.dataset.t=t; h.innerHTML=t; }
+      const g=$("fenceStd"+sd), Q=a["fence"+sd]&&RL?RL.fence(a["fenceType"+sd]):null; t="";
+      if(Q){ t=`MassDOT: ${Q.lbft} lb/ft${Math.abs(a["fencePlf"+sd]-Q.lbft/1000)<0.0006?" (used)":`, entered ${f3(a["fencePlf"+sd])} klf. <button type="button" data-fn="${sd}">Use it</button>`}${a["fenceX"+sd]==null?`; at ${f2(fenceAt(a,sd))} ft.`:"."}`;
+        const sys=a["rail"+sd]&&a["railType"+sd]; if(sys&&sys!=="other"&&!Q.with.includes(sys)) t+=` MassDOT Table 3.1.7-1 ${sys==="CT-MTL2"?"calls for no screen or snow fence on the CT-MTL2":`pairs the ${sys} with ${sys==="S3-MTL4"?"the Type I screen":sys==="CF-MTL5"?"the 3 ft snow fence":"a Type II screen or snow fence"}`}.`; }
+      if(g&&g.dataset.t!==t){ g.dataset.t=t; g.innerHTML=t; } }); }
+  /* fill in MassDOT's values (a type picked, or the button); a barrier brings its own curb */
+  function railFill(sd){ const a=readAppurt(), q=railStd(a,sd), v=(id,x,d)=>{ const e=$(id); if(e) e.value=String(+x.toFixed(d)); }; if(!q) return;
+    v("railPlf"+sd,q.plf,4); v("railOff"+sd,q.x,3); v("face"+sd,q.face,3); if(q.conc) $("curb"+sd).checked=false; }
+  const fenceFill=sd=>{ const Q=RL&&RL.fence($("fenceType"+sd).value); if(Q) $("fencePlf"+sd).value=String(Q.lbft/1000); };
+  ["L","R"].forEach(sd=>{ const on=(id,f)=>{ const e=$(id); if(e) e.addEventListener("change",f); };   // before wire()'s listeners, which recalculate
+    on("railType"+sd,()=>railFill(sd)); on("fenceType"+sd,()=>fenceFill(sd)); });
+  document.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.target.closest("button[data-rl],button[data-fn]"); if(!b) return;
+    if(b.dataset.rl) railFill(b.dataset.rl); else fenceFill(b.dataset.fn); try{ run(); }catch(x){} if(typeof scheduleAutosave==="function") scheduleAutosave(); });
+  window.MD={edgeSVG,edgeStack,edgeParts,fenceAt,railStd,railSteps,barsSVG,classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS,footprints,heights};   // LLXI: footprints, heights
 
   /* ===== per-beam classification override table (in the beam layout) ===== */
   let clsBuilt=false, clsBody;
@@ -3902,7 +4034,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
           ["Pedestrian LL:","to the two adjacent beams by the lever rule (RIDOT BDM 3.4.1.6)."],
           ["Deck slab:","DC1 = deck slab by tributary area only — <b>beam self-weight is not included</b>."]])
       : mm ? llNL("Method: MassDOT §3.5.3.",[["Wearing surface (DW):","distributed equally to all beams."],
-          ["Pile-cap analogy, by beam class (3.5.3.4, 3.5.3.5):","curbs, railings, sidewalk slabs and median (DC2) and pedestrian LL: the <b>pile-cap analogy</b> (A = 1 for all beams, group centroid, <b>no uplift relief</b>) for the exterior beams, the 1st interior roadway beam and the sidewalk beams; <b>P/N</b> for the other interior beams, and for the exterior safety-curb beam under the pedestrian load."],
+          ["Pile-cap analogy, by beam class (3.5.3.4, 3.5.3.5):","curbs, railings, fences, sidewalk slabs and median (DC2) and pedestrian LL: the <b>pile-cap analogy</b> (A = 1 for all beams, group centroid, <b>no uplift relief</b>) for the exterior beams, the 1st interior roadway beam and the sidewalk beams; <b>P/N</b> for the other interior beams, and for the exterior safety-curb beam under the pedestrian load."],
           ["Deck slab:","DC1 = deck slab by tributary area, plus the haunch t<sub>h</sub> × b<sub>f</sub>, any stay-in-place forms and the soffit concrete of a thickened overhang on the exterior beam of that side (3.5.3.3)"+(D.pcj?", and the PCI Northeast closure-joint concrete (half of each joint to the beam on either side, PCI sheet DB 09)":"")+" — <b>beam self-weight is not included</b>."]])
       : llNL("Method: typical AASHTO (all-equal).",[["Equal shares:","all superimposed dead load (DC2 + DW) and pedestrian LL are distributed <b>equally</b> to every beam (Σ/N)."],
           ["Deck slab:","DC1 = deck slab by tributary area only — <b>beam self-weight is not included</b>."]]);
@@ -3919,15 +4051,18 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     $("mdDistAssume").innerHTML=llNL("Each load in the table above is distributed by its chosen method:",[   // LLNL: a lead and a list
       ["Equal:","Σ/N to all beams."],["MassDOT pile-cap:","A=1, no uplift relief → each beam ≥ P/N."],
       ["MassDOT 3.5.3 (by beam class):","the pile-cap share for the exterior beams, the 1st interior roadway beam and the sidewalk beams; P/N<sub>b</sub> for the other interior beams (3.5.3.4(2)) and, under the pedestrian load, for the exterior safety-curb beam (3.5.3.5)."],
-      ["RIDOT 60 / 40:","0.6P evenly to the beams carrying the load, 0.4P evenly to the others (interior beams only for a curb, railing or sidewalk), RIDOT BDM 3.3.1."],
+      ["RIDOT 60 / 40:","0.6P evenly to the beams carrying the load, 0.4P evenly to the others (interior beams only for a curb, railing, fence or sidewalk), RIDOT BDM 3.3.1."],
       ["Two adjacent beams:","split by position to the beams either side; a load on an overhang is levered about the first interior beam: P(1+a/S) to the exterior beam; the relief −P·a/S on the first interior beam is ignored (taken as 0, conservative), so the shares of such a load add up to more than P."],
       ["Deck slab:",`<b>DC1 shown here = deck slab by tributary area only</b> (t<sub>s</sub>=${p.ts}″ × ${f3(concUW())} kcf) <i>plus</i> any DC1-category loads you add.`],
       ["Beam self-weight:",`<b>excluded</b> — the girder carries its own weight directly in the design app, so including it here would double-count on handoff (for reference, this section would add ${f3(D.selfWt)} klf per beam at A = ${f2(p.A||0)} in² × ${D.steel?'0.490':'0.150'} kcf).`],
       ["Overhang soffit:","the concrete of a thickened overhang below the deck slab (MassDOT 3.5.3.3): γ<sub>c</sub> × (overhang − b<sub>f</sub>/2) × [(t<sub>fascia</sub> + t<sub>flange</sub>)/2 − t<sub>s</sub>], DC1 on the exterior beam of that side only, when both depths are entered (any owner); the taper is taken to end at the edge of the exterior beam's top flange (b<sub>f</sub> from the stay-in-place row; 0 = to the beam centreline)."],
+      ["Railings and barriers:","picking a type fills in MassDOT's values (Bridge Manual Part II, Ch. 12, April 2024; any of them can be changed): the steel S3-MTL4 85 lb/ft on a curb or 90 lb/ft on a sidewalk (Dwg. 12.1.1 Note 10, 6'-6\" posts), at the middle of its base plate; a concrete barrier the larger of its outline × γ<sub>c</sub> and Note 10, at its centroid, with its own curb (so the curb of that side is unticked) and without a hand rail; barrier heights are above the wearing surface entered (3 in if none) or the sidewalk."],
+      ["Traffic face of a railing:","the face of the curb or barrier base at the roadway; for the S3-MTL4 not less than the 16½ in to the front of its rails."],
+      ["Fences:","a snow fence, protective screen or electrification barrier is its own DC2 line load, distributed as a railing; Note 10's weight (the Type II electrification barrier's 47 lb/ft taken as the whole assembly, its screen frame included). Over a railing or barrier it stands on its top. It does not move the traffic face, d<sub>e</sub> or the walking width, and wind and snow on it are not considered. Under a fence the CF-MTL5 is the widened section of Dwg. 12.5.7 (706 lb/ft)."],
       ["Not auto-included:","diaphragms — add them as DC1 rows if required."],
       ["Adjacent box/deck:","the further MassDOT §3.8.2 modifications are not applied: these loads are distributed by the methods above, with the beam classes of Fig. 3.8.1-1."],
       ...(p.type==="next"?[["NEXT F, per stem:",`each stem is a stringer of these rules (2N<sub>b</sub> = ${2*p.Nb} stems at each beam line ± c = ${f2((p.nextCC>0?p.nextCC:60)/24)} ft), and each beam takes the sum of its two stems (as Prestressed Bridge Design, MassDOT LRFD Bridge Manual 3.5.4.2); the pile-cap group, the classes and the tributary widths are those of the stems; stay-in-place forms only on the clear bays between beams (S<sub>b</sub> − b<sub>f</sub>). The table above is per beam.`]]:[]),   // NXLL
-      ["Worked steps:","step-by-step arithmetic for every load is in <b>§4D Dead Load Distribution</b> below."]],{x:[7]});
+      ["Worked steps:","step-by-step arithmetic for every load is in <b>§4D Dead Load Distribution</b> below."]],{x:[p.type==="next"?13:12]});   // RLFNC: the link to §4D, on screen only (x was 7, the soffit note)
   }
   /* ===== 4D · dead-load distribution — step-by-step calculations ===== */
   let dlBuilt=false;
@@ -4090,6 +4225,11 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
         note:`Σ R<sub>i</sub> = ${f3(wl.r.reduce((s,v)=>s+v,0))} klf against an applied P = ${f3(wl.P)} klf. The excess is the intentional conservatism of suppressing uplift relief — the distribution is an envelope for design, not an equilibrium check.`});
     }
 
+    /* --- RLFNC (2026-12-24): the railing and fence weights --- */
+    { const rs=railSteps(readAppurt()); if(rs.used.length) st.push({title:"Railing and fence weights",ref:"MassDOT Bridge Manual Part II, Dwg. 12.1.1 Note 10",
+      extra:tbl(`<th style="text-align:left">Item</th><th>From</th><th>P (klf)</th><th>From the deck edge (ft)</th>`,rs.used.map(q=>`<tr>${L1}${q[0]}</td><td>${q[1]}</td><td><b>${f3(q[2])}</b></td><td>${f2(q[3])}</td></tr>`).join("")),
+      note:(rs.steps.filter(q=>/^\.?A[LR]$/.test(q.id)).map(q=>`${q.label}: A = ${f2(q.value)} in², w = A/144 × ${f3(readAppurt().uwConc)} kcf = ${f3(q.value/144*readAppurt().uwConc)} klf.`).join(" ")+" Each is a DC2 line load, distributed in the table below. \"Entered\": your own weight, not MassDOT's.").trim()}); }
+
     /* --- 4D.6 every load, distributed --- */
     const distName={equal:"Equal",pilecap:"Pile-cap",two:"Two adjacent",r64:"RIDOT 60 / 40",md353:"MassDOT 3.5.3 (class)",ctI:"CTDOT I_k/ΣI"};
     st.push({title:"All loads distributed to the beams",ref:"loads table §3.6",
@@ -4115,7 +4255,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     /* --- 4D.7 per-beam summary --- */
     const sum=k=>RB.reduce((s,r)=>s+r[k],0);
     st.push({title:"Per-beam dead & pedestrian load summary",ref:"→ design apps",
-      tex:`w_{i}=\\underbrace{w_{DC1,i}}_{\\text{deck slab}}+\\underbrace{w_{DC2,i}}_{\\text{curbs, rails, s/w, median}}
+      tex:`w_{i}=\\underbrace{w_{DC1,i}}_{\\text{deck slab}}+\\underbrace{w_{DC2,i}}_{\\text{curbs, rails, fences, s/w, median}}
            +\\underbrace{w_{DW,i}}_{\\text{wearing surface}}+\\underbrace{w_{PL,i}}_{\\text{pedestrian}}`,
       extra:tbl(`<th style="text-align:left">Component</th>${bhB}<th>Σ</th>`,
         `<tr>${L1}DC1 — deck slab (klf)</td>${RB.map(r=>`<td>${f3(r.dc1)}</td>`).join("")}<td>${f3(sum('dc1'))}</td></tr>
@@ -4210,6 +4350,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     let p,geo; try{ p=readInputs(); geo=computeBridge(p).geo; }catch(e){ return; }
     const K=classify(p,geo);
     try{ pcjUI(p); }catch(e){ console.warn("pcj",e); }   // PCINE-SH
+    try{ railNotes(); }catch(e){ console.warn("rail",e); }   // RLFNC
     try{ renderClsTable(p,geo,K); }catch(e){ console.warn("clsTable",e); }
     try{ buildDistSec(); renderLoadsTable(p,geo); }catch(e){ console.warn("loads",e); }
     try{ renderDist(p,geo); }catch(e){ console.warn("dist",e); }
@@ -4225,6 +4366,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   const IDS=["mdMethod","wsThk","fwsPsf","swMountH","sipPsf","sipBf","sofFL","sofBL","sofFR","sofBR","pcjBeam","pcjKind","pcjWc","medW","medThk","medJoint","swSpecial","pedPsf",
     "curbL","curbWL","curbTL","curbR","curbWR","curbTR",
     "railL","railOffL","railPlfL","faceL","railR","railOffR","railPlfR","faceR",
+    "railTypeL","fenceL","fenceXL","fencePlfL","fenceTypeL","railTypeR","fenceR","fenceXR","fencePlfR","fenceTypeR",
     "swIncL","swL","swThkL","swIncR","swR","swThkR","uwConc","uwWS"];
   function wire(){
     IDS.forEach(id=>{ const el=document.getElementById(id); if(!el||el.dataset.mdWired) return; el.dataset.mdWired="1";
@@ -4250,6 +4392,9 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       setC("curbR",a.curbR); setV("curbWR",a.curbWR); setV("curbTR",a.curbTR);
       setC("railL",a.railL); setV("railOffL",a.railOffL); setV("railPlfL",a.railPlfL); setV("faceL",a.faceL);
       setC("railR",a.railR); setV("railOffR",a.railOffR); setV("railPlfR",a.railPlfR); setV("faceR",a.faceR);
+      ["L","R"].forEach(sd=>{ const pick=(id,v,d)=>{ const e=document.getElementById(id); if(e){ e.value=v||d; if(!e.value) e.value=d; } }, put=(id,v)=>{ const e=document.getElementById(id); if(e) e.value=v; };   // RLFNC: absent = S3-MTL4 (drawing only), no fence
+        pick("railType"+sd,a["railType"+sd],"S3-MTL4"); setC("fence"+sd,!!a["fence"+sd]); pick("fenceType"+sd,a["fenceType"+sd],"MD-SNOW"); put("fenceX"+sd,a["fenceX"+sd]!=null?a["fenceX"+sd]:""); put("fencePlf"+sd,a["fencePlf"+sd]!=null?a["fencePlf"+sd]:0.011);
+        if(a["face"+sd]==null) put("face"+sd,""); });
       setC("swIncL",a.swIncL); setV("swL",a.swL); setV("swThkL",a.swThkL);
       setC("swIncR",a.swIncR); setV("swR",a.swR); setV("swThkR",a.swThkR);
       setV("uwConc",a.uwConc); setV("uwWS",a.uwWS);
@@ -4555,9 +4700,10 @@ function model(){
       else w.add({id:"L",label:"Design span length for the positive-moment and shear region",sym:"L",eq:"L_{"+(d.i+1)+"}",sub:"",value:p.L,unit:"ft",d:2,ref:ED+" Table C4.6.2.2.1-2",note:plain(p.Ldesc)}); }
     var it=[one("geo",w.steps,"Deck, roadway, design lanes and girder layout",ED+" Art. 3.6.1.1.1")];
     /* LLFIG (2026-12-24): the figures drawn for the page (660 px wide), without the handles and trucks (LLXI) */
-    var smd=R.members[Math.max(0,Math.min(selectedMember,p.Nb-1))], fx=xsecSVG(p,geo,smd,660,false), fpl=planSVG(p,geo,smd,660), fcap=function(t){ return plain(t).replace(/^Figure 1b?\s*[—-]\s*/,"").replace(/\s*·\s*/g,". ").replace(/\.\.\s/g,". ").replace(/\s+/g," "); };
+    var smd=R.members[Math.max(0,Math.min(selectedMember,p.Nb-1))], fx=xsecSVG(p,geo,smd,660,false), fpl=planSVG(p,geo,smd,660), fcap=function(t){ return plain(t).replace(/^Figure 1[bc]?\s*[—-]\s*/,"").replace(/\s*·\s*/g,". ").replace(/\.\.\s/g,". ").replace(/\s+/g," "); };
     it.push({type:"figure",svg:fx.svg,caption:fcap(fx.cap)+" (Figure 1 of the [[tab:xsec|sheet]].)"});
     it.push({type:"figure",svg:fpl.svg,caption:fcap(fpl.cap)+" (Figure 1b of the [[tab:xsec|sheet]].)"});
+    var aE=window.MD&&MD.readAppurt?MD.readAppurt():{}; if(aE.railL||aE.railR||aE.fenceL||aE.fenceR){ var fed=MD.edgeSVG(p,geo,660); it.push({type:"figure",svg:fed.svg,caption:fcap(fed.cap)+" (Figure 1c of the [[tab:xsec|sheet]].)"}); }   // RLFNC
     subs.push({title:"Cross-section geometry",items:it});
     if(p.type==="next"){ var wkn=SharedSteps.work("");   // NXLL (2026-12-22): the whole NEXT beam's K_g (each stem takes half, §4)
       wkn.add({id:"Kg",label:"Longitudinal stiffness parameter of the whole NEXT F beam (both stems; n, I, A, e_g as entered)",sym:"K_{g,beam}",eq:"n(I + Ae_{g}^{2})",sub:N(p.n,3)+"("+SharedSteps.g(p.I,0)+" + "+N(p.A,2)+"("+N(p.eg,3)+")^{2})",value:Kg,unit:"in^{4}",d:0,ref:ED+" Eq. 4.6.2.2.1-1",
@@ -4699,6 +4845,8 @@ function model(){
       subs5.push({title:"Two adjacent beams: loads outside an exterior beam",items:[one("dltw",wtw.steps,"Lever rule about the first interior beam, the relief ignored",""),
         {type:"note",text:"A load outside an exterior beam distributed to the two adjacent beams: the exterior beam takes P(1 + a/S); the negative share (relief) −P·a/S on the first interior beam is ignored, taken as 0 (conservative), as in the Steel Bridge app; the shares add up to more than P."}]}); }
     var DN={equal:"Equal",pilecap:"Pile-cap",two:"Two adjacent",r64:"RIDOT 60 / 40",md353:"MassDOT 3.5.3 (class)",ctI:"CTDOT I_k/ΣI"};
+    var rs=MD.railSteps(a); if(rs.used.length) subs5.push({title:"Railing and fence weights",items:[].concat(rs.steps.length?[one("rl",rs.steps,"MassDOT standard weights","MassDOT Bridge Manual Part II, Dwg. 12.1.1 Note 10")]:[],[   // RLFNC
+      {type:"table",head:["Item","From","P (klf)","From the deck edge (ft)"],rows:rs.used.map(function(q){ return [q[0],q[1],cell(q[2],3),cell(q[3],2)]; })}])});
     subs5.push({title:"Every load distributed to the beams",items:[{type:"table",wide:true,head:["Load","Cat.","x_L (ft)","P (klf)","Rule"].concat(rw.map(function(r){ return BL(r.i); })),
       rows:(D.perLoad.length?D.perLoad.map(function(q){ return [plain(q.L.desc)+(q.L.auto?"":" (user)"),q.L.cat,cell(q.x,2),cell(q.P,3),DN[q.dist]||q.dist].concat(q.r.map(function(v){ return v>0.0005||v<-0.0005?cell(v,3):"—"; })); }):[])
         .concat([[ "Deck slab (tributary)","DC1","—",cell(rw.reduce(function(s,r){ return s+r.deckDC1; },0),3),"Tributary"].concat(rw.map(function(r,i){ return cell(r.deckDC1,3,"dl/dc1."+BL(i)); }))])}]});

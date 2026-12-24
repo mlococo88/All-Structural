@@ -2529,3 +2529,27 @@ dead loads per stem as PS Bridge (NX-O2).
 **Check case.** Default layout, B2, two trucks: wheels at ordinates 0.000, 0.590, 1.000, 0.385: R = ½ (0.590 + 1.000 + 0.385) = 0.987, g = 1.00 × 0.987 = 0.987, the lever value already shown. Outline of AASHTO Type IV: 20×8 + 6(20+8)/2 + 8×23 + 9(26+8)/2 + 26×8 = 160 + 84 + 184 + 153 + 208 = 789 in², the library A.
 
 **Verified.** `tests/engine/lldf-hash.mjs`: 0 differ. New smoke `tests/smoke/lldf-figures.mjs` (24 checks: outline areas, 11 layouts without clipped or overlapping text, widths to scale, ½ Σ ordinates = R in 47 configurations, Report figures); every other smoke that loads `lldf.html`.
+
+## 2026-12-24 — RLFNC — Railings and barriers drawn at their real size; a fence as its own load, standing on the railing it overlaps   [NEW DC2 LOAD, OFF BY DEFAULT; existing projects compute the same]
+
+**Request.** Engineer: "make sure the railing is drawn like a real railing, I also want to be able to have a railing but also a fence, they could tack on each other if they overlap. The railing is typically a S3-MTL4 from MassDOT. The fence could be a snow fence or an electrification barrier on top of the railing or concrete barrier."
+
+**Changes** (`lldf.html`; shapes and weights from `shared/railings.js`, now loaded here)
+1. Inputs, Curbs / Railings / Fences: a railing type per side (S3-MTL4, CP-MTL3, CF-MTL5, CT-MTL2, other) and a fence (type, load point, weight). `MD.railStd`: picking a type, or the "Use these" button, fills the load point, weight and interior face. Ticking a railing fills nothing: the starting 1.5 ft and 0.050 klf stay, and the line under it shows MassDOT's values.
+2. Picking a concrete barrier unticks that side's curb, because the barrier outline includes its curb (it would count twice).
+3. Fence load (`MD.footprints`, `MD.autoLoads`, ids `fenceL`, `fenceR`): a DC2 line load, distributed as a railing by the same rule (MassDOT 3.5.3, RIDOT 60 / 40, or the rule picked for the row). It does not change f, d_e, N_L or the walking width.
+4. Fence place (`MD.fenceAt`): blank = where the sheets put it on that railing. Over the top of the railing or barrier it is drawn standing on it (`MD.edgeParts`), else on the curb, sidewalk or deck; the Type I screen stands behind the S3-MTL4 posts. It can be dragged in Figure 1.
+5. Figure 1 draws railings, barriers and fences to its own scale (before: a 26 px post with two lines). New Figure 1c: the two deck edges enlarged, with heights, load points and weights; also in the Report.
+6. Worked weights: a 4D step and Report section "Railing and fence weights" (`MD.railSteps`); notes in the dead-load assumptions.
+7. Sidewalk arrows start at the railing's inner face, as the pedestrian load already did.
+8. The dead-load note left out of the Report as "on screen only" was the overhang soffit note; it is now the link to §4D, as intended.
+
+**Saved data.** New optional fields in `inputs.appurt`: `railTypeL/R`, `fenceL/R`, `fenceXL/R`, `fencePlfL/R`, `fenceTypeL/R`. Absent: S3-MTL4 for the drawing only, no fence.
+
+**Governing provisions.** MassDOT LRFD Bridge Manual Part II (April 2024) Ch. 12 and Dwg. 12.1.1 Note 10 (weights); Part I (January 2025) Table 3.1.7-1 (which screen goes with which railing) and 3.5.3 (shares); RIDOT Bridge Design Manual 3.3.1 (60 / 40).
+
+**Decisions** (also notes in the tool). A concrete barrier takes the larger of its outline × γ_c and Note 10, with no hand rail. Barrier heights are above the wearing surface entered (3 in if none) or the sidewalk. The S3-MTL4 traffic face is not less than 16 1/2 in from the edge. Wind and snow on a fence are not considered.
+
+**Check case.** Default layout, RIDOT 60 / 40, left CP-MTL3, no wearing surface entered: w = 457/144 × 0.150 = 0.4760 klf. Add the electrification barrier: 47 / 1000 = 0.047 klf. B1 takes 0.60 × 0.047 = 0.0282 klf, and the shares add up to 0.047. Before: no fence load. d_e, N_L and every live-load factor are the same with and without it.
+
+**Verified.** `tests/engine/lldf-hash.mjs`: 0 differ. New smoke `tests/smoke/lldf-railing.mjs` (23 checks); the other lldf smokes.
