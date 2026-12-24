@@ -14,7 +14,7 @@
 
   /* ---- Table 3.8-1 (p. 3-5): mean recurrence interval by risk category and traffic (ADT); roadside signs 10 yr ---- */
   const ADT_BANDS = [
-    { key: 'lt100', label: 'ADT < 100' },
+    { key: 'lt100', label: 'ADT ≤ 100' },
     { key: '100to1k', label: '100 < ADT ≤ 1,000' },
     { key: '1kto10k', label: '1,000 < ADT ≤ 10,000' },
     { key: 'gt10k', label: 'ADT > 10,000' },
@@ -113,13 +113,13 @@
         // attachment with the manufacturer's EPA: P_z without C_d, times the EPA (Art. 3.9.1, p. 3-23)
         const q = 0.00256 * kzg(x.hf) * Kd * G * V * V, Fw = q * (x.epa || 0);
         // concentric (pole-top, a = 0): torsion 0.15b, b = out-to-out width of the attachment, taken as sqrt(EPA) (Art. 3.9.4.2;
-        // the width is not an input: decision accepted by the engineer 2026-11-02); offset fixtures: the net torque of their offset
+        // the width is not an input: decision accepted by the engineer 2026-11-02); offset fixtures: the torque of their offset (sectionWind)
         const T015 = (x.a || 0) > 0 ? 0 : Fw * 0.15 * Math.sqrt(Math.max(0, x.epa || 0));
-        out.push({ name: `fixture ${k + 1}`, kind: 'fixture', z: x.hf, Fx: Fw * c, Fy: Fw * sn, T: ex * Fw * sn - ey * Fw * c, T015, q, ex, ey });
+        out.push({ name: `fixture ${k + 1}`, kind: 'fixture', arm: k, z: x.hf, Fx: Fw * c, Fy: Fw * sn, T: ex * Fw * sn - ey * Fw * c, T015, q, ex, ey });
         if ((x.armD || 0) > 0 && (x.a || 0) > 0) {   // the arm: round member, projected area a·D·|sin(theta − psi)| (Art. 3.9.2, W_h)
           const Dft = x.armD / 12, Cd = cdRound(Cv * V * Dft), Pz = 0.00256 * kzg(x.hf) * Kd * G * V * V * Cd;
           const F = Pz * Dft * x.a * Math.abs(Math.sin(((x.th || 0) - psi) * RAD));
-          out.push({ name: `arm ${k + 1}`, kind: 'arm', z: x.hf, Fx: F * c, Fy: F * sn, T: (ex / 2) * F * sn - (ey / 2) * F * c, Cd, Pz });
+          out.push({ name: `arm ${k + 1}`, kind: 'arm', arm: k, z: x.hf, Fx: F * c, Fy: F * sn, T: (ex / 2) * F * sn - (ey / 2) * F * c, Cd, Pz });
         }
       });
     } else {
@@ -132,16 +132,24 @@
     }
     return out;
   }
-  /* resultant at a section at height z0 (lb, lb·ft): forces above z0 */
+  /* resultant at a section at height z0 (lb, lb·ft): forces above z0.
+     Torsion (LP7W, 2026-12-24): Fig. 3.9-2 (p. 3-27), pole with luminaire arms, balanced or unbalanced: "for torque, apply wind on one side
+     of support only". Each arm's torque (its fixture + the arm, all parts of the load case) is summed per sense of rotation, and T is the
+     larger of the two sums; V and M keep the wind on every arm (conservative). Before: the net torque of all the arms (0 for twin arms).
+     A single arm gives the same T as before. */
   function sectionWind(forces, z0) {
     let Vx = 0, Vy = 0, Mx = 0, My = 0, T = 0, T015 = 0;
+    const byArm = {};
     forces.forEach(q => {
       if (q.zTop !== undefined && q.zBot < z0) {   // LPSG: a support segment cut at z0: its part above z0 (uniform over the segment)
         if (q.zTop <= z0) return; const k = (q.zTop - z0) / (q.zTop - q.zBot), arm = (q.zTop - z0) / 2;
         Vx += q.Fx * k; Vy += q.Fy * k; Mx += q.Fx * k * arm; My += q.Fy * k * arm; T += q.T * k; return;
       }
-      if (q.z < z0) return; Vx += q.Fx; Vy += q.Fy; Mx += q.Fx * (q.z - z0); My += q.Fy * (q.z - z0); T += q.T; T015 += (q.T015 || 0); });
-    return { Vx, Vy, Mx, My, T: T + (T >= 0 ? 1 : -1) * T015 };
+      if (q.z < z0) return; Vx += q.Fx; Vy += q.Fy; Mx += q.Fx * (q.z - z0); My += q.Fy * (q.z - z0); T015 += (q.T015 || 0);
+      if (q.arm !== undefined) byArm[q.arm] = (byArm[q.arm] || 0) + q.T; else T += q.T; });
+    let Tp = 0, Tm = 0; Object.values(byArm).forEach(t => { if (t > 0) Tp += t; else Tm += t; });
+    T += Tp >= -Tm ? Tp : Tm;
+    return { Vx, Vy, Mx, My, T: T + (T >= 0 ? 1 : -1) * T015, Tnet: Tp + Tm };
   }
   /* Table 3.9.3-1 (p. 3-24): load cases for wind from any direction. Case 1: full wind normal (psi = 0 and 180),
      case 2: full transverse (90, 270), case 3: 0.75 of both together (the four diagonals). */
@@ -332,7 +340,10 @@
       if (sec.shape === 'round') Q = Math.min(1, 0.67 + 0.038 * (E / Fy) / cl.lam);
       else {   // Eq. 5.10.2.3-1/-2 with f = F_cr at Q = 1, on the four walls
         const Fe0 = Math.PI ** 2 * E / KLr ** 2, f1 = KLr <= 4.71 * Math.sqrt(E / Fy) ? Math.pow(0.658, Fy / Fe0) * Fy : 0.877 * Fe0;
-        const be = w => Math.min(w, 1.92 * sec.t * Math.sqrt(E / f1) * (1 - 0.34 / (w / sec.t) * Math.sqrt(E / f1)));
+        // LP7Q (2026-12-24): Eq. 5.10.2.3-2 is an expression for slender walls: below b/t = 1.40√(E/f) the wall is fully effective, b_e = b.
+        // Without the limit the printed form drops again under b for b/t < 0.44√(E/f) and turns negative below 0.34√(E/f) (long members: small f).
+        // Before: Q fell to 0 and the axial term of the interaction was lost.
+        const be = w => w / sec.t <= 1.40 * Math.sqrt(E / f1) ? w : Math.min(w, 1.92 * sec.t * Math.sqrt(E / f1) * (1 - 0.34 / (w / sec.t) * Math.sqrt(E / f1)));
         const wB = sec.B - 3 * sec.t, wH = (sec.Ht || sec.B) - 3 * sec.t;
         Q = Math.max(0, (sec.A - 2 * (wB - be(wB)) * sec.t - 2 * (wH - be(wH)) * sec.t) / sec.A);
       }
@@ -354,7 +365,10 @@
     // AISC 360-16 §H3.1, 2(B−t)(H−t)t − 4.5(4−π)t³ (Table B.3-1 needs the corner radius; decision Q-C10, accepted 2026-11-02)
     const kv = 5, ht = cl.lam, a = Math.sqrt(kv * E / Fy);
     const Cv = ht <= 1.10 * a ? 1.0 : ht <= 1.37 * a ? 1.10 * a / ht : 1.51 * kv * E / (ht * ht * Fy);
-    const Fnv = 0.6 * Fy * Cv, h = cl.b, t = sec.t, B = sec.B, H = sec.Ht || sec.B;
+    const Fnv = 0.6 * Fy * Cv, t = sec.t, B = sec.B, H = sec.Ht || sec.B;
+    // LP7R (2026-12-24): the two walls parallel to the shear carry it: V_x (wind on the face B) the walls of depth H, V_y those of width B.
+    // F_nv from the more slender wall (conservative). Before: h = the longer wall for both directions.
+    const flat = w => (w >= Math.max(B, H) - 1e-9 ? cl.b : Math.max(0, cl.b - (Math.max(B, H) - w))), h = flat(H), hy = flat(B);
     const CtA = 2 * (B - t) * (H - t) * t - 4.5 * (4 - Math.PI) * t ** 3;
     // with the inside corner radius, a square tube also gets the Table B.3-1 constant 8.00R²t/k_t (p. B-3), k_t by Eq. B.3-1 (p. B-4),
     // R = mid-wall half-width, n' = r_i/t. Table B.3-1 divides by "k_t s" and Appendix B does not define s: the smaller of this value and the
@@ -365,7 +379,7 @@
       kt = Math.max(1, (t / Rm) * ((Rm / (np * t) - 0.5 * (1 + (np + 1) / np)) / Math.log((np + 1) / np)) + np * t / Rm);
       CtB = 8.00 * Rm * Rm * t / kt; Ct = Math.min(CtA, CtB);
     }
-    return { Vn: Fnv * 2 * h * t, Tn: Ct * Fnv, Fnv, Fnt: Fnv, Ct, CtA, CtB, kt, Av: 2 * h * t, Cv };
+    return { Vn: Fnv * 2 * h * t, Vny: Fnv * 2 * hy * t, Tn: Ct * Fnv, Fnv, Fnt: Fnv, Ct, CtA, CtB, kt, Av: 2 * h * t, Avy: 2 * hy * t, Cv };
   }
   /* Second order. Tapered pole (non-prismatic): Art. 4.8.1, Eq. 4.8.1-1 (p. 4-3), B₂ = 1/(1 − P_eq/P_E,bot) ≥ 1,
      P_eq = (I_B/I_T)^(1/3)·P_T + 0.38·D_P, P_E,bot = π²EI_B/(kL)², k = 2.0, r at 0.5L; valid when kL/r ≥ 2π√(E/F_y).
@@ -381,7 +395,7 @@
   }
   /* interaction, Art. 5.12.1 (pp. 5-33, 5-34, 2017) */
   function interaction(d) {   // d: {Pu, Pr, BMr (B·Mu/Mr, or the biaxial sum), Vr (Vu/Vr), Tr (Tu/Tr)}
-    const pr = d.Pr > 0 ? d.Pu / d.Pr : 0;
+    const pr = d.Pr > 0 ? d.Pu / d.Pr : d.Pu > 0 ? Infinity : 0;   // LP7Q: no axial strength is a failure, not a zero term
     if (d.Tr > 0.20) return { eq: '5.12.1-1', ratio: pr + d.BMr + (d.Vr + d.Tr) ** 2 };   // only the shear + torsion sum is squared (LTSV-2)
     return pr >= 0.20 ? { eq: '5.12.1-2', ratio: pr + 8 / 9 * d.BMr } : { eq: '5.12.1-3', ratio: pr / 2 + d.BMr };
   }
@@ -402,7 +416,7 @@
     secs.forEach(sec => {
       const cl = classify(sec, Fy), mx = mnOf(sec, sec.Zx, Fy, cl), my = mnOf(sec, sec.Zy, Fy, cl);
       const KLr = 2.1 * Lin / rMid, pc = pnc(sec, Fy, cl, taper ? KLr : 2.1 * Lin / Math.min(sec.rx, sec.ry)), st = shearTorsion(sec, Fy, cl, Lin);
-      const Mrx = PHI.f * mx.Mn, Mry = PHI.f * my.Mn, Pr = PHI.c * pc.Pn, Vr = PHI.v * st.Vn, Tr = PHI.t * st.Tn;
+      const Mrx = PHI.f * mx.Mn, Mry = PHI.f * my.Mn, Pr = PHI.c * pc.Pn, Vr = PHI.v * st.Vn, Vry = PHI.v * (st.Vny || st.Vn), Tr = PHI.t * st.Tn;
       const okShape = cl.lam <= cl.lmax;
       let gov = null;
       COMBOS.filter(cb => cb.key !== 'SV1').forEach(cb => {
@@ -416,7 +430,7 @@
           let BMr, Vrat, diag = null;
           if (sec.shape === 'round') { BMr = B * Math.hypot(Mx, My) / Mrx; Vrat = Math.hypot(Vx, Vy) / Vr; }
           else {
-            BMr = B * Math.abs(Mx) / Mrx + B * Math.abs(My) / Mry; Vrat = Math.max(Math.abs(Vx), Math.abs(Vy)) / Vr;   // Eqs. 5.12.1-6, -7
+            BMr = B * Math.abs(Mx) / Mrx + B * Math.abs(My) / Mry; Vrat = Math.max(Math.abs(Vx) / Vr, Math.abs(Vy) / Vry);   // Eqs. 5.12.1-6, -7
             if (lc && lc.parts.length === 2) {   // skewed (diagonal) loading: Eq. 5.12.2-1 (p. 5-35, 2017)
               const alpha = cl.lam <= cl.lrF ? 1.6 : 1.0, Mrx2 = alpha === 1.6 ? PHI.f * mx.Mp : Mrx, Mry2 = alpha === 1.6 ? PHI.f * my.Mp : Mry;
               diag = Math.pow(B * Math.abs(Mx) / Mrx2, alpha) + Math.pow(B * Math.abs(My) / Mry2, alpha);
@@ -507,15 +521,15 @@
     const momentLoad = !isSign && (g.fixtures || []).some(x => (x.a || 0) > 0) && Math.hypot(s0x, s0y) > 1e-9;
     const lim = { lum: 0.10 * Lin, trans: 0.025 * Lin, slope: 0.35 };
     const checks = [];
-    if (!isSign) checks.push({ key: 'lum', label: 'Luminaire support: top deflection, Service I', value: gov.d, limit: lim.lum, unit: 'in', applies: true, ref: ref('Art. 10.4.2.1 (p. 10-1, 2017): 10 % of the height') });
+    if (!isSign) checks.push({ key: 'lum', label: 'Luminaire support: top deflection, Service I', value: gov.d, limit: lim.lum, unit: 'in', applies: true, ref: ref('Art. 10.4.2.1 (p. 10-2, 2017): 10 % of the height') });
     // engineer, 2026-11-02 (Q-B4): the 2.5 % H and 0.35 in/ft limits are information only (shown, never a failure); the 10 % H luminaire limit is a check
     checks.push({ key: 'trans', label: 'Vertical support, transverse loads: top deflection, Service I', value: gov.d, limit: lim.trans, unit: 'in', applies: false,
-      ref: ref('Art. 10.4.2.1 (p. 10-1, 2017): 2.5 % of the height'), flag: 'Information only (engineer, 2026-11-02): the commentary (C10.4.2.1) describes it as a dead-load appearance limit developed for strain poles.' });
-    // LPM4 (2026-11-07, review M4): the 2017 interim makes the 0.35 in/ft slope a "shall" limit for vertical supports with moment load
+      ref: ref('Art. 10.4.2.1 (p. 10-2, 2017): 2.5 % of the height'), flag: 'Information only (engineer, 2026-11-02): the commentary (C10.4.2.1) describes it as a dead-load appearance limit developed for strain poles.' });
+    // LPM4 (2026-11-07, review M4): Art. 10.4.2.1 makes the 0.35 in/ft slope a "shall" limit (2015 and 2017) for vertical supports with moment load
     // applications (C10.4.2.1: eccentric dead load of single or unbalanced arms) → a check when momentLoad, information otherwise.
     // Before: information only in every case (Q-B4, 2026-11-02). Decision (pending engineer review).
     checks.push({ key: 'slope', label: 'Vertical support, moment loads: slope at the top, Service I', value: govS.slope, limit: lim.slope, unit: 'in/ft', applies: momentLoad,
-      ref: ref('Art. 10.4.2.1 (p. 10-1, 2017): 0.35 in/ft'), flag: momentLoad ? 'Checked: the arm-mounted fixtures put an unbalanced dead-load moment on the pole (a moment load application, Art. 10.4.2.1 / C10.4.2.1).' : 'Information only: no unbalanced arm-mounted dead load (not a moment load application, C10.4.2.1).' });
+      ref: ref('Art. 10.4.2.1 (p. 10-2, 2017): 0.35 in/ft'), flag: momentLoad ? 'Checked: the arm-mounted fixtures put an unbalanced dead-load moment on the pole (a moment load application, Art. 10.4.2.1 / C10.4.2.1).' : 'Information only: no unbalanced arm-mounted dead load (not a moment load application, C10.4.2.1).' });
     checks.forEach(c => { c.ratio = c.value / c.limit; c.ok = !c.applies || c.ratio <= 1; });
     return { B, rows: res, gov, govS, checks, momentLoad, slopeDL: Math.hypot(s0x, s0y) * 12 };
   }
