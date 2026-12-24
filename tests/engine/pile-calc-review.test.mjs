@@ -8,7 +8,7 @@ import { test, ROOT, loadShared } from './harness.mjs';
 
 const FILE = path.join(ROOT, 'Pile Designer.html');
 const NAMES = ['computeAll', 'computeCapDist', 'computeCapDistAt', 'caseLoadList', 'stemTopZ', 'pdFrameMoments', 'pdFrameOn', 'pdCapNote', 'pupUpliftRow', 'iabNonlinearSolve', 'iabLayeredSoilAt', 'IAB_SECTIONS',
-  'MASSDOT_IAB', 'pyGeorgiadis', 'pyMatchedLfOf', 'pyVmaxOf', 'pmRowSummary', 'DEFAULT_INPUTS', 'pdUni', 'pdRaw', 'PD_SUB_RE', 'pdPmEnv', 'pdCapOff', 'pdrPM', 'hpInteract'];
+  'MASSDOT_IAB', 'pyGeorgiadis', 'pyMatchedLfOf', 'pyVmaxOf', 'pmRowSummary', 'DEFAULT_INPUTS', 'pdUni', 'pdRaw', 'PD_SUB_RE', 'pdPmEnv', 'pdCapOff', 'pdrPM', 'hpInteract', 'PHI_PRESETS', 'EXTREME_PHI'];
 function loadPage() {
   const lines = fs.readFileSync(FILE, 'utf8').split('\n');
   let a = -1;
@@ -127,6 +127,40 @@ test('PDFH: fixed heads: 4 piles at 4 ft, V 20 kip and M_h 78.5 kip-ft per pile 
   assert.ok(dist().piles.every(p => p.axial === 100));
   assert.equal(P.pdFrameOn({ ...I, groupFixedMom: false }), false); assert.equal(P.pdFrameOn({ ...I, solverHead: 'free' }), false); assert.equal(P.pdFrameOn(I), true);
   const y = P.pdFrameMoments({ ...I, groupCases: [{ ...I.groupCases[0], mags: { 1: { P: 400, Vx: -30, Vy: 40 } } }] }, {}, () => 50)[7]; near(y.My, -4 * 50 * 0.6, 1e-9, 'signs'); near(y.Mx, 4 * 50 * 0.8, 1e-9, 'signs');
+});
+
+// ---------- options of 2026-12-24, off unless turned on ----------
+const CLAY = [{ topDepth: 0, type: 'clay', staticType: 'clay', Su: 1.0, su: 1000, alpha: 0.8, gamma: 120, eps50: 0.01, k: 100 }];
+const GRP = { groupEnable: true, groupNrows: 2, groupNcols: 3, groupSpacingIn: 36 };
+const flat = o => JSON.stringify(o, (k, v) => typeof v === 'function' ? undefined : v);
+
+test('PDMG: marginal ground, 20 % lower table factors (10.5.5.2.5): bond, uplift, group block, group uplift; not at Extreme Event', () => {
+  const o = { ...GRP, soilLayers: CLAY, STL: 120, Tu: 40, phiGeo: 0.70, phiUp: 0.60 }, a = run(o), b = run({ ...o, mpMarginal: true });
+  assert.equal(flat(run({ ...o, mpMarginal: false })), flat(a), 'off = field missing'); assert.equal(a.mg, undefined);
+  near(b.geo.phi_geo, 0.56, 1e-12, 'phi_geo'); near(b.geo.phiPn_geo, 0.56 * b.geo.Pn_geo, 1e-9, 'phi P_n'); assert.equal(b.geo.Pn_geo, a.geo.Pn_geo);
+  near(b.geo.Lb_req, a.geo.Lb_req / 0.8, 1e-9, 'L_b,req'); near(b.axial.Pt_c, 0.8 * a.axial.Pt_c, 1e-9, 'P_t of the plunge');
+  near(b.tension.phiPn_up, 0.48 * b.tension.Pn_up_bond, 1e-9, 'uplift'); near(b.group.phiBlock, 0.48 * b.group.Pn_block, 1e-9, 'block'); near(b.group.upl.phiBlk, 0.40 * b.group.upl.Rug_blk, 1e-9, 'group uplift');
+  assert.equal(b.axial.phiRn_cased, a.axial.phiRn_cased, 'structural factors unchanged');
+  // hand: d_h 9.625 in, beta 2.0 ksf (13.89 psi), L_b 25 ft: P_n = pi(9.625)(0.013889)(300) = 126.0 kip; phi 0.70 -> 88.2, 0.56 -> 70.6
+  const h = { OD: 9.625, dhBondSeparate: false, beta: 2.0, LbProvided: 25, scourDepth: 0, solverFree: 0 }; near(run(h).geo.phiPn_geo, 88.19, 0.01, 'before'); near(run({ ...h, mpMarginal: true }).geo.phiPn_geo, 70.55, 0.01, 'after');
+  const X = { extremePhi: true }, e = run({ ...o, mpMarginal: true }, X), e0 = run(o, X); assert.equal(e.geo.phiPn_geo, e0.geo.phiPn_geo); assert.equal(e.group.phiGroupBond, e0.group.phiGroupBond); assert.equal(e.mg.f, 1);
+  const hp = { ...HP, STL: 100 }; assert.equal(flat(run({ ...hp, mpMarginal: true })), flat(run(hp)), 'H-pile: not used');
+});
+
+test('PDHW: H-pile weight, HP14x117, 60 ft: W = 0.490(34.4/144)(60) = 7.02 kip, 1.25 W = 8.78 kip; soil checks only', () => {
+  const o = { ...HP, hpShape: 'HP14X117', hpD: 14.2, hpBf: 14.9, hpTf: 0.805, hpTw: 0.805, solverLembed: 60, STL: 300, hpResMethod: 'dyn_qc', soilLayers: CLAY, ...GRP, groupSpacingIn: 48 };
+  const a = run(o), b = run({ ...o, hpSelfWt: true }); assert.equal(flat(run({ ...o, hpSelfWt: false })), flat(a), 'off = field missing'); assert.equal(a.hpileGeo.STL, 300);
+  near(b.hpileGeo.wt.W, 7.023, 0.001, 'W'); near(b.hpileGeo.STL, 308.78, 0.005, 'STL + 1.25 W'); assert.equal(b.hpileGeo.phiRn_comp, a.hpileGeo.phiRn_comp, 'resistance unchanged');
+  near(a.hpileGeo.drv.Rn_req, 461.54, 0.01, 'R_n before = 300/0.65'); near(b.hpileGeo.drv.Rn_req, 475.04, 0.01, 'R_n after = 308.78/0.65');
+  near(b.group.groupDemand, 6 * 308.779, 0.01, 'group'); near(b.group.dem1, b.hpileGeo.STL, 0, 'per pile'); assert.equal(b.hpileStruct.STL, 300, 'structural checks at STL'); assert.equal(b.hpileStruct.comb_ratio, a.hpileStruct.comb_ratio);
+  near(run({ ...o, hpSelfWt: true, solverFree: 10 }).hpileGeo.wt.L, 70, 1e-12, 'stickup counted'); near(run({ ...o, hpSelfWt: true }, { extremePhi: true }).hpileGeo.STL, 307.02, 0.005, 'Extreme Event 1.00');
+  const t = run({ ...o, hpSelfWt: true, STL: 0, Tu: 50 }); assert.equal(t.hpileGeo.STL, 0, 'uplift case: not added, no credit'); assert.equal(t.hpileGeo.phiRn_up, run({ ...o, STL: 0, Tu: 50 }).hpileGeo.phiRn_up);
+  const s = a.hpileGeo.phiRn_comp; assert.equal(run({ ...o, STL: s - 5 }).hpileGeo.comp_pass, true); assert.equal(run({ ...o, STL: s - 5, hpSelfWt: true }).hpileGeo.comp_pass, false, 'the weight can govern');
+});
+
+test('PDSC: phi_c presets: steel only 0.95, composite micropile 0.90; the default 0.80 stays (6.5.4.2)', () => {
+  const q = re => P.PHI_PRESETS.struct.options.find(x => re.test(x.name)).set.phiC;
+  assert.equal(q(/^General steel member/), 0.95); assert.equal(q(/^Micropile structural/), 0.90); assert.equal(q(/^Extreme/), 1.00); assert.equal(D.phiC, 0.80);
 });
 
 // ---------- display (no result changes) ----------

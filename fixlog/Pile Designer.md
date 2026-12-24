@@ -23156,3 +23156,268 @@ Engineer, 2026-12-24: in-depth review of calculations, formatting, layout and gr
 +    /*#__PURE__*/React.createElement(DerivLine, { label: "Nominal moment capacity at P_u/\u03c6_c (stability curve)", tex: `M_{SB}(P_u/\\phi_c)=M_{SB}(${fmt(r.cfst.Pu_cfst / r.cfst.phi_c_cfst, 0)})=${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
 +    /*#__PURE__*/React.createElement(DerivLine, { label: "Factored moment capacity", tex: `M_r=\\phi_c\\,M_{SB}(P_u/\\phi_c)=${fmt(r.cfst.phi_c_cfst, 2)}(${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)})=${fmt(r.cfst.Mr_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
 ```
+
+## 2026-12-24 — PR: claude/upbeat-keller-whft5i ([#2219](https://github.com/mlococo88/All-Structural/pull/2219)) — Marginal ground and H-pile weight options, steel-only φ_c preset, case table cleared by every input
+
+Engineer, 2026-12-24: "go with your recommendations on all three" (the two questions of the pending log and the H-pile weight). The two options are off unless turned on, so saved projects give the same results. Provisions are AASHTO LRFD 10th Ed. Tests: `tests/engine/pile-calc-review.test.mjs` (PDMG, PDHW, PDSC), `tests/smoke/pile-options.mjs`.
+
+**PDMG — micropiles in marginal ground: 20 % lower resistance factors**   [new option, off by default] [MORE conservative when on]
+- **Where:** `computeAll` (`mgOn`, `mgF`, `R.mg`), `mgNote`, `mgTex`; check box "Marginal ground: 20 % lower φ" in the Resistance Factors panel; Modules 01, 09, 11 and both reports; hand-off `basis`.
+- **Before:** the presets only said "Reduce by 20 %"; nothing applied it. **After, option on:** φ_geo, φ_up, the group block factor 0.60 and the group uplift factor 0.50 are × 0.80. The table values stay in the fields. L_b,req, the plunge bond resistance P_t, the group efficiency check and the hand-off follow φ_geo. Not at Extreme Event (10.5.5.3). Structural factors don't change. H-piles and integral piles don't use it.
+- **Provision:** 10.5.5.2.5: factors of Table 10.5.5.2.5-1 reduced 20 % for potentially creeping or highly plastic soils, weak rock or other marginal ground.
+- **Check case:** d_h 9.625 in, β 2.0 ksf (0.013889 ksi), L_b 25 ft: P_n = π(9.625)(0.013889)(300) = 126.0 kip. φ_geo 0.70: 88.2 kip. Option on: φ_geo = 0.80(0.70) = 0.56: **88.2 → 70.6 kip**; L_b,req × 1/0.80 = 1.25.
+
+**PDHW — H-pile: the pile's own weight in the load on the soil**   [new option, off by default] [MORE conservative when on]
+- **Where:** `hpSelfWt`, `hpGeoDem`, `hpGrpDemTex`, `hpGrpDemTxt`, `hpWtNote` before `hpGeoAxial`; `computeAll` (`wt`, `Pgeo`, `g.dem1`, `groupDemand`); check box in Pile Section; Modules 01 and 11, the resistance-against-depth figure, both reports, "Run all cases", hand-off `RnReq`.
+- **Before:** P_u = STL. **After, option on:** P_u = STL + γ_DC W, W = 0.490 kcf × A × L, with the nominal section and the length from the pile head to the toe (stickup included). No reduction for buoyancy, no soil between the flanges. γ_DC = 1.25, and 1.00 at Extreme Event. It is in the static check, the required driving resistance R_n = P_u/φ_dyn and the group checks. Structural checks use STL; uplift gets no credit.
+- **Provision:** Tables 3.5.1-1 (steel 0.490 kcf), 3.4.1-2 (γ_DC max 1.25), 3.4.1-1 (Extreme Event 1.00), 10.7.3.6 / Eq. C10.7.3.3-1.
+- **Check case:** HP14×117, A 34.4 in², L 60 ft: W = 0.490(34.4/144)(60) = 7.02 kip; 1.25 W = 8.78 kip. STL 300 kip: **P_u 300 → 308.8 kip**; φ_dyn 0.65: **R_n required 461.5 → 475.0 kip**. Extreme Event: 307.0 kip.
+
+**PDSC — "General steel member" preset: φ_c 0.95**   [calc change, only when the preset is applied] [LESS conservative]
+- **Where:** `PHI_PRESETS.struct`. **Before:** `phiC: 0.90`. **After:** `phiC: 0.95`, named "(steel only)". The app default (0.80) and "Micropile structural — Strength" (0.90, composite) stay. φ_c is used with the casing steel only (Modules 05 and 10).
+- **Provision:** 6.5.4.2: axial compression, steel only 0.95; composite 0.90.
+- **Check case:** the default micropile, casing area 7.955 in², f_y 80 ksi, KL/r 86.0: P_o = 636.4 kip, P_e = π²(29000)(7.955)/86.04² = 307.6 kip, P_n = 0.658^(636.4/307.6)(636.4) = 267.7 kip. φ_c P_n = 0.90(267.7) = 240.9 → 0.95(267.7) = **254.3 kip**.
+
+**PDRC — "Run all cases" table cleared by every input it depends on**   [stale display]
+- **Where:** `App`, `caseKey`. **Before:** a fixed list of inputs; the resistance factors, the SPT basis, driving and group inputs were not in it. **After:** every input except the project information, notes and the active-case fields.
+- **Check case:** run all cases, change φ_geo from 0.70 to 0.35: before, the geotechnical ratio stayed at 0.49; now the table is cleared until the cases are run again.
+
+**Citation and display only:** micropile group uplift φ_ug = 0.50 is cited to Table 10.5.5.2.5-1 (micropiles; before 10.5.5.2.3-1, driven piles; the value is the same). The group uplift and CFST check lines printed "\geqnT" / "\geqM" in red instead of "≥": a space was missing. The φ_geo row of the printed input table said "load-tested" whatever the value; now "as entered", or the reduced value. The preset lists of the φ panel no longer run past the panel edge.
+
+- **Saved data:** two optional fields, `mpMarginal` and `hpSelfWt`, written only when the user sets them; missing = off. No key or format changed.
+- **How verified:** with both options off or missing, `computeAll` gives the identical result object (engine test) and the page saves no new field (smoke). On: the hand cases above, on screen, in the Report tab, in the printed PDF and in the hand-off.
+- **Other copies:** none.
+- **Exact code** (`git diff -U0`; "-" before, "+" after):
+
+```diff
+@@ -1406 +1406 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-          var ph=phiCase(c,drv), Rn=c.STL/ph; if(!gov || Rn>gov.Rn) gov={Rn:Rn, phi:ph, P:c.STL, name:c.name}; });
++          var ph=phiCase(c,drv), Pc=c.STL+(g.wt? ((c.type==='extreme' || c._ee)? 1.00 : 1.25)*g.wt.W : 0), Rn=Pc/ph; if(!gov || Rn>gov.Rn) gov={Rn:Rn, phi:ph, P:Pc, name:c.name}; });   // PDHW: + gamma_DC W when the pile weight is on
+@@ -1413 +1413 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-          basis:(gI? 'R_n required = P_u/phi_dyn, P_u = the factored gravity load per pile (Strength I, integral pile)' : 'R_n required = max over the strength / extreme-event compression rows of P/phi_dyn (Extreme Event phi = 1.0, 10.5.5.3)')+'; R_ndr = R_n + the side resistance lost to scour (10.7.3.6)'+(drv.Rdd>0?' + the downdrag side resistance (CTDOT rule)':'')+'; R_ndr,EOD = R_ndr/f (10.7.3.4)' };
++          basis:(gI? 'R_n required = P_u/phi_dyn, P_u = the factored gravity load per pile (Strength I, integral pile)' : 'R_n required = max over the strength / extreme-event compression rows of P/phi_dyn (Extreme Event phi = 1.0, 10.5.5.3)')+(!gI && g.wt? '; P includes the factored pile weight, W = '+rn(g.wt.W,2)+' kip' : '')+'; R_ndr = R_n + the side resistance lost to scour (10.7.3.6)'+(drv.Rdd>0?' + the downdrag side resistance (CTDOT rule)':'')+'; R_ndr,EOD = R_ndr/f (10.7.3.4)' };
+@@ -1423 +1423 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        basis:'grout-to-ground bond over the bond length (micropile)' }, method:{ key:'static', label:'bond (micropile)', phiDyn:null }, field:null, minPen:null };
++        basis:'grout-to-ground bond over the bond length (micropile)'+(r.mg && r.mg.f<1? '; phi reduced 20 % for marginal ground (10.5.5.2.5)' : '') }, method:{ key:'static', label:'bond (micropile)', phiDyn:null }, field:null, minPen:null };
+@@ -2344,2 +2344,2 @@ const PHI_PRESETS = {
+-      { name: "Strength — verified by load test", set: { phiGeo: 0.70 }, v: "cited", note: "Load test: the value of Table 10.5.5.2.3-1, not more than 0.70. Reduce by 20 % in potentially creeping or highly plastic soils, weak rock or other marginal ground (10.5.5.2.5)." },
+-      { name: "Strength — presumptive bond (no test)", set: { phiGeo: 0.55 }, v: "cited", note: "Presumptive bond values, preliminary design only. Reduce by 20 % in potentially creeping or highly plastic soils, weak rock or other marginal ground (10.5.5.2.5)." },
++      { name: "Strength — verified by load test", set: { phiGeo: 0.70 }, v: "cited", note: "Load test: the value of Table 10.5.5.2.3-1, not more than 0.70. In potentially creeping or highly plastic soils, weak rock or other marginal ground the factor is 20 % lower (10.5.5.2.5): turn on \"Marginal ground\" below and keep the table value here." },
++      { name: "Strength — presumptive bond (no test)", set: { phiGeo: 0.55 }, v: "cited", note: "Presumptive bond values, preliminary design only. In potentially creeping or highly plastic soils, weak rock or other marginal ground the factor is 20 % lower (10.5.5.2.5): turn on \"Marginal ground\" below and keep the table value here." },
+@@ -2357,2 +2357,3 @@ const PHI_PRESETS = {
+-      { name: "General steel member — 6.5.4.2", set: { phiC: 0.90, phiF: 1.00, phiV: 1.00 },
+-        v: "cited", note: "Steel: axial compression φc seeded at 0.90 (steel-only is 0.95 (6.5.4.2, 8th Ed.+); 0.90 is the composite value), flexure φf=1.00, shear φv=1.00 (6.5.4.2)." },
++      // PDSC (2026-12-24, engineer): steel-only preset at 0.95; before 0.90 (the composite value). The app default (0.80) and the micropile preset (0.90) stay.
++      { name: "General steel member (steel only) — 6.5.4.2", set: { phiC: 0.95, phiF: 1.00, phiV: 1.00 },
++        v: "cited", note: "Steel only: axial compression φc = 0.95 (6.5.4.2, 8th Ed. and later; 0.90 is the composite value), flexure φf = 1.00, shear φv = 1.00 (6.5.4.2). The column checks of Modules 05 and 10 count the casing steel only." },
+@@ -3166,0 +3168,21 @@ function hpNPNotes(n, I, g) {
++// PDMG (2026-12-24): the note and the worked factor (TeX) of the marginal-ground reduction, r.mg of computeAll
++function mgNote(m) {
++  return m.f < 1 ? "Marginal ground is on (potentially creeping or highly plastic soils, weak rock or other marginal ground): the resistance factors of AASHTO LRFD 10th Ed. Table 10.5.5.2.5-1 are taken 20 % lower (10.5.5.2.5). \u03c6_geo = 0.80 \u00d7 " + fmt(m.geo0, 2) + " = " + fmt(m.geo, 2) + ", \u03c6_up = 0.80 \u00d7 " + fmt(m.up0, 2) + " = " + fmt(m.up, 2) + ", group block failure 0.80 \u00d7 0.60 = " + fmt(m.bl, 2) + ", group uplift block 0.80 \u00d7 0.50 = " + fmt(m.ug, 2) + ". Strength limit state only; the structural factors don't change."
++    : "Marginal ground is on, but this is an Extreme Event case: the 20 % reduction (10.5.5.2.5) belongs to the strength limit state and is not applied here (10.5.5.3).";
++}
++function mgTex(m, k) { return `0.80(${fmt(m[k + "0"], 2)})=${fmt(m[k], 2)}`; }
++/* PDHW (2026-12-24): the H-pile's own weight in the axial demand on the soil (optional saved field hpSelfWt; missing = off: demand = STL, as before).
++   P_u = STL + gamma_DC W, W = gamma_s A L: gamma_s = 0.490 kcf (Table 3.5.1-1), A = the nominal section, L = pile head to toe (no buoyancy, no section loss).
++   gamma_DC = 1.25 (Table 3.4.1-2, maximum); 1.00 in an Extreme Event case (Table 3.4.1-1), as the cap weight. No compression (STL = 0): not added. */
++function hpSelfWt(I, STL, xPhi, toe_ft) {
++  const A = hpileSection({ d: I.hpD, bf: I.hpBf, tf: I.hpTf, tw: I.hpTw, Fy: I.hpFy, E: I.E, shape: I.hpShape }).A, L = Math.max(toe_ft + (I.solverFree || 0), 0), W = 0.490 * A / 144 * L, g = xPhi ? 1.00 : 1.25;
++  return { A, L, W, g, STL, P: STL > 0 ? STL + g * W : STL };
++}
++// the demand of the soil checks: value, TeX and text label
++function hpGeoDem(w, STL) { return w && w.STL > 0 ? { v: w.P, tex: "STL+\\gamma_{DC}W", txt: "STL + \u03b3_DC W" } : { v: STL, tex: "STL", txt: "STL" }; }
++function hpGrpDemTex(g) { return g.wt && g.wt.STL > 0 ? "\\Sigma(STL+\\gamma_{DC}W)" : "\\Sigma STL"; }
++function hpGrpDemTxt(g) { return g.wt && g.wt.STL > 0 ? ", (STL + \u03b3_DC W) \u00d7 n" : " (STL \u00d7 n)"; }
++function hpWtNote(w) {
++  return w ? "Pile weight: W = 0.490 kcf \u00d7 A \u00d7 L, the nominal steel section from the pile head to the toe (not reduced for buoyancy or section loss; soil between the flanges not added). \u03b3_DC = 1.25, the maximum of AASHTO LRFD 10th Ed. Table 3.4.1-2, and 1.00 in an Extreme Event case (Table 3.4.1-1). It is added to STL in the static check, the required driving resistance and the group checks (Module 11). The structural checks use STL, and uplift gets no credit for the weight. The resistances sent to other tools don't include it."
++    : "STL is used as entered: the pile's own weight is not added (option \"Add the pile's own weight\" in Pile Section).";
++}
+@@ -4498,0 +4521,8 @@ function computeAll(I, opts = {}) {
++  // PDMG (2026-12-24): micropiles in marginal ground, AASHTO LRFD 10th Ed. 10.5.5.2.5: the factors of Table 10.5.5.2.5-1 are 20 % lower (single-pile
++  // bond and uplift, group block 0.60, group uplift 0.50). Optional saved field mpMarginal (missing = off, as before). Not at Extreme Event (10.5.5.3).
++  const mgOn = !!I.mpMarginal && I.pileType !== "hpile" && I.pileType !== "iab", mgF = mgOn && !xPhi ? 0.80 : 1;
++  if (mgOn) {
++    const g0 = I.phiGeo, u0 = I.phiUp != null ? I.phiUp : 0.60;
++    R.mg = { f: mgF, geo0: g0, up0: u0, geo: mgF * g0, up: mgF * u0, bl: mgF * 0.60, ug: mgF * 0.50 };
++    if (mgF < 1) I = Object.assign({}, I, { phiGeo: R.mg.geo, phiUp: R.mg.up });
++  }
+@@ -5800 +5830 @@ function computeAll(I, opts = {}) {
+-    groupBondCap, phiGroupBond, groupDemand, block_pass,
++    groupBondCap, phiGroupBond, groupDemand, block_pass, dem1: STL,
+@@ -5827,2 +5857,2 @@ function computeAll(I, opts = {}) {
+-      g.blk = { X: Xft, Y: Yft, Z, Nc, ZX: Xft > 0 ? Z / Xft : null, Rside, Rbase, phi: 0.60 };   // phi_bl, Table 10.5.5.2.5-1
+-      g.Pn_block = Rside + Rbase; g.phiBlock = 0.60 * g.Pn_block;
++      g.blk = { X: Xft, Y: Yft, Z, Nc, ZX: Xft > 0 ? Z / Xft : null, Rside, Rbase, phi: 0.60 * mgF, mg: mgF < 1 };   // phi_bl, Table 10.5.5.2.5-1; PDMG
++      g.Pn_block = Rside + Rbase; g.phiBlock = 0.60 * mgF * g.Pn_block;
+@@ -5837 +5867 @@ function computeAll(I, opts = {}) {
+-    // individual uplift resistances (at phi_up, Table 10.5.5.2.5-1) and the block (phi_ug = 0.50, Table 10.5.5.2.3-1).
++    // individual uplift resistances (at phi_up, Table 10.5.5.2.5-1) and the block (phi_ug = 0.50, Table 10.5.5.2.5-1).
+@@ -5853 +5883 @@ function computeAll(I, opts = {}) {
+-      const phiSum = nPiles * R.tension.phiPn_up, phiBlk = 0.50 * Rug_blk;
++      const phiSum = nPiles * R.tension.phiPn_up, phiBlk = 0.50 * mgF * Rug_blk;   // PDMG: mgF
+@@ -5855 +5885 @@ function computeAll(I, opts = {}) {
+-      g.upl = { Z, X: Xu, Y: Yu, Xt, Yt, coh, gam, gamB, Vblk, Wg, Rside, SuAvg: coh ? ga.SuAvg : null, Rug_blk, phiUg: 0.50, phiBlk, phiSum, phiUp: R.tension.phi_up,
++      g.upl = { Z, X: Xu, Y: Yu, Xt, Yt, coh, gam, gamB, Vblk, Wg, Rside, SuAvg: coh ? ga.SuAvg : null, Rug_blk, phiUg: 0.50 * mgF, mg: mgF < 1, phiBlk, phiSum, phiUp: R.tension.phi_up,
+@@ -6013 +6043,2 @@ function computeAll(I, opts = {}) {
+-    const { geo, drv, drive, np } = hpGeoAxial(I, { d: I.hpD, bf: I.hpBf, toe_ft, embedTop_ft, scour: I.scourDepth, STL, xPhi, Fy: I.hpFy });   // PDA-IAB: unchanged, see hpGeoAxial
++    const wt = I.hpSelfWt ? hpSelfWt(I, STL, xPhi, toe_ft) : null, Pgeo = wt ? wt.P : STL;   // PDHW: demand on the soil
++    const { geo, drv, drive, np } = hpGeoAxial(I, { d: I.hpD, bf: I.hpBf, toe_ft, embedTop_ft, scour: I.scourDepth, STL: Pgeo, xPhi, Fy: I.hpFy });   // PDA-IAB: unchanged, see hpGeoAxial; PDHW: Pgeo
+@@ -6016 +6047 @@ function computeAll(I, opts = {}) {
+-    const comp_pass = geo.phiRn_comp >= STL;
++    const comp_pass = geo.phiRn_comp >= Pgeo;
+@@ -6046 +6077,2 @@ function computeAll(I, opts = {}) {
+-      ...geo, STL, Tu, enableTension,
++      ...geo, STL: Pgeo, Tu, enableTension,
++      ...(wt ? { wt } : {}),   // PDHW: STL above is the demand on the soil, STL + gamma_DC W
+@@ -6083 +6115,2 @@ function computeAll(I, opts = {}) {
+-      g.geoGroup_pass = !grpOn || g.phiPn_geo_group >= STL;
++      g.dem1 = Pgeo; g.groupDemand = Pgeo * nPiles; if (wt) g.wt = wt;   // PDHW (option off: STL, as before)
++      g.geoGroup_pass = !grpOn || g.phiPn_geo_group >= Pgeo;
+@@ -8556,2 +8589,2 @@ function HpResDepthFig({ I, g, print }) {
+-  const D = hpResVsDepth(I, g), V = g.drv, vrefs = [{ x: g.STL, s: "STL " + fmt(g.STL, 0) + " kip (factored)" }];
+-  if (V && V.phiDyn && V.Rn_req > 0) vrefs.push({ x: V.Rn_req, s: "R_{n,req} = STL/\u03c6_{dyn} " + fmt(V.Rn_req, 0) + " kip (nominal)" });
++  const D = hpResVsDepth(I, g), V = g.drv, dq = hpGeoDem(g.wt, g.STL).txt, vrefs = [{ x: g.STL, s: dq + " " + fmt(g.STL, 0) + " kip (factored)" }];   // PDHW: dq
++  if (V && V.phiDyn && V.Rn_req > 0) vrefs.push({ x: V.Rn_req, s: "R_{n,req} = " + (dq === "STL" ? dq : "(" + dq + ")") + "/\u03c6_{dyn} " + fmt(V.Rn_req, 0) + " kip (nominal)" });
+@@ -8686,0 +8720,3 @@ function hpGeoModuleBody(I, g, o) {
++    // PDHW: the pile weight in the demand
++    g.wt && g.wt.STL > 0 && /*#__PURE__*/React.createElement(Calc, { label: "Pile weight", eq: `W=\\gamma_sAL=0.490\\dfrac{${fmt(g.wt.A, 2)}}{144}(${fmt(g.wt.L, 1)})=${fmt(g.wt.W, 2)}\\ \\text{kip}`, cite: "Table 3.5.1-1" }),
++    g.wt && g.wt.STL > 0 && /*#__PURE__*/React.createElement(Calc, { label: "Factored load on the soil", eq: `STL+\\gamma_{DC}W=${fmt(g.wt.STL, 1)}+${fmt(g.wt.g, 2)}(${fmt(g.wt.W, 2)})=${fmt(g.wt.P, 1)}\\ \\text{kip}`, cite: g.wt.g > 1 ? "Table 3.4.1-2" : "Table 3.4.1-1" }),
+@@ -10052,0 +10089,2 @@ const DEFAULT_INPUTS = {
++  // PDMG, PDHW (2026-12-24): optional saved fields, written only when set (missing = off): mpMarginal (micropile, 20 % lower table phi, 10.5.5.2.5),
++  // hpSelfWt (H-pile weight in the axial demand on the soil)
+@@ -11203 +11241 @@ function RptGroupChecks({ I, r }) {
+-      eq: hp ? `\\eta\\,\\phi R_{n}=${fmt(g.phiPn_geo_group, 1)}\\text{ kip}${g.geoGroup_pass ? ' \\geq ' : ' < '}STL=${fmt(I.STL, 0)}` : `\\phi\\eta P_{n,bond}=${fmt(g.phiPn_geo_group, 1)}\\text{ kip}${g.geoGroup_pass ? ' \\geq ' : ' < '}STL=${fmt(I.STL, 0)}` }),
++      eq: hp ? `\\eta\\,\\phi R_{n}=${fmt(g.phiPn_geo_group, 1)}\\text{ kip}${g.geoGroup_pass ? ' \\geq ' : ' < '}${hpGeoDem(g.wt, 0).tex}=${fmt(g.dem1, g.wt ? 1 : 0)}` : `\\phi\\eta P_{n,bond}=${fmt(g.phiPn_geo_group, 1)}\\text{ kip}${g.geoGroup_pass ? ' \\geq ' : ' < '}STL=${fmt(I.STL, 0)}` }),
+@@ -11226,2 +11264,2 @@ function RptGroupChecks({ I, r }) {
+-              e(RptCheck, { pass: g.block_pass, eq: `\\min(\\eta\\,\\Sigma\\phi R_n,\\ \\phi_g R_g)=${fmt(g.phiGroupBond, 0)}\\text{ kip}${g.block_pass ? ' \\geq ' : ' < '}\\Sigma STL=${fmt(g.groupDemand, 0)}\\text{ kip}` }),
+-              note("Group resistance (AASHTO 10.7.3.9, cohesive soil) vs total factored group demand (STL × n). φ_g = " + fmt(g.blk.phi, 2) + (g.aashtoMP ? " (Table 10.5.5.2.5-1, block failure in clay)." : " (Table 10.5.5.2.3-1, block failure in clay).")))
++              e(RptCheck, { pass: g.block_pass, eq: `\\min(\\eta\\,\\Sigma\\phi R_n,\\ \\phi_g R_g)=${fmt(g.phiGroupBond, 0)}\\text{ kip}${g.block_pass ? ' \\geq ' : ' < '}${hpGrpDemTex(g)}=${fmt(g.groupDemand, 0)}\\text{ kip}` }),
++              note("Group resistance (AASHTO 10.7.3.9, cohesive soil) vs total factored group demand" + hpGrpDemTxt(g) + ". φ_g = " + fmt(g.blk.phi, 2) + (g.aashtoMP ? " (Table 10.5.5.2.5-1, block failure in clay" + (g.blk.mg ? ", × 0.80 for marginal ground, 10.5.5.2.5" : "") + ")." : " (Table 10.5.5.2.3-1, block failure in clay).")))
+@@ -11376 +11414 @@ function PrintReport({
+-    resultRows.push(["Group efficiency (\u03b7)", r.group.phiPn_geo_group, "kip", I.STL, r.group.geoGroup_pass, gRef]);
++    resultRows.push(["Group efficiency (\u03b7)", r.group.phiPn_geo_group, "kip", r.group.dem1, r.group.geoGroup_pass, gRef]);
+@@ -11592 +11630,2 @@ function PrintReport({
+-      ["Small group (\u2264 5 piles)", I.hpSmallGroup ? "yes" : "no", "", "affects \u03c6 selection"]
++      ["Small group (\u2264 5 piles)", I.hpSmallGroup ? "yes" : "no", "", "affects \u03c6 selection"],
++      ["Pile weight added to the load on the soil", I.hpSelfWt ? "yes" : "no", "", "\u03b3_DC W, Module 01"]   // PDHW
+@@ -11703 +11742,2 @@ function PrintReport({
+-      ["\u03c6 geotechnical (bond)", I.phiGeo, "", "load-tested"],
++      ["\u03c6 geotechnical (bond)", I.phiGeo, "", r.mg && r.mg.f < 1 ? "used: 0.80 \u00d7 " + fmt(r.mg.geo0, 2) + " = " + fmt(r.mg.geo, 2) : "as entered"],   // PDMG (was "load-tested", whatever the value)
++      ["Marginal ground, 20 % lower \u03c6", I.mpMarginal ? "yes" : "no", "", "AASHTO 10.5.5.2.5"],
+@@ -11711 +11751 @@ function PrintReport({
+-      ["\u03c6 uplift", I.phiUp, "", ""],
++      ["\u03c6 uplift", I.phiUp, "", r.mg && r.mg.f < 1 ? "used: 0.80 \u00d7 " + fmt(r.mg.up0, 2) + " = " + fmt(r.mg.up, 2) : ""],
+@@ -11898 +11938,3 @@ function PrintReport({
+-        /*#__PURE__*/React.createElement(RptRow, { label: "Compression: φ_stat·R_n ≥ STL" + (g.drv && g.drv.phiDyn ? " (pile-length estimate, Eq. C10.7.3.3-1)" : ""), val: fmt(g.phiRn_comp, 1) + " ≥ " + fmt(g.STL, 0) + " kip", pass: g.comp_pass }),
++        g.wt && g.wt.STL > 0 && line("Pile weight W = 0.490 × " + fmt(g.wt.A, 2) + "/144 × " + fmt(g.wt.L, 1) + " = " + fmt(g.wt.W, 2) + " kip; load on the soil STL + γ_DC·W = " + fmt(g.wt.STL, 1) + " + " + fmt(g.wt.g, 2) + " × " + fmt(g.wt.W, 2) + " = " + fmt(g.wt.P, 1) + " kip"),   // PDHW
++        line(hpWtNote(g.wt)),
++        /*#__PURE__*/React.createElement(RptRow, { label: "Compression: φ_stat·R_n ≥ " + hpGeoDem(g.wt, 0).txt + (g.drv && g.drv.phiDyn ? " (pile-length estimate, Eq. C10.7.3.3-1)" : ""), val: fmt(g.phiRn_comp, 1) + " ≥ " + fmt(g.STL, g.wt ? 1 : 0) + " kip", pass: g.comp_pass }),
+@@ -12072 +12114,2 @@ function PrintReport({
+-  }), /*#__PURE__*/React.createElement(Calc, {
++  }), r.mg && /*#__PURE__*/React.createElement(Calc, { label: "Resistance factor", eq: r.mg.f < 1 ? `\\phi_{geo}=${mgTex(r.mg, "geo")}` : `\\phi_{geo}=${fmt(r.geo.phi_geo, 2)}`, cite: "10.5.5.2.5", note: mgNote(r.mg) }),   // PDMG
++  /*#__PURE__*/React.createElement(Calc, {
+@@ -13720 +13763 @@ function grpRows(r, I) {
+-  if (r.group.phiPn_geo_group != null) out.push(["Group axial (per pile)", r.group.phiPn_geo_group, I.STL, r.group.geoGroup_pass, (r.group.capBasis === "hpile" || !!r.group.aashtoMP) ? "AASHTO 10.7.3.9" : "FHWA"]);   // PDUI: was only in the module and the report
++  if (r.group.phiPn_geo_group != null) out.push(["Group axial (per pile)", r.group.phiPn_geo_group, r.group.dem1, r.group.geoGroup_pass, (r.group.capBasis === "hpile" || !!r.group.aashtoMP) ? "AASHTO 10.7.3.9" : "FHWA"]);   // PDUI: was only in the module and the report
+@@ -16726 +16769 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-    rows.push(["Group efficiency (\u03b7)", r.group.phiPn_geo_group, "kip", I.STL, r.group.geoGroup_pass, gRef, "grp/etadc"]);
++    rows.push(["Group efficiency (\u03b7)", r.group.phiPn_geo_group, "kip", r.group.dem1, r.group.geoGroup_pass, gRef, "grp/etadc"]);
+@@ -16862,0 +16906 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++      ...(r.mg && r.mg.f < 1 ? [pdrS("phiMg", "Resistance factor, marginal ground: 20 % below the table value", "\\phi_{geo}", "0.80\\,\\phi", "0.80(" + pdrN(r.mg.geo0, 2) + ")", r.mg.geo, "", 2, { ref: AA("Art. 10.5.5.2.5, Table 10.5.5.2.5-1") })] : []),   // PDMG
+@@ -16867 +16911 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("dc", "Geotechnical: \u03c6_geo P_n \u2265 STL + \u03b3_DC W_pile", "\\frac{STL + \\gamma_{DC}W_{pile}}{\\phi_{geo}P_{n}}", "", "\\frac{" + pdrN(g.demand, 0) + "}{" + pdrN(g.phiPn_geo, 1) + "}", g.phiPn_geo > 0 ? g.demand / g.phiPn_geo : Infinity, "", 3, { ok: !!g.pass })] }]), note("Pile self-weight: STL is taken as the factored axial load at the pile head without the pile weight; \u03b3_DC W_pile (\u03b3_DC = 1.25, the maximum of AASHTO LRFD 10th Ed. Table 3.4.1-2) is added to the demand of the geotechnical check (\u03c6_geo P_n \u2265 STL + \u03b3_DC W_pile). The pile self-weight is not included in the required bond length; L_b,req is based on STL only (engineer\u2019s decision, 2026-11-10). Uplift does not credit the pile weight (conservative); the group checks (\u03b7, block) use STL."), goto("geo", "Geotechnical tab")]));   // ASM
++      pdrS("dc", "Geotechnical: \u03c6_geo P_n \u2265 STL + \u03b3_DC W_pile", "\\frac{STL + \\gamma_{DC}W_{pile}}{\\phi_{geo}P_{n}}", "", "\\frac{" + pdrN(g.demand, 0) + "}{" + pdrN(g.phiPn_geo, 1) + "}", g.phiPn_geo > 0 ? g.demand / g.phiPn_geo : Infinity, "", 3, { ok: !!g.pass })] }]), ...(r.mg ? [note(mgNote(r.mg))] : []), note("Pile self-weight: STL is taken as the factored axial load at the pile head without the pile weight; \u03b3_DC W_pile (\u03b3_DC = 1.25, the maximum of AASHTO LRFD 10th Ed. Table 3.4.1-2) is added to the demand of the geotechnical check (\u03c6_geo P_n \u2265 STL + \u03b3_DC W_pile). The pile self-weight is not included in the required bond length; L_b,req is based on STL only (engineer\u2019s decision, 2026-11-10). Uplift does not credit the pile weight (conservative); the group checks (\u03b7, block) use STL."), goto("geo", "Geotechnical tab")]));   // ASM
+@@ -16941,0 +16986 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++      ...(r.mg && r.mg.f < 1 ? [pdrS("phiMu", "Uplift resistance factor, marginal ground: 20 % below the table value", "\\phi_{up}", "0.80\\,\\phi", "0.80(" + pdrN(r.mg.up0, 2) + ")", r.mg.up, "", 2, { ref: AA("Art. 10.5.5.2.5") })] : []),   // PDMG
+@@ -16983 +17028 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("etadc", "Group efficiency: " + (hp ? "\u03b7 \u03c6R_n" : "\u03c6\u03b7 P_n,bond") + " \u2265 STL", "\\frac{STL}{\\eta\\phi R_{n}}", "", "\\frac{" + pdrN(I.STL, 0) + "}{" + pdrN(g.phiPn_geo_group, 1) + "}", g.phiPn_geo_group > 0 ? I.STL / g.phiPn_geo_group : Infinity, "", 3, { ok: !!g.geoGroup_pass })];
++      pdrS("etadc", "Group efficiency: " + (hp ? "\u03b7 \u03c6R_n" : "\u03c6\u03b7 P_n,bond") + " \u2265 " + hpGeoDem(g.wt, 0).txt, "\\frac{" + hpGeoDem(g.wt, 0).tex + "}{\\eta\\phi R_{n}}", "", "\\frac{" + pdrN(g.dem1, g.wt ? 1 : 0) + "}{" + pdrN(g.phiPn_geo_group, 1) + "}", g.phiPn_geo_group > 0 ? g.dem1 / g.phiPn_geo_group : Infinity, "", 3, { ok: !!g.geoGroup_pass })];
+@@ -16991 +17036 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("phiRg", "Factored block resistance", "\\phi_{g}R_{g}", "", pdrN(g.blk.phi, 2) + "(" + pdrN(g.Pn_block, 1) + ")", g.phiBlock, "kip", 1),
++      pdrS("phiRg", "Factored block resistance" + (g.blk.mg ? " (\u03c6 = 0.60 \u00d7 0.80, marginal ground, 10.5.5.2.5)" : ""), "\\phi_{g}R_{g}", "", pdrN(g.blk.phi, 2) + "(" + pdrN(g.Pn_block, 1) + ")", g.phiBlock, "kip", 1),
+@@ -16994 +17039 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-    if (g.block_pass !== undefined && g.blockComputed !== false) st.push(pdrS("blk", "Group block: min(block, \u03a3 individual \u00d7 \u03b7) \u2265 \u03a3STL", "\\frac{\\Sigma STL}{\\phi P_{n,group}}", "", "\\frac{" + pdrN(g.groupDemand, 0) + "}{" + pdrN(g.phiGroupBond, 0) + "}", g.phiGroupBond > 0 ? g.groupDemand / g.phiGroupBond : Infinity, "", 3, { ok: !!g.block_pass, note: g.blockGoverns ? "block governs" : "individual piles govern" }));
++    if (g.block_pass !== undefined && g.blockComputed !== false) st.push(pdrS("blk", "Group block: min(block, \u03a3 individual \u00d7 \u03b7) \u2265 " + (g.wt && g.wt.STL > 0 ? "\u03a3(STL + \u03b3_DC W)" : "\u03a3STL"), "\\frac{" + hpGrpDemTex(g) + "}{\\phi P_{n,group}}", "", "\\frac{" + pdrN(g.groupDemand, 0) + "}{" + pdrN(g.phiGroupBond, 0) + "}", g.phiGroupBond > 0 ? g.groupDemand / g.phiGroupBond : Infinity, "", 3, { ok: !!g.block_pass, note: g.blockGoverns ? "block governs" : "individual piles govern" }));
+@@ -16999 +17044 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      st.push(pdrS("uB", "Factored block uplift resistance (\u03c6_ug = 0.50)", "\\phi_{ug}R_{ug}", "0.50(" + (u.coh ? "R_{side} + W_{g}" : "W_{g}") + ")", "0.50(" + pdrN(u.Rug_blk, 1) + ")", u.phiBlk, "kip", 1, { ref: AA("Eq. 10.7.3.11-1, Table 10.5.5.2.3-1") }));
++      st.push(pdrS("uB", "Factored block uplift resistance (\u03c6_ug = 0.50" + (u.mg ? " \u00d7 0.80, marginal ground, 10.5.5.2.5" : "") + ")", "\\phi_{ug}R_{ug}", pdrN(u.phiUg, 2) + "(" + (u.coh ? "R_{side} + W_{g}" : "W_{g}") + ")", pdrN(u.phiUg, 2) + "(" + pdrN(u.Rug_blk, 1) + ")", u.phiBlk, "kip", 1, { ref: AA("Eq. 10.7.3.11-1, Table 10.5.5.2.5-1") }));
+@@ -17151,0 +17197 @@ function pdrGeoSub(g, title, dem, note) {
++  const pu = g.wt && g.wt.STL > 0 ? "P_{u}" : dem;   // PDHW
+@@ -17159 +17205,3 @@ function pdrGeoSub(g, title, dem, note) {
+-    pdrS("dc", "Compression: \u03c6_stat R_n \u2265 " + (dem === "STL" ? "STL" : "P_u") + (g.drv && g.drv.phiDyn ? " (pile-length estimate, Eq. C10.7.3.3-1)" : ""), "\\frac{" + dem + "}{\\phi_{stat}R_{n}}", "", "\\frac{" + pdrN(g.STL, 1) + "}{" + pdrN(g.phiRn_comp, 1) + "}", g.phiRn_comp > 0 ? g.STL / g.phiRn_comp : Infinity, "", 3, { ok: !!g.comp_pass, ref: "AASHTO LRFD 10th Ed. Art. 10.7.3.8.6" }));
++    ...(g.wt && g.wt.STL > 0 ? [pdrS("Wp", "Pile weight, nominal section, pile head to toe", "W", "\\gamma_{s}A\\,L", "0.490(" + pdrN(g.wt.A, 2) + "/144)(" + pdrN(g.wt.L, 1) + ")", g.wt.W, "kip", 2, { ref: "AASHTO LRFD 10th Ed. Table 3.5.1-1" }),   // PDHW
++      pdrS("Pu", "Factored load on the soil", "P_{u}", "STL + \\gamma_{DC}W", pdrN(g.wt.STL, 1) + " + " + pdrN(g.wt.g, 2) + "(" + pdrN(g.wt.W, 2) + ")", g.wt.P, "kip", 1, { ref: "AASHTO LRFD 10th Ed. " + (g.wt.g > 1 ? "Table 3.4.1-2" : "Table 3.4.1-1") })] : []),
++    pdrS("dc", "Compression: \u03c6_stat R_n \u2265 " + (dem === "STL" ? hpGeoDem(g.wt, 0).txt : "P_u") + (g.drv && g.drv.phiDyn ? " (pile-length estimate, Eq. C10.7.3.3-1)" : ""), "\\frac{" + pu + "}{\\phi_{stat}R_{n}}", "", "\\frac{" + pdrN(g.STL, 1) + "}{" + pdrN(g.phiRn_comp, 1) + "}", g.phiRn_comp > 0 ? g.STL / g.phiRn_comp : Infinity, "", 3, { ok: !!g.comp_pass, ref: "AASHTO LRFD 10th Ed. Art. 10.7.3.8.6" }));
+@@ -17177 +17225 @@ function pdrGeoSub(g, title, dem, note) {
+-    pdrS("Rnreq", "Nominal resistance required", "R_{n}", "\\frac{" + dem + "}{\\phi_{dyn}}", "\\frac{" + pdrN(g.STL, 1) + "}{" + pdrN(V.phiDyn, 3) + "}", V.Rn_req, "kip", 1),
++    pdrS("Rnreq", "Nominal resistance required", "R_{n}", "\\frac{" + pu + "}{\\phi_{dyn}}", "\\frac{" + pdrN(g.STL, 1) + "}{" + pdrN(V.phiDyn, 3) + "}", V.Rn_req, "kip", 1),
+@@ -17199,0 +17248 @@ function pdrGeoSub(g, title, dem, note) {
++    iab ? null : note(hpWtNote(g.wt)),   // PDHW
+@@ -18136 +18185,4 @@ function App() {
+-  React.useEffect(() => { setCaseRes(null); }, [JSON.stringify(I.soilLayers), I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.fyc, I.Ab, I.fyb, I.fcGrout, I.fc, I.Lcased, I.Lplunge, I.LbProvided, I.beta, I.pyEIvar, I.pyEIBasis, I.pyPM, I.pyYM, I.pyCyclic, I.pyKrot, I.pyNodes, I.solverHead, I.solverFree, I.bucklingEnable, I.LuFree, I.scourDepth, I.Kb, I.pileType, I.lateralSource, I.E, I.solverLembed, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.hpCorrLoss, I.hpCorrTop, I.hpCorrBot, pmAutoOn, pmRowKey, I.hpGroupWebDir]);
++  // PDRC (2026-12-24): every input clears the results of "Run all cases", except the project information, notes and the active-case fields. Before: a list
++  // without the resistance factors and most geotechnical and cap inputs, so the case table kept old ratios after such a change.
++  const caseKey = React.useMemo(() => JSON.stringify(Object.keys(I).filter(k => !/^(proj[A-Z]\w*|foundationSrc|phiPresetNote|betaSource|betaUnit|activeCase|STL|SVL|Plat|pyMhead|Tu)$/.test(k)).map(k => [k, I[k]])), [I]);
++  React.useEffect(() => { setCaseRes(null); }, [caseKey, pmAutoOn, pmRowKey]);
+@@ -18304 +18356 @@ function App() {
+-            geoR: c.type === "service" ? null : (isHPc ? rat(I2.STL, hg.phiRn_comp) : rat(R2.geo.demand, R2.geo.phiPn_geo)),   // PDA-L6: the bond demand
++            geoR: c.type === "service" ? null : (isHPc ? rat(hg.STL, hg.phiRn_comp) : rat(R2.geo.demand, R2.geo.phiPn_geo)),   // PDA-L6: the bond demand; PDHW: hg.STL = STL, or STL + gamma_DC W
+@@ -19621,0 +19674,6 @@ function App() {
++    // PDHW (2026-12-24): the pile's own weight in the axial demand on the soil, optional
++    /*#__PURE__*/React.createElement("label", { className: "col-span-2 flex items-start gap-1.5 text-[12px] text-slate-600 cursor-pointer" },
++      /*#__PURE__*/React.createElement("input", { type: "checkbox", className: "mt-0.5", "aria-label": "Add the pile's own weight", checked: !!I.hpSelfWt, onChange: e => set('hpSelfWt', e.target.checked) }),
++      /*#__PURE__*/React.createElement("span", null, "Add the pile's own weight to the load on the soil",
++        /*#__PURE__*/React.createElement("span", { className: "block text-[10px] text-slate-500 leading-snug" }, r.hpileGeo && r.hpileGeo.wt ? "W = " + fmt(r.hpileGeo.wt.W, 2) + " kip" + (r.hpileGeo.wt.STL > 0 ? "; load on the soil STL + \u03b3_DC W = " + fmt(r.hpileGeo.wt.STL, 1) + " + " + fmt(r.hpileGeo.wt.g, 2) + " \u00d7 " + fmt(r.hpileGeo.wt.W, 2) + " = " + fmt(r.hpileGeo.wt.P, 1) + " kip (Modules 01 and 11)." : "; no compression in the active case, so nothing is added.")
++          : "Off: STL is used as entered. Leave it off when STL already includes the pile weight."))),
+@@ -19761 +19819 @@ function App() {
+-    ["Status:", "values of the AASHTO LRFD 10th Ed. (2024), as starting points. φc 0.90 is the composite value (steel only: 0.95)."]], { act: ["Verify every value against your controlling AASHTO edition and any agency amendment before sealed use."] })),
++    ["Status:", "values of the AASHTO LRFD 10th Ed. (2024), as starting points. φc: 0.95 steel only, 0.90 composite."]], { act: ["Verify every value against your controlling AASHTO edition and any agency amendment before sealed use."] })),
+@@ -19767,0 +19826 @@ function App() {
++          style: { minWidth: 0 },   // the list stays inside the panel whatever the length of the preset names
+@@ -19792,0 +19852,6 @@ function App() {
++    // PDMG (2026-12-24): 20 % lower table factors in marginal ground, optional
++    /*#__PURE__*/React.createElement("label", { className: "flex items-start gap-1.5 text-[12px] text-slate-600 cursor-pointer mt-2" },
++      /*#__PURE__*/React.createElement("input", { type: "checkbox", className: "mt-0.5", "aria-label": "Marginal ground", checked: !!I.mpMarginal, onChange: e => set('mpMarginal', e.target.checked) }),
++      /*#__PURE__*/React.createElement("span", null, "Marginal ground: 20 % lower \u03c6 (10.5.5.2.5)",
++        /*#__PURE__*/React.createElement("span", { className: "block text-[10px] text-slate-500 leading-snug" }, r.mg ? (r.mg.f < 1 ? "Used: \u03c6geo = 0.80 \u00d7 " + fmt(r.mg.geo0, 2) + " = " + fmt(r.mg.geo, 2) + ", \u03c6up = 0.80 \u00d7 " + fmt(r.mg.up0, 2) + " = " + fmt(r.mg.up, 2) + ", and the group block factors. Keep the table values in the fields above."
++          : "Not applied to the active case: Extreme Event factors are used (10.5.5.3).") : "For potentially creeping or highly plastic soils, weak rock or other marginal ground."))),
+@@ -20477 +20542,2 @@ function App() {
+-    return /*#__PURE__*/React.createElement(React.Fragment, null, hpGeoModuleBody(I, r.hpileGeo, { d: I.hpD, bf: I.hpBf, dl: "STL", dlDec: 0, panel: "H-pile panel", upRef: false }),   // PDA-IAB: unchanged, see hpGeoModuleBody
++    return /*#__PURE__*/React.createElement(React.Fragment, null, hpGeoModuleBody(I, r.hpileGeo, { d: I.hpD, bf: I.hpBf, dl: hpGeoDem(r.hpileGeo.wt, 0).tex, dlDec: r.hpileGeo.wt ? 1 : 0, panel: "H-pile panel", upRef: false }),   // PDA-IAB: unchanged, see hpGeoModuleBody
++      React.createElement("p", { className: "text-[10px] text-slate-500 leading-snug mt-1", "data-pdhw": "1" }, gfxSub(hpWtNote(r.hpileGeo.wt))),   // PDHW
+@@ -20756,0 +20823 @@ function App() {
++  r.mg && React.createElement("p", { className: "text-[10px] text-slate-600 mb-2 leading-snug", "data-pdmg": "1" }, gfxSub(mgNote(r.mg))),   // PDMG
+@@ -20763 +20830,2 @@ function App() {
+-  }), /*#__PURE__*/React.createElement(DerivLine, {
++  }), r.mg && r.mg.f < 1 && /*#__PURE__*/React.createElement(DerivLine, { label: "Resistance factor, marginal ground (10.5.5.2.5)", tex: `\\phi_{geo}=${mgTex(r.mg, "geo")}` }),   // PDMG
++  /*#__PURE__*/React.createElement(DerivLine, {
+@@ -21455 +21523 @@ function App() {
+-    /*#__PURE__*/React.createElement(DerivLine, { label: "Check", tex: r.lateralNoConv ? PY_NC_TEX : `M_r=${fmt(r.cfst.Mr_cfst, 1)}${r.cfst.cfst_pm_pass ? '\\geq' : '<'}M_u=${fmt(r.cfst.Mmax, 1)}\\text{ kip}\\cdot\\text{ft}` }),
++    /*#__PURE__*/React.createElement(DerivLine, { label: "Check", tex: r.lateralNoConv ? PY_NC_TEX : `M_r=${fmt(r.cfst.Mr_cfst, 1)}${r.cfst.cfst_pm_pass ? ' \\geq ' : ' < '}M_u=${fmt(r.cfst.Mmax, 1)}\\text{ kip}\\cdot\\text{ft}` }),
+@@ -21594,2 +21662,2 @@ function App() {
+-    label: "Uplift resistance factor",
+-    tex: `\\phi_{up}=${fmt(r.tension.phi_up, 2)}`
++    label: r.mg && r.mg.f < 1 ? "Uplift resistance factor, marginal ground (10.5.5.2.5)" : "Uplift resistance factor",
++    tex: r.mg && r.mg.f < 1 ? `\\phi_{up}=${mgTex(r.mg, "up")}` : `\\phi_{up}=${fmt(r.tension.phi_up, 2)}`   // PDMG
+@@ -21886,2 +21954,2 @@ function App() {
+-        tex: (r.group.capBasis === "hpile" || !!r.group.aashtoMP) ? `\\eta\\,\\phi R_{n}=${fmt(r.group.phiPn_geo_group, 1)}\\text{ kip}${r.group.geoGroup_pass ? ' \\geq ' : ' < '}STL=${fmt(I.STL, 0)}` : `\\phi\\eta P_{n,bond}=${fmt(r.group.phiPn_geo_group, 1)}\\text{ kip}${r.group.geoGroup_pass ? ' \\geq ' : ' < '}STL=${fmt(I.STL, 0)}`,
+-        note: (r.group.capBasis === "hpile" || !!r.group.aashtoMP) ? (r.group.aashtoMP ? "Per-pile micropile bond resistance (Module 01) reduced by axial group efficiency." : "Per-pile H-pile static resistance (Module 01) reduced by axial group efficiency.") : "Per-pile bond reduced by axial group efficiency."
++        tex: (r.group.capBasis === "hpile" || !!r.group.aashtoMP) ? `\\eta\\,\\phi R_{n}=${fmt(r.group.phiPn_geo_group, 1)}\\text{ kip}${r.group.geoGroup_pass ? ' \\geq ' : ' < '}${hpGeoDem(r.group.wt, 0).tex}=${fmt(r.group.dem1, r.group.wt ? 1 : 0)}` : `\\phi\\eta P_{n,bond}=${fmt(r.group.phiPn_geo_group, 1)}\\text{ kip}${r.group.geoGroup_pass ? ' \\geq ' : ' < '}STL=${fmt(I.STL, 0)}`,
++        note: (r.group.capBasis === "hpile" || !!r.group.aashtoMP) ? (r.group.aashtoMP ? "Per-pile micropile bond resistance (Module 01) reduced by axial group efficiency." : "Per-pile H-pile static resistance (Module 01) reduced by axial group efficiency." + (r.group.wt && r.group.wt.STL > 0 ? " The load per pile includes the pile weight (Module 01)." : "")) : "Per-pile bond reduced by axial group efficiency."
+@@ -21974,2 +22042,2 @@ function App() {
+-          tex: `\\min(\\eta\\,\\Sigma\\phi R_n,\\ \\phi_g R_g)=${fmt(r.group.phiGroupBond, 0)}\\text{ kip}${r.group.block_pass ? ' \\geq ' : ' < '}\\Sigma STL=${fmt(r.group.groupDemand, 0)}\\text{ kip}`,
+-          note: "Group resistance (AASHTO 10.7.3.9, cohesive soil) vs total factored group demand (STL × n). φ_g = " + fmt(r.group.blk.phi, 2) + (r.group.aashtoMP ? " (Table 10.5.5.2.5-1, block failure in clay)." : " (Table 10.5.5.2.3-1, block failure in clay).")
++          tex: `\\min(\\eta\\,\\Sigma\\phi R_n,\\ \\phi_g R_g)=${fmt(r.group.phiGroupBond, 0)}\\text{ kip}${r.group.block_pass ? ' \\geq ' : ' < '}${hpGrpDemTex(r.group)}=${fmt(r.group.groupDemand, 0)}\\text{ kip}`,
++          note: "Group resistance (AASHTO 10.7.3.9, cohesive soil) vs total factored group demand" + hpGrpDemTxt(r.group) + ". φ_g = " + fmt(r.group.blk.phi, 2) + (r.group.aashtoMP ? " (Table 10.5.5.2.5-1, block failure in clay" + (r.group.blk.mg ? ", \u00d7 0.80 for marginal ground, 10.5.5.2.5" : "") + ")." : " (Table 10.5.5.2.3-1, block failure in clay).")
+@@ -22001 +22069 @@ function App() {
+-      /*#__PURE__*/React.createElement(CheckRow, { pass: r.group.upl.pass, tex: `\\min(n\\phi_{up}R_{s},\\ \\phi_{ug}R_{ug})=${fmt(r.group.upl.phiR, 1)}\\text{ kip}${r.group.upl.pass ? '\\geq' : '<'}${r.group.upl.byGrp ? 'T_{u,group}' : 'nT_u'}=${fmt(r.group.upl.demand, 1)}\\text{ kip}`, note: (r.group.upl.blockGoverns ? "Block governs" : "Single piles govern") + "; T_u and \u03c6_up R_s per pile from Module 01." })),
++      /*#__PURE__*/React.createElement(CheckRow, { pass: r.group.upl.pass, tex: `\\min(n\\phi_{up}R_{s},\\ \\phi_{ug}R_{ug})=${fmt(r.group.upl.phiR, 1)}\\text{ kip}${r.group.upl.pass ? ' \\geq ' : ' < '}${r.group.upl.byGrp ? 'T_{u,group}' : 'nT_u'}=${fmt(r.group.upl.demand, 1)}\\text{ kip}`, note: (r.group.upl.blockGoverns ? "Block governs" : "Single piles govern") + "; T_u and \u03c6_up R_s per pile from Module 01." })),
+@@ -22004 +22072 @@ function App() {
+-        ["Resistance:", "the lesser of the sum of the individual uplift resistances and the block, φ_ug = 0.50 (Table 10.5.5.2.3-1)."],
++        ["Resistance:", "the lesser of the sum of the individual uplift resistances and the block, φ_ug = " + fmt(r.group.upl.phiUg, 2) + " (Table 10.5.5.2.5-1" + (r.group.upl.mg ? ", 0.50 × 0.80 for marginal ground, 10.5.5.2.5" : "") + ")."],
+@@ -22008,2 +22076,2 @@ function App() {
+-        "W", /*#__PURE__*/React.createElement("sub", null, "g"), " = ", fmt(r.group.upl.gamB, 4), " \u00d7 ", fmt(r.group.upl.Vblk, 0), " = ", fmt(r.group.upl.Wg, 1), " kip; \u03c6", /*#__PURE__*/React.createElement("sub", null, "ug"), "R", /*#__PURE__*/React.createElement("sub", null, "ug"), " = 0.50 \u00d7 ", fmt(r.group.upl.Rug_blk, 1), " = ", fmt(r.group.upl.phiBlk, 1), " kip; n\u03c6", /*#__PURE__*/React.createElement("sub", null, "up"), "R", /*#__PURE__*/React.createElement("sub", null, "up"), " = ", r.group.nPiles, " \u00d7 ", fmt(r.tension.phiPn_up, 1), " = ", fmt(r.group.upl.phiSum, 1), " kip \u2192 ", /*#__PURE__*/React.createElement("b", null, r.group.upl.blockGoverns ? "block governs" : "individual piles govern")),
+-      /*#__PURE__*/React.createElement(CheckRow, { pass: r.group.upl.pass, tex: `\\min(n\\phi_{up}R_{up},\\ \\phi_{ug}R_{ug})=${fmt(r.group.upl.phiR, 0)}\\text{ kip}${r.group.upl.pass ? '\\geq' : '<'}nT_u=${fmt(r.group.upl.demand, 0)}\\text{ kip}`, note: "T_u per pile from Module 09; \u03c6_up R_up per pile from Module 09." })),
++        "W", /*#__PURE__*/React.createElement("sub", null, "g"), " = ", fmt(r.group.upl.gamB, 4), " \u00d7 ", fmt(r.group.upl.Vblk, 0), " = ", fmt(r.group.upl.Wg, 1), " kip; \u03c6", /*#__PURE__*/React.createElement("sub", null, "ug"), "R", /*#__PURE__*/React.createElement("sub", null, "ug"), " = ", fmt(r.group.upl.phiUg, 2), " \u00d7 ", fmt(r.group.upl.Rug_blk, 1), " = ", fmt(r.group.upl.phiBlk, 1), " kip; n\u03c6", /*#__PURE__*/React.createElement("sub", null, "up"), "R", /*#__PURE__*/React.createElement("sub", null, "up"), " = ", r.group.nPiles, " \u00d7 ", fmt(r.tension.phiPn_up, 1), " = ", fmt(r.group.upl.phiSum, 1), " kip \u2192 ", /*#__PURE__*/React.createElement("b", null, r.group.upl.blockGoverns ? "block governs" : "individual piles govern")),
++      /*#__PURE__*/React.createElement(CheckRow, { pass: r.group.upl.pass, tex: `\\min(n\\phi_{up}R_{up},\\ \\phi_{ug}R_{ug})=${fmt(r.group.upl.phiR, 0)}\\text{ kip}${r.group.upl.pass ? ' \\geq ' : ' < '}nT_u=${fmt(r.group.upl.demand, 0)}\\text{ kip}`, note: "T_u per pile from Module 09; \u03c6_up R_up per pile from Module 09." })),
+```
