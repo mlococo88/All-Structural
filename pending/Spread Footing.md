@@ -4,6 +4,8 @@ Open items, decisions for the engineer and notes from other chats for `Spread Fo
 
 ## Open
 
+- 2026-12-24 (SFRV-7): read ACI 318-19 8.6.1.2 in the printed code and compare it with the tool's check: where v_uv > φ2λ_sλ√f′c, A_s,min = 5·v_uv·b_slab·b_o/(φ·α_s·f_y) within b_slab. The text was not available first-hand when the check was written. Engineer decision 2026-12-24: a shortfall stays REVIEW.
+
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->
