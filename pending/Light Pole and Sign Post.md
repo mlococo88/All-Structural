@@ -2,6 +2,16 @@
 
 Open items, decisions for the engineer and notes from other chats for `Light Pole and Sign Post.html`. Rules and format: [README.md](README.md).
 
+## Questions for the engineer
+
+From the 2026-12-24 review; nothing below was changed.
+
+1. **[CALC] Fig. 29.3-1, row s/h = 0.7.** The row added on 2026-12-24 (1.90 1.85 1.75 1.70 1.65 1.60 1.60 1.55 1.55 1.55 1.55 1.55) matches the ASCE 7-16 Load Generator but was not compared with the printed figure: no local copy of Ch. 29. Please check it against the book.
+2. **[CALC] IBC mode, torsion of opposite arms.** The wind torque of opposite arms still cancels in the IBC mode; the LRFDLTS mode now loads one side only (Fig. 3.9-2). ASCE 7-16 has no such rule. Recommendation: do the same in the IBC mode.
+3. **[CALC] IBC §1807.3.2.2, pole restrained at grade.** S₃ is increased with depth to 15 ft; one reading of the section caps the depth at 12 ft. Which applies? It matters only for restrained shafts deeper than 12 ft.
+4. **LRFDLTS, 2.5 % of the height (Art. 10.4.2.1).** Information only since 2026-11-02. Should it be a check for sign supports?
+5. **Arm self-weight** is not modelled: include it in the fixture weight W. Recommendation: a note beside W, or an input for the arm weight.
+
 ## Open
 
 ## Notes from other chats

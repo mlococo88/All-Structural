@@ -37,6 +37,10 @@ for (const [name, C] of Object.entries(CASES)) {
     const s1 = await p.evaluate(h => { const H = document.querySelector(h), pr = H.querySelector('[data-rpact="print"]'), go = H.querySelector('[data-rpdf="go"]');
       return { go: go.textContent, afterPrint: !pr || pr.nextElementSibling === go, libs: !!(window.jspdf || window.svg2pdf),
         secs: [...H.querySelectorAll('.rp-doc h2.rp-h1')].map(x => x.textContent.replace(/\s+/g, ' ').trim()), subs: H.querySelectorAll('.rp-doc h3.rp-h2').length }; }, C.host);
+    // LP9 (2026-12-24): Ctrl+P prints the report of the code mode shown (before: the IBC report in the LRFDLTS mode)
+    const pr = await p.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); const r = [...document.querySelectorAll('#rp-print h2.rp-h1')].map(x => x.textContent.replace(/\s+/g, ' ').trim()); window.dispatchEvent(new Event('afterprint')); return r; });
+    assert.ok(pr.length > 0); assert.deepEqual(pr, s1.secs, 'Ctrl+P: the report shown');
+    console.log(`ok   ${name}: Ctrl+P prints the report shown (${pr.length} sections)`);
     assert.equal(s1.go, 'Save PDF'); assert.ok(s1.afterPrint, 'after Print report'); assert.equal(s1.libs, false, 'no library before use');
     console.log(`ok   ${name}: "Save PDF" in the report bar; ${s1.secs.length} sections, ${s1.subs} subsections`);
     const dlP = p.waitForEvent('download', { timeout: 900000 });

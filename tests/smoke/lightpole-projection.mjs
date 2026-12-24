@@ -49,7 +49,7 @@ const IBC = () => {
   const pl = lppAnchorPayload();
   return { inp: { V: inp.V, Vice: inp.Vice, Kzt: inp.Kzt, Kd: inp.Kd, G: inp.G, b: inp.b, expo: inp.expo, sq: inp.shaftShape === 'square', S1: inp.S1, iso: isoFac, con: constraint, c: inp.bromsC, phiR: inp.bromsPhiR, lam: inp.bromsOL, tIce: inp.tIce },
     sp: f.proj ? f.proj.sp : null, a: { P: a.P, M: a.M, h: a.h, N: a.axial, Vx: a.Vx, Vy: a.Vy, Mx: a.Mx, My: a.My, phi: a.phi, g: a.grade }, d: f.d,
-    l: l ? { P: l.P, M: l.M, N: l.axial, Vx: l.Vx, Vy: l.Vy, Mx: l.Mx, My: l.My, phi: l.phi, g: l.grade } : null, Mu: f.Mu, Vu: f.Vu, Pu: f.Pu, br: s.broms ? s.broms.L : null,
+    l: l ? { P: l.P, M: l.M, N: l.axial, Vx: l.Vx, Vy: l.Vy, Mx: l.Mx, My: l.My, phi: l.phi, g: l.grade } : null, Mu: f.MuG, Vu: f.VuG, Pu: f.Pu, br: s.broms ? s.broms.L : null,
     pier: pl.payload ? pl.payload.groups[0].pier.depth : null, err: document.getElementById('lppInErr').textContent };
 };
 const LTS = () => {

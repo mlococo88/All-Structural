@@ -22,7 +22,7 @@ try {
   const s0 = await run(sand, lts), s2 = await run({ ...sand, gwDepth: '2', bromsGamSat: '0.125' }, lts), s05 = await run({ ...sand, gwDepth: '0.5' }, lts), s9 = await run({ ...sand, gwDepth: '9' }, lts), sT = await run({ ...sand, gwDepth: '0' }, lts);
   check(s0.note === '' && s9.L === s0.L && /does not change L/.test(s9.note), `LRFDLTS sand: blank or 9 ft deep, L = ${s0.L.toFixed(3)} ft unchanged`);
   check(s0.L < s2.L && s2.L < s05.L && s05.L < sT.L, `LRFDLTS sand: L ${s0.L.toFixed(2)} → ${s2.L.toFixed(2)} (2 ft) → ${s05.L.toFixed(2)} (0.5 ft) → ${sT.L.toFixed(2)} (at grade)`);
-  check(/Without water L/.test(s2.note) && /Buoyant unit weight/.test(s2.shaft) && /water table at z_w/.test(s2.shaft), 'LRFDLTS sand: note and worked steps');
+  check(/Without water L/.test(s2.note) && /Buoyant unit weight/.test(s2.shaft) && /water table at z_?w/.test(s2.shaft), 'LRFDLTS sand: note and worked steps');
   check(/Depth of zero shear/.test(s05.shaft), 'LRFDLTS sand: the peak moment below the water is worked');
   check(/Buoyant unit weight/.test(s2.rep) && /derivation, not printed/.test(s2.rep), 'LRFDLTS sand: worked in the Report with its basis');
   check(s2.ground === s0.ground + 1 && /water table 2.00 ft/.test(s2.info), '3D: the water plane and the soil line');

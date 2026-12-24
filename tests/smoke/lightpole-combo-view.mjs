@@ -76,7 +76,7 @@ const SNAP = () => {
     add(row(X.mc.gov.gov), 'Member check'); add(row(X.bp.gov), 'Base plate'); if (X.wd.gov) add(row(X.wd.gov), 'Base weld');
     if (fd && fd.gov) { add(row(fd.gov.r), 'Embedment (Broms)'); add(row(fd.gm.r), 'Largest shaft moment');
       const gd = fd.reo.long.govDem; if (gd && gd.name) add(X.ba.rows.find(r => r.name + ', ' + r.lcName === gd.name), 'Shaft P–M');
-      let v = null; fd.per.forEach(q => { const V = q.gl ? q.gl.VF : q.r.V; if (!v && V === fd.Vu) v = q.r; }); add(row(v), 'Shaft shear'); }
+      add(row(fd.gv.r), 'Shaft shear'); }   // LP7V: the row of the largest shear below grade
     if (fd && fd.Tu > 0) add(X.ba.rows.find(r => Math.abs(r.T) === fd.Tu), 'Shaft torsion');
     add(X.ba.rows.find(r => r.combo === 'SV1' && r.lc === X.dfl.gov.lc), 'Deflection'); add(X.ba.rows.find(r => r.combo === 'SV1' && r.lc === X.dfl.govS.lc), 'Slope at the top');
     E.lts = R; E.ltsN = X.ba.rows.length; E.dfl = [X.dfl.gov.lcName, X.dfl.govS.lcName]; E.dflN = X.dfl.rows.length; }
