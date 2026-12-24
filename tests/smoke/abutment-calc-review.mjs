@@ -16,7 +16,7 @@ await o.p.waitForFunction(() => window.LAST_R, null, { timeout: 60000 });
 const run = (js, tab = 'tab-struct', cid = '') => o.p.evaluate(([js, tab, cid]) => {
   S = defaultState(); seedExampleReactions(); migrate(); eval(js); S.ui.tab = tab; buildInputs(); recalcAll(); activateTab(tab);
   const R = window.LAST_R, C = R.checks, el = cid ? document.querySelector(`#${tab} .panel[data-cid="${cid}"]`) : null;
-  const end = v => v && v.heel ? { M: v.heel.M.at(-1), V: v.heel.V.at(-1) } : null, vm = {};
+  const end = v => v && v.heel ? { M: v.heel.M.at(-1), V: v.heel.V.at(-1), pk: Math.max(0, -Math.min(...v.heel.M)) } : null, vm = {};
   for (const ls of ['Strength I', 'Strength III', 'Strength V', 'Constr — Str I', 'Service I']) { try { vm[ls] = end(R.buildVM('ls:' + ls)); } catch (e) { /* not a limit state of this case */ } }
   return { br: R.longit && R.longit.br, ap: R.ap && { NL: R.ap.NL, wLL: R.ap.wLL }, hd: R.heelDem && { Mdn: R.heelDem.MheelDn, Mup: R.heelDem.MheelUp, vEH: R.heelDem.vEH, gEH: R.heelDem.gEH, Mu: R.heelDem.Mu, Vu: R.heelDem.Vu },
     heel: { Mu: C.heelFlex.Mu, phiMn: C.heelFlex.phiMn, Vu: C.heelFlex.Vu }, svc: R.footSvc && R.footSvc.heel, vm, vmEH: end(R.buildVM('load:EH')), EHv: R.EH.EHv, PaSum: R.EH.PaSum,
@@ -43,9 +43,11 @@ check(near(r.hd.vEH, 12.728 * Math.sin(20 * Math.PI / 180), 0.001) && near(r.hd.
 // ABHV (2026-12-23): V_u = the largest along the heel, 13.513 kip/ft at s = 0.40 ft (6.932 + 1.5(4.353) = 13.462 at the stem back face)
 check(near(r.heel.Mu, 24.19 + 1.5 * 4.353 * 5) && near(r.heel.Vu, 13.513, 0.002) && r.heel.Vu > 6.932 + 1.5 * 4.353 && near(r.svc, 30.09), `beta 20: M_u = 24.19 + 32.65 = ${r.heel.Mu.toFixed(2)} kip-ft/ft, V_u ${r.heel.Vu.toFixed(2)} kip/ft, M_s ${r.svc.toFixed(2)}`);
 check(/v_\{EH\} = \\dfrac\{EH_v\}\{L_\{ab\}\}/.test(r.tex) && /32\.65/.test(r.tex) && r.ke === 0, 'Tab 5 5.4 works the term');
-const same = q => { const M = Math.max(...Object.entries(q.vm).filter(([k, v]) => v && k !== 'Service I').map(([, v]) => Math.abs(v.M))), V = Math.max(...Object.entries(q.vm).filter(([k, v]) => v && k !== 'Service I').map(([, v]) => Math.abs(v.V)));
-  return near(M, q.heel.Mu, 1e-6) && Math.abs(Math.abs(q.vm['Service I'].M) - q.svc) < 1e-6 && V <= q.heel.Vu + 1e-6; };
-check(same(r), 'the V-M diagram of the heel ends at the design M_u and the Service I moment');
+// ABHM (2026-12-24): M_u and M_s are the largest top tension along the heel; the diagram has 61 stations and the ends of the pressure pieces
+const peak = (design, pk) => design >= pk - 1e-6 && design - pk < 0.005;
+const same = q => { const M = Math.max(...Object.entries(q.vm).filter(([k, v]) => v && k !== 'Service I').map(([, v]) => v.pk)), V = Math.max(...Object.entries(q.vm).filter(([k, v]) => v && k !== 'Service I').map(([, v]) => Math.abs(v.V)));
+  return peak(q.heel.Mu, M) && peak(q.svc, q.vm['Service I'].pk) && V <= q.heel.Vu + 1e-6; };
+check(same(r), 'the V-M diagram of the heel peaks at the design M_u and the Service I moment');
 for (const [js, was, now, nm] of [['S.geom.beta = 26.57;', 26.64, 82.59, 'beta 26.57'], ['S.soil.method = "coulomb"; S.soil.delta = 17;', 9.47, 27.13, 'Coulomb, delta 17 (construction stage governs)'],
   ['S.soil.method = "coulomb"; S.soil.delta = 21; S.geom.Lheel = 7;', 5.09, 35.15, 'Coulomb, delta 21, heel 7 ft'], ['S.geom.beta = 20; S.fnd.branch = "pile";', 26.43, 59.08, 'beta 20 on piles'], ['S.geom.beta = 20; S.geom.hw = 6;', null, 58.41, 'beta 20, water table 6 ft']]) {
   r = await run(js); check(near(r.heel.Mu, now) && same(r), `${nm}: M_u ${was == null ? '' : was + ' -> '}${r.heel.Mu.toFixed(2)} kip-ft/ft; diagram the same`); }
