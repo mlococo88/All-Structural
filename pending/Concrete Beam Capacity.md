@@ -2,6 +2,12 @@
 
 Open items, decisions for the engineer and notes from other chats for `Concrete Beam Capacity.html`. Rules and format: [README.md](README.md).
 
+## Questions for the engineer
+
+## To check in past work (engineer)
+
+- 2026-12-24 (CBOL to DSB, see the fixlog entry): results that change when a saved project is opened again: shear with torsion and stirrups of more than two legs (D/C up to twice as large with 4 legs); compatibility torsion of T-beams (φT_cr larger); more than one layer of bars (spacing of every layer); a T-beam flange wider than 6.3.2.1; compression bars needed for strength without enough ties; AASHTO with f_y above 60 ksi; ASD ratings saved without a live load moment; Development & Splice with coating factor 1.2 and c_b < 3.5d_b, and lengths read from the Bar Schedule for other sizes than the selected one. Reopen designs that relied on these.
+
 ## Open
 
 ## Notes from other chats

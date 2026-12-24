@@ -384,6 +384,23 @@ node tests/smoke/cbc-bar-size.mjs [--file <Concrete Beam Capacity.html>]
 # DXF section, elevation and bar schedule row TS; top bars only: under them; 1400 and 390 px, 0 console errors. ~1 min
 node tests/smoke/cbc-slab-st-drawings.mjs [--file <Concrete Beam Capacity.html>] [--shots <dir>]
 
+# Concrete Beam Capacity: the drawings measured against the inputs (section, bars, stirrup; ASD section in both senses; slab strip), the capacity curves
+# against the checks, real subscripts and kip-ft on every page of the three tabs, chip "NO LOADS" (CBSEC, CBASV, ASBAR, CBSYM). ~25 s
+node tests/smoke/cbc-figures.mjs [--file <Concrete Beam Capacity.html>]
+
+# Steel Beam Design: the beam schematic (one scale, sense of couples, uplift, no colliding text) and the steel outlines of every shape against the
+# tabulated area; no raised stand-in letters (SBSCH, SBFMT, SBFIG). ~15 s
+node tests/smoke/steel-beam-schematic.mjs [--file <Steel Beam Design - AISC 15th.html>]
+
+# Steel Beam Design: the check cases of the 2026-12-24 review fixes, each worked in the test from the provision (composite slab weight, shored
+# deflection, L_cy / L_cz, torsion fixed end, pattern live load, I8.2c, J10.5, C_b, detailing ...), and the REVIEW lines (SBR12). ~25 s
+node tests/smoke/steel-beam-review-2026-12.mjs [--file <Steel Beam Design - AISC 15th.html>]
+
+# Concrete Beam Capacity suite, the calculation fixes of 2026-12-24: the check case of each (V + T on the outer legs, T-beam torsion with the flange, spacing
+# of every layer, AASHTO 5.10.3.1.3 and ε_cl, one tension bar, one check list per combination, 5.3.2 for T_u, compression-bar ties, flange width, torsion bar
+# size, 9.3.2.1, lightweight E_c, f_y > 100, ASD without a live load, MBE Example A2B, coating factor, Bar Schedule, Class B), old files. ~5 s
+node tests/smoke/cbc-review-2026-12.mjs [--file <Concrete Beam Capacity.html>]
+
 # Beam Capacity tab, ACI: minimum thickness, Tables 9.3.1.1 / 7.3.1.1 (CBMH): span blank = N/A "not checked"; beam 20 ft both ends continuous
 # 11.43 in (f_y 80: 13.71), cantilever 10 ft 15.00 (lightweight, w_c 90: 18.00; w_c 110: 16.50); slab 12 ft simply supported 7.20 PASS at
 # h 9, FAIL at h 7; check summary, card, Report; AASHTO without the row; 1400 and 390 px, 0 console errors. ~30 s

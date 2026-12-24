@@ -3,7 +3,7 @@
 //  1. The engineer's state (one-way slab, layer T1 #5 @ 4 in, Set d 6.25 in, h 8 in, no shrinkage and temperature bars, all actions 0):
 //     the layer keeps #5 (the Size select shows "#5"); A_s = 3(0.31) = 0.93 in²/ft; a = 0.93(60)/(0.85(4)(12)) = 1.368 in;
 //     φM_n = 0.9(0.93)(60)(6.25 − 0.684)/12 = 23.29 kip-ft/ft. The S&T checks FAIL (none entered, as before), and the chip reads
-//     "DCR ≫1 ✗" (was "NO CAPACITY ✗") with those checks named in its tooltip ("provided = 0 or not entered: …"). With S&T #4 @ 12: no ≫1, chip "DCR … ✓".
+//     "DCR ≫1 ✗" (was "NO CAPACITY ✗") with those checks named in its tooltip ("provided = 0 or not entered: …"). With S&T #4 @ 12 and no loads: no ≫1, chip "NO LOADS" (CBNLD).
 //  2. Under M_u = −3 with no top bars, A_s,min FAILs with A_s = 0 (D/C need/1e-12): the chip reads "DCR ≫1 ✗" (was "DCR 172800000000.00 ✗").
 //     A strength check with no capacity (torsion with no stirrups: V+T stirrup adequacy unbounded) still reads "NO CAPACITY ✗".
 //  3. A layer whose bar size is not a bar (an edited or imported file, size "99"): no page error, "INPUT INVALID", the blocker
@@ -47,7 +47,7 @@ for (const vw of [1400, 390]) {
   await f.evaluate(() => { const s = document.querySelector('[data-fkey="stSz"]'); s.value = '4'; s.dispatchEvent(new Event('change'));
     const i = document.querySelector('[data-fkey="stS"]'); i.value = '12'; i.dispatchEvent(new Event('input')); });
   c = await chip(f);
-  ok(/^DCR \d+\.\d\d ✓$/.test(c.t) && !/provided = 0 or not entered/.test(c.ti), `S&T #4 @ 12 entered: chip "${c.t}"`);
+  ok(c.t === 'NO LOADS' && /The detailing checks pass/.test(c.ti) && !/provided = 0 or not entered/.test(c.ti), `S&T #4 @ 12 entered, no factored loads: chip "${c.t}"`);
   await f.evaluate(() => { S.combos[0].Mu = -3; refresh(); });
   r = await f.evaluate(() => ({ dcM: CC.combos[0].dcM, d: CC.combos[0].det.find(d => d.id === 'dAsMin') }));
   c = await chip(f);
@@ -70,7 +70,7 @@ for (const vw of [1400, 390]) {
   await f.evaluate(() => { const s = document.querySelector('[data-fkey="ls0"]'); s.value = '6'; s.dispatchEvent(new Event('change')); });
   r = await f.evaluate(() => ({ blk: VALIDATION.blockers.length, As: CC && CC.combos[0].F.As }));
   c = await chip(f);
-  ok(!r.blk && near(r.As, 3 * 0.44, 1e-9) && /^DCR/.test(c.t), `#6 chosen: no input error, A_s ${r.As} (1.32), chip "${c.t}"`);
+  ok(!r.blk && near(r.As, 3 * 0.44, 1e-9) && c.t === 'NO LOADS', `#6 chosen: no input error, A_s ${r.As} (1.32), chip "${c.t}"`);
   ok(!errs.length, '0 console errors (unknown size)' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   // CBBZ: blank layer size (""), and a layer saved without a size

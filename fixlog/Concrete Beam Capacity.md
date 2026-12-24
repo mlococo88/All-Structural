@@ -7681,3 +7681,1411 @@ Add an ACI 318-19 deflection check (ACI mode only; AASHTO keeps "not evaluated")
 - **Governing provision:** unchanged (AASHTO LRFD 10th Ed. 5.10.8.2.4a; C5.10.8.2.4 for #14 / #18). **Check case:** #8, f'c 4, f_y 60: ℓ_dh = 55.479 in, before and after.
 - **How verified:** `tests/engine/shared-aashto-hook.test.mjs`, the old and new frame code over 5,376 AASHTO input sets, every returned field identical; smokes rebar-big-hook, rebar-comp-lap, rebar-redirect, cbc-drawing-marks, cbc-bar-size.
 - **Saved data (§5):** none. **Other copies:** the abutment calculator has its own simpler hook ℓ_dh (stem dowels, ABCHK; keeper bars, AB-4); it is not changed.
+
+## 2026-12-24 — PR #2205 (review of the graphics, units and layout: CBSEC, CBASV, ASBAR, RBFIG, CBSYM, CBNLD; display only)
+
+Engineer's request: deep review of the suite, in particular the graphics (accurate, to scale, clearer) and the formatting of inputs and outputs. **No computed result changes.** Old and new page compared: every number of `CC` and `allChecks()`, every number printed in the Report, the ASD results in both senses and the development and splice results (27 sets, six sections in ACI and AASHTO, about 20,000 values): identical. Calculation findings of the same review are in `pending/Concrete Beam Capacity.md`, for the engineer's decision. The frames are escaped `srcdoc` text (`&` as `&amp;`, `"` as `&quot;`); the code below is unescaped.
+
+### CBSEC. Beam Capacity: section, elevation, force diagram and 3-D view   [display only]
+- **`svgSection(neg)`** (whole function replaced): one scale; the bars at their true diameter; the stirrup as one bent bar with its bend radius and 135° hooks (`cbdwStirHook`, as the drawing sheets), the interior legs evenly spaced (their places are not an input: stated in the figure's note); a callout per layer ("T1: 4-#8, A_s = 3.16 in²"), for the stirrups, skin bars, T&S bars and A_ℓ; h, d of every layer, b_w, b_f and h_f dimensioned; the extreme compression fibre marked. Before: stirrup without bends or hooks, layers named only by letters, texts over each other. A one-way slab strip is drawn with dashed sides.
+- **`barXs(n,db,s)`**, slab strip. Before `m=cbcSlabAct()?Math.round(n):Math.max(1,Math.floor((x1-x0)/sp+1e-9)+1)` (x0, x1 inside a side cover that a strip does not have); after `m=cbcSlabAct()?Math.round(n):Math.max(1,Math.round(bw/sp))`. **Check case:** b = 12 in, #5 @ 4 in: A_s = 0.31(12/4) = 0.93 in², i.e. 3 bars; drawn 2 before, 3 now (sketches, 3-D view, drawing sheet). `cbcStBars()`: x0, x1 = ∓b_w/2 for a strip (it stopped at a side cover).
+- **`svgElevation()`**: break lines at both ends, the underside of a T-beam's flange, bars on the compression side as solid blue lines (were dashed, which reads as hidden).
+- **`govSmaxInfo(row)`**: with a row, that combination's limit; without one (the elevations and the drawing sheet) the smallest limit of all the combinations (`CC.combos.map(govSmaxInfo)`, minimum `smax`). Before: the limit of the overall governing combination only. **Check case:** b_w 14, h 28, c_c 2, #4 stirrups, U1 (M 320, V 62, T 9) and U2 (M −70, V 62, T 0), U2 governing overall: green band to 12.56 in (ACI 9.7.6.2.2) before, to p_h/8 = 2(9.5 + 23.5)/8 = 8.25 in (ACI 9.7.6.3.3) now. The Detailing and Torsion checks already used both limits.
+- **`cbcForceSVG`**: section up to 300 px wide (200), text over lines with a white edge, room for the lever arms, forces in kip ("k" before), a shallow c dimensioned with outside arrows.
+- **`plotStrain`, `plotDCR`**: subscripts, labels off the points; the D/C chart has the ratio on each bar (up to 8 combinations) and no "Torsion" legend entry when no combination has torsion.
+- **`cbc3DScene`**: stirrups as round bent bars with hooks (`THREE.TubeGeometry` along the section drawing's line) and interior legs; were four square bars. `build3D`: start distance 1.15 (was 1.7) times the larger of length and h, device pixel ratio up to 2.
+- **Drawing sheet 1**: `[4,8,12,16,24]` (was `[8,12,16,24]`): 3" = 1'-0" when the section fits.
+
+### CBASV. Capacity curves (Visuals)   [display only]
+- **`plotAssistM`**: varies the outermost layer in tension under the combination with the largest flexure D/C; `outerTensionIndex(neg)` (was `outerTensionIndex()`, always the bottom layer). **Check case:** the T-beam above with M_u = −90 governing: the curve was flat at 116 kip-ft whatever the number of (bottom) bars; now top layer T3, 116 with 2 and 370 with 8 #6 bars. Up to 1.5 times the current number of bars (was 8).
+- **`plotAssistV`**: the permitted range ends at `govSmaxInfo(row)` of the combination with the largest shear D/C. Before: a second rule, d/2 or d/4 by the V_s **provided** at each spacing, no torsion limit; ACI 318-19 Table 9.7.6.2.2 goes by the **required** V_s, as the Detailing check does.
+     ```js
+     function plotAssistV(divId){
+       const host=document.getElementById(divId); if(!host) return;
+       if(!window.Plotly){ host.innerHTML=""; return; }   /* note already shown by plotAssistM */
+       if(!S.stir.present){ host.innerHTML='<div class="infoBox">Stirrups are switched off, so a spacing curve does not apply.</div>'; return; }
+       const gov=cbcAsRow("dcV","Vu")||CC.govRow, info=govSmaxInfo(gov), sm=info?info.smax:Infinity;
+       const A={x:[],y:[]}, N={x:[],y:[]}, top=Math.max(24,Math.ceil(S.stir.s*1.15));
+       const at=sp=>shear(gov.F,Math.abs(gov.Mu),Math.abs(gov.Vu),sp).phiVn;
+       for(let sp=1;sp<=top+1e-9;sp+=0.25){ const T=sp<=sm+1e-9?A:N; T.x.push(sp); T.y.push(at(sp)); }
+       if(isFinite(sm)&&sm>1&&sm<top){ A.x.push(sm); A.y.push(at(sm)); N.x.unshift(sm); N.y.unshift(at(sm)); }
+       const cur=shear(gov.F,Math.abs(gov.Mu),Math.abs(gov.Vu));
+       const traces=[
+         {x:A.x,y:A.y,mode:"lines",name:"permitted spacing",line:{color:"#1E3A5F",width:2.5},
+          hovertemplate:"s = %{x:.2f} in<br>\u03c6V<sub>n</sub> = %{y:.1f} kip<extra></extra>"}];
+       if(N.x.length) traces.push({x:N.x,y:N.y,mode:"lines",name:"exceeds s<sub>max</sub>",line:{color:"#DC2626",width:2,dash:"dot"},
+          hovertemplate:"s = %{x:.2f} in (NOT permitted)<br>\u03c6V<sub>n</sub> = %{y:.1f} kip<extra></extra>"});
+       traces.push({x:[S.stir.s],y:[cur.phiVn],mode:"markers",name:"current design",marker:CBAS_STAR,
+          hovertemplate:"current: s = "+fmt(S.stir.s)+" in<br>\u03c6V<sub>n</sub> = "+fmt(cur.phiVn)+" kip<extra></extra>"});
+       const Vu=Math.abs(gov.Vu), D=Vu>1e-9?cbcDemLine(Vu,"|V<sub>u</sub>| = "+fmt(Vu)+" kip ("+gov.name+")",true):null, shapes=D?[D.s]:[], annos=D?[D.a]:[];
+       if(isFinite(sm)&&sm<top){ shapes.push({type:"line",yref:"paper",y0:0,y1:1,x0:sm,x1:sm,line:{color:"#166534",width:1.4}},{type:"rect",yref:"paper",y0:0,y1:1,x0:sm,x1:top,fillcolor:"#FEE2E2",opacity:0.45,line:{width:0},layer:"below"});
+         annos.push({x:sm,yref:"paper",y:1,yanchor:"top",xanchor:sm>0.55*top?"right":"left",text:" s<sub>max</sub> = "+fmt(sm)+" in, "+info.src+" ",showarrow:false,font:{size:11,color:"#166534"}}); }
+       Plotly.newPlot(host,traces,CBAS_L("\u03c6V<sub>n</sub> and the stirrup spacing ("+S.stir.legs+"-leg #"+S.stir.size+")","stirrup spacing, s (in)","\u03c6V<sub>n</sub> (kip)",
+         {xaxis:{range:[0,top]},top:{shapes,annotations:annos}}),{displayModeBar:false,responsive:true});
+     }
+     ```
+
+### CBNLD. Status chip with no loads   [display only]
+- **`updateStatusChip`**: when no check fails and every factored M_u, V_u and T_u is zero the chip reads "NO LOADS" (tooltip: the detailing checks pass, largest ratio). Before: "DCR 1.00 ✓", from the clear-cover ratio, which reads as a passing design.
+
+### ASBAR. ASD Beam Calcs: both section figures   [display only]
+- **`asdSecSVG`, `asdDim`** (new), **`drawSection`**, **`asdStressSVG`** (replaced): drawn the way up the beam is built. Before, under negative moment, a T-beam was drawn with the compression block across the **flange**, though the calculation (correctly) uses the web, b_w, with the bottom in compression. **Check case:** b_w 14, b_eff 60, h 28, negative: kd = 4.55 in, now at the bottom, 14 in wide.
+- The bars are those of Beam Capacity at their depth and size: the message `sharedInputs` (`derive()` in the Beam Capacity frame) also carries `bars_pos`, `bars_neg` ([{n,size,db,d}]) and `side` (cover + stirrup), kept in `ASDBARS` in memory only: not saved, not used in a calculation, drawn only when their area agrees with A_s. Without them, a line at d as before.
+
+### RBFIG. Development & Splice: hook, bar and chart   [display only]
+- `hookSchematic`, `schematicSVG`: the concrete shown from the critical section / one concrete surface at the left, one typeface and bar colour with the other tabs. `drawChart`, `chartLayout`: the current design marked and labelled; the legend read "#" with no number; axes from 0; subscripts.
+- The c_b row read "Lesser of cover and half clear spacing"; now "Lesser of the distance from the bar centre to the nearest concrete surface and half the centre-to-centre bar spacing" (ACI 318-19 25.4.2.4; the value and its use are unchanged). The empty "Calc Date" row of the title block is hidden (its field and saved value are kept).
+
+### CBSYM. Symbols and units   [display only]
+- New `shared/symbols.js` (fixlog/shared-symbols.md) loaded by the three frames: "M_u" typed as text is shown with a real subscript on the pages, in the SVG figures and in the Reports (`mrModel()` of Beam Capacity and ASD ends with `return window.SharedSymbols?SharedSymbols.model(M):M;`). Several hundred raw underscores before (360 in one Report).
+- `text-transform:uppercase` removed from the card titles and table headings that hold symbols or units (they showed "M_U (K-FT)", "Ψ" for ψ, "D_b (IN)").
+- "k-ft", "k-in" → "kip-ft", "kip-in" on every page: the Reports already used kip-ft.
+
+- **How verified:** new `tests/smoke/cbc-figures.mjs` (measures the drawings against the inputs, the charts against the checks, every page for symbols and units; fails on the code before); all `cbc-*` and `rebar-*` smokes, `dxf-print-sheets`, `phone-layout` (cbc, aci), `decimal-entry`, `project-library`, `home-projects`; engine `cbc-*`, `shared-aashto-hook`; `check-syntax`. Expected texts changed in `cbc-lineloads` (kip-ft; b_(trib)), `cbc-bar-size` (chip NO LOADS), `cbc-slab-st-drawings` (T&S bar through the strip, ±6 in).
+- **Saved data (§5):** unchanged.
+- **Other copies:** none (`Spread Footing.html` and `Light Pole and Sign Post.html` have their own section figures).
+
+## 2026-12-24 — PR #2205 (CALCULATION FIXES of the 2026-12-24 review: CBOL, CBTF, CBSP, CBLY, CBEC, CBC1, CBRC, CBOT, CBCT, CBFW, CBTB, CBTH, CBLE, CBFY, CBAR, ASRF, DSE, DSR, DSH, DSB)   [CALCULATION CHANGES]
+
+Items 1 to 26 of the "Questions for the engineer" of `pending/Concrete Beam Capacity.md`; the engineer approved the recommendation of each. Each provision was read in the code text (ACI 318-19; AASHTO LRFD 10th Ed.; MBE 4th Ed.) before the change. The three frames are escaped `srcdoc` text (`&` as `&amp;`, `"` as `&quot;`); the code below is unescaped. The exact before / after code of every edit is at the end of this entry, by frame and function (tags in the comments). Units: kip, in, ksi, kip-ft. "Before → after" are values of the tool.
+
+**Decisions reversed or closed:** CBTF reverses **CBC-O10** (T-beam torsion with the web alone, kept 2026-10 as conservative) for T_cr and A_ℓ,min; the threshold torsion keeps the web alone. CBEC closes **CBC-O4** (AASHTO ε_cl for high-strength bars). DSH corrects the ψ_o wording of edit F5 (2026-10-04).
+
+### Label under a select box (Beam Capacity inputs; display only)
+- **Where:** CSS of the Beam Capacity frame. **Before:** `.fRow:has(>select){flex-wrap:wrap;row-gap:0}`. **After:** `row-gap:4px`. A select box on its own line covered the subscript of the label above it ("A_s,min").
+
+### CBOL. (1) Shear with torsion: only the two outer legs of the stirrup count   [more conservative with more than 2 legs]
+- **Where:** `torsion()` (`nOut`, `Av_s`, `comb`, `comb_prov`), `cbcTorDesA()` (AASHTO), `computeAll()` (`share.av_prov`), `detailing()` (`dAvMin`), `cbcOuterTx()` (new, the note), Shear and Torsion tabs, Report.
+- **Problem:** every leg was credited for A_v + 2A_t. The interior legs do not resist torsion. `(A_v + 2A_t)/s` provided was also A_v/s of all legs plus 2A_t/s, i.e. the outer legs twice (used by the minimum of 9.6.4.2 only).
+- **Provision:** ACI 318-19 R9.5.4.3, R9.6.4.2 (with more than two legs only the legs next to the sides of the beam are considered); 22.7.6.1; 9.6.4.2. AASHTO 5.7.3.6.1 adds the shear and torsion steel but does not say which legs: the same two legs are used (conservative). Where torsion may be neglected all legs count for shear, as before.
+- **Check case:** b_w 20, h 30, 6-#9, #4 closed, 4 legs at 6 in, V_u 110, T_u 70, A_ℓ 3. Needed (A_v + 2A_t)/s = 0.1041 in²/in. Provided 4(0.20)/6 = 0.1333 (D/C 0.781 PASS) → 2(0.20)/6 = 0.0667 (D/C **1.562 FAIL**), the same as a 2-leg stirrup; shear on the steel left after torsion D/C 0.757 → **1.704**.
+
+### CBTF. (2) T-beam: A_cp and p_cp with the overhanging flange for T_cr and A_ℓ,min   [more conservative for T-beams]
+- **Where:** `cbcTorFlg()` (new), `torsion()` (`Tcr`, `AlT1`), `cbcTorFlgBlock()`, `cbcTorFlgTx()`, Report topic, Validation note.
+- **Before:** `Tcr=4.0*lam*rtT*(Acp*Acp/pcp)/1000`, `AlT1=5*rt*Acp/(fyl*1000)` with A_cp = b_w h. **After:** the same with `TF.Acp`, `TF.pcp`: overhang each side b_o = min(h − h_f, 4h_f, overhang entered), A_cp = b_w h + n b_o h_f, p_cp = 2(b_w + h) + 2n b_o; neglected where A_cp²/p_cp is smaller with it.
+- **Provision:** ACI 318-19 9.2.4.4(a), (b); 22.7.5.1; 22.7.3.2 (a compatibility torsion may be reduced to φT_cr: too small a T_cr is unsafe); 9.6.4.3. T_th keeps the web alone (smaller, so torsion is considered earlier).
+- **Check case:** b_w 14, h 28, b_f 60, h_f 6, f′c 4, #4 at 6, compatibility, T_u 40: b_o = min(22, 24, 23) = 22; A_cp = 392 + 2(22)(6) = 656 in²; p_cp = 84 + 4(22) = 172 in; T_cr = 4√4000(656²/172)/12,000 = 52.75; φT_cr = **28.92 → 39.56** kip-ft. A_ℓ,min = 5√4000(656)/60,000 − 0.0333(66) = 3.457 − 2.200 = **0 → 1.257 in²** (web alone: 2.066 − 2.200 < 0).
+
+### CBSP. (3) Clear spacing of every layer of both faces   [more conservative]
+- **Where:** `detailing()`, `dSpace` (now "Bar clear spacing (every layer)"; the worst layer is worked, the others listed). Before: the outermost tension layer only.
+- **Provision:** ACI 318-19 25.2.1; AASHTO 5.10.3.1.1 (bars of a horizontal layer). The bars of a layer are taken evenly spread between the stirrup legs of the web.
+- **Check case:** b_w 12, cover 2, #4 stirrups, 2-#8 outside and 6-#8 inside: outer (12 − 4 − 1 − 2)/1 = 5.00 in PASS → inner (12 − 4 − 1 − 6)/5 = **0.20 in < 1.333 in FAIL**.
+
+### CBLY. (4) AASHTO clear distance between layers   [more conservative for bars over 1 in, AASHTO]
+- **Where:** `detailing()`, `dLayer`. Before 1.0 in, cited 5.10.3.1.2, tension face only. After max(1.0 in, d_b), 5.10.3.1.3, either face. ACI (25.2.2) stays at 1 in.
+- **Check case:** 4-#11 + 4-#11, 1.00 in between layers: required 1.00 PASS → **1.41 in FAIL**.
+
+### CBEC. (5) AASHTO compression-controlled strain limit   [more conservative above 60 ksi; ≤ 60 ksi a hair less]
+- **Where:** `aashtoEcl(fy)` (new), `phiFlex()` AASHTO branch, `cbcEclTex()` (Flexure Step 5, Report). Before f_y/E_s for every grade.
+- **Provision:** AASHTO LRFD 10th Ed. 5.6.2.1: f_y/E_s but not over 0.002 for f_y ≤ 60 ksi; 0.004 at 100 ksi; linear between.
+- **Check case:** f_y 80: ε_cl = f_y/E_s = 0.00276 → 0.002 + 0.002(20)/40 = **0.00300**; at ε_t = 0.003 φ 0.763 → 0.750. Grade 60: 0.00207 → **0.00200**: at ε_t = 0.0035 φ = 0.75 + 0.15(0.0035 − 0.002)/0.003 = 0.823 → 0.825.
+
+### CBC1. (6) Crack control with one tension bar   [new check, was N/A; ACI]
+- **Where:** `detailing()`, `dCrack` (`one`). **Provision:** ACI 318-19 24.3.3 (the width of the extreme tension face may not exceed the spacing limit of Table 24.3.2). AASHTO 5.6.7 has no such rule: N/A as before.
+- **Check case:** b_w 16, 1-#11, cover 2, #4: f_s = 40: min(15 − 2.5(2.5), 12) = 8.75 in; 16 in > 8.75 in: N/A → **FAIL**.
+
+### CBRC. (7) One list of checks per load combination   [no new formula; the combination status can change from PASS to FAIL]
+- **Where:** `cbcRowChecks(r)` (new) → `r.chk`; `computeAll()` (`dcT`, `worst`), `allChecks()`, Summary matrix (torsion in both codes; AASHTO "Long. steel" and "Min. steel" columns), Validation tab (every failing `r.chk` and the deflection), Torsion table (three D/C columns), D/C chart, Report rows.
+- **Before:** `worst=Math.max(dcM,dcV_eff,dcT,detWorst,szA?szA.dcr:0)` with ACI `dcT` = the torsional strength alone. Left out: ACI 22.7.7.1 and V + T, AASHTO 5.7.3.5 and 5.6.3.3. The header chip had them. **After:** the largest of all.
+- **Check case:** the CBOL case: combination worst 0.833 → **1.704**.
+
+### CBOT. (8) Loads left out (ACI 5.3.2): also for T_u and for the other sign of M_u   [adds rows]
+- **Where:** `cbcBuildCombos(svc,opt)`, `cbcOmitWhy()` (new), rules text. A row with loads left out is made where |M_u|, |V_u| **or |T_u|** (when torsion is used) grows, and one more where it gives the largest positive or negative M_u of the whole table.
+- **Provision:** ACI 318-19 5.3.2 (the effect of loads not acting at the same time is investigated).
+- **Check cases:** T: D 50, L_r −30: 1.2D + 1.6L + 0.5L_r: T_u 45 → row "L_r omitted" **60**. M: D −20, L +20, L_r = S = R = −40: largest positive M_u was −12 (no positive moment at all) → **+8** (1.2(−20) + 1.6(20), L_r omitted).
+
+### CBCT. (9) Lateral support of the compression bars   [new checks `dCompS`, `dCompB`]
+- **Where:** `detailing()`. Applies where the compression bars are needed: φM_n without them < |M_u|, or (ACI) ε_t meets 9.3.3.1 only with them. Slabs: N/A with a note. Not checked, stated: which bars a corner holds (9.7.6.4.4).
+- **Provision:** ACI 318-19 9.7.6.4.1 to .4: #3 for bars to #10, #4 above; s ≤ min(16d_b, 48d_s, least dimension). AASHTO 5.10.5 → 5.10.4.3: same sizes, s ≤ min(least dimension, 12 in).
+- **Check case:** b_w 12, h 24, 8-#9 in two layers, 2-#6 top, #3 at 13 in, M_u 480: s_max = min(12, 18, 12) = 12 in: not checked → **13 > 12 FAIL**; #3 for #6: OK. AASHTO with #11 top bars: 0.375 < 0.500 in **FAIL**.
+
+### CBFW. (10) Effective flange width   [new checks `dFlgW`, `dFlgT`, ACI]
+- **Where:** `detailing()`, Section Geometry inputs (flange condition, s_w, ℓ_n), `cbcFlgIn()`. b_f is still used as entered; the check fails where it is over the limit. s_w or ℓ_n blank: that term is not checked, and the check says so.
+- **Provision:** ACI 318-19 Table 6.3.2.1 (each side the least of 8h_f, s_w/2, ℓ_n/8; one side 6h_f, s_w/2, ℓ_n/12); 6.3.2.2 (isolated: h_f ≥ 0.5b_w, b_f ≤ 4b_w). AASHTO 4.6.2.6: a note only.
+- **Check case:** b_w 14, h_f 6, b_f 60, s_w 46, ℓ_n 20 ft: 14 + 2 min(48, 23, 30) = **60 in** OK; one side 14 + min(36, 23, 20) = **34 in** FAIL; isolated 4(14) = 56 in FAIL, h_f 6 < 7 FAIL.
+
+### CBTB. (11) Diameter of the longitudinal torsion bars   [new check `dTorDb`]
+- **Where:** `detailing()`, input "Size of the A_ℓ bars". **Provision:** ACI 318-19 9.7.5.2 (was cited as 9.7.6.3.4): d_b ≥ max(0.042s, 3/8 in). Size not entered: N/A with the minimum stated.
+- **Check case:** s 10: 0.420 in; #3 = 0.375: **FAIL**.
+
+### CBTH. (12) Minimum depth where the deflection check passes   [less conservative, as the table allows]
+- **Where:** `cbcMinHDefl()` (new), `detailing()` `dMinH`. **Provision:** ACI 318-19 9.3.1.1 with 9.3.2.1 (7.3.1.1 with 7.3.2.1 for slabs): the table applies unless the calculated deflection limits are satisfied. Used only where the deflection check is for the same span and support condition, leaves out no moment typed by hand, and passes; otherwise the row says why not.
+- **Check case:** 12 × 18, 4-#9, simple span 28 ft: h_min = 28(12)/16 = 21 in. w_D = w_L = 0.15 klf: deflection D/C 0.207 and 0.558: FAIL → **N/A (not required, 9.3.2.1)**. w_D = w_L = 0.5 klf (2.37), or M_D = 5 kip-ft typed: still **FAIL**.
+
+### CBLE. (13) Crack control, lightweight concrete: E_c   [ACI, λ < 1, "calculated f_s" only; f_s larger]
+- **Where:** `serviceSteelStress()`. Before E_c = 57,000√f′c. After `cbcDeflE()`: w_c^1.5·33√f′c, w_c of Minimum Thickness or 90 pcf (the low end of the range) when not entered, as the deflection check. **Provision:** ACI 318-19 19.2.2.1(a); (b) is for normalweight concrete.
+- **Check case:** f′c 4, w_c 90: 3,605 → 90^1.5(33)√4000 = **1,782 ksi**, n 8.04 → 16.27.
+
+### CBFY. (14) f_y above 100 ksi is an input error   [was a warning]
+- **Where:** `validate()`. ACI 318-19 Table 20.2.2.4(a); AASHTO 5.4.3.1. The ACI warning above 80 ksi now says what the table says (100 ksi, except moment frames resisting earthquake effects). **Check case:** f_y 101: results shown → **INPUT INVALID**.
+
+### CBAR and citations. (15)   [text only]
+- 22.5.10.5.3 → **22.5.8.5.3** (V_s, 3 places); 9.7.6.3.4 → **9.7.5.2**; AASHTO mode cited ACI 22.2, 20.2.2.1 and 21.2.2.1 in the flexure steps → AASHTO **5.6.2.1, 5.6.2.2, 5.6.3.2.5** (`cbcFxRef`), and ACI 24.3.4 in the crack control → **5.6.7**.
+
+### ASRF. (16, 17, 18, 19) ASD Beam Calcs: no rating without a live load moment   [status only; every RF with M_LL+I > 0 unchanged]
+- **Where:** `compute()` (`rf_inv`, `rf_op`), `asdLv()`, `asdNoLL()`, `asdLvs()`, `asdRptSt()` (new), chip, Summary, Analysis tab, check panel, Report; `defaultState()`.
+- **Before:** M_LL+I = 0 gave RF = ∞: "RF — ✓", "Section rates adequately", even with M_DL 400 against M_all 25.9 kip-ft. **After:** "NOT RATED"; M_DL above M_all: **FAIL** ("M_DL > M_all") with or without a live load. A negative M_LL+I is not rated (it gave a negative or reversed RF). New pages start with blank moments (were 250 and 400: RF −0.56 before anything was entered); saved files keep theirs.
+- Notes added (tab, input card, Report): sign of the moments in the negative sense; M_LL+I includes impact and distribution (MBE 4th Ed. 6B.6.4, 6B.6.3); Eq. 6B.4.1-1.
+- **Pinned (19):** the T-beam of MBE Example A2B: M 254.5 / 353.4 kip-ft, RF **0.92 / 1.55** (n = 9, stem included); by hand with n = 10 and the stem neglected 253.5 / 352.1, 0.91 / 1.54.
+
+### DSE. (20) Development & Splice: the coating factor 1.2 against c_b   [REVIEW line; ℓ_d still uses the factor selected]
+- **Where:** `coatCheck()`, `coatBlock()`, `rbCoat()` (new), `validate()`, `buildDashboard()`. **Provision:** ACI 318-19 Table 25.4.2.5, AASHTO 5.10.8.2.1b: 1.5 where the cover is less than 3d_b or the clear spacing less than 6d_b. c_b is measured to the bar centre, so both limits are c_b ≥ 3.5d_b.
+- **Check case:** #8, c_b 1.5 < 3.5 in, "1.2": no message → **REVIEW**, ℓ_d **56.9 → 71.2 in** stated (AASHTO 63.1 → 78.8 in).
+
+### DSR. (21) Bar Schedule: factors of each size   [changes rows of the other sizes]
+- **Where:** `schedRows()`, `schedNotes()` (new), `tabBatch()`, Report. With 1.2 selected, another size with c_b < 3.5d_b takes 1.5 (mark ¹); the selected size keeps the values of its tabs (mark ²). Class A is for the selected bar's A_s only: the other sizes take Class B, and the class is printed. A note says which inputs (c_b, A_tr, s, n) are common to every row.
+- **Check case:** c_b 1.5, "1.2": #9 72.4 → **90.5 in**. Class A, uncoated: #9 60.4 (A) → **78.5 in (B)**.
+
+### DSH. (22, 23, 25) Hook factors and ties: text   [no value changes]
+- ψ_o = 1.0: a **column** core with side cover ≥ 2.5 in, or side cover ≥ 6d_b (Table 25.4.3.2); "or structural-wall core" removed. #8 in a wall core with less than 6d_b: 23.9 (1.0) → 29.9 in (1.25), to be selected by the user. ψ_r = 1.0: A_th ≥ 0.4A_hs or s ≥ 6d_b, #11 and smaller, now stated at the box. 25.4.3.4 (ties at a discontinuous end, ≤ 3d_b, the first within 2d_b) stated on the tab, at the input and in the Report; not checked.
+
+### DSB. (24) ACI tension lap splices: the 12 in minimum of ℓ_d is not multiplied   [less conservative for short bars]
+- **Where:** `calcTensSplice()` (`ldBase`), Tension Splice tab, Report. **Provision:** ACI 318-19 25.5.2.1: Class B the greater of 1.3ℓ_d and 12 in, with ℓ_d of 25.4.2.1(a) (without the 12 in of (b)). AASHTO 5.10.8.4.3a unchanged.
+- **Check case:** #3, f′c 4, f_y 60, c_b 1.5: ℓ_d by (a) = 8.54 in: 1.3(12) = 15.6 → max(11.10, 12) = **12.0 in**. #8: 1.3(47.43) = 61.7 in, unchanged.
+
+### Citations of Development & Splice. (26)   [text only]
+- Compression laps of different bar sizes 25.5.5.2 → **25.5.5.4**; cap 1.7 on ψ_tψ_e 25.4.2.4 → **Table 25.4.2.5, footnote**; λ_rc: the expression is Eq. 5.10.8.2.1c-**2**, its limits c-**1** (were the other way round).
+
+- **Saved data (§5):** no key or format changed. New optional fields: `sec.bfSide` ("both"), `sec.bfSw`, `sec.bfLn` (0), `tor.AlSize` (""); a file without them opens with these defaults, i.e. "not entered" (tested). An old file can show corrected results.
+- **How verified:** new `tests/smoke/cbc-review-2026-12.mjs`: the check cases above; run against the code before, 30 of its 35 checks fail; the other five are the unchanged values. Every number of `CC` and `allChecks()` old against new for six sections in both codes: the only differences are those of this entry; ASD ratings with a live load and the development lengths of three input sets are the same. All `cbc-*` and `rebar-*` smokes, `dxf-print-sheets`, `phone-layout` (cbc, aci), `decimal-entry`; engine `cbc-*`, `shared-aashto-hook`; `check-syntax`. Expected value changed: `tests/engine/cbc-deflection.test.mjs`, crack-control E_c of lightweight concrete (CBLE). `project-library`: its "identical to main" comparisons differ by design for Beam Capacity and ASD; the rest passes, and Development & Splice is identical.
+- **Other copies:** none. `Spread Footing.html`, `Light Pole and Sign Post.html`, `Retaining Wall Designer.html` and `BasePlateAnchorDesigner.html` have their own development-length code (Table 25.4.2.5), not compared here.
+
+**Exact before / after code** (`@@ -line,count +line,count @@ function`; line numbers of the unescaped frame)
+
+**Beam Capacity frame (`suite-frame-capacity`)**
+
+````diff
+@@ -651,3 +651,3 @@ CBC_LD_KEYS
+ const CBC_LD_KEYS=["D","L","Lr","S","R","W","E"];
+-function cbcBuildCombos(svc){
++function cbcBuildCombos(svc,opt){
+   const C=(svc&&svc.cases)||{}, rev=(svc&&svc.rev)||{}, fL=(svc&&svc.l05)?0.5:1.0;
+@@ -667,3 +667,3 @@ cbcBuildCombos
+   tpl("5.3.1g",[[["D",0.9],["E",1.0]]]);
+-  const rows=[], sig={};
++  const rows=[], sig={}, opp=[], tuOn=!!(opt&&opt.tu);   /* CBOT: opt.tu = T_u is used by the checks */
+   T.forEach(t=>{
+@@ -680,3 +680,3 @@ cbcBuildCombos
+          Every non-empty subset of the row's variable loads (not D; non-zero cases; at most 4, so at most 15 subsets) is left out; the
+-         row is added where that increases |M_u| or |V_u| over the full row (each checked on its own), right after its full row, smaller
++         row is added where that increases |M_u| or |V_u| (or |T_u|, CBOT) over the full row (each checked on its own), right after its full row, smaller
+          subsets first, named "<full row>, <loads> omitted" (e.g. "…, L and W omitted"). Same skipping rule as above. */
+@@ -686,9 +686,13 @@ cbcBuildCombos
+       subs.forEach(om=>{
+-        const t2=terms.filter(y=>om.indexOf(y)<0), s2=a=>t2.reduce((s,y)=>s+y.f*y.s*val(y.k,a),0), M2=s2("M"), V2=s2("V");
++        const t2=terms.filter(y=>om.indexOf(y)<0), s2=a=>t2.reduce((s,y)=>s+y.f*y.s*val(y.k,a),0), M2=s2("M"), V2=s2("V"), T2=s2("T");
+         const why=[]; if(Math.abs(M2)>Math.abs(r.Mu)+1e-9) why.push("M"); if(Math.abs(V2)>Math.abs(r.Vu)+1e-9) why.push("V");
+-        if(!why.length) return;
+-        const ls=om.map(x=>lab[x.k]), oTx=ls.length<3?ls.join(" and "):ls.slice(0,-1).join(", ")+" and "+ls[ls.length-1];
++        /* CBOT (2026-12-24, engineer decision): also where |T_u| grows (only where T_u is used), and, over the whole table, the row
++           with the largest moment of each sign where no row above reaches it (opp, added below): the other face is then in tension. */
++        if(tuOn&&Math.abs(T2)>Math.abs(r.Tu)+1e-9) why.push("T");
++        const mk=w=>{ const ls=om.map(x=>lab[x.k]), oTx=ls.length<3?ls.join(" and "):ls.slice(0,-1).join(", ")+" and "+ls[ls.length-1]; return {ls,oTx,why:w}; };
++        if(!why.length){ if(M2*r.Mu<-1e-9) opp.push({r,om,t2,M2,V2,T2,mk}); return; }
++        const {oTx}=mk(why);
+         const k2=t.eq+"|"+t2.filter(y=>!zero(y.k)).map(y=>y.k+":"+y.f+":"+y.s).join(","), nm=name+", "+oTx+" omitted";
+         if(sig[k2]){ sig[k2].merged.push(nm); return; }
+-        const o={eq:t.eq,terms:t2,Mu:M2,Vu:V2,Tu:s2("T"),name:nm,merged:[],omit:oTx,omitK:om.map(x=>x.k),why,of:name,full:{Mu:r.Mu,Vu:r.Vu}};
++        const o={eq:t.eq,terms:t2,Mu:M2,Vu:V2,Tu:T2,name:nm,merged:[],omit:oTx,omitK:om.map(x=>x.k),why,of:name,full:{Mu:r.Mu,Vu:r.Vu,Tu:r.Tu}};
+         sig[k2]=o; rows.push(o);
+@@ -697,2 +701,8 @@ cbcBuildCombos
+   });
++  [1,-1].forEach(s=>{   /* CBOT: the largest +M_u and the largest −M_u */
++    const top=rows.reduce((a,x)=>Math.max(a,s*x.Mu),0), b=opp.reduce((a,x)=>s*x.M2>(a?s*a.M2:0)+1e-9?x:a,null);
++    if(!b||s*b.M2<=top+1e-9) return;
++    const {oTx}=b.mk(["S"]), o={eq:b.r.eq,terms:b.t2,Mu:b.M2,Vu:b.V2,Tu:b.T2,name:b.r.name+", "+oTx+" omitted",merged:[],omit:oTx,omitK:b.om.map(x=>x.k),why:["S"],of:b.r.name,full:{Mu:b.r.Mu,Vu:b.r.Vu,Tu:b.r.Tu}};
++    let i=rows.indexOf(b.r)+1; while(i<rows.length&&rows[i].of===b.r.name&&rows[i].eq===b.r.eq) i++;
++    rows.splice(i,0,o); });
+   return rows;
+@@ -758,3 +768,3 @@ cbcSvcOn
+ /* the combinations the checks use: built from the load cases (service mode) or as typed (factored mode, unchanged) */
+-function cbcCombos(){ return cbcSvcOn()?cbcBuildCombos(cbcSvcEff()).map(r=>({name:r.name,Mu:r.Mu,Vu:r.Vu,Tu:r.Tu,gen:r})):S.combos; }
++function cbcCombos(){ return cbcSvcOn()?cbcBuildCombos(cbcSvcEff(),{tu:cbcTuUsed()}).map(r=>({name:r.name,Mu:r.Mu,Vu:r.Vu,Tu:r.Tu,gen:r})):S.combos; }
+ const CBC_LD_SYM={D:"D",L:"L",Lr:"L_r",S:"S",R:"R",W:"W",E:"E"};
+@@ -769,2 +779,6 @@ cbcLdTex
+ }
++/* CBOT: why a row with loads left out is there, as text (Load Combinations tab and Report) */
++function cbcOmitWhy(g){ const q={M:"Mu",V:"Vu",T:"Tu"}, up=g.why.filter(a=>q[a]);
++  return (up.length?"leaving it out increases "+up.map(a=>"|"+a+"_u| from "+fmt(Math.abs(g.full[q[a]]))+" to "+fmt(Math.abs(g[q[a]]))).join(" and "):"")+
++    (g.why.indexOf("S")>=0?"leaving it out changes the sense of bending, M_u from "+fmt(g.full.Mu)+" to "+fmt(g.Mu)+" kip-ft: the largest "+(g.Mu<0?"negative":"positive")+" moment of all rows":""); }
+ function cbcEqLetter(eq){ return eq.slice(-1); }
+@@ -784,3 +798,3 @@ defaultState
+     defl:{mem:"floorDmg",sus:0,dur:60},   /* CBDF: deflection, member type (Table 24.2.2), sustained part of the live load (%), duration (months) */
+-    sec:{type:"rect",bw:12,h:18,bf:36,hf:6,asminSupport:"determinate"},   /* asminSupport: CBM4, ACI 9.6.1.2 flange in tension */
++    sec:{type:"rect",bw:12,h:18,bf:36,hf:6,asminSupport:"determinate",bfSide:"both",bfSw:0,bfLn:0},   /* bfSide, bfSw (in), bfLn (ft): CBFW, 0 = not entered */   /* asminSupport: CBM4, ACI 9.6.1.2 flange in tension */
+     mat:{fc:4,fy:60,fyt:60,dagg:1.0,lambda:1.0,gamma3:0.67,fyt100:false,wc:0},   /* wc: CBL7b, AASHTO unit weight (kcf), 0 = not entered */
+@@ -792,3 +806,3 @@ defaultState
+     skin:{size:"",s:0},   /* CBM3: skin bars on each side face ("" = none entered) */
+-    tor:{present:true,Al:0,theta:45,kind:"equilibrium"},
++    tor:{present:true,Al:0,theta:45,kind:"equilibrium",AlSize:""},   /* AlSize: CBTB, "" = not entered */
+     crack:{check:true,fsBasis:"code",fs:40,gammaE:1.0,MsPos:0,MsNeg:0},
+@@ -944,2 +958,12 @@ aashtoEtl
+ function aashtoEtl(fy){ return fy<=75 ? 0.005 : Math.min(0.008,0.005+0.003*(fy-75)/25); }
++/* CBEC (2026-12-24, engineer decision; closes CBC-O4): AASHTO LRFD 10th Ed. 5.6.2.1, compression-controlled strain limit:
++   f_y/E_s but not over 0.002 for f_y <= 60 ksi, 0.004 at 100 ksi, linear between (was f_y/E_s for every grade). */
++function aashtoEcl(fy){ return fy<=60 ? Math.min(fy/ES,0.002) : Math.min(0.004,0.002+0.002*(fy-60)/40); }
++/* CBAR (2026-12-24): the AASHTO article of the strain-compatibility steps, which cited ACI in both codes (display only) */
++const CBFX={"ACI 22.2.1.2":"AASHTO 5.6.2.1","ACI 20.2.2.1":"AASHTO 5.6.3.2.5","ACI 22.2.2.4.3":"AASHTO 5.6.2.2","ACI 22.2.1.1":"AASHTO 5.6.2.1","ACI 21.2.2.1":"AASHTO 5.6.2.1"};
++function cbcFxRef(r){ return S.code==='AASHTO'&&CBFX[r]||r; }
++/* the limit as worked on the Flexure tab */
++function cbcEclTex(fy){ const v=fmt(aashtoEcl(fy),5);
++  return fy<=60?`\\varepsilon_{cl} = \\min(f_y/E_s,\\;0.002) = \\min(${fmt(fy/ES,5)},\\;0.002) = ${v}\\quad\\text{(5.6.2.1)}`
++    :`\\varepsilon_{cl} = 0.002+0.002\\dfrac{f_y-60}{40} = 0.002+0.002\\dfrac{${fmt(fy)}-60}{40} = ${v}\\quad\\text{(5.6.2.1; 0.004 at 100 ksi)}`; }
+ function phiFlex(et,fy,code){
+@@ -948,7 +972,7 @@ phiFlex
+     /* AASHTO LRFD 10th Ed. 5.6.2.1: tension-controlled limit 0.005 for fy <= 75 ksi, 0.008 at fy = 100 ksi,
+-       linear between (was 0.005 for every grade). Compression-controlled limit fy/Es (unchanged). */
+-    const etlA=aashtoEtl(fy);
++       linear between (was 0.005 for every grade). Compression-controlled limit aashtoEcl (CBEC). */
++    const etlA=aashtoEtl(fy), eclA=aashtoEcl(fy);
+     if(et>=etlA) return {phi:0.90,cls:"Tension Controlled"};
+-    if(et<=ety)   return {phi:0.75,cls:"Compression Controlled"};
+-    return {phi:0.75+0.15*(et-ety)/(etlA-ety),cls:"Transition"};
++    if(et<=eclA)  return {phi:0.75,cls:"Compression Controlled"};
++    return {phi:0.75+0.15*(et-eclA)/(etlA-eclA),cls:"Transition"};
+   }
+@@ -1050,3 +1074,4 @@ torsion
+   const Tth=1.0*lam*rtT*(Acp*Acp/pcp)/1000;        /* kip-in, 22.7.4.1 */
+-  const Tcr=4.0*lam*rtT*(Acp*Acp/pcp)/1000;        /* kip-in, 22.7.5.1 */
++  const TF=cbcTorFlg();                            /* CBTF: A_cp, p_cp with the overhanging flange (9.2.4.4) */
++  const Tcr=4.0*lam*rtT*(TF.Acp*TF.Acp/TF.pcp)/1000;   /* kip-in, 22.7.5.1; CBTF: was the web alone */
+   /* ACI 22.7.3: where torsion arises from compatibility in an indeterminate
+@@ -1073,4 +1098,9 @@ torsion
+   /* minimums */
+-  const Av_s=S.stir.present?(S.stir.legs*REBAR[S.stir.size].a)/s:0;
+-  const comb=Av_s+2*At_s;
++  /* CBOL (2026-12-24, engineer decision): ACI 318-19 R9.5.4.3 and R9.6.4.2: with more than two legs only the legs next to the
++     sides of the beam count in (A_v + 2A_t)/s; the interior legs do not resist torsion. nOut = the legs counted. The stirrup
++     provided serves both A_v and 2A_t, so (A_v + 2A_t)/s provided is the area of those legs over s, once (comb was A_v/s of all
++     legs plus 2A_t/s, the outer legs twice). */
++  const nOut=Math.min(2,S.stir.legs);
++  const Av_s=S.stir.present?(nOut*REBAR[S.stir.size].a)/s:0;
++  const comb=Av_s;
+   const combMin=Math.max(0.75*rt*bw/(fyt*1000),50*bw/(fyt*1000));
+@@ -1082,3 +1112,3 @@ torsion
+   /* 9.6.4.3: A_l,min = lesser of (a) [A_t/s] and (b) [25b_w/f_yt], i.e. the larger of the two credits */
+-  const AlT1=5*rt*Acp/(fyl*1000);
++  const AlT1=5*rt*TF.Acp/(fyl*1000);           /* CBTF: A_cp by 9.2.4.4 (flange included; larger A_l,min); was the web alone */
+   const AtsCredit=Math.max(At_s,AtsFloor);
+@@ -1101,3 +1131,3 @@ torsion
+   const comb_req = Av_s_req + 2*At_s_req;
+-  const comb_prov = Av_s;                                        /* legs*a/s */
++  const comb_prov = Av_s;                                        /* CBOL: the outer legs, nOut*a/s */
+   const combVT_OK = negligible || comb_req <= comb_prov + 1e-9;
+@@ -1108,3 +1138,3 @@ torsion
+     vV,vT,lhs,rhs,sizeOK:lhs<=rhs,
+-    Av_s,comb,combMin,combMinOK:comb>=combMin-1e-9,
++    Av_s,nOut,TF,comb,combMin,combMinOK:comb>=combMin-1e-9,
+     Al_min,AlMinOK:Al>=Al_min-1e-9,
+@@ -1114,2 +1144,16 @@ torsion
+     dbMin:Math.max(0.042*s,0.375)};
++}
++
++/* CBTF (2026-12-24, engineer decision; reverses CBC-O10 for T_cr): ACI 318-19 9.2.4.4, a beam cast with a slab: A_cp and p_cp of
++   the torsional design include an overhanging flange on each side equal to the larger projection of the beam above or below the
++   slab, not over 4h_f; (b) neglected where A_cp²/p_cp comes out smaller than without it. The flange is at the top of this
++   section, so the projection below it is h − h_f. Taken here not over the overhang entered, (b_f − b_w)/2. Used for T_cr (the
++   compatibility reduction of T_u, 22.7.3.2) and the A_cp of A_l,min (9.6.4.3), where the web alone is unconservative; the
++   threshold T_th keeps the web alone (smaller, conservative). */
++function cbcTorFlg(){
++  const {bw,h,bf,hf,type}=S.sec, A0=bw*h, p0=2*(bw+h);
++  if(type!=='tee'||!(bf>bw)||!(hf>0)) return {tee:false,use:false,bo:0,Acp:A0,pcp:p0};
++  const ns=(S.code==='ACI'&&S.sec.bfSide==="one")?1:2;   /* CBFW: slab on one side */
++  const proj=h-hf, lim=4*hf, ent=(bf-bw)/ns, bo=Math.min(proj,lim,ent), A=A0+ns*bo*hf, pc=p0+2*ns*bo, use=A*A/pc>=A0*A0/p0;
++  return {tee:true,use,ns,proj,lim,ent,bo,AcpF:A,pcpF:pc,r0:A0*A0/p0,rF:A*A/pc,Acp:use?A:A0,pcp:use?pc:p0};
+ }
+@@ -1172,3 +1216,3 @@ serviceSteelStress
+   if(!(Ms>0)) return null;
+-  const E=Eov||concreteE(), n=ES/E.Ec;
++  const E=Eov||(S.code==='ACI'?cbcDeflE():concreteE()), n=ES/E.Ec;   /* CBLE (2026-12-24, engineer decision): ACI, lightweight: E_c = w_c^1.5·33√f'c (19.2.2.1(a)) as the deflection check (was 57,000√f'c); normalweight unchanged */
+   const G=layerGeom(neg);
+@@ -1209,3 +1253,3 @@ fsDeriv
+    ["n = \\dfrac{E_s}{E_c}",`n = \\dfrac{29{,}000}{${fmt(SS.Ec,0)}} = ${fmt(SS.n,2)}`,
+-    "Modular ratio used to transform the reinforcement into equivalent concrete."],
++    "Modular ratio used to transform the reinforcement into equivalent concrete."+(S.code==='ACI'&&S.mat.lambda<1?" Lightweight concrete: w_c = "+fmt(S.minh.wc>0?S.minh.wc:90,0)+" pcf"+(S.minh.wc>0?" as entered under Minimum Thickness.":", the low end of the range (none entered under Minimum Thickness): the lowest E_c and the larger f_s."):"")],
+    ["\\sum A_{tr}\\,\\bar y = 0\\;\\text{about the neutral axis}",
+@@ -1357,2 +1401,16 @@ cbcDetRel
+ }
++function cbcFlgIn(){ const o={both:"Slab on both sides",one:"Slab on one side (L-beam)",iso:"Isolated T-beam"}, s=S.sec.bfSide||"both";   /* CBFW: the inputs of the effective width check */
++  return [["Flange (effective width, 6.3.2)",o[s]||o.both,""]].concat(s==="iso"?[]:[["Clear distance to the next web, s_w",S.sec.bfSw>0?fmt(S.sec.bfSw):"not entered",S.sec.bfSw>0?"in":""],["Clear span, ℓ_n",S.sec.bfLn>0?fmt(S.sec.bfLn):"not entered",S.sec.bfLn>0?"ft":""]]); }
++/* CBTH (2026-12-24, engineer decision): ACI 318-19 9.3.1.1 / 7.3.1.1: the table of minimum depths applies unless the calculated
++   deflection limits of 9.3.2 / 7.3.2 are satisfied. The Deflection check stands in for it only where it is for the same span and
++   support, leaves out no moment entered by hand, and passes. */
++function cbcMinHDefl(){
++  const R=cbcDeflX(), slb=cbcSlab(), a=slb?"7.3.2.1":"9.3.2.1"; if(!R.on) return {use:false,tx:"The deflection check that could stand in for the table ("+a+") is not calculated: line loads and span are needed (Loads, service mode)."};
++  const sp=+S.minh.span||0, sup=S.minh.sup, why=[];
++  if(Math.abs(R.X.Lc-sp)>0.01*sp) why.push("its span ("+fmt(R.X.Lc)+" ft) is not the span entered here ("+fmt(sp)+" ft)");
++  if(sup!==(R.cant?"cant":"simple")) why.push("it is for a "+(R.cant?"cantilever":"simple span")+", not the support condition entered here");
++  if(R.ent.length) why.push("the moment entered by hand for case "+R.ent.join(", ")+" is not in it");
++  if(!R.chk.every(c=>c.ok)) why.push("it is not satisfied");
++  const dc=R.chk.map(c=>(c.id==="deflI"?"immediate ":"after attachment ")+fmt(c.dcr)).join(", ");
++  return {use:!why.length,dc,tx:"The deflection check (Serviceability tab; D/C "+dc+") does not stand in for the table ("+a+"): "+why.join("; ")+"."}; }
+ function detailing(F,sh,neg,govMu,Vu,tor,torD){
+@@ -1370,2 +1428,20 @@ detailing
+
++  /* CBFW (2026-12-24, engineer decision): ACI 318-19 6.3.2.1, effective overhang of a T-beam flange beyond the web: flange both sides,
++     each the least of 8h_f, s_w/2, ℓ_n/8; flange one side, the least of 6h_f, s_w/2, ℓ_n/12; isolated T (6.3.2.2): h_f ≥ 0.5b_w,
++     b_f ≤ 4b_w. s_w (clear distance to the adjacent web) and ℓ_n (clear span) are optional inputs; the terms left blank are named. */
++  if(code==='ACI'&&S.sec.type==='tee'){
++    const side=S.sec.bfSide||"both", bf=S.sec.bf, hf=S.sec.hf, sw=+S.sec.bfSw||0, ln=+S.sec.bfLn||0;
++    if(side==="iso"){
++      add("dFlgW","Effective flange width","ACI 6.3.2.2",bf,4*bw,"\\le","in",bf<=4*bw+1e-6,[["b_f\\le 4b_w",`${fmt(bf)}\\text{ in}\\;${bf<=4*bw+1e-6?"\\le":">"}\\;4(${fmt(bw)})=${fmt(4*bw)}\\text{ in}`,"Isolated T-beam."]]);
++      add("dFlgT","Flange thickness, isolated T-beam","ACI 6.3.2.2",hf,0.5*bw,"\\ge","in",hf>=0.5*bw-1e-6,[["h_f\\ge 0.5b_w",`${fmt(hf)}\\text{ in}\\;${hf>=0.5*bw-1e-6?"\\ge":"<"}\\;0.5(${fmt(bw)})=${fmt(0.5*bw)}\\text{ in}`,"Isolated T-beam."]]);
++    } else {
++      const one=side==="one", kh=one?6:8, kl=one?12:8, t=[[kh*hf,kh+"h_f",`${kh}(${fmt(hf)})`]];
++      if(sw>0) t.push([sw/2,"s_w/2",`${fmt(sw)}/2`]); if(ln>0) t.push([ln*12/kl,"\\ell_n/"+kl,`${fmt(ln)}(12)/${kl}`]);
++      const ov=Math.min(...t.map(x=>x[0])), lim=bw+(one?1:2)*ov, miss=[sw>0?"":"s_w (clear distance to the adjacent web)",ln>0?"":"ℓ_n (clear span)"].filter(Boolean);
++      add("dFlgW","Effective flange width","ACI 6.3.2.1",bf,lim,"\\le","in",bf<=lim+1e-6,
++        [["\\text{overhang}\\le\\min("+t.map(x=>x[1]).join(",\\;")+")","\\min("+t.map(x=>x[2]).join(",\\;")+`)=${fmt(ov)}\\text{ in}`,"Table 6.3.2.1, flange on "+(one?"one side":"each side")+" of the web."+(miss.length?" Not checked, not entered (Section Geometry): "+miss.join(" and ")+"; the limit can be smaller.":"")],
++         [`b_{f,max}=b_w+${one?"":"2"}(\\text{overhang})`,`${fmt(bw)}+${one?"":"2"}(${fmt(ov)})=${fmt(lim)}\\text{ in}\\;${bf<=lim+1e-6?"\\ge":"<"}\\;b_f=${fmt(bf)}\\text{ in}`,""]]);
++    }
++  }
++
+   /* outer-layer bar clear spacing */
+@@ -1373,20 +1449,27 @@ detailing
+   const outer=T.length?T.reduce((a,b)=>a.d>b.d?a:b):null;
+-  if(outer && (outer.n>1||cbcSlab())){
+-    const slS=cbcSlab()&&outer.s>0;   /* CBSB: slab, clear spacing = s − d_b */
+-    const sClear=slS?outer.s-outer.db:(bw-2*cc-2*ds-outer.n*outer.db)/(outer.n-1);
+-    const sMin = code==='ACI' ? Math.max(1.0,outer.db,(4/3)*dagg)
+-                              : Math.max(1.5*outer.db,1.5*dagg,1.5);
++  /* CBSP (2026-12-24, engineer decision): every layer of both faces (was the outermost tension layer only). ACI 318-19 25.2.1 and
++     AASHTO 5.10.3.1.1 are written for the bars of any horizontal layer. The bars of a beam layer are taken evenly spread between the
++     stirrup legs of the web, as the section figure draws them. The row shows the layer with the largest required / provided. */
++  const spR=F.detail.filter(L=>L.n>1||(cbcSlab()&&L.s>0)).map(L=>{
++    const slS=cbcSlab()&&L.s>0;   /* CBSB: slab, clear spacing = s − d_b */
++    const sClear=slS?L.s-L.db:(bw-2*cc-2*ds-L.n*L.db)/(L.n-1);
++    const t=code==='ACI'?[1.0,L.db,(4/3)*dagg]:[1.5*L.db,1.5*dagg,1.5], sMin=Math.max(...t);
++    return {L,slS,sClear,sMin,t,ok:sClear>=sMin-1e-6,r:sClear>1e-12?sMin/sClear:1e9-sClear,nm:"layer "+(L.i+1)+", "+(L.face==="tension"?"bottom":"top")+" face"}; });
++  if(spR.length){
++    const w=spR.reduce((a,x)=>x.r>a.r?x:a), oL=w.L, sMin=w.sMin;
+     const govTerm = code==='ACI'
+-      ? (Math.abs(sMin-1.0)<1e-9?"1 in controls":(Math.abs(sMin-outer.db)<1e-9?"d_b controls":"4/3·d_{agg} controls"))
+-      : (Math.abs(sMin-1.5*outer.db)<1e-9?"1.5d_b controls":(Math.abs(sMin-1.5*dagg)<1e-9?"1.5d_{agg} controls":"1.5 in controls"));
+-    add("dSpace","Bar clear spacing (outer layer)",code==='ACI'?"ACI 25.2.1":"AASHTO 5.10.3.1.1",
+-      sClear,sMin,"\\ge","in",sClear>=sMin-1e-6,
+-      [slS?["s_{clear}=s-d_b",`${fmt(outer.s)}-${fmt(outer.db,3)}=${fmt(sClear)}\\text{ in}`,`#${outer.size} at ${fmt(outer.s)} in (one-way slab).`]:["s_{clear}=\\dfrac{b_w-2c_c-2d_s-n\\,d_b}{n-1}",
+-        `\\dfrac{${fmt(bw)}-2(${fmt(cc)})-2(${fmt(ds,3)})-${outer.n}(${fmt(outer.db,3)})}{${outer.n}-1}=${fmt(sClear)}\\text{ in}`,
+-        `${outer.n} bars of #${outer.size} across the web.`],
++      ? (Math.abs(sMin-1.0)<1e-9?"1 in controls":(Math.abs(sMin-oL.db)<1e-9?"d_b controls":"4/3·d_{agg} controls"))
++      : (Math.abs(sMin-1.5*oL.db)<1e-9?"1.5d_b controls":(Math.abs(sMin-1.5*dagg)<1e-9?"1.5d_{agg} controls":"1.5 in controls"));
++    add("dSpace",spR.length>1?"Bar clear spacing (every layer)":"Bar clear spacing",code==='ACI'?"ACI 25.2.1":"AASHTO 5.10.3.1.1",
++      w.sClear,sMin,"\\ge","in",w.ok,
++      [w.slS?["s_{clear}=s-d_b",`${fmt(oL.s)}-${fmt(oL.db,3)}=${fmt(w.sClear)}\\text{ in}`,`#${oL.size} at ${fmt(oL.s)} in (one-way slab), ${w.nm}.`]:["s_{clear}=\\dfrac{b_w-2c_c-2d_s-n\\,d_b}{n-1}",
++        `\\dfrac{${fmt(bw)}-2(${fmt(cc)})-2(${fmt(ds,3)})-${oL.n}(${fmt(oL.db,3)})}{${oL.n}-1}=${fmt(w.sClear)}\\text{ in}`,
++        `${oL.n} bars of #${oL.size} across the web, evenly spread between the stirrup legs (${w.nm}${spR.length>1?": the layer with the largest required / provided":""}).`],
+        code==='ACI'
+         ? ["s_{min}=\\max\\left(1\\text{ in},\\;d_b,\\;\\tfrac{4}{3}d_{agg}\\right)",
+-           `\\max\\left(1.00,\\;${fmt(outer.db,3)},\\;${fmt((4/3)*dagg,3)}\\right)=${fmt(sMin,3)}\\text{ in}`,govTerm]
++           `\\max\\left(1.00,\\;${fmt(oL.db,3)},\\;${fmt((4/3)*dagg,3)}\\right)=${fmt(sMin,3)}\\text{ in}`,govTerm]
+         : ["s_{min}=\\max\\left(1.5d_b,\\;1.5d_{agg},\\;1.5\\text{ in}\\right)",
+-           `\\max\\left(${fmt(1.5*outer.db,3)},\\;${fmt(1.5*dagg,3)},\\;1.50\\right)=${fmt(sMin,3)}\\text{ in}`,govTerm]]);
++           `\\max\\left(${fmt(1.5*oL.db,3)},\\;${fmt(1.5*dagg,3)},\\;1.50\\right)=${fmt(sMin,3)}\\text{ in}`,govTerm],
++       ...(spR.length>1?spR.filter(x=>x!==w).map(x=>[`s_{clear}=${fmt(x.sClear)}\\text{ in}\\;${x.ok?"\\ge":"<"}\\;s_{min}=${fmt(x.sMin,3)}\\text{ in}`,"",
++          "The other layers, the same way: "+x.nm+", "+cbcBarTxt(x.L,"-#")+"."]):[])]);
+   }
+@@ -1394,8 +1477,10 @@ detailing
+   /* layer clear spacing when >1 tension layer */
+-  if(T.length>1){
+-    add("dLayer","Clear distance between layers",code==='ACI'?"ACI 25.2.2":"AASHTO 5.10.3.1.2",
+-      S.layerClear,1.0,"\\ge","in",S.layerClear>=1.0-1e-6,
+-      [["s_{layer}\\ge 1\\text{ in}",`${fmt(S.layerClear)}\\text{ in}\\ge 1.00\\text{ in}`,
+-        `${T.length} tension layers are present.`]]);
+-  }
++  /* CBLY (2026-12-24, engineer decision): AASHTO 5.10.3.1.3 (was cited as 5.10.3.1.2): not less than the larger of 1.0 in and d_b
++     (was 1.0 in). ACI 25.2.2: 1 in. Either face with two or more layers (was the tension face of the combination). */
++  { const by=f=>F.detail.filter(L=>L.face===f), two=[by('tension'),by('compression')].filter(x=>x.length>1), A=code!=='ACI';
++    if(two.length){ const dbL=Math.max(...two.map(x=>Math.max(...x.map(L=>L.db)))), sL=A?Math.max(1.0,dbL):1.0, okL=S.layerClear>=sL-1e-6;
++      add("dLayer","Clear distance between layers",A?"AASHTO 5.10.3.1.3":"ACI 25.2.2",S.layerClear,sL,"\\ge","in",okL,
++        [...(A?[["s_{layer,min}=\\max(1.0\\text{ in},\\;d_b)",`\\max(1.00,\\;${fmt(dbL,3)})=${fmt(sL,3)}\\text{ in}`,"d_b of the largest bar in the layers."]]:[]),
++         [A?"s_{layer}\\ge s_{layer,min}":"s_{layer}\\ge 1\\text{ in}",`${fmt(S.layerClear)}\\text{ in}\\;${okL?"\\ge":"<"}\\;${fmt(sL,A?3:2)}\\text{ in}`,
++          two.map(x=>x.length+" layers at the "+(x[0].face==="tension"?"bottom":"top")+" face").join("; ")+". The clear spacing between layers entered (Reinforcement Layers) is compared; a depth typed with Set d is not."]]); } }
+
+@@ -1520,3 +1605,7 @@ detailing
+       L.push(["h \\ge h_{min}",`${fmt(h)}\\text{ in}\\ ${h>=hmin-1e-9?"\\ge":"<"}\\ ${fmt(hmin)}\\text{ in}`,"Assumes the member does not support, and is not attached to, partitions or other construction likely to be damaged by large deflections; otherwise deflections must be calculated ("+(slb?"7.3.2":"9.3.2")+")."]);
+-      add("dMinH",nm,ref,h,hmin,"\\ge","in",h>=hmin-1e-9,L);
++      const okH=h>=hmin-1e-9, D=okH?null:cbcMinHDefl();   /* CBTH */
++      if(D&&!D.use) L.push(["\\text{deflection check in place of the table: no}","",D.tx]);
++      if(D&&D.use) add("dMinH",nm,ref,h,hmin,"\\ge","in",true,[],true,
++        "h = "+fmt(h)+" in is less than h_min = "+fmt(hmin)+" in of the table, which need not be met here: the deflections calculated for this span and support satisfy 24.2.2 ("+(slb?"7.3.1.1, 7.3.2.1":"9.3.1.1, 9.3.2.1")+"; Serviceability tab, Deflection: D/C "+D.dc+").");
++      else add("dMinH",nm,ref,h,hmin,"\\ge","in",okH,L);
+     }
+@@ -1583,3 +1672,3 @@ detailing
+
+-    const av=Av/s;
++    const tvA=code==='ACI'&&tor&&!tor.negligible, av=tvA?tor.comb:Av/s;   /* CBOL: 9.6.4.2 where torsion must be considered: (A_v + 2A_t)/s of the outer legs against the same minimum */
+     let avMin,dv3;
+@@ -1591,3 +1680,5 @@ detailing
+         a1>=a2?"0.75√f′c term governs":"50·b_w/f_yt term governs"],
+-       ["\\dfrac{A_v}{s}=\\dfrac{"+fmt(Av)+"}{"+fmt(s)+"}="+fmt(av,4)+"\\text{ in}^2/\\text{in}","",
++       tvA?["\\dfrac{A_v+2A_t}{s}=\\dfrac{"+fmt(av*s)+"}{"+fmt(s)+"}="+fmt(av,4)+"\\text{ in}^2/\\text{in}","",
++        "Torsion must be considered in this combination: the minimum of 9.6.4.2 (the same value) on the legs next to the sides of the beam, "+tor.nOut+" of the "+S.stir.legs+" legs of #"+S.stir.size+" at "+fmt(s)+" in."]
++       :["\\dfrac{A_v}{s}=\\dfrac{"+fmt(Av)+"}{"+fmt(s)+"}="+fmt(av,4)+"\\text{ in}^2/\\text{in}","",
+         `${S.stir.legs}-leg #${S.stir.size} at ${fmt(s)} in.`]];
+@@ -1599,3 +1690,3 @@ detailing
+     }
+-    add("dAvMin","Minimum shear reinforcement",code==='ACI'?"ACI 9.6.3.4":"AASHTO 5.7.2.5",
++    add("dAvMin","Minimum shear reinforcement",code==='ACI'?(tvA?"ACI 9.6.4.2":"ACI 9.6.3.4"):"AASHTO 5.7.2.5",
+       av,avMin,"\\ge","in²/in",av>=avMin-1e-9,dv3);
+@@ -1677,2 +1768,28 @@ detailing
+   }
++  /* CBCT (2026-12-24, engineer decision): lateral support of the compression bars the strength relies on. ACI 318-19 9.7.6.4: stirrups or
++     ties where longitudinal compression reinforcement is required, #3 for bars up to #10 and #4 for #11 and larger (9.7.6.4.2), at
++     s ≤ min(16d_b, 48d_s, least beam dimension) (9.7.6.4.3). AASHTO 5.10.5 (5.10.4.3): the same sizes, s ≤ min(least dimension, 12 in).
++     Required = φM_n without the bars of the compression face is less than |M_u|. Which bars a corner supports (9.7.6.4.4) needs the
++     tie layout, which is not an input: stated, not checked. */
++  if(F.T.length&&F.C.some(L=>L.As>0)){
++    const ACI=code==='ACI', nmS="Lateral support of compression bars: stirrup spacing", rf=ACI?"ACI 9.7.6.4.1, 9.7.6.4.3":"AASHTO 5.10.5, 5.10.4.3";
++    const F0=flexure(neg,S.layers.filter((L,i)=>F.C.every(x=>x.i!==i))), pM0=phiFlex(F0.eps_t,fy,code).phi*F0.Mn, e93=ACI?fy/ES+0.003:0,
++      needM=govMu>pM0*(1+1e-9), needE=ACI&&!needM&&govMu>1e-9&&F0.eps_t<e93&&F.eps_t>=e93, need=needM||needE;   /* needE: ε_t meets 9.3.3.1 only because of the compression bars */
++    if(!need||cbcSlab()) add("dCompS",nmS,rf,0,0,"\\le","in",true,[],true,
++      need?"The compression bars are counted in φM_n and are needed ("+fmt(pM0)+" kip-ft without them), but the tie rules of 9.7.6.4 are for beams and this member is a one-way slab. Do not rely on these bars unless they are laterally supported."
++      :"The compression bars are not needed in this combination: φM_n without them = "+fmt(pM0)+" kip-ft ≥ |M_u| = "+fmt(govMu)+" kip-ft"+(ACI?", and ε_t without them = "+fmt(F0.eps_t,5)+(F0.eps_t>=e93?" ≥ ε_ty + 0.003 = "+fmt(e93,5)+" (9.3.3.1)":""):"")+".");
++    else {
++      const bC=F.C.reduce((a,x)=>x.db<a.db?x:a), bX=F.C.reduce((a,x)=>x.db>a.db?x:a), on=S.stir.present&&S.stir.s>0, least=Math.min(bw,h);
++      const sM=ACI?Math.min(16*bC.db,48*ds,least):Math.min(least,12), big=bX.db>1.3, dN=big?0.5:0.375, noT="No stirrups are entered: the compression bars counted in φM_n are not laterally supported.";
++      add("dCompS",nmS,rf,on?S.stir.s:Infinity,on?sM:(ACI?Math.min(16*bC.db,least):sM),"\\le","in",on&&S.stir.s<=sM+1e-6,
++        [needE?["\\varepsilon_t < \\varepsilon_{ty}+0.003\\text{ without the compression bars}",`${fmt(F0.eps_t,5)} < ${fmt(e93,5)}`,"The compression bars are needed to meet the strain limit of 9.3.3.1, so they must be enclosed by stirrups or ties (9.7.6.4.1)."]
++         :["|M_u| > \\phi M_n\\text{ without the compression bars}",`${fmt(govMu)}\\text{ kip-ft} > ${fmt(pM0)}\\text{ kip-ft}`,"The compression bars are required for strength, so they must be enclosed by stirrups or ties ("+(ACI?"9.7.6.4.1":"5.10.5")+")."],
++         ACI?["s_{max}=\\min(16d_b,\\;48d_s,\\;\\text{least beam dimension})",on?`\\min(16(${fmt(bC.db,3)}),\\;48(${fmt(ds,3)}),\\;${fmt(least)})=${fmt(sM)}\\text{ in}`:`\\min(16(${fmt(bC.db,3)}),\\;${fmt(least)})=${fmt(Math.min(16*bC.db,least))}\\text{ in}`,"Smallest compression bar #"+bC.size+(on?", stirrup #"+S.stir.size+".":".")]
++          :["s_{max}=\\min(\\text{least dimension},\\;12\\text{ in})",`\\min(${fmt(least)},\\;12)=${fmt(sM)}\\text{ in}`,"Bars not bundled."],
++         ["s\\le s_{max}",on?`${fmt(S.stir.s)}\\text{ in}\\;${S.stir.s<=sM+1e-6?"\\le":">"}\\;${fmt(sM)}\\text{ in}`:"\\text{no stirrups}",(on?"":noT+" ")+
++          (ACI?"Not checked (the layout of the ties is not an input): every corner bar and every other bar held by the corner of a stirrup or tie, and no bar more than 6 in clear from a bar so held (9.7.6.4.4).":"Not checked: the arrangement of the ties around the bars.")]]);
++      if(on) add("dCompB","Lateral support of compression bars: stirrup size",ACI?"ACI 9.7.6.4.2":"AASHTO 5.10.5, 5.10.4.3",ds,dN,"\\ge","in",ds>=dN-1e-9,
++        [["d_s\\ge "+(big?"0.500":"0.375")+"\\text{ in}",`\\#${S.stir.size}:\\;${fmt(ds,3)}\\text{ in}\\;${ds>=dN-1e-9?"\\ge":"<"}\\;${fmt(dN,3)}\\text{ in}`,"Largest compression bar #"+bX.size+": at least "+(big?"#4 (bars #11 and larger).":"#3 (bars up to #10).")]]);
++    }
++  }
+   /* ---- torsion detailing (ACI 9.7.6.3) — mandatory limits, listed as checks ---- */
+@@ -1689,4 +1806,4 @@ detailing
+       [["A_{\\ell,min}=\\dfrac{5\\sqrt{f'_c}A_{cp}}{f_y}-\\max\\left(\\dfrac{A_t}{s},\\dfrac{25b_w}{f_{yt}}\\right)p_h\\dfrac{f_{yt}}{f_y}",
+-        `\\text{term 1}=\\dfrac{5\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}(${fmt(tor.Acp)}\\text{ in}^2)}{${fmt(tor.fyl*1000,0)}\\text{ psi}}=${fmt(tor.AlT1,3)}\\text{ in}^2`,
+-        "First term: the gross demand for longitudinal torsion steel."],
++        `\\text{term 1}=\\dfrac{5\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}(${fmt(tor.TF.Acp)}\\text{ in}^2)}{${fmt(tor.fyl*1000,0)}\\text{ psi}}=${fmt(tor.AlT1,3)}\\text{ in}^2`,
++        "First term: the gross demand for longitudinal torsion steel."+(tor.TF.use?" A_cp includes the overhanging flange (9.2.4.4), worked on the Torsion tab.":"")],
+        ["\\text{term 2}=\\max\\left(\\dfrac{A_t}{s},\\dfrac{25b_w}{f_{yt}}\\right)p_h\\dfrac{f_{yt}}{f_y}",
+@@ -1714,2 +1831,9 @@ detailing
+       "Information only (not a stand-alone requirement in ACI 318-19): A_t/s = "+fmt(tor.At_s,5)+(tor.AtsFloorOK?" \u2265 ":" < ")+"25b_w/f_yt = "+fmt(tor.AtsFloor,5)+" in\u00b2/in. The term enters 9.6.4.3(b) for A_\u2113,min, which uses the lesser of (a) and (b).");
++    /* CBTB (2026-12-24, engineer decision): ACI 318-19 9.7.5.2, longitudinal torsion bars d_b ≥ max(0.042s, 3/8 in); the size is an input */
++    { const z=S.tor.AlSize&&REBAR[S.tor.AlSize]?String(S.tor.AlSize):"", dz=z?REBAR[z].d:0, k=BAR_SIZES.find(q=>REBAR[q].d>=tor.dbMin-1e-9);
++      if(z) add("dTorDb","Longitudinal torsion bar diameter","ACI 9.7.5.2",dz,tor.dbMin,"\\ge","in",dz>=tor.dbMin-1e-9,
++        [["d_{b,min}=\\max(0.042s,\\;0.375\\text{ in})",`\\max(0.042(${fmt(tor.s)}),\\;0.375)=${fmt(tor.dbMin,3)}\\text{ in}`,""],
++         ["d_b\\ge d_{b,min}",`\\#${z}:\\;${fmt(dz,3)}\\text{ in}\\;${dz>=tor.dbMin-1e-9?"\\ge":"<"}\\;${fmt(tor.dbMin,3)}\\text{ in}`,"Size entered under Torsion."]]);
++      else add("dTorDb","Longitudinal torsion bar diameter","ACI 9.7.5.2",0,tor.dbMin,"\\ge","in",true,[],true,
++        "The size of the longitudinal torsion bars is not entered (Torsion input): it must be at least max(0.042s, 3/8 in) = "+fmt(tor.dbMin,3)+" in"+(k?", #"+k:"")+"."); }
+     add("dTorAlDist","Longitudinal torsion bar distribution","ACI 9.7.5.1",
+@@ -1736,5 +1860,5 @@ detailing
+         "every combination that bends the reinforced face into tension.");
+-    } else if(outer.n<2&&!(cbcSlab()&&outer.s>0)){
++    } else if(outer.n<2&&!(cbcSlab()&&outer.s>0)&&code!=='ACI'){
+       add("dCrack","Crack control — tension-face bar spacing",
+-        code==='ACI'?"ACI 24.3.2":"AASHTO 5.6.7",0,0,"\\le","in",true,[],true,
++        "AASHTO 5.6.7",0,0,"\\le","in",true,[],true,
+         "Only one bar in the layer closest to the "+faceTxt+"; a centre-to-centre spacing limit "+
+@@ -1748,4 +1872,6 @@ detailing
+       const slC=cbcSlab()&&outer.s>0;   /* CBSB: slab, the spacing entered */
+-      const sAct=slC?outer.s:(bDist-2*(cc+ds)-outer.db)/(outer.n-1);
+-      const sActDeriv=slC?["s",`s = ${fmt(outer.s)}\\text{ in}`,"Bar spacing entered for the slab layer closest to the "+faceTxt+" (#"+outer.size+")."]:["s = \\dfrac{b-2(c_c+d_s)-d_b}{n-1}",
++      const one=outer.n<2&&!slC;   /* CBC1 (2026-12-24, engineer decision): ACI 318-19 24.3.3, one bar: the width of the tension face (was N/A) */
++      const sAct=slC?outer.s:one?bDist:(bDist-2*(cc+ds)-outer.db)/(outer.n-1);
++      const sActDeriv=one?["b \\le s_{max}",`b = ${fmt(bDist)}\\text{ in}`,
++        "Only one bar, #"+outer.size+", closest to the "+faceTxt+": the width of that face, "+(flangeTension?"b_f":"b_w")+" = "+fmt(bDist)+" in, may not be larger than the spacing limit (24.3.3)."]:slC?["s",`s = ${fmt(outer.s)}\\text{ in}`,"Bar spacing entered for the slab layer closest to the "+faceTxt+" (#"+outer.size+")."]:["s = \\dfrac{b-2(c_c+d_s)-d_b}{n-1}",
+         `s = \\dfrac{${fmt(bDist)}-2(${fmt(cc)}+${fmt(ds,3)})-${fmt(outer.db,3)}}{${outer.n}-1} = ${fmt(sAct)}\\text{ in}`,
+@@ -1753,3 +1879,3 @@ detailing
+         `distributed across b = ${fmt(bDist)} in (`+
+-        (flangeTension?"the flange is in tension, so the bars are spread over the effective flange width — ACI 24.3.4 additionally limits that width to the span/10, which this tool cannot verify":"the web width")+
++        (flangeTension?"the flange is in tension, so the bars are spread over the effective flange width — "+(code==='ACI'?"ACI 24.3.4":"AASHTO 5.6.7")+" additionally limits that width to the span/10, which this tool cannot verify":"the web width")+
+         ")."];
+@@ -1776,3 +1902,3 @@ detailing
+         const sMaxC=Math.min(c1,c2);
+-        add("dCrack","Crack control — tension-face bar spacing","ACI Table 24.3.2",
++        add("dCrack",one?"Crack control — width of the tension face (one bar)":"Crack control — tension-face bar spacing",one?"ACI 24.3.3, Table 24.3.2":"ACI Table 24.3.2",
+           sAct,sMaxC,"\\le","in",sAct<=sMaxC+1e-9,
+@@ -1876,3 +2002,5 @@ cbcLonA
+    - 5.7.3.6.1: transverse steel not less than that for shear (5.7.3.3) plus that for the concurrent torsion:
+-     (A_v/s)_V = max(0, |V_u|/phi - V_c)/(f_y d_v cot(theta)), (A_t/s)_T = T_u/(phi 2A_o f_y cot(theta)), (A_v/s)_V + 2(A_t/s)_T <= A_v/s.
++     (A_v/s)_V = max(0, |V_u|/phi - V_c)/(f_y d_v cot(theta)), (A_t/s)_T = T_u/(phi 2A_o f_y cot(theta)), (A_v/s)_V + 2(A_t/s)_T <= A_v/s
++     with A_v the two outer legs of the stirrup (CBOL, 2026-12-24; conservative: AASHTO does not say which legs count, and the
++     torsional shear flow is in the outer wall).
+    - Section limit: Eq. 5.7.3.3-2 applied with V_eff (Decision, pending engineer review: AASHTO gives no separate combined limit for
+@@ -1894,7 +2022,27 @@ cbcTorDesA
+   const Av_s_req=(fyt>0&&dv>0)?VsReq/(fyt*dv*cot):Infinity, At_s_req=(fyt>0&&g.Ao>0)?Tu/(phi*2*g.Ao*fyt*cot):Infinity;
+-  const comb_req=Av_s_req+2*At_s_req, comb_prov=(S.stir.present&&s>0)?sh.Av/s:0;
++  const nOut=Math.min(2,S.stir.legs);   /* CBOL: the two outer legs only (was every leg) */
++  const comb_req=Av_s_req+2*At_s_req, comb_prov=(S.stir.present&&s>0)?nOut*At/s:0;
+   const dcComb=comb_prov>0?comb_req/comb_prov:(comb_req>0?Infinity:0);
+   const VlimR=sh.phi*sh.Vlim, dcSec=VlimR>0?ve.Veff/VlimR:Infinity;
+-  return {...g,phi,Tu,tv:ve.tv,Veff:ve.Veff,V,fyt,fc,th,cot,dv,s,At,At_s,Tn,phiTn,dcT,VsReq,Av_s_req,At_s_req,comb_req,comb_prov,dcComb,
++  return {...g,phi,Tu,tv:ve.tv,Veff:ve.Veff,V,fyt,fc,th,cot,dv,s,At,At_s,Tn,phiTn,dcT,VsReq,Av_s_req,At_s_req,comb_req,comb_prov,nOut,dcComb,
+           Vlim:sh.Vlim,VlimR,dcSec,fyt100:!!S.mat.fyt100&&S.mat.fyt>fyt};
++}
++/* CBRC (2026-12-24, engineer decision): the strength, section-limit, torsion and reinforcement checks of ONE load combination, one list
++   for the combination's "worst" and status, the Summary (allChecks: the envelope, and the matrix), the Validation tab, the check
++   panel and the Report. A check that does not apply to the combination is not in it. The detailing checks are r.det; the
++   deflection (service loads) is cbcDeflChecks(). */
++function cbcRowChecks(r){
++  const A=S.code==='AASHTO', out=[], hM=Math.abs(r.Mu)>1e-9, hV=Math.abs(r.Vu)>1e-9, T=(r.tor&&!r.tor.negligible)?r.tor:null, D=r.torD;
++  const add=(id,name,ref,dcr,why)=>out.push({id,name,ref,dcr,ok:dcr<=1.0001,why:why||""});
++  if(hM) add("flex","Flexural strength",A?"AASHTO 5.6.3.2":"ACI 9.3.3 / 22.2",r.dcM);
++  if(hV) add("shear","Shear strength"+(r.share?" (after torsion demand)":""),A?"AASHTO 5.7.3":"ACI 22.5",r.dcV_eff);
++  if(hV&&r.szA) add("szA","Section size limit",A?"AASHTO Eq. 5.7.3.3-2":"ACI 22.5.1.2",r.szA.dcr,"the section is too small for this shear");
++  if(T){ add("torN","Torsional strength","ACI 22.7.6.1",T.dcr);
++    add("torX","Torsion cross-sectional limit","ACI 22.7.7.1",T.lhs/T.rhs,"the combined shear and torsional stress is over the limit; the section is too small");
++    add("torVT","Combined V + T stirrup","ACI 22.7.6.1",T.comb_prov>0?T.comb_req/T.comb_prov:Infinity,"the stirrup cannot serve the shear and torsion acting together"); }
++  if(D){ add("torAT","Torsional resistance","AASHTO 5.7.3.6.2",D.dcT); add("torAC","Combined shear and torsion transverse reinforcement","AASHTO 5.7.3.6.1",D.dcComb);
++    add("torAS","Section limit with torsion","AASHTO 5.7.3.3 / 5.7.3.4.2",D.dcSec,"the section is too small"); }
++  if(r.lonA&&(hM||hV)) add("lonA","Longitudinal reinforcement for moment and shear"+(D?" and torsion":""),D?"AASHTO 5.7.3.6.3":"AASHTO 5.7.3.5",r.lonA.dcr);
++  if(r.mr) add("minR","Minimum reinforcement","AASHTO 5.6.3.3",r.mr.dcr);
++  return out;
+ }
+@@ -1932,3 +2080,4 @@ computeAll
+       :(S.code==='AASHTO'&&sh.Vlim>0)?(()=>{ const lim=sh.phi*sh.Vlim; return {lim,aashto:true,dcr:Math.abs(c.Vu)/lim}; })():null;
+-    const dcT=tor?(tor.negligible?0:tor.dcr):(torD?Math.max(torD.dcT,torD.dcSec,torD.dcComb):0);   /* CBH1b */
++    /* CBRC: the largest of the torsion checks of the combination (ACI: was the strength alone, without 22.7.7.1 and V + T) */
++    const dcT=tor?(tor.negligible?0:Math.max(tor.dcr,tor.lhs/tor.rhs,tor.comb_prov>0?tor.comb_req/tor.comb_prov:Infinity)):(torD?Math.max(torD.dcT,torD.dcSec,torD.dcComb):0);   /* CBH1b */
+     const det=detailing(F,sh,neg,Math.abs(c.Mu),Math.abs(c.Vu),tor,torD);
+@@ -1941,3 +2090,3 @@ computeAll
+       const At_s_req=tor.At_s_req;                      /* in^2/in, one leg */
+-      const av_prov=sh.Av/sh.s;                         /* in^2/in, all legs */
++      const av_prov=tor.comb_prov;                      /* in^2/in, CBOL: the outer legs (was every leg), as the combined check */
+       const av_left=Math.max(0,av_prov-2*At_s_req);     /* remains for shear */
+@@ -1948,3 +2097,3 @@ computeAll
+       const phiVn_left=sh.phi*Vn_left;
+-      share={At_s_req,av_prov,av_left,Vs_left,Vn_left,phiVn_left,
++      share={At_s_req,av_prov,nOut:tor.nOut,av_left,Vs_left,Vn_left,phiVn_left,
+              dcV_shared:phiVn_left>0?Math.abs(c.Vu)/phiVn_left:(Math.abs(c.Vu)>0?Infinity:0),
+@@ -1953,5 +2102,5 @@ computeAll
+       /* CBH1b: AASHTO 5.7.3.6.1, the torsion steel reserved first; V_s on the rest with d_v cot(theta) (Eq. 5.7.3.3-4) */
+-      const At_s_req=torD.At_s_req, av_prov=sh.Av/sh.s, av_left=Math.max(0,av_prov-2*At_s_req);
++      const At_s_req=torD.At_s_req, av_prov=torD.comb_prov, av_left=Math.max(0,av_prov-2*At_s_req);   /* CBOL: outer legs */
+       const Vs_left=av_left*torD.fyt*sh.dv*torD.cot, Vn_left=Math.min(sh.Vc+Vs_left,sh.Vlim), phiVn_left=sh.phi*Vn_left;
+-      share={At_s_req,av_prov,av_left,Vs_left,Vn_left,phiVn_left,aashto:true,
++      share={At_s_req,av_prov,nOut:torD.nOut,av_left,Vs_left,Vn_left,phiVn_left,aashto:true,
+              dcV_shared:phiVn_left>0?Math.abs(c.Vu)/phiVn_left:(Math.abs(c.Vu)>0?Infinity:0),
+@@ -1972,5 +2121,7 @@ computeAll
+     });
+-    const worst=Math.max(dcM,dcV_eff,dcT,detWorst,szA?szA.dcr:0);   /* CBSZ: szA.dcr ≤ dcV ≤ dcV_eff, so worst is unchanged */
+-    return {...c,neg,F,pf,phiMn,sh,tor,svc,...(szA?{szA}:{}),...(lonA?{lonA}:{}),...(torA?{torA}:{}),...(torD?{torD}:{}),...(mr?{mr}:{}),dcM,dcV,dcT,det,share,dcV_eff,
+-            detWorst,detFails,worst};
++    const row={...c,neg,F,pf,phiMn,sh,tor,svc,...(szA?{szA}:{}),...(lonA?{lonA}:{}),...(torA?{torA}:{}),...(torD?{torD}:{}),...(mr?{mr}:{}),dcM,dcV,dcT,det,share,dcV_eff,
++            detWorst,detFails};
++    row.chk=cbcRowChecks(row);
++    row.worst=Math.max(detWorst,0,...row.chk.map(x=>x.dcr));   /* CBRC: every check of the combination (was without 22.7.7.1, V + T, 5.7.3.5 and 5.6.3.3) */
++    return row;
+   });
+@@ -2022,2 +2173,4 @@ validate
+   if(!(fy>0)) B.push({code:"Materials",msg:"Yield strength f_y must be greater than 0."});
++  /* CBFY (2026-12-24, engineer decision): was a warning. ACI 318-19 Table 20.2.2.4(a): f_y ≤ 100,000 psi; AASHTO LRFD 10th Ed. 5.4.3.1: up to 100 ksi */
++  if(fy>100+1e-9) B.push({code:S.code==='ACI'?"ACI 20.2.2.4":"AASHTO 5.4.3.1",msg:"f_y = "+fmt(fy)+" ksi is above 100 ksi, the largest yield strength the code permits for design ("+(S.code==='ACI'?"ACI 318-19 Table 20.2.2.4(a)":"AASHTO LRFD 10th Ed. 5.4.3.1")+")."});
+   if(!(S.mat.fyt>0)) B.push({code:"Materials",msg:"Transverse yield strength f_yt must be greater than 0."});
+@@ -2051,3 +2204,3 @@ validate
+   if(fc>15) W.push({code:"Materials",msg:`f′c = ${fmt(fc)} ksi is outside the normal-strength range of this tool.`});
+-  if(fy>80 && S.code==='ACI') W.push({code:"ACI 20.2.2.4",msg:`f_y = ${fmt(fy)} ksi exceeds 80 ksi; ACI limits f_y for most flexural applications. Confirm the grade is permitted.`});
++  if(fy>80 && S.code==='ACI') W.push({code:"ACI 20.2.2.4",msg:`f_y = ${fmt(fy)} ksi exceeds 80 ksi. ACI 318-19 Table 20.2.2.4(a) permits up to 100 ksi for flexure, but not above 80 ksi for special, intermediate or ordinary moment frames resisting earthquake effects. Confirm the use; the lap splices and development lengths of such bars need K_tr ≥ 0.5d_b (9.7.1.4).`});
+   if(fy>75 && S.code==='AASHTO') W.push({code:"AASHTO 5.4.3.1",msg:`f_y = ${fmt(fy)} ksi exceeds the 75 ksi AASHTO limit for most applications. \u03c6 uses the tension-controlled strain limit \u03b5_tl = ${fmt(aashtoEtl(fy),4)} interpolated per 5.6.2.1 (0.005 at 75 ksi, 0.008 at 100 ksi).`});
+@@ -2097,4 +2250,6 @@ validate
+   if(S.code==='ACI') N.push({code:"Method",msg:"Torsional section properties A_oh and p_h are taken to the centreline of the outermost closed stirrup. This is slightly conservative relative to the common (b−2c)(h−2c) approximation."});
+-  if(S.sec.type==='tee')
+-    N.push({code:"ACI 22.7.6.1",msg:"The flange contribution permitted for A_cp and p_cp is not taken; the web-only value is used. This is conservative."});
++  if(S.sec.type==='tee'&&S.code==='AASHTO') N.push({code:"AASHTO 4.6.2.6",msg:"The flange width b_f is used as entered: the effective width of 4.6.2.6 (in general the tributary width of the deck) is not checked."});   /* CBFW */
++  if(S.sec.type==='tee'&&S.code==='ACI') N.push({code:"ACI 6.3.2",msg:"The flange width b_f is used as entered and checked against 6.3.2 (Detailing). "+(S.sec.bfSide==="iso"?"Isolated T-beam (6.3.2.2).":"The terms of Table 6.3.2.1 with s_w and ℓ_n are checked only where these are entered: s_w "+(S.sec.bfSw>0?"= "+fmt(S.sec.bfSw)+" in":"not entered")+", ℓ_n "+(S.sec.bfLn>0?"= "+fmt(S.sec.bfLn)+" ft":"not entered")+".")});
++  if(S.stir.present&&S.stir.legs>2&&cbcTuUsed()) N.push({code:S.code==='ACI'?"ACI R9.5.4.3":"AASHTO 5.7.3.6.1",msg:cbcOuterTx()});   /* CBOL */
++  if(S.sec.type==='tee'&&S.tor.present&&S.code==='ACI') N.push({code:"ACI 9.2.4.4",msg:cbcTorFlgTx()});   /* CBTF: was "flange not taken, conservative", not so for T_cr */
+   if(S.code==='AASHTO' && S.crack.check && S.crack.fsBasis==='calc' && S.mat.lambda<1 && !(S.mat.wc>0))   /* CBL7b */
+@@ -2122,3 +2277,3 @@ validate
+   if(cbcSlabAct()) N.push({code:"Slab width",msg:"One-way slab, actual width b = "+fmt(S.sec.bw)+" in: each layer has n = floor(b/s) bars ("+S.layers.map((L,i)=>"layer "+(i+1)+": floor("+fmt(S.sec.bw)+"/"+fmt(L.s)+") = "+L.n).join("; ")+"; rounded down, a part bar is not counted). The actions entered and every result are for the full width b."});   /* CBSW */
+-  if(S.code==='ACI') N.push({code:cbcSlab()?"ACI 7.3.1":"ACI 9.3.1",msg:"Minimum "+(cbcSlab()?"thickness (Table 7.3.1.1)":"depth (Table 9.3.1.1)")+": "+((S.minh&&S.minh.span>0)?"checked for a span of "+fmt(S.minh.span)+" ft":"not checked (span not entered)")+". The table applies to members not supporting or attached to partitions or other construction likely to be damaged by large deflections (assumed); otherwise deflections must be calculated: the Deflection check (ACI 318-19 24.2, Serviceability tab) does so from the line loads (service mode)."});   /* CBMH; CBDF: text */
++  if(S.code==='ACI') N.push({code:cbcSlab()?"ACI 7.3.1":"ACI 9.3.1",msg:"Minimum "+(cbcSlab()?"thickness (Table 7.3.1.1)":"depth (Table 9.3.1.1)")+": "+((S.minh&&S.minh.span>0)?"checked for a span of "+fmt(S.minh.span)+" ft":"not checked (span not entered)")+". The table applies to members not supporting or attached to partitions or other construction likely to be damaged by large deflections (assumed); otherwise deflections must be calculated: the Deflection check (ACI 318-19 24.2, Serviceability tab) does so from the line loads (service mode). Where that check is for the same span and support, leaves out no moment entered by hand and is satisfied, the table is not enforced ("+(cbcSlab()?"7.3.1.1, 7.3.2.1":"9.3.1.1, 9.3.2.1")+")."});   /* CBMH; CBDF: text */
+   const DF=cbcDeflX();   /* CBDF */
+@@ -2434,2 +2589,11 @@ buildInput
+       fRow(b,"Flange thickness, h_f",numIn(()=>S.sec.hf,v=>S.sec.hf=v,"0.5","hf"),"in");
++      if(S.code==='ACI'){   /* CBFW: ACI 318-19 6.3.2 */
++        const iso=S.sec.bfSide==="iso";
++        fRow(b,"Flange (effective width, 6.3.2)",selIn(["both","one","iso"],()=>S.sec.bfSide||"both",v=>{S.sec.bfSide=v;},
++          o=>({both:"Slab on both sides",one:"Slab on one side (L-beam)",iso:"Isolated T-beam"})[o],o=>o,"bfSide"),"");
++        if(!iso){ fRow(b,"Clear distance to the next web, s_w",numIn(()=>S.sec.bfSw>0?S.sec.bfSw:"",v=>{S.sec.bfSw=Math.max(0,v);},"1","bfSw"),"in");
++          fRow(b,"Clear span, ℓ_n",numIn(()=>S.sec.bfLn>0?S.sec.bfLn:"",v=>{S.sec.bfLn=Math.max(0,v);},"0.5","bfLn"),"ft"); }
++        b.appendChild(el("div","note",iso?"Isolated T-beam (6.3.2.2): b_f ≤ 4b_w and h_f ≥ 0.5b_w are checked (Detailing)."
++          :"b_f is used as entered and checked against Table 6.3.2.1 (Detailing). Blank s_w or ℓ_n: that term is not checked, only "+(S.sec.bfSide==="one"?"6":"8")+"h_f."+(S.sec.bfSide==="one"?" The section is drawn with the flange centred on the web; the strength in this plane is the same.":"")));
++      } else b.appendChild(el("div","note","b_f is used as entered: the effective width of AASHTO 4.6.2.6 (in general the tributary width of the deck) is not checked."));
+       if(S.code==='ACI'){   /* CBM4: ACI 318-19 9.6.1.2, b_w of A_s,min with the flange in tension */
+@@ -2548,2 +2712,3 @@ buildInput
+         fRow(b,"Longitudinal torsion steel, A_ℓ",numIn(()=>S.tor.Al,v=>S.tor.Al=v,"0.01","tal"),"in²");
++        fRow(b,"Size of the A_ℓ bars",selIn([""].concat(BAR_SIZES),()=>S.tor.AlSize||"",v=>{S.tor.AlSize=v;},o=>o?"#"+o:"Not entered",o=>o,"talSz"),"");   /* CBTB */
+         buildAlGuidance(b);
+@@ -2978,3 +3143,3 @@ detEnvelope
+                                 :(d.need>0?d.have/d.need:0);
+-      if(E.na||dcr>E.dcr){ E.dcr=dcr; E.entry=d; E.combo=r.name; E.ci=r.ci; }   /* ci: D11 link target only */
++      if(E.na||dcr>E.dcr){ E.dcr=dcr; E.entry=d; E.name=d.name; E.ref=d.ref; E.combo=r.name; E.ci=r.ci; }   /* ci: D11 link target only */
+       E.allOk=(E.na?true:E.allOk)&&d.ok; E.na=false;
+@@ -3006,5 +3171,5 @@ allChecks
+   const out=[];
+-  const env=(label,ref,pick,tab)=>{
++  const env=(label,ref,cid,tab)=>{   /* CBRC: cid = the check's id in the combination's list (r.chk) */
+     let best={dcr:-1,combo:"\u2014",na:true};
+-    CC.combos.forEach(r=>{ const v=pick(r); if(!v||v.na)return;
++    CC.combos.forEach(r=>{ const v=r.chk.find(x=>x.id===cid); if(!v)return;
+       if(v.dcr>best.dcr) best={dcr:v.dcr,combo:r.name,na:false,ci:r.ci}; });
+@@ -3012,11 +3177,11 @@ allChecks
+   };
+-  env("Flexural capacity",S.code==='ACI'?"ACI 9.3.3 / 22.2":"AASHTO 5.6.3.2 / 5.5.4.2",r=>({dcr:r.dcM,na:Math.abs(r.Mu)<1e-9}),"tabFlex");
++  env("Flexural capacity",S.code==='ACI'?"ACI 9.3.3 / 22.2":"AASHTO 5.6.3.2 / 5.5.4.2","flex","tabFlex");
+   env("Shear capacity"+(CC.combos.some(r=>r.share)?" (after torsion demand)":""),
+     S.code==='ACI'?"ACI 22.5":"AASHTO 5.7.3",
+-    r=>({dcr:r.dcV_eff,na:Math.abs(r.Vu)<1e-9}),"tabShear");
++    "shear","tabShear");
+   if(S.code==='ACI'){   /* CBSZ: ACI 318-19 22.5.1.2 section size limit */
+-    env("Section size limit (ACI 22.5.1.2)","ACI 22.5.1.2",r=>r.szA?{dcr:r.szA.dcr,na:Math.abs(r.Vu)<1e-9}:{na:true},"tabShear");
++    env("Section size limit (ACI 22.5.1.2)","ACI 22.5.1.2","szA","tabShear");
+     out[out.length-1].id="szA";
+   } else {   /* CBSA: AASHTO 5.7.3.3, Eq. 5.7.3.3-2 */
+-    env("Section size limit (AASHTO 5.7.3.3)","AASHTO Eq. 5.7.3.3-2",r=>r.szA?{dcr:r.szA.dcr,na:Math.abs(r.Vu)<1e-9}:{na:true},"tabShear");
++    env("Section size limit (AASHTO 5.7.3.3)","AASHTO Eq. 5.7.3.3-2","szA","tabShear");
+     out[out.length-1].id="szA";
+@@ -3025,8 +3190,7 @@ allChecks
+        before: the threshold row FAILed it ("not designed by this tool"). N/A where T_u <= 0.25 phi T_cr (torsion neglected). */
+-    const tdr=k=>r=>r.torD?{dcr:r.torD[k],na:false}:{na:true};
+-    env("Torsional resistance, T_u \u2264 \u03c6T_n (where T_u > 0.25\u03c6T_cr)","AASHTO 5.7.2.1 / 5.7.3.6.2",tdr("dcT"),"tabShear");
++    env("Torsional resistance, T_u \u2264 \u03c6T_n (where T_u > 0.25\u03c6T_cr)","AASHTO 5.7.2.1 / 5.7.3.6.2","torAT","tabShear");
+     out[out.length-1].id="torAT";
+-    env("Combined shear and torsion transverse reinforcement","AASHTO 5.7.3.6.1",tdr("dcComb"),"tabShear");
++    env("Combined shear and torsion transverse reinforcement","AASHTO 5.7.3.6.1","torAC","tabShear");
+     out[out.length-1].id="torAC";
+-    env("Section limit with torsion, V_eff \u2264 \u03c6(0.25f\u2032c b_v d_v)","AASHTO 5.7.3.3 / 5.7.3.4.2",tdr("dcSec"),"tabShear");
++    env("Section limit with torsion, V_eff \u2264 \u03c6(0.25f\u2032c b_v d_v)","AASHTO 5.7.3.3 / 5.7.3.4.2","torAS","tabShear");
+     out[out.length-1].id="torAS";
+@@ -3034,3 +3198,3 @@ allChecks
+     env("Longitudinal reinforcement for moment and shear"+(CC.combos.some(r=>r.torD)?" (and torsion)":""),CC.combos.some(r=>r.torD)?"AASHTO 5.7.3.5 / 5.7.3.6.3":"AASHTO 5.7.3.5",
+-      r=>(r.lonA&&(Math.abs(r.Mu)>1e-9||Math.abs(r.Vu)>1e-9))?{dcr:r.lonA.dcr,na:false}:{na:true},"tabShear");
++      "lonA","tabShear");
+     out[out.length-1].id="lonA";
+@@ -3038,12 +3202,5 @@ allChecks
+   if(S.tor.present&&S.code==='ACI'){
+-    env("Torsional capacity","ACI 22.7.6.1",r=>{
+-      if(!r.tor) return {na:true};
+-      if(r.tor.negligible) return {na:true};
+-      return {dcr:r.tor.dcr,na:false}; },"tabTor");
+-    env("Torsion cross-sectional limit","ACI 22.7.7.1",r=>{
+-      if(!r.tor||r.tor.negligible) return {na:true};
+-      return {dcr:r.tor.lhs/r.tor.rhs,na:false}; },"tabTor");
+-    env("Combined V+T stirrup adequacy","ACI 22.7.6.1",r=>{
+-      if(!r.tor||r.tor.negligible) return {na:true};
+-      return {dcr:r.tor.comb_prov>0?r.tor.comb_req/r.tor.comb_prov:Infinity,na:false}; },"tabTor");
++    env("Torsional capacity","ACI 22.7.6.1","torN","tabTor");
++    env("Torsion cross-sectional limit","ACI 22.7.7.1","torX","tabTor");
++    env("Combined V+T stirrup adequacy","ACI 22.7.6.1","torVT","tabTor");
+   }
+@@ -3055,3 +3212,3 @@ allChecks
+          combination CC.govRow only, so a negative-moment combination was never checked) */
+-      env("Minimum reinforcement","AASHTO 5.6.3.3",r=>r.mr?{dcr:r.mr.dcr,na:false}:{na:true},"tabServ");
++      env("Minimum reinforcement","AASHTO 5.6.3.3","minR","tabServ");
+     }
+@@ -3156,3 +3313,4 @@ buildSummaryTab
+   h.appendChild(el("span",null,"Design Check Summary"));
+-  h.appendChild(el("span",null,nFail===0?"All checks satisfied":(nFail+" check"+(nFail>1?"s":"")+" not satisfied")));
++  const noLd=!CC.combos.some(r=>Math.abs(r.Mu)>1e-9||Math.abs(r.Vu)>1e-9||(cbcTuUsed()&&Math.abs(r.Tu||0)>1e-9));   /* CBRC: as the status chip (CBNLD) */
++  h.appendChild(el("span",null,nFail===0?(noLd?"No factored loads entered: the strength checks have no demand":"All checks satisfied"):(nFail+" check"+(nFail>1?"s":"")+" not satisfied")));
+   d.appendChild(h);
+@@ -3191,6 +3349,6 @@ buildSummaryTab
+     const t=el("table","rt");
+-    const hasT=S.tor.present&&S.code==='ACI';
++    const hasT=cbcTuUsed(), isA=S.code==='AASHTO', cd=(r,id)=>{ const x=r.chk.find(q=>q.id===id); return x?x.dcr:null; };   /* CBRC */
+     let head="<tr><th>Combination</th><th>M_u<br>(kip-ft)</th><th>V_u<br>(kip)</th>"+
+       (hasT?"<th>T_u<br>(kip-ft)</th>":"")+
+-      "<th>D/C<br>Flexure</th><th>D/C<br>Shear</th><th>D/C<br>Size limit</th>"+(hasT?"<th>D/C<br>Torsion</th>":"")+   /* CBSZ; CBSA: both codes */
++      "<th>D/C<br>Flexure</th><th>D/C<br>Shear</th><th>D/C<br>Size limit</th>"+(hasT?"<th>D/C<br>Torsion</th>":"")+(isA?"<th>D/C<br>Long. steel</th><th>D/C<br>Min. steel</th>":"")+   /* CBSZ; CBSA: both codes; CBRC: AASHTO 5.7.3.5, 5.6.3.3 */
+       "<th>D/C<br>Detailing</th><th>Worst</th><th>Status</th></tr>";
+@@ -3207,3 +3365,4 @@ buildSummaryTab
+       tr.appendChild(heatTD((Math.abs(r.Vu)<1e-9||!r.szA)?null:r.szA.dcr));   /* CBSZ: 22.5.1.2; CBSA: AASHTO 5.7.3.3 */
+-      if(hasT) tr.appendChild(heatTD((!r.tor||r.tor.negligible)?null:r.dcT));
++      if(hasT) tr.appendChild(heatTD(((!r.tor||r.tor.negligible)&&!r.torD)?null:r.dcT));   /* the largest of the torsion checks */
++      if(isA){ tr.appendChild(heatTD(cd(r,"lonA"))); tr.appendChild(heatTD(cd(r,"minR"))); }
+       const dtd=heatTD(r.detWorst>0?r.detWorst:null);
+@@ -3304,3 +3463,3 @@ cbcLdRules
+       ["W and E:","strength-level (ASCE 7) effects, as entered; the load factor 1.0 of Table 5.3.1 applies to them directly. Service-level values must be converted to strength level before entry."],   /* CBWE (CB-9) */
+-      ["Loads left out (5.3.2):","the effect of loads not acting at the same time is investigated: every set of the variable loads of a row (L, L_r, S, R, W, E; D is always present) is left out in turn (up to 15 sets per row), and the row is added where that increases |M_u| or |V_u| (each checked on its own). It follows its full row, named “…, L omitted” or “…, L and W omitted”."],
++      ["Loads left out (5.3.2):","the effect of loads not acting at the same time is investigated: every set of the variable loads of a row (L, L_r, S, R, W, E; D is always present) is left out in turn (up to 15 sets per row), and the row is added where that increases |M_u| or |V_u|"+(cbcTuUsed()?" or |T_u|":"")+" (each checked on its own), or where it gives the largest positive or negative M_u of the whole table (the other face is then in tension). It follows its full row, named “…, L omitted” or “…, L and W omitted”."],
+       ["Not included:","other loads of 5.3 (fluid, lateral earth pressure, self-straining effects, flood, ice and others) are not built; enter such cases in factored mode."]];
+@@ -3344,3 +3503,3 @@ buildLoadsTab
+       if(g.merged.length) notes.push(["Stands for:",g.merged.join("; ")+" (the alternative load cases are zero, so these rows are the same)."]);
+-      if(g.omit) notes.push(["Omitted (5.3.2):",g.omit+(g.omitK&&g.omitK.length>1?" are":" is")+" left out of "+g.of+": it may not act with the others, and leaving it out increases "+g.why.map(a=>"|"+a+"_u| from "+fmt(Math.abs(a==="M"?g.full.Mu:g.full.Vu))+" to "+fmt(Math.abs(a==="M"?g.Mu:g.Vu))).join(" and ")+"."]);   /* CBOM */
++      if(g.omit) notes.push(["Omitted (5.3.2):",g.omit+(g.omitK&&g.omitK.length>1?" are":" is")+" left out of "+g.of+": it may not act with the others, and "+cbcOmitWhy(g)+"."]);   /* CBOM */
+       if(g.terms.some(t=>t.s<0)) notes.push(["Reversed:",g.terms.filter(t=>t.s<0).map(t=>t.k).join(", ")+" with its sign reversed (−1 × the entered M, V, T)."]);
+@@ -3820,3 +3979,3 @@ workFlexure
+     title:"Strain at the layer, from the linear strain profile",
+-    ref:"ACI 22.2.1.2",
++    ref:cbcFxRef("ACI 22.2.1.2"),
+     lines:[`\\varepsilon_s = \\varepsilon_{cu}\\dfrac{d-c}{c}`,
+@@ -3829,3 +3988,3 @@ workFlexure
+     title:"Stress in the layer, limited to yield",
+-    ref:"ACI 20.2.2.1",
++    ref:cbcFxRef("ACI 20.2.2.1"),
+     lines:[`f_s = \\min\\left(|\\varepsilon_s| E_s,\\; f_y\\right)\\cdot\\mathrm{sign}(\\varepsilon_s)`,
+@@ -3870,3 +4029,3 @@ workFlexure
+     title:"Equivalent rectangular stress-block factor",
+-    ref:"ACI 22.2.2.4.3",
++    ref:cbcFxRef("ACI 22.2.2.4.3"),
+     lines:[`\\beta_1 = ${fc<=4?"0.85":"0.85-0.05(f'_c-4)"} = ${fmt(F.B1,3)}`,
+@@ -3877,3 +4036,3 @@ workFlexure
+     title:"Axial equilibrium solved for the neutral-axis depth",
+-    ref:"ACI 22.2.1.1",
++    ref:cbcFxRef("ACI 22.2.1.1"),
+     lines:[`\\sum F = 0:\\quad C_c + \\sum F_{s,comp} - \\sum F_{s,tens} = 0`,
+@@ -3890,3 +4049,3 @@ workFlexure
+     title:"Net tensile strain in the extreme tension layer",
+-    ref:"ACI 21.2.2.1",
++    ref:cbcFxRef("ACI 21.2.2.1"),
+     lines:[`\\varepsilon_t = \\varepsilon_{cu}\\dfrac{d_t-c}{c} = 0.003\\dfrac{${fmt(F.dt)}-${fmt(F.c)}}{${fmt(F.c)}} = ${fmt(F.eps_t,5)}`],
+@@ -3899,2 +4058,3 @@ workFlexure
+     lines:[...(S.code==='ACI'?[`\\varepsilon_{tl} = \\varepsilon_{ty}+0.003 = ${fmt(fy/ES,5)}+0.003 = ${fmt(fy/ES+0.003,5)}`]:[]),
++      ...(S.code==='AASHTO'?[cbcEclTex(fy)]:[]),   /* CBEC */
+       ...(S.code==='AASHTO'&&fy>75?[`\\varepsilon_{tl} = 0.005+0.003\\dfrac{f_y-75}{25} = ${fmt(aashtoEtl(fy),5)}\\quad\\text{(5.6.2.1; 0.008 at 100 ksi)}`]:[]),
+@@ -3927,2 +4087,7 @@ workFlexure
+
++/* CBOL: which stirrup legs count for shear with torsion (Torsion tab, Shear tab, Report) */
++function cbcOuterTx(){ const n=S.stir.legs, A=S.code==='AASHTO'; if(!(S.stir.present&&n>2)) return "";
++  return "The stirrup has "+n+" legs. Only the two outer legs, next to the sides of the beam, are counted for shear and torsion acting together; the "+(n-2)+" interior leg"+(n>3?"s are":" is")+" not ("+
++    (A?"AASHTO 5.7.3.6.1 adds the two demands on the side where they act together and does not say which legs count; the torsional shear flow is in the outer wall, so the interior legs are left out: conservative"
++      :"ACI 318-19 R9.5.4.3, R9.6.4.2: interior legs do not resist torsion")+"). All legs count for shear where torsion may be neglected."; }
+ /* CBASM (2026-11-10): the basis of the AASHTO torsion design, as stated on the Torsion Design card and in the Report (CLAUDE.md §6) */
+@@ -3955,3 +4120,4 @@ workTorA
+       `\\left(\\dfrac{A_v}{s}\\right)_{V} + 2\\left(\\dfrac{A_t}{s}\\right)_{T} = ${fmt(t.Av_s_req,5)} + 2(${fmt(t.At_s_req,5)}) = ${fmt(t.comb_req,5)} \\;${ok(t.dcComb)?"\\le":">"}\\; \\dfrac{A_v}{s} = ${fmt(t.comb_prov,5)}\\qquad D/C = ${dc(t.dcComb)}`],
+-    vars:[["A_v","All legs of the closed stirrup",fmt(sh.Av,3),"in\u00b2"]]}));
++    vars:[["A_v",S.stir.legs>2?"The two outer legs of the closed stirrup":"All legs of the closed stirrup",fmt(t.nOut*t.At,3),"in\u00b2"]]}));   /* CBOL */
++  if(cbcOuterTx()) b.appendChild(el("div","note",cbcOuterTx()));
+   b.appendChild(eqBlock({title:"Section limit with torsion",ref:"AASHTO Eq. 5.7.3.3-2 with V_eff",
+@@ -4189,3 +4355,3 @@ workShear
+       b.appendChild(eqBlock({
+-        title:"Shear strength provided by the stirrups",ref:"ACI Eq. 22.5.10.5.3",
++        title:"Shear strength provided by the stirrups",ref:"ACI Eq. 22.5.8.5.3",
+         lines:[`V_s = \\dfrac{A_v f_{yt} d}{s}`,
+@@ -4224,6 +4390,6 @@ workShear
+       ref:SH.aashto?"AASHTO 5.7.3.6.1":"ACI 22.7.6.1 / 9.5.4.3",
+-      lines:[`\\left(\\dfrac{A_v}{s}\\right)_{prov} = \\dfrac{${fmt(sh.Av)}\\text{ in}^2}{${fmt(sh.s)}\\text{ in}} = ${fmt(SH.av_prov,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}`,
++      lines:[`\\left(\\dfrac{A_v}{s}\\right)_{prov} = \\dfrac{${fmt(SH.av_prov*sh.s)}\\text{ in}^2}{${fmt(sh.s)}\\text{ in}} = ${fmt(SH.av_prov,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}${S.stir.legs>2?"\\quad\\text{(the 2 outer legs of "+S.stir.legs+")}":""}`,
+         `\\left(\\dfrac{A_t}{s}\\right)_{req,T} = ${fmt(SH.At_s_req,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}\\quad\\text{(per leg, from the ${SH.aashto?"Torsion Design card":"Torsion tab"})}`,
+         `\\left(\\dfrac{A_v}{s}\\right)_{avail} = \\left(\\dfrac{A_v}{s}\\right)_{prov} - 2\\left(\\dfrac{A_t}{s}\\right)_{req,T} = ${fmt(SH.av_prov,5)} - 2(${fmt(SH.At_s_req,5)}) = ${fmt(SH.av_left,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}`],
+-      vars:[["(A_v/s)_{prov}","Total transverse steel provided",fmt(SH.av_prov,5),"in\u00b2/in"],
++      vars:[["(A_v/s)_{prov}",S.stir.legs>2?"Transverse steel provided, the two outer legs":"Total transverse steel provided",fmt(SH.av_prov,5),"in\u00b2/in"],
+             ["(A_t/s)_{req,T}","Reserved for torsion, one leg",fmt(SH.At_s_req,5),"in\u00b2/in"],
+@@ -4231,2 +4397,3 @@ workShear
+     }));
++    if(cbcOuterTx()) b.appendChild(el("div","note",cbcOuterTx()));   /* CBOL */
+     b.appendChild(eqBlock({
+@@ -4274,3 +4441,3 @@ buildTorTab
+     t.innerHTML="<tr><th>Combination</th><th>T_u (kip-ft)</th><th>\u03c6T_th (kip-ft)</th>"+
+-      "<th>\u03c6T_n (kip-ft)</th><th>Governed by</th><th>D/C</th><th>Status</th></tr>";
++      "<th>\u03c6T_n (kip-ft)</th><th>Governed by</th><th>D/C<br>Strength</th><th>D/C<br>Section (22.7.7.1)</th><th>D/C<br>V + T stirrup</th><th>Status</th></tr>";   /* CBRC: the status is that of the three */
+     CC.combos.forEach(r=>{
+@@ -4284,4 +4451,5 @@ buildTorTab
+         ?(isFinite(r.tor.dcr)?fmt(r.tor.dcr):"\u226b1"):"\u2014"));
++      ["torX","torVT"].forEach(id=>{ const x=r.chk.find(q=>q.id===id); tr.appendChild(el("td",null,x?(isFinite(x.dcr)?fmt(x.dcr):"\u226b1"):"\u2014")); });
+       const td=el("td");
+-      td.innerHTML=(!r.tor||r.tor.negligible)?'<span class="pill na">Negligible</span>':statusPill(r.tor.dcr);
++      td.innerHTML=(!r.tor||r.tor.negligible)?'<span class="pill na">Negligible</span>':statusPill(r.dcT);
+       tr.appendChild(td); t.appendChild(tr);
+@@ -4302,2 +4470,14 @@ buildTorTab
+ }
++/* CBTF (2026-12-24): the T-beam section for the cracking torsion, worked (Torsion tab); the Report has the same steps */
++function cbcTorFlgBlock(b,F){
++  const {bw,h,bf,hf}=S.sec;
++  b.appendChild(eqBlock({title:"T-beam: A_cp and p_cp with the overhanging flange (for T_cr and A_\u2113,min)",ref:"ACI 9.2.4.4",
++    lines:[`b_o = \\min\\left(h-h_f,\\;4h_f,\\;${F.ns===1?"b_f-b_w":"\\dfrac{b_f-b_w}{2}"}\\right) = \\min(${fmt(F.proj)},\\;${fmt(F.lim)},\\;${fmt(F.ent)}) = ${fmt(F.bo)}\\text{ in ${F.ns===1?"(slab on one side)":"each side"}}`,
++      `A_{cp,f} = b_w h+${F.ns===1?"":"2"}b_oh_f = ${fmt(bw)}(${fmt(h)})+${F.ns===1?"":"2"}(${fmt(F.bo)})(${fmt(hf)}) = ${fmt(F.AcpF)}\\text{ in}^2`,
++      `p_{cp,f} = 2(b_w+h)+${2*F.ns}b_o = 2(${fmt(bw)}+${fmt(h)})+${2*F.ns}(${fmt(F.bo)}) = ${fmt(F.pcpF)}\\text{ in}`,
++      `\\dfrac{A_{cp,f}^2}{p_{cp,f}} = ${fmt(F.rF,1)}\\;${F.use?"\\ge":"<"}\\;\\dfrac{(b_wh)^2}{2(b_w+h)} = ${fmt(F.r0,1)}\\text{ in}^3\\;\\Rightarrow\\;\\text{flange ${F.use?"included":"neglected"}}`],
++    vars:[["b_o",F.ns===1?"Overhang counted, one side of the web":"Overhang counted on each side of the web",fmt(F.bo),"in"]]}));
++  b.appendChild(el("div","note",cbcTorFlgTx()));
++}
++function cbcTorFlgTx(){ return "T-beam (ACI 318-19 9.2.4.4): the overhang counted on each side is the projection of the web below the flange, h − h_f, not over 4h_f and not over the overhang entered; it is neglected where A_cp²/p_cp comes out smaller with it. It is included in T_cr (the reduction of a compatibility torsion to φT_cr, 22.7.3.2) and in A_cp of A_ℓ,min (9.6.4.3). The threshold torsion T_th uses the web alone, b_w × h (smaller: conservative), and A_oh is that of the stirrup in the web. If the slab cast with the beam is wider than b_f, the overhang may be more than counted here."; }
+ function workTorsion(b,r){
+@@ -4335,2 +4515,3 @@ workTorsion
+   }));
++  if(T.TF.tee) cbcTorFlgBlock(b,T.TF);   /* CBTF */
+   if(T.compat){
+@@ -4355,3 +4536,4 @@ workTorsion
+     title:"Cracking torsion",ref:"ACI 22.7.5.1",
+-    lines:[`T_{cr} = 4\\lambda\\sqrt{f'_c}\\left(\\dfrac{A_{cp}^2}{p_{cp}}\\right) = ${fmt(T.Tcr*12*1000,0)}\\text{ lb-in}`,
++    lines:[`T_{cr} = 4\\lambda\\sqrt{f'_c}\\left(\\dfrac{A_{cp}^2}{p_{cp}}\\right)`,
++      `T_{cr} = 4(${fmt(S.mat.lambda,2)})${sqrtfc_psi(fc)>100?"(100\\text{ psi, max per 22.7.2.1})":"\\sqrt{"+fmt(fc*1000,0)+"\\text{ psi}}"}\\left(\\dfrac{(${fmt(T.TF.Acp)}\\text{ in}^2)^2}{${fmt(T.TF.pcp)}\\text{ in}}\\right) = ${fmt(T.Tcr*12*1000,0)}\\text{ lb-in}${T.TF.use?"\\quad\\text{(flange included, 9.2.4.4)}":""}`,
+       `T_{cr} = \\dfrac{${fmt(T.Tcr*12*1000,0)}\\text{ lb-in}}{1000\\;\\text{lb/kip}\\times 12\\;\\text{in/ft}} = ${fmt(T.Tcr)}\\text{ kip-ft}`,
+@@ -4438,5 +4620,5 @@ workTorsion
+     title:"Minimum combined transverse reinforcement",ref:"ACI 9.6.4.2",
+-    lines:[`\\dfrac{A_v+2A_t}{s} = ${fmt(T.Av_s,4)}+2(${fmt(T.At_s,4)}) = ${fmt(T.comb,4)}\\;\\tfrac{\\text{in}^2}{\\text{in}}`,
++    lines:[`\\left(\\dfrac{A_v+2A_t}{s}\\right)_{prov} = \\dfrac{${T.nOut}(${fmt(T.At)})}{${fmt(T.s)}} = ${fmt(T.comb,4)}\\;\\tfrac{\\text{in}^2}{\\text{in}}\\;${T.combMinOK?"\\ge":"<"}\\;\\left(\\dfrac{A_v+2A_t}{s}\\right)_{min}`,
+       `\\left(\\dfrac{A_v+2A_t}{s}\\right)_{min} = \\max\\left(\\dfrac{0.75\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}(${fmt(bw)}\\text{ in})}{${fmt(fyt*1000,0)}\\text{ psi}},\\;\\dfrac{50(${fmt(bw)}\\text{ in})}{${fmt(fyt*1000,0)}\\text{ psi}}\\right) = ${fmt(T.combMin,4)}\\;\\tfrac{\\text{in}^2}{\\text{in}}`],
+-    vars:[["A_v/s","Shear steel provided",fmt(T.Av_s,4),"in\u00b2/in"]]
++    vars:[["(A_v+2A_t)/s","Provided: the legs next to the sides of the beam, once (the same stirrup serves both)",fmt(T.comb,4),"in\u00b2/in"]]
+   }));
+@@ -4450,4 +4632,5 @@ workTorsion
+       ...((Math.abs(r.Vu)/0.75 - T.Vc_k)<0?[`\\text{The numerator is negative (}${fmt(Math.abs(r.Vu)/0.75-T.Vc_k)}\\text{ kip): the concrete alone carries the shear, so no stirrup area is required for shear and the value is taken as zero.}`]:[]),
+-      `${fmt(T.Av_s_req,5)} + 2(${fmt(T.At_s_req,5)}) = ${fmt(T.comb_req,5)} \\;${T.combVT_OK?"\\le":">"}\\; ${fmt(T.comb_prov,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}`],
+-    vars:[["(A_v/s)_{prov}","Total transverse steel provided per inch",fmt(T.comb_prov,5),"in\u00b2/in"],
++      `\\left(\\dfrac{A_v}{s}\\right)_{prov} = \\dfrac{${T.nOut}(${fmt(T.At)})}{${fmt(T.s)}} = ${fmt(T.comb_prov,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}${S.stir.legs>2?"\\quad\\text{(the 2 outer legs of "+S.stir.legs+")}":""}`,
++      `${fmt(T.Av_s_req,5)} + 2(${fmt(T.At_s_req,5)}) = ${fmt(T.comb_req,5)} \\;${T.combVT_OK?"\\le":">"}\\; ${fmt(T.comb_prov,5)}\\;\\tfrac{\\text{in}^2}{\\text{in}}\\qquad D/C = ${T.comb_prov>0?fmt(T.comb_req/T.comb_prov,3):"\\infty"}`],
++    vars:[["(A_v/s)_{prov}",S.stir.legs>2?"Transverse steel provided per inch, the two outer legs":"Total transverse steel provided per inch",fmt(T.comb_prov,5),"in\u00b2/in"],
+           ["V_c","Concrete shear contribution (from the shear module)",fmt(T.Vc_k),"kip"],
+@@ -4455,2 +4638,3 @@ workTorsion
+   }));
++  if(cbcOuterTx()) b.appendChild(el("div","note",cbcOuterTx()));   /* CBOL */
+   const cvt=el("div",T.combVT_OK?"okBox":"errBox");
+@@ -4463,3 +4647,3 @@ workTorsion
+     lines:[`A_{\\ell,min} = \\dfrac{5\\sqrt{f'_c}A_{cp}}{f_y} - \\max\\left(\\dfrac{A_t}{s},\\dfrac{25b_w}{f_{yt}}\\right)p_h\\dfrac{f_{yt}}{f_y}\\quad\\text{(lesser of (a), (b))}`,
+-      `A_{\\ell,min} = \\dfrac{5\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}(${fmt(T.Acp)}\\text{ in}^2)}{${fmt(T.fyl*1000,0)}\\text{ psi}} - \\max\\left(${fmt(T.At_s,4)},\\;${fmt(T.AtsFloor,4)}\\right)\\tfrac{\\text{in}^2}{\\text{in}}(${fmt(T.ph)}\\text{ in})\\dfrac{${fmt(fyt)}}{${fmt(T.fyl)}} = ${fmt(T.Al_min,3)}\\text{ in}^2`,
++      `A_{\\ell,min} = \\dfrac{5\\sqrt{${fmt(fc*1000,0)}\\text{ psi}}(${fmt(T.TF.Acp)}\\text{ in}^2)}{${fmt(T.fyl*1000,0)}\\text{ psi}} - \\max\\left(${fmt(T.At_s,4)},\\;${fmt(T.AtsFloor,4)}\\right)\\tfrac{\\text{in}^2}{\\text{in}}(${fmt(T.ph)}\\text{ in})\\dfrac{${fmt(fyt)}}{${fmt(T.fyl)}} = ${fmt(T.Al_min,3)}\\text{ in}^2`,
+       `A_\\ell = ${fmt(T.Al,3)}\\text{ in}^2 \\;${T.AlMinOK?"\\ge":"<"}\\; ${fmt(T.Al_min,3)}\\text{ in}^2`],
+@@ -4474,3 +4658,3 @@ workTorsion
+   b.appendChild(eqBlock({
+-    title:"Minimum longitudinal bar diameter",ref:"ACI 9.7.6.3.4",
++    title:"Minimum longitudinal bar diameter",ref:"ACI 9.7.5.2",
+     lines:[`d_{b,min} = \\max(0.042s,\\;\\#3) = \\max(0.042(${fmt(T.s)}),\\;0.375) = ${fmt(T.dbMin,3)}\\text{ in}`],
+@@ -4694,18 +4878,9 @@ buildValidTab
+               " (combination "+r.name+")."}); }); });
+-      CC.combos.forEach(r=>{
+-        if(Math.abs(r.Mu)>1e-9&&r.dcM>1.0001)
+-          failed.push({code:"ACI 9.3 / 22.2",name:"Flexural strength \u2014 "+r.name,
+-            msg:"D/C = "+(isFinite(r.dcM)?fmt(r.dcM):"\u226b1 (no capacity)")+" exceeds 1.00."});   /* D11: was "D/C = \u2014" when unbounded */
+-        if(Math.abs(r.Vu)>1e-9&&r.dcV_eff>1.0001)
+-          failed.push({code:S.code==='ACI'?"ACI 22.5":"AASHTO 5.7.3",name:"Shear strength \u2014 "+r.name,
+-            msg:"D/C = "+(isFinite(r.dcV_eff)?fmt(r.dcV_eff):"\u226b1 (no capacity)")+" exceeds 1.00."});   /* D11: was "D/C = \u2014" when unbounded */
+-        if(r.tor&&!r.tor.negligible){
+-          if(r.dcT>1.0001) failed.push({code:"ACI 22.7.6.1",name:"Torsional strength \u2014 "+r.name,
+-            msg:"D/C = "+(isFinite(r.dcT)?fmt(r.dcT):"\u226b1 (no capacity)")+" exceeds 1.00."});   /* D11: was "D/C = \u2014" when unbounded */
+-          if(!r.tor.sizeOK) failed.push({code:"ACI 22.7.7.1",name:"Cross-sectional limit \u2014 "+r.name,
+-            msg:"Combined shear and torsional stress exceeds the limit; the section is too small."});
+-          if(!r.tor.combVT_OK) failed.push({code:"ACI 22.7.6.1",name:"Combined V+T stirrup \u2014 "+r.name,
+-            msg:"The stirrup cannot serve the shear and torsion acting together."});
+-        }
+-      });
++      /* CBRC: the checks of every combination from its own list (was flexure, shear and the ACI torsion checks only, with ACI articles
++         in AASHTO mode), then the deflection check. An unbounded D/C reads "\u226b1 (no capacity)" (D11). */
++      CC.combos.forEach(r=>r.chk.forEach(x=>{ if(x.ok) return;
++        failed.push({code:x.ref,name:x.name+" \u2014 "+r.name,
++          msg:"D/C = "+(isFinite(x.dcr)?fmt(x.dcr):"\u226b1 (no capacity)")+" exceeds 1.00"+(x.why?": "+x.why:"")+"."}); }));
++      if(S.code==='ACI') cbcDeflChecks().forEach(c=>{ if(c.na||c.dcr==null||(c.forceOK!==false&&c.dcr<=1.0001)) return;
++        failed.push({code:c.ref,name:c.label,msg:"D/C = "+fmt(c.dcr)+" exceeds 1.00 (service loads)."}); });
+     }
+@@ -4755,2 +4930,3 @@ buildInputEchoTab
+       row("Flange thickness, h_f",fmt(S.sec.hf),"in");
++      if(S.code==='ACI') cbcFlgIn().forEach(x=>row(x[0],x[1],x[2]));   /* CBFW */
+       if(S.code==='ACI') row("Beam (A_s,min, flange in tension, 9.6.1.2)",S.sec.asminSupport==='indeterminate'?"statically indeterminate":"statically determinate",""); }
+@@ -4792,3 +4968,3 @@ buildInputEchoTab
+         " torsion, \u03b8 = "+fmt(S.tor.theta,0)+"\u00b0, longitudinal torsion steel A_\u2113 = "+
+-        fmt(S.tor.Al)+" in\u00b2 (entered separately from the flexural layers above)."));
++        fmt(S.tor.Al)+" in\u00b2"+(S.tor.AlSize?", #"+S.tor.AlSize+" bars":"")+" (entered separately from the flexural layers above)."));
+     }
+@@ -5135,5 +5311,5 @@ plotDCR
+     tr("Flexure",CC.combos.map(r=>Math.abs(r.Mu)<1e-9?null:r.dcM),"#1E3A5F"),
+-    tr("Shear",CC.combos.map(r=>Math.abs(r.Vu)<1e-9?null:r.dcV),"#2563EB")];
+-  if(S.tor.present&&S.code==='ACI'&&CC.combos.some(r=>r.tor&&!r.tor.negligible))
+-    data.push(tr("Torsion",CC.combos.map(r=>(!r.tor||r.tor.negligible)?null:r.tor.dcr),"#B45309"));
++    tr("Shear",CC.combos.map(r=>Math.abs(r.Vu)<1e-9?null:r.dcV_eff),"#2563EB")];   /* CBRC: as the matrix (was the shear D/C before the torsion demand, and the torsional strength alone) */
++  const tq=r=>(r.tor&&!r.tor.negligible)||r.torD;
++  if(CC.combos.some(tq)) data.push(tr("Torsion",CC.combos.map(r=>tq(r)?r.dcT:null),"#B45309"));
+   Plotly.newPlot(host,data,{
+@@ -6195,4 +6371,4 @@ cbcResultRows
+     const T=chk.filter(x=>x.tab==="tabTor");
+-    const pk=[r=>r.tor.dcr, r=>r.tor.lhs/r.tor.rhs, r=>r.tor.comb_prov>0?r.tor.comb_req/r.tor.comb_prov:Infinity];   /* as allChecks */
+-    CC.combos.forEach(r=>T.forEach((c,i)=>rows.push([c.label+" — "+nm(r),c.ref,(!r.tor||r.tor.negligible)?null:pk[i](r)])));
++    const pk=["torN","torX","torVT"];   /* CBRC: the combination's own list, in allChecks order */
++    CC.combos.forEach(r=>T.forEach((c,i)=>{ const x=r.chk.find(q=>q.id===pk[i]); rows.push([c.label+" — "+nm(r),c.ref,x?x.dcr:null]); }));
+   }
+@@ -6382,3 +6558,3 @@ cS
+ /* "ACI 22.5 / 9.5.4.3" -> "ACI 318-19 22.5 / 9.5.4.3"; "AASHTO Eq. 5.7.3.3-3" -> "AASHTO LRFD 10th Ed. Eq. 5.7.3.3-3" */
+-const cRef=r=>String(r||'').replace(/^ACI (?!318)/,'ACI 318-19 ').replace(/^AASHTO (?!LRFD|MBE)/,'AASHTO LRFD 10th Ed. ');
++const cRef=r=>String(cbcFxRef(r||'')).replace(/^ACI (?!318)/,'ACI 318-19 ').replace(/^AASHTO (?!LRFD|MBE)/,'AASHTO LRFD 10th Ed. ');
+ const cU=s=>String(s==null?'':s).replace(/\u00b2/g,'^{2}').replace(/\u00b3/g,'^{3}').replace(/\u2074/g,'^{4}');
+@@ -6404,3 +6580,4 @@ cbcRptFlex
+   if(ACI) ph.push(cS({id:'etl',label:'Tension-controlled strain limit',sym:'\\varepsilon_{tl}',eq:'\\varepsilon_{ty}+0.003',sub:fmt(fy/ES,5)+'+0.003',value:fy/ES+0.003,d:5,ref:cRef('ACI Table 21.2.2')}));
+-  else if(fy>75) ph.push(cS({id:'etl',label:'Tension-controlled strain limit (0.008 at 100 ksi)',sym:'\\varepsilon_{tl}',eq:'0.005+0.003\\dfrac{f_y-75}{25}',sub:'0.005+0.003\\dfrac{'+fmt(fy)+'-75}{25}',value:aashtoEtl(fy),d:5,ref:'AASHTO LRFD 10th Ed. 5.6.2.1'}));
++  else ph.push(cS({id:'ecl',label:fy<=60?'Compression-controlled strain limit':'Compression-controlled strain limit (0.004 at 100 ksi)',sym:'\\varepsilon_{cl}',eq:fy<=60?'\\min(f_y/E_s,\\;0.002)':'0.002+0.002\\dfrac{f_y-60}{40}',sub:fy<=60?'\\min('+fmt(fy/ES,5)+',\\;0.002)':'0.002+0.002\\dfrac{'+fmt(fy)+'-60}{40}',value:aashtoEcl(fy),d:5,ref:'AASHTO LRFD 10th Ed. 5.6.2.1'}));   /* CBEC */
++  if(!ACI&&fy>75) ph.push(cS({id:'etl',label:'Tension-controlled strain limit (0.008 at 100 ksi)',sym:'\\varepsilon_{tl}',eq:'0.005+0.003\\dfrac{f_y-75}{25}',sub:'0.005+0.003\\dfrac{'+fmt(fy)+'-75}{25}',value:aashtoEtl(fy),d:5,ref:'AASHTO LRFD 10th Ed. 5.6.2.1'}));
+   ph.push(cS({id:'cls',label:'Section classification',sym:'',value:r.pf.cls}),
+@@ -6465,4 +6642,4 @@ cbcRptShear
+     T.push({title:'Concrete contribution',ref:cRef('ACI 22.5.5.1'),steps:cs});
+-    if(S.stir.present) T.push({title:'Transverse reinforcement contribution',ref:cRef('ACI 22.5.10.5.3, 22.5.1.2'),steps:[
+-      cS({id:'Vs',label:'Shear strength provided by the stirrups',sym:'V_{s}',eq:'\\dfrac{A_v f_{yt} d}{s}',sub:'\\dfrac{('+fmt(sh.Av)+')('+fmt(fyt)+')('+fmt(sh.d)+')}{'+fmt(sh.s)+'}',value:sh.Vs,unit:'kip',ref:cRef('ACI Eq. 22.5.10.5.3')}),
++    if(S.stir.present) T.push({title:'Transverse reinforcement contribution',ref:cRef('ACI 22.5.8.5.3, 22.5.1.2'),steps:[
++      cS({id:'Vs',label:'Shear strength provided by the stirrups',sym:'V_{s}',eq:'\\dfrac{A_v f_{yt} d}{s}',sub:'\\dfrac{('+fmt(sh.Av)+')('+fmt(fyt)+')('+fmt(sh.d)+')}{'+fmt(sh.s)+'}',value:sh.Vs,unit:'kip',ref:cRef('ACI Eq. 22.5.8.5.3')}),
+       cS({id:'VsMax',label:'Upper limit on the stirrup contribution',sym:'V_{s,max}',eq:"8\\sqrt{f'_c}\\,b_w d",sub:'8\\sqrt{'+fmt(fc*1000,0)+'}('+fmt(bw)+')('+fmt(sh.d)+')/1000',value:sh.VsMax,unit:'kip',ref:cRef('ACI 22.5.1.2')}),
+@@ -6479,3 +6656,3 @@ cbcRptShear
+     T.push({title:'Transverse steel shared with torsion',ref:SH.aashto?'AASHTO LRFD 10th Ed. 5.7.3.6.1':cRef('ACI 22.7.6.1 / 9.5.4.3'),steps:[
+-      cS({id:'avprov',label:'Total transverse steel provided',sym:'(A_v/s)_{prov}',eq:'',sub:'\\dfrac{'+fmt(sh.Av)+'}{'+fmt(sh.s)+'}',value:SH.av_prov,unit:'in^{2}/in',d:5}),
++      cS({id:'avprov',label:S.stir.legs>2?'Transverse steel provided, the two outer legs':'Total transverse steel provided',sym:'(A_v/s)_{prov}',eq:'',sub:'\\dfrac{'+fmt(SH.av_prov*sh.s)+'}{'+fmt(sh.s)+'}',value:SH.av_prov,unit:'in^{2}/in',d:5,note:cbcOuterTx()}),
+       cS({id:'atreq',label:'Reserved for torsion, one leg (from the torsion steps)',sym:'(A_t/s)_{req,T}',value:SH.At_s_req,unit:'in^{2}/in',d:5}),
+@@ -6510,4 +6687,10 @@ cbcRptTor
+   T.push({title:'Threshold torsion',ref:cRef('ACI 22.7.4.1'),steps:th});
++  if(Q.TF.tee){ const F=Q.TF, hf=S.sec.hf;   /* CBTF: ACI 318-19 9.2.4.4 */
++    T.splice(1,0,{title:'T-beam: A_cp and p_cp with the overhanging flange (for T_cr and A_ℓ,min)',ref:cRef('ACI 9.2.4.4'),steps:[
++      cS({id:'bo',label:F.ns===1?'Overhang counted, slab on one side of the web':'Overhang counted on each side of the web',sym:'b_{o}',eq:'\\min\\left(h-h_f,\\;4h_f,\\;'+(F.ns===1?'b_f-b_w':'\\dfrac{b_f-b_w}{2}')+'\\right)',sub:'\\min('+fmt(F.proj)+',\\;'+fmt(F.lim)+',\\;'+fmt(F.ent)+')',value:F.bo,unit:'in'}),
++      cS({id:'AcpF',label:'Area with the flange',sym:'A_{cp,f}',eq:'b_w h+'+(F.ns===1?'':'2')+'b_oh_f',sub:fmt(bw)+'('+fmt(h)+')+'+(F.ns===1?'':'2')+'('+fmt(F.bo)+')('+fmt(hf)+')',value:F.AcpF,unit:'in^{2}'}),
++      cS({id:'pcpF',label:'Perimeter with the flange',sym:'p_{cp,f}',eq:'2(b_w+h)+'+(2*F.ns)+'b_o',sub:'2('+fmt(bw)+'+'+fmt(h)+')+'+(2*F.ns)+'('+fmt(F.bo)+')',value:F.pcpF,unit:'in'}),
++      cS({id:'flgT',label:F.use?'Not less than the web alone: the flange is included':'Less than the web alone: the flange is neglected',sym:'A_{cp,f}^2/p_{cp,f}',eq:F.use?'\\ge (b_wh)^2/[2(b_w+h)]':'\\lt (b_wh)^2/[2(b_w+h)]',sub:fmt(F.rF,1)+(F.use?' \\ge ':' \\lt ')+fmt(F.r0,1),value:F.rF,unit:'in^{3}',d:1,note:cbcTorFlgTx()})]}); }
+   if(Q.negligible) return [{type:'topics',title:'Worked steps',list:T}];
+-  T.push({title:'Cracking torsion',ref:cRef('ACI 22.7.5.1'),steps:[cS({id:'Tcr',label:'Cracking torsion',sym:'T_{cr}',eq:"4\\lambda\\sqrt{f'_c}\\left(\\dfrac{A_{cp}^2}{p_{cp}}\\right)",sub:'4('+fmt(S.mat.lambda,2)+')('+rt+')\\left(\\dfrac{'+fmt(Q.Acp)+'^2}{'+fmt(Q.pcp)+'}\\right)/12000',value:Q.Tcr,unit:'kip-ft'})]});
++  T.push({title:'Cracking torsion',ref:cRef('ACI 22.7.5.1'),steps:[cS({id:'Tcr',label:'Cracking torsion',sym:'T_{cr}',eq:"4\\lambda\\sqrt{f'_c}\\left(\\dfrac{A_{cp}^2}{p_{cp}}\\right)",sub:'4('+fmt(S.mat.lambda,2)+')('+rt+')\\left(\\dfrac{'+fmt(Q.TF.Acp)+'^2}{'+fmt(Q.TF.pcp)+'}\\right)/12000',value:Q.Tcr,unit:'kip-ft',note:Q.TF.use?'A_cp and p_cp with the overhanging flange (9.2.4.4)':''})]});
+   T.push({title:'Provided torsional reinforcement',ref:cRef('ACI 22.7.6.1(b)'),steps:[
+@@ -6528,3 +6711,3 @@ cbcRptTor
+     cS({id:'size',label:'Cross-sectional limit: combined stress / limit',sym:'\\dfrac{v}{v_{lim}}',eq:'',sub:'\\dfrac{'+fmt(Q.lhs,1)+'}{'+fmt(Q.rhs,1)+'}',value:Q.lhs/Q.rhs,d:3,ok:Q.sizeOK})]});
+-  const mn=[cS({id:'comb',label:'Combined transverse reinforcement provided',sym:'\\dfrac{A_v+2A_t}{s}',eq:'',sub:fmt(Q.Av_s,4)+'+2('+fmt(Q.At_s,4)+')',value:Q.comb,unit:'in^{2}/in',d:4,ref:cRef('ACI 9.6.4.2')}),
++  const mn=[cS({id:'comb',label:'Combined transverse reinforcement provided (the legs next to the sides of the beam, once)',sym:'\\dfrac{A_v+2A_t}{s}',eq:'',sub:'\\dfrac{'+Q.nOut+'('+fmt(Q.At)+')}{'+fmt(Q.s)+'}',value:Q.comb,unit:'in^{2}/in',d:4,ref:cRef('ACI 9.6.4.2')}),
+     cS({id:'combMin',label:'Minimum combined transverse reinforcement',sym:'\\left(\\dfrac{A_v+2A_t}{s}\\right)_{min}',eq:"\\max\\left(\\dfrac{0.75\\sqrt{f'_c}b_w}{f_{yt}},\\;\\dfrac{50 b_w}{f_{yt}}\\right)",sub:'\\max\\left(\\dfrac{0.75\\sqrt{'+fmt(fc*1000,0)+'}('+fmt(bw)+')}{'+fmt(fyt*1000,0)+'},\\;\\dfrac{50('+fmt(bw)+')}{'+fmt(fyt*1000,0)+'}\\right)',value:Q.combMin,unit:'in^{2}/in',d:4,ok:Q.combMinOK,ref:cRef('ACI 9.6.4.2')}),
+@@ -6532,4 +6715,4 @@ cbcRptTor
+     cS({id:'Avsreq',label:'Shear transverse steel required',sym:'(A_v/s)_{req}',eq:'\\max\\left(\\dfrac{V_u/\\phi - V_c}{f_{yt}\\,d},\\;0\\right)',sub:'\\max\\left(\\dfrac{'+fmt(Math.abs(r.Vu))+'/0.75 - '+fmt(Q.Vc_k)+'}{('+fmt(fyt)+')('+fmt(r.sh.d)+')},\\;0\\right)',value:Q.Av_s_req,unit:'in^{2}/in',d:5}),
+-    cS({id:'combVT',label:'Stirrup adequate for shear and torsion acting together',sym:'(A_v/s)_{req} + 2(A_t/s)_{req}',eq:'\\le (A_v/s)_{prov}',sub:fmt(Q.Av_s_req,5)+' + 2('+fmt(Q.At_s_req,5)+') = '+fmt(Q.comb_req,5)+(Q.combVT_OK?' \\le ':' \\gt ')+fmt(Q.comb_prov,5),value:Q.comb_prov>0?Q.comb_req/Q.comb_prov:Infinity,d:3,ok:Q.combVT_OK,ref:cRef('ACI 22.7.6.1 / 9.5.4.3')}),
+-    cS({id:'Almin',label:'Minimum longitudinal torsion reinforcement',sym:'A_{\\ell,min}',eq:"\\dfrac{5\\sqrt{f'_c}A_{cp}}{f_y} - \\max\\left(\\dfrac{A_t}{s},\\dfrac{25b_w}{f_{yt}}\\right)p_h\\dfrac{f_{yt}}{f_y}",sub:'\\dfrac{5\\sqrt{'+fmt(fc*1000,0)+'}('+fmt(Q.Acp)+')}{'+fmt(Q.fyl*1000,0)+'} - \\max\\left('+fmt(Q.At_s,4)+',\\;'+fmt(Q.AtsFloor,4)+'\\right)('+fmt(Q.ph)+')\\dfrac{'+fmt(fyt)+'}{'+fmt(Q.fyl)+'}',value:Q.Al_min,unit:'in^{2}',d:3,ref:cRef('ACI 9.6.4.3')}),
++    cS({id:'combVT',label:'Stirrup adequate for shear and torsion acting together',sym:'(A_v/s)_{req} + 2(A_t/s)_{req}',eq:'\\le (A_v/s)_{prov}',sub:fmt(Q.Av_s_req,5)+' + 2('+fmt(Q.At_s_req,5)+') = '+fmt(Q.comb_req,5)+(Q.combVT_OK?' \\le ':' \\gt ')+fmt(Q.comb_prov,5),value:Q.comb_prov>0?Q.comb_req/Q.comb_prov:Infinity,d:3,ok:Q.combVT_OK,ref:cRef('ACI 22.7.6.1 / 9.5.4.3'),note:cbcOuterTx()}),
++    cS({id:'Almin',label:'Minimum longitudinal torsion reinforcement',sym:'A_{\\ell,min}',eq:"\\dfrac{5\\sqrt{f'_c}A_{cp}}{f_y} - \\max\\left(\\dfrac{A_t}{s},\\dfrac{25b_w}{f_{yt}}\\right)p_h\\dfrac{f_{yt}}{f_y}",sub:'\\dfrac{5\\sqrt{'+fmt(fc*1000,0)+'}('+fmt(Q.TF.Acp)+')}{'+fmt(Q.fyl*1000,0)+'} - \\max\\left('+fmt(Q.At_s,4)+',\\;'+fmt(Q.AtsFloor,4)+'\\right)('+fmt(Q.ph)+')\\dfrac{'+fmt(fyt)+'}{'+fmt(Q.fyl)+'}',value:Q.Al_min,unit:'in^{2}',d:3,ref:cRef('ACI 9.6.4.3')}),
+     cS({id:'AlminOK',label:'Longitudinal torsion steel at least the minimum',sym:'A_{\\ell}',eq:'\\ge A_{\\ell,min}',sub:fmt(Q.Al,3)+(Q.AlMinOK?' \\ge ':' \\lt ')+fmt(Q.Al_min,3),value:Q.Al,unit:'in^{2}',d:3,ok:Q.AlMinOK}),
+@@ -6537,4 +6720,4 @@ cbcRptTor
+     cS({id:'sOK',label:'Stirrup spacing',sym:'s',eq:'\\le s_{max}',sub:fmt(Q.s)+(Q.spacingOK?' \\le ':' \\gt ')+fmt(Q.sMax),value:Q.s,unit:'in',ok:Q.spacingOK}),
+-    cS({id:'dbMin',label:'Minimum longitudinal bar diameter',sym:'d_{b,min}',eq:'\\max(0.042s,\\;0.375)',sub:'\\max(0.042('+fmt(Q.s)+'),\\;0.375)',value:Q.dbMin,unit:'in',d:3,ref:cRef('ACI 9.7.6.3.4')})];
+-  T.push({title:'Minimum reinforcement and detailing',ref:cRef('ACI 9.6.4, 9.7.6.3, 22.7.6.1'),steps:mn});
++    cS({id:'dbMin',label:'Minimum longitudinal bar diameter',sym:'d_{b,min}',eq:'\\max(0.042s,\\;0.375)',sub:'\\max(0.042('+fmt(Q.s)+'),\\;0.375)',value:Q.dbMin,unit:'in',d:3,ref:cRef('ACI 9.7.5.2')})];
++  T.push({title:'Minimum reinforcement and detailing',ref:cRef('ACI 9.6.4, 9.7.5, 9.7.6.3, 22.7.6.1'),steps:mn});
+   return [{type:'topics',title:'Worked steps',list:T}];
+@@ -6551,3 +6734,3 @@ cbcRptModel
+       ['Design code',codeName,''],...(cbcSlab()?[['Member type',cbcSlabAct()?'One-way slab, actual width b = '+fmt(S.sec.bw)+' in: A_s, actions and results for the full width b; bars per layer n = floor(b/s) (ACI 318-19 Chapter 7)':'One-way slab: a 12 in strip; A_s, actions and results per 1 ft width (ACI 318-19 Chapter 7)','']]:[]),['Section type',S.sec.type==='tee'?'T-beam':'Rectangular',''],['Web width $b_{w}$',{t:fmt(S.sec.bw),n:true},'in'],['Overall depth h',{t:fmt(S.sec.h),n:true},'in'],
+-      ...(S.sec.type==='tee'?[['Flange width $b_{f}$',{t:fmt(S.sec.bf),n:true},'in'],['Flange thickness $h_{f}$',{t:fmt(S.sec.hf),n:true},'in']].concat(S.code==='ACI'?[['Beam for $A_{s,min}$, flange in tension (9.6.1.2)',S.sec.asminSupport==='indeterminate'?'statically indeterminate':'statically determinate','']]:[]):[]),
++      ...(S.sec.type==='tee'?[['Flange width $b_{f}$',{t:fmt(S.sec.bf),n:true},'in'],['Flange thickness $h_{f}$',{t:fmt(S.sec.hf),n:true},'in']].concat(S.code==='ACI'?cbcFlgIn():[],S.code==='ACI'?[['Beam for $A_{s,min}$, flange in tension (9.6.1.2)',S.sec.asminSupport==='indeterminate'?'statically indeterminate':'statically determinate','']]:[]):[]),
+       ["$f^{\\prime}_{c}$",{t:fmt(S.mat.fc),n:true},'ksi'],['$f_{y}$',{t:fmt(S.mat.fy),n:true},'ksi'],['$f_{yt}$',{t:fmt(S.mat.fyt),n:true},'ksi'],...(S.code==='AASHTO'?[['$f_{yt}$ up to 100 ksi (5.4.3.3, no torsion; 5.7.2.7)',S.mat.fyt100?'yes':'no','']]:[]),['$\\lambda$',{t:fmt(S.mat.lambda,2),n:true},''],...(S.code==='AASHTO'?[['Unit weight $w_{c}$ for $E_{c}$',S.mat.wc>0?{t:fmt(S.mat.wc,3),n:true}:(S.mat.lambda<1?'0.110 (lightweight, not entered)':'Table 3.5.1-1'),'kcf']]:[]),
+@@ -6555,3 +6738,3 @@ cbcRptModel
+     subs.push({title:'Reinforcement',items:[{type:'table',head:['Layer','Bars','Size','$A_{s}$ (in²)','Face','d (in)','Source'],rows:G.map((L,i)=>[L.side+(i+1),cbcSlab()&&L.s>0?(cbcSlabAct()?L.n+' ':'')+'@ '+fmt(L.s)+' in':String(L.n),'#'+L.size,{t:fmt(L.As),n:true},L.face==='tension'?'Tension':'Compression',{t:fmt(L.d),n:true},L.manual?'manual override':'auto-stacked'])},
+-      ...cbrNL('Other reinforcement:',[S.stir.present?['Transverse:',S.stir.legs+'-leg #'+S.stir.size+' closed stirrup at '+fmt(S.stir.s)+' in. ($A_{v}$ = '+fmt(S.stir.legs*REBAR[S.stir.size].a)+' in²).']:'No transverse reinforcement specified.',S.tor.present&&ACI?['Torsion:',(S.tor.kind==='compatibility'?'compatibility':'equilibrium')+' torsion, θ = '+fmt(S.tor.theta,0)+'°, $A_{\\ell}$ = '+fmt(S.tor.Al)+' in².']:null,S.skin&&S.skin.size&&S.skin.s>0?['Skin bars:','#'+S.skin.size+' at '+fmt(S.skin.s)+' in on each side face (drawn over the zone of 9.7.2.3 / 5.6.7 only, the first one spacing from the outermost tension layer).']:['Skin bars:','none entered.'],['Clear spacing between layers:',fmt(S.layerClear)+' in.']])]});   /* CBM3: skin bars; CBNL: as a list */
++      ...cbrNL('Other reinforcement:',[S.stir.present?['Transverse:',S.stir.legs+'-leg #'+S.stir.size+' closed stirrup at '+fmt(S.stir.s)+' in. ($A_{v}$ = '+fmt(S.stir.legs*REBAR[S.stir.size].a)+' in²).']:'No transverse reinforcement specified.',S.tor.present&&ACI?['Torsion:',(S.tor.kind==='compatibility'?'compatibility':'equilibrium')+' torsion, θ = '+fmt(S.tor.theta,0)+'°, $A_{\\ell}$ = '+fmt(S.tor.Al)+' in²'+(S.tor.AlSize?', #'+S.tor.AlSize+' bars':'')+'.']:null,S.skin&&S.skin.size&&S.skin.s>0?['Skin bars:','#'+S.skin.size+' at '+fmt(S.skin.s)+' in on each side face (drawn over the zone of 9.7.2.3 / 5.6.7 only, the first one spacing from the outermost tension layer).']:['Skin bars:','none entered.'],['Clear spacing between layers:',fmt(S.layerClear)+' in.']])]});   /* CBM3: skin bars; CBNL: as a list */
+     const hasT=(S.tor.present&&ACI)||!ACI;   /* CBH1b: T_u shown in AASHTO mode (as the Loads input) */
+@@ -6599,3 +6782,3 @@ cbcRptModel
+       if(g.merged.length) nt.push({type:'note',text:'Stands for: '+g.merged.join('; ')+' (the alternative load cases are zero).'});
+-      if(g.omit) nt.push({type:'note',text:'Omitted (ACI 318-19 5.3.2): '+g.omit+(g.omitK&&g.omitK.length>1?' are':' is')+' left out of '+g.of+'; leaving it out increases '+g.why.map(a=>'|'+a+'_u| from '+fmt(Math.abs(a==='M'?g.full.Mu:g.full.Vu))+' to '+fmt(Math.abs(a==='M'?g.Mu:g.Vu))).join(' and ')+'.'});   /* CBOM */
++      if(g.omit) nt.push({type:'note',text:'Omitted (ACI 318-19 5.3.2): '+g.omit+(g.omitK&&g.omitK.length>1?' are':' is')+' left out of '+g.of+'; '+cbcOmitWhy(g)+'.'});   /* CBOM */
+       if(g.terms.some(t=>t.s<0)) nt.push({type:'note',text:'Reversed: '+g.terms.filter(t=>t.s<0).map(t=>t.k).join(', ')+' (−1 × the entered M, V, T).'});
+@@ -6650,3 +6833,3 @@ cbcRptModel
+         cS({id:'atT'+k,label:'Transverse steel for the concurrent torsion, one leg',sym:'(A_t/s)_{T}',eq:'\\dfrac{T_u}{\\phi\\,2A_of_y\\cot\\theta}',sub:'\\dfrac{'+fmt(t.Tu,1)+'}{'+fmt(t.phi,2)+'(2)('+fmt(t.Ao,1)+')('+fmt(t.fyt)+')\\cot '+fmt(t.th,2)+'^\\circ}',value:t.At_s_req,unit:'in^{2}/in',d:5}),
+-        cS({id:'dcC'+k,label:'Combined transverse reinforcement: required / provided (A_v/s = '+fmt(t.comb_prov,5)+')',sym:'\\dfrac{(A_v/s)_V+2(A_t/s)_T}{A_v/s}',eq:'\\le 1',sub:'\\dfrac{'+fmt(t.Av_s_req,5)+'+2('+fmt(t.At_s_req,5)+')}{'+fmt(t.comb_prov,5)+'}',value:t.dcComb,d:3,ok:t.dcComb<=1.0001,ref:'AASHTO LRFD 10th Ed. 5.7.3.6.1'}),
++        cS({id:'dcC'+k,label:'Combined transverse reinforcement: required / provided (A_v/s = '+fmt(t.comb_prov,5)+(S.stir.legs>2?', the two outer legs':'')+')',sym:'\\dfrac{(A_v/s)_V+2(A_t/s)_T}{A_v/s}',eq:'\\le 1',sub:'\\dfrac{'+fmt(t.Av_s_req,5)+'+2('+fmt(t.At_s_req,5)+')}{'+fmt(t.comb_prov,5)+'}',value:t.dcComb,d:3,ok:t.dcComb<=1.0001,ref:'AASHTO LRFD 10th Ed. 5.7.3.6.1',note:cbcOuterTx()}),
+         cS({id:'dcS'+k,label:'Section limit with torsion (Eq. 5.7.3.3-2 applied with V_eff)',sym:'V_{eff}/\\phi(0.25f\'_cb_vd_v)',eq:'\\le 1',sub:'\\dfrac{'+fmt(t.Veff)+'}{'+fmt(sh.phi,2)+'(0.25)('+fmt(t.fc)+')('+fmt(t.bw)+')('+fmt(t.dv)+')}',value:t.dcSec,d:3,ok:t.dcSec<=1.0001})]}); });
+@@ -6740,3 +6923,3 @@ CBDC_ST
+ /* the condition a detailing check (or the torsion cross-section limit) states when it is not satisfied */
+-const CBDC_COND={dCover:'c_c < c_c,req',dSpace:'s_clear < s_min',dLayer:'layer gap < 1 in',dAsMin:'A_s < A_s,min',
++const CBDC_COND={dCover:'c_c < c_c,req',dSpace:'s_clear < s_min',dLayer:'layer gap < s_min',dCompS:'s > s_max (compr. bars)',dCompB:'stirrup too small',dFlgW:'b_f > b_f,max',dFlgT:'h_f < 0.5b_w',dTorDb:'d_b < d_b,min',dAsMin:'A_s < A_s,min',
+   dEpsMin:'ε_t < ε_ty + 0.003',dStirS:'s > s_max',dStirLeg:'leg spacing > s_max',dAvMin:'A_v/s < (A_v/s)_min',dTorS:'s > s_max (torsion)',
+````
+
+**ASD Beam Calcs frame (`suite-frame-asd`)**
+
+````diff
+@@ -607,3 +607,3 @@ defaultState
+     allow:{fc_inv:1200, fs_inv:20000, fc_op:1900, fs_op:28000, ovr:{fc_inv:false,fs_inv:false,fs_op:false,fc_op:false}},
+-    loads:{m_dl:250, m_ll:400},
++    loads:{m_dl:0, m_ll:0},   /* ASRF: a new page starts with no moments (was 250 / 400); saved files keep theirs */
+     inherit:{fc:3000, fy:40000, b_eff:90, h_f:7.0, b_w:14, h_total:32, d_eff:28.5, as:8.00, shape:"tee", src:false},
+@@ -943,6 +943,5 @@ buildInput
+   mkSection("inLoads",NT("Applied Load Effects"),b=>{
+-    fRow(b,"Dead load moment, M_{DL}",numIn(()=>S.loads.m_dl,v=>S.loads.m_dl=v,"10","mDl"),"kip-ft");
+-    fRow(b,"Live load moment, M_{LL+I}",numIn(()=>S.loads.m_ll,v=>S.loads.m_ll=v,"10","mLl"),"kip-ft");
+-    b.appendChild(el("div","note","Unfactored service moments at the section. The rating factor is "+
+-      "RF = (C − M_DL) / M_{LL+I}."));
++    fRow(b,"Dead load moment, M_{DL}",numIn(()=>S.loads.m_dl||"",v=>S.loads.m_dl=v,"10","mDl"),"kip-ft");   /* ASRF: 0 shows blank */
++    fRow(b,"Live load moment, M_{LL+I}",numIn(()=>S.loads.m_ll||"",v=>S.loads.m_ll=v,"10","mLl"),"kip-ft");
++    b.appendChild(cbNL("note",ASD_LDTX[0],ASD_LDTX[1]));   /* ASRF */
+   },P);
+@@ -958,2 +957,15 @@ buildInput
+    which gave a zero capacity and a negative rating factor; the results are now withheld ("Input error: no results"). */
++/* ASRF (2026-12-24, engineer decision): the moments and when a level is rated. A rating factor needs M_LL+I > 0 (MBE Eq. 6B.4.1-1
++   divides by it); without it there is no rating ("not rated", was "RF — ✓", "Section rates adequately"). M_DL alone above M_all is a
++   FAIL with or without a live load. rf = NaN where not rated. st: 'pass' | 'fail' | 'na'. */
++const ASD_LDTX=["Unfactored service moments at the section. RF = (C − M_DL) / M_LL+I, with C = M_all (MBE Eq. 6B.4.1-1, A_1 = A_2 = 1.0 for allowable stress).",[
++  ["Sign:","enter the moments of the moment sense chosen as positive numbers, also for the negative sense (tension at the top). A dead load moment of the opposite sense is negative: it adds to the margin."],
++  ["M_LL+I:","includes the impact and the live load distribution to this beam (MBE 4th Ed. 6B.6.4 and 6B.6.3): the tool applies neither."],
++  ["Not entered:","without M_LL+I there is no rating; a dead load moment above M_all fails by itself."]]];
++function asdLv(R,k){ const op=k==='op', M=op?R.M_op:R.M_inv, rf=op?R.rf_op:R.rf_inv, dl=R.L.m_dl>M+1e-9;
++  if(R.L.m_ll>0) return {rf,M,st:rf>=1?'pass':'fail',short:'RF '+fmt(rf),tx:dl?'M_DL = '+fmt(R.L.m_dl)+' kip-ft alone exceeds M_all = '+fmt(M)+' kip-ft':''};
++  return dl?{rf:NaN,M,st:'fail',short:'M_DL > M_all',tx:'M_DL = '+fmt(R.L.m_dl)+' kip-ft alone exceeds M_all = '+fmt(M)+' kip-ft (D/C '+(M>0?fmt(R.L.m_dl/M):'≫1')+'); no rating factor: '+asdNoLL(R)}
++    :{rf:NaN,M,st:'na',short:'not rated',tx:'not rated: '+asdNoLL(R)}; }
++function asdNoLL(R){ return R.L.m_ll<0?'M_LL+I is negative; enter it as a positive number':'M_LL+I is not entered'; }
++function asdLvs(R){ return [].concat(S.mode.inv?[['Inventory',asdLv(R,'inv')]]:[],S.mode.op?[['Operating',asdLv(R,'op')]]:[]); }
+ function asdAllowErrs(){
+@@ -1035,4 +1047,4 @@ compute
+   const M_conc_op =(Cff*A.fc_op *z)/12000, M_steel_op =(As*A.fs_op *z)/12000, M_op =Math.min(M_conc_op ,M_steel_op );
+-  const rf_inv=L.m_ll!==0?(M_inv-L.m_dl)/L.m_ll:Infinity;
+-  const rf_op =L.m_ll!==0?(M_op -L.m_dl)/L.m_ll:Infinity;
++  const rf_inv=L.m_ll>0?(M_inv-L.m_dl)/L.m_ll:NaN;   /* ASRF: no rating without a live load moment (was Infinity, read as rating) */
++  const rf_op =L.m_ll>0?(M_op -L.m_dl)/L.m_ll:NaN;
+   const ctrl_inv=M_conc_inv<M_steel_inv?'Concrete':'Steel';
+@@ -1051,6 +1063,4 @@ TABS
+
+-function ratePill(rf){
+-  if(rf==null||!isFinite(rf)) return '<span class="pill na">N/A</span>';
+-  return rf>=1.0? '<span class="pill pass">OK ('+fmt(rf)+')</span>'
+-                : '<span class="pill fail">RF '+fmt(rf)+'</span>';
++function ratePill(L){   /* ASRF: L = asdLv() */
++  return L.st==='na'?'<span class="pill na">Not rated</span>':L.st==='pass'?'<span class="pill pass">OK ('+fmt(L.rf)+')</span>':'<span class="pill fail">'+(isFinite(L.rf)?'RF '+fmt(L.rf):'M_DL &gt; M_all')+'</span>';
+ }
+@@ -1083,8 +1093,11 @@ updateStatusChip
+   if(CC.errors){ chip.className="blk"; chip.textContent="Input error"; chip.title="No results: an input is blank or zero."; return; }
+-  const rfs=[]; if(S.mode.inv) rfs.push(CC.rf_inv); if(S.mode.op) rfs.push(CC.rf_op);
+-  if(!rfs.length){ chip.className="blk"; chip.textContent="—"; return; }
+-  const gov=Math.min.apply(null,rfs);
++  const lv=asdLvs(CC).map(x=>x[1]);   /* ASRF */
++  if(!lv.length){ chip.className="blk"; chip.textContent="—"; return; }
++  const bad=lv.find(x=>x.st==='fail'&&!isFinite(x.rf));
++  if(bad){ chip.className="ng"; chip.textContent="M_DL > M_all ✗"; chip.title=bad.tx+" — click for the Summary dashboard."; return; }
++  if(lv.some(x=>x.st==='na')){ chip.className="blk"; chip.textContent="NOT RATED"; chip.title="No rating: "+asdNoLL(CC)+" (Loads input) — click for the Summary dashboard."; return; }
++  const gov=Math.min.apply(null,lv.map(x=>x.rf));
+   const ok=gov>=1.0;
+   chip.className=ok?"ok":"ng";
+-  chip.textContent=(isFinite(gov)?("RF "+fmt(gov)):"RF —")+(ok?" ✓":" ✗");
++  chip.textContent="RF "+fmt(gov)+(ok?" ✓":" ✗");
+   chip.title=(ok?"Governing rating factor ≥ 1.0":"Governing rating factor < 1.0")+" — click for the Summary dashboard.";
+@@ -1111,4 +1124,4 @@ buildSummaryTab
+   const showInv=S.mode.inv, showOp=S.mode.op;
+-  const govRF=Math.min.apply(null,[showInv?R.rf_inv:Infinity, showOp?R.rf_op:Infinity]);
+-  const nFail=(showInv&&R.rf_inv<1?1:0)+(showOp&&R.rf_op<1?1:0);
++  const LV=asdLvs(R), nFail=LV.filter(x=>x[1].st==='fail').length, nNa=LV.filter(x=>x[1].st==='na').length;   /* ASRF */
++  const govRF=Math.min.apply(null,LV.map(x=>x[1].rf).filter(isFinite).concat(Infinity));
+
+@@ -1117,3 +1130,3 @@ buildSummaryTab
+   hd.appendChild(el("span",null,"Load Rating Summary — "+(R.isTee?"T-beam action":"Rectangular action")));
+-  hd.appendChild(el("span",null,nFail===0?"All selected levels rate ≥ 1.0":(nFail+" level"+(nFail>1?"s":"")+" below 1.0")));
++  hd.appendChild(el("span",null,nFail?(nFail+" level"+(nFail>1?"s":"")+(isFinite(govRF)?" below 1.0":" not satisfied")):(nNa||!LV.length?"Not rated":"All selected levels rate ≥ 1.0")));
+   d.appendChild(hd);
+@@ -1122,4 +1135,5 @@ buildSummaryTab
+     "<th>Controlled by</th><th style='text-align:right'>Rating factor</th><th>Status</th><th>Worked in</th></tr>";
+-  const addRow=(lbl,M,ctrl,rf,show)=>{
++  const addRow=(lbl,M,ctrl,k,show)=>{
+     if(!show) return;
++    const lv=asdLv(R,k), rf=lv.rf;
+     const tr=el("tr");
+@@ -1129,3 +1143,3 @@ buildSummaryTab
+     const c2=el("td","n",isFinite(rf)?fmt(rf):"—"); if(rf<1){c2.style.color="#991B1B";c2.style.fontWeight="bold";} tr.appendChild(c2);
+-    const st=el("td"); st.innerHTML=ratePill(rf); tr.appendChild(st);
++    const st=el("td"); st.innerHTML=ratePill(lv); if(lv.tx) st.title=lv.tx; tr.appendChild(st);
+     const wk=el("td"); const wd=asdWorkedIn(wk,[{card:"anCap",txt:"M_all"},{card:"anRF",txt:"RF"}]); if(wd) wd.style.margin="0"; tr.appendChild(wk);   /* D11 link */
+@@ -1133,8 +1147,11 @@ buildSummaryTab
+   };
+-  addRow("Inventory",R.M_inv,R.ctrl_inv,R.rf_inv,showInv);
+-  addRow("Operating",R.M_op,R.ctrl_op,R.rf_op,showOp);
++  addRow("Inventory",R.M_inv,R.ctrl_inv,"inv",showInv);
++  addRow("Operating",R.M_op,R.ctrl_op,"op",showOp);
+   d.appendChild(t); pg.appendChild(d);
+
+-  const box=el("div", govRF>=1?"okBox":"errBox");
+-  box.innerHTML = govRF>=1
++  const dlF=LV.filter(x=>x[1].st==='fail'&&!isFinite(x[1].rf));   /* ASRF */
++  const box=el("div", dlF.length?"errBox":!isFinite(govRF)?"infoBox":govRF>=1?"okBox":"errBox");
++  box.innerHTML = dlF.length ? "<b>Section is deficient under dead load alone.</b> "+dlF.map(x=>x[0]+": "+x[1].tx).join(". ").replace(/>/g,"&gt;")+"."
++    : !isFinite(govRF) ? "<b>Not rated.</b> "+asdNoLL(R)+": enter the live load moment with impact and distribution (Loads input). The dead load moment is within M_all."
++    : govRF>=1
+     ? "<b>Section rates adequately.</b> The governing rating factor is <b>"+fmt(govRF)+"</b> ≥ 1.0."
+@@ -1320,3 +1337,3 @@ buildAnalysisTab
+     title:lvl+" rating factor", ref:"AASHTO MBE 6B (ASD)",
+-    lines:["RF = \\dfrac{C - M_{DL}}{M_{LL+I}} = \\dfrac{"+F(Mg)+" - "+F(R.L.m_dl)+"}{"+F(R.L.m_ll)+"} = "+(isFinite(rf)?F(rf):"\\infty")],
++    lines:["RF = \\dfrac{C - M_{DL}}{M_{LL+I}} = \\dfrac{"+F(Mg)+" - "+F(R.L.m_dl)+"}{"+F(R.L.m_ll)+"} = "+F(rf)],
+     vars:[["C","Allowable capacity (= M_all)",F(Mg),"kip-ft"],
+@@ -1324,7 +1341,10 @@ buildAnalysisTab
+           ["M_{LL+I}","Live load moment",F(R.L.m_ll),"kip-ft"],
+-          ["RF","Rating factor",isFinite(rf)?F(rf):"∞",""]]
++          ["RF","Rating factor",F(rf),""]]
+   });
++  const rfPut=(b,lvl,k,Mg,rf)=>{ const L=asdLv(R,k); if(isFinite(rf)) b.appendChild(rfBlock(lvl,Mg,rf));   /* ASRF */
++    if(L.tx) b.appendChild(el("div",L.st==='fail'?"errBox":"infoBox",lvl+": "+L.tx+".")); };
+   mkSection("anRF","5. Load Rating",b=>{
+-    if(S.mode.inv) b.appendChild(rfBlock("Inventory",R.M_inv,R.rf_inv));
+-    if(S.mode.op)  b.appendChild(rfBlock("Operating",R.M_op ,R.rf_op ));
++    if(S.mode.inv) rfPut(b,"Inventory","inv",R.M_inv,R.rf_inv);
++    if(S.mode.op)  rfPut(b,"Operating","op",R.M_op ,R.rf_op );
++    b.appendChild(cbNL("note",ASD_LDTX[0],ASD_LDTX[1]));
+   },pg);
+@@ -1499,7 +1519,7 @@ asdRxResults
+   if(tabId!==resTab||!R||R.errors) return null;
+-  const rows=[]; if(S.mode.inv) rows.push(["Inventory rating",R.rf_inv,R.M_inv,R.ctrl_inv]);
+-  if(S.mode.op) rows.push(["Operating rating",R.rf_op,R.M_op,R.ctrl_op]);
++  const rows=[]; if(S.mode.inv) rows.push(["Inventory rating",asdLv(R,'inv'),R.M_inv,R.ctrl_inv]);
++  if(S.mode.op) rows.push(["Operating rating",asdLv(R,'op'),R.M_op,R.ctrl_op]);
+   if(!rows.length) return null;
+-  return {type:'table',head:['Rating level','RF','Reference; M_all, control','Result'],rows:rows.map(([lab,rf,M,ctrl])=>{ const na=(rf==null||!isFinite(rf)), ok=!na&&rf>=1.0;
+-    return [lab,{t:na?"n/a":fmt(rf),n:true},"AASHTO MBE 6B (ASD); M_all = "+fmt(M)+" kip-ft, "+String(ctrl).toLowerCase()+" controlled",{t:na?"N/A":(ok?"PASS":"FAIL"),cls:na?"na":(ok?"ok":"ng")}]; })};
++  return {type:'table',head:['Rating level','RF','Reference; M_all, control','Result'],rows:rows.map(([lab,L,M,ctrl])=>{ const rf=L.rf, na=L.st==='na', ok=L.st==='pass';   /* ASRF */
++    return [lab,{t:isFinite(rf)?fmt(rf):"n/a",n:true},"AASHTO MBE 6B (ASD); M_all = "+fmt(M)+" kip-ft, "+String(ctrl).toLowerCase()+" controlled"+(L.tx?"; "+L.tx:""),{t:na?"NOT RATED":(ok?"PASS":"FAIL"),cls:na?"na":(ok?"ok":"ng")}]; })};
+ }
+@@ -1622,2 +1642,3 @@ asdFcOpNote
+   return R.A[k]>a[k]+1e-9?[Lv+' $f_{c}$:',lv+' $f_{c}$ = '+grp(R.A[k])+' psi (entered) is greater than the AASHTO MBE 4th Ed. Table 6B.5.2.4.1-1 value '+grp(a[k])+' psi for $f^{\\prime}_{c}$ = '+grp(R.fc)+' psi: confirm the owner\'s basis.']:null; }
++function asdRptSt(L){ return {t:L.st==='pass'?'PASS':L.st==='fail'?'FAIL':'NOT RATED',cls:L.st==='pass'?'ok':L.st==='fail'?'ng':'na'}; }   /* ASRF */
+ function asdRptModel(){
+@@ -1635,3 +1656,3 @@ asdRptModel
+       ['Dead load moment $M_{DL}$',{t:F(R.L.m_dl),n:true},'kip-ft'],['Live load moment $M_{LL+I}$',{t:F(R.L.m_ll),n:true},'kip-ft']]},
+-      ...cbrNL('Allowable stresses: AASHTO MBE 4th Ed. (2026) 6B.5.2, set automatically from $f^{\\prime}_{c}$ and $f_{y}$ unless entered. [[tab:tabInputEcho|On screen: Input Echo tab; the rules are on the Allowables input card]]',asdAllowBasis(R))]}]});   /* MBE4A */
++      ...cbrNL('Allowable stresses: AASHTO MBE 4th Ed. (2026) 6B.5.2, set automatically from $f^{\\prime}_{c}$ and $f_{y}$ unless entered. [[tab:tabInputEcho|On screen: Input Echo tab; the rules are on the Allowables input card]]',asdAllowBasis(R)),...cbrNL('Applied moments: '+ASD_LDTX[0],ASD_LDTX[1])]}]});   /* MBE4A; ASRF */
+   const T=[];
+@@ -1657,5 +1678,6 @@ asdRptModel
+     aS({id:id+'.M',label:lv+' allowable moment ('+ctrl.toLowerCase()+' controlled)',sym:'M_{all}',eq:'\\min(M_{conc},\\,M_{steel})',sub:'\\min('+F(Mc)+',\\,'+F(Ms)+')',value:Mg,unit:'kip-ft'})]});
+-  const rf=(lv,id,Mg,v)=>({title:lv+' rating factor',ref:'AASHTO MBE 6B (ASD)',steps:[
+-    aS({id:id+'.RF',label:lv+' rating factor',sym:'RF',eq:'\\dfrac{C - M_{DL}}{M_{LL+I}}',sub:'\\dfrac{'+F(Mg)+' - '+F(R.L.m_dl)+'}{'+F(R.L.m_ll)+'}',value:isFinite(v)?v:'∞ (no live load)',d:2,note:'C = M_all: see §'+id+'.M'}),
+-    aS({id:id+'.ok',label:lv+' rating: RF ≥ 1.00',sym:'',value:!isFinite(v)?'n/a':(v>=1?'yes':'no'),...(isFinite(v)?{ok:v>=1}:{})})]});
++  const rf=(lv,id,Mg,v)=>!isFinite(v)?{title:lv+' rating factor',ref:'AASHTO MBE 6B (ASD)',steps:[   /* ASRF */
++    aS({id:id+'.ok',label:lv+': '+asdLv(R,id).tx,sym:'',value:asdLv(R,id).st==='fail'?'no':'not rated',...(asdLv(R,id).st==='fail'?{ok:false}:{})})]}:({title:lv+' rating factor',ref:'AASHTO MBE 6B (ASD)',steps:[
++    aS({id:id+'.RF',label:lv+' rating factor',sym:'RF',eq:'\\dfrac{C - M_{DL}}{M_{LL+I}}',sub:'\\dfrac{'+F(Mg)+' - '+F(R.L.m_dl)+'}{'+F(R.L.m_ll)+'}',value:v,d:2,note:'C = M_all: see §'+id+'.M'}),
++    aS({id:id+'.ok',label:lv+' rating: RF ≥ 1.00',sym:'',value:v>=1?'yes':'no',ok:v>=1})]});
+   if(S.mode.inv) T.push(cap('Inventory','inv',R.A.fc_inv,R.A.fs_inv,R.M_conc_inv,R.M_steel_inv,R.M_inv,R.ctrl_inv));
+@@ -1675,4 +1697,4 @@ asdRptModel
+     {type:'table',caption:'Load rating summary',head:['Rating level','$M_{all}$ (kip-ft)','Controlled by','RF','Status'],rows:[].concat(
+-      S.mode.inv?[['Inventory',{t:F(R.M_inv),n:true,key:'an/inv.M'},R.ctrl_inv,{t:isFinite(R.rf_inv)?F(R.rf_inv):'—',n:true,key:'an/inv.RF'},isFinite(R.rf_inv)?{t:R.rf_inv>=1?'PASS':'FAIL',cls:R.rf_inv>=1?'ok':'ng'}:{t:'N/A',cls:'na'}]]:[],
+-      S.mode.op?[['Operating',{t:F(R.M_op),n:true,key:'an/op.M'},R.ctrl_op,{t:isFinite(R.rf_op)?F(R.rf_op):'—',n:true,key:'an/op.RF'},isFinite(R.rf_op)?{t:R.rf_op>=1?'PASS':'FAIL',cls:R.rf_op>=1?'ok':'ng'}:{t:'N/A',cls:'na'}]]:[])},
++      S.mode.inv?[['Inventory',{t:F(R.M_inv),n:true,key:'an/inv.M'},R.ctrl_inv,{t:isFinite(R.rf_inv)?F(R.rf_inv):'—',n:true,key:'an/inv.'+(isFinite(R.rf_inv)?'RF':'ok')},asdRptSt(asdLv(R,'inv'))]]:[],
++      S.mode.op?[['Operating',{t:F(R.M_op),n:true,key:'an/op.M'},R.ctrl_op,{t:isFinite(R.rf_op)?F(R.rf_op):'—',n:true,key:'an/op.'+(isFinite(R.rf_op)?'RF':'ok')},asdRptSt(asdLv(R,'op'))]]:[])},
+     ...cbrNL('Scope: singly reinforced flexure only (working stress, AASHTO Std. Spec. 8.15).',[['Compression steel','(8.15.3) is ignored.'],['Shear:','ASD shear (8.15.5) is not checked.'],['Pass:','a rating level passes when RF ≥ 1.00. [[tab:tabAnalysis|On screen: Analysis tab]]'],   /* CBNL */
+@@ -1699,10 +1721,9 @@ asdDashItems
+   const out=[];
+-  const lvl=(name,M,ctrl,rf,mp,ma)=>{
+-    const na=(rf==null||!isFinite(rf));
+-    out.push({name:name+' rating',st:na?'na':(rf>=1.0?'pass':'fail'),short:na?'':'RF '+fmt(rf),
+-      text:'M_all = '+fmt(M)+' kip-ft ('+String(ctrl).toLowerCase()+' controlled); RF = (M_all − M_DL)/M_LL+I = '+(na?'n/a (M_LL+I = 0)':fmt(rf)),
++  const lvl=(name,M,ctrl,k)=>{ const L=asdLv(R,k);   /* ASRF */
++    out.push({name:name+' rating',st:L.st,short:L.short,
++      text:'M_all = '+fmt(M)+' kip-ft ('+String(ctrl).toLowerCase()+' controlled); '+(isFinite(L.rf)?'RF = (M_all − M_DL)/M_LL+I = '+fmt(L.rf)+(L.tx?'; '+L.tx:''):L.tx),
+       ref:'AASHTO MBE 6B (ASD); Std. Spec. 8.15',tab:'tabAnalysis',card:'anRF'});
+   };
+-  if(S.mode.inv) lvl('Inventory',R.M_inv,R.ctrl_inv,R.rf_inv);
+-  if(S.mode.op) lvl('Operating',R.M_op,R.ctrl_op,R.rf_op);
++  if(S.mode.inv) lvl('Inventory',R.M_inv,R.ctrl_inv,'inv');
++  if(S.mode.op) lvl('Operating',R.M_op,R.ctrl_op,'op');
+   /* the Summary tab's notices (buildSummaryTab), same tests */
+````
+
+**Development & Splice frame (`suite-frame-dev`)**
+
+````diff
+@@ -692,2 +692,7 @@ ktrHSCheck
+    AASHTO LRFD 10th Ed. 5.10.8.4.2a: lap splices in tension not used for bars larger than No. 11 ---------- */
++/* DSE (2026-12-24, engineer decision): the coating factor chosen against c_b. ACI 318-19 Table 25.4.2.5 and AASHTO 5.10.8.2.1b: 1.5 where the
++   cover is less than 3d_b or the clear spacing less than 6d_b, else 1.2. c_b is measured to the bar centre: the cover is at least
++   c_b - d_b/2 and the clear spacing at least 2c_b - d_b, so both limits are met when c_b >= 3.5d_b and one is not when c_b < 3.5d_b. */
++function coatCheck(inp,f){ const on=f.psiE>1&&f.psiE<1.5, lim=3.5*f.db, ok=!on||inp.cb>=lim-1e-9;
++  const i5=Object.assign({},inp,{epoxy:"1.5"}); return {on,lim,ok,ld15:on&&!ok?calcTension(i5,computeFactors(i5)).ld:null}; }
+ function lapProhibited(inp,f){ return parseInt(inp.barSize)>=14; }
+@@ -701,3 +706,5 @@ calcTensSplice
+   const fNoExcess = computeFactors(inpNoExcess);
+-  const ldBase = calcTension(inpNoExcess,fNoExcess).ld;
++  /* DSB (2026-12-24, engineer decision): ACI 318-19 25.5.2.1 takes l_d of 25.4.2.1(a), without the 12 in minimum of 25.4.2.1(b): Class A
++     the greater of 1.0 l_d and 12 in, Class B the greater of 1.3 l_d and 12 in (before: 1.3 x max(l_d, 12)). AASHTO 5.10.8.4.3a unchanged. */
++  const tNo = calcTension(inpNoExcess,fNoExcess), ldBase = f.AASHTO ? tNo.ld : tNo.ld_calc;
+   const lst_calc = factor*ldBase;
+@@ -840,7 +847,8 @@ buildInputPanel
+     <div class="field rbAciOnly rbSelWide"><label>Location (&psi;<sub>o</sub>)</label>
+-      <select id="hookLoc" title="1.0: anchored inside a column or wall core with side cover ≥2.5&quot;, or side cover ≥6d_b (ACI 318-19 Table 25.4.3.2). 1.25: other.">
+-        <option value="1.0" selected>In core, side cover ≥2.5&quot; or ≥6db (1.0)</option>
+-        <option value="1.25">Other, e.g. side cover &lt;2.5&quot; (1.25)</option>
++      <select id="hookLoc" title="1.0 (#11 and smaller): the hook ends inside a column core with side cover normal to the plane of the hook ≥2.5&quot;, or side cover ≥6d_b anywhere (ACI 318-19 Table 25.4.3.2; a wall core is not named). 1.25: other.">
++        <option value="1.0" selected>Column core, or side cover ≥6db (1.0)</option>
++        <option value="1.25">Other: wall, side cover &lt;6db (1.25)</option>
+       </select></div>
+-    <div class="chk"><input id="hookConfined" type="checkbox"><label for="hookConfined">Confining reinf. present &rarr; &psi;<sub>r</sub>=1.0 (else 1.6)</label></div>
++    <div class="chk"><input id="hookConfined" type="checkbox"><label for="hookConfined">Hook confined &rarr; &psi;<sub>r</sub>=1.0 (else 1.6)</label></div>
++    <div class="hint rbNL rbAciOnly"><div class="rbNLl">ACI: tick only for #11 and smaller bars where one of these is met (Table 25.4.3.2); the tool does not check it:</div><ul class="rbNLu"><li>ties or stirrups around the hook of total area A<sub>th</sub> &ge; 0.4A<sub>hs</sub> (A<sub>hs</sub> = area of the hooked bars developed there), placed as in 25.4.3.3, or</li><li>hooked bars at s &ge; 6d<sub>b</sub> on center.</li><li><b class="rbNLk">Location 1.0:</b> &ldquo;column core&rdquo; also needs side cover &ge; 2.5 in. normal to the plane of the hook.</li><li><b class="rbNLk">At a discontinuous end</b> with side cover and top or bottom cover both under 2.5 in., ties are required around the hook along l<sub>dh</sub>, perpendicular to it, at &le; 3d<sub>b</sub>, the first within 2d<sub>b</sub> of the outside of the bend (25.4.3.4); not checked.</li></ul></div>
+     <div class="hint rbNL"><div class="rbNLl">AASHTO: ticked = hook ties per 5.10.8.2.4b (#11 and smaller) &rarr; k<sub>tr</sub> = 0 and l<sub>dh</sub> &times; 0.8.</div><ul class="rbNLu"><li><b class="rbNLk">Do not tick:</b> at a discontinuous end with side and top/bottom cover both under 2.5 in. (ties required there, no reduction).</li></ul></div>
+@@ -1028,3 +1036,3 @@ validate
+     if (f.sqrtFc_raw > 100) w.push(`√f'c capped: using 100 psi^0.5 instead of ${fmt(f.sqrtFc_raw,1)} (ACI 25.4.1.4).`);
+-    if (f.psiTEcapped) w.push(`ψ_t·ψ_e = ${fmt(inp.topBar?1.3:1.0,1)}×${fmt(f.psiE,1)} exceeds the product limit of 1.7; capped (ACI 25.4.2.4).`);
++    if (f.psiTEcapped) w.push(`ψ_t·ψ_e = ${fmt(inp.topBar?1.3:1.0,1)}×${fmt(f.psiE,1)} exceeds the product limit of 1.7; capped (ACI Table 25.4.2.5, footnote).`);
+     if (f.cbKtrCapped) w.push(`(c_b+K_tr)/d_b = ${fmt(f.cbKtr_raw,2)} exceeds 2.5; limited to 2.5 (ACI 25.4.2.4).`);
+@@ -1045,2 +1053,4 @@ validate
+   if (inp.cb <= 0) w.push("c_b (cover / half-spacing) should be greater than 0.");
++  { const q=coatCheck(inp,f);   /* DSE */
++    if(!q.ok) w.push(`${f.AASHTO?"AASHTO 5.10.8.2.1b":"ACI Table 25.4.2.5"}: the coating factor 1.2 is selected, but c_b = ${fmt(inp.cb,2)} in. is less than 3.5d_b = ${fmt(q.lim,2)} in., so the cover is below 3d_b or the clear spacing below 6d_b: the factor is 1.5, and l_d = ${fmt(q.ld15,1)} in. instead of ${fmt(calcTension(inp,f).ld,1)} in.`); }
+   if (inp.cb > 4) w.push(`c_b = ${fmt(inp.cb,2)}" is unusually large; confirm cover/spacing input.`);
+@@ -1137,2 +1147,7 @@ classABlock
+    ===================================================================== */
++function coatBlock(inp,f){ const q=coatCheck(inp,f); if(!q.on) return "";   /* DSE */
++  return eqBlock("Coating factor 1.2: cover ≥ 3d_b and clear spacing ≥ 6d_b",f.AASHTO?"§5.10.8.2.1b":"Table 25.4.2.5",
++    "c_b \\ge 3.5\\,d_b",`${fmt(inp.cb,2)}\\text{ in}\\;${q.ok?"\\ge":"<"}\\;3.5\\times ${fmt(f.db,3)} = ${fmt(q.lim,2)}\\text{ in}`,
++    q.ok?"\\text{1.2 applies}":`\\text{1.5 applies: }l_d = ${fmt(q.ld15,2)}\\text{ in}`)
++    +note(`<p>c_b is measured to the bar centre, so cover = c_b − d_b/2 ≥ 3d_b and clear spacing = 2c_b − d_b ≥ 6d_b are both c_b ≥ 3.5d_b.${q.ok?"":" <b>Select 1.5: the lengths below use the 1.2 selected.</b>"}</p>`); }
+ function tabTension(inp,f,forPrint){
+@@ -1159,3 +1174,4 @@ tabTension
+       <p><b>The 1.7 cap:</b> ψ_t and ψ_e both reduce bond in overlapping ways (a coated top bar). Testing showed multiplying them in full double-counts the penalty, so the code limits their product to 1.7.</p>`)
+-    + eqBlock("Product limit on ψ_t·ψ_e","§25.4.2.4",
++    + coatBlock(inp,f)
++    + eqBlock("Product limit on ψ_t·ψ_e","Table 25.4.2.5, footnote",
+         "\\psi_t \\cdot \\psi_e \\le 1.7",
+@@ -1259,2 +1275,3 @@ tabTensionAASHTO
+       <div class="vardef"><span class="s">λ_cf = ${fmt(f.lam_cf,1)}</span> — Coating: 1.5 for epoxy or zinc-and-epoxy dual-coated bars with tight cover/spacing, 1.2 otherwise, 1.0 uncoated or galvanized. The product λ_rl·λ_cf need not exceed 1.7.</div>`)
++    + coatBlock(inp,f)
+     + eqBlock("Product limit λ_rl·λ_cf","§5.10.8.2.1b",
+@@ -1298,4 +1315,4 @@ tabHook
+       <div class="vardef"><span class="s">ψ_e = ${fmt(f.psiE_h,1)}</span> — Epoxy coating reduces the bond along the straight lead-in portion of the hook. 1.2 if coated, 1.0 if uncoated.</div>
+-      <div class="vardef rbNL"><div class="rbNLl"><span class="s">ψ_r = ${fmt(f.psiR,1)}</span> — Confining reinforcement.</div><ul class="rbNLu"><li><b class="rbNLk">Why:</b> ties or stirrups wrapped around the hook resist the outward bursting force where the bend bears on the concrete.</li><li><b class="rbNLk">Values:</b> if that confinement is present per code, ψ_r = 1.0; without it, the length must grow by 60% (ψ_r = 1.6).</li><li><b class="rbNLk">Effect:</b> this is often the single biggest driver of hook length.</li></ul></div>
+-      <div class="vardef rbNL"><div class="rbNLl"><span class="s">ψ_o = ${fmt(f.psiO,2)}</span> — Location (Table 25.4.3.2, #11 and smaller).</div><ul class="rbNLu"><li><b class="rbNLk">1.0</b> where the hook terminates inside a column or structural-wall core with side cover normal to the plane of the hook ≥ 2.5 in., or where that side cover is ≥ 6d_b.</li><li><b class="rbNLk">All other cases</b> (e.g. a hook near a free edge with side cover &lt; 2.5 in.) have less concrete to bear against and use 1.25.</li></ul></div>
++      <div class="vardef rbNL"><div class="rbNLl"><span class="s">ψ_r = ${fmt(f.psiR,1)}</span> — Confining reinforcement.</div><ul class="rbNLu"><li><b class="rbNLk">Why:</b> ties or stirrups wrapped around the hook resist the outward bursting force where the bend bears on the concrete.</li><li><b class="rbNLk">1.0</b> (#11 and smaller) where the ties or stirrups confining the hooks have A_th ≥ 0.4A_hs (placed as in §25.4.3.3), or where the hooked bars are at s ≥ 6d_b on center (Table 25.4.3.2). The tool takes the box as ticked and does not check either.</li><li><b class="rbNLk">1.6</b> in all other cases.</li><li><b class="rbNLk">Effect:</b> this is often the single biggest driver of hook length.</li></ul></div>
++      <div class="vardef rbNL"><div class="rbNLl"><span class="s">ψ_o = ${fmt(f.psiO,2)}</span> — Location (Table 25.4.3.2, #11 and smaller).</div><ul class="rbNLu"><li><b class="rbNLk">1.0</b> where the hook terminates inside a column core with side cover normal to the plane of the hook ≥ 2.5 in., or, in any member, where that side cover is ≥ 6d_b.</li><li><b class="rbNLk">All other cases</b> (e.g. a hook in a wall, or near a free edge, with side cover &lt; 6d_b) have less concrete to bear against and use 1.25.</li></ul></div>
+       <div class="vardef rbNL"><div class="rbNLl"><span class="s">ψ_c = ${fmt(f.psiC_h,3)}</span> — Concrete strength (new in ACI 318-19).</div><ul class="rbNLu"><li><b class="rbNLk">Why:</b> stronger concrete bears harder against the hook, allowing a shorter length.</li><li><b class="rbNLk">Values:</b> below 6,000 psi it gives a credit &lt; 1.0; it caps at 1.0.</li></ul></div>
+@@ -1317,3 +1334,4 @@ tabHook
+         `\\max(${fmt(h.ldh_calc,2)},\\ ${fmt(h.min1,2)},\\ 6)`,
+-        `\\boxed{l_{dh} = ${fmt(h.ldh,2)}\\ \\text{in}}`));
++        `\\boxed{l_{dh} = ${fmt(h.ldh,2)}\\ \\text{in}}`)
++    + note(`<p><b>Discontinuous ends (§25.4.3.4, not checked by the tool):</b> where the side cover and the top or bottom cover to the hook are both under 2.5 in., the hook must be enclosed along l_dh by ties or stirrups perpendicular to it at ≤ 3d_b = ${fmt(3*f.db,2)} in., the first one around the bent part within 2d_b = ${fmt(2*f.db,2)} in. of the outside of the bend. This is not needed at a slab end confined by the slab on both sides (R25.4.3.4).</p>`));   /* DSH */
+ }
+@@ -1523,3 +1541,3 @@ tabTSplice
+   + subsec("1. Base Development Length",ref, varTable([
+-      ["l_d","Tension development length (splice base, without excess-reinf reduction)",fmt(s.ldBase,2),"in"],
++      ["l_d",f.AASHTO?"Tension development length (splice base, without excess-reinf reduction)":"Tension development length of §25.4.2.1(a) (splice base: without the 12 in minimum and the excess-reinf reduction)",fmt(s.ldBase,2),"in"],
+       ["\\text{class}","Splice class",s.cls,"—"],
+@@ -1534,4 +1552,4 @@ tabTSplice
+     + eqBlock("Lap splice length",ref,
+-        "l_{st} = \\text{factor}\\times l_d \\ge 12\\ \\text{in}",
+-        `${fmt(s.factor,1)}\\times ${fmt(s.ldBase,2)}`,
++        "l_{st} = \\max(\\text{factor}\\times l_d,\\ 12\\ \\text{in})",
++        `\\max(${fmt(s.factor,1)}\\times ${fmt(s.ldBase,2)},\\ 12)`,
+         `\\boxed{l_{st} = ${fmt(s.lst,2)}\\ \\text{in}}`));
+@@ -1549,3 +1567,3 @@ tabCSplice
+       ? `<div class="warnbox" style="border-left-color:var(--fail);background:var(--failbg)"><b style="color:var(--fail)">Lap splice of #${inp.barSize} to #${inp.barSize} NOT permitted (AASHTO 5.10.8.4.5a).</b> In compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap of #${inp.barSize} bars is not permitted. Use a mechanical connection or welded splice. The length below is shown for reference only.</div>`
+-      : `<div class="warnbox" style="border-left-color:var(--fail);background:var(--failbg)"><b style="color:var(--fail)">Lap splice of #${inp.barSize} to #${inp.barSize} NOT permitted (ACI 25.5.1.1).</b> In compression, #14/#18 bars may be lap spliced only to #11 and smaller bars (25.5.5.3), with l_sc per 25.5.5.2 (larger of l_dc of the larger bar and l_sc of the smaller bar). The length below is shown for reference only.</div>`):"")
++      : `<div class="warnbox" style="border-left-color:var(--fail);background:var(--failbg)"><b style="color:var(--fail)">Lap splice of #${inp.barSize} to #${inp.barSize} NOT permitted (ACI 25.5.1.1).</b> In compression, #14/#18 bars may be lap spliced only to #11 and smaller bars (25.5.5.3), with l_sc per 25.5.5.4 (larger of l_dc of the larger bar and l_sc of the smaller bar). The length below is shown for reference only.</div>`):"")
+   + `<div class="narr">Compression lap splice length is a direct function of f_y and d_b. For f'c below 3,000 psi the
+@@ -1622,18 +1640,30 @@ tabCSpliceAASHTO
+    ===================================================================== */
++/* DSR (2026-12-24, engineer decision): the bar schedule, one place for the tab and the Report. The coating factor and the splice class are
++   those of each size, not of the selected bar: with 1.2 selected, a size with c_b < 3.5d_b takes 1.5 (coatCheck; mark 1) and the selected
++   size keeps the 1.2 of its tabs (mark 2: see its REVIEW line); Class A, shown for the A_s of the selected bar, is taken for that bar only,
++   the other sizes take Class B. c_b, A_tr, s, n and the excess ratio are those entered. */
++function schedRows(inp){
++  return BAR_ORDER.map(b=>{
++    const cur=b===inp.barSize, bi=Object.assign({},inp,{barSize:b}, cur?{}:{tensClass:"B"}), q=coatCheck(bi,computeFactors(bi)), up=!cur&&!q.ok;
++    if(up) bi.epoxy="1.5";
++    const bf=computeFactors(bi), t=calcTension(bi,bf), ts=calcTensSplice(bi,bf,t);
++    return {b,cur,ld:t.ld,ldh:calcHook(bi,bf).ldh,ldc:calcComp(bi,bf).ldc,lst:ts.lst,cls:ts.cls,lsc:calcCompSplice(bi,bf).lsc,np:lapProhibited(bi,bf),mk:up?1:(q.ok?0:2)}; });
++}
++function schedNotes(inp,f){ const R=schedRows(inp), A=f.AASHTO, rf=A?"AASHTO 5.10.8.2.1b":"ACI Table 25.4.2.5", n=[];
++  if(R.some(r=>r.mk===1)) n.push(["¹ Coating factor 1.5:","1.2 is selected, but for these sizes c_b = "+fmt(inp.cb,2)+" in. is less than 3.5d_b ("+rf+")."]);
++  if(R.some(r=>r.mk===2)) n.push(["² Selected bar:","computed with the 1.2 selected, but c_b is less than 3.5d_b, so 1.5 applies: see the Coating factor check."]);
++  if(inp.tensClass==="A") n.push(["Splice class:","Class A is for the selected bar only (its A_s,prov ≥ 2A_s,req and at most 50% spliced); the other sizes take Class B."]);
++  n.push(["Same for every size:","c_b, A_tr, s and n are those entered. c_b is measured to the bar centre: with the same clear cover it is larger for a larger bar and smaller for a smaller one; check the cover for the size used."]);
++  return n; }
+ function tabBatch(inp,f){
+   const codeName = f.AASHTO?"AASHTO LRFD §5.10.8":"ACI 318-19 §25.4";
+-  const rows = BAR_ORDER.map(b=>{
+-    const bi = Object.assign({},inp,{barSize:b});
+-    const bf = computeFactors(bi);
+-    const t=calcTension(bi,bf), h=calcHook(bi,bf), c=calcComp(bi,bf),
+-          ts=calcTensSplice(bi,bf,t), cs=calcCompSplice(bi,bf);
+-    const cur = b===inp.barSize;
+-    return `<tr style="${cur?'background:#EEF4FB;font-weight:bold;':''}">
+-      <td class="sym">#${b}</td><td class="num">${fmt(BAR[b].d,3)}</td>
+-      <td class="num">${fmt(t.ld,1)}</td><td class="num">${fmt(h.ldh,1)}</td>
+-      <td class="num">${fmt(c.ldc,1)}</td><td class="num">${lapProhibited(bi,bf)?"N/P*":fmt(ts.lst,1)}</td>
+-      <td class="num">${lapProhibited(bi,bf)?"N/P*":fmt(cs.lsc,1)}</td></tr>`;
++  const clsA=inp.tensClass==="A", rows = schedRows(inp).map(r=>{ const mk=["","¹","²"][r.mk];   /* DSR */
++    return `<tr style="${r.cur?'background:#EEF4FB;font-weight:bold;':''}">
++      <td class="sym">#${r.b}</td><td class="num">${fmt(BAR[r.b].d,3)}</td>
++      <td class="num">${fmt(r.ld,1)}${mk}</td><td class="num">${fmt(r.ldh,1)}</td>
++      <td class="num">${fmt(r.ldc,1)}</td><td class="num">${r.np?"N/P*":fmt(r.lst,1)+mk+(clsA?" ("+r.cls+")":"")}</td>
++      <td class="num">${r.np?"N/P*":fmt(r.lsc,1)}</td></tr>`;
+   }).join("");
+   return hero("Bar Development Schedule",codeName+" — all bar sizes",`#${inp.barSize}`,"current selection")
+-  + `<div class="narr rbNL"><div class="rbNLl">Every length below is computed with your current f'<sub>c</sub> = ${fmt(inp.fc,0)} psi, f<sub>y</sub> = ${fmt(inp.fy,0)} psi, and the modification factors set in the input panel — recomputed for each bar size.</div><ul class="rbNLu"><li><b class="rbNLk">Highlighted:</b> the row matching your selected bar.</li><li><b class="rbNLk">Values:</b> inches, rounded to 0.1 in.</li><li><b class="rbNLk">Use:</b> as a quick-reference schedule; the individual tabs show the full derivation.</li></ul></div>`
++  + `<div class="narr rbNL"><div class="rbNLl">Every length below is computed with your current f'<sub>c</sub> = ${fmt(inp.fc,0)} psi, f<sub>y</sub> = ${fmt(inp.fy,0)} psi, and the modification factors set in the input panel — recomputed for each bar size (notes under the table).</div><ul class="rbNLu"><li><b class="rbNLk">Highlighted:</b> the row matching your selected bar.</li><li><b class="rbNLk">Values:</b> inches, rounded to 0.1 in.</li><li><b class="rbNLk">Use:</b> as a quick-reference schedule; the individual tabs show the full derivation.</li></ul></div>`
+   + subsec("Development &amp; Splice Lengths — All Bar Sizes",codeName,
+@@ -1643,3 +1673,3 @@ tabBatch
+           <th>Tension l_d</th><th>Hook l_dh</th><th>Comp. l_dc</th>
+-          <th>Tens. splice (${inp.tensClass})</th><th>Comp. splice</th>
++          <th>Tens. splice${clsA?" (class)":" (B)"}</th><th>Comp. splice</th>
+         </tr></thead>
+@@ -1647,3 +1677,3 @@ tabBatch
+       </table>
+-      <div class="hint rbNL" style="margin-top:8px"><div class="rbNLl">All lengths in inches.</div><ul class="rbNLu"><li><b class="rbNLk">Tension splice:</b> uses Class ${inp.tensClass}.</li><li><b class="rbNLk">Excess reinforcement:</b> ${inp.useExcess?`reduction (×${fmt(f.excess,3)}) applied to development lengths but not splices${f.AASHTO?"":" or hooks (ACI 25.4.10.2(d))"}, per code.`:"no excess-reinforcement reduction applied."}</li><li><b class="rbNLk">*N/P:</b> ${f.AASHTO?"in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).":"lap splice not permitted for #14/#18 bars (ACI 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3)."}</li>${f.AASHTO?`<li><b class="rbNLk">Hook #14/#18:</b> l_dh of Eq. 5.10.8.2.4a-1 doubled (AASHTO C5.10.8.2.4, after ACI 318-19; 5.10.8.2.4 covers #11 and smaller).</li>`:""}</ul></div>`)
++      <div class="hint rbNL" style="margin-top:8px"><div class="rbNLl">All lengths in inches.</div><ul class="rbNLu">${schedNotes(inp,f).map(x=>`<li><b class="rbNLk">${x[0]}</b> ${x[1]}</li>`).join("")}<li><b class="rbNLk">Excess reinforcement:</b> ${inp.useExcess?`reduction (×${fmt(f.excess,3)}) applied to development lengths but not splices${f.AASHTO?"":" or hooks (ACI 25.4.10.2(d))"}, per code.`:"no excess-reinforcement reduction applied."}</li><li><b class="rbNLk">*N/P:</b> ${f.AASHTO?"in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).":"lap splice not permitted for #14/#18 bars (ACI 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3)."}</li>${f.AASHTO?`<li><b class="rbNLk">Hook #14/#18:</b> l_dh of Eq. 5.10.8.2.4a-1 doubled (AASHTO C5.10.8.2.4, after ACI 318-19; 5.10.8.2.4 covers #11 and smaller).</li>`:""}</ul></div>`)
+   + rebarWorkedIn(rebarLenCards(),"","Selected bar (#"+inp.barSize+") worked in: ")
+@@ -1724,2 +1754,3 @@ buildDashboard
+   }
++  { const q=coatCheck(inp,f); if(q.on) checks.push({lbl:"Coating factor 1.2: c_b ≥ 3.5d_b", ok:q.ok, val:q.ok?fmt(inp.cb,2)+" / "+fmt(q.lim,2)+" in":"verify"}); }   /* DSE */
+   if(lapProhibited(inp,f)){
+@@ -1808,3 +1839,4 @@ rbrDashMeta
+     ['λ_rl·λ_cf',{card:'tLd',ref:'AASHTO 5.10.8.2.1b'}],
+-    ['ψ_t·ψ_e',{card:'tLd',ref:'ACI 318-19 25.4.2.4'}],
++    ['ψ_t·ψ_e',{card:'tLd',ref:'ACI 318-19 Table 25.4.2.5, footnote'}],
++    ['Coating factor 1.2',{card:'tLd',ref:A?'AASHTO 5.10.8.2.1b':'ACI 318-19 Table 25.4.2.5',cond:'c_b < 3.5d_b: use 1.5'}],   /* DSE */
+     ['Class A splice eligible',{card:'tsClassA',ref:A?'AASHTO 5.10.8.4.3a':'ACI 318-19 25.5.2.1',cond:val==='unknown'?'A_s,req not entered':'not eligible'}],
+@@ -2198,3 +2230,3 @@ rebarRefs
+   return [
+-    ["ACI 318-19","Building Code Requirements for Structural Concrete (ACI 318-19): "+(inp.lightweight?"Tables 25.4.2.5, 25.4.3.2 and 25.4.9.3 (λ for development); ":"")+"25.3.1 (hook geometry); 25.4.1.4 (√f′<sub>c</sub> ≤ 100 psi); 25.4.2.1 (12 in. minimum); "+(inp.fy>=80000?"25.4.2.2 (K<sub>tr</sub> ≥ 0.5d<sub>b</sub>, f<sub>y</sub> ≥ 80,000 psi); ":"")+"25.4.2.4, Eqs. 25.4.2.4a and 25.4.2.4b, Table 25.4.2.5 (tension); 25.4.3.1 and Table 25.4.3.2 (standard hooks); 25.4.9.1, 25.4.9.2, Table 25.4.9.3 (compression); "+(inp.useExcess?"25.4.10.1, 25.4.10.2(d) (excess reinforcement; not for hooks); ":"")+"25.5.1.1 (no lap splices of No. 14 and No. 18 bars); 25.5.2, 25.5.2.1 (tension lap splices, Class A / B); 25.5.5.1, 25.5.5.3 (compression lap splices)."],
++    ["ACI 318-19","Building Code Requirements for Structural Concrete (ACI 318-19): "+(inp.lightweight?"Tables 25.4.2.5, 25.4.3.2 and 25.4.9.3 (λ for development); ":"")+"25.3.1 (hook geometry); 25.4.1.4 (√f′<sub>c</sub> ≤ 100 psi); 25.4.2.1 (12 in. minimum); "+(inp.fy>=80000?"25.4.2.2 (K<sub>tr</sub> ≥ 0.5d<sub>b</sub>, f<sub>y</sub> ≥ 80,000 psi); ":"")+"25.4.2.4, Eqs. 25.4.2.4a and 25.4.2.4b, Table 25.4.2.5 (tension); 25.4.3.1 and Table 25.4.3.2 (standard hooks); 25.4.9.1, 25.4.9.2, Table 25.4.9.3 (compression); "+(inp.useExcess?"25.4.10.1, 25.4.10.2(d) (excess reinforcement; not for hooks); ":"")+"25.5.1.1 (no lap splices of No. 14 and No. 18 bars); 25.5.2, 25.5.2.1 (tension lap splices, Class A / B); 25.5.5.1 to 25.5.5.4 (compression lap splices)."],
+     ["AASHTO LRFD","5.10.2.1 (hook geometry; cited with ACI 25.3.1 on the hook schematic)."]];
+@@ -2300,3 +2332,3 @@ rbrTension
+   if(!f.AASHTO){
+-    T.push({title:'Modification factors',ref:'ACI 318-19 Table 25.4.2.5, 25.4.2.4',steps:[
++    T.push({title:'Modification factors',ref:'ACI 318-19 Table 25.4.2.5',steps:[
+       rbS({id:'psiT',label:'Casting position factor ('+(inp.topBar?'top bar: more than 12 in. of fresh concrete below':'not a top bar')+')',sym:'\\psi_{t}',value:f.psiT,unit:'',d:1}),
+@@ -2306,3 +2338,3 @@ rbrTension
+       rbS({id:'lam',label:inp.lightweight?'Lightweight concrete factor (0.75 for lightweight concrete in every ACI development length, whatever λ is entered)':'Lightweight concrete factor (normalweight)',sym:'\\lambda',value:f.lambda,unit:'',d:2,ref:'ACI 318-19 Tables 25.4.2.5, 25.4.3.2, 25.4.9.3'}),
+-      rbS({id:'psiTE',label:'Product limit on ψ_t·ψ_e',sym:'\\psi_{t}\\psi_{e}',eq:'\\min(\\psi_{t}\\psi_{e},\\, 1.7)',sub:'\\min('+rbN(f.psiT,1)+'\\times '+rbN(f.psiE,1)+',\\, 1.7) = \\min('+rbN(f.psiT*f.psiE)+',\\, 1.7)',value:f.psiTEcap,unit:'',d:2,ref:'ACI 318-19 25.4.2.4'})]});
++      rbS({id:'psiTE',label:'Product limit on ψ_t·ψ_e',sym:'\\psi_{t}\\psi_{e}',eq:'\\min(\\psi_{t}\\psi_{e},\\, 1.7)',sub:'\\min('+rbN(f.psiT,1)+'\\times '+rbN(f.psiE,1)+',\\, 1.7) = \\min('+rbN(f.psiT*f.psiE)+',\\, 1.7)',value:f.psiTEcap,unit:'',d:2,ref:'ACI 318-19 Table 25.4.2.5, footnote'})].concat(rbCoat(inp,f))});
+     const kH=ktrHSCheck(inp,f), cs=[
+@@ -2343,3 +2375,3 @@ rbrTension
+       rbS({id:'lcf',label:'Coating factor (as selected)',sym:'\\lambda_{cf}',value:f.lam_cf,unit:'',d:1}),
+-      rbS({id:'rlcf',label:'Product limit on λ_rl·λ_cf',sym:'\\lambda_{rl}\\lambda_{cf}',eq:'\\min(\\lambda_{rl}\\lambda_{cf},\\, 1.7)',sub:'\\min('+rbN(f.lam_rl,1)+'\\times '+rbN(f.lam_cf,1)+',\\, 1.7) = \\min('+rbN(f.lam_rl*f.lam_cf)+',\\, 1.7)',value:f.lam_rlcf_cap,unit:'',d:2})]});
++      rbS({id:'rlcf',label:'Product limit on λ_rl·λ_cf',sym:'\\lambda_{rl}\\lambda_{cf}',eq:'\\min(\\lambda_{rl}\\lambda_{cf},\\, 1.7)',sub:'\\min('+rbN(f.lam_rl,1)+'\\times '+rbN(f.lam_cf,1)+',\\, 1.7) = \\min('+rbN(f.lam_rl*f.lam_cf)+',\\, 1.7)',value:f.lam_rlcf_cap,unit:'',d:2})].concat(rbCoat(inp,f))});
+     T.push({title:'Confinement factor',ref:'AASHTO LRFD 10th Ed. 5.10.8.2.1c',steps:rbAashtoRc(inp,f,f.ktr_a,f.lam_rc_raw,f.lam_rc,false)});
+@@ -2351,2 +2383,5 @@ rbrTension
+ }
++/* DSE: the coating factor chosen against c_b (coatCheck) */
++function rbCoat(inp,f){ const q=coatCheck(inp,f); return q.on?[rbS({id:'coat',label:'Coating factor 1.2 needs cover ≥ 3 d_b and clear spacing ≥ 6 d_b; with c_b measured to the bar centre both are c_b ≥ 3.5 d_b',sym:'c_{b}',eq:'\\ge 3.5 d_{b}',
++  sub:rbN(inp.cb)+(q.ok?' \\ge ':' \\lt ')+'3.5\\times '+rbN(f.db,3)+' = '+rbN(q.lim),value:inp.cb,unit:'in',ok:q.ok,ref:f.AASHTO?'AASHTO LRFD 10th Ed. 5.10.8.2.1b':'ACI 318-19 Table 25.4.2.5',note:q.ok?'':'the factor is 1.5: l_d = '+rbN(q.ld15)+' in.; the lengths of this report use the 1.2 selected'})]:[]; }
+ /* λrc of AASHTO 5.10.8.2.1c (aashtoRcBlock): E_c, n_s, k_tr, λ_rc; tie=true: the hook's k_tr = 0 (5.10.8.2.4b), E_c and n_s from §2 */
+@@ -2364,4 +2399,4 @@ rbAashtoRc
+    rbS({id:'rcraw',label:'Confinement factor before its limits',sym:'\\lambda_{rc,raw}',eq:'\\frac{d_{b} c_{b}}{(c_{b}(1 \\minus \\beta_{t}) + 1.67\\, n_{s} k_{tr})^{2}}',
+-    sub:inp.cb>0?'\\frac{'+rbN(f.db,3)+'\\times '+rbN(inp.cb,3)+'}{('+rbN(inp.cb,3)+'\\times (1 \\minus '+rbP(f.betaT,2)+') + 1.67\\times '+rbN(f.nsA,3)+'\\times '+rbN(k,4)+')^{2}}':'',value:raw,unit:'',d:4,ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1c-1',note:(inp.cb>0?'':'c_b ≤ 0: no confinement credit (1.0). ')+(tie?'c_b: see §cb; β_t: see §bt; n_s: see §ns':'')}),
+-   rbS({id:'rc',label:'Confinement factor (0.3 ≤ λ_rc ≤ 1.0)',sym:'\\lambda_{rc}',eq:'\\min(\\max(\\lambda_{rc,raw},\\, 0.3),\\, 1.0)',sub:'\\min(\\max('+rbN(raw,4)+',\\, 0.3),\\, 1.0)',value:val,unit:'',d:4,ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1c-2'}));
++    sub:inp.cb>0?'\\frac{'+rbN(f.db,3)+'\\times '+rbN(inp.cb,3)+'}{('+rbN(inp.cb,3)+'\\times (1 \\minus '+rbP(f.betaT,2)+') + 1.67\\times '+rbN(f.nsA,3)+'\\times '+rbN(k,4)+')^{2}}':'',value:raw,unit:'',d:4,ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1c-2',note:(inp.cb>0?'':'c_b ≤ 0: no confinement credit (1.0). ')+(tie?'c_b: see §cb; β_t: see §bt; n_s: see §ns':'')}),
++   rbS({id:'rc',label:'Confinement factor (0.3 ≤ λ_rc ≤ 1.0)',sym:'\\lambda_{rc}',eq:'\\min(\\max(\\lambda_{rc,raw},\\, 0.3),\\, 1.0)',sub:'\\min(\\max('+rbN(raw,4)+',\\, 0.3),\\, 1.0)',value:val,unit:'',d:4,ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1c-1'}));
+   return L;
+@@ -2377,4 +2412,4 @@ rbrHook
+       rbS({id:'psiE',label:'Epoxy coating factor (as selected)',sym:'\\psi_{e}',value:f.psiE_h,unit:'',d:1}),
+-      rbS({id:'psiR',label:'Confining reinforcement factor ('+(inp.hookConfined?'confined':'not confined')+(f.psiRForced?'; #14/#18 take 1.6':'')+')',sym:'\\psi_{r}',value:f.psiR,unit:'',d:1}),
+-      rbS({id:'psiO',label:'Location factor (as selected'+(f.psiOForced?'; #14/#18 take 1.25':'')+')',sym:'\\psi_{o}',value:f.psiO,unit:'',d:2}),
++      rbS({id:'psiR',label:'Confining reinforcement factor ('+(inp.hookConfined?'entered as confined: A_th ≥ 0.4 A_hs or s ≥ 6 d_b, not checked':'not confined')+(f.psiRForced?'; #14/#18 take 1.6':'')+')',sym:'\\psi_{r}',value:f.psiR,unit:'',d:1}),
++      rbS({id:'psiO',label:'Location factor (as selected; 1.0: column core with side cover ≥ 2.5 in., or side cover ≥ 6 d_b'+(f.psiOForced?'; #14/#18 take 1.25':'')+')',sym:'\\psi_{o}',value:f.psiO,unit:'',d:2}),
+       rbS({id:'psiC',label:'Concrete strength factor',sym:'\\psi_{c}',eq:'\\min(\\frac{'+RB_FC+'}{15{,}000} + 0.6,\\, 1.0)',sub:'\\min(\\frac{'+rbG(inp.fc,0)+'}{15{,}000} + 0.6,\\, 1.0)',value:f.psiC_h,unit:'',d:3}),
+@@ -2386,3 +2421,4 @@ rbrHook
+       rbS({id:'min1',label:'Minimum 8 d_b',sym:'8 d_{b}',eq:'',sub:'8\\times '+rbN(f.db,3),value:h.min1,unit:'in'}),
+-      rbS({id:'ldh',label:'Standard hook development length (minimum 8 d_b and 6 in.)',sym:'l_{dh}',eq:'\\max(l_{dh,calc},\\, 8 d_{b},\\, 6\\, \\text{in.})',sub:'\\max('+rbN(h.ldh_calc)+',\\, '+rbN(h.min1)+',\\, 6)',value:h.ldh,unit:'in',ref:'ACI 318-19 25.4.3.1',note:gov})]});
++      rbS({id:'ldh',label:'Standard hook development length (minimum 8 d_b and 6 in.)',sym:'l_{dh}',eq:'\\max(l_{dh,calc},\\, 8 d_{b},\\, 6\\, \\text{in.})',sub:'\\max('+rbN(h.ldh_calc)+',\\, '+rbN(h.min1)+',\\, 6)',value:h.ldh,unit:'in',ref:'ACI 318-19 25.4.3.1',note:gov}),
++      {type:'note',text:'Discontinuous end with side cover and top or bottom cover both under 2.5 in.: ties or stirrups perpendicular to l_dh at not more than 3 d_b = '+rbN(3*f.db)+' in. along l_dh, the first within 2 d_b of the outside of the bend, are required (ACI 318-19 25.4.3.4); not checked by the tool.'}]});   /* DSH */
+   } else {
+@@ -2472,4 +2508,6 @@ rbrTSplice
+       rbS({id:'ldcalc0',label:'l_d without the excess reinforcement factor',sym:'l_{d,calc}',eq:'l_{db}\\, \\lambda_{rl}\\lambda_{cf}\\, \\lambda_{rc}',sub:rbN(t0.ldb)+'\\times '+rbN(f0.lam_rlcf_cap)+'\\times '+rbN(f0.lam_rc,4),value:t0.ld_calc,unit:'in',ref:'AASHTO LRFD 10th Ed. Eq. 5.10.8.2.1a-1'}));
+-    L.push(rbS({id:'ldBase',label:'Splice base development length (12 in. minimum; no excess reinforcement reduction for splices)',sym:'l_{d}',eq:'\\max(l_{d,calc},\\, 12\\, \\text{in.})',sub:'\\max('+rbN(t0.ld_calc)+',\\, 12)',value:s.ldBase,unit:'in'}));
+-  } else L.push(rbS({id:'ldBase',label:'Tension development length (splice base, without excess reinforcement reduction)',sym:'l_{d}',value:s.ldBase,unit:'in',note:'see §ld'}));
++    if(!A) L.push(rbS({id:'ldBase',label:'Splice base development length of 25.4.2.1(a) (no 12 in. minimum, no excess reinforcement reduction)',sym:'l_{d}',value:s.ldBase,unit:'in',ref:'ACI 318-19 25.5.2.1',note:'see §ldcalc0'}));   /* DSB */
++    else L.push(rbS({id:'ldBase',label:'Splice base development length (12 in. minimum; no excess reinforcement reduction for splices)',sym:'l_{d}',eq:'\\max(l_{d,calc},\\, 12\\, \\text{in.})',sub:'\\max('+rbN(t0.ld_calc)+',\\, 12)',value:s.ldBase,unit:'in'}));
++  } else if(!A) L.push(rbS({id:'ldBase',label:'Splice base: tension development length of 25.4.2.1(a), without its 12 in. minimum',sym:'l_{d}',value:s.ldBase,unit:'in',ref:'ACI 318-19 25.5.2.1',note:'see §ldcalc'}));   /* DSB */
++  else L.push(rbS({id:'ldBase',label:'Tension development length (splice base, without excess reinforcement reduction)',sym:'l_{d}',value:s.ldBase,unit:'in',note:'see §ld'}));
+   L.push(rbS({id:'factor',label:'Splice class factor (Class '+s.cls+': A 1.0, B 1.3)',sym:'\\text{factor}',value:s.factor,unit:'',d:1}),
+@@ -2503,3 +2541,3 @@ rbrCSplice
+   else L.push(rbS({id:'lsc',label:'Compression lap splice length (12 in. minimum)',sym:'l_{sc}',eq:'\\max(l_{sc,calc},\\, 12\\, \\text{in.})',sub:'\\max('+rbN(s.lsc_calc)+',\\, 12)',value:s.lsc,unit:'in',ref:A?'AASHTO LRFD 10th Ed. 5.10.8.4.5a':'ACI 318-19 25.5.5.1'}));
+-  if(lapProhibited(inp,f)) L.push(rbS({id:'lapOK',label:'Lap splice of #'+inp.barSize+' to #'+inp.barSize+' permitted',sym:'',value:'no: use a mechanical or welded splice (the length above is for reference only)',unit:'',ok:false,ref:A?'AASHTO LRFD 10th Ed. 5.10.8.4.5a (#14 and #18 lap spliced in compression only to #11 and smaller)':'ACI 318-19 25.5.1.1, 25.5.5.3'}));
++  if(lapProhibited(inp,f)) L.push(rbS({id:'lapOK',label:'Lap splice of #'+inp.barSize+' to #'+inp.barSize+' permitted',sym:'',value:'no: use a mechanical or welded splice (the length above is for reference only)',unit:'',ok:false,ref:A?'AASHTO LRFD 10th Ed. 5.10.8.4.5a (#14 and #18 lap spliced in compression only to #11 and smaller)':'ACI 318-19 25.5.1.1, 25.5.5.2, 25.5.5.3'}));
+   return [{title:'Splice length',ref:A?'AASHTO LRFD 10th Ed. 5.10.8.4.5a':'ACI 318-19 25.5.5.1',steps:L}];
+@@ -2581,13 +2619,11 @@ rbrModel
+   {
+-    const rows=BAR_ORDER.map(b=>{
+-      const bi=Object.assign({},inp,{barSize:b}), bf=computeFactors(bi);
+-      const t=calcTension(bi,bf), h=calcHook(bi,bf), c=calcComp(bi,bf), ts=calcTensSplice(bi,bf,t), cs=calcCompSplice(bi,bf), np=lapProhibited(bi,bf);
+-      const n1=v=>({t:rbN(v,1),n:true});
+-      return {cells:['#'+b,{t:rbN(BAR[b].d,3),n:true},n1(t.ld),n1(h.ldh),n1(c.ldc),np?{t:'N/P*',n:true}:n1(ts.lst),np?{t:'N/P*',n:true}:n1(cs.lsc)],cls:b===inp.barSize?'gov':''};
++    const clsA=inp.tensClass==='A', rows=schedRows(inp).map(r=>{   /* DSR */
++      const n1=(v,s)=>({t:rbN(v,1)+(s||''),n:true}), mk=['','¹','²'][r.mk], NP={t:'N/P*',n:true};
++      return {cells:['#'+r.b,{t:rbN(BAR[r.b].d,3),n:true},n1(r.ld,mk),n1(r.ldh),n1(r.ldc),r.np?NP:n1(r.lst,mk+(clsA?' ('+r.cls+')':'')),r.np?NP:n1(r.lsc)],cls:r.cur?'gov':''};
+     });
+     secs.push({title:'Bar development schedule',subs:[{title:'Development and splice lengths, all bar sizes',items:[
+-      {type:'table',head:['Bar','$d_{b}$ (in.)','Tension $l_{d}$','Hook $l_{dh}$','Comp. $l_{dc}$','Tens. splice ('+inp.tensClass+')','Comp. splice'],rows,wide:true},
++      {type:'table',head:['Bar','$d_{b}$ (in.)','Tension $l_{d}$','Hook $l_{dh}$','Comp. $l_{dc}$',clsA?'Tens. splice (class)':'Tens. splice (B)','Comp. splice'],rows,wide:true},
+       ...rbrNL('All lengths in inches, rounded to 0.1 in., computed with the inputs above for each bar size (bold: the selected #'+inp.barSize+'; its lengths are worked in [[td/ld]], [[hk/ldh]], [[cd/ldc]], [[ts/lst]], [[cs/lsc]]).',   /* RBNL */
+-        [['Excess reinforcement:',inp.useExcess?'reduction (×'+rbN(f.excess,3)+') applied to development lengths, not to splices'+(A?'':' or hooks (ACI 318-19 25.4.10.2(d))')+'.':'no excess reinforcement reduction applied.'],
+-         ['*N/P:',A?'in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).':'lap splice not permitted for #14/#18 bars (ACI 318-19 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3).']].concat(A?[['Hook #14/#18:','l_dh of Eq. 5.10.8.2.4a-1 doubled (AASHTO LRFD 10th Ed. C5.10.8.2.4, after ACI 318-19; 5.10.8.2.4 covers #11 and smaller).']]:[])),
++        schedNotes(inp,f).concat([['Excess reinforcement:',inp.useExcess?'reduction (×'+rbN(f.excess,3)+') applied to development lengths, not to splices'+(A?'':' or hooks (ACI 318-19 25.4.10.2(d))')+'.':'no excess reinforcement reduction applied.'],
++         ['*N/P:',A?'in tension, lap splices are not used for bars larger than No. 11 (AASHTO 5.10.8.4.2a); in compression, #14 and #18 bars may be lap spliced only to #11 and smaller bars, so a same-size lap is not permitted (AASHTO 5.10.8.4.5a).':'lap splice not permitted for #14/#18 bars (ACI 318-19 25.5.1.1); in compression they may be lapped only to #11 and smaller bars (25.5.5.3).']].concat(A?[['Hook #14/#18:','l_dh of Eq. 5.10.8.2.4a-1 doubled (AASHTO LRFD 10th Ed. C5.10.8.2.4, after ACI 318-19; 5.10.8.2.4 covers #11 and smaller).']]:[]))),
+       {type:'note',text:tabLink('batch','On screen: Bar Schedule tab')}]}].concat(rbCommSub(tabBatch(inp,f)))});
+@@ -2629,3 +2665,3 @@ rbrSuite
+     const CT={tLd:'tension',tConf:'tension',tConfA:'tension',hLdh:'hook',cLdc:'compression',tsLen:'tsplice',tsClassA:'tsplice',csLen:'csplice'};   /* card -> tab (REBAR_CARDS) */
+-    const NK=[['(c_b+K_tr)/d_b',['td/cbKtr']],['ψ_t·ψ_e',['td/psiTE']],['λ_rl·λ_cf',['td/rlcf']],['λ_rc',['td/lrc','td/ldcalc']],['K_tr ≥ 0.5d_b',['td/ktrHS','td/Ktr']]];   /* the step that works a limit line */
++    const NK=[['(c_b+K_tr)/d_b',['td/cbKtr']],['Coating factor 1.2',['td/coat']],['ψ_t·ψ_e',['td/psiTE']],['λ_rl·λ_cf',['td/rlcf']],['λ_rc',['td/lrc','td/ldcalc']],['K_tr ≥ 0.5d_b',['td/ktrHS','td/Ktr']]];   /* the step that works a limit line */
+     try{ [].slice.call(document.querySelectorAll('#rbrDash .rbrdCh')).forEach(c=>{
+````

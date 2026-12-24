@@ -29,7 +29,7 @@ const read = () => p.evaluate(() => {
   const ann = Object.keys(PLOTREG).filter(k => /^capEnv_/.test(k)).flatMap(k => (PLOTREG[k].layout.annotations || []).map(a => a.text.split('<br>')[0]));
   return { n: secs.length, heads: [...heads], vals: [...vals].sort(), notes: [...new Set(notes)], ann: [...new Set(ann)].sort() };
 });
-const NOTE = 'Sagging moment: top in compression, uses Lᵇ,top; hogging: bottom in compression, uses Lᵇ,bot.';
+const NOTE = 'Sagging moment: top in compression, uses Lb,top; hogging: bottom in compression, uses Lb,bot.';
 // 1
 await set({ family: 'W', label: 'W18X50', grade: 'A992', builtUp: false, ovr: {} }, 'beam');
 let r = await read();
@@ -39,7 +39,7 @@ assert.deepEqual(r.ann, ['compression: bottom flange', 'compression: top flange'
 ok('W: column "Compression flange", top / bottom, note under each of ' + r.n + ' tables, plot labels');
 await p.evaluate(() => [...document.querySelectorAll('#tabBar button')].find(x => x.textContent.trim() === 'Report').click()); await p.waitForTimeout(3000);
 const rep = await p.evaluate(() => SharedReport.text(SBRP.doc));
-assert.ok(rep.includes('Compression flange') && rep.includes(NOTE));
+assert.ok(rep.includes('Compression flange') && rep.includes(NOTE.replace(/Lb,(top|bot)/g, 'L_(b,$1)')));   // SBFMT: L_{b,top} is set as notation in the Report
 ok('Report: the column and the note');
 // 2
 await set({ family: 'HSSR', label: 'HSS12X6X1/2', grade: 'A500B_R', builtUp: false, ovr: {} }, 'beam');
@@ -51,7 +51,7 @@ ok('rectangular HSS: top wall / bottom wall, plot labels');
 await set({ family: 'W', label: 'W18X50', grade: 'A992', builtUp: false, ovr: {} }, 'member');
 r = await read();
 assert.deepEqual(r.vals, ['top or bottom']);
-assert.deepEqual(r.notes, ['Member check: one Lᵇ (entered) is used for whichever flange is in compression.']);
+assert.deepEqual(r.notes, ['Member check: one Lb (entered) is used for whichever flange is in compression.']);
 ok('member check: "top or bottom" and the one-Lb note');
 assert.deepEqual(errs, []);
 ok('no console errors');

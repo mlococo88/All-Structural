@@ -150,10 +150,11 @@ test('cbcDeflNorm: absent -> floorDmg, 0 %, 60 months; valid values kept; out of
   assert.deepEqual(Object.keys(C.CBDF_XI).map(k => [+k, C.CBDF_XI[k]]), [[3, 1.0], [6, 1.2], [12, 1.4], [60, 2.0]]);   // Table 24.2.4.1.3
 });
 
-// lightweight concrete: E_c = w_c^1.5 · 33√f'c (19.2.2.1(a)), w_c entered (Minimum Thickness) or 90 pcf; crack control's concreteE is unchanged
-test('lightweight: E_c = w_c^1.5·33√f′c (90 pcf when not entered); serviceSteelStress without E unchanged', () => {
+// lightweight concrete: E_c = w_c^1.5 · 33√f'c (19.2.2.1(a)), w_c entered (Minimum Thickness) or 90 pcf; crack control's f_s takes the same E_c (2026-12-24;
+// before: 57,000√f'c)
+test('lightweight: E_c = w_c^1.5·33√f′c (90 pcf when not entered), also in serviceSteelStress', () => {
   const S = state(Object.assign({}, C1, { mat: { fc: 4, fy: 60, fyt: 60, lambda: 0.75, wc: 0 } })), C = load(S);
   near(C.cbcDeflE().Ec, 90 ** 1.5 * 33 * Math.sqrt(4000) / 1000, 'E_c, 90 pcf');   // 1,782 ksi
   S.minh.wc = 110; near(C.cbcDeflE().Ec, 110 ** 1.5 * 33 * Math.sqrt(4000) / 1000, 'E_c, 110 pcf');
-  near(C.serviceSteelStress(false, 10).Ec, Ec, 'crack control E_c (57,000√f′c, unchanged)');
+  near(C.serviceSteelStress(false, 10).Ec, 110 ** 1.5 * 33 * Math.sqrt(4000) / 1000, 'crack control E_c, 110 pcf');   // 2,407.9 ksi
 });
