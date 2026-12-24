@@ -44,7 +44,7 @@ r = await run(() => { S.anchor.edx = S.anchor.edy = 0.9; __one(-60, 0); }); ok(r
 
 // ---- 3. side-face blowout with the anchor on or outside the pedestal face
 r = await run(() => { S.conc.Bx = 11; __one(40, 5); }); ok(r.sfb.dcr === 'inf' && r.sfb.st === 'fail', 'pedestal 11 in, anchors at +-6 in: infinite (before -4.61, read as a pass)');
-r = await run(() => {}); ok(r.fails.length === 2 && Math.abs(r.int.dcr - 1.3277) < 1e-4 && Math.abs(r.to.dcr - 0.0516) < 1e-4 && Math.abs(r.brg.dcr - 0.3681) < 1e-4, 'the default project is unchanged');
+r = await run(() => {}); ok(r.fails.length === 2 && Math.abs(r.int.dcr - 1.3277) < 1e-4 && Math.abs(r.to.dcr - 0.0516) < 1e-4 && Math.abs(r.brg.dcr - 0.3724) < 1e-4, 'the default project is unchanged (bearing 0.3724 since BPSM, 2026-12-24: peak pressure at the plate corner; 0.3681 before)');
 
 // ---- 5. the plate FEA combinations
 const f = await p.evaluate(async () => { S = mergeState({}); __so('clamp'); S.plate.exc_y = -0.5; S.forceModel.fea = { on: true }; refreshAll(); for (let i = 0; i < 600; i++) { await new Promise(r => setTimeout(r, 50)); if (CC.fea && /^(done|na|error)$/.test(CC.fea.code)) break; } CC = computeAll();

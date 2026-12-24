@@ -3440,13 +3440,14 @@ function naAnchorForces(g, cb, S_, K_){   /* K_ (HSPR): other springs {Ka,Kc}, f
   const a=p[0],b=p[1],c=p[2];
   const T=pts.map(q=>{ const w=a+b*q.x+c*q.y; return w>0? Ka*w : 0; });
   if(T.some(t=>!isFinite(t))) return null;
-  let C=0,Cx=0,Cy=0,smax=0,Abear=0;
+  /* BPSM: the peak pressure is at the plate corner, not at the centre of the last grid cell (up to about 3 % low before) */
+  const pk=[[B/2,Nl/2],[B/2,-Nl/2],[-B/2,Nl/2],[-B/2,-Nl/2]].reduce((m,q)=>a+b*q[0]+c*q[1]<a+b*m[0]+c*m[1]? q : m), smax=Kc*Math.max(0,-(a+b*pk[0]+c*pk[1]));
+  let C=0,Cx=0,Cy=0,Abear=0;
   for(let i=0;i<NG;i++){
     const xi=gx[i];
     for(let j=0;j<NG;j++){
       const w=a+b*xi+c*gy[j];
-      if(w<0){ const sg=Kc*(-w), P=sg*dA; C+=P; Cx+=P*xi; Cy+=P*gy[j]; Abear+=dA;
-               if(sg>smax) smax=sg; }
+      if(w<0){ const sg=Kc*(-w), P=sg*dA; C+=P; Cx+=P*xi; Cy+=P*gy[j]; Abear+=dA; }
     }
   }
   const sumT=T.reduce((x,y)=>x+y,0);
@@ -3461,7 +3462,7 @@ function naAnchorForces(g, cb, S_, K_){   /* K_ (HSPR): other springs {Ka,Kc}, f
              the plan can draw the actual line rather than implying an
              axis-parallel one from the intercepts alone. */
           plane:{a,b,c},
-          C, xc:(C>0?Cx/C:0), yc:(C>0?Cy/C:0), smax, Abear,
+          C, xc:(C>0?Cx/C:0), yc:(C>0?Cy/C:0), smax, pk, Abear,
           Ybearing:(Abear>0 && Nl>0)? Abear/Nl : 0,
           Econc, D, Ka, Kc};
 }
@@ -4308,7 +4309,7 @@ function bpBiaxBearing(c){
   if(Math.abs(+cb.Mx||0)>1e-9 && Math.abs(+cb.My||0)>1e-9 && !(so.hasStandoff && !so.groutFilled) && !bpCircPlate()){
     let na=(c.na && c.na.method==="na" && c.na.plane)? c.na : null;
     if(!na){ try{ na=naAnchorForces(anchorGeom(), cb, S); }catch(e){ na=null; } }
-    if(na && na.plane && na.smax>0) r={smax:na.smax, plane:na.plane, Kc:na.Kc, C:na.C, Abear:na.Abear, own:!(c.na && c.na.method==="na")};
+    if(na && na.plane && na.smax>0) r={smax:na.smax, pk:na.pk, plane:na.plane, Kc:na.Kc, C:na.C, Abear:na.Abear, own:!(c.na && c.na.method==="na")};
   }
   __bpBiaxCache.set(c,r);
   return r;
@@ -4406,10 +4407,13 @@ function plateBending(combo, cc){
       const bGov=tB>tReqC;
       if(bGov){ tReqC=tB; govC="biaxial bearing (rigid-plate solve), side "+g.nm+", ℓ = "+fmt(g.ell,2)+"″"; }
       biaxStep={title:"Compression side — biaxial bearing (rigid-plate solve, both moments)",ref:"AISC DG1 §3.1 cantilevers; bearing field of the anchor-force solve (BPM3)",
-        lines:["\\sigma(x,y)=K_c\\max(0,-(a+bx+cy)),\\ \\sigma_{max}="+fmt(bx.smax,3)+"\\ \\text{ksi}"]
+        lines:["\\sigma(x,y)=K_c\\max(0,-(a+bx+cy))",
+          "\\sigma_{max}=-"+fmt(bx.Kc,1)+"\\,[("+(1000*bx.plane.a).toFixed(5)+")+("+(1000*bx.plane.b).toFixed(5)+")("+fmt(bx.pk[0],2)+")+("+(1000*bx.plane.c).toFixed(5)+")("+fmt(bx.pk[1],2)+")]\\times10^{-3}="+fmt(bx.smax,3)+"\\ \\text{ksi}\\quad\\text{(at the plate corner }x="+fmt(bx.pk[0],2)+",\\ y="+fmt(bx.pk[1],2)+"\\ \\text{in)}"]
           .concat(st.map(o=>"\\text{side }"+o.nm+":\\ \\ell="+fmt(o.ell,3)+"\\ \\text{in},\\ M_{max}=\\int_0^{\\ell}\\sigma\\,u\\,du="+fmt(o.M,3)+"\\ \\text{kip-in/in}"))
           .concat(["t=\\sqrt{\\frac{4M_{max}}{\\phi F_y}}=\\sqrt{\\frac{4\\times"+fmt(g.M,3)+"}{"+fmt(phi,2)+"\\times"+fmt(Fy,0)+"}}="+fmt(tB,3)+"\\ \\text{in}\\ "+(bGov? "\\text{(governs the compression side)}" : "\\text{(DG1 governs)}")]),
-        vars:[["u","in","distance from the column face along the strip; the strip with the largest moment is used (rigid plate, per unit width)"],
+        vars:[["a,\\ b,\\ c","","plane w = a + b·x + c·y of the anchor-force solve (rigid plate; w in inches, x and y from the plate centre; w < 0 bears)"],
+              ["\\sigma_{max}",fmt(bx.smax,3)+" ksi","peak pressure, at the most compressed corner of the plate"],
+              ["u","in","distance from the column face along the strip; the strip with the largest moment is used (rigid plate, per unit width)"],
               ["rule","larger","the compression side takes the larger of the per-axis DG1 thickness and this one (conservative); the elastic bearing field has no stress cap, so σ_max may exceed φf_p where DG1 would spread the pressure plastically"]]};
     } }
   const cant=Math.max(m,n,lam_nprime,...(eccSides? eccSides.map(o=>o.ell) : []));   /* BPH2: the longest side */
@@ -18213,7 +18217,7 @@ manPart("p2","2. Input Reference",[
 {h:"2.3 Section-by-section notes"},
 {h3:"Plate and column"},
 {p:"The column footprint sets the cantilever dimensions <i>m</i> and <i>n</i>. Selecting a rolled shape fills <i>d</i> and <i>b<sub>f</sub></i> automatically; a custom section takes them directly. Column eccentricity on the plate shifts the footprint. The loads act at the column centroid, so the program moves them to the plate centre: M<sub>x</sub> + P·e<sub>y</sub>, M<sub>y</sub> − P·e<sub>x</sub> (P positive in tension) and a torsion e<sub>x</sub>V<sub>y</sub> − e<sub>y</sub>V<sub>x</sub>; these enter the anchor forces, the bearing and every anchor check. Plate bending then takes a cantilever on each side from that side's column face (m − e<sub>y</sub> and m + e<sub>y</sub>, n − e<sub>x</sub> and n + e<sub>x</sub>), loaded by the part of that axis's bearing block beyond the face; the tension side measures the anchor arm from the column centre. The first step of the plate-bending work shows the transfer."},
-{p:"<b>Both moments at once (biaxial).</b> AISC DG1 treats one moment axis at a time; run separately about x and y, each with the full P, it understates the bearing at the corner. When a combination has both M<sub>x</sub> and M<sub>y</sub>, the program also uses the rigid-plate biaxial solve that gives the anchor forces (inclined neutral axis, elastic bedding, no stress cap). Concrete bearing takes the larger of the DG1 ratio and the peak pressure σ<sub>max</sub>/φf<sub>p</sub>. The compression side of the plate takes the larger of the DG1 thickness and the thickness from the largest cantilever strip moment of that pressure field beyond each column face, t = √(4M/(φF<sub>y</sub>)). Both are worked in the steps."},
+{p:"<b>Both moments at once (biaxial).</b> AISC DG1 treats one moment axis at a time; run separately about x and y, each with the full P, it understates the bearing at the corner. When a combination has both M<sub>x</sub> and M<sub>y</sub>, the program also uses the rigid-plate biaxial solve that gives the anchor forces (inclined neutral axis, elastic bedding, no stress cap). Concrete bearing takes the larger of the DG1 ratio and the peak pressure σ<sub>max</sub>/φf<sub>p</sub>, taken at the most compressed corner of the plate. The compression side of the plate takes the larger of the DG1 thickness and the thickness from the largest cantilever strip moment of that pressure field beyond each column face, t = √(4M/(φF<sub>y</sub>)). Both are worked in the steps."},
 {h3:"Anchors"},
 {p:"Diameter and grade set every steel property. Embedment feeds tension breakout and pryout, and also caps the shear load-bearing length at min(h<sub>ef</sub>, 8d<sub>a</sub>). Head type sets the bearing area for pullout &mdash; heavy hex gives more capacity than a standard nut, and a plain rod gives none, which removes the pullout check and raises a warning."},
 {h3:"Concrete"},
