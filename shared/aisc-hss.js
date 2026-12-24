@@ -332,7 +332,7 @@
   /* steps of the capacities; id prefix pre (e.g. 'md.C1') */
   function capSteps(cap, pre) {
     var p = cap.p, c = cap.cls, S = [], P = pre ? pre + '.' : '';
-    var tl = p.grade.tRule === 'nom' ? 't = t_{nom}' : 't = t_{des}';
+    var tl = p.grade.tRule === 'nom' ? '$t = t_{nom}$' : '$t = t_{des}$';
     S.push(st(P + 'b', 'Flat width of the B walls', 'b', 'B - 3t', f(p.B, 3) + ' - 3(' + f(p.t, 3) + ')', p.bFlat, 'in', 3, 'B4.1b(d)',
       'Corner radii not known: the AISC convention b = B - 3t, h = H - 3t; ' + tl + ' (' + p.grade.name + ').'));
     S.push(st(P + 'h', 'Flat width of the H walls', 'h', 'H - 3t', f(p.Ht, 3) + ' - 3(' + f(p.t, 3) + ')', p.hFlat, 'in', 3, 'B4.1b(d)'));
