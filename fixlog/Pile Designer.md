@@ -23157,7 +23157,7 @@ Engineer, 2026-12-24: in-depth review of calculations, formatting, layout and gr
 +    /*#__PURE__*/React.createElement(DerivLine, { label: "Factored moment capacity", tex: `M_r=\\phi_c\\,M_{SB}(P_u/\\phi_c)=${fmt(r.cfst.phi_c_cfst, 2)}(${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)})=${fmt(r.cfst.Mr_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
 ```
 
-## 2026-12-24 — PR: claude/upbeat-keller-whft5i (#PRNUM) — Marginal ground and H-pile weight options, steel-only φ_c preset, case table cleared by every input
+## 2026-12-24 — PR: claude/upbeat-keller-whft5i ([#2219](https://github.com/mlococo88/All-Structural/pull/2219)) — Marginal ground and H-pile weight options, steel-only φ_c preset, case table cleared by every input
 
 Engineer, 2026-12-24: "go with your recommendations on all three" (the two questions of the pending log and the H-pile weight). The two options are off unless turned on, so saved projects give the same results. Provisions are AASHTO LRFD 10th Ed. Tests: `tests/engine/pile-calc-review.test.mjs` (PDMG, PDHW, PDSC), `tests/smoke/pile-options.mjs`.
 
