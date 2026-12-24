@@ -391,7 +391,9 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
   // against 6ad9afd only the peak bearing pressure, the bearing D/C and the step that works them differ; saved data and every other text identical.
   // re-baselined 2026-12-24 (RLI22, GFX-E) to 8cc2b28c6e, its code commit (merged with a merge commit): against 6597cac only the texts of the new figures, the anchor
   // key and the corrected manual lines differ; the project, the saved data and every other text identical.
-  base: '8cc2b28c6e',
+  // re-baselined 2026-12-24 (RLI23, GFX-H) to 75c2eeb3b6, its code commit (merged with a merge commit): against main only the text of the 3-D & Visuals tab and the
+  // saved 3-D layer switches differ (S.ui.layers3d: breakout true -> false on a new project, breakoutV and forces added); every other text and field identical.
+  base: '75c2eeb3b6',
   // RLI18 (BPDEF, 2026-12-22): the default column of a new project changed from W12X65 to W10X33: both sides are set to the new one, so the results compare
   setup: async p => { await p.waitForTimeout(3000); await p.evaluate(() => { S.col = { shapeType: 'W', shape: 'W10X33', custom: false, d: 9.73, b: 7.96 }; refreshAll(); }); await p.waitForTimeout(800); },
   template: async p => { await p.evaluate(() => { Object.assign(S.vRebar, { present: true, layoutMode: 'group', pieceType: 'hairpin', vStack: 3 }); refreshAll();
