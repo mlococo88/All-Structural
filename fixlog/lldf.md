@@ -2491,3 +2491,26 @@ dead loads per stem as PS Bridge (NX-O2).
 - **Check case:** `node tests/smoke/lldf-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-24 — LLDSP — Display fixes from the detailed review; warning where t_s is weighed as deck on a type without one   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+
+**Request.** Engineer: "review in extreme detail, look for any errors, formatting issues, ui improvements"; then "yes, start both PRs, and go with the warning" (this is the first PR; the figures are the second).
+
+**Fixes** (all in `lldf.html`; anchor in brackets)
+1. Report 2.1, deflection factor printed "§?": the link key was `"dfl/gD"`, but `SharedSteps.work("dfl")` prefixes the step ids. After: `"dfl/dfl.gD"`.
+2. **t_s on a type without a deck slab** (`noDeckTs`, `noDeckMsg`). Types (g) and sdb (PCI Northeast deck beams) keep the t_s entered, and `distribute` weighs it in DC1. Engineer 2026-12-24: keep t_s as entered, with a clear warning. Shown at the t_s input (`#tsWarn`), on the Dead load tab (`mdDistNote`), in the notes (`bridgeWarnings`) and in the Report.
+3. NEXT F, worked step K_g of one stem: `tnum` (LaTeX separators) in a plain-text cell showed "1{,}627{,}314". After: `commas(Math.round(q.KgB))`.
+4. NEXT F, Lever rule tab (`leverView`): it was hidden. It shows the exterior stem's one-lane lever rule from the member's own record (`md.nx.terms`, `R0`, `lever`), and states that an interior beam does not use it. Also in the Report.
+5. NEXT F range table (`nextRangeRows`): S_b / 2, L, t_s, 2 N_b, K_g,beam / 2 against Table 4.6.2.2.2b-1, type (k): the values `bridgeWarnings` already checked.
+6. Range table: the value was `Math.round(v)` (S = 9.75 ft shown as 10). After: up to 3 decimals. The K_g row is left out with the simplified K_g basis, as in the Report.
+7. Lever rule tab, interior girder whose method is not the lever rule (`leverUsed`): "Largest", "For comparison only", with the design factors; before, "Governs".
+8. Step 4D.4 and the chart caption named the automatic DC2 rule "MassDOT pile-cap"; the rule used is "MassDOT 3.5.3 (by beam class)" (`dcDist="md353"`). The four rules are set on two rows (the last was cut off).
+9. Step 4D.2 and Report 5.2: DC1 worked with the width to 3 decimals and the result to 4 (8.875 × 8/12 × 0.150 = 0.8875 klf); before, "8.88 × … = 0.887".
+10. Symbols: `subTxt` (sheet notes and captions) and `texSym` / `subU` (Report model) set K_g, N_b, t_s … as subscripts; the shared report files are not changed. Table headings and group headings are no longer upper-cased (g and m read as G and M). Whole numbers of 10,000 or more in Report steps have separators.
+11. The largest factor on the Summary is blue, not red (red: warnings and failed checks). Report toolbar buttons styled. The six input tabs fit one row. The skew and span basis notes on the Bridge tab are in a closed "Basis" line; the Report prints them as before. Lever tab text: the gaps are entered above Figure 2. Figure captions keep their capitals ("AASHTO I-beam").
+
+**Check case** (item 2). Type (g), t_s = 8 in, S = 9.75 ft, γ_c = 0.150 kcf: DC1 on an interior beam = 9.75 × 8/12 × 0.150 = 0.975 klf, before and after; the warning is new. With t_s = 0: DC1 = 0, no warning.
+
+**Check case** (item 4). Default layout as NEXT F: d_e = 2.50 ft, c = 2.50 ft, d_e,st = 0, S_lev = 5.00 ft. Wheels 2 ft and 8 ft inside the traffic face, so 3 ft and −3 ft from the hinge (the second adds nothing): R = 0.5 × 3/5 = 0.300, g = 1.2 × 0.300 = 0.360, the value `nextDF` already used.
+
+**Verified.** `tests/engine/lldf-hash.mjs`: 0 differ (the new warning left out on both sides); new smoke `tests/smoke/lldf-display.mjs` (22 checks); the other lldf smokes.
