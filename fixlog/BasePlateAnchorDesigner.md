@@ -6310,3 +6310,36 @@ function bpInputGuard(bad,warns){
 - **Check case (default project, V_x = 8 kip, 2 × 2 anchors, s = 12 in, c_a1,1 = 9 in):** s ≥ c_a1,1, so Cases 1 and 2 are worked and Case 2 governs: 8/2 = 4 kip on each rear anchor, 0 on the front ones; with the Hilti option 8/4 = 2 kip on every anchor, breakout still Case 2. Same before and after; the text now says so. Export with T = 60 kip-in: MomentZ = 60 × 112984.829 = 6,779,090 N·mm, before and after.
 - **How verified:** `node tests/bpad-profis.mjs`: computed results, capacities and report text identical to origin/main on the default project, the three PROFIS cases and the torqued case; new section 5 (the dialog with and without a torsion). That test did not start before: the page it extracts from a git ref had no `shared/` folder next to it; it now extracts the folder, as `bpad-circle.mjs` does. All nine `tests/smoke/bpad-*.mjs` and `lightpole-anchor-handoff.mjs` pass; the changed manual sections looked at in the app.
 - **Found, not changed (pending log):** the sign of M_y in manual §0.5, the numbers of the worked example (manual Part 6), the export dialog's load table without T, the "Not exported at all" list of manual §1.5.
+
+## 2026-12-24 — PR: claude/quirky-galileo-umm1n3 (BPSM) — peak bearing pressure of the rigid-plate solve taken at the plate corner   [CALC] [more conservative]
+- **Where:** function `naAnchorForces` (≈ line 3440), anchor text `let C=0,Cx=0,Cy=0,`; `bpBiaxBearing` (≈ 4312); the step "Compression side — biaxial bearing" of `plateBending` (≈ 4409); manual, "Both moments at once (biaxial)".
+- **Problem:** σ_max was the largest pressure at the centres of the 100 × 100 cells used to integrate the bearing. The pressure plane has its peak at a plate corner, half a cell further out each way, so σ_max was low: 0.4 to 2.1 % in the ten cases below, up to 3.2 % in the comparison projects. It is used by the biaxial bearing ratio σ_max/φf_p (both moments, rectangular plate, plate bearing on concrete or grout) and quoted on the anchor plan, the force map and in the report.
+- **Not changed:** the anchor forces, C and its location, the bearing area, the strip moments and the plate thickness (they integrate the plane itself), φf_p, the DG1 ratios.
+- **Governing provision:** ACI 318-19 §22.8.3.2 and AISC 360-16 J8 (φf_p, unchanged); the pressure is statics of the rigid plate on an elastic bedding, σ = K_c·max(0, −(a + b·x + c·y)).
+- **Before:**
+  ```js
+  let C=0,Cx=0,Cy=0,smax=0,Abear=0;
+  …
+      if(w<0){ const sg=Kc*(-w), P=sg*dA; C+=P; Cx+=P*xi; Cy+=P*gy[j]; Abear+=dA;
+               if(sg>smax) smax=sg; }
+  …
+          C, xc:(C>0?Cx/C:0), yc:(C>0?Cy/C:0), smax, Abear,
+  ```
+- **After:**
+  ```js
+  /* BPSM: the peak pressure is at the plate corner, not at the centre of the last grid cell (up to about 3 % low before) */
+  const pk=[[B/2,Nl/2],[B/2,-Nl/2],[-B/2,Nl/2],[-B/2,-Nl/2]].reduce((m,q)=>a+b*q[0]+c*q[1]<a+b*m[0]+c*m[1]? q : m), smax=Kc*Math.max(0,-(a+b*pk[0]+c*pk[1]));
+  let C=0,Cx=0,Cy=0,Abear=0;
+  …
+      if(w<0){ const sg=Kc*(-w), P=sg*dA; C+=P; Cx+=P*xi; Cy+=P*gy[j]; Abear+=dA; }
+  …
+          C, xc:(C>0?Cx/C:0), yc:(C>0?Cy/C:0), smax, pk, Abear,
+  ```
+  `bpBiaxBearing` passes `pk:na.pk` on; the step prints σ_max with the plane's numbers at that corner (before: the value only) and names a, b, c and σ_max.
+- **Check case 1 (full contact, by hand):** 18 × 18 in plate, P = −60 kip, M_x = M_y = 80 kip-in, no anchor in tension. A = 324 in², S = 18·18²/6 = 972 in³. σ_max = 60/324 + 80/972 + 80/972 = 0.18519 + 0.08230 + 0.08230 = **0.3498 ksi**. Before 0.3482, after 0.3498.
+- **Check case 2 (the peak governs bearing):** same plate, P = −60 kip, M_x = 400, M_y = 900 kip-in; φf_p = 0.65·0.85·4·√(A₂/A₁) = 2.21·(30/24) = 2.7625 ksi. Before σ_max = 3.3573 ksi, D/C = 3.3573/2.7625 = 1.215; after σ_max = 3.4104 ksi, D/C = 3.4104/2.7625 = **1.235**.
+- **Check case 3 (DG1 governs):** P = −60, M_x = 180, M_y = 480: a = 0.000631273, b = −0.000372564, c = 0.000130104, K_c = 360 kci; at (9, −9): 360·0.00389275 = 1.4014 ksi (before 1.3851); biaxial ratio 0.507 (before 0.501). The bearing D/C stays 0.603 (DG1).
+- **Governing bearing D/C, before → after (P, M_x, M_y):** (−60, 300, 300) 0.412 → 0.417; (−100, 300, 300) 0.360 → 0.363; (−100, 400, 400) 0.501 → 0.505; (−150, 300, 300) 0.392 → 0.394; (−20, 200, 200) 0.370 → 0.375; (+10, 200, 200) 0.490 → 0.501; (−200, 500, 500) 0.613 → 0.617.
+- **Default project:** the governing bearing D/C goes from 0.368 to 0.372 (pinned in `tests/smoke/bpad-zero-capacity.mjs`, updated).
+- **How verified:** new `tests/smoke/bpad-bearing-peak.mjs` (cases 1 to 3); every `tests/smoke/bpad-*.mjs`; `tests/bpad-circle.mjs` and `tests/bpad-profis.mjs` against main, all fields of 40 projects: only σ_max, the new field `pk`, the bearing D/C (+1.0 to +1.8 %, never lower) and the texts that quote them differ (these two scripts and `tests/bpad-circsq.mjs` compare with main and report the difference until the merge).
+- **Other copies of this code:** none.
