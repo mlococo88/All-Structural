@@ -3828,7 +3828,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     // DC1 base: deck slab by tributary area ONLY. Beam self-weight is deliberately EXCLUDED —
     // the design app applies the girder's own weight directly from its section, so including it
     // here would double-count it on handoff. selfWt is still reported for reference.
-    const tsFt=p.ts/12, pcB=pciBeamOf(p.type,a.pcjBeam), pcX=!!pcB&&pcB.fam!=="solid";   // PCIBX: a PCI Northeast box deck beam picked: its own A (sheets DB 04, DB 05)
+    const tsFt=p.ts/12, pcB=pciBeamOf(p.type,a.pcjBeam), pcX=!!pcB;   // PCIBX: a PCI Northeast beam picked: its own A (sheets DB 03 to DB 05)
     const steel=!pcX&&p.beamShape==="steel-i", selfA=pcX?pcB.A:(p.A||0), selfUW=steel?0.490:concUW(), selfWt=selfA/144*selfUW;
     const deckDC1=ub.map((x,i)=>trib[i]*tsFt*concUW());
     /* LLOW (2026-12-01): stay-in-place forms, noncomposite DC1, on the clear bays, each half to the beam on either side (RIDOT BDM 3.3.1;

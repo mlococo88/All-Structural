@@ -19,7 +19,7 @@ try {
     if (k === 'spacings') { state.spacings = x; renderSpacingTable(); continue; } if (k === 'spans') { state.spans = x; continue; }
     const e = document.getElementById(k); if (!e) continue; if (e.type === 'checkbox') e.checked = x; else e.value = x;
     e.dispatchEvent(new Event(e.tagName === 'SELECT' || e.type === 'checkbox' ? 'change' : 'input', { bubbles: true })); } run(); }, v);
-  const dc1 = () => p.evaluate(() => { const D = window.MD.distribute(readInputs(), window.lldfLast.R.geo); return { dc1: D.rows.map(r => r.dc1), pcj: D.pcj && { w: D.pcj.w, J: D.pcj.joints.map(j => j.J), A: D.pcj.joints.map(j => j.A), wc: D.pcj.wc } }; });
+  const dc1 = () => p.evaluate(() => { const D = window.MD.distribute(readInputs(), window.lldfLast.R.geo); return { dc1: D.rows.map(r => r.dc1), pcj: D.pcj && { w: D.pcj.w, J: D.pcj.joints.map(j => j.J), A: D.pcj.joints.map(j => j.A), wc: D.pcj.wc }, self: D.selfWt }; });
   const vis = () => p.evaluate(() => ['pcjRow1', 'pcjRow2'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
   const S = 61 / 12, o = 47.5 / 24, I = 213.5625 / 144;
   await set({ owner: 'AASHTO', bridgeType: 'a', ts: 0 });
@@ -30,6 +30,7 @@ try {
   const d0 = await dc1(); check(d0.pcj === null, '1. no beam picked: nothing added');
   await set({ pcjBeam: 'SDB48-15', pcjKind: 'conv' }); let d = await dc1();
   check(d.pcj && d.pcj.J.every(J => near(J, 13.5)) && d.pcj.A.every(A => near(A, 213.5625)), '2. J 13.50 in, A_j 213.5625 in² (DB 09)');
+  check(near(d.self, 700 / 144 * 0.150), `2. self-weight for reference ${d.self.toFixed(4)} klf (A 700 in², sheet DB 03; not in DC1)`);
   const inc = d.dc1.map((v, i) => v - d0.dc1[i]);
   check(near(inc[3], I * 0.150, 1e-12) && near(inc[0], I / 2 * 0.150, 1e-12) && near(inc[6], I / 2 * 0.150, 1e-12), `2. interior +${inc[3].toFixed(5)} (0.22246), fascia +${inc[0].toFixed(5)} (0.11123) klf`);
   await set({ pcjKind: 'uhpc' }); d = await dc1(); check(near(d.pcj.wc, 0.155) && near(d.dc1[3] - d0.dc1[3], I * 0.155, 1e-12), '2. UHPC: 0.155 kcf by default');

@@ -2572,7 +2572,7 @@ dead loads per stem as PS Bridge (NX-O2).
 
 **Verified.** `tests/engine/lldf-hash.mjs`: 0 differ, with the two old texts mapped to the new. New checks in `tests/engine/sb-pier-lldf.test.mjs` and `tests/smoke/lldf-display.mjs`.
 
-## 2026-12-24 — PCIBX — PCI Northeast box deck beams (BDB) and spread box deck beams (SBDB)   [NEW SECTIONS AND DC1 LOAD, ONLY WITH A BEAM PICKED; existing projects compute the same]
+## 2026-12-24 — PCIBX — PCI Northeast box deck beams (BDB) and spread box deck beams (SBDB)   [NEW SECTIONS AND DC1 LOAD, ONLY WITH A BEAM PICKED; existing projects compute the same, except the reference self-weight with a solid PCI beam picked]
 
 **Request.** Engineer, 2026-12-24: "add the PCI box deck beams to lldf" (pending note PCINE-BOX of 2026-12-22, removed).
 
@@ -2586,7 +2586,7 @@ dead loads per stem as PS Bridge (NX-O2).
    const js=pcB.fam==="spread"?bs.map(S=>SPc.jointSpread(S,pcB.w)):null, r=js?{joints:js,w:ub.map((_,i)=>((i>0?js[i-1].A:0)+(i<N-1?js[i].A:0))/2/144*wc)}:SPc.jointLoads(bs,pcB.w,pcB.h,wc);
    ```
    BDB: J = 12 S − b, A_j = J h + 2 t_k (h − a_t − a_b − t_k), as the solid beams. SBDB: J = 12 S − (b − 1.5), A_j = 8.5 J.
-4. `distribute`, beam self-weight shown for reference (not in DC1). With a BDB or SBDB picked: A of the beam (sheets DB 04 / DB 05) × γ_c. Before (and still for every other section, the solid deck beams included): the A of the K_g section inputs, 0.490 kcf for the steel shape.
+4. `distribute`, beam self-weight shown for reference (not in DC1; also in the hand-off as `selfWt`, for reference). With any PCI Northeast beam picked, the solid ones included (engineer, 2026-12-24): A of the beam (sheets DB 03 to DB 05) × γ_c. Before: `selfWt=(p.A||0)/144*selfUW`, the A of the K_g section inputs, which these types do not show. After: `selfA=pcX?pcB.A:(p.A||0)`, `selfWt=selfA/144*selfUW`, `pcX=!!pcB`. **This is the one value that changes in an existing project** (one with a solid PCI Northeast beam picked).
 5. Live-load factors: no equation changed. BDB: the DB 06 strip of type `sdb`, the same as for a solid beam at the same spacing. SBDB: type `bc` with d = the beam's depth.
 6. Warnings: joint width outside DB 09 (`pciJointWarn`; spread boxes 13½ in or more, no maximum; UHPC 7 to 12 in); depth d not the box beam's own; t_s > 0 with an SBDB (`noDeckTs`), whose deck is its own flange.
 7. Figure 1: the DB 01 outline with the chamfered void (the SBDB's recessed sides too) and the closure joints, for the solid beams as well. 4D step, Report (inputs, joint steps, notes, reference list), basis notes: the sheet and the joint formula of the beam picked. The AASHTO and RIDOT dead-load notes said "deck slab by tributary area only" while the joint concrete was added; they now name it.
@@ -2600,5 +2600,6 @@ dead loads per stem as PS Bridge (NX-O2).
 **Check cases** (γ_c 0.150 kcf, conventional joints, t_s 0; before = no beam could be picked: no joint concrete in DC1)
 - 5 BDB48-30 at 5.25 ft, overhangs 3 ft, L 60 ft. W = 4(5.25) + 6 = 27 ft; E = 84 + 1.44 √(60 × 27) = 141.96 in; interior g_M = g_V = 12(5.25)/141.96 = 0.4438 (the same before). J = 63 − 47.5 = 15.5 in; A_j = 15.5(30) + 2(0.75)(30 − 3.125 − 3.75 − 0.75) = 498.56 in². DC1, interior beam: 0 → 498.56/144 × 0.150 = 0.5193 klf; fascia: 0 → 0.2597 klf.
 - 5 SBDB48-30 at 7 ft, L 70 ft, d 30 in. Interior g_M = (7/6.3)^0.6 (7 × 30/(12 × 70²))^0.125 = 0.5267; g_V = (7/7.4)^0.8 (30/(12 × 70))^0.1 = 0.6855 (type (b/c) with d 30 in gave the same before). J = 84 − 46 = 38 in; A_j = 8.5(38) = 323 in². DC1, interior beam: 0 → 323/144 × 0.150 = 0.3365 klf; fascia: 0 → 0.1682 klf.
+- Reference self-weight, SDB48-15 with the default K_g section (A = 789 in²): 789/144 × 0.150 = 0.822 klf before; 700/144 × 0.150 = 0.729 klf after. DC1 and the live-load factors: no change.
 
 **Verified.** `tests/engine/lldf-hash.mjs`: 0 differ. New smoke `tests/smoke/lldf-pcibox.mjs` (26 checks, the cases above); `lldf-pcj.mjs` counts the solid beams of the longer list. The other lldf smokes and the lldf / PCI engine tests.
