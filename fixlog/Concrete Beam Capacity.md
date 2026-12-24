@@ -7682,7 +7682,7 @@ Add an ACI 318-19 deflection check (ACI mode only; AASHTO keeps "not evaluated")
 - **How verified:** `tests/engine/shared-aashto-hook.test.mjs`, the old and new frame code over 5,376 AASHTO input sets, every returned field identical; smokes rebar-big-hook, rebar-comp-lap, rebar-redirect, cbc-drawing-marks, cbc-bar-size.
 - **Saved data (§5):** none. **Other copies:** the abutment calculator has its own simpler hook ℓ_dh (stem dowels, ABCHK; keeper bars, AB-4); it is not changed.
 
-## 2026-12-24 — branch ccr-1e389d6a-nudjqq (review of the graphics, units and layout: CBSEC, CBASV, ASBAR, RBFIG, CBSYM, CBNLD; display only)
+## 2026-12-24 — PR #2205 (review of the graphics, units and layout: CBSEC, CBASV, ASBAR, RBFIG, CBSYM, CBNLD; display only)
 
 Engineer's request: deep review of the suite, in particular the graphics (accurate, to scale, clearer) and the formatting of inputs and outputs. **No computed result changes.** Old and new page compared: every number of `CC` and `allChecks()`, every number printed in the Report, the ASD results in both senses and the development and splice results (27 sets, six sections in ACI and AASHTO, about 20,000 values): identical. Calculation findings of the same review are in `pending/Concrete Beam Capacity.md`, for the engineer's decision. The frames are escaped `srcdoc` text (`&` as `&amp;`, `"` as `&quot;`); the code below is unescaped.
 
@@ -7745,7 +7745,7 @@ Engineer's request: deep review of the suite, in particular the graphics (accura
 - **Saved data (§5):** unchanged.
 - **Other copies:** none (`Spread Footing.html` and `Light Pole and Sign Post.html` have their own section figures).
 
-## 2026-12-24 — branch ccr-1e389d6a-nudjqq (CALCULATION FIXES of the 2026-12-24 review: CBOL, CBTF, CBSP, CBLY, CBEC, CBC1, CBRC, CBOT, CBCT, CBFW, CBTB, CBTH, CBLE, CBFY, CBAR, ASRF, DSE, DSR, DSH, DSB)   [CALCULATION CHANGES]
+## 2026-12-24 — PR #2205 (CALCULATION FIXES of the 2026-12-24 review: CBOL, CBTF, CBSP, CBLY, CBEC, CBC1, CBRC, CBOT, CBCT, CBFW, CBTB, CBTH, CBLE, CBFY, CBAR, ASRF, DSE, DSR, DSH, DSB)   [CALCULATION CHANGES]
 
 Items 1 to 26 of the "Questions for the engineer" of `pending/Concrete Beam Capacity.md`; the engineer approved the recommendation of each. Each provision was read in the code text (ACI 318-19; AASHTO LRFD 10th Ed.; MBE 4th Ed.) before the change. The three frames are escaped `srcdoc` text (`&` as `&amp;`, `"` as `&quot;`); the code below is unescaped. The exact before / after code of every edit is at the end of this entry, by frame and function (tags in the comments). Units: kip, in, ksi, kip-ft. "Before → after" are values of the tool.
 

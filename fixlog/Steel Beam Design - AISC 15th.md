@@ -4433,7 +4433,7 @@ index ea4ace2..89f7db7 100644
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
 
-## 2026-12-24 — SBSCH, SBFMT, SBFIG: beam schematic, symbols and number format, charts and section figures   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+## 2026-12-24 — PR #2205 — SBSCH, SBFMT, SBFIG: beam schematic, symbols and number format, charts and section figures   [DISPLAY ONLY; no computed value, key or saved-data format changed]
 
 - **Request:** engineer 2026-12-24: deep review of the tool, "in particular, the graphical output … accurate to scale … more visually appealing, and accurate".
 - **How "no computed value changed" was checked:** the tool before and after, run side by side on nine models (default; C10X15.3; S12X50; HSS12X4X3/16; round HSS20.000X0.250; composite W21X44; three spans with an overhang and patterned loads; cantilever with uplift and a clockwise couple; HSS with five close point loads). Everything the analysis and design hold (`AN`: combinations with every station, service cases, envelope, design, composite, construction stage, section: 9,195 to 10,764 numbers a model) is the same character for character, except for symbol letters inside label texts.
@@ -4532,7 +4532,7 @@ index ea4ace2..89f7db7 100644
 - **Saved data (§5):** unchanged.
 - **Other copies:** none.
 
-## 2026-12-24 — PR: (branch `ccr-1e389d6a-nudjqq`) (SBR12) — calculation fixes of the 2026-12-24 review, items 1 to 28 of the pending log [CALC]
+## 2026-12-24 — PR #2205 (SBR12) — calculation fixes of the 2026-12-24 review, items 1 to 28 of the pending log [CALC]
 
 Engineer's go-ahead 2026-12-24 ("fix all that needs to be fixed"). Codes: AISC 360-16 and its Commentary, AISC Design Guide 9, ASCE 7-16. Each item: what was wrong → what the tool does now, the provision, and a check case (before → after). The exact before/after code of every change is the diff at the end of this entry. All cases are worked independently in `tests/smoke/steel-beam-review-2026-12.mjs`, which fails on the code before in every item.
 
