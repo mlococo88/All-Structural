@@ -35,3 +35,23 @@
 - `node tests/engine/run.mjs aisc-hss`: 7 tests pass, including all 525 shapes × A500 Gr. C and B × 5 lengths against Steel Beam Design's
   own functions (read from the file at test time): φP_n, φM_nx, φM_ny, φV_n both axes, φP_n tension, φT_n identical (relative 1e-12).
 - Every step string parses in KaTeX 0.16.9 (strict).
+
+## 2026-12-24: the flat-width note prints t_des as math (HSN) (display only)
+### Where
+- `shared/aisc-hss.js`, `capSteps`, anchor `var tl = p.grade.tRule`.
+### Before / After
+```js
+var tl = p.grade.tRule === 'nom' ? 't = t_{nom}' : 't = t_{des}';       // before
+var tl = p.grade.tRule === 'nom' ? '$t = t_{nom}$' : '$t = t_{des}$';   // after
+```
+### Problem
+- The note of the step "Flat width of the B walls" showed the raw text `t = t_{des}`; the other notes of `capSteps` put math between `$`.
+  No computed value changes.
+### Governing provision
+- None (display). The wall thickness basis is unchanged: AISC 360-16 B4.2 (t_des), A1085 nominal wall.
+### Check case
+- HSS6X6X1/4, A500 Gr. C: the note reads "... t = t_des (A500 Gr. C)." with a subscript; b = 6 - 3(0.233) = 5.301 in before and after.
+### How verified
+- `node tests/engine/run.mjs aisc-hss` passes.
+### Other copies
+- The Steel Canopy Designer (separate repository) embeds this file; re-synced there after this change.
