@@ -8,16 +8,22 @@
 //    file) are exported and compared field by field with it. Expected differences are listed and explained.
 // 3. unknown catalog items: a design with no known catalog IDs lists them as "Select in PROFIS".
 // 4. the dialog's Download button writes a well-formed .pe.
+// 5. with a torsion T in a combination, the dialog says MomentZ = T (sign not confirmed); without one, MomentZ = 0.
 // Exit code 0 when results are identical, every unexpected field matches and every check passes.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { HERE, openPage, resolveFile, hash, diff } from './lib.mjs';
+import { execFileSync } from 'child_process';
+import { HERE, REPO, openPage, resolveFile, hash, diff } from './lib.mjs';
 
 const args = {}; const av = process.argv.slice(2);
 for (let i = 0; i < av.length; i++) { if (!av[i].startsWith('--')) continue; const k = av[i].slice(2); args[k] = av[i + 1] && !av[i + 1].startsWith('--') ? av[++i] : true; }
 const FILE = 'BasePlateAnchorDesigner.html';
 const A = resolveFile(args.a || 'origin/main', FILE), B = resolveFile(args.b || FILE, FILE);
+/* a page extracted from a git ref needs that ref's shared/ folder next to it (as bpad-circle.mjs) */
+for (const [src, spec] of [[A, args.a || 'origin/main'], [B, args.b || FILE]]) { const ref = spec.split(':')[0];
+  if (!/\.html$/.test(ref) && !fs.existsSync(path.join(path.dirname(src.file), 'shared', 'report.js')))
+    execFileSync('sh', ['-c', `git -C "${REPO}" archive "${ref}" shared | tar -x -C "${path.dirname(src.file)}"`]); }
 const OUT = args.out || path.join(os.tmpdir(), 'allstruct-tests', 'bpad'); fs.mkdirSync(OUT, { recursive: true });
 const EXAMPLE = fs.readFileSync(path.join(HERE, 'projects', 'bpad', 'profis-example.pe'), 'utf8');
 let fail = false;
@@ -131,6 +137,14 @@ async function exportChecks(src) {
     r.download = { name: dl.suggestedFilename(), bytes: txt.length, wellFormed: await p.evaluate(x => !new DOMParser().parseFromString(x, 'application/xml').getElementsByTagName('parsererror').length, txt) };
     r.dialogText = dlg;
     await p.screenshot({ path: path.join(OUT, 'export-dialog.png'), fullPage: false });
+    /* 5. BPTXT (2026-12-24): the same dialog with a torsion T in one combination */
+    await p.click('.modalBox .modalFoot button:not(.primary)');
+    await p.evaluate(() => { const s = defaultState(); s.combos[0].T = 60; S = mergeState(s); refreshAll(); });
+    await p.evaluate(() => { if (typeof bpadSetInTab === 'function' && document.getElementById('bpadInTab_project')) bpadSetInTab('project', false); });
+    await p.click('#btnExportProfis');
+    await p.waitForSelector('.modalBox h4');
+    r.dialogTextT = await p.evaluate(() => document.querySelector('.modalBox').innerText);
+    r.momentZT = await p.evaluate(() => profisBuildPe().combos.map(c => c.MomentZ));
     return { r, errs };
   } finally { await b.close(); }
 }
@@ -187,6 +201,15 @@ if (miss.length || !u.wellFormed || u.nCombos !== u.nAppCombos || u.nPts !== 6 |
 console.log('\n== 4. dialog and download');
 console.log(`  downloaded ${r.download.name} (${r.download.bytes} bytes), well-formed ${r.download.wellFormed}; screenshot ${path.join(OUT, 'export-dialog.png')}`);
 if (!r.download.wellFormed || !/\.pe$/.test(r.download.name)) fail = true;
+console.log('\n== 5. torsion in the dialog');   /* BPTXT */
+{ const a = r.dialogText, t = r.dialogTextT, n = (s, q) => s.split(q).length - 1;
+  const row = (t.split('Load signs')[1] || '').split('mapped')[0], after = (t.split('Load signs')[1] || '').split('mapped')[1] || '';
+  const checks = [
+    ['no torsion: the two lines say MomentZ = 0', n(a, 'MomentZ = 0') === 2 && n(a, 'MomentZ = T') === 0],
+    ['torsion: the two lines say MomentZ = T, not 0', n(t, 'MomentZ = T') === 2 && n(t, 'MomentZ = 0') === 0],
+    ['torsion: listed as "mapped — check", with the sign note', row.includes('My, T') && after.startsWith(' — check') && t.includes('sign of MomentZ is not confirmed')],
+    ['torsion: MomentZ written = 60 kip-in x 112984.829 N·mm', Math.abs(r.momentZT[0] - 60 * 112984.829027617) < 0.01 && r.momentZT.slice(1).every(x => x === 0)]];
+  for (const [name, ok] of checks) { console.log(`  ${ok ? 'ok   ' : 'WRONG'} ${name}`); if (!ok) fail = true; } }
 console.log(`  console errors ${pe(ex.errs).length}`); pe(ex.errs).slice(0, 5).forEach(e => console.log('    ' + e));
 if (pe(ex.errs).length || pe(rb.errs).length) fail = true;
 console.log(fail ? '\nFAIL' : '\nPASS');

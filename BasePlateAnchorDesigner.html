@@ -16704,13 +16704,13 @@ function openProfisImport(){
    (The example file stores 10 kip as 44482.21617233439 N, i.e. PROFIS uses
    4448.221617233 N/kip: 4e-10 relative difference, immaterial.)
 
-   SIGN CONVENTION (assumed, NOT yet confirmed by a PROFIS test file):
+   SIGN CONVENTION (confirmed against PROFIS reports, 2026-10-16, BP-X7; MomentZ is NOT yet confirmed by a PROFIS test file):
        ForceZ  = P   (this tool: + = tension/uplift; PROFIS N: + = tension)
        ForceX  = Vx,  ForceY = Vy
        MomentX = Mx,  MomentY = My  (both right-hand rule about the named
                  axis; the engine notes above record that this tool's Mx/My
                  reproduce PROFIS anchor forces, Ramp Canopy report)
-       MomentZ = 0   (this tool has no torsion input)
+       MomentZ = T   (BC-3: torsion, + counter-clockwise about +z; 0 when a combination has none)
    Axes: x = plate B direction, y = plate N direction, origin at the plate
    centre (= the profile centre when exc_x = exc_y = 0).
 
@@ -17780,11 +17780,12 @@ function profisBuildPe(opts){
   row("Load combinations",S.combos.length+" factored (LRFD) combinations",
       S.combos.length+" LoadCombinationEntity, Static, Design; active = \""+act.name+"\" (governing)","check");
   /* BP-X7 (2026-10-16): sign mapping confirmed — this tool's anchor forces match the engineer's PROFIS reports 1, 3, 4 */
-  row("Load signs","P (+ tension), Vx, Vy, Mx, My","ForceZ = P, ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = 0 (confirmed against PROFIS reports)","ok");
+  const hasT=S.combos.some(c=>Math.abs(+c.T||0)>1e-12);   /* BPTXT (2026-12-24): MomentZ = T is named when a combination has a torsion */
+  row("Load signs","P (+ tension), Vx, Vy, Mx, My"+(hasT?", T":""),"ForceZ = P, ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My"+(hasT?" (confirmed against PROFIS reports), MomentZ = T (sign not confirmed)":", MomentZ = 0 (confirmed against PROFIS reports)"),hasT?"check":"ok");
   if(govNote) verify.push("Active combination: "+govNote+".");
   if(S.serviceLoads && (S.serviceLoads.useSeismic||S.serviceLoads.useOmega||bpSeis().on))   /* BPM5 */
     verify.push("Seismic combinations are written as ordinary static design loads. Set the seismic design options (ACI 318-19 §17.10) in PROFIS.");
-  if(S.combos.some(c=>Math.abs(+c.T||0)>1e-12)) verify.push("Torsion T is written as MomentZ (+ counter-clockwise about +z). The PROFIS sign of MomentZ is not confirmed by a test file: check the anchor shear forces in PROFIS.");
+  if(hasT) verify.push("Torsion T is written as MomentZ (+ counter-clockwise about +z). The PROFIS sign of MomentZ is not confirmed by a test file: check the anchor shear forces in PROFIS.");
   else notes.push("Torsion MomentZ is written as 0 (no combination has a torsion T).");
   notes.push("Display units in PROFIS are those of the template (inch, kip, ft-kip, ksi); the stored values are SI and do not depend on them.");
 
@@ -17850,7 +17851,7 @@ function openProfisExport(){
     host.appendChild(el("h4",null,"Load combinations (factored) and unit conversion"));
     const cv=el("div","note");
     cv.textContent="PROFIS stores SI values: force N = kip × 4448.2216; moment N·mm = kip-in × 112984.829 (= kip-ft × 1355817.95); length mm = in × 25.4; stress MPa = ksi × 6.894757. "+
-      "Sign mapping (confirmed against PROFIS reports, 2026-10-16): ForceZ = P (+ tension), ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = 0.";
+      "Sign mapping (confirmed against PROFIS reports, 2026-10-16): ForceZ = P (+ tension), ForceX = Vx, ForceY = Vy, MomentX = Mx, MomentY = My, MomentZ = "+(res.combos.some(c=>c.MomentZ)?"T (+ counter-clockwise about +z; this sign is not confirmed).":"0.");
     host.appendChild(cv);
     const lt=el("table","tbl"); const lh=el("tr");
     ["#","Name","P ("+forceUnit()+")","Vx","Vy","Mx ("+momentUnit()+")","My","→ ForceZ (N)","ForceX (N)","ForceY (N)","MomentX (N·mm)","MomentY (N·mm)"].forEach(h=>lh.appendChild(el("th",null,h)));
@@ -18022,7 +18023,7 @@ manPart("p0","0. Read This First",[
 {p:"All shear is assumed to be carried by the anchor bolts. Friction between the base plate and grout or concrete is neglected, which is conservative and consistent with common practice. If your detail uses a <b>shear lug</b> or <b>shear key</b>, the anchors are not the shear-transfer mechanism and the shear checks here do not represent your connection."},
 
 {h3:"0.3.4 Shear distribution between anchors"},
-{p:"How shear divides among anchors is a modelling choice, not a settled matter of code. The program offers two options and the choice can change results substantially — see §4.9. Neither is universally correct; the appropriate one depends on hole tolerance, whether the anchors are welded or clamped, and on your own judgement about load sharing."},
+{p:"Two things are decided separately. <b>Concrete edge breakout:</b> which anchor row is critical, and how much of the shear acts on it, follows Cases 1, 2 and 3 of ACI 318-19 Fig. R17.7.2.1b. The geometry selects the cases, not a preference (§4C.3.4). <b>Steel shear and stand-off bending:</b> by default each anchor takes its share of the governing breakout case; an option shares the shear equally among all anchors, as Hilti PROFIS does. That option can change these two checks by a factor of up to the number of rows (§2.2.4)."},
 
 {h3:"0.3.5 Reconstructed geometry when importing from PROFIS"},
 {p:"A PROFIS PDF report lists <b>anchor edge distances</b> (c<sub>&minus;x</sub>, c<sub>+x</sub>, c<sub>&minus;y</sub>, c<sub>+y</sub>) but never states the pedestal plan dimensions directly. On import, the program back-calculates pedestal size from the anchor coordinates plus those edge distances, and applies the edge distances as explicit overrides so the anchorage checks are exact. The <b>derived</b> pedestal dimensions may still not match your actual member, which matters for any check that depends on the full projected area."},
@@ -18079,6 +18080,7 @@ manPart("p0","0. Read This First",[
  ["Shear along y","V<sub>y</sub>","+y direction"],
  ["Moment about x","M<sub>x</sub>","Right-hand rule about the x axis; produces tension on the +y anchors"],
  ["Moment about y","M<sub>y</sub>","Right-hand rule about the y axis; produces tension on the +x anchors"],
+ ["Torsion","T","About the z axis, counter-clockwise seen from above; adds a shear perpendicular to its radius on every anchor"],
  ["Anchor tension","T<sub>i</sub>","Tension positive, compression negative (matches the PROFIS anchor-force table)"]
 ]}},
 {p:"The origin is at the <b>plate centroid</b>, with x to the right and y up in plan view. Loads are applied at the column centroid. If the column is eccentric on the plate, that eccentricity is entered separately in the geometry inputs; the program shifts the column footprint and adds the moments P·e (and the torsion from the shear) when it moves the loads to the plate centre."},
@@ -18114,7 +18116,7 @@ manPart("p1","1. Using the Program",[
 ]}},
 
 {h:"1.3 Load combinations"},
-{p:"Loads are entered as a table of combinations, each with a name and the five components P, V<sub>x</sub>, V<sub>y</sub>, M<sub>x</sub>, M<sub>y</sub>. <b>Every combination is evaluated for every check.</b> The Summary tab reports the worst case across all of them, and identifies which combination governs each check."},
+{p:"Loads are entered as a table of combinations, each with a name and the six components P, V<sub>x</sub>, V<sub>y</sub>, M<sub>x</sub>, M<sub>y</sub> and T (torsion; 0 if left out). <b>Every combination is evaluated for every check.</b> The Summary tab reports the worst case across all of them, and identifies which combination governs each check."},
 {p:"The detailed tabs show one combination at a time, selected by the dropdown at the top of each tab. This is deliberate: a worked calculation for a single load case is checkable, whereas an envelope of twenty is not."},
 {key:"Loads must be entered <b>pre-factored</b> &mdash; this program applies no load factors. Enter the LRFD combinations from ASCE 7 as you have computed them."},
 {p:"The <b>Edit Loads</b> button opens a wider editor that accepts paste directly from a spreadsheet, which is the practical way to bring in a full set of combinations."},
@@ -18150,7 +18152,7 @@ manPart("p1","1. Using the Program",[
  ["Concrete","Member thickness h, cracked/uncracked, f&prime;c as a custom strength (or the template grade, then set f&prime;c in PROFIS), the four edge distances from the nearest anchor centre, normalweight."],
  ["Loads","Every factored combination with its name; the governing combination in this tool is made the active one."]
 ]}},
-{p:"<b>Load signs (assumed, not yet confirmed by a PROFIS test file):</b> ForceZ = P (+ = tension), ForceX = V<sub>x</sub>, ForceY = V<sub>y</sub>, MomentX = M<sub>x</sub>, MomentY = M<sub>y</sub>, MomentZ = 0 (this tool has no torsion). Compare the anchor forces in PROFIS with the Anchor Bolts tab before relying on the PROFIS results."},
+{p:"<b>Load signs:</b> ForceZ = P (+ = tension), ForceX = V<sub>x</sub>, ForceY = V<sub>y</sub>, MomentX = M<sub>x</sub>, MomentY = M<sub>y</sub> (confirmed against PROFIS reports, 2026-10-16) and MomentZ = T (+ = counter-clockwise about +z; this sign is <b>not</b> yet confirmed by a PROFIS file). Compare the anchor forces in PROFIS with the Anchor Bolts tab before relying on the PROFIS results; with a torsion, compare the anchor shears as well."},
 {warn:"<b>Catalog items.</b> PROFIS identifies anchors, profiles, steels, concrete grades and anchor layouts by catalog IDs, and only the IDs seen in real PROFIS files are known (\u00bd in heavy hex head F1554 Gr. 36 anchor; HSS4X4X.25; the 2 &times; 2 layout). Anything else is written as the template item and listed as <i>select in PROFIS after opening</i>. Not exported at all: stand-off/grout settings, edge and anchor reinforcement, seismic options, plate and column steel grades."},
 {note:"Adding a catalog ID: open a PROFIS .pe file that uses the item in a text editor, copy its IDs into the table <code>PROFIS_PE_IDS</code> in this file (the comment above it says which fields), and note the source file. Nothing else needs changing."},
 
@@ -18178,8 +18180,8 @@ manPart("p2","2. Input Reference",[
  ["Grout thickness","t<sub>g</sub>","in","Bearing strength; stand-off clear gap"],
  ["Stand-off type","—","—","α<sub>M</sub>, grout shear factor, whether bending is checked"],
  ["Clear gap (open stand-off)","e<sub>b</sub>","in","Stand-off lever arm z = e<sub>b</sub> + t<sub>p</sub>/2; grouted stand-off uses t<sub>g</sub> as the gap"],
- ["Shear distribution","—","—","How many anchors carry shear"],
- ["Load combinations","P, V, M","kip, kip-in","Everything"]
+ ["Shear distribution","—","—","Breakout case (ACI Fig. R17.7.2.1b) and the shear on each anchor"],
+ ["Load combinations","P, V, M, T","kip, kip-in","Everything"]
 ]}},
 
 {h:"2.2 The inputs that most often cause errors"},
@@ -18200,11 +18202,13 @@ manPart("p2","2. Input Reference",[
 {warn:"Overrides control the anchorage checks but do not change the pedestal outline used for the bearing frustum. If both matter, set the pedestal dimensions correctly as well."},
 
 {h3:"2.2.4 Shear distribution"},
-{tbl:{head:["Option","Assumption","When appropriate"],rows:[
- ["<b>Equal to all anchors</b>","Total shear divided equally among all anchors.","Anchors are welded, or holes are snug and load sharing can be relied on. Less conservative per anchor."],
- ["<b>Front row only</b>","Only the row nearest the edge the shear pushes toward carries shear.","Oversized holes, where slip means the front anchors bear first. More conservative per anchor."]
+{p:"Input section <i>6. Shear Distribution</i> has three settings:"},
+{tbl:{head:["Input","What it does","When to change it"],rows:[
+ ["<b>Case selection</b>","<b>Automatic</b> (default) works every case of ACI 318-19 Fig. R17.7.2.1b that applies to the geometry (§4C.3.4); the largest DCR governs. <b>Force Case 1, 2 or 3</b> uses that case only. A forced case that does not apply to the geometry is ignored.","Only with a justification. The Shear Distribution tab says when a forced case is less conservative than the automatic one, or was ignored."],
+ ["<b>Anchors welded to a common plate</b>","Off by default. On: only Case 2 is used, the full shear on a rear row (R17.7.2.1).","Headed studs welded to an embed plate. Anchor rods with nuts through a base plate are not welded to a common plate."],
+ ["<b>Anchor shear share</b>","Sets the shear on each anchor for steel shear and stand-off bending. <b>Governing breakout case</b> (default): the shear of the governing case divided among the anchors of its row, e.g. V/2 each for a rear row of two anchors in Case 2. <b>Hilti PROFIS:</b> V/n on every anchor.","To compare with a PROFIS report, or where a rigid plate can be relied on to share the shear equally."]
 ]}},
-{p:"This choice can change per-anchor shear demand by a factor equal to the number of rows. It is a judgement call about your detail, not a code requirement. Note that the concrete <b>edge breakout</b> check always uses the front row regardless of this setting, because that is what ACI Fig. R17.7.2.1(b) Case 3 requires."},
+{p:"In Cases 2 and 3 the default puts the full shear on one row, so the shear per anchor is higher than V/n by a factor equal to the number of rows (equal rows). The equal share changes steel shear and stand-off bending only; concrete breakout and pryout are the same either way. With a torsion T each anchor also gets V/n plus its torsion part, added as vectors, and the larger of that and the share above is used."},
 
 {h:"2.3 Section-by-section notes"},
 {h3:"Plate and column"},
@@ -18558,7 +18562,13 @@ manPart("p4c","4C. Shear & Interaction",[
 {p:"<b>ψ<sub>c,V</sub> — cracking and edge reinforcement.</b> 1.0 for cracked concrete with no edge reinforcement, rising to 1.4 for uncracked, with intermediate values for cracked concrete with edge bars or stirrups."},
 
 {h3:"4C.3.4 Which anchors resist edge breakout"},
-{p:"Only the anchors in the <b>row nearest the edge</b> the shear pushes toward participate — ACI Fig. R17.7.2.1(b), Case 3. Anchors farther from the edge are shielded: the front row fails first and the concrete behind it is already gone. The program identifies the front row automatically based on the dominant shear direction and reports which anchors it used."},
+{p:"The critical anchor row, and the shear that acts on it, follow ACI 318-19 Fig. R17.7.2.1b. The loaded edge is the one the larger shear component pushes toward. The <b>front row</b> is the row nearest that edge, at c<sub>a1,1</sub>; s is the spacing from the front row to the next row."},
+{tbl:{head:["Case","Applies when","Shear on the row","Critical row and its edge distance"],rows:[
+ ["<b>Case 1</b>","s &ge; c<sub>a1,1</sub>","The front row's share, V &times; n<sub>front</sub>/n","Front row, c<sub>a1,1</sub>"],
+ ["<b>Case 2</b>","s &ge; c<sub>a1,1</sub>, or anchors welded to a common plate","The full V","A rear row, with that row's own (larger) c<sub>a1</sub>"],
+ ["<b>Case 3</b>","s &lt; c<sub>a1,1</sub>","The full V","Front row, c<sub>a1,1</sub>"]
+]}},
+{p:"Where s &ge; c<sub>a1,1</sub>, <b>both Case 1 and Case 2</b> are worked and the larger DCR governs. Neither governs in advance: Case 2 carries all of the shear, but V<sub>b</sub> grows with c<sub>a1</sub><sup>1.5</sup>. A single row takes the full shear. The figure shows two rows only; with three or more rows and s &ge; c<sub>a1,1</sub> every row behind the front one is checked as the critical row, which is this program's reading of §17.7.2.1.1. The Shear Distribution tab works each case that applies and names the governing one; §2.2.4 describes the settings."},
 
 {h3:"4C.3.5 Shear parallel to an edge"},
 {p:"When the shear runs <b>parallel</b> to a nearby edge rather than toward it, the edge can still break out sideways. ACI 318-19 §17.7.2.1(c) covers this: evaluate V<sub>cbg</sub> as if the shear acted perpendicular toward that edge with &psi;<sub>ed,V</sub> = 1.0, and <b>twice</b> that value is permitted. The program includes every parallel edge as a candidate alongside the toward-edge, and the governing (lowest) capacity wins; a parallel case is labelled explicitly in the output, e.g. &ldquo;+y (parallel)&rdquo;. Skipping parallel edges is a common software omission and is unconservative whenever a side edge is much closer than the edge the shear points at."},
@@ -18771,7 +18781,7 @@ manPart("p6","6. Worked Example",[
 {h:"6.2 Anchor forces"},
 {p:"Pure uplift with no moment, so the load divides equally among all four anchors:"},
 {eq:"T_i = \\frac{N}{n} = \\frac{3.000}{4} = 0.750\\ \\text{kip per anchor}"},
-{p:"The resultant shear and its per-anchor share, with the equal-distribution model:"},
+{p:"The resultant shear and its per-anchor share, with <i>Anchor shear share</i> set to <i>Hilti PROFIS: equal share V/n</i> (§2.2.4), as in the PROFIS report:"},
 {eq:"V_{res} = \\sqrt{2.000^2 + 2.000^2} = 2.828\\ \\text{kip}, \\qquad V_u = \\frac{2.828}{4} = 0.707\\ \\text{kip}"},
 {note:"All four anchors are in tension because the load is pure uplift. This is the case where a moment-based tension count would be wrong &mdash; the group tension is the full 3.000 kip, not half of it."},
 
