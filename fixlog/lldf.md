@@ -2514,3 +2514,18 @@ dead loads per stem as PS Bridge (NX-O2).
 **Check case** (item 4). Default layout as NEXT F: d_e = 2.50 ft, c = 2.50 ft, d_e,st = 0, S_lev = 5.00 ft. Wheels 2 ft and 8 ft inside the traffic face, so 3 ft and −3 ft from the hinge (the second adds nothing): R = 0.5 × 3/5 = 0.300, g = 1.2 × 0.300 = 0.360, the value `nextDF` already used.
 
 **Verified.** `tests/engine/lldf-hash.mjs`: 0 differ (the new warning left out on both sides); new smoke `tests/smoke/lldf-display.mjs` (22 checks); the other lldf smokes.
+
+## 2026-12-24 — LLFIG — Figures redrawn: beams at their entered size, framing plan, influence line on the lever figure, clearer dead-load chart   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+
+**Request.** Engineer: "especially how we can improve the graphics"; then "yes, start both PRs" (the second of the two; LLDSP is the first).
+
+**Changes** (`lldf.html`; each figure is now a function returning its SVG at a given width, so the Report draws its own copy at 660 px)
+1. Figure 1 (`xsecSVG`, `drawBeam`, `iProfile`, `figBoxB`, `steelDims`). Before: every box and NEXT beam was drawn 94 % of the spacing wide, stems at ± 0.24 of that, I-beams as proportions of the depth. After: AASHTO Types I to VI and BT-54/63/72 outlines in inches (another depth: the nearest outline scaled to it), boxes at the b entered, NEXT stems at the stem spacing entered with the flanges meeting midway between beams, the W shape or plate girder of the K_g basis. Deck, spacings, beams and curbs at one scale. Added: haunch t_h, thickened overhang, clear roadway w and N_L, d_e on both sides. No slab is drawn for types (g) and sdb with t_s = 0. The box is as tall as its drawing (`figPut`). Text 10 to 12 px (was 7.5 to 9.5); very narrow bays smaller.
+2. Figure 1b, new (`planSVG`): framing plan with spans, skew |θ|, girder lines, design lanes from the left face, and the span or pier region the factors are for. A pier region is shaded 15 % of each adjacent span: schematic, stated in the caption.
+3. Figure 2 (`leverSVG`, `leverCap`): hinges at the interior supports, and the influence line of the girder's reaction with its ordinate under each wheel (`leverContribution`, the function `leverConfig` sums), then R = ½ Σ and g = m R. The Report no longer redraws the tab's own figure.
+4. Dead-load chart (`MD.barsSVG`): round axis steps, only the loads present, values on the segments, DC2 and PL no longer two similar reds.
+5. Sidewalk arrows point down; the sidewalk label is clear of the curb.
+
+**Check case.** Default layout, B2, two trucks: wheels at ordinates 0.000, 0.590, 1.000, 0.385: R = ½ (0.590 + 1.000 + 0.385) = 0.987, g = 1.00 × 0.987 = 0.987, the lever value already shown. Outline of AASHTO Type IV: 20×8 + 6(20+8)/2 + 8×23 + 9(26+8)/2 + 26×8 = 160 + 84 + 184 + 153 + 208 = 789 in², the library A.
+
+**Verified.** `tests/engine/lldf-hash.mjs`: 0 differ. New smoke `tests/smoke/lldf-figures.mjs` (24 checks: outline areas, 11 layouts without clipped or overlapping text, widths to scale, ½ Σ ordinates = R in 47 configurations, Report figures); every other smoke that loads `lldf.html`.

@@ -676,7 +676,7 @@
 
     <!-- 3.0 GEOMETRY -->
     <div class="section">
-      <h2><span><span class="num">3.0</span>Bridge Geometry</span><span class="ref">not to scale</span></h2>
+      <h2><span><span class="num">3.0</span>Bridge Geometry</span><span class="ref">to scale; railings schematic</span></h2>
       <figure>
         <!-- LLXI (2026-12-03, engineer): trucks on the deck, factor bars, drag to edit the layout, click a beam for its details -->
         <div class="figctl noprint xs-ctl" id="xsCtl">
@@ -688,6 +688,9 @@
         </div>
         <div class="figbox" id="fig-xsec" style="height:400px;touch-action:none"></div><figcaption id="cap-xsec"></figcaption>
         <div id="xsTruckOut" class="xs-out" style="display:none"></div>
+      </figure>
+      <figure>
+        <div class="figbox" id="fig-plan" style="height:260px"></div><figcaption id="cap-plan"></figcaption>
       </figure>
       <figure>
         <div class="figctl noprint" id="leverCtl">
@@ -2190,7 +2193,7 @@ function xsTrucksSVG(){
     s+=`<g class="xs-truck" data-xs="truck" data-i="${t}" style="cursor:grab">
       <rect x="${(a-12).toFixed(1)}" y="${y0-4}" width="${(b-a+24).toFixed(1)}" height="${44}" fill="#fff" fill-opacity="0"/>
       <rect x="${(a-6).toFixed(1)}" y="${y0}" width="${(b-a+12).toFixed(1)}" height="16" rx="3" fill="${C.load}" fill-opacity="0.88"/>
-      <text x="${((a+b)/2).toFixed(1)}" y="${y0+11.5}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">T${t+1}</text>
+      <text x="${((a+b)/2).toFixed(1)}" y="${y0+12}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">T${t+1}</text>
       <line x1="${a.toFixed(1)}" y1="${deckY-14}" x2="${b.toFixed(1)}" y2="${deckY-14}" stroke="${C.ink}" stroke-width="2"/>
       <line x1="${a.toFixed(1)}" y1="${y0+16}" x2="${a.toFixed(1)}" y2="${deckY-14}" stroke="${C.ink}" stroke-width="1.2"/>
       <line x1="${b.toFixed(1)}" y1="${y0+16}" x2="${b.toFixed(1)}" y2="${deckY-14}" stroke="${C.ink}" stroke-width="1.2"/>
@@ -2201,8 +2204,8 @@ function xsTrucksSVG(){
   // the lever-rule factor g = mR at each girder, just under the deck
   const u=girderU(p,geo);
   u.forEach((x,j)=>{ const cx=X(x), g=rr.gLev[j];
-    s+=`<g class="xs-gtag" style="pointer-events:none"><rect x="${(cx-17).toFixed(1)}" y="${beamTop+2}" width="34" height="12" rx="2" fill="#fff" fill-opacity="0.92" stroke="${C.load}" stroke-width="0.8"/>
-      <text x="${cx.toFixed(1)}" y="${beamTop+11}" font-size="8.5" font-family="Roboto Mono, monospace" fill="${C.load}" text-anchor="middle">${f3(g)}</text></g>`; });
+    s+=`<g class="xs-gtag" style="pointer-events:none"><rect x="${(cx-19).toFixed(1)}" y="${beamTop+2}" width="38" height="15" rx="2" fill="#fff" fill-opacity="0.92" stroke="${C.load}" stroke-width="0.8"/>
+      <text x="${cx.toFixed(1)}" y="${beamTop+13}" font-size="10.5" font-family="Roboto Mono, monospace" fill="${C.load}" text-anchor="middle">${f3(g)}</text></g>`; });
   return s;
 }
 function xsTruckTable(){
@@ -2234,18 +2237,18 @@ function xsTruckCtl(p,geo){
 
 /* ---------- factor bars (g_M, g_V, g_Δ) under each girder ---------- */
 function xsBarsSVG(p,geo,R,X,sc,y0){
-  const mem=R.members, gD=(R.defl&&isFinite(R.defl.g))?R.defl.g:null;
+  const mem=R.members, gD=(R.defl&&isFinite(R.defl.g))?R.defl.g:null, nm=nmOf(p), n1=v=>v.toFixed(1);
   const vals=mem.flatMap(m=>[m.gM,m.gV]).concat(gD!=null?[gD]:[]).filter(isFinite), gmax=Math.max(1,...vals);
-  const u=girderU(p,geo), minBay=Math.min(...p.spacings.filter(v=>v>0).concat([geo.Wdeck]))*sc;
-  const wMax=Math.max(46,Math.min(104,minBay*0.9));
+  const u=girderU(p,geo), minBay=Math.min(...p.spacings.filter(v=>v>0).concat([geo.Wdeck]))*sc, tight=minBay<74;   // tight: the values over short bars, the row names once at the left
+  const wMax=tight?minBay*0.86:Math.min(120,minBay*0.9), fs=tight?Math.max(6.5,Math.min(10.5,wMax/2.5)):10.5;
   const rows=[["M","g_M",m=>m.gM,"#1f4e79"],["V","g_V",m=>m.gV,"#b45309"],["Δ","g_Δ",()=>gD,"#2f7d4f"]];
   let s=`<g class="xs-bars" font-family="Roboto Mono, monospace">`;
-  u.forEach((x,j)=>{ const m=mem[j], x0=X(x)-wMax/2, lw=10, vw=24, bw=wMax-lw-vw;
-    rows.forEach(([lt,sym,fn,col],k)=>{ const v=fn(m); if(v==null||!isFinite(v)) return; const y=y0+k*10, len=Math.max(1,bw*v/gmax);
-      s+=`<text x="${(x0+lw-2).toFixed(1)}" y="${y+7}" font-size="7.5" fill="${col}" text-anchor="end">${lt}</text>`+
-        `<rect x="${(x0+lw).toFixed(1)}" y="${y+1}" width="${len.toFixed(1)}" height="7" fill="${col}" fill-opacity="0.85"><title>${(p.type==="d"?"W":"B")+(j+1)} ${sym} = ${f3(v)}</title></rect>`+
-        `<text x="${(x0+lw+len+2).toFixed(1)}" y="${y+7}" font-size="7.5" fill="${C.ink}">${f2(v)}</text>`; });
-  });
+  rows.forEach(([lt,sym,fn,col],k)=>{ const y=y0+k*14;
+    if(tight) s+=`<text x="${n1(X(u[0])-minBay/2-8)}" y="${n1(y+9)}" font-size="10.5" font-weight="700" fill="${col}" text-anchor="end">${subLbl(sym)}</text>`;
+    u.forEach((x,j)=>{ const v=fn(mem[j]); if(v==null||!isFinite(v)) return; const tip=`<title>${nm(j)} ${sym} = ${f3(v)}</title>`;
+      if(tight){ s+=`<rect x="${n1(X(x)-wMax/2)}" y="${n1(y+10.5)}" width="${n1(Math.max(1,wMax*v/gmax))}" height="2" fill="${col}">${tip}</rect><text x="${n1(X(x))}" y="${n1(y+9)}" font-size="${n1(fs)}" fill="${C.ink}" text-anchor="middle">${f2(v)}</text>`; return; }
+      const x0=X(x)-wMax/2, len=Math.max(1,(wMax-12-28)*v/gmax);
+      s+=`<text x="${n1(x0+9)}" y="${n1(y+9)}" font-size="${fs}" fill="${col}" text-anchor="end">${lt}</text><rect x="${n1(x0+12)}" y="${n1(y+1)}" width="${n1(len)}" height="9" fill="${col}" fill-opacity="0.9">${tip}</rect><text x="${n1(x0+12+len+3)}" y="${n1(y+9)}" font-size="${fs}" fill="${C.ink}">${f2(v)}</text>`; }); });
   return s+`</g>`;
 }
 
@@ -2260,7 +2263,7 @@ function xsLayersSVG(){
       <rect x="${(x-9).toFixed(1)}" y="${deckY-54}" width="18" height="54" fill="#fff" fill-opacity="0"/>
       <line x1="${x.toFixed(1)}" y1="${deckY-48}" x2="${x.toFixed(1)}" y2="${deckY-3}" stroke="#7c3aed" stroke-width="1.6"/>
       <path d="M ${(x-4).toFixed(1)} ${deckY-9} L ${x.toFixed(1)} ${deckY-2} L ${(x+4).toFixed(1)} ${deckY-9} Z" fill="#7c3aed"/>
-      <text x="${x.toFixed(1)}" y="${deckY-51}" font-size="7.5" fill="#7c3aed" text-anchor="middle">${xsEsc(u.desc||"Added load")} · ${f3(+u.plf||0)} klf</text>
+      <text x="${x.toFixed(1)}" y="${deckY-53}" font-size="10.5" fill="#7c3aed" text-anchor="middle">${xsEsc(u.desc||"Added load")} · ${f3(+u.plf||0)} klf</text>
       <title>${xsEsc(u.desc||"Added load")}: ${f3(+u.plf||0)} klf at x = ${f2(+u.x||0)} ft${drag?" (drag to move)":""}</title></g>`; });
   if(c.beams){
     // beams: a click opens the details window; a drag moves the beam
@@ -2315,10 +2318,10 @@ function xsMove(t,dRaw){
 function xsGhost(mv){
   const g=$("xsGhost"), c=XS.ctx; if(!g||!c) return;
   if(!mv){ g.innerHTML=""; return; }
-  const x=c.X(mv.x), y0=12, y1=c.beamTop+c.beamH+18, tx=Math.max(70,Math.min(c.W-70,x));
+  const x=c.X(mv.x), y0=12, y1=c.beamTop+c.beamH+18, tx=Math.max(122,Math.min(c.W-122,x));
   g.innerHTML=`<line x1="${x.toFixed(1)}" y1="${y0+20}" x2="${x.toFixed(1)}" y2="${y1}" stroke="${C.load}" stroke-dasharray="4 3" stroke-width="1.3"/>
-    <rect x="${(tx-90).toFixed(1)}" y="${y0+2}" width="180" height="15" rx="3" fill="#fff" stroke="${C.load}" stroke-width="0.8"/>
-    <text x="${tx.toFixed(1)}" y="${y0+13}" font-size="9" fill="${C.load}" text-anchor="middle">${xsEsc(mv.text)}</text>`;
+    <rect x="${(tx-120).toFixed(1)}" y="${y0+1}" width="240" height="17" rx="3" fill="#fff" stroke="${C.load}" stroke-width="0.8"/>
+    <text x="${tx.toFixed(1)}" y="${y0+13}" font-size="11" fill="${C.load}" text-anchor="middle">${xsEsc(mv.text)}</text>`;
 }
 /* write the move back to its input; the inputs stay the record */
 function xsCommit(t,mv){
@@ -2439,169 +2442,211 @@ const C={deck:"#dcd9d2",deckEdge:"#b9b6ad",girder:"#1f4e79",girderInt:"#3a6ea0",
 const SHAPE_NAMES={"steel-i":"Steel I-beam","aashto-i":"AASHTO I-beam","bulb-tee":"Bulb-tee",
   "box":"Box beam (voided)","deck-solid":"Deck beam (solid)","deck-voided":"Deck beam (voided)","next":"NEXT beam"};
 const ADJACENT=new Set(["box","deck-solid","deck-voided","next"]); // width set by spacing, not depth
-
-/* to-scale beam silhouette centered at cx, from topY down to depth h (px). wAdj = adjacent width (px). */
-function drawBeam(shape,cx,topY,h,wAdj){
-  const R=(x,y,w,hh,rx)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}"${rx?` rx="${rx}"`:""}/>`;
-  const poly=pts=>`<path d="M ${pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" L ")} Z"/>`;
-  const bot=topY+h;
-  switch(shape){
-    case "steel-i":{
-      const fw=Math.max(14,h*0.50), ft=Math.max(2.5,h*0.07), wt=Math.max(2.5,h*0.045);
-      return R(cx-fw/2,topY,fw,ft)+R(cx-wt/2,topY,wt,h)+R(cx-fw/2,bot-ft,fw,ft);
-    }
-    case "aashto-i":{
-      const tfw=h*0.40,tft=h*0.10, bfw=h*0.54,bft=h*0.16, wt=h*0.17, tap=h*0.09;
-      return poly([[cx-tfw/2,topY],[cx+tfw/2,topY],[cx+tfw/2,topY+tft],[cx+wt/2,topY+tft+tap],
-        [cx+wt/2,bot-bft-tap],[cx+bfw/2,bot-bft],[cx+bfw/2,bot],[cx-bfw/2,bot],[cx-bfw/2,bot-bft],
-        [cx-wt/2,bot-bft-tap],[cx-wt/2,topY+tft+tap],[cx-tfw/2,topY+tft]]);
-    }
-    case "bulb-tee":{
-      const tfw=h*0.58,tft=h*0.085, wt=h*0.12, bfw=h*0.34,bft=h*0.15, tap=h*0.10;
-      return poly([[cx-tfw/2,topY],[cx+tfw/2,topY],[cx+tfw/2,topY+tft],[cx+wt/2,topY+tft+tap],
-        [cx+wt/2,bot-bft],[cx+bfw/2,bot-bft],[cx+bfw/2,bot],[cx-bfw/2,bot],[cx-bfw/2,bot-bft],
-        [cx-wt/2,bot-bft],[cx-wt/2,topY+tft+tap],[cx-tfw/2,topY+tft]]);
-    }
-    case "box":{
-      const w=Math.max(24,wAdj||h*1.4), wall=Math.max(4,Math.min(w,h)*0.15);
-      return R(cx-w/2,topY,w,h,2)+`<rect x="${(cx-w/2+wall).toFixed(1)}" y="${(topY+wall).toFixed(1)}" width="${(w-2*wall).toFixed(1)}" height="${(h-2*wall).toFixed(1)}" rx="1.5" fill="${C.void}"/>`;
-    }
-    case "deck-solid":{
-      const w=Math.max(24,wAdj||h*2);
-      return R(cx-w/2,topY,w,h,2.5);
-    }
-    case "deck-voided":{
-      const w=Math.max(24,wAdj||h*2), n=Math.max(2,Math.round(w/Math.max(h*0.95,1)));
-      const cy=topY+h/2, rr=Math.min(h*0.32, w/(n*2.4));
-      let voids=""; for(let i=0;i<n;i++){ const vx=cx-w/2+w*(i+0.5)/n; voids+=`<circle cx="${vx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}" fill="${C.void}"/>`; }
-      return R(cx-w/2,topY,w,h,2.5)+voids;
-    }
-    case "next":{
-      const w=Math.max(30,wAdj||h*2.2), tft=Math.max(6,h*0.22), swt=h*0.34, swb=h*0.24;
-      const s1=cx-w*0.24, s2=cx+w*0.24;
-      const stem=sx=>poly([[sx-swt/2,topY+tft],[sx+swt/2,topY+tft],[sx+swb/2,bot],[sx-swb/2,bot]]);
-      return R(cx-w/2,topY,w,tft,1.5)+stem(s1)+stem(s2);
-    }
-  }
-  return "";
+/* LLFIG (2026-12-24): the beam outlines, in inches, so the figures draw the beam entered at its own size (it was a proportion of the depth,
+   and every box and NEXT beam 94 % of the spacing wide). Drawing only: nothing here is read by a calculation.
+   AASHTO Types I-VI and BT-54/63/72: [top flange b, t, [[taper h, width below] ...], web, bottom taper h, bottom flange b, t]; the areas of these
+   outlines are the A of SECTIONS (tests/smoke/lldf-figures.mjs). Another depth: the nearest outline, scaled to the depth. */
+const I_OUT={"aashto-i":{28:[12,4,[[3,6]],6,5,16,5],36:[12,6,[[3,6]],6,6,18,6],45:[16,7,[[4.5,7]],7,7.5,22,7],54:[20,8,[[6,8]],8,9,26,8],63:[42,5,[[3,16],[4,8]],8,10,28,8],72:[42,5,[[3,16],[4,8]],8,10,28,8]},
+  "bulb-tee":{54:[42,3.5,[[2,10],[2,6]],6,4.5,26,6],63:[42,3.5,[[2,10],[2,6]],6,4.5,26,6],72:[42,3.5,[[2,10],[2,6]],6,4.5,26,6]}};
+/* [depth below the top, full width] down the beam, in */
+function iProfile(shape,d){
+  const T=I_OUT[shape], d0=Object.keys(T).map(Number).sort((a,b)=>Math.abs(a-d)-Math.abs(b-d))[0], [bt,tt,tap,bw,hb,bb,tb]=T[d0], f=Math.abs(d-d0)<0.51?1:d/d0;
+  const P=[[0,bt],[tt,bt]]; let y=tt; tap.forEach(([h,w])=>{ y+=h; P.push([y,w]); });
+  P.push([d0-tb-hb,bw],[d0-tb,bb],[d0,bb]);
+  return P.map(([a,w])=>[a*(Math.abs(d-d0)<0.51?d/d0:f),w*f]);
+}
+/* the steel section's plates, in: the W shape or plate girder of the K_g basis, the W shape of the library pick, or proportions of the depth */
+function steelDims(p){
+  let w=null, q=null; try{ if(kgMode()==="calc"&&$("kgMat").value==="steel"){ q=steelSection(); if(q&&q.src==="w") w=SharedAiscW.get($("kgW").value); } else if(window.SharedAiscW&&$("stdSection")) w=SharedAiscW.get($("stdSection").value.toUpperCase()); }catch(e){}
+  if(w&&Math.abs(w.d-p.depth)<1) return {bt:w.bf,tt:w.tf,bb:w.bf,tb:w.tf,tw:w.tw};
+  if(q&&q.src==="plate") return {bt:q.bt,tt:q.tt,bb:q.bb,tb:q.tb,tw:q.tw};
+  return {bt:0.35*p.depth,tt:0.03*p.depth,bb:0.35*p.depth,tb:0.03*p.depth,tw:0.015*p.depth};
+}
+/* the width of a box or deck beam, in: the PCI Northeast beam picked (type sdb), else the b entered (types f, g) or of the library pick */
+function figBoxB(p){
+  if(p.type==="sdb"){ try{ const b=window.SharedPcine&&$("pcjBeam")&&$("pcjBeam").value?SharedPcine.beam($("pcjBeam").value):null; if(b&&b.w>0) return b.w; }catch(e){} return Math.max(12,12*Math.min(...p.spacings.filter(v=>v>0))-1); }
+  return p.boxB>0?p.boxB:48;
+}
+/* top flange width, in (the haunch is drawn this wide when no b_f is entered) */
+function figTopB(p){ const sh=p.beamShape; return sh==="steel-i"?steelDims(p).bt:I_OUT[sh]?iProfile(sh,p.depth)[0][1]:sh==="next"?0:figBoxB(p); }
+/* one beam, its top at topY, k px per in; hL, hR: a NEXT beam's half flange widths, in */
+function drawBeam(p,cx,topY,k,hL,hR){
+  const shape=p.beamShape, d=p.depth, n1=v=>v.toFixed(1), h=d*k, bot=topY+h;
+  const R=(x,y,w,hh,a)=>`<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(hh)}"${a||""}/>`;
+  const poly=P=>`<path d="M ${P.map(q=>n1(q[0])+" "+n1(q[1])).join(" L ")} Z"/>`;
+  if(shape==="steel-i"){ const q=steelDims(p), ft=Math.max(2.5,q.tt*k), fb=Math.max(2.5,q.tb*k), w=Math.max(2.5,q.tw*k);
+    return R(cx-q.bt*k/2,topY,q.bt*k,ft)+R(cx-w/2,topY,w,h)+R(cx-q.bb*k/2,bot-fb,q.bb*k,fb); }
+  if(I_OUT[shape]){ const P=iProfile(shape,d); return poly(P.map(([y,w])=>[cx+w*k/2,topY+y*k]).concat(P.slice().reverse().map(([y,w])=>[cx-w*k/2,topY+y*k]))); }
+  if(shape==="next"){ const c=(p.nextCC>0?p.nextCC:60)/2, tf=Math.min(4,d/3); hL=hL>0?hL:c+24; hR=hR>0?hR:c+24;   // 4 in flange, stems 15 in tapering to 13 in: schematic
+    const stem=x=>poly([[x-7.5*k,topY+tf*k],[x+7.5*k,topY+tf*k],[x+6.5*k,bot],[x-6.5*k,bot]]);
+    return R(cx-hL*k,topY,(hL+hR)*k,Math.max(3,tf*k))+stem(cx-c*k)+stem(cx+c*k); }
+  const b=figBoxB(p), w=b*k, V=` fill="${C.void}" stroke="none"`;
+  if(shape==="deck-solid") return R(cx-w/2,topY,w,h);
+  if(shape==="deck-voided"){ const n=b>=42?3:2, dia=Math.max(0,Math.min(d-9,(b-12)/n-3)); let o=R(cx-w/2,topY,w,h);
+    for(let i=0;i<n;i++) o+=`<circle cx="${n1(cx+(i-(n-1)/2)*(b-10)/n*k)}" cy="${n1(topY+h/2)}" r="${n1(dia/2*k)}"${V}/>`; return o; }
+  const tw=5, tf=5.5; return R(cx-w/2,topY,w,h)+(b>2*tw&&d>2*tf?R(cx-w/2+tw*k,topY+tf*k,w-2*tw*k,h-2*tf*k,V):"");
 }
 function rect(x,y,w,h){return `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;}
-const subLbl=s=>String(s).replace(/_([A-Za-z0-9]+)/g,'<tspan baseline-shift="sub" font-size="0.78em">$1</tspan>');
-function dimSeg(x1,x2,y,label){
-  const mid=(x1+x2)/2;
-  return `<g font-family="Roboto Mono, monospace">
-    <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${C.dim}" stroke-width="1"/>
-    <line x1="${x1}" y1="${y-4}" x2="${x1}" y2="${y+4}" stroke="${C.dim}"/>
-    <line x1="${x2}" y1="${y-4}" x2="${x2}" y2="${y+4}" stroke="${C.dim}"/>
-    <text x="${mid}" y="${y-5}" font-size="9.5" fill="${C.ink}" text-anchor="middle">${subLbl(label)}</text></g>`;
+const subLbl=s=>String(s).replace(/_([A-Za-z0-9Δ]+)/g,'<tspan baseline-shift="sub" font-size="0.8em">$1</tspan>');
+/* LLFIG: a dimension; side "l"/"r": where the label goes when it is wider than the segment */
+const FT=11, mono=n=>n*FT*0.61;
+function dimSeg(x1,x2,y,label,side){
+  const w=mono(String(label).replace(/_/g,"").length), out=side&&w>Math.abs(x2-x1)-4, n1=v=>v.toFixed(1);
+  const tx=out?(side==="l"?Math.min(x1,x2)-6:Math.max(x1,x2)+6):(x1+x2)/2, an=out?(side==="l"?"end":"start"):"middle";
+  return `<g font-family="Roboto Mono, monospace" stroke="${C.dim}"><line x1="${n1(x1)}" y1="${y}" x2="${n1(x2)}" y2="${y}"/>
+    <line x1="${n1(x1)}" y1="${y-4}" x2="${n1(x1)}" y2="${y+4}"/><line x1="${n1(x2)}" y1="${y-4}" x2="${n1(x2)}" y2="${y+4}"/>
+    <text x="${n1(tx)}" y="${out?y+4:y-7}" font-size="${FT}" fill="${C.ink}" stroke="none" text-anchor="${an}">${subLbl(label)}</text></g>`;
+}
+/* the beam bays: each its own dimension; narrow equal bays as one ("14 @ 4.00′ = 56.00′"), narrow unequal bays staggered */
+function dimBays(xs,sp,y){
+  const nar=sp.some((v,i)=>mono(f2(v).length+1)>xs[i+1]-xs[i]-6), eq=sp.every(v=>Math.abs(v-sp[0])<1e-6), n=sp.length; let s="";
+  if(nar&&eq&&n>1){ s=dimSeg(xs[0],xs[n],y,`${n} @ ${f2(sp[0])}′ = ${f2(sp[0]*n)}′`); for(let i=1;i<n;i++) s+=`<line x1="${xs[i].toFixed(1)}" y1="${y-4}" x2="${xs[i].toFixed(1)}" y2="${y+4}" stroke="${C.dim}"/>`; return s; }
+  sp.forEach((v,i)=>{ const t=`${f2(v)}′`; if(nar&&i%2) s+=dimSeg(xs[i],xs[i+1],y,"")+`<text x="${((xs[i]+xs[i+1])/2).toFixed(1)}" y="${y+14}" font-size="${FT}" font-family="Roboto Mono, monospace" fill="${C.ink}" text-anchor="middle">${t}</text>`; else s+=dimSeg(xs[i],xs[i+1],y,t); });
+  return s;
+}
+/* put a figure in its box at the box's width; below 640 px the drawing keeps its size and is scaled down whole (dataset.cw: figStale) */
+function figPut(host,make){
+  const cw=host.clientWidth||0, W=Math.max(640,cw||820), g=make(W), bd=host.offsetHeight-host.clientHeight||0;
+  host.style.height=Math.round(g.H*(cw?cw/W:1)+bd)+"px"; host.innerHTML=g.svg; host.dataset.cw=cw; return g;
+}
+const nmOf=p=>i=>(p.type==="d"?"W":"B")+(i+1);
+
+/* LLFIG (2026-12-24): Figure 1 at any width: { svg, H, ctx, cap }; ui: with the handles and trucks (the sheet, not the Report) */
+function xsecSVG(p,geo,md,W,ui){
+  const selJ=md?md.j:-1, padX=68, slabType=(p.type==="slab"), isCell=(p.type==="d"), shape=(slabType||isCell)?null:p.beamShape, nm=nmOf(p);
+  const th=(BEAM_SLAB.has(p.type)&&kgMode()!=="simple"&&$("th")&&+$("th").value>0)?+$("th").value:0;   // the haunch, in
+  const noDeck=(p.type==="g"||p.type==="sdb")&&!(p.ts>0), dFt=slabType?0:p.depth/12;
+  // one scale for the deck, the beams and the spacings, the depth kept within 210 px
+  const sc=Math.min((W-2*padX)/geo.Wdeck,210/Math.max(0.1,(p.ts+th)/12+dFt)), drawnW=geo.Wdeck*sc, xoff=(W-drawnW)/2, X=v=>xoff+v*sc;
+  let headPx=6; if(window.MD&&window.MD.headroom){ try{ headPx=window.MD.headroom(p,geo,sc); }catch(e){} }
+  const R0=window.lldfLast&&window.lldfLast.R, barOn=!slabType&&xsOn("xsBars")&&R0&&R0.members&&R0.members.length===p.Nb;   // LLXI: factor bars
+  const deckY=72+Math.max(headPx+20,50,(ui&&(state.userLoads||[]).length)?68:0), deckH=noDeck?0:Math.max(5,p.ts/12*sc);
+  const beamTop=deckY+deckH+th/12*sc, beamH=dFt*sc, bot=beamTop+beamH, family=isCell?FAMILY.d:(shape?SHAPE_NAMES[shape]:"Cast-in-place slab");
+  let s=`<text x="${X(0).toFixed(1)}" y="15" font-size="12.5" font-weight="600" fill="${C.girder}">${family}${slabType?"":`, d = ${+(+p.depth).toFixed(2)}″`}${shape&&(BOX.has(p.type)||p.type==="sdb"||p.type==="bc")&&shape!=="next"&&ADJACENT.has(shape)?`, b = ${+figBoxB(p).toFixed(2)}″`:""}</text>`;
+  s+=dimSeg(X(0),X(geo.Wdeck),36,`W_deck = ${f2(geo.Wdeck)}′`);
+  const rw=geo.Wdeck-p.rR-p.rL; if(rw>0) s+=dimSeg(X(p.rL),X(geo.Wdeck-p.rR),62,`w = ${f2(rw)}′, N_L = ${geo.NL}`);
+  if(deckH) s+=`<rect x="${X(0).toFixed(1)}" y="${deckY}" width="${drawnW.toFixed(1)}" height="${deckH.toFixed(1)}" fill="${C.deck}" stroke="${C.deckEdge}"/>
+    <g stroke="${C.dim}"><line x1="${X(0)-10}" y1="${deckY}" x2="${X(0)-10}" y2="${deckY+deckH}"/><line x1="${X(0)-14}" y1="${deckY}" x2="${X(0)-6}" y2="${deckY}"/><line x1="${X(0)-14}" y1="${deckY+deckH}" x2="${X(0)-6}" y2="${deckY+deckH}"/></g>
+    <text x="${(X(0)-17).toFixed(1)}" y="${(deckY+deckH/2+4).toFixed(1)}" font-size="${FT}" fill="${C.ink}" text-anchor="end">${subLbl("t_s")}=${+(+p.ts).toFixed(2)}″</text>`;
+  const A=window.MD&&MD.readAppurt?MD.readAppurt():{}, bf=+A.sipBf||0;
+  // a thickened overhang (MassDOT 3.5.3.3), from the fascia to the edge of the top flange, as its DC1 is worked
+  if(shape&&deckH) [["L",0,p.OL,1],["R",geo.Wdeck,p.OR,-1]].forEach(([sd,x0,ov,sg])=>{ const tf=+A["sofF"+sd]||0, tb=+A["sofB"+sd]||0, x1=x0+sg*Math.max(ov-bf/24,0); if(!(tf>0&&tb>0)||Math.max(tf,tb)<=p.ts) return;
+    const yy=t=>(deckY+Math.max(t,p.ts)/12*sc).toFixed(1); s+=`<path class="xs-sof" d="M ${X(x0).toFixed(1)} ${yy(0)} L ${X(x0).toFixed(1)} ${yy(tf)} L ${X(x1).toFixed(1)} ${yy(tb)} L ${X(x1).toFixed(1)} ${yy(0)} Z" fill="${C.deck}" stroke="${C.deckEdge}"/>`; });
+  // Curbs, railings, sidewalks, median and wearing surface are drawn by the MassDOT module
+  let mdC=null; if(window.MD){ try{ s+=window.MD.draw(p,geo,{X,sc,deckY}); mdC=window.MD.classify(p,geo); }catch(e){} }
+  let H=bot+30;
+  if(shape||isCell){
+    const u=girderU(p,geo), k=sc/12, N=p.Nb;
+    if(isCell){ const tb=Math.max(6,deckH*0.8); s+=`<rect x="${(X(u[0])-5).toFixed(1)}" y="${(bot-tb).toFixed(1)}" width="${((u[N-1]-u[0])*sc+10).toFixed(1)}" height="${tb.toFixed(1)}" fill="${C.girderInt}"/>`; }
+    const minBay=N>1?Math.min(...p.spacings)*sc:drawnW;
+    u.forEach((x,i)=>{ const cx=X(x), isSel=(i===selJ), col=isSel?C.load:((i===0||i===N-1)?C.girder:C.girderInt);
+      if(th>0){ const hb=(bf>0?bf:figTopB(p))*k; if(hb>0) s+=`<rect x="${(cx-hb/2).toFixed(1)}" y="${(deckY+deckH).toFixed(1)}" width="${hb.toFixed(1)}" height="${(th*k).toFixed(1)}" fill="${C.deck}" stroke="${C.deckEdge}" stroke-width="0.6"/>`; }
+      if(isCell) s+=`<rect x="${(cx-5).toFixed(1)}" y="${beamTop.toFixed(1)}" width="10" height="${beamH.toFixed(1)}" fill="${col}"/>`;
+      else { const hL=(i?p.spacings[i-1]/2:Math.min(p.OL,(p.spacings[0]||2*p.OL)/2))*12-0.5, hR=(i<N-1?p.spacings[i]/2:Math.min(p.OR,(p.spacings[N-2]||2*p.OR)/2))*12-0.5;   // NEXT: the flanges meet midway between the beams
+        s+=`<g class="xs-beam" fill="${col}" stroke="${ADJACENT.has(shape)?"#fff":"none"}" stroke-width="0.8">${drawBeam(p,cx,beamTop,k,hL,hR)}</g>`; }
+      const fb=minBay<26?8.5:12; s+=`<text x="${cx.toFixed(1)}" y="${(bot+16).toFixed(1)}" font-size="${fb}" font-weight="${isSel?700:600}" fill="${isSel?C.load:C.ink}" text-anchor="middle">${nm(i)}</text>`;
+      const cc=mdC&&mdC.cls[i]&&mdC.CLS[mdC.cls[i]]; if(cc&&minBay>=40) s+=`<text x="${cx.toFixed(1)}" y="${(bot+29).toFixed(1)}" font-size="${minBay<56?8.5:10}" font-weight="700" fill="${cc.col}" text-anchor="middle">${cc.ab}</text>`;
+    });
+    let y=bot+36; if(barOn){ s+=xsBarsSVG(p,geo,R0,X,sc,y); y+=3*14; }
+    const xs=u.map(X); y=Math.round(y+24);
+    s+=dimSeg(X(0),xs[0],y,`O_L=${f2(p.OL)}′`,"l")+dimBays(xs,p.spacings,y)+dimSeg(xs[N-1],X(geo.Wdeck),y,`O_R=${f2(p.OR)}′`,"r");
+    // d_e on both sides, in its own row; the label toward the middle of the bridge
+    y+=26; s+=dimSeg(xs[0],X(p.rL),y,`d_e=${f2(geo.deL)}′`,"r")+dimSeg(X(geo.Wdeck-p.rR),xs[N-1],y,`d_e=${f2(geo.deR)}′`,"l");
+    H=y+14;
+  } else s+=`<text x="${W/2}" y="${(bot+22).toFixed(1)}" font-size="${FT}" fill="${C.ink}" text-anchor="middle">Solid slab: equivalent strip width, no discrete girders</text>`;
+  H=Math.round(H);
+  const ctx={p,geo,X,sc,deckY,deckH,beamTop,beamH,W,H,slabType,beams:!!(shape||isCell)};
+  if(ui){ XS.ctx=ctx; s+=xsLayersSVG(); }
+  let cap=`Figure 1 — Typical cross-section: ${slabType?"":p.Nb+" × "}${family}${slabType?"":` (d=${+(+p.depth).toFixed(2)}″)`}, ${+(+p.ts).toFixed(2)}″ ${p.type==="g"||p.type==="sdb"?"slab thickness entered":"deck"}, S_avg=${f2(geo.Savg)} ft, d_e=${f2(geo.deGov)} ft`;
+  if(mdC){ const seen=[], names=[];
+    mdC.cls.forEach(k=>{ if(k&&seen.indexOf(k)<0){ seen.push(k); const c=mdC.CLS[k]; if(c) names.push(`${c.ab} = ${c.lbl}`); } });
+    cap+=`  ·  ${mdC.adjacent?`Adjacent box/deck beam system — MassDOT §3.8 (cross-section f/g)`:`Beam-slab system — MassDOT §3.5.3`}.  Beam types — ${names.join("; ")}.`; }
+  if(barOn) cap+=`  ·  Bars under each girder: M = g_M, V = g_V, Δ = g_Δ, to one scale.`;
+  if(!slabType) cap+=`  ·  Deck, spacings and beam ${shape==="next"?"depth and stem spacing to one scale; NEXT flanges drawn to meet midway between the beams":"section to one scale"}; railings${shape==="box"||shape==="deck-voided"?", voids":""}${isCell?", webs and bottom slab":""} schematic.`;
+  return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">${s}</svg>`,H,ctx,cap};
+}
+
+/* LLFIG: Figure 1b, the framing plan: { svg, H, cap }. Spans, skew, girder lines, design lanes and the region the factors are for. Display only. */
+function planSVG(p,geo,md,W){
+  const deg=Math.min(70,p.skew||0), tan=Math.tan(deg*Math.PI/180), Lt=p.spans.reduce((a,b)=>a+b,0), Wd=geo.Wdeck, av=W-70-62, nm=nmOf(p), slab=p.type==="slab", n1=v=>v.toFixed(1);
+  let sx=av/(Lt+Wd*tan), sy=sx; if(Wd*sy>250){ sx=sy=250/Wd; } if(Wd*sy<130){ sy=130/Wd; sx=Math.min(sy,(av-130*tan)/Lt); }
+  const y0=40, wpx=Lt*sx+Wd*sy*tan, xo=70+(av-wpx)/2, Y=v=>y0+v*sy, X=(l,v)=>xo+l*sx+v*sy*tan, yb=Y(Wd);
+  const quad=(l0,l1,v0,v1,a)=>`<path d="M ${n1(X(l0,v0))} ${n1(Y(v0))} L ${n1(X(l1,v0))} ${n1(Y(v0))} L ${n1(X(l1,v1))} ${n1(Y(v1))} L ${n1(X(l0,v1))} ${n1(Y(v1))} Z" ${a}/>`;
+  const line=(l0,l1,v,a)=>`<line x1="${n1(X(l0,v))}" y1="${n1(Y(v))}" x2="${n1(X(l1,v))}" y2="${n1(Y(v))}" ${a}/>`;
+  const T=(x,y,t,an,a,c)=>`<text x="${n1(x)}" y="${n1(y)}" font-size="${FT}" fill="${c||C.ink}" text-anchor="${an||"middle"}" ${a||""}>${t}</text>`;
+  const cum=[0]; p.spans.forEach(L=>cum.push(cum[cum.length-1]+L)); const n=p.spans.length;
+  let s=quad(0,Lt,0,Wd,`fill="#efede7" stroke="${C.deckEdge}"`);
+  // the region of L (span, or a pier: 15 % of each adjacent span, schematic)
+  const des=designL(p.spans,p.region), i=des.i||0, pier=des.kind==="p";
+  s+=n>1?quad(pier?cum[i+1]-0.15*p.spans[i]:cum[i],pier?cum[i+1]+0.15*p.spans[i+1]:cum[i+1],0,Wd,`class="pl-reg" fill="#d6e4f3"`):"";
+  if(p.rL>0) s+=quad(0,Lt,0,p.rL,`fill="${C.barrier}" fill-opacity="0.35"`); if(p.rR>0) s+=quad(0,Lt,Wd-p.rR,Wd,`fill="${C.barrier}" fill-opacity="0.35"`);
+  // design lanes from the left face
+  const lw=geo.laneW||12, NL=geo.NL||0;
+  for(let k=0;k<=NL;k++) if(k&&p.rL+k*lw<Wd-p.rR-0.01) s+=line(0,Lt,p.rL+k*lw,`class="pl-lane" stroke="#a8791a" stroke-width="1.4" stroke-dasharray="10 7"`);
+  for(let k=0;k<NL;k++){ const v=p.rL+(k+0.5)*lw; s+=T(X(Lt,v)+12+5*tan,Y(v)+4,`Lane ${k+1}`,"start","","#7a5610"); }
+  if(!slab){ const u=girderU(p,geo), dy=p.Nb>1?Math.min(...p.spacings)*sy:99, every=dy<11?Math.ceil(11/dy):1;
+    u.forEach((v,j)=>{ const sel=md&&j===md.j, ext=j===0||j===p.Nb-1; s+=line(0,Lt,v,`class="pl-beam" stroke="${sel?C.load:(ext?C.girder:C.girderInt)}" stroke-width="${sel?3:1.8}"`);
+      if(sel||j===0||j===p.Nb-1||(j%every===0&&p.Nb-1-j>=every)) if(sel||!md||Math.abs(j-md.j)*dy>=11) s+=T(X(0,v)-12,Y(v)+4,nm(j),"end",sel?`font-weight="700"`:""); }); }
+  cum.forEach((l,k)=>{ const e=7/sy, xa=X(l,-e), xb=X(l,Wd+e); s+=`<line class="pl-sup" x1="${n1(xa)}" y1="${n1(Y(-e))}" x2="${n1(xb)}" y2="${n1(Y(Wd+e))}" stroke="${C.ink}" stroke-width="2"/>`+T(X(l,Wd+e),yb+21,k===0?"Abut. 1":k===n?"Abut. 2":`Pier ${k}`); });
+  p.spans.forEach((L,k)=>{ s+=dimSeg(X(cum[k],Wd),X(cum[k+1],Wd),Math.round(yb+48),n>1?`L_${k+1} = ${f2(L)}′`:`L = ${f2(L)}′`); });
+  if(deg>0){ const x=X(0,0), a=deg*Math.PI/180, h=30, L=Math.min(h/Math.cos(a),60), rr=22;   // θ between the support line and the normal to the girders, above the deck
+    s+=`<line x1="${n1(x)}" y1="${y0}" x2="${n1(x)}" y2="${y0-h}" stroke="${C.load}" stroke-dasharray="4 3"/><line x1="${n1(x)}" y1="${y0}" x2="${n1(x-L*Math.sin(a))}" y2="${n1(y0-L*Math.cos(a))}" stroke="${C.load}"/><path d="M ${n1(x)} ${y0-rr} A ${rr} ${rr} 0 0 0 ${n1(x-rr*Math.sin(a))} ${n1(y0-rr*Math.cos(a))}" fill="none" stroke="${C.load}"/>`+T(x+8,y0-15,`θ = ${+(+p.skew).toFixed(2)}°`,"start",`font-weight="600"`); }
+  if(Lt*sx>170) s+=T(X(Lt,0),18,"Left deck edge","end"); const H=Math.round(yb+62);
+  const cap=`Figure 1b — Framing plan: ${n} span${n>1?"s":""}, skew θ = ${+(+p.skew).toFixed(2)}°, N_L = ${NL} design lane${NL===1?"":"s"} of ${f2(lw)} ft drawn from the left face of curb or railing; left deck edge at the top.${n>1?` Shaded: the ${pier?`pier ${i+1} region (extent schematic)`:`span ${i+1}`} the factors above are for.`:""}${Math.abs(sy/sx-1)>0.01?` Transverse scale ${f1(sy/sx)} × the longitudinal scale; the skew angle is drawn true.`:" One scale."}${deg>0?" The skew is drawn to one hand; the factors use |θ|.":""}${(p.skew||0)>70?" Drawn at 70°.":""}`;
+  return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">${s}</svg>`,H,cap};
 }
 
 function drawCrossSection(p,geo,md){
-  const host=$("fig-xsec");
-  const selJ=md?md.j:-1;
-  const W=host.clientWidth||820,H=host.clientHeight||300,pad=44;
-  const slabType=(p.type==="slab");
-  const shape=slabType?null:p.beamShape;
-  const dFt=p.depth/12, tsFt=p.ts/12;
-  const railH=24;
-  // horizontal scale, then shrink to keep depth TO SCALE within the frame; center horizontally
-  let sc=(W-2*pad)/geo.Wdeck;
-  // reserve top room for the tallest edge appurtenance stack (curb + railing) + its label
-  let headPx=6; if(window.MD&&window.MD.headroom){ try{ headPx=window.MD.headroom(p,geo,sc); }catch(e){} }
-  const R0=window.lldfLast&&window.lldfLast.R, barOn=!slabType&&xsOn("xsBars")&&R0&&R0.members&&R0.members.length===p.Nb;   // LLXI: factor bars
-  const barRoom=barOn?36:0;
-  const topRoom=Math.max(74, 40+headPx+14), botRoom=68+barRoom;   // botRoom holds the spacing chain + a d_e row (+ the LLXI factor bars)
-  const availV=H-topRoom-botRoom, needV=(tsFt+dFt)*sc;
-  if(shape && needV>availV) sc=sc*availV/needV;
-  const drawnW=geo.Wdeck*sc, xoff=pad+((W-2*pad)-drawnW)/2;
-  const X=xf=>xoff+xf*sc;
-  const deckY=topRoom, deckH=Math.max(5,tsFt*sc);
-  const beamTop=deckY+deckH, beamH=Math.max(14,dFt*sc);
-  const family=(p.type==="d")?FAMILY.d:(shape?SHAPE_NAMES[shape]:"Cast-in-place slab");
-
-  let s=`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">`;
-  s+=dimSeg(X(0),X(geo.Wdeck),24,`W_deck = ${f2(geo.Wdeck)}′`);
-  s+=`<text x="${X(geo.Wdeck)}" y="13" font-size="11.5" font-weight="600" fill="${C.girder}" text-anchor="end">${family}${slabType?"":`  ·  d = ${f0(p.depth)}″`}</text>`;
-
-  // deck slab
-  s+=`<g fill="${C.deck}" stroke="${C.deckEdge}" stroke-width="1"><rect x="${X(0)}" y="${deckY}" width="${drawnW}" height="${deckH}"/></g>`;
-  // ts vertical dim
-  s+=`<g font-family="Roboto Mono, monospace">
-    <line x1="${X(0)-10}" y1="${deckY}" x2="${X(0)-10}" y2="${deckY+deckH}" stroke="${C.dim}"/>
-    <line x1="${X(0)-13}" y1="${deckY}" x2="${X(0)-7}" y2="${deckY}" stroke="${C.dim}"/>
-    <line x1="${X(0)-13}" y1="${deckY+deckH}" x2="${X(0)-7}" y2="${deckY+deckH}" stroke="${C.dim}"/>
-    <text x="${X(0)-15}" y="${deckY+deckH/2+3}" font-size="9" fill="${C.ink}" text-anchor="end">${subLbl("t_s")}=${f0(p.ts)}″</text></g>`;
-
-  // railings/curbs
-  const rail=(x0f,wf,side)=>{
-    if(wf<=0) return "";
-    const x0=X(x0f),wpx=wf*sc;
-    return `<path d="M ${x0} ${deckY} L ${x0+wpx*0.22} ${deckY-railH} L ${x0+wpx*0.78} ${deckY-railH} L ${x0+wpx} ${deckY} Z" fill="${C.barrier}"/>
-      <text x="${x0+wpx/2}" y="${deckY-railH-4}" font-size="8.5" fill="${C.barrier}" text-anchor="middle">${subLbl(side)}=${f2(wf)}′</text>`;
-  };
-  // Curbs, railings, sidewalks, median and wearing surface are all drawn by the MassDOT module
-  // (curb at the deck edge, railing at its offset, sidewalk to the edge with the curb/railing on
-  // top). Fall back to the simple edge rail only if the module is unavailable.
-  let mdC=null;
-  if(window.MD){ try{ s+=window.MD.draw(p,geo,{X,sc,deckY}); mdC=window.MD.classify(p,geo); }catch(e){ s+=rail(0,p.rL,"r_L"); s+=rail(geo.Wdeck-p.rR,p.rR,"r_R"); } }
-  else { s+=rail(0,p.rL,"r_L"); s+=rail(geo.Wdeck-p.rR,p.rR,"r_R"); }
-
-  const isCell=(p.type==="d");
-  if(shape||isCell){
-    const adj=shape?ADJACENT.has(shape):false;
-    if(isCell){ // bottom slab of the multicell box, spanning exterior webs
-      const x0c=X(p.OL+geo.pos[0])-5, x1c=X(p.OL+geo.pos[p.Nb-1])+5;
-      s+=`<rect x="${x0c}" y="${beamTop+beamH-Math.max(6,deckH*0.8)}" width="${x1c-x0c}" height="${Math.max(6,deckH*0.8)}" fill="${C.girderInt}"/>`;
-    }
-    for(let i=0;i<p.Nb;i++){
-      const cx=X(p.OL+geo.pos[i]), ext=(i===0||i===p.Nb-1);
-      let wAdj;
-      if(adj){
-        const lg=i>0?(geo.pos[i]-geo.pos[i-1]):(geo.pos[1]-geo.pos[0]);
-        const rg=i<p.Nb-1?(geo.pos[i+1]-geo.pos[i]):(geo.pos[i]-geo.pos[i-1]);
-        wAdj=0.94*Math.min(lg,rg)*sc;
-      }
-      const isSel=(i===selJ);
-      if(isCell) s+=`<rect x="${cx-5}" y="${beamTop}" width="10" height="${beamH}" fill="${isSel?C.load:(ext?C.girder:C.girderInt)}"/>`;
-      else s+=`<g fill="${isSel?C.load:(ext?C.girder:C.girderInt)}"${isSel?` stroke="${C.load}" stroke-width="1.5"`:""}>${drawBeam(shape,cx,beamTop,beamH,wAdj)}</g>`;
-      s+=`<text x="${cx}" y="${beamTop+beamH+14}" font-size="9" font-weight="${isSel?700:400}" fill="${isSel?C.load:C.ink}" text-anchor="middle">${isCell?"W":"B"}${i+1}</text>`;
-      if(mdC&&mdC.cls[i]){ const cc=mdC.CLS[mdC.cls[i]]; if(cc){
-        s+=`<rect x="${cx-8}" y="${beamTop}" width="16" height="4" fill="${cc.col}"/>`;
-        s+=`<text x="${cx}" y="${beamTop+beamH+25}" font-size="7.5" font-weight="700" fill="${cc.col}" text-anchor="middle">${cc.ab}</text>`;
-      }}
-    }
-    if(barOn) s+=xsBarsSVG(p,geo,R0,X,sc,beamTop+beamH+31);   // LLXI: g_M, g_V, g_Δ under each girder
-    // dimension chain: O_L, S1..S(n-1), O_R
-    const dimY=beamTop+beamH+38+barRoom;
-    s+=dimSeg(X(0),X(p.OL),dimY,`O_L=${f2(p.OL)}′`);
-    for(let i=0;i<geo.pos.length-1;i++) s+=dimSeg(X(p.OL+geo.pos[i]),X(p.OL+geo.pos[i+1]),dimY,`${f2(p.spacings[i])}′`);
-    s+=dimSeg(X(geo.Wdeck-p.OR),X(geo.Wdeck),dimY,`O_R=${f2(p.OR)}′`);
-    // d_e callout on governing side — second dimension row below the beam chain
-    const deY=dimY+18;
-    if(geo.govSide==="L"){ const a=X(p.OL),b=X(p.rL); s+=dimSeg(Math.min(a,b),Math.max(a,b),deY,`d_e=${f2(geo.deGov)}′`); }
-    else { const a=X(geo.Wdeck-p.OR),b=X(geo.Wdeck-p.rR); s+=dimSeg(Math.min(a,b),Math.max(a,b),deY,`d_e=${f2(geo.deGov)}′`); }
-  } else {
-    s+=`<text x="${W/2}" y="${beamTop+40}" font-size="11" fill="${C.muted}" text-anchor="middle">Solid slab — no discrete girders</text>`;
-  }
-  // LLXI: the interactive layers (handles, added line loads, trucks, drag preview); class xs-ui, left out of the Report's copy
-  XS.ctx={p,geo,X,sc,deckY,deckH,beamTop,beamH,W,H,slabType,beams:!!(shape||isCell)};
-  s+=xsLayersSVG();
-  s+=`</svg>`;
-  host.innerHTML=s;
+  const g=figPut($("fig-xsec"),W=>xsecSVG(p,geo,md,W,true));
   xsAfterDraw();
-  let cap=`Figure 1 — Typical cross-section: ${slabType?"":p.Nb+" × "}${family}${slabType?"":` (d=${f0(p.depth)}″)`}, ${f0(p.ts)}″ deck, S_avg=${f2(geo.Savg)} ft, d_e=${f2(geo.deGov)} ft`;
-  if(mdC){
-    const seen=[], names=[];
-    mdC.cls.forEach(k=>{ if(k&&seen.indexOf(k)<0){ seen.push(k); const c=mdC.CLS[k]; if(c) names.push(`${c.ab} = ${c.lbl}`); } });
-    const sys=mdC.adjacent?`Adjacent box/deck beam system — MassDOT §3.8 (cross-section f/g)`:`Beam-slab system — MassDOT §3.5.3`;
-    cap+=`  ·  ${sys}.  Beam types — ${names.join("; ")}.`;
-  }
-  if(barOn) cap+=`  ·  Bars under each girder: M = g_M, V = g_V, Δ = g_Δ, to one scale.`;
-  $("cap-xsec").innerHTML=subTxt(cap);   // LLDSP: subscripts; the caption is fixed text and numbers only
+  $("cap-xsec").innerHTML=subTxt(g.cap);   // LLDSP: subscripts; the caption is fixed text and numbers only
+  if($("fig-plan")) $("cap-plan").innerHTML=subTxt(figPut($("fig-plan"),W=>planSVG(p,geo,md,W)).cap);
 }
 
+/* LLFIG (2026-12-24): Figure 2 at any width: the wheels, the hinges, and the influence line of the girder's reaction (leverContribution, the
+   rule leverConfig sums): R = ½ Σ of the ordinates under the wheels. Display only. */
+function leverSVG(p,geo,md,la,disp,W){
+  const pad=46, sv=la&&la.stem, u=sv?sv.u:girderU(p,geo), Nb=sv?sv.n:p.Nb, j=sv?sv.j:md.j, nm=sv?sv.name:nmOf(p), n1=v=>v.toFixed(1);
+  const wheels=(disp&&disp.wheels)||[], ref=wheels.length?wheels:[u[j]];
+  const lo=Math.min(j>0?u[j-1]:p.rL,u[j],...ref)-1, hi=Math.max(j<Nb-1?u[j+1]:(geo.Wdeck-p.rR),u[j],...ref)+1, sc=(W-2*pad)/(hi-lo), X=v=>pad+(v-lo)*sc, inV=v=>v>=lo-0.01&&v<=hi+0.01;
+  const deckY=wheels.length?108:46, deckH=10, T=(x,y,t,a,c)=>`<text x="${n1(x)}" y="${n1(y)}" font-size="${FT}" fill="${c||C.ink}" text-anchor="middle" ${a||""}>${t}</text>`;
+  const shape=(p.type==="slab"||p.type==="d"||sv)?null:p.beamShape, kb=Math.min(sc/12,60/p.depth), beamH=p.depth*kb, bot=deckY+deckH+beamH;
+  let s=`<rect x="${n1(X(lo))}" y="${deckY}" width="${n1((hi-lo)*sc)}" height="${deckH}" fill="${C.deck}" stroke="${C.deckEdge}"/>`;
+  for(let k=0;k<Nb;k++){ if(!inV(u[k])) continue;
+    const cx=X(u[k]), isSel=sv?sv.sel.indexOf(k)>=0:(k===j), ext=(k===0||k===Nb-1), col=isSel?C.load:(ext?C.girder:C.girderInt);
+    s+=shape?`<g fill="${col}">${drawBeam(p,cx,deckY+deckH,kb)}</g>`:`<rect x="${n1(cx-6)}" y="${deckY+deckH}" width="12" height="${n1(beamH)}" fill="${col}"/>`;
+    s+=`<text x="${n1(cx)}" y="${n1(bot+16)}" font-size="12" font-weight="${isSel?700:600}" fill="${isSel?C.load:C.ink}" text-anchor="middle">${nm(k)}</text>`;
+    if(wheels.length&&!ext) s+=`<circle class="lv-hinge" cx="${n1(cx)}" cy="${deckY+deckH/2}" r="4.5" fill="#fff" stroke="${C.ink}" stroke-width="1.5"/>`; }   // the deck hinged over each interior support
+  const curb=v=>`<line x1="${n1(X(v))}" y1="${deckY}" x2="${n1(X(v))}" y2="${deckY-26}" stroke="${C.barrier}" stroke-width="1.6" stroke-dasharray="3 3"/>${T(X(v),deckY-30,"face","",C.barrier)}`;
+  [p.rL,geo.Wdeck-p.rR].forEach(v=>{ if(inV(v)) s+=curb(v); });
+  const dy=Math.round(bot+40); for(let k=0;k<Nb-1;k++) if(inV(u[k])&&inV(u[k+1])&&(wheels.length||k===j-1||k===j)) s+=dimSeg(X(u[k]),X(u[k+1]),dy,`${f2(u[k+1]-u[k])}′`);
+  let H=dy+14;
+  if(wheels.length){
+    wheels.forEach(w=>{ const x=X(w); s+=`<g fill="${C.load}"><line x1="${n1(x)}" y1="${deckY-9}" x2="${n1(x)}" y2="${deckY-38}" stroke="${C.load}" stroke-width="2.5"/><path d="M ${n1(x-5)} ${deckY-10} L ${n1(x)} ${deckY-1} L ${n1(x+5)} ${deckY-10} Z"/></g>`+T(x,deckY-43,"P/2",'font-weight="700"',C.load); });
+    for(let t=0;2*t+1<wheels.length;t++){ const a=X(wheels[2*t]), b=X(wheels[2*t+1]); s+=dimSeg(a,b,44,"6′")+T((a+b)/2,20,`Truck ${t+1}`,'font-weight="700"',C.load);
+      if(2*t+2<wheels.length) s+=dimSeg(b,X(wheels[2*t+2]),44,`${f1(wheels[2*t+2]-wheels[2*t+1])}′`); }
+    // influence line of the reaction
+    const eta=v=>leverContribution(u,Nb,j,v), kx=[lo,hi].concat(u.filter(inV)).sort((a,b)=>a-b), y1=dy+40, yb=y1+78;
+    s+=`<text x="${pad}" y="${y1-8}" font-size="${FT}" font-weight="600" fill="${C.ink}">Influence line: reaction of ${nm(j)}, deck hinged at the interior supports</text>`;
+    const ed=(j===0?Math.max(lo,0):j===Nb-1?Math.min(hi,geo.Wdeck):null), P=kx.map(v=>(ed!=null&&(j===0?v<ed:v>ed))?ed:v);
+    const top=Math.max(1,...P.map(eta)), Yi=e=>yb-e/top*62, at=P.map(v=>[X(v),Yi(eta(v))]);
+    s+=`<path d="M ${n1(at[0][0])} ${n1(yb)} L ${at.map(q=>n1(q[0])+" "+n1(q[1])).join(" L ")} L ${n1(at[at.length-1][0])} ${n1(yb)} Z" fill="${C.load}" fill-opacity="0.10"/><path class="lv-il" d="M ${at.map(q=>n1(q[0])+" "+n1(q[1])).join(" L ")}" fill="none" stroke="${C.load}" stroke-width="2"/><line x1="${pad}" y1="${yb}" x2="${W-pad}" y2="${yb}" stroke="${C.dim}"/>`;
+    const E=wheels.map(eta);
+    if(!wheels.some(w=>Math.abs(X(w)-X(u[j]))<34)) s+=`<line x1="${n1(X(u[j]))}" y1="${yb}" x2="${n1(X(u[j]))}" y2="${n1(Yi(1))}" stroke="${C.dim}"/>`+T(X(u[j]),yb+15,"1.000",'font-family="Roboto Mono, monospace"',C.dim);
+    wheels.forEach((w,i)=>{ const x=X(w), y=Yi(E[i]); s+=`<line x1="${n1(x)}" y1="${n1(yb)}" x2="${n1(x)}" y2="${n1(y)}" stroke="${C.ink}" stroke-dasharray="3 2"/><circle cx="${n1(x)}" cy="${n1(y)}" r="3" fill="${C.ink}"/>`+T(x,yb+15,f3(E[i]),'class="lv-eta" font-family="Roboto Mono, monospace"'); });
+    const sum=E.reduce((a,b)=>a+b,0)/2; H=yb+44;
+    if(Math.abs(sum-disp.R)<5e-4) s+=`<text class="lv-sum" x="${pad}" y="${yb+36}" font-size="12" fill="${C.ink}">R = ½ (${E.filter(e=>e>1e-9).map(f3).join(" + ")||"0"}) = <tspan font-weight="700">${f3(disp.R)}</tspan> lanes;  g = m R = ${f2(disp.m)} × ${f3(disp.R)} = <tspan font-weight="700">${f3(disp.df)}</tspan></text>`;
+  }
+  return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">${s}</svg>`,H};
+}
+function leverCap(p,md,la,disp){
+  const sv=la&&la.stem;
+  return disp
+    ? `Figure 2 — Lever rule for girder ${md.label}: ${disp.N}-truck configuration${la.gov&&disp.N===la.gov.N?(leverUsed(md)?" (governing)":" (largest; for comparison, not used in the design of this girder)"):""}${sv?", exterior stem":""}, R = ${f3(disp.R)} × m = ${f2(disp.m)} → g = ${f3(disp.df)} lanes`
+    : (sv ? `Figure 2 — Girder ${md.label}: two interior stems by the type (k) equations (lever rule not used)` : la ? `Figure 2 — Lever rule for girder ${md.label}`
+          : `Figure 2 — Girder ${md.label} location (lever rule not used for box beams — types f/g use the b·I/J equations)`);
+}
 function drawLever(p,geo,md,la){
-  const host=$("fig-lever");
   const ctl=$("leverCtl"), sel=$("truckSel");
   let disp=null;
   if(la&&la.cfgs&&la.cfgs.length){
@@ -2619,62 +2664,8 @@ function drawLever(p,geo,md,la){
       inp.addEventListener("change",()=>{ state.truckGaps[+inp.dataset.gap]=Math.max(4,+inp.value||4); run(); scheduleAutosave(); });
     });
   } else { ctl.style.display="none"; }
-  const W=host.clientWidth||820,H=host.clientHeight||265,pad=46;
-  const sv=la&&la.stem, u=sv?sv.u:girderU(p,geo), Nb=sv?sv.n:p.Nb, j=sv?sv.j:md.j;   // LLDSP: NEXT F: the supports are the stems
-  const wheels=(disp&&disp.wheels)?disp.wheels:[];
-  const leftEdge=(j>0)?u[j-1]:p.rL, rightEdge=(j<Nb-1)?u[j+1]:(geo.Wdeck-p.rR);
-  const ref=wheels.length?wheels:[u[j]];
-  let lo=Math.min(leftEdge,u[j],...ref)-1.0, hi=Math.max(rightEdge,u[j],...ref)+1.0;
-  const sc=(W-2*pad)/(hi-lo), X=uu=>pad+(uu-lo)*sc;
-  const deckY=96, deckH=9;
-  const shape=(p.type==="slab"||p.type==="d"||sv)?null:p.beamShape, adj=shape?ADJACENT.has(shape):false;
-  const beamH=Math.max(26,Math.min(58,(p.depth/12)*sc));
-  let s=`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter, sans-serif">`;
-  s+=`<rect x="${X(lo)}" y="${deckY}" width="${(hi-lo)*sc}" height="${deckH}" fill="${C.deck}" stroke="${C.deckEdge}"/>`;
-  // beams in view (actual shape); selected highlighted
-  for(let k=0;k<Nb;k++){
-    if(u[k]<lo-0.01||u[k]>hi+0.01) continue;
-    const cx=X(u[k]), isSel=sv?sv.sel.indexOf(k)>=0:(k===j), ext=(k===0||k===Nb-1);
-    let wAdj;
-    if(adj){ const lg=k>0?(geo.pos[k]-geo.pos[k-1]):(geo.pos[1]-geo.pos[0]); const rg=k<Nb-1?(geo.pos[k+1]-geo.pos[k]):(geo.pos[k]-geo.pos[k-1]); wAdj=0.9*Math.min(lg,rg)*sc; }
-    if(shape) s+=`<g fill="${isSel?C.load:(ext?C.girder:C.girderInt)}"${isSel?` stroke="${C.load}" stroke-width="1.5"`:""}>${drawBeam(shape,cx,deckY+deckH,beamH,wAdj)}</g>`;
-    else s+=`<rect x="${cx-6}" y="${deckY+deckH}" width="12" height="${beamH}" fill="${isSel?C.load:C.girderInt}"/>`;
-    s+=`<text x="${cx}" y="${deckY+deckH+beamH+13}" font-size="9" font-weight="${isSel?700:400}" fill="${isSel?C.load:C.ink}" text-anchor="middle">${sv?sv.name(k):(p.type==="d"?"W":"B")+(k+1)}${isSel?" ◀":""}</text>`;
-  }
-  // curbs if in view
-  const curb=(uu,lbl)=>`<line x1="${X(uu)}" y1="${deckY}" x2="${X(uu)}" y2="${deckY-34}" stroke="${C.barrier}" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${X(uu)}" y="${deckY-37}" font-size="8.5" fill="${C.barrier}" text-anchor="middle">${lbl}</text>`;
-  if(p.rL>=lo&&p.rL<=hi) s+=curb(p.rL,"curb");
-  if((geo.Wdeck-p.rR)>=lo&&(geo.Wdeck-p.rR)<=hi) s+=curb(geo.Wdeck-p.rR,"curb");
-  // wheel loads of the displayed configuration — arrows at each axle position,
-  // grouped per truck with the 6-ft gauge dimensioned and the truck labeled
-  const arrow=(wx)=>{ if(wx<lo-0.01||wx>hi+0.01) return ""; const px=X(wx);
-    return `<g fill="${C.load}" stroke="${C.load}"><line x1="${px}" y1="${deckY-2}" x2="${px}" y2="${deckY-46}" stroke-width="2.5"/>
-      <path d="M ${px-5} ${deckY-9} L ${px} ${deckY-1} L ${px+5} ${deckY-9} Z"/>
-      <text x="${px}" y="${deckY-50}" font-size="9.5" font-weight="700" text-anchor="middle" stroke="none">P/2</text></g>`; };
-  wheels.forEach(wx=>{ s+=arrow(wx); });
-  for(let t=0;t*2+1<wheels.length;t++){
-    const w1=wheels[2*t], w2=wheels[2*t+1];
-    if(w2<lo-0.01||w1>hi+0.01) continue;
-    const x1=X(w1), x2=X(w2), mid=(x1+x2)/2;
-    s+=dimSeg(x1,x2,deckY-62,"6′");
-    s+=`<text x="${mid}" y="${deckY-78}" font-size="9.5" font-weight="600" fill="${C.load}" text-anchor="middle">Truck ${t+1}</text>`;
-  }
-  // inter-truck gap dimensions (wheel line to wheel line)
-  const gaps=(disp&&disp.gaps)||[];
-  for(let t=0;t+1<wheels.length/2;t++){
-    const a=wheels[2*t+1], b2=wheels[2*t+2];
-    if(b2<lo-0.01||a>hi+0.01) continue;
-    s+=dimSeg(X(a),X(b2),deckY-62,`${f1(gaps[t]||4)}′`);
-  }
-  // spacing dims between visible girders (the two panels around j)
-  const dimY=deckY+deckH+beamH+28;
-  for(let k=Math.max(0,j-1);k<=Math.min(Nb-2,j);k++){ if(u[k]>=lo-0.01&&u[k+1]<=hi+0.01) s+=dimSeg(X(u[k]),X(u[k+1]),dimY,`${f2(u[k+1]-u[k])}′`); }
-  s+=`</svg>`;
-  host.innerHTML=s;
-  $("cap-lever").textContent = disp
-    ? `Figure 2 — Lever rule for girder ${md.label}: ${disp.N}-truck configuration${la.gov&&disp.N===la.gov.N?(leverUsed(md)?" (governing)":" (largest; for comparison, not used in the design of this girder)"):""}${sv?", exterior stem":""}, R = ${f3(disp.R)} × m = ${f2(disp.m)} → g = ${f3(disp.df)} lanes`
-    : (sv ? `Figure 2 — Girder ${md.label}: two interior stems by the type (k) equations (lever rule not used)` : la ? `Figure 2 — Lever rule for girder ${md.label}`
-          : `Figure 2 — Girder ${md.label} location (lever rule not used for box beams — types f/g use the b·I/J equations)`);
+  figPut($("fig-lever"),W=>leverSVG(p,geo,md,la,disp,W));
+  $("cap-lever").textContent=leverCap(p,md,la,disp);
 }
 
 /* -------------------- serialize / restore -------------------- */
@@ -3570,7 +3561,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
   function heights(F,sc){
     const swH={},curbH={},railHas={};
     F.filter(f=>f.kind==="sidewalk").forEach(f=>{ swH[f.side]=Math.max(7,Math.min(24,(f.thk/12)*sc*1.6)); });
-    F.filter(f=>f.kind==="curb").forEach(f=>{ curbH[f.side]=Math.max(6,Math.min(70,(f.hIn/12)*sc*1.4)); });
+    F.filter(f=>f.kind==="curb").forEach(f=>{ curbH[f.side]=Math.max(6,Math.min(70,(f.hIn/12)*sc)); });
     F.filter(f=>f.kind==="railing").forEach(f=>{ railHas[f.side]=true; });
     return {swH,curbH,railHas};
   }
@@ -3595,34 +3586,34 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     const curbTop=side=>swTop(side)-(curbH[side]||0);    // top of the curb (or sidewalk / deck)
     const curbWpx=side=>{ const c=F.find(f=>f.kind==="curb"&&f.side===side); return c?Math.max(3,(c.x1-c.x0)*sc):0; };
     let s="";
-    // 1) sidewalks (under everything); label sits inside the block so a curb on top won't clash
+    // 1) sidewalks (under everything); the label beside the block, on the roadway side, clear of the curb on top
     F.filter(f=>f.kind==="sidewalk").forEach(f=>{
       const x0=X(f.x0), wpx=(f.x1-f.x0)*sc, hpx=swH[f.side], topY=deckY-hpx;
       s+=`<rect x="${x0}" y="${topY}" width="${wpx}" height="${hpx}" fill="${SW.col}" stroke="${SW.edge}" rx="1.5"/>`;
-      s+=`<text x="${x0+wpx/2}" y="${topY+hpx/2+3}" font-size="7.5" fill="${SW.edge}" text-anchor="middle">SW ${f.side} · ${f3(f.plf)} klf</text>`;
+      s+=`<text x="${f.side==="L"?x0+wpx+5:x0-5}" y="${deckY-(a.wsThk>0?22:8)}" font-size="10.5" fill="#4338ca" text-anchor="${f.side==="L"?"start":"end"}">SW ${f.side} · ${f3(f.plf)} klf</text>`;
       // pedestrian arrows over the walkable part (inboard of any curb on this side)
       if(a.pedPsf>0){ const cw=curbWpx(f.side);
         const pw0=(f.side==="L")?x0+cw:x0, pw1=(f.side==="L")?x0+wpx:x0+wpx-cw;
-        for(let xa=pw0+6;xa<pw1-3;xa+=13){ s+=`<line x1="${xa}" y1="${topY-10}" x2="${xa}" y2="${topY-1}" stroke="${PED}" stroke-width="1.1" marker-end="url(#mdped)"/>`; } }
+        for(let xa=pw0+6;xa<pw1-3;xa+=13){ s+=`<path d="M ${xa} ${topY-11} V ${topY-4}" stroke="${PED}" stroke-width="1.2"/><path d="M ${xa-3} ${topY-6} H ${xa+3} L ${xa} ${topY-1} Z" fill="${PED}"/>`; } }
     });
     // 2) median
     F.filter(f=>f.kind==="median").forEach(f=>{
       const x0=X(f.x0), wpx=(f.x1-f.x0)*sc, hpx=Math.max(8,Math.min(28,(f.thk/12)*sc*1.6));
       s+=`<rect x="${x0}" y="${deckY-hpx}" width="${wpx}" height="${hpx}" fill="${MED.col}" stroke="${MED.edge}" rx="1.5"/>`;
-      s+=`<text x="${x0+wpx/2}" y="${deckY-hpx-4}" font-size="8" fill="${MED.edge}" text-anchor="middle">MED${f.joint?" ⋮":""} · ${f3(f.plf)} klf</text>`;
+      s+=`<text x="${x0+wpx/2}" y="${deckY-hpx-4}" font-size="10.5" fill="#b91c1c" text-anchor="middle">MED${f.joint?" ⋮":""} · ${f3(f.plf)} klf</text>`;
     });
     // 3) wearing surface
     F.filter(f=>f.kind==="wearing").forEach(f=>{
       const x0=X(f.x0), wpx=(f.x1-f.x0)*sc;
       s+=`<rect x="${x0}" y="${deckY-4}" width="${wpx}" height="4" fill="${WS.col}" stroke="${WS.edge}" opacity="0.9"/>`;
-      s+=`<text x="${x0+wpx/2}" y="${deckY-7}" font-size="7.5" fill="${WS.edge}" text-anchor="middle">WS ${f3(f.plf)} klf</text>`;
+      s+=`<text x="${x0+wpx*(a.medW>0?0.25:0.5)}" y="${deckY-8}" font-size="10.5" fill="#92400e" text-anchor="middle">WS ${f3(f.plf)} klf</text>`;
     });
     // 4) curbs — block at the deck edge (on top of the sidewalk if present)
     F.filter(f=>f.kind==="curb").forEach(f=>{
       const bY=swTop(f.side), x0=X(f.x0), wpx=Math.max(3,(f.x1-f.x0)*sc), hpx=curbH[f.side], railed=F.some(g=>g.kind==="railing"&&g.side===f.side);
       s+=`<rect x="${x0}" y="${bY-hpx}" width="${wpx}" height="${hpx}" fill="${BAR.col}" stroke="${BAR.edge}" rx="1"/>`;
       // only label the curb here if there's no railing above it (the railing label carries the stack otherwise)
-      if(!railed) s+=`<text x="${x0+wpx/2}" y="${bY-hpx-4}" font-size="7.5" fill="${BAR.edge}" text-anchor="middle">curb ${f.side} · ${f3(f.plf)} klf</text>`;
+      if(!railed) s+=`<text x="${f.side==="L"?x0:x0+wpx}" y="${bY-hpx-6}" font-size="10.5" fill="#4b5563" text-anchor="${f.side==="L"?"start":"end"}">curb ${f.side} · ${f3(f.plf)} klf</text>`;
     });
     // 5) railings — post + rails ON TOP of the curb (or sidewalk / deck), at the offset from the edge
     F.filter(f=>f.kind==="railing").forEach(f=>{
@@ -3631,9 +3622,8 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       s+=`<line x1="${xr-arm}" y1="${bY-rH+3}" x2="${xr+arm}" y2="${bY-rH+3}" stroke="${BAR.edge}" stroke-width="1.6"/>`;
       s+=`<line x1="${xr-arm}" y1="${bY-rH*0.55}" x2="${xr+arm}" y2="${bY-rH*0.55}" stroke="${BAR.edge}" stroke-width="1.4"/>`;
       const cf=F.find(g=>g.kind==="curb"&&g.side===f.side), lbl=cf?`curb+rail ${f.side} · ${f3(cf.plf)}+${f3(f.plf)} klf`:`rail ${f.side} · ${f3(f.plf)} klf`;
-      s+=`<text x="${xr}" y="${bY-rH-4}" font-size="7.5" fill="${BAR.edge}" text-anchor="middle">${lbl}</text>`;
+      s+=`<text x="${f.side==="L"?X(0):X(Wd)}" y="${bY-rH-6}" font-size="10.5" fill="#4b5563" text-anchor="${f.side==="L"?"start":"end"}">${lbl}</text>`;
     });
-    if(s) s=`<defs><marker id="mdped" markerWidth="6" markerHeight="6" refX="3" refY="5" orient="auto"><path d="M0,0 L3,5 L6,0 Z" fill="${PED}"/></marker></defs>`+s;
     return s;
   }
   // ---- unified per-beam load distribution (MassDOT §3.5.3.3–.5 / typical AASHTO) ----
@@ -3792,7 +3782,7 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
       dcTot:dc1[i]+dc2[i],total:dc1[i]+dc2[i]+dw[i]+pl[i]}));
     return {rows,method,N,xbar,S,c,ub,trib,deckDC1,sip,sipQ,sipBf,bays,haunch,thIn,sof,sofSide,pcj,cls,ctW,selfWt,steel,selfUW,tsFt,loads,perLoad,CLS};
   }
-  window.MD={classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS,footprints,heights};   // LLXI: footprints, heights
+  window.MD={barsSVG,classify,autoClassify,draw,readAppurt,headroom,distribute,autoLoads,allLoads,DISTS,CLS,footprints,heights};   // LLXI: footprints, heights
 
   /* ===== per-beam classification override table (in the beam layout) ===== */
   let clsBuilt=false, clsBody;
@@ -3883,24 +3873,25 @@ window.lldfLockNotice={lockedBefore:lockedBefore,KEY:K_LOCK_NOTE};
     body.querySelectorAll("[data-reset]").forEach(b=>b.addEventListener("click",()=>{ delete state.loadOverrides[b.dataset.reset]; commit(); }));
     body.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{ state.userLoads=state.userLoads.filter(z=>z.id!==b.dataset.del); commit(); }));
   }
-  function drawDistBars(rows){
-    const host=$("fig-mddist"); if(!host) return;
-    const W=host.clientWidth||760,H=host.clientHeight||240,padL=44,padB=32,padT=26,padR=12;
-    const N=rows.length||1, maxT=Math.max(0.001,...rows.map(r=>r.total));
-    const plotH=H-padB-padT, plotW=W-padL-padR, gap=plotW/N, bw=Math.min(48,gap*0.66);
-    const segs=[["dc1","#3a6ea0","DC1"],["dc2","#9d174d","DC2"],["dw","#d97706","DW"],["pl","#db2777","PL"]];
-    const yv=v=>padT+plotH*(1-v/maxT);
-    let s=`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter,sans-serif">`;
-    for(let g=0;g<=4;g++){ const gv=maxT*g/4, gy=yv(gv); s+=`<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="${g?'#eee':'#ccc'}"/><text x="${padL-5}" y="${gy+3}" font-size="8" fill="#999" text-anchor="end">${gv.toFixed(2)}</text>`; }
-    rows.forEach((r,i)=>{ const cx=padL+gap*(i+0.5), x0=cx-bw/2; let acc=0;
-      segs.forEach(([k,col])=>{ const v=r[k]||0; if(v<=0) return; const hpx=v/maxT*plotH, yTop=padT+plotH-(acc+v)/maxT*plotH; s+=`<rect x="${x0}" y="${yTop}" width="${bw}" height="${hpx}" fill="${col}"/>`; acc+=v; });
-      s+=`<text x="${cx}" y="${padT+plotH-(r.total/maxT*plotH)-3}" font-size="7.5" text-anchor="middle" fill="#333">${r.total.toFixed(2)}</text>`;
-      s+=`<text x="${cx}" y="${padT+plotH+12}" font-size="8" text-anchor="middle" fill="#555">B${i+1}</text>`;
-    });
-    let lx=padL+2; segs.forEach(([k,col,lbl])=>{ s+=`<rect x="${lx}" y="6" width="9" height="9" fill="${col}"/><text x="${lx+12}" y="14" font-size="9" fill="#555">${lbl}</text>`; lx+=46; });
-    s+=`<text x="${W-padR}" y="14" font-size="8.5" fill="#999" text-anchor="end">klf per beam</text>`;
-    s+=`</svg>`; host.innerHTML=s;
+  /* LLFIG (2026-12-24): the stacked bars at any width: round axis steps, the loads present only, each value on its segment where it fits. Display only. */
+  function barsSVG(rows,W){
+    const H=280,padL=46,padB=26,padT=36,padR=12,N=rows.length||1,maxT=Math.max(0.001,...rows.map(r=>r.total));
+    const raw=maxT/5, p10=Math.pow(10,Math.floor(Math.log10(raw))), step=[1,2,2.5,5,10].map(m=>m*p10).find(v=>v>=raw-1e-12), top=step*Math.ceil(maxT*1.02/step), dec=Math.max(1,-Math.floor(Math.log10(step)+1e-9)+(Math.abs(step/p10-2.5)<1e-9?1:0));
+    const plotH=H-padB-padT, gap=(W-padL-padR)/N, bw=Math.min(56,gap*0.72), yv=v=>padT+plotH*(1-v/top);
+    const segs=[["dc1","#2a78d6","DC1","#fff"],["dc2","#eb6834","DC2",C.ink],["dw","#1baf7a","DW",C.ink],["pl","#4a3aa7","PL","#fff"]].filter(([k])=>rows.some(r=>r[k]>0));
+    let s="";
+    for(let v=0;v<=top+1e-9;v+=step) s+=`<line x1="${padL}" y1="${yv(v).toFixed(1)}" x2="${W-padR}" y2="${yv(v).toFixed(1)}" stroke="${v?"#e7e5df":"#8f8d85"}"/><text x="${padL-6}" y="${(yv(v)+4).toFixed(1)}" font-size="11" fill="#5f5d56" text-anchor="end">${v.toFixed(dec)}</text>`;
+    rows.forEach((r,i)=>{ const cx=padL+gap*(i+0.5), x0=cx-bw/2, every=gap<20?Math.ceil(20/gap):1; let acc=0;
+      segs.forEach(([k,col,lbl,tc])=>{ const v=r[k]||0; if(!(v>0)) return; const y1=yv(acc+v), h=yv(acc)-y1; acc+=v;
+        s+=`<rect x="${x0.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.8,h-(h>4?1.5:0)).toFixed(1)}" fill="${col}"><title>B${i+1} ${lbl} = ${f3(v)} klf</title></rect>`;
+        if(h>=15&&bw>=36) s+=`<text x="${cx.toFixed(1)}" y="${(y1+h/2+3.5).toFixed(1)}" font-size="10.5" text-anchor="middle" fill="${tc}">${f3(v)}</text>`; });
+      if(gap>=34) s+=`<text x="${cx.toFixed(1)}" y="${(yv(r.total)-5).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" fill="${C.ink}" stroke="#fbfbf9" stroke-width="3" paint-order="stroke">${f3(r.total)}</text>`;
+      if(i%every===0) s+=`<text x="${cx.toFixed(1)}" y="${H-padB+16}" font-size="11.5" font-weight="600" text-anchor="middle" fill="${C.ink}">B${i+1}</text>`; });
+    segs.forEach(([k,col,lbl],i)=>{ const x=padL+i*58; s+=`<rect x="${x}" y="7" width="11" height="11" rx="2" fill="${col}"/><text x="${x+15}" y="17" font-size="11.5" fill="${C.ink}">${lbl}</text>`; });
+    s+=`<text x="${W-padR}" y="17" font-size="11" fill="#5f5d56" text-anchor="end">klf per beam; total above each bar</text>`;
+    return {svg:`<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" font-family="Inter,sans-serif">${s}</svg>`,H};
   }
+  function drawDistBars(rows){ const host=$("fig-mddist"); if(host) figPut(host,W=>barsSVG(rows,W)); }
   function renderDist(p,geo){
     buildDistSec(); const body=$("mdDistBody"); if(!body) return;
     const D=distribute(p,geo), rows=D.rows, mm=(D.method==="massdot");
@@ -4563,9 +4554,10 @@ function model(){
       if(d.kind==="p") w.add({id:"L",label:"Design span length for the negative-moment region (average of the adjacent spans)",sym:"L",eq:"\\frac{L_{"+(d.i+1)+"} + L_{"+(d.i+2)+"}}{2}",sub:"\\frac{"+N(p.spans[d.i],2)+" + "+N(p.spans[d.i+1],2)+"}{2}",value:p.L,unit:"ft",d:2,ref:ED+" Table C4.6.2.2.1-2"});
       else w.add({id:"L",label:"Design span length for the positive-moment and shear region",sym:"L",eq:"L_{"+(d.i+1)+"}",sub:"",value:p.L,unit:"ft",d:2,ref:ED+" Table C4.6.2.2.1-2",note:plain(p.Ldesc)}); }
     var it=[one("geo",w.steps,"Deck, roadway, design lanes and girder layout",ED+" Art. 3.6.1.1.1")];
-    var svg=el("fig-xsec")&&el("fig-xsec").querySelector("svg");
-    if(svg){ svg=svg.cloneNode(true); svg.querySelectorAll(".xs-ui").forEach(function(n){ n.remove(); }); }   // LLXI: no handles or trucks in the Report
-    if(svg) it.push({type:"figure",svg:svg.outerHTML,caption:"Typical cross-section (as Figure 1 of the [[tab:xsec|sheet]])."});
+    /* LLFIG (2026-12-24): the figures drawn for the page (660 px wide), without the handles and trucks (LLXI) */
+    var smd=R.members[Math.max(0,Math.min(selectedMember,p.Nb-1))], fx=xsecSVG(p,geo,smd,660,false), fpl=planSVG(p,geo,smd,660), fcap=function(t){ return plain(t).replace(/^Figure 1b?\s*[—-]\s*/,"").replace(/\s*·\s*/g,". ").replace(/\.\.\s/g,". ").replace(/\s+/g," "); };
+    it.push({type:"figure",svg:fx.svg,caption:fcap(fx.cap)+" (Figure 1 of the [[tab:xsec|sheet]].)"});
+    it.push({type:"figure",svg:fpl.svg,caption:fcap(fpl.cap)+" (Figure 1b of the [[tab:xsec|sheet]].)"});
     subs.push({title:"Cross-section geometry",items:it});
     if(p.type==="next"){ var wkn=SharedSteps.work("");   // NXLL (2026-12-22): the whole NEXT beam's K_g (each stem takes half, §4)
       wkn.add({id:"Kg",label:"Longitudinal stiffness parameter of the whole NEXT F beam (both stems; n, I, A, e_g as entered)",sym:"K_{g,beam}",eq:"n(I + Ae_{g}^{2})",sub:N(p.n,3)+"("+SharedSteps.g(p.I,0)+" + "+N(p.A,2)+"("+N(p.eg,3)+")^{2})",value:Kg,unit:"in^{4}",d:0,ref:ED+" Eq. 4.6.2.2.1-1",
@@ -4604,8 +4596,7 @@ function model(){
   }
   /* ---------- 4. Live-load distribution, one subsection per girder ---------- */
   {
-    var subs4=[], saveTS=truckShown, figL=null;
-    try{
+    var subs4=[];
     R.members.forEach(function(md){
       var w=SharedSteps.work(""), sc="B"+(md.j+1);
       if(p.type==="next") nxRep(md,w); else if(beam) SS.member(p,geo,Kg,skB,md.j,w,{prefix:"B"}); else SS.other(p,geo,R.skew,md,w);   // NXLL
@@ -4620,19 +4611,14 @@ function model(){
           ["Exterior shear, two or more lanes, before the skew factor: (48/b)·e·g_V,2",N(md.capV,3)+" × "+N(md.eV2,3)+" × "+N(bq.shr2,3)+" = "+N(md.r.shrExt2/(R.skew.scfV||1),3)]]}); }
       if(p.type==="bc"&&md.type==="ext") items.push({type:"note",text:"Range of applicability of the e-factors (Table 4.6.2.2.2d-1, 4.6.2.2.3b-1): 0 ≤ d_e ≤ 4.5 ft; d_e = "+N(md.de,2)+" ft."});
       if(useLever||p.type==="next"){ var la=leverView(p,geo,md), lu=leverUsed(md);
-        if(la&&la.cfgs&&la.cfgs.length&&el("fig-lever")){ truckShown="gov"; drawLever(p,geo,md,la); figL=true;   /* LXM: Figure 2 of the Lever rule tab, drawn for this girder by the tab's own function (as the Calc sheet did) */
-          var fl=el("fig-lever").querySelector("svg"), cl=el("cap-lever");
-          if(fl) items.push({type:"figure",svg:fl.outerHTML,caption:"Lever rule, girder "+md.label+", the "+(lu?"governing":"largest")+" truck configuration"+(cl&&cl.textContent?": "+plain(cl.textContent).replace(/^Figure 2\s*[—-]\s*/,""):"")+" (as Figure 2 of the [[tab:lever|Lever rule tab]])."}); }
+        if(la&&la.cfgs&&la.cfgs.length)   /* LXM: Figure 2 of the Lever rule tab for this girder; LLFIG: drawn for the page, the tab's own figure is left as it is */
+          items.push({type:"figure",svg:leverSVG(p,geo,md,la,la.gov,660).svg,caption:"Lever rule, girder "+md.label+", the "+(lu?"governing":"largest")+" truck configuration: "+plain(leverCap(p,md,la,la.gov)).replace(/^Figure 2\s*[—-]\s*/,"")+" (as Figure 2 of the [[tab:lever|Lever rule tab]])."});
         if(la&&la.cfgs&&la.cfgs.length) items.push({type:"table",caption:"Lever rule, every truck configuration that fits (girder "+md.label+"; the train is moved to maximize this girder's reaction; wheel positions from the left deck edge)",
           head:["Trucks","Wheel lines (ft)","R (lanes)","m","m·R"],rows:la.cfgs.map(function(c){ var gov=la.gov&&c.N===la.gov.N;
             return {cells:[c.N+(gov?(lu?" (governs)":" (largest)"):""),c.wheels.map(function(x){ return N(x,2); }).join(", "),cell(c.R,4),cell(c.m,2),cell(c.df,4,null,gov?"ok":"")],cls:gov?"ok":""}; })}); }
       items.push({type:"note",text:"On the sheet: [[tab:member:"+md.j+"|4.0 Detailed Calculations, girder "+md.label+"]]."});
       subs4.push({title:"Girder "+md.label+" ("+(md.type==="ext"?"exterior":"interior")+")",items:items});
     });
-    } finally {   /* put Figure 2 back on the girder selected in the app, exactly as run() draws it */
-      truckShown=saveTS;
-      if(figL){ var ms=R.members[Math.max(0,Math.min(selectedMember,p.Nb-1))]; drawLever(p,geo,ms,leverView(p,geo,ms)); }
-    }
     subs4.push({title:"Basis of the factors",items:LLASM.rep(LLASM.ll(p)).concat([{type:"note",text:"On the sheet: [[tab:steps|LL worked steps tab]]."}])});   // LLASM (2026-11-10): as on the LL worked steps tab (text only)
     secs.push({title:"Live-load distribution factors"+(slab?" (equivalent strip)":""),subs:subs4});
   }
@@ -4670,9 +4656,9 @@ function model(){
     /* LXM: what the Calc sheet's section 4 had besides these steps: the 3.6 card's method text, Figure (bars) and notes, the 4D
        tables of the beam group and of the worked load, the distribution rules, the self-weight row (the 4D card's own numbers) */
     var dlNote=function(t){ var h=null; Array.prototype.forEach.call(document.querySelectorAll("#dlSteps .calcstep"),function(cs){ var tt=cs.querySelector(".cs-title"); if(!h&&tt&&tt.textContent.indexOf(t)>=0) h=cs.querySelector(".cs-note"); }); return nlItems(h); };
-    var it0=[], dn=el("mdDistNote"), da=el("mdDistAssume"), fb=el("fig-mddist"), fs=fb&&fb.querySelector("svg"), fc=el("cap-mddist");
+    var it0=[], dn=el("mdDistNote"), da=el("mdDistAssume"), fb=el("fig-mddist"), fs=fb&&window.MD&&MD.barsSVG(D.rows,660).svg, fc=el("cap-mddist");
     if(dn&&dn.textContent.trim()) it0.push.apply(it0,nlItems(dn));
-    if(fs) it0.push({type:"figure",svg:fs.outerHTML,caption:(fc?plain(fc.textContent):"Per-beam dead load")+" (as the figure of the [[tab:dl|Dead load tab]])."});
+    if(fs) it0.push({type:"figure",svg:fs,caption:(fc?plain(fc.textContent):"Per-beam dead load")+" (as the figure of the [[tab:dl|Dead load tab]])."});
     if(da&&da.textContent.trim()) it0.push.apply(it0,nlItems(da));   // LLNL: the "Worked steps" item (llNLx, the link back to §4D) is left out, as before
     if(it0.length) subs5.push({title:"Distribution method and the loads on the beams",items:it0});
     subs5.push({title:"Deck slab (DC1) on the tributary widths",items:[topics("dl",w5.steps,[{key:"trib",title:"Tributary deck widths",ref:"",ids:/^trib/}].concat(D.haunch.some(function(v){ return v>0; })?[{key:"hh",title:"Haunch (DC1)",ref:"MassDOT §3.5.3.3",ids:/^hh/}]:[]).concat(D.sipQ>0?[{key:"sip",title:"Stay-in-place forms (DC1)",ref:"RIDOT BDM 3.3.1",ids:/^sip/}]:[]).concat(D.sofSide.length?[{key:"sof",title:"Overhang soffit concrete (DC1, exterior beam)",ref:"MassDOT §3.5.3.3",ids:/^sof/}]:[]).concat(D.pcj?[{key:"pcj",title:"PCI Northeast closure joints (DC1)",ref:"PCI PCINER-25-DB DB 09",ids:/^pcj/}]:[]).concat([{key:"dc1",title:"DC1, deck slab",ref:"MassDOT §3.5.3.3",ids:/^dc1/}])),
@@ -5069,7 +5055,7 @@ function figStale(pn){
   var st=false;
   Array.prototype.forEach.call(pn.querySelectorAll(".figbox[id]"),function(h){
     var s=h.querySelector("svg"), vb=s&&s.viewBox&&s.viewBox.baseVal;
-    if(vb&&h.clientWidth>0&&(Math.abs(vb.width-h.clientWidth)>2||(h.clientHeight>0&&Math.abs(vb.height-h.clientHeight)>2))) st=true;
+    if(vb&&h.clientWidth>0&&Math.abs((+h.dataset.cw||0)-h.clientWidth)>2) st=true;   // LLFIG: figPut records the width drawn for
   });
   return st;
 }
