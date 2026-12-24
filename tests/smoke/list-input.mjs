@@ -127,6 +127,11 @@ const TOOLS = {
   },
   sbeam: {
     file: 'Steel Beam Design - AISC 15th.html', values: '5, 12.5, 31', a: '9a645e3~1',
+    // base: re-baselined 2026-12-24 (after #2205, §4, approved by the engineer) to origin/main e46222b. Differences from BASE 7c45638c9c in the
+    // default and custom case, field by field: AN.svc[].defl.d, perSpan dmax / ratio by at most 5.5e-6 relative (SBDI, exact integration); the
+    // deflection check names LL at L/360 instead of DL + LL at L/240 (a tie: D/C 4.4e-6 apart); new fields of the checks (review, key), info and
+    // j10.pairs; the letters of shearX.note (SBFMT); page text. Every other result and the saved data are identical.
+    base: 'e46222b',
     setup: async p => { await p.waitForTimeout(3500);   // open the input tab that holds "Output Stations"
       await p.evaluate(() => { const pn = document.querySelector('[data-secid="inOpts"]').closest('.sbdInPane'); document.getElementById(pn.id.replace('sbdInPane_', 'sbdInTab_')).click(); });
       await p.waitForTimeout(300); },
