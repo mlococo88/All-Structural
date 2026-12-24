@@ -23,7 +23,7 @@
 //   node tests/smoke/start-chooser.mjs [--file <file>] [--shots <dir>]
 import fs from 'fs';
 import path from 'path';
-import { loadPlaywright, chromiumPath, libFor, resolveFile } from '../lib.mjs';
+import { loadPlaywright, chromiumPath, CHROMIUM_ARGS, libFor, resolveFile } from '../lib.mjs';
 import { makeGitHubMock } from '../engine/gh-mock.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -35,7 +35,7 @@ const KD = 'bridgeSuite.v1.projectsUI.spread-footing.startDialog', KS = 'bridgeS
 let failures = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { failures++; console.log('  FAIL ' + m); } else console.log('  ok   ' + m); };
 const { chromium } = await loadPlaywright();
-const browser = await chromium.launch({ executablePath: chromiumPath() });
+const browser = await chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
 const TYPES = { '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
 
 // HDRS (2026-11-06): Saved projects… is in the Project tab's "Save and open" card only (no header button in Spread Footing)

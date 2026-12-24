@@ -13,7 +13,7 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { createRequire } from 'module';
-import { REPO, HERE, loadPlaywright, chromiumPath, libFor } from '../lib.mjs';
+import { REPO, HERE, loadPlaywright, chromiumPath, CHROMIUM_ARGS, libFor } from '../lib.mjs';
 
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const KEEP = arg('--keep'); if (KEEP) fs.mkdirSync(KEEP, { recursive: true });
@@ -30,7 +30,7 @@ let n = 0;
 const { chromium } = await loadPlaywright();
 for (const type of TYPES) {
   const t0 = Date.now();
-  const b = await chromium.launch({ executablePath: chromiumPath() });
+  const b = await chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
   const ok = m => { n++; console.log('  ok  ', `${type}: ${m}`); };
   try {
     const ctx = await b.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });

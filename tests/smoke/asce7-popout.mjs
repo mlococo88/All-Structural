@@ -6,6 +6,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'ASCE7-16 Load Generator.html', tabs: '#tabs .tab[data-tab]', min: 10, tab: 'snow',
-  ready: '#tabs .tab.on', hide: ['#inpanel', '#tbactions'], title: /^Snow — ASCE 7-16 Load Generator \(results window\)$/,
+  ready: '#tabs .tab.on', hide: ['#titlebar', '#a7lsCol', '#inpanel'], title: /^Snow — ASCE 7-16 Load Generator \(results window\)$/,
   shown: k => document.querySelector(`#tabs [data-tab="${k}"]`).classList.contains('on'), out: '#outbody', key: 'asce7bldg.autosave',
 });

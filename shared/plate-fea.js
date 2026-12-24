@@ -42,7 +42,7 @@
 
    API (window.SharedPlateFea)
    build(model)            -> prepared model (mesh, stub, ordering), reusable for every load of the same geometry
-     model = { plate: { shape: 'rect', B, N, t, E, nu, Fy, Et },      B along x, N along y; Fy = design yield (already reduced);
+     model = { plate: { shape: 'rect', B, N, t, E, nu, Fy, Et },      B along x, N along y (or shape: 'circle', D); Fy = design yield (already reduced);
                                                                        Et = tangent modulus after yield
                column: null | { kind: 'W', b, d, tf, tw } | { kind: 'rect', b, d, t } | { kind: 'round', D, t }
                               + { x, y, H, E? },                        (x, y) = column centroid on the plate; H = stub height
@@ -59,9 +59,10 @@
                            (plastic: false = elastic steel; epStop = 0.15: stop when the plastic strain passes it before the full load)
                            -> { converged, reason, iterations, steps, lambdaY, T: [per anchor], sumT, C, xc, yc, smax, Abear,
                                 eq: { P, Mx, My: residual of the reactions against the load }, epMax, epAt, vmMax, tauMax, wMax, wMin, u, ... }
+   run(job, on)            -> every load of a job on one mesh, with the mesh check and automatic refinement (see the function)
    fields(prep, res)       nodal averages for plots: { w, vmTop, vmBot, epTop, epBot, p } and the stub's displaced nodes
    shellK(X, t, E, nu, o)  24 × 24 stiffness of one shell element in global axes (tests)
-   workerSource()          text of a script that defines the same API in a worker */
+   workerSource()          text of a worker script: the same API, and { id, job } -> run(job) with progress messages */
 (function (root) {
   'use strict';
   function factory() {
@@ -263,9 +264,10 @@
     /* grid lines from −L/2 to L/2 through the positions `at` (column walls). Spacing: at most h, reduced to hf at the positions in
        `at` and `soft` (anchors) and growing away from them by GROW per unit length: size(x) = min(h, hf + GROW·distance) */
     const GROW = 0.25;
-    function lines(L, h, at, hf, soft) {
+    const lines = (L, h, at, hf, soft) => graded(-L / 2, L / 2, h, at, hf, soft);
+    function graded(x0, x1, h, at, hf, soft) {   /* the same between any two ends */
       hf = hf > 0 && hf < h ? hf : h;
-      const tol = 0.02 * hf, p = [-L / 2, L / 2]; (at || []).slice().sort((a, b) => a - b).forEach(v => { if (v > -L / 2 + tol && v < L / 2 - tol && !p.some(q => Math.abs(q - v) < tol)) p.push(v); });
+      const tol = 0.02 * hf, p = [x0, x1]; (at || []).slice().sort((a, b) => a - b).forEach(v => { if (v > x0 + tol && v < x1 - tol && !p.some(q => Math.abs(q - v) < tol)) p.push(v); });
       p.sort((a, b) => a - b); const fc = hf < h ? (at || []).concat(soft || []) : [], sz = x => { let s = h; for (const f of fc) s = Math.min(s, hf + GROW * Math.abs(x - f)); return s; };
       const o = [p[0]];
       for (let i = 1; i < p.length; i++) { const a = p[i - 1], l = p[i] - a, M = 200, cum = [0]; for (let k = 0; k < M; k++) cum.push(cum[k] + l / M / sz(a + l * (k + 0.5) / M));
@@ -293,6 +295,23 @@
       for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < nx; i++) { const a = j * nx + i; el.push([a, a + 1, a + nx + 1, a + nx]); }
       return { xy, el };
     }
+    /* circular plate of diameter D: a core block of m × m elements, its edge half way between a square and a circle, then rings of n = 4m
+       elements at equal angles (the first at 0°) out to the plate edge. A ring lies on the wall of a concentric round column (radius rw),
+       whose facets then have the same nodes; rings are finer at the wall and at the anchors (radii `soft`) */
+    function discMesh(D, h, hf, rw, soft) {
+      const R = D / 2, rf = Math.max(rw || 0, ...(soft || []).filter(r => r < R), 0.5 * R), n = 8 * Math.max(3, Math.ceil(2 * Math.PI * Math.max((rw || 0) / hf, rf / Math.min(h, 1.5 * hf)) / 8)), m = n / 4, r0 = 0.62 * (rw > 0 ? rw : 0.5 * R);
+      const xy = [], el = [], id = Array.from({ length: m + 1 }, () => new Array(m + 1));
+      /* core edge at angle a: between the circle r0 and the square inscribed in it */
+      const edge = a => { const q = 1 / (Math.SQRT2 * Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))), r = r0 * (0.4 + 0.6 * q); return [r * Math.cos(a), r * Math.sin(a)]; }, A = (k, t) => edge(-3 * Math.PI / 4 + (k + t) * Math.PI / 2);
+      for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) { const u = i / m, v = j / m, b = A(0, u), r = A(1, v), t = A(2, 1 - u), l = A(3, 1 - v), c = [A(0, 0), A(1, 0), A(2, 0), A(3, 0)], w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];   /* transfinite interpolation of the four sides */
+        id[j][i] = xy.length; xy.push([0, 1].map(k => (1 - v) * b[k] + u * r[k] + v * t[k] + (1 - u) * l[k] - w[0] * c[0][k] - w[1] * c[1][k] - w[2] * c[2][k] - w[3] * c[3][k])); }
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) el.push([id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j + 1][i]]);
+      /* the core's edge nodes counter-clockwise from −135°, turned so that the list starts at 0° */
+      let ring = []; for (let i = 0; i < m; i++) ring.push(id[0][i]); for (let j = 0; j < m; j++) ring.push(id[j][m]); for (let i = m; i > 0; i--) ring.push(id[m][i]); for (let j = m; j > 0; j--) ring.push(id[j][0]); ring = ring.slice(3 * n / 8).concat(ring.slice(0, 3 * n / 8));
+      const r1 = r0 * 1.25, rs = [r1].concat(graded(r1, R, h, rw > r1 ? [rw] : [], hf, soft).slice(1));
+      for (const r of rs) { const nx = []; for (let k = 0; k < n; k++) { const a = 2 * Math.PI * k / n; nx.push(xy.length); xy.push([r * Math.cos(a), r * Math.sin(a)]); } for (let k = 0; k < n; k++) { const q = (k + 1) % n; el.push([ring[k], nx[k], nx[q], ring[q]]); } ring = nx; }
+      return { xy, el, n };
+    }
     /* plan of the column walls: [{ a: [x, y], b: [x, y], t }] on their centrelines, about the column centroid */
     function walls(c) {
       if (c.kind === 'W') { const y = (c.d - c.tf) / 2, b = c.b / 2; return [{ a: [-b, -y], b: [b, -y], t: c.tf }, { a: [-b, y], b: [b, y], t: c.tf }, { a: [0, -y], b: [0, y], t: c.tw }]; }
@@ -310,7 +329,7 @@
        their nodes; a round tube has facets of length ≤ h, at least 24 */
     function stubMesh(c, h, zb, cutX, cutY) {
       const plan = [], seg = [], key = new Map(), add = (x, y) => { const k = Math.round(x * 1e6) + ',' + Math.round(y * 1e6); if (!key.has(k)) { key.set(k, plan.length); plan.push([x, y]); } return key.get(k); };
-      if (c.kind === 'round') { const r = (c.D - c.t) / 2, n = Math.max(24, 8 * Math.ceil(2 * Math.PI * r / h / 8)), id = []; for (let i = 0; i < n; i++) id.push(add(c.x + r * Math.cos(2 * Math.PI * i / n), c.y + r * Math.sin(2 * Math.PI * i / n)));
+      if (c.kind === 'round') { const r = (c.D - c.t) / 2, n = c.facets || Math.max(24, 8 * Math.ceil(2 * Math.PI * r / h / 8)), id = []; for (let i = 0; i < n; i++) id.push(add(c.x + r * Math.cos(2 * Math.PI * i / n), c.y + r * Math.sin(2 * Math.PI * i / n)));
         for (let i = 0; i < n; i++) seg.push([id[i], id[(i + 1) % n], c.t]);
       } else for (const w of walls(c)) {
         const ax = c.x + w.a[0], ay = c.y + w.a[1], bx = c.x + w.b[0], by = c.y + w.b[1], ho = Math.abs(by - ay) < 1e-9, p0 = ho ? ax : ay, p1 = ho ? bx : by, lo = Math.min(p0, p1), hi = Math.max(p0, p1), tol = 0.02 * h;
@@ -394,7 +413,7 @@
       return best && best.ex < 1e-5 ? best : null;
     }
     function washerRing(w) {   /* points [dx, dy, weight] (weights sum to 1) of a uniform pressure over the ring ri..ro: 4 equal-area rings × 16 */
-      const ro = w.ro, ri = Math.max(0, Math.min(w.ri || 0, 0.95 * ro)), nr = 4, na = 16, o = [], A = ro * ro - ri * ri;
+      const ro = w.ro, ri = Math.max(0, Math.min(w.ri || 0, 0.9 * ro)), nr = 4, na = 16, o = [], A = ro * ro - ri * ri;
       for (let i = 0; i < nr; i++) { const a = Math.sqrt(ri * ri + A * i / nr), b = Math.sqrt(ri * ri + A * (i + 1) / nr), r = 2 / 3 * (b * b * b - a * a * a) / (b * b - a * a);   /* centroid radius */
         for (let k = 0; k < na; k++) { const f = 2 * Math.PI * (k + 0.5 * (i % 2)) / na; o.push([r * Math.cos(f), r * Math.sin(f), 1 / (nr * na)]); } }
       return o;
@@ -409,6 +428,9 @@
       else if (!P.shape || P.shape === 'rect') { if (!(P.B > 0) || !(P.N > 0)) bad('plate size must be positive');
         const sx = ax.slice(), sy = ay.slice(); if (c && c.kind === 'round') { const r = (c.D - c.t) / 2; for (const f of [-1, 0, 1]) { sx.push(c.x + f * r); sy.push(c.y + f * r); } }
         cutX = lines(P.B, h, cutX, hf, sx); cutY = lines(P.N, h, cutY, hf, sy); mesh = rectMesh(cutX, cutY); }
+      else if (P.shape === 'circle') { if (!(P.D > 0)) bad('plate diameter must be positive'); const con = c && c.kind === 'round' && Math.hypot(c.x, c.y) < 1e-9, rw = con ? (c.D - c.t) / 2 : 0;
+        if (rw && !(c.D < P.D)) bad('the column extends beyond the plate');
+        mesh = discMesh(P.D, h, hf, rw, (model.anchors || []).map(a => Math.hypot(a.x, a.y))); if (con) c.facets = mesh.n; else if (c && c.kind !== 'round') { cutX = lines(P.D, h, cutX, hf, ax); cutY = lines(P.D, h, cutY, hf, ay); } }   /* the nodes of straight walls; the plate mesh does not follow them */
       else bad('plate shape ' + P.shape);
       const cache = new Map(); mesh.box = []; mesh.Q = [];
       mesh.el.forEach(n => { const X = n.map(i => mesh.xy[i]), x = X.map(p => p[0]), y = X.map(p => p[1]); mesh.box.push([Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]);
@@ -431,11 +453,11 @@
         for (let i = 0; i < n; i++) for (const [a, f] of T[i]) for (let j = 0; j < m; j++) K[a * m + j] += f * H[i * m + j];
         col = { c, st, cs, nodes, T, K, m, ref }; cl.push(nodes.concat([ref]));
       }
-      /* anchors: mean displacement of the ring */
-      const ring = (model.anchors || []).length ? washerRing(model.washer || { ro: 1, ri: 0 }) : [];
-      const anchors = (model.anchors || []).map(a => { const f = new Map(); let tot = 0;
-        for (const [dx, dy, w] of ring) { const L = locate(mesh, a.x + dx, a.y + dy); if (!L) continue; tot += w; mesh.el[L.e].forEach((n, i) => { if (Math.abs(L.N[i]) > 1e-12) f.set(n, (f.get(n) || 0) + w * L.N[i]); }); }
-        if (!(tot > 0)) bad('an anchor is off the plate'); const nodes = [...f.keys()]; cl.push(nodes); return { x: a.x, y: a.y, nodes, f: Float64Array.from(nodes, n => f.get(n) / tot), off: 1 - tot }; });
+      /* anchors: mean displacement of the ring; the ring is cut down to the edge distance, so it stays centred on the anchor */
+      const wsh = model.washer || { ro: 1, ri: 0 }, edge = a => model.mesh ? Infinity : P.shape === 'circle' ? P.D / 2 - Math.hypot(a.x, a.y) : Math.min(P.B / 2 - Math.abs(a.x), P.N / 2 - Math.abs(a.y));
+      const anchors = (model.anchors || []).map(a => { const f = new Map(), ed = edge(a); let tot = 0; if (!(ed > 0)) bad('an anchor is off the plate');
+        for (const [dx, dy, w] of washerRing({ ro: Math.min(wsh.ro, ed), ri: wsh.ri })) { const L = locate(mesh, a.x + dx, a.y + dy); if (!L) continue; tot += w; mesh.el[L.e].forEach((n, i) => { if (Math.abs(L.N[i]) > 1e-12) f.set(n, (f.get(n) || 0) + w * L.N[i]); }); }
+        if (!(tot > 0)) bad('an anchor is off the plate'); const nodes = [...f.keys()]; cl.push(nodes); return { x: a.x, y: a.y, nodes, f: Float64Array.from(nodes, n => f.get(n) / tot) }; });
       const sym = symbolic(size, cl), dof = (n, d) => sym.off[n] + d, N = sym.N;
       const fixed = new Uint8Array(N); (model.fix || []).forEach(([n, d]) => { fixed[dof(n, d)] = 1; });
       const at = groups => { const p = place(sym, groups); let q = 0; for (const g of groups) for (let i = 0; i < size[g]; i++, q++) if (fixed[sym.off[g] + i]) p.pos[q] = -1; return p; };
@@ -624,9 +646,41 @@
       if (S.col) { const c = S.col, xb = new Float64Array(c.cs.n); for (let i = 0; i < c.cs.n; i++) { let s = 0; for (const [a, f] of c.T[i]) s += f * r.u[c.dof[a]]; xb[i] = s; } o.stub = { xyz: c.st.xyz, el: c.st.el.map(e => e.n), d: c.cs.recover(xb) }; }
       return o;
     }
-    return { build, solve, autoMesh, stubHeight, fields, shellK, reaction, returnMap: (mt, a) => { returnMap(mt, ...a); return Object.assign({}, RM); }, _: { quad, symbolic, factorize, place, solveL, stubMesh, condense, rectMesh, lines, washerRing, LZ, LW } };
+    /* ---------------------------------------------------------------- a whole analysis: every load on one mesh, and the mesh check
+       job = { model (without h, hf), loads: [{ name, P, Vx, Vy, Mx, My, T }], mesh: { hf } | null (null: automatic), limit (0.05),
+               maxLevel (2), fields (true: nodal values for plots) }
+       The governing load is the one with the largest anchor tension (without any tension: the largest bearing pressure, else the
+       largest force in an anchor). It is solved again on a mesh 1.5 × coarser and one 1.5 × finer; the change of its largest anchor
+       tension from the mesh used to the finer one must not be above `limit`. Automatic: while it is, every load is solved again on
+       the finer mesh, at most maxLevel times.
+       runSteps is a generator that yields { at, n, name } before each solution (a page without a worker runs it step by step); run(job,
+       on) runs it through and calls on(at, n, name).
+       -> { ok (every load converged), mesh: { h, hf, level, auto, stats }, results: [per load], check: { load, coarse, used, fine, change, ok } } */
+    function* runSteps(job) {
+      const lim = job.limit || 0.05, auto = !job.mesh, maxLevel = auto ? (job.maxLevel === undefined ? 2 : job.maxLevel) : 0, base = auto ? autoMesh(job.model, 0) : { hf: job.mesh.hf, h: 2 * job.mesh.hf }, L = base.L || Math.max(job.model.plate.B || job.model.plate.D, job.model.plate.N || job.model.plate.D), n = job.loads.length;
+      const size = k => { const f = Math.pow(1.5, -k), hf = base.hf * f; return { hf, h: Math.min(base.h * f, L / 6) }; }, prep = new Map();
+      const at = k => { if (!prep.has(k)) prep.set(k, build(Object.assign({}, job.model, size(k)))); return prep.get(k); };
+      const slim = (S, r, f) => { const o = {}; for (const k of ['converged', 'reason', 'lambda', 'iterations', 'steps', 'lambdaY', 'T', 'sumT', 'C', 'xc', 'yc', 'smax', 'smaxAt', 'Abear', 'epMax', 'epAt', 'vmMax', 'vmAt', 'vmElastic', 'tauMax', 'wMax', 'wMin', 'yielded', 'load', 'eq', 'H']) o[k] = r[k]; if (f && job.fields !== false) o.fields = fields(S, r); return o; };
+      let done = 0, total = n + 2; const say = i => ({ at: done, n: total, name: job.loads[i].name }), one = (k, i, f) => { const S = at(k), r = slim(S, solve(S, job.loads[i], job.opt), f); done++; return r; };
+      const tMax = r => Math.max(0, ...r.T), sum = (k, r) => Object.assign(size(k), { elements: at(k).stats.elements, dof: at(k).stats.dof, converged: r.converged, reason: r.reason, T: tMax(r), epMax: r.epMax, smax: r.smax });
+      let level = 0, results = [], check = null, prev = null; for (let i = 0; i < n; i++) { yield say(i); results.push(one(0, i, true)); }
+      for (;;) {
+        if (!n || results.some(r => !r.converged)) break;
+        const tm = results.map(tMax), w = Math.max(...tm) > 1e-6 ? tm : results.some(r => r.smax > 0) ? results.map(r => r.smax) : results.map(r => Math.max(...r.T.map(Math.abs))), g = w.indexOf(Math.max(...w)), key = r => Math.max(...tm) > 1e-6 ? tMax(r) : w[g] === results[g].smax ? r.smax : Math.max(...r.T.map(Math.abs));
+        const used = results[g]; let coarse; if (prev && prev.level === level - 1) coarse = prev.results[g]; else { yield say(g); coarse = one(level - 1, g); } yield say(g);
+        const fine = one(level + 1, g), change = fine.converged ? Math.abs(key(fine) - key(used)) / Math.max(Math.abs(key(fine)), 1e-9) : Infinity;
+        check = { load: g, name: job.loads[g].name, by: Math.max(...tm) > 1e-6 ? 'T' : w[g] === used.smax ? 'smax' : 'force', coarse: sum(level - 1, coarse), used: sum(level, used), fine: sum(level + 1, fine), change, limit: lim, ok: change <= lim };
+        if (check.ok || level >= maxLevel) break;
+        prev = { level, results }; level++; total += n + 1; results = []; for (let i = 0; i < n; i++) { yield say(i); results.push(one(level, i, true)); }
+      }
+      return { ok: n > 0 && results.every(r => r.converged), mesh: Object.assign(size(level), { level, auto, stats: at(level).stats, H: at(level).col ? at(level).col.c.H : 0 }), results, check };
+    }
+    function run(job, on) { const g = runSteps(job); for (;;) { const q = g.next(); if (q.done) return q.value; if (on) on(q.value.at, q.value.n, q.value.name); } }
+    return { build, solve, run, runSteps, autoMesh, stubHeight, fields, shellK, reaction, returnMap: (mt, a) => { returnMap(mt, ...a); return Object.assign({}, RM); }, _: { quad, symbolic, factorize, place, solveL, stubMesh, condense, rectMesh, discMesh, lines, washerRing, LZ, LW } };
   }
   const api = factory();
-  api.workerSource = () => 'self.SharedPlateFea=(' + factory.toString() + ')();';
+  /* a worker that defines the API and answers { id, job } with { id, at, n, name } (progress) and { id, out } or { id, error } */
+  api.workerSource = () => 'self.SharedPlateFea=(' + factory.toString() + ')();' +
+    'self.onmessage=function(e){var d=e.data;if(!d||!d.job)return;try{self.postMessage({id:d.id,out:self.SharedPlateFea.run(d.job,function(i,n,name){self.postMessage({id:d.id,at:i,n:n,name:name});})});}catch(x){self.postMessage({id:d.id,error:String(x&&x.message||x)});}};';
   root.SharedPlateFea = api;
 })(typeof window !== 'undefined' ? window : self);

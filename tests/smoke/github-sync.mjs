@@ -90,7 +90,7 @@ await p.click('#spGhDlg [data-gh=close]');
 await until(() => p.evaluate(() => !!document.querySelector('#spLibDlg [data-ghx=upall]')), 8000, 'first-connect offer');
 assert.match(await dlgText(), /upload the 2 projects saved in this browser/);
 await p.click('#spLibDlg [data-ghx=upall]');
-await until(() => gh.files.size === 2, 10000, 'upload all');
+await until(() => [...gh.files.keys()].filter(k => !k.includes('/.presence/')).length === 2, 10000, 'upload all');
 await until(async () => (await statusOf('Footing A')) === 'synced' && (await statusOf('Footing B')) === 'synced', 8000, 'synced status');
 assert.equal(await ls(T.list), rawOwn);   // the tool's list is untouched
 ok('first connect: Upload all -> both on GitHub; status synced; the tool\'s list unchanged');

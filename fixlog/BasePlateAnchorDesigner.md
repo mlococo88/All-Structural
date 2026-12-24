@@ -5924,3 +5924,265 @@ Engineer-approved overnight job (2026-11-02): phone layout at 390 / 768 px and r
 - **Governing provision:** none (display only).
 - **Check case:** `node tests/smoke/phone-layout.mjs --tool bpad` (ok 390 / 768, 21 views each); `node tests/smoke/bpad-popout.mjs` (ok); `node tests/smoke/list-input.mjs --part bpad` (results, page text and saved data identical, default and custom); `node tests/check-syntax.mjs`.
 - **Other copies:** none.
+
+## 2026-12-22 — PR: claude/bp-fea-tool-1222 (BPFEA PR 2) — plate finite element analysis (3D shell) as an option; with it on, the higher of FEA and rigid-plate anchor forces governs   [CALC; off by default: nothing changes until it is turned on]
+- **Why (engineer, 2026-12-22):** "Can a full 3d fea analysis be added for the backplate analysis?" → "Build, FEA governs"; "Will it auto mesh?" → yes, fully automatic, with an optional size.
+- **Where:** `BasePlateAnchorDesigner.html`, block "BPFEA" after `drawForceMap` (`bpFeaIn`, `bpFeaJob`, `bpFeaState`, `bpFeaAttach`, `bpFeaChecks`, `bpFeaFlag`, `bpFeaRun`, `bpFeaTick`, `bpFeaInputs`, `buildFeaTab`, `bpFeaPlot`, `bpFea3D`); `shared/plate-fea.js` (new `run` / `runSteps`: all loads on one mesh with the mesh check and automatic refinement; the washer ring is cut down to the edge distance; worker message handler). Smoke `tests/smoke/bpad-fea.mjs`. Manual 0.3.1, 4A.2, new 4A.7. HANDOFF.md §4.12 comment.
+- **Input:** Distribution → 7. Anchor Force Distribution: on / off, mesh (Automatic, or an element size kept between max(t/4, L/60) and L/8), column wall thickness for HSS and custom columns (their list has none; 0.233 in, 1/4 in nominal, is assumed and flagged until entered).
+- **Saved data:** one new optional object `S.forceModel.fea = { on, mesh, hf, tw }`, written only when the engineer touches the option; absent = off. Results are never saved. Old saves open unchanged.
+
+### Governing rule (how the checks use it)
+- `computeAll()` ends with `bpFeaAttach(combos)`. With the option on and a result for the current inputs, every combination c gets a twin after the rigid-plate ones: `{ ...c, name: c.name + " (FEA)", ci: its index in CC.combos, baseCi: the index in S.combos, fea: result, na: null, perAnchor with the FEA tensions, Tu_group, Tmax_anchor, nT_dist, eccN… }`. All checks loop over `CC.combos` and keep the largest ratio, so the higher set governs and turning the option on can never lower a ratio (smoke test).
+- Before (inside `computeAll`): the tension-group lines `const tens = perAnchor.filter(p=>p.t>1e-9); … nT_dist=tens.length`. After: the same lines in `bpTensGroup(perAnchor)`, called for both sets. Before (inside `naAnchorForces`): `Ka=Es*Ase/hef`, `Kc=Econc/D`, `D` from the input. After: the same expressions in `bpKaKc(S_)`, used by the rigid solve and the FEA. Both are moves without change (identity runs below).
+- `standoffCompressionCheck`: the elastic bolt group `P/n ± M·c/Σc²` stays for the rigid combinations; a twin uses its own rod forces (`c.fea? c.perAnchor[i].t`).
+- Consumers that index `S.combos` by the governing combination now use `bpGovBase()` (load editor table, input echo, elevations, 3-D view, drawings, Validation, PROFIS export). The report's "identical factored actions" collapse treats a twin as different from its rigid combination.
+- Shear per anchor, shear cases and torsion: unchanged, not from the FEA. DG1 bearing: unchanged (same loads); DG1 plate thickness: also run with the FEA tension.
+- New rows with the option on: **Plate FEA: plastic strain** = peak ε_p / 5 % (over every combination, and the governing one on the finer mesh); **Plate FEA: mesh check** = change of the largest anchor tension to the next finer mesh / 5 %.
+- **Never silent:** not run, stale, cancelled, impossible (circular plate, column beyond the plate, file missing) or failed → no twins, a row "Plate FEA: no result — NOT RUN", a red box on the Summary, FEA tab and Report ("The anchor checks shown use the rigid-plate forces only"), the overall line "NOT a complete pass", the check column "FEA not run", and an `error` instead of ratios to Light Pole and Sign Post. A combination that does not converge gets no twin and fails the strain row. The sensitivity study runs on the rigid forces and says so.
+
+### Model passed to the solver
+Plate B × N × t at its centre, F_yd = 0.9·F_y, E = 29,000 ksi, ν = 0.3; column at (e_x, e_y) with the ENTERED loads at its centroid (not `bpColEccCombo`'s, so the eccentricity counts once); K_a, K_c as above, K_c = 0 and two-way anchors for an open stand-off; washer ring: outside radius min(W/2, F/2 + t_w), inside radius d_h/2; W8 flange and web thicknesses from AISC v16.0 (as `shared/aisc-w.js`). Runs in a Web Worker made from a Blob (works from file://), else step by step in the page; starts 0.7 s after the last input change; Cancel; cached in memory by the inputs that matter.
+
+### Governing provisions
+- ACI 318-19 §17.2.1 and R17.2.1 (p. 234): anchor forces by elastic analysis, the usual distribution assumes a stiff attachment. AISC 360-16 App. 1 §1.3.3a (p. 16.1-191): 0.9·F_y in an inelastic analysis. AISC 360-16 Commentary K (p. 16.1-462): peak strain 0.02/T for T × T × T shell elements in HSS connections; shown for comparison (amber), not a check. All three read in the references folder.
+- 5 % strain limit: EN 1993-1-5 Annex C practice, labelled as not an AISC limit. EN 1993-1-5 and AISC DG1 are not in the references folder: not verified there.
+
+### Check case (22 × 22 in A36 plate, W12X65, 4 anchors 1 in F1554-36 at ±8.5 in, h_ef = 12 in, 40 × 40 pedestal, P = −20 kip, M_x = 1200 kip-in)
+| | option off (= before) | on, t = 1.5 in | on, t = 1.0 in |
+|---|---|---|---|
+| T_max, kip | 27.68 | 31.62 | 42.18 |
+| Steel tension (φN_sa = 0.75 × 0.606 × 58 = 26.36 kip) | 1.050 | 1.199 | 1.600 |
+| Pullout | 0.823 | 0.940 | 1.255 |
+| Concrete breakout, tension | 1.411 | 1.612 | 2.151 |
+| Interaction | 1.411 | 1.612 | 2.151 |
+| Plate bending (DG1) | 0.917 (1.376 at t = 1.0) | 0.917 | 1.376 |
+| Plastic strain / mesh change | – | 0.06 % / 0.02 % | 1.4 % / 2.2 % |
+- **Hand, t = 1.5:** ΣT − C = 2(31.62) − 83.24 = −20.00 kip = P. ΣT·y − C·y_C = 2(31.62)(8.5) − 83.24(−7.959) = 537.5 + 662.5 = 1200.0 kip-in = M_x. Steel ratio 31.62/26.36 = 1.199.
+- **Thick-plate limit** (stiffness × 1000): the tool's own rigid solve within 0.1 % for W, rectangular, round and custom columns, biaxial, uplift, eccentric, grouted and open stand-off (smoke test).
+- **Second OpenSees comparison** (20 × 20 × 1.5, P = −70, V = 15/6, M = 180/300, point anchors at ±8/±7.5): 0.873 / 0 / 3.593 / 0 kip, here 0.876 / 0 / 3.611 / 0; the rigid plate gives far less there, so in nearly fully bearing cases the relative change is large while the forces are small.
+### How verified
+- Option off: `node tests/bpad-circle.mjs`, `bpad-circsq.mjs`, `bpad-profis.mjs` (computed results and report text of the default, the PROFIS cases and the comparison cases in several variants, origin/main against this branch): identical.
+- `tests/smoke/bpad-fea.mjs` (above), `tests/engine/plate-fea.test.mjs` with new cases for `run`; Save PDF with the option on (46 pages, every equation set, chapter "Plate FEA" with tables, equations and contour figures).
+### Open items
+- Circular plates: next PR; until then the option says it cannot analyse them and the design does not read as passing.
+- Column stiffeners: pending log. The combinations double in the Report while "Every combination worked" is chosen.
+- Not touched: in the Save PDF, the Summary's "Worked in" column prints the tab id ("tabPlate") instead of the link text (already so on main; pending log).
+
+## 2026-12-22 — PR: claude/bp-fea-circle-1222 (BPFEA PR 3) — plate finite element analysis for circular plates (double-nut pole base)   [CALC with the option on; option off unchanged]
+- **Where:** `bpFeaJob()`: `const circ=bpCircPlate();`, plate `{shape:"circle", D}` instead of the message "covers rectangular plates only"; the column must lie inside the plate circle; `bpFeaPlot` / `bpFea3D` draw the circle; wording on the tab and in Manual 4A.7. Everything else (twins, checks, flags, mesh check, Report) as for rectangular plates. A circular plate always has an open stand-off in this tool, so there is no bedding and the rods take tension and compression.
+- **Governing provisions:** as BPFEA PR 2. The bending-line check of the plate (`plateBendingLTS`) stays and also runs with the FEA rod forces.
+- **What to expect:** with a round pole at the centre and equally spaced rods, symmetry makes the elastic FEA rod forces equal to the bolt group for any plate thickness; the analysis then adds the plate's stress and plastic strain. The rod forces change when the plate yields, or for a column that is not round or not at the centre.
+- **Check case:** Ø24 in plate, HSS10.750 round (t = 0.349 in), 8 rods 1 in on BC 19 in, θ₀ = 22.5°, clamped stand-off, P = −10 kip, M_x = 900, M_y = 300 kip-in. By hand rod 1 at (8.777, 3.635): −10/8 + 900·3.635/361 − 300·8.777/361 = 0.519 kip. t = 2 in: FEA = bolt group. t = 1 in (yields from 40 % of the load; default wall 0.233 in): T_max 23.65 → 22.35 kip on rod 3, rod 4 15.11 → 17.26 kip, ΣT 56.89 → 58.86 kip; plastic strain 2.8 % on the mesh used, 5.5 % on the finer one → the strain check FAILS.
+- **How verified:** engine tests (`fixlog/shared-plate-fea.md`), `tests/smoke/bpad-fea.mjs` (circular cases), option off: the identity scripts `tests/bpad-*.mjs`.
+
+## 2026-12-22 — PR: claude/bp-default-1222 (BPDEF, BPFEA PR 4) — the default project can be built; warning for an anchor under the column   [default of NEW projects changes; saved projects and formulas unchanged]
+- **Problem:** the default 18 × 18 plate has its anchors at ±6 in (edge distances 3 in), and the default column was a W12X65 (b = 12.0, d = 12.1, t_f = 0.605): the flange tips end at x = ±6.0 and the flanges run from y = 5.445 to 6.05, so every anchor stood on a flange tip. That cannot be built, and nothing in the tool said so.
+- **Before / after** (`defaultState()`, anchor text `/* d along y, b along x */`): `col:{ shapeType:"W", shape:"W12X65", custom:false, d:12.1, b:12.0 }` → `col:{ shapeType:"W", shape:"W10X33", custom:false, d:9.73, b:7.96 }`. Only the column changes: the plate, anchors, pedestal and loads stay, so every anchor result stays. Clearance: the 3 × 3 in plate washers (AISC DG1 Table 2.3 size for a 1 in rod, as the drawings use) start at 4.5 in, the flange tips end at 3.98 in: 0.52 in.
+- **Default project, results:** Base Plate Bending 0.662 → **0.894** (t_req 0.993 → 1.341 in of 1.5 in); every other check identical (bearing 0.368, steel tension 0.145, pullout 0.114, breakout T 0.264, steel shear 0.737, breakout V 1.126, pryout 0.186, interaction 1.328).
+- **By hand** (AISC DG1 cantilevers): m = (N − 0.95d)/2 = (18 − 0.95·9.73)/2 = 4.378 in; n = (B − 0.8b_f)/2 = (18 − 0.8·7.96)/2 = 5.816 in (before: 3.253 and 4.200). 0.9D+1.0W governs (P = 40 kip compression, M_x = 180, M_y = 300 kip-in), side +x. The rigid plane of the tool gives 1.029 ksi at the compressed corner (9, −9), falling 0.0837 ksi/in along x: M = 1.029·5.816²/2 − 0.0837·5.816³/6 = 14.66 kip-in/in, t = √(4·14.66/(0.9·36)) = 1.345 in (before, ℓ = 4.200: 8.04 kip-in/in, 0.996 in). The tool takes its strip at the centre of the outer row of its 100 × 100 bearing grid: 14.57 and 1.341 in (before 7.99 and 0.993 in).
+- **Saved data (§5):** `mergeState()`: a save (anything but `{}`, a new project) that lacks a `col` field gets the old default for it (`W12X65`, 12.1, 12.0), so no saved or imported project changes column. No key or format change.
+- **Warning (new):** `bpColClash()`, called in `validateInputs()`: the nut / washer over each anchor (`bpHw().top`: square plate washer or round F436 washer, as drawn) against the column in plan: W = two flanges and the web (anchors between the flanges are fine), round tube = circle, rectangular tube and custom outline = the outline including its inside. Text: "Anchors 1, 2, … overlap the column (…) in plan …: it cannot be installed like this." Geometry only; no result uses it. Saved projects with such a layout now show the warning, their results are unchanged.
+- **How verified:** new `tests/smoke/bpad-default.mjs`: the new default, saved projects with and without a column, 11 overlap cases by hand. origin/main against this branch with the old column on both sides: `tests/bpad-circle.mjs` (40 projects), `bpad-circsq.mjs`, `bpad-profis.mjs`: identical. Those three scripts built their projects from `defaultState()`; they now set the old column, and leave the new overlap warning out of the comparison (their ±6 in anchors do stand on the W12X65 flange tips, so it appears). `tests/smoke/bpad-fea.mjs` names its W12X65 explicitly. Two shared smokes compare the default project with an older commit, so both sides now start with the W10X33: `tests/smoke/list-input.mjs` (RLI18, `fixlog/shared-list-input.md`) and `tests/smoke/project-library.mjs --tool baseplate` (`seed`).
+- **Code:** `mergeState()`, after `if(oldHead) out.anchor.head=oldHead;`; `bpColClash()`, before `let VALIDATION=`; the warning in `validateInputs()`, before `if(Math.min(g.ca_x_pos,…)<1.5*A.dia)`:
+```js
+  /* BPDEF (2026-12-22): the default column changed; a save (anything but a new project, {}) that lacks a column field was designed with the old one */
+  if(st && Object.keys(st).length){ const oc={shapeType:"W",shape:"W12X65",custom:false,d:12.1,b:12.0}, sc=(st.col&&typeof st.col==="object")? st.col : {};
+    Object.keys(oc).forEach(k=>{ if(sc[k]===undefined) out.col[k]=oc[k]; }); }
+
+function bpColClash(){
+  const hw=bpHw(), r=hw.top.W/2, sq=hw.top.kind==="plate" && !bpCircPattern(), cd=colDims(), ex=+S.plate.exc_x||0, ey=+S.plate.exc_y||0, w=wshapeOf(S.col.shape), isW=!S.col.custom && S.col.shapeType==="W", q=isW? ((w.tf&&w.tw)? [w.tf,w.tw] : BPFEA_W8[w.name]) : null;
+  const round=!S.col.custom && !isW && hssOf(S.col.shape).kind==="HSSround", rects=q? [[-cd.b/2,cd.b/2,cd.d/2-q[0],cd.d/2],[-cd.b/2,cd.b/2,-cd.d/2,-cd.d/2+q[0]],[-q[1]/2,q[1]/2,-cd.d/2,cd.d/2]] : [[-cd.b/2,cd.b/2,-cd.d/2,cd.d/2]], tol=1e-6;
+  /* distance from (x, y) to a rectangle or, for a square washer, whether the two rectangles overlap */
+  const hit=(x,y,[x0,x1,y0,y1])=>{ const dx=Math.max(x0-x,0,x-x1), dy=Math.max(y0-y,0,y-y1); return sq? dx<r-tol && dy<r-tol : Math.hypot(dx,dy)<r-tol; };
+  return anchorCoords().map((p,i)=>{ const x=p.x-ex, y=p.y-ey; if(!round) return rects.some(k=>hit(x,y,k))? i+1 : 0;
+    const nx=sq? Math.max(Math.abs(x)-r,0) : 0, ny=sq? Math.max(Math.abs(y)-r,0) : 0; return (sq? Math.hypot(nx,ny) : Math.hypot(x,y)-r)<cd.b/2-tol? i+1 : 0; }).filter(n=>n);
+}
+
+  { const cl=bpColClash(), hw=bpHw();   /* BPDEF */
+    if(cl.length) warns.push("Anchor"+(cl.length>1?"s ":" ")+cl.join(", ")+" with "+(cl.length>1?"their ":"its ")+fmt(hw.top.W,2)+" in "+(hw.top.kind==="plate"?"plate washer":"washer")+" overlap"+(cl.length>1?"":"s")+" the column ("+colDims().label+") in plan"+(S.col.custom||S.col.shapeType!=="W"?", or stand"+(cl.length>1?"":"s")+" inside its outline":"")+": it cannot be installed like this. Move the anchors (edge distances), enlarge the plate or change the column. The calculations do not account for it."); }
+```
+
+## 2026-12-22 — PR: claude/bp-profis-check-1222 (PFCK) — built-in PROFIS check tab: msa3a edges, front-row shear, notes   [check cases and text only; no design calculation changes]
+- **Where:** `VALIDATION_CASES` (msa3a, struct2v1, struct2v2), `runValidationCase()`, `buildValidationTab()`, Manual 0.35 and 5.2 (text).
+- **1. msa3a `setup()`, wrong edges.** The PROFIS coordinate table prints, for each anchor, its distance to all four edges (the importer's format example, `/* --- anchor coordinates table --- */`, is this very row: `1 -7.000 -7.000 7.000 21.000 6.000 20.000`). The case had taken anchor 1's row 7 / 21 / 6 / 20 as the edge distances of the group. 7 + 21 = 28 and 6 + 20 = 26 is the pedestal; with s = 14 in the other anchors are at 21 / 7 and 20 / 6: the group is centred, c_a = 7 / 7 / 6 / 6.
+  - Before: `s.conc.plate_off_x=7; s.conc.plate_off_y=7;` / `s.conc.ca_override=true; s.conc.ca_x_pos=7; s.conc.ca_x_neg=21; s.conc.ca_y_pos=6; s.conc.ca_y_neg=20;` / `s.conc.hefReduce=true;`
+  - After: the three lines removed (offset 0, no override, §17.6.2.1.2 applies by itself: all four edges are within 1.5h_ef = 18 in).
+- **2. Shear edge breakout row.** PROFIS reports the anchor row next to the edge; the tab compared it with the tool's governing Fig. R17.7.2.1b case, usually the rear row (Case 2).
+  - Before: `out["Shear edge breakout φVcbg"] = cap.sbk.phiVcbg*K;`
+  - After: `const condV=…, front=[{Vx:c.raw.Vx,Vy:0},{Vx:0,Vy:c.raw.Vy}]….map(v=>shearCases(v,condV))….r.cases.find(k=>k.row.index===0)…` (the lowest φV_cbg of the front row over the edges the two shear components point to; the larger component first when equal); `out["Shear edge breakout φVcbg (front row)"] = front? front.k.phiVcbg*K : null;`. The target rows have the same new name. `__aux.shear` carries the governing case, and `buildValidationTab()` prints it under the table: the row compared, the tool's own check (case, demand, φV_cbg, ratio), and the ratio with the whole shear on the front row.
+- **3. Notes.** msa3a has none (every row within 0.1 %). struct2v1: φN_cbg is explained by ψ_ec,N instead of the pedestal outline (pryout uses the whole outline and matches); the stand-off bending note no longer says that bearing under the plate explains the gap, since the PROFIS value is above what n = 0.5 can give. struct2v1 / v2: the shear note is gone (the row matches). struct2v2: the anchor-force note also names φN_cbg (with the PROFIS e′_N = 2.657 in and six anchors in tension: 0.70 × 3.61 × 0.653 × 0.97 × 9,238 = 14,786 lb = PROFIS). The box at the top of the tab and Manual 5.2 / 0.35 reworded to match.
+- **4.** `s.shear.dist="frontrow"` removed from the three cases (read nowhere).
+- **Provisions:** ACI 318-19 §17.6.2.1.1, §17.6.2.1.2, §17.6.2.3, §17.6.2.4, §17.7.2.1, Fig. R17.7.2.1b, §17.7.2.1.2, §17.7.3.
+- **Results (lb), before → after, PROFIS 3.1.34:**
+
+| Case, row | Before | After | PROFIS |
+|---|---|---|---|
+| msa3a φN_cbg | 39,545 (+3.8 %) | 38,080 | 38,080 |
+| msa3a φV_cpg | 79,090 (+3.8 %) | 76,161 | 76,161 |
+| msa3a φV_cbg | 18,057 (+127 %, rear row) | 7,962 (front row) | 7,962 |
+| struct2v1, v2 φV_cbg | 10,252 (+52 %, rear row) | 6,745 (front row) | 6,745 |
+| struct2v1 φN_cbg | 13,971 (+10 %) | unchanged | 12,680 |
+| struct2v1 φV_s^M | 967 (−14 %) | unchanged | 1,119 |
+
+- **By hand, msa3a** (f′_c 4,000 psi, cracked, φ 0.70): h_ef′ = max(7/1.5, 14/3) = 4.667 in; A_Nc = 28 × 26 = 728, A_Nco = 9 × 4.667² = 196 in²; ψ_ed,N = 0.7 + 0.3 × 6/7 = 0.957; N_b = 24√4000 × 4.667^1.5 = 15,302 lb; φN_cbg = 0.70 × 728/196 × 0.957 × 15,302 = 38,080 lb; φV_cpg = 2 × 38,080 = 76,161 lb. Front row toward +x: c_a1 = 7, A_Vc = 26 × 10.5 = 273, A_Vco = 4.5 × 49 = 220.5, ψ_ed,V = 0.7 + 0.3 × 6/10.5 = 0.871, V_b = 9√4000 × 7^1.5 = 10,542 lb, φV_cbg = 7,962 lb. Toward +y (c_a1 = 6): 8,502 lb. Rear row: c_a1 = 21 → h_a/1.5 = 20 (§17.7.2.1.2), A_Vc = 26 × 30 = 780, A_Vco = 1,800, ψ_ed,V = 0.76, V_b = 50,912 lb, φV_cbg = 11,737 lb.
+- **By hand, struct2v1:** front row c_a1 = 4.5, A_Vc = 19 × 6.75 = 128.25, A_Vco = 91.125, ψ_ed,V = 0.90, ψ_c,V = 1.4, V_b = 5,434 lb: φV_cbg = 6,745 lb. T = 5/6 ± 30 × 5/100 = 2.333 / 0.833 / −0.667 kip, e′_N = 5 × 2.333/3.167 − 2.5 = 1.184 in, ψ_ec,N = 0.809, A_Nc = 14.5 × 19 = 275.5: φN_cbg = 13,971 lb; 12,680 lb needs ψ_ec,N = 0.734 (e′_N = 1.814 in). Stand-off: M⁰_s = 2,337 lb-in, ℓ_b = 2.75 in (n = 0.5): 0.65 × 2 × 2,337/2.75 = 1,105 lb without any axial force; n = 0: ℓ_b = 2.375 in, × (1 − 2,333/18,788) = 1,120 lb.
+- **Not resolved:** struct2v1 needs its source report (Open item in `pending/BasePlateAnchorDesigner.md`).
+- **How verified:** new `tests/smoke/bpad-profis-check.mjs` (the hand values above worked in the test, every PROFIS target, the text on the tab). Design results unchanged: `tests/bpad-circle.mjs`, `bpad-profis.mjs`, origin/main against this branch, identical (they build msa3a from the tool's own case, so they now put its old entries back to compare the same project).
+
+## 2026-12-22 — PR: claude/bp-grout-input-1222 (BPGI) — blank, zero and negative inputs that could lower a ratio without a message   [input checks only; no formula, valid projects unchanged]
+- **Found by:** `tests/smoke/decimal-entry.mjs --tool bpad`: 6 console errors on main, `<rect> attribute height: A negative value is not valid`. The field Grout thickness takes −1.5 in (a minus sign, or the down arrow below 0) and the elevation's grout pad got a negative height, so the pad vanished and the plate was drawn too low. The same kind of value also ran through the checks.
+- **Sweep:** every number input of the input panel in 18 designs (flush, grouted, clamped and unclamped stand-off, custom column / edge override / fixed D, pole base, pier cage, chord square, tension bars per row / enclosing / wide / pedestal bars, hairpins per anchor / group / total length, shear bars, closed ties, strong grout, seismic, plate FEA), 540 field checks, each blank, 0 and negative; every ratio that fell without a new message:
+
+| Input (where it is used) | Bad value | Ratio that fell (sweep design) | Now |
+|---|---|---|---|
+| Grout f′c (grout on, plate bears) | negative | Concrete Bearing 0.368 → 0.000 | blocked, also for 0 and blank |
+| Grout thickness (grouted stand-off) | blank, 0, negative | Stand-off Bending 5.88 → 2.26, Interaction 19.28 → 4.01 | blocked |
+| Grout thickness (flush plate, grout f′c 10, concrete 6 ksi) | blank, 0, negative | Concrete Bearing 0.205 → 0.184 | negative blocked, 0 or blank a warning |
+| Stand-off air gap e_b (clamped / not clamped / pole base) | blank, 0, negative | Stand-off Bending 8.73 → 2.38 / 20.64 → 7.94 / 21.97 → 5.99 | negative blocked, 0 or blank a warning (the Light Pole hand-off sends 0 when its clear stand-off is not entered) |
+| Foundation depth D (fixed value) | blank, 0, negative (0.1 was used) | Steel Tension 0.145 → 0.007, Pullout 0.021 → 0.001, Breakout T 0.264 → 0.013 | blocked |
+| Tension bars, spacing | blank, 0, negative | Anchor Reinf. Tension 0.032 → 0.024, Development 0.985 → 0.909 | blocked |
+| Tension bars, clear cover | negative | Anchor Reinf. Tension ∞ → 0.382, Development 1.423 → 0.857 | blocked; 0 or blank a warning |
+| Tension bars, top cover to bar end | blank, 0, negative | Development 1.624 → 1.327 | negative blocked, 0 or blank a warning |
+| Pedestal ties, clear cover | blank, 0, negative (0 was used) | Pedestal Ties 2.000 → 1.000, Anchor Reinf. Shear 0.449 → 0.299 | warning |
+| Pedestal bars, top below the surface | blank, 0, negative (0 was used) | Development 0.623 → 0.568 | warning |
+| Pedestal ties, vertical spacing | blank, 0, negative (1 was used) | Pedestal Ties 2.000 → 1.000, Anchor Reinf. Shear 0.449 → 0.299 | warning names the value used |
+| Tension bars, quantity and gauge | blank, 0, negative (1 and 0.5 were used) | Development 0.985 → 0.844; 1.556 → 1.479 | warning names the value used |
+| Shear hairpins, quantity | blank, 0, negative (1 was used) | Hairpin Shear 0.898 → 0.449 | warning names the value used |
+| Bolts along x, y | blank, 0, negative (1 was used) | Breakout T 0.264 → 0.173, Breakout V 1.126 → 1.050 | warning names the value used |
+
+- **Left as they are:** signed inputs (column eccentricities, plate offsets, bar set offsets, loads, bolt rotation 0°), and the plate FEA inputs: the element size is kept between its limits (effect on a ratio below 0.001) and a column wall of 0 means the stated default.
+- **Where:** new `bpInputGuard(bad,warns)`, called in `validateInputs()` after the list of the eight inputs always needed, so its sizes join "Missing, zero or negative input: … A blank field is read as 0." (blocking). New `BPTYPED` / `bpTyped()` and the input / blur listeners of `numInput()`; the messages are added in `validateInputs()` before the chord-square warning. Elevation: `tgD=max(t_g,0)`. Load generator: S_DS ≤ 0 and Ω₀ < 1 are refused when a set uses them; a cleared S_DS or Ω₀ shows the value in use again; a cleared load is 0 (before: the field was blank and the old load stayed in use).
+- **Only what the design uses:** an air gap on a flush plate, a grout f′c with the grout off or an open stand-off, D with "D from h_ef", and reinforcement inputs with the reinforcement off say nothing.
+- **Saved data (§5):** no change; `BPTYPED` is not saved. Results are not changed: the check adds messages, and a blocked design shows no results, as for the other missing inputs.
+- **Provisions:** ACI 318-19 §17.7.1.2.1 (grout pad factor), §20.5.1.3 (specified cover), §25.4.2.4 (c_b), §10.7.6.1.6 (ties at anchors); AISC DG1 (bearing on grout).
+- **Check case (by hand):** default project, grout f′c = −5 ksi: φf_p = 0.65 × 0.85 × (−5) = −2.76 ksi, so every bearing ratio was negative and the summary kept its start value 0.000 (with +5 ksi: 1.017/2.7625 = 0.368). Now: "Missing, zero or negative input: grout f'c = -5 ksi."
+- **How verified:** new `tests/smoke/bpad-input-guard.mjs` (keyboard entry, unused inputs, leaving a field, unfinished numbers, the generator); the sweep repeated: only signed inputs, the bolt rotation and the FEA element size are left; `decimal-entry --tool bpad` passes for the first time. Valid projects unchanged: `tests/bpad-circle.mjs`, `bpad-circsq.mjs`, `bpad-profis.mjs`, `list-input --part bpad`, `project-library --tool baseplate`, and the other smokes that load the page.
+- **Code:**
+```js
+/* BPGI (2026-12-22): a number field that was left blank, or whose own limit changed the typed value ("Bolts along y" 0 → 1), says so in the
+   input messages until a usable value is typed. Not saved; dropped when another project or an undo replaces S. */
+const BPTYPED={};
+function bpTyped(i,k,v){ const used=i.__bpadGet(); if(!isNaN(v) && Math.abs(v-used)<=1e-9*Math.max(1,Math.abs(v))){ delete BPTYPED[k]; return; }
+  const l=i.closest(".fRow"), b=l&&l.querySelector("label"); BPTYPED[k]={S,lab:b? b.textContent : "A number field",txt:i.value.trim(),used,get:i.__bpadGet}; }
+
+/* numInput() */
+  i.__bpadSet=set; i.__bpadGet=get;   /* refreshAll() may keep this node and hand it the setter of its rebuilt twin */
+  i.addEventListener("input",()=>{
+    window.__editingKey=k; window.__editingRaw=i.value;
+    const v=parseFloat(i.value); i.__bpadSet(isNaN(v)?0:v); bpTyped(i,k,v); refreshAll();
+  });
+  i.addEventListener("blur",()=>{ if(window.__editingKey===k){ window.__editingKey=null; window.__editingRaw=null; }
+    /* BPGI: on leaving, the field shows the value in use (not a blank or a value it did not accept). Not during a rebuild, which moves this node. */
+    setTimeout(()=>{ if(document.activeElement===i || !i.isConnected) return; const g=i.__bpadGet(), q=BPTYPED[k];
+      if(g!=null && parseFloat(i.value)!==+g) i.value=g; if(q && q.txt==="" && !q.used){ delete BPTYPED[k]; validateInputs(); } },0); });
+
+/* BPGI (2026-12-22): inputs that only some designs use. Before, a blank, zero or negative value ran through the checks without a message and
+   could LOWER a ratio (a stand-off gap ≤ 0 is a zero lever arm, a negative grout f'c a bearing ratio of 0, a rebar spacing ≤ 0 is left out of c_b).
+   Only what the design uses is checked: sizes that must be positive block, a zero cover is a warning. Signed inputs (offsets, eccentricities,
+   loads) are not touched. Results are not changed. */
+function bpInputGuard(bad,warns){
+  const G=S.grout||{}, so=S.standoff||{}, F=S.forceModel||{}, T=S.tRebar||{}, D=S.ped||{}, K=(S.conc&&S.conc.cage)||{}, open=so.type==="clamp"||so.type==="noclamp";
+  const pos=(n,v,u)=>{ if(!(isFinite(v) && +v>0)) bad.push(n+" = "+(v===undefined||v===null||v===""?"(blank)":v)+" "+u); };
+  const cover=(n,v,why)=>{ if(+v<0) bad.push(n+" = "+v+" in"); else if(!(+v>0)) warns.push(n+" is 0 or blank: "+why); };
+  if(open){   /* 0 is a warning: the Light Pole hand-off sends 0 when its clear stand-off is not entered */
+    if(+so.z<0) pos("stand-off air gap e_b",so.z,"in");
+    else if(!(+so.z>0)) warns.push("Stand-off air gap e_b is 0 or blank: the exposed rods are checked with a lever arm without any gap"+((so.zBasis||"mid")==="mid"?" (half the plate thickness only)":"")+", which gives a low Stand-off Bending ratio. Enter the clear distance from the concrete to the underside of the plate.");
+  }
+  else {
+    if(so.type==="grout" || (G.present && +G.tg<0)) pos("grout thickness t_g",G.tg,"in");
+    else if(G.present && !(+G.tg>0)) warns.push("Grout is turned on with a thickness of 0 or blank. The 0.80 factor on steel shear and the grout strength stay in the checks, but the load does not spread through the pad. Enter the thickness, or turn the grout off.");
+    if(G.present) pos("grout f'c",G.fc_grout,"ksi");
+    if(F.method!=="elastic" && F.foundDepthMode==="fixed" && !(+F.foundDepth>0.1)) pos("equivalent foundation depth D",0,"in");   /* the field's own limit is 0.1 */
+  }
+  if(bpCircPier()){
+    if(K.present){ cover("pier cage clear cover",K.cover,"the bars have no concrete cover."); cover("pier cage, top of bars below the surface",K.topCover,"the bar ends have no concrete cover."); if(+K.tieTop<0) bad.push("pier cage, first tie below the surface = "+K.tieTop+" in"); }
+    return; }
+  if(D.present){ cover("Pedestal tie clear cover",D.cover,"the ties have no concrete cover."); cover("Pedestal bars, top below the surface",D.barTop,"the bar ends have no concrete cover."); }
+  if(T.present){ pos("tension reinforcement bar spacing",T.spacing,"in");
+    if(!(T.pieceType==="pedbars" && D.present && !D.barsUnconfirmed)){ cover("Tension reinforcement clear cover",T.cover,"the bars have no concrete cover."); cover("Tension reinforcement, top cover to bar end",T.topCover,"the bar ends have no concrete cover."); } }
+}
+```
+
+## 2026-12-22 — PR: claude/bp-fea-colors-1222 (BPFC) — Plate FEA plots: red shows uplift; new colours for stress, displacement and bearing   [display only; no computed result changes]
+- **Why (engineer, 2026-12-22):** "the stress contour and displacement colors should be changed, maybe something to indicate uplifting of the plate (red?)". One scale (viridis, dark = low) was used for every quantity, so a displacement of 0 had no colour of its own and uplift at the free edge could not be seen.
+- **Where:** `BasePlateAnchorDesigner.html`, block BPFEA: `BPFEA_CM`, `bpFeaCol`, new `bpFeaMix`, `bpFeaRange`, `bpFeaRgb`, `bpFeaContactEdge`; `bpFeaPlot`; `bpFea3D` (`draw`); the note under the contour plots; Manual 4A.7.
+- **Before:** `bpFeaCol(f)`, f = (v − lo)/(hi − lo), one table of nine viridis colours for all plots; lifted-off elements of the bearing plot white (`"#ffffff"`), grey in the 3D view.
+- **After:** `bpFeaCol(q, x, lo, hi)` by quantity:
+  - displacement `w`: red (light → dark) for x > 0, blue for x < 0, both by |x| / max(|lo|, |hi|), so one scale on both sides; light tint already at the smallest value; the legend marks 0, "up" and "down" (`bpFeaRange` always includes 0);
+  - bearing `p`: blue for p > 0, light red (251, 222, 217) = lifted off, with its own legend box;
+  - stress `vm` and plastic strain `ep`: amber → brown from 0 to the maximum.
+- **Edge of contact:** `bpFeaContactEdge(F)`, the line where w changes sign, linear along each element edge (the bedding is compression-only, so w < 0 is the same as p > 0). Drawn dashed on every flat plot and as a dark red line on the visible face in the 3D view. On the stress and strain plots a red dot marks every element whose four nodes are up. An open stand-off has no bedding: no line, no dots, no "lifted off".
+- **Not changed:** the solver, every force, stress, ratio and table, saved data. The values shown by the pointer on an element are as before.
+- **Check case (by hand, sign of w against p):** 22 × 22 × 1.5 in A36, W12X65, four 1 in anchors at ±8.5 in, h_ef 12 in, P = −20 kip, M_x = 1200 kip-in: legend 0.0519 up, 0.0036 down; the tension side is red, the strip under the compression flange blue, with p = K_c·|w| = (3600/10)·0.0036 = 1.3 ksi, the top of the bearing scale.
+- **How verified:** `tests/smoke/bpad-fea.mjs`, new block "colours": every element of the three plots has the colour of its sign, w < 0 ⇔ p > 0 at every node, line and dots present, none with an open stand-off, each ramp gets steadily darker (black-and-white prints). Screenshots of the flat plots and the 3D view looked at.
+
+## 2026-12-22 — PR: claude/bp-zero-cap-1222 (BPZC) — a design strength of zero (or less) is an infinite ratio, not 0.00 or a negative "pass"   [§4: DCR of failed states only; every ratio with a positive strength unchanged]
+- **Found by** the BPGI sweep (e_y = −1.5 in lowered Stand-off Bending from 8.73 to 0.00).
+- **New helper** `bpRatio(d,c)`, after `fmtDCR()`: `c>0? d/c : ((d>0||isNaN(d)||isNaN(c))? Infinity : 0)`. For a positive strength it is the plain division, so no such ratio changes.
+- **1. Stand-off bending** (`levelingNutCheck()`): before `const dcrC=(la.phiVMs>0)? (c.Vu_per||0)/la.phiVMs : 0;`, after `const dcrC=bpRatio(c.Vu_per||0,la.phiVMs);`. The bending strength left is M_s = M⁰_s(1 − N_ua/φN_sa), so for N_ua ≥ φN_sa nothing is left; the row showed 0.00 in green. `dcrMatrix()`: before `if(la && la.phiVMs>1e-12) put("so",…)` left the row out of the combination table; now `if(la) put("so",…,bpRatio(…))`. The worked steps 4 and 7 give the reason. With several combinations the failed one was hidden behind the largest finite ratio: in the test project C5.hilti the row read 1.00 PASS (combination "C5 rev") while in C5 the rod had no strength left. The overall verdict did not change: the T–V interaction already used an infinite ratio.
+- **2. Plate tearout** (`plateTearout()`): before `const Rn=Math.min(Rn_to,Rn_br); … const dcr=Vu/(phi*Rn);`, after `const Rn=Math.max(0,Math.min(Rn_to,Rn_br)); … const dcr=bpRatio(Vu,phi*Rn);`. With l_c = edge distance − d_h/2 ≤ 0 the hole reaches the plate edge; R_n was negative and the ratio too (−1.00 at 0.90 in), which read as a pass. **This one changed the verdict:** a design whose other checks pass was shown as passing. The step now says so.
+- **3. Side-face blowout** (`sideFaceBlowoutEdges()` base and edge ratios, `allChecks()`, `dcrMatrix()`, the tab): an anchor on or outside the pedestal face has c_a1 ≤ 0; the ratio was −4.61, 0.00 or NaN, now infinite. Breakout already failed there.
+- **4. Same rule, no reachable wrong result found:** `standoffCompressionCheck()` (`(phiPn>0)?Cmax/phiPn:0`), `bearingCheck()` (a negative grout strength, blocked since BPGI), every division in `allChecks()`, `dcrMatrix()` and the result boxes, and the two capacity tables of the anchor details (`r[3]>1e-12? r[2]/r[3] : 0`), which showed stand-off bending as 0.00 OK.
+- **5. Combination table** (`buildDcrMatrix()`): "Governed by →" and the outline left infinite ratios out and named another combination; the "Worst" column printed "—". Now ∞ governs its column, in red. **Compare designs** (dialog): an infinite ratio was printed "—" without colour and a not-a-number ratio was left out of "Worst DCR"; now ∞ in red.
+- **6. Light Pole hand-off:** an infinite ratio is `null` in the JSON of `anchorGroupResult` (format unchanged), with `ok:false`. The Light Pole marked it as failing but printed "D/C ERR"; it now prints "D/C ∞" (`fixlog/Light Pole and Sign Post.md`, HANDOFF.md §4.12).
+- **Checked and right already:** steel, pullout, breakout, pryout, anchor and shear reinforcement, pier cage, development length, pedestal ties, spacing and edge distance (each infinite or failing for a zero strength), the interaction, the summary chips (a not-a-number ratio fails), the group results, the plate FEA rows.
+- **Provisions:** ACI 318-19 §17.5.2 and Table 17.5.2 (design strength at least the factored load in every failure mode), §17.8.1 to §17.8.3 (interaction); AISC 360-16 §J3.10 (l_c, clear distance to the edge of the material); ACI 318-19 §17.6.4.1 (c_a1). The lever-arm method with its (1 − N/φN) reduction is not an ACI 318 provision: the tool takes it from EN 1992-4 / ETAG 001 Annex C as used by Hilti PROFIS. Neither is in the local references; the method itself is not changed.
+- **Check case 1** (default project, clamped stand-off, e_b = 2 in, e_y = −0.5 in, 1.2D+1.6L: P = −120, V_x = 8 kip, M_y = 240 kip-in): M_x = 120 × 0.5 = 60; rod 4 × 1 in at ±6 in, Σx² = Σy² = 144: N = 120/4 + 240 × 6/144 + 60 × 6/144 = 30 + 10 + 2.5 = 42.5 kip; φN_sa = 0.75 × 0.606 × 58 = 26.36 kip; 1 − 42.5/26.36 < 0, so M_s = 0 and φV_s^M = 0: V = 4 kip/0 → infinite (before 0.000). With e_y = 0: N of the governing row 30 − 10 = 20 kip, φV = 0.458 kip, 4/0.458 = 8.73 (before and after).
+- **Check case 2, just below and just above** (one combination, P = 4N, V = 4 kip, 2 kip on each rod of the governing row; root diameter 0.8376 in, M⁰_s = 1.2 × π × 0.8376³/32 × 58 = 4.016 kip-in, ℓ_b = 2 + 0.75 = 2.75 in): N = 26.30: φV = 0.65 × 2 × 4.016 × (1 − 26.30/26.361)/2.75 = 0.00439 kip, 2/0.00439 = 455.3 (before and after); N = 26.36: 27,773 (before and after); N = 26.37: before 0.000, after infinite.
+- **Check case 3** (tearout, 1 in rod, d_h = 1.8125 in, t = 1.5 in, A36): edge 0.95 in: l_c = 0.044 in, φR_n = 0.75 × 1.2 × 0.044 × 1.5 × 58 = 3.43 kip, 8.08/3.43 = 2.358 (before and after); edge 0.90 in: l_c = −0.006 in, before −1.000 (pass), after infinite.
+- **Plate FEA combinations:** the same function works them; each "(FEA)" combination uses its own rod force and is infinite exactly when that force reaches φN_sa.
+- **How verified:** new `tests/smoke/bpad-zero-capacity.mjs` (the cases above by hand; 180 cases with N below φN_sa: the ratio is exactly V/φV_s^M; the worked steps typeset; FEA on; the Light Pole chip). origin/main against this branch: `tests/bpad-circsq.mjs` and `bpad-profis.mjs` identical. `tests/bpad-circle.mjs` (40 projects): every computed result and capacity identical; in six projects a check has no strength left and its row changes as intended (C5.dn 2.000 → ∞, C5.hilti 1.000 → ∞, three round-pier moment projects 0.000 → ∞, all stand-off bending; cage-supp tearout −0.017 → ∞). The script now accepts exactly that: a row whose strength, worked from the strengths on both sides, is used up, and only a change to infinite.
+
+## 2026-12-22 — PR: claude/bp-hilti-springs-1222 (HSPR) — Plate FEA: Hilti-type anchor and concrete stiffness, the default   [CALC with the FEA option on; option off unchanged]
+- **Why (engineer, 2026-12-22):** a PROFIS CBFEM run of one of the engineer's base plates gave a largest anchor force 16 % above this tool's FEA. "Yes, add the Hilti stiffness, I want results to match hilti where possible."
+- **Where:** `BasePlateAnchorDesigner.html`: new `bpFeaSpr(open)` (used by `bpFeaJob` in place of `bpKaKc(S)`), `bpFeaIn` (`spr`, `la`), `bpFeaInputs` (two inputs), new `bpFeaRigidH`, `naAnchorForces(g, cb, S_, K_)` (optional other springs), `buildFeaTab` (worked springs, comparison column), `bpFeaAssume` (was the constant `BPFEA_ASSUME`), Manual 4A.7.
+- **Anchor spring, before:** K_a = E_s·A_se/h_ef. **After:** K_a = E_s·A_se/L_a, L_a = L + z: L = the "Elongation Length L" of PROFIS, 4.725 in unless another length is entered; z = stand-off gap, grouted or open (0 for a flush plate).
+- **Concrete bedding, before:** K_c = E_conc/D = 3600/(5/6·h_ef). **After:** K_c = E_c/(39.37·(1.65+ν)·√(A/1550))·(1/(h/(0.5·d)+0.3)+1) in ksi/in, E_c = 57√f'c (f'c in psi, ksi out), ν = 0.2, A = B·N, d = shorter plate side, h = pedestal height.
+- **Basis:** no code provision fixes these stiffnesses; ACI 318-19 §17.2.1 / R17.2.1 asks for an elastic analysis. K_c: the published formula of the CBFEM method that PROFIS uses (IDEA StatiCa support center, "Structural model of a concrete block"; A_ref = 1 m²). E_c: ACI 318-19 Eq. (19.2.2.1.b). K_a: PROFIS shows "Stiffness K = Es*Ase/L" with Es = 29,007.548 ksi, A_se and the editable "Elongation Length L" = 4.725 in (engineer's screen, 1 1/4 in anchor, 2026-12-22). The same 120.015 mm is in every PROFIS file on hand (1/2 and 3/4 in anchors, h_ef 10 and 12 in), and the engineer's run with h_ef 14 → 20 in gave the same anchor forces: L does not follow the diameter or the embedment. That PROFIS adds the grout gap to L is **inferred** from the match below, not stated by Hilti.
+- **Match with that run:** PROFIS "Rigid Anchor Plate" against a rigid plate on these springs: largest anchor −35 % before, −2 % after (within 0.25 kip on all eight). "Non-Rigid Anchor Plate" against the FEA: largest anchor −16 % before, −3 % after; sum of tensions −3 % before, 0 % after; peak concrete pressure +74 % before, +5 % after.
+- **Not changed:** the rigid-plate solve, its springs and every check made with it (it follows three standard PROFIS reports, which are not CBFEM runs). With the option on the larger ratio of both sets still governs, so no ratio is below its rigid-plate value.
+- **Export to PROFIS (.pe):** an entered L is written to `ElongationLength`; otherwise the template's 120.015 mm stays, as before.
+- **Comparison column (new):** "rigid plate on the FEA springs" in "Each anchor", to compare with the "Rigid Anchor Plate" column of PROFIS. No check uses it.
+- **Saved data:** two optional fields in `S.forceModel.fea`: `spr` ("app" = as the rigid-plate method; absent = Hilti type), `la` = L (in, 0 or absent = 4.725). Projects saved with the option on (it exists since this morning) use the Hilti type when opened: their FEA forces change.
+- **Check case (by hand):** plate 22 × 22 × 1.5 in A36, W12X65, four 1 in F1554-36 anchors at ±8.5 in, h_ef 12 in, f'c 4 ksi, pedestal height 36 in, P = −20 kip, M_x = 1200 kip-in.
+  - K_a: 29000·0.606/12 = 1464.5 → flush plate, L_a = 4.725 in, 29000·0.606/4.725 = **3719.4 kip/in**.
+  - K_c: 3600/10 = 360 → E_c = 57√4000 = 3605 ksi; √(484/1550) = 0.5588; 39.37·1.85·0.5588 = 40.70; 1/(36/11 + 0.3) + 1 = 1.2799; 3605/40.70·1.2799 = **113.4 ksi/in**.
+  - Tension per anchor: rigid plate 27.68 kip (unchanged); FEA 31.62 → **33.57 kip**; comparison column 31.57 kip.
+  - Statics of the comparison column: 2·31.57 = 63.14 = C − 20, so C = 83.14 kip; 63.14·8.5 + 83.14·y_C = 1200 → y_C = 7.98 in, inside the plate (11 in).
+- **How verified:** `tests/smoke/bpad-fea.mjs`, new block "Hilti-type springs" (default; both springs by hand, K_c in SI units separately; a 12 in plate gives the comparison column within 0.01 %; no check lower than with the option off; "As the rigid-plate method" gives the old forces; entered length = h_ef gives the old K_a; gap added for open and grouted stand-offs; saved fields). The earlier checks of that file keep the old springs.
+
+## 2026-12-22 — PR: claude/bp-fea-hilti-colors-1222 (HCOL) — Plate FEA plots in the colours of the Hilti PROFIS plots, drawn as smooth bands   [display only; no computed result changes]
+- **Why (engineer, 2026-12-22):** "Can the contour colors be updated to match hilti". Replaces the red / blue uplift colours of BPFC (same day).
+- **Where:** `BasePlateAnchorDesigner.html`, block BPFEA: `BPFEA_CM` (now the 20 PROFIS bands), `BPFEA_OVER`, new `bpFeaTop`, `bpFeaBands`, `bpFeaBandCol`; removed `bpFeaMix`, `bpFeaRange`, `bpFeaCol`; `bpFeaPlot`; `bpFea3D` (`draw`); the notes under the plots; Manual 4A.7.
+- **Colours:** read from the engineer's PROFIS CBFEM screens (three legends, the same 20 bands): gray (0) → violet → blue → cyan → green → yellow → orange → red → dark red. Equal bands from 0 to the largest value; plastic strain on a fixed 0 to 5 % with a black band above, as in PROFIS.
+- **Before:** each element one flat colour (mean of its four nodes); displacement red up / blue down; stress amber to brown; bearing blue, lifted off light red; red dots on the stress plot.
+- **After:** `bpFeaBands` cuts every element into four triangles about its centre and divides them at the band limits (linear in each triangle), so the bands are smooth; the same polygons colour the 3D view. Deformation is drawn by its size, up or down, as in PROFIS (vertical part only); the largest values up and down are printed under the plot. Bearing is drawn from K_c·(−w), so it ends at the edge of contact; lifted off is gray.
+- **Kept:** the dashed edge of contact (now black) on every plot, the anchor forces, the value under the pointer.
+- **3D view:** the band colours are converted for three.js r160's sRGB output, so they are the same as in the flat plots.
+- **Note:** the PROFIS scale is not in order of lightness, so in a black-and-white print the plots cannot be read by shade; the tables can.
+- **How verified:** `tests/smoke/bpad-fea.mjs`, block "colours": the bands cover the plate exactly once for every quantity, rectangular and circular plate (area ratio 1.000000); every node lies in the band of its own value; scale and colours of the drawn paths; no edge of contact for an open stand-off. One plate compared by eye with the PROFIS screens of the same load.
+
+## 2026-12-22 — PR: claude/bp-fea-signed-def-1222 (SGND) — Plate FEA, vertical deformation: the direction is back, in the PROFIS colours   [display only; no computed result changes]
+- **Why (engineer, 2026-12-22):** "This shows that one flange is pulling up on the plate and the other is pushing down. But the deformation only show positive." HCOL (same day) drew the size of the movement, as PROFIS does, so up and down had the same colours.
+- **Where:** `BasePlateAnchorDesigner.html`, block BPFEA: new `BPFEA_CMW`, `bpFeaCm`, `bpFeaScale`, `bpFeaSg`; `bpFeaBands` (levels of `w`), `bpFeaBandCol(k, q)`; legends of `bpFeaPlot` and `bpFea3D`; the note under the plots; Manual 4A.7.
+- **Before:** 20 bands of |w| from 0 to the largest movement; the largest values up and down in the caption.
+- **After:** 21 equal bands from −M to +M, M = the largest movement either way: gray for the middle band (|w| ≤ M/21), green-blue to dark blue below it (down), yellow to dark red above it (up). The scale shows the part used, with its ends signed ("+0.0375 up", "−0.0079 down" for the 22 × 22 in example) and the zero marked.
+- **Not changed:** bearing pressure, stress and plastic strain plots (PROFIS bands from 0); all forces, stresses and ratios; saved data.
+- **How verified:** `tests/smoke/bpad-fea.mjs`, block "colours": every node in the band of its signed value, blue bands only below zero and yellow to red only above, the signed ends of the scale, full cover of the plate (rectangular and circular).
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `BasePlateAnchorDesigner.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#inputPanel,#hdrBtns,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Base Plate & Anchor Bolt Designer',keys:[LS_AUTO,LS_LAST],hide:'#hdr,#bpadDashCol,#inputPanel,#bpGroupBar',banner:{before:document.getElementById('main')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the checks column (#bpadDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/bpad-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

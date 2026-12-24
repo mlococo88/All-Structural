@@ -36,7 +36,7 @@ const CASES = [
 /* page-side state builder: base project + case + variant, as plain data (runs in the page) */
 const BUILD = `(function(spec){
   let s;
-  if(spec.vc){ const v=VALIDATION_CASES.find(x=>x.id===spec.vc); s=v.setup(); } else s=defaultState();
+  if(spec.vc){ const v=VALIDATION_CASES.find(x=>x.id===spec.vc); s=v.setup(); if(spec.vc==='msa3a') Object.assign(s.conc,{plate_off_x:7,plate_off_y:7,ca_override:true,ca_x_pos:7,ca_x_neg:21,ca_y_pos:6,ca_y_neg:20,hefReduce:true}); }   /* PFCK (2026-12-22): the check case's edges were corrected; the comparison keeps the entries it had (a project with edge overrides and a forced h_ef') */ else { s=defaultState(); s.col={shapeType:'W',shape:'W12X65',custom:false,d:12.1,b:12.0}; }   /* BPDEF (2026-12-22): the default column changed for new projects; the comparison keeps the old one */
   const c=spec.case;
   if(c){ const plate=c.sq+6; s.plate.B=plate; s.plate.N=plate; s.plate.t=1.5;
     s.anchor.dia=c.d; s.anchor.grade='f1554_'+c.gr; s.anchor.hef=c.hef; s.anchor.nx=2; s.anchor.ny=2; s.anchor.edx=3; s.anchor.edy=3;
@@ -109,7 +109,11 @@ async function identity(src) {
         /* BC-8 (2026-11-06): the sentence reads "the default is the lesser of the two" */
         const decis = o => JSON.parse(JSON.stringify(o).replace(/engineer decision 2026-11-0\d: ((not )?applied by default|the default is the lesser of the two)\./g, 'engineer decision (on the default).')
           .replace(/,"mode":"(reduced|full|lesser)"/g, ''));   /* BC-8: hefEff.mode, a new internal field (the choice, already in the inputs) */
-        out[spec.id] = decis({ cc: strip(CC), caps, checks: strip(allChecks()), validation: strip(VALIDATION), report: rep.replace(/\d{4}-\d\d-\d\d/g, '(date)'), model: model.replace(/\d{4}-\d\d-\d\d/g, '(date)') });
+        /* BPZC (2026-12-22): rows whose design strength is used up (zero or less) with a demand on it, worked here from the strengths, the same on both sides */
+        const dem = c => (c.Vu_per || 0) > 0, zero = [];
+        if (CC.combos.some(c => { const la = standoffLeverArm(c); return la && !(la.phiVMs > 0) && dem(c); })) zero.push('Stand-off Bending');
+        if (CC.combos.some(c => { const t = plateTearout(c); return !(t.phiRn > 0) && dem(c); })) zero.push('Bolt Bearing / Tearout');
+        out[spec.id] = decis({ zero, cc: strip(CC), caps, checks: strip(allChecks()), validation: strip(Object.assign({}, VALIDATION, { warns: (VALIDATION.warns || []).filter(t => !/ the column .* in plan/.test(t)) })), report: rep.replace(/\d{4}-\d\d-\d\d/g, '(date)'), model: model.replace(/\d{4}-\d\d-\d\d/g, '(date)') });
       }
       return out;
     }, { IDENT, BUILD });
@@ -375,6 +379,13 @@ const [ra, rb, cc] = await Promise.all([identity(A), identity(B), circleChecks(B
 fs.writeFileSync(path.join(OUT, 'identity.A.json'), JSON.stringify(ra)); fs.writeFileSync(path.join(OUT, 'identity.B.json'), JSON.stringify(rb));
 console.log(`== 1. identity on ${Object.keys(ra.R).length} projects (rectangular, round-pier cage and round-pier saved-data cases), origin/main vs working tree`);
 for (const k of Object.keys(ra.R)) {
+  /* BPZC (2026-12-22): a ratio with no strength left is infinite now; before 0, negative, or hidden behind another combination. Only such a row (zero, the
+     same on both sides) may differ, only to infinite, and with it the pages that print it; every result, capacity and other row is compared as before.
+     From the first main with BPZC on, nothing is accepted here */
+  const x = ra.R[k], y = rb.R[k], chg = [];
+  if (x.zero && y.zero && x.zero.join() === y.zero.join() && x.checks.length === y.checks.length) x.checks.forEach((c, i) => { const w = y.checks[i];
+    if (c.label === w.label && c.dcr !== w.dcr && w.dcr === 'Infinity' && x.zero.some(z => c.label.startsWith(z))) { chg.push(`${c.label} ${(+c.dcr).toFixed(3)} (${c.combo}) -> infinite (${w.combo})`); w.dcr = c.dcr; w.combo = c.combo; } });
+  if (chg.length) { x.report = y.report = '(prints the changed ratio)'; x.model = y.model = ''; console.log(`  ${k.padEnd(18)} strength used up, expected: ${chg.join('; ')}`); }
   const d = diff(ra.R[k], rb.R[k]);
   console.log(`  ${k.padEnd(18)} ${hash(ra.R[k])} ${hash(rb.R[k])} ${d.length ? 'DIFFERENT' : 'same'}`);
   if (d.length) { fail = true; d.slice(0, 10).forEach(x => console.log('     ', JSON.stringify(x).slice(0, 300))); }

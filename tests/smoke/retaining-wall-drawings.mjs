@@ -11,6 +11,10 @@
 //   RWSEL tick sheets 1 and 3: "2 of N sheets selected"; Print selected prints those two; Download DXF of selected writes a valid file
 //         with their titles only; the full DXF unchanged; a tick box does not preview its sheet; the ticks kept across a recalculation;
 //         no storage key written by the ticks.
+//   RVWG  (2026-12-23) no text overprints another text on any sheet, and no concrete, pile, bar, grade or water line runs through one,
+//         for the walls below.
+//   GRAVD (2026-12-23) the same checks on the three sheets of the mass-concrete gravity wall (RWGravityDraw), and its bearing sheet
+//         against the results: the resultant, its distance from the toe and the largest pressure as printed.
 //   0 console / page errors.
 //   node tests/smoke/retaining-wall-drawings.mjs [--file <file or git ref>]
 import { openPage, resolveFile } from '../lib.mjs';
@@ -29,6 +33,17 @@ const CASES = [
   ['pile-supported footing', { fnd_type: 'pile' }],
   ['sloped backfill 20°', { beta: 20, q_sur: 0 }],
   ['AASHTO shear key', { design_basis: 'AASHTO', use_shear_key: true, dk: 12 }],
+  ['short wall, short toe', { Hs: 5, Lt: 1, Lh: 3, tf: 12, ts_bot: 10, ts_top: 10 }],
+  ['no toe', { Lt: 0, Lh: 9 }],
+  ['soil over the toe', { design_basis: 'AASHTO', Df_add: 2, Hs: 20, Lh: 12, Lt: 4, tf: 24, ts_bot: 24 }],
+  ['piles, shear key, stem projection', { fnd_type: 'pile', use_shear_key: true, h_proj: 2 }],
+  ['AASHTO piles, collision, variable height', { design_basis: 'AASHTO', fnd_type: 'pile', aashto_ct_enable: true, bar_enable: true, vh_enable: true }],
+  ['water, slope, column', { beta: 10, wt_depth: 6, Hs: 14, col_DL: 6, col_WL: -8 }],
+  ['AASHTO barrier, surcharge, slope, stem projection', { design_basis: 'AASHTO', aashto_ct_enable: true, bar_enable: true, q_sur: 200, beta: 10, h_proj: 2 }],
+  ...[['ACI', {}], ['AASHTO', { design_basis: 'AASHTO' }], ['ACI, everything', { grav_use: 'existing', grav_tens: 'none', grav_loss: 2, beta: 10, wt_depth: 5, q_sur: 100, kh: 0.1, incl_passive: true, col_DL: 2 }],
+    ['AASHTO, everything', { design_basis: 'AASHTO', grav_loss: 1, wt_depth: 5, q_sur: 100, kh: 0.1, incl_passive: true, aashto_ct_enable: true, bar_enable: true, aashto_ecc_limit: 'rock' }],
+    ['Coulomb, no footing', { grav_ep: 'coulomb', grav_tf: 0, grav_Lt: 0, grav_Lh: 0, kh: 0.1 }], ['resultant outside the base', { grav_xb: 0, grav_Lt: 0, grav_Lh: 0, grav_H: 18, grav_tf: 0 }],
+    ['28 ft high, slope, water', { grav_H: 28, grav_bt: 2, grav_xf: 0.25, grav_xb: 12, grav_tf: 36, grav_Lt: 2, grav_Lh: 2, grav_Df: 4, beta: 15, wt_depth: 14 }]].map(([n, o]) => ['gravity: ' + n, { wall_type: 'gravity', ...o }]),
 ];
 
 /* in the page: the checks of one wall (the drawing built in each fill mode) */
@@ -75,7 +90,19 @@ const PAGE = async ([set]) => {
           if (e.t === 'DIM') SharedDxf.dimGeo(e).g.forEach(q => { if (q.t === 'TEXT' && String(q.s).trim()) T.push([q.s, box(q.s, q.pts[0][0], q.pts[0][1], q.hh, q.j, q.rot)]); }); });
         Es.filter(e => e.t === 'LINE' && e.l === 'RW-LEADER').forEach(e => T.forEach(([t, b]) => { const Bx = [b[0] + m, b[1] + m, b[2] - m, b[3] - m];
           if (segBox(e.pts[0], e.pts[1], Bx)) o.cross.push(s.id + ': "' + t + '"'); })); });
+      // RVWG: texts over texts (widths at 0.62 of the height per character, about the drawn width), pile lines through texts
+      o.over = []; const V = B.S.map(s => ({ id: s.id, k: s.k, Es: E.slice(s.i0, s.ic) }));
+      if (r.gravity) for (const id of ['section', 'loads', 'notes']) { const F = rwdwBuild(r, { fig: id }), s = F.S[0]; V.push({ id: 'figure ' + id, k: s.k, Es: F.D.E.slice(s.i0, s.iv || s.ic) }); }   // GRAVD: the figures of the tabs and the Report
+      V.forEach(s => { const Es = s.Es, T = [], tb = (q, a = 0.62) => { const w = String(q.s).length * q.hh * a, r0 = (q.rot || 0) * Math.PI / 180, c = Math.cos(r0), n = Math.sin(r0), sh = q.j === 2 ? -w : q.j === 1 ? -w / 2 : 0, x0 = q.pts[0][0] + sh * c, y0 = q.pts[0][1] + sh * n;
+          const X = [x0, x0 + w * c, x0 - q.hh * n, x0 + w * c - q.hh * n], Y = [y0, y0 + w * n, y0 + q.hh * c, y0 + w * n + q.hh * c]; return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+        Es.forEach(e => { if (e.t === 'TEXT' && String(e.s).trim()) T.push([e.s, tb(e), e.rot % 90]); if (e.t === 'DIM') SharedDxf.dimGeo(e).g.forEach(q => { if (q.t === 'TEXT' && String(q.s).trim()) T.push([q.s, tb(q), 0]); }); });
+        const m = 0.01 * s.k;
+        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const [a, A, ra] = T[i], [b2, C2, rb] = T[j]; if (ra || rb) continue;
+          if (Math.min(A[2], C2[2]) - Math.max(A[0], C2[0]) > m && Math.min(A[3], C2[3]) - Math.max(A[1], C2[1]) > m) o.over.push(s.id + ': "' + a + '" / "' + b2 + '"'); }
+        Es.filter(e => (e.t === 'LINE' || e.t === 'PL') && !e.bg && /^RW-(CONC|HIDDEN|SOIL|GRADE|REBAR|WATER)$/.test(e.l)).forEach(e => e.pts.slice(1).forEach((q, i) => T.forEach(([t, b, ro]) => { if (!ro && segBox(e.pts[i], q, [b[0] + m, b[1] + m, b[2] - m, b[3] - m])) o.over.push(s.id + ': ' + e.l + ' line through "' + t + '"'); }))); });
       o.fi = [rwdwFI(55.2), rwdwFI(11.97), rwdwFI(-55.2)];
+      if (r.gravity) { const gv = RWGravityDraw.combos(r).gov, z = RWGravityDraw.zone(r, gv.c), s2 = B.S[1], tx = E.slice(s2.i0, s2.ic).filter(e => e.t === 'TEXT').map(e => String(e.s));
+        o.grav = { base: tx.find(t => /GOVERNS BEARING/.test(t)) || '', R: tx.find(t => /^R = /.test(t)) || '', q: z ? z.max / 1000 : null, V: gv.c.V / 1000, xR: gv.c.xR, rows: tx.filter(t => /^\d+$/.test(t)).length, eq: r.g.kh > 0 && !r.isAASHTO, eqTx: E.some(e => e.t === 'TEXT' && /1\.0E/.test(e.s)), loads: RWGravityDraw.loads(r).length }; }
       o.s1Ends = (E.find(e => e.t === 'TEXT' && /^ENDS .* ABOVE THE JOINT$/.test(e.s)) || {}).s || '';
     }
     out.modes[mode] = o;
@@ -97,15 +124,22 @@ for (const [name, set] of CASES) {
     const m = M[md], want = md === 'color' ? ['RW-CONC-FILL'] : md === 'hatch' ? ['RW-CONC-HATCH'] : ['RW-CONC-FILL', 'RW-CONC-HATCH'];
     check(JSON.stringify(m.fillLayers) === JSON.stringify(want) && m.allBgOnFill, `${md}: background entities on ${want.join(', ')} only (${m.fillLayers.join(', ')})`);
     check(m.sameAsOff, `${md}: every other entity the same as Off, in order`);
-    check(m.order.length === 2 && m.order.every(Boolean), `${md}: sheets 1 and 2 filled, the fill before the concrete outline (${JSON.stringify(m.order)})`);
+    const gr = !!C.grav;
+    check(m.order.length === (gr ? 1 : 2) && m.order.every(Boolean), `${md}: ${gr ? 'sheet 1' : 'sheets 1 and 2'} filled, the fill before the concrete outline (${JSON.stringify(m.order)})`);
     if (md !== 'hatch') { const op = md === 'color' ? 0.5 : 0.3;
       check(m.fillSolids.length > 0 && m.fillSolids.every(f => f.c === '#8f9aa5' && f.fo === op), `${md}: fill SOLIDs #8f9aa5 at ${op}`);
       check(m.areas.every(([a1, a2]) => Math.abs(a1 - a2) < 1e-6 * Math.max(1, a2)), `${md}: the band SOLIDs cover the outline's area ${JSON.stringify(m.areas)}`); }
   }
   check(C.dims > 0 && C.dimsAr === C.dims && C.dxfArrows, `RWLA: ${C.dimsAr} of ${C.dims} dimensions with arrowheads (style SDA)`);
-  check(C.heads >= 12 && C.headsOpaque === C.heads && C.headsOnLeader === C.heads, `RWLA: ${C.heads} leader arrowheads, opaque, tip at a leader's start`);
+  check(C.heads >= (C.grav ? 3 : 12) && C.headsOpaque === C.heads && C.headsOnLeader === C.heads, `RWLA: ${C.heads} leader arrowheads, opaque, tip at a leader's start`);
   check(C.loadHeads > 0 && C.loadHeadsOpaque === C.loadHeads, `RWLA: ${C.loadHeads} load arrowheads opaque`);
   check(C.cross.length === 0, `RWLO: no leader starts in or crosses a text${C.cross.length ? ': ' + C.cross.slice(0, 6).join('; ') : ''}`);
+  check(C.over.length === 0, `RVWG: no text over another text, no concrete, pile, bar, grade or water line through a text${C.over.length ? ': ' + [...new Set(C.over)].slice(0, 8).join('; ') : ''}`);
+  if (C.grav) { const g = C.grav, F2 = x => (Math.round(x * 100) / 100).toFixed(2);
+    check(M.off.sheets.join() === 'section,loads,notes', 'GRAVD: three sheets: ' + M.off.sheets.join(', '));
+    check(g.q == null ? /OUTSIDE THE BASE/.test(g.base) && !g.R : g.base.includes('Q = ' + F2(g.q) + ' KSF') && g.R === 'R = ' + F2(g.V) + ' K/FT', `GRAVD: base pressure as computed: ${g.base} ${g.R}`);
+    check(g.rows >= g.loads, `GRAVD: ${g.loads} loads numbered`);
+    check(g.eq === g.eqTx, 'GRAVD: the notes name the seismic concrete combinations only with k_h (ACI): ' + g.eqTx); }
   if (name.startsWith('default')) {
     check(JSON.stringify(C.fi) === JSON.stringify(['4\'-7 3/16"', '1\'-0"', '-4\'-7 3/16"']), `RWD16: rwdwFI(55.2, 11.97, -55.2) = ${C.fi.join(', ')}`);
     check(C.s1Ends === 'ENDS 7\'-2 13/16" ABOVE THE JOINT', `RWD16: ${C.s1Ends}`);

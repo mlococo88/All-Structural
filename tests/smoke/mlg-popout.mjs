@@ -5,6 +5,6 @@ import { checkPopout } from './popout-check.mjs';
 
 await checkPopout({
   file: 'Moving Load Generator.html', tabs: '#mlgOutTabs button[data-ot]', keyAttr: 'data-ot', min: 2, tab: 'rpt',
-  ready: '#mlgOutTabs button.on', hide: ['.body>aside'], title: /^Report — BridgeLoad Pro \(results window\)$/,
+  ready: '#mlgOutTabs button.on', hide: ['header.hdr', '#mlgDashCol', '.body>aside'], title: /^Report — BridgeLoad Pro \(results window\)$/,
   shown: k => document.querySelector(`#mlgOutTabs [data-ot="${k}"]`).classList.contains('on'), out: '#mlgReport', key: 'movingLoadGen.autosave.v1',
 });

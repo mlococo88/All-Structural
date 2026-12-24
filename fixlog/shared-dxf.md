@@ -260,3 +260,21 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - Tools that load shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge. Only Steel Bridge opts in (this PR).
 ### Other copies
 - None.
+
+## 2026-12-23 — FTIN0 — feet with a fraction and no whole inch: 10'-0 3/4", not 10'-3/4"   [display only]
+### Problem
+- A dimension of 120.75 in read `10'-3/4"`. The zero inches must be written, or the text can be misread (10'-3" and a stray 1/4, or 10 3/4"). Pending item RVW-26 of the Retaining Wall Designer.
+### Where / before / after (shared/dxf.js)
+- `fmtFtIn` (1/8 in) and `fmtFtIn16` (1/16 in). New helper above `fmtFtIn`: `const inOfFt = (r, den) => (r > 1e-9 && r < 1 - 1e-9 ? '0 ' : '') + frac(r, den);`
+- Before: `` return `${s}${ft}'-${frac(r, 8)}"`; `` and `` return `${s}${ft}'-${frac(r, 16)}"`; ``
+- After: `` return `${s}${ft}'-${inOfFt(r, 8)}"`; `` and `` return `${s}${ft}'-${inOfFt(r, 16)}"`; ``
+- Dimensions under 12 in (3/4"), whole feet (10'-0") and one inch or more (10'-1 3/4") read as before.
+### Governing provision
+- None (drafting convention; no computed value changes).
+### Check case
+- 120.75 in: 10 ft + 0.75 in: `10'-0 3/4"` (was `10'-3/4"`); 12.0625 in: `1'-0 1/16"`; -24.5 in: `-2'-0 1/2"`; 0.75 in: `3/4"`.
+### How verified
+- `tests/engine/dims16.test.mjs`, test FTIN0. The engine tests and the drawing smokes of every tool that loads shared/dxf.js (CLAUDE.md §3): BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall Designer, Section Property Calculator, Spread Footing, abutment_calculator, apps/crane-pick, apps/ps-bridge, apps/steel-bridge.
+- The sheet baselines of the Steel Bridge drawings (`tests/baselines/dxf-sheets.json`, `dxf-sheets-off.json`; tests SBXS and SFIL 2) re-recorded for the sheets with such a dimension: `RECORD_DXF=plan,plan2,plan3,plan4,erect,erectp2,elev,elevp2,gelev1,gelev1p2,gelev3,gelev3p2 node tests/engine/run.mjs dxf-sheets` and the same ids in `RECORD_DXF_OFF` with `sb-section-fills`. First compared line by line with origin/main, 248 sheets (5 projects, paper D and B) with the fills on and off: 21 sheets changed. Every scale is the same and no number differs; `104'-1/8"` reads `104'-0 1/8"`. The longer texts move or wrap a little: tables and notes by up to 0.25 in plotted, plan labels re-placed clear of them (largest 2.7 in plotted, one label). One paper-B framing plan (the `gd_builtin28` payload) now has room for a `TOP FL. 18 x 1 1/2` label it left out, so its note "WHERE A TOP FLANGE IS NOT LABELED..." is gone.
+### Other copies
+- None.

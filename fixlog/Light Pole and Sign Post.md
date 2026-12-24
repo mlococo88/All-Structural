@@ -3262,6 +3262,11 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **Why:** notes closed on 2026-12-13 had come back into `pending/Light Pole and Sign Post.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13; LPVER), output pop-out windows (OPOP, #2065). The candidate sources are in the LPVER entry above.
 
+## 2026-12-22 — PR: claude/bp-zero-cap-1222 (BPZC) — Anchorage-app result with an infinite ratio reads "D/C ∞" (display only)
+- **Where:** `lppAnchorChip()`, the text of the chip. An infinite ratio of the Base Plate tool is `null` in the JSON of `anchorGroupResult`, with `ok:false`.
+- **Before / after:** `(isFinite(g.dcr)?fmt(g.dcr,2):'—')` → `(g.dcr==null&&res.ok===false?'∞':isFinite(g.dcr)?fmt(g.dcr,2):'—')`. `isFinite(null)` is true, so the chip read "D/C ERR". The colour (failing) was and is right.
+- **Check case:** result `{ok:false, governing:{dcr:null}}` → "D/C ∞", red; `{ok:true, governing:{dcr:0.5}}` → "D/C 0.50", green, as before (`tests/smoke/bpad-zero-capacity.mjs`). No calculation or saved data changes.
+
 ## 2026-12-22 — LPFX: check mode: the shaft flexure line no longer says "φM_n ≥ M_u" when the entered bars are short   [display only; no computed result or status changes]
 - **Problem:** in check mode the design line of the worked shaft reinforcement read "Provide (4) #4 … φM_n = 40,070 lb·ft ≥ M_u = 111,341 lb·ft" although 40,070 < 111,341. The check table above it, the Summary and the status already said NG. Open item of 2026-11-07 (check case `ltsshaftng`).
 - **Where:** `rebarWorkedHTML`, anchor `LPFX (2026-12-22)`; used by the Shaft tab and by the LRFDLTS worked sheets.
@@ -3270,3 +3275,61 @@ Engineer (approved, 2026-11-23): (1) the combination-view switch opens on "Gover
 - **Governing provision:** none changed (ACI 318-19 §22.4, as checked before).
 - **How verified:** new `tests/engine/lightpole-check-mode-text.test.mjs` (24 in shaft, (4) #4: φM_n 40,324 lb·ft against 111,341 and 10,000; design mode text unchanged); `node tests/engine/run.mjs lightpole` (72 pass); `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-22 — LPV3: the 3D view (Geometry tab) also for the light pole, IBC and LRFDLTS modes (engineer request)   [display only; no computed result, status, key or saved-data format changes]
+- **Before:** the 3D card (LPSV, 2026-11-02) existed in the sign mode only: `lpsvCardSync()` removed it when `appMode!=='sign'`, and `lpsvRefresh()`, `switchTab()` and the resize handler called the view only for a sign.
+- **After:** one viewer for both. All in the `SIGN VIEWS` block, anchors `LPV3`:
+  - `lpv3Data()` (new): the pole context of the active code mode. IBC: `LPP_SUMCTX` (embedment d, ACI cage, `stacks[0].asd` = the combination that governs the embedment, its wind azimuth `phi`). LRFDLTS: `lppLtsLast` (`fd.gov.br.L`, `fd.reo`, wind azimuth = atan2(V_y, V_x) of the governing row). `lp3dData()` picks `lpsvData()` (sign, unchanged) or `lpv3Data()`.
+  - `lpv3Geom()`, `lpv3PoleGeo()` (tapered round, square or rectangular pole), `lpv3Attach()` (arms, fixtures, cables), `lpv3PoleTxt()`, `lpv3Stub()` (new); `lpsvBuild()` and `lpsvInfo()` branch on `d.mode==='pole'`.
+  - `LPV3_LAYERS` (Pole & base plate, Arms & fixtures, Cables, then the sign view's common layers; no Cables layer in the LRFDLTS mode). The card is rebuilt when the structure or code mode changes (`c.dataset.mode`).
+  - Views in the pole mode: "Elevation x–z", "Elevation y–z", Plan. Save PNG without a project name: `light_pole_3d.png`.
+- **Drawn as (stated in the note under the view):** heights from the shaft top (H, h_f, h_c, plus p above grade, as the drawings); fixtures as a box of side √EPA, 6 in minimum, hung from a horizontal arm (2 in diameter if none is entered); each cable for its first max(8 ft, H/4), at most half the span, on the entered sag, y = 4s(x/L)(1 − x/L), thickened to be visible; wind arrow at 0.6 H toward the governing azimuth, and no arrow (with a note) when the governing ASD combination has no wind.
+- **Governing provision:** none (display).
+- **Check case:** default project: shaft from grade to −6.46 ft (d of the Shaft tab), pole Ø10 → 6 in to 35 ft, arms to x = ±6 ft, cables at 15°, 135°, 255°, wind arrow toward 270° (D + 0.6W).
+- **How verified:** `tests/smoke/lightpole-signviews.mjs`: new cases `pole`, `poleRect` (no cables, p = 2 ft, square shaft), `poleSqTaper`, `poleLts` at 1280 and 390 px compare the drawn meshes with the results; the former check "pole mode has no 3D card" is replaced. New test options `--vw`, `--only`; `--shots` skips a hidden card.
+- **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-22 — GWT: groundwater within the shaft depth (engineer request and decision)   [CALC, only when the new box is ticked; box off (default, and every earlier save): no result changes]
+- **Input:** Shaft & soil, tick box "Water table is within the shaft depth" (`#gwOn`). With the cohesionless Broms model also: water table depth z_w (`#gwDepth`, blank = at grade, conservative) and γ_sat (`#bromsGamSat`, blank = γ, conservative). `inp.gwOn`; `inp.gw` = z_w or null.
+- **IBC embedment (`solveEmbed`, `embedWorkedHTML`, `buildReport` §6):**
+  - Before: `S1coef = inp.S1*isoFac`. After: `S1coef = inp.S1*isoFac*lppGwS1(inp)`, with `lppGwS1` = 0.5 when the box is ticked, else 1.
+  - **Governing provision:** IBC 2021 §1807.3.2.1 (Eq. 18-1) and §1807.3.2.2 for d; Table 1806.2 for S₁. **The 0.5 is the engineer's decision (2026-12-22), not an IBC value**: no groundwater adjustment is known in Table 1806.2 or §1807.3 (the code text could not be opened in the session; web search only). Basis: buoyant / moist unit weight ≈ 62.6/125 = 0.5. A search excerpt of Wisconsin SPS 362.1806 shows a state footnote to Table 1806.2 with the same 0.5 for saturated soils (page itself not read; not cited in the tool).
+  - Applied to the full embedment, any soil class and a Custom S₁ (confirmed by the engineer 2026-12-22). More conservative.
+  - **Check case (default pole):** P = 526.96 lb, h = 24.205 ft, b = 3 ft, 150 psf/ft, non-constrained.
+    - Before: d = 6.464 ft: S₁ = 150(6.464)/3 = 323.2 psf; A = 2.34(526.96)/(323.2·3) = 1.2717; d = 0.6359[1 + √(1 + 4.36·24.205/1.2717)] = 6.46 ft.
+    - After: d = 8.292 ft: S₁ = 75(8.292)/3 = 207.3 psf; A = 1.9828; d = 0.9914[1 + √(1 + 105.53/1.9828)] = 8.29 ft (+28 %).
+- **IBC soil bearing (`bearingCheck`, `bearingWorkedHTML`, `buildReport`; engineer's decision 2026-12-22):**
+  - Before: q ≤ `inp.qAllow`. After: q ≤ `inp.qAllow*lppGwS1(inp)`, so q_a × 0.5 with the box ticked, Custom values included. q = N/A_base is unchanged.
+  - **Governing provision:** IBC 2021 Table 1806.2 (vertical foundation pressure); the 0.5 is not an IBC value.
+  - **Check case:** b = 3 ft round, N = 10,000 lb, q_a = 2.00 ksf: A = π(3)²/4 = 7.069 ft²; q = 10/7.069 = 1.415 ksf. Before: 1.415/2.00 = 0.71 OK. After: q_a = 1.00 ksf, 1.415/1.00 = 1.41 NG.
+- **Broms, cohesionless (`bromsEmbedment`, `bromsGwSolve`; design in the LRFDLTS mode, reference check in the IBC mode):**
+  - Before: Eqs. C13.6.1.1-5 and -7 with one γ. After, box ticked: the same resistance 3K_pDσ′_v (Fig. C13.6.1.1-2) with σ′_v = γz above the water and γz_w + γ′(z − z_w) below, γ′ = γ_sat − 0.0624:
+    - L³ − ((γ − γ′)/γ)(L − z_w)³ − 2V_F·L/(K_pγD) − 2M_F/(K_pγD) = 0
+    - zero shear γx² − (γ − γ′)(x − z_w)² = 2V_F/(3K_pD); M_u = V_F(H + x) − ½K_pD[γx³ − (γ − γ′)(x − z_w)³].
+    - Water below the tip: Eq. -5 with γ; at grade: Eq. -5 with γ′; peak moment above the water: Eq. -7 as printed.
+  - **Governing provision:** AASHTO LRFDLTS 1st Ed. (2015, 2017 Interim) C13.6.1.1. The two-layer form is the tool's derivation (stated in the tool), not a printed equation.
+  - **Check case:** D 3 ft, φ_s 30° (K_p = 3), γ 0.115, γ_sat 0.125 (γ′ = 0.0626), V_F 1 kip, M_F 30 kip-ft; K_pγD = 1.035.
+    - Before: L³ − 1.9324L − 57.971 = 0 → 4.037 ft.
+    - After, z_w = 2 ft: L³ − 0.45565(L − 2)³ − 1.9324L − 57.971 = 0 → 4.128 ft (70.34 − 4.39 − 7.98 − 57.97 = 0.00). z_w = 0: K_pγ′D = 0.5634 → 4.989 ft.
+- **Cohesive Broms:** unchanged (9cD, c only); stated in the tool.
+- **Stated in the tool (§6):** note under the input, Shaft tab, Summary, check panel (REVIEW), Report, Manual §2.8, §4B.3, §4D.2: basis, scope, implications (deeper shaft, half the base bearing, casing / slurry / tremie and liquefaction not checked), verify with the geotechnical engineer. The 3D view draws the water plane when a depth is entered.
+- **Input errors:** z_w < 0; γ_sat < γ; γ_sat − 0.0624 ≤ 0 (a buoyant γ entered with the box ticked).
+- **Saved data (§5):** added fields only: `gwOn`, `inputs.gwDepth`, `inputs.bromsGamSat`. Saves without them open with the box off.
+- **How verified:** `tests/engine/lightpole-watertable.test.mjs` (hand cases, limits, closed form against numerical integration), `tests/smoke/lightpole-watertable.mjs`, `tests/lightpole-compare.mjs --a origin/main --old-saves` (34 cases, box off: only the new fields differ). **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Light Pole and Sign Post.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'.grid2>.col-in,header .projbar',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'header.masthead,#lppDashCol,.grid2>.col-in',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header with its scope note (header.masthead), the check summary column (#lppDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/light-pole-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

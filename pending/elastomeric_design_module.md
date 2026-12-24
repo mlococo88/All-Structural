@@ -2,6 +2,16 @@
 
 Open items, decisions for the engineer and notes from other chats for `elastomeric_design_module.html`. Rules and format: [README.md](README.md).
 
+## Questions for the engineer
+
+Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log for each and we will address later". The tool runs as described until answered.
+
+1. **[CALC] An input for the segment's permanent load, so that the tool also computes the longitudinal seismic force at a fixed line?** AASHTO LRFD 10th Ed. 3.10.9.2: longitudinally, the fixed bearings carry the whole segment. The tool computes the transverse force only; the longitudinal one is entered by hand. Recommended: yes, as an optional input. Bridge Substructure Loading already computes it (Z1F).
+
+## To check in past work (engineer)
+
+- 2026-12-22: Anchor bolts at a fixed bearing sized **longitudinally** with this tool's seismic connection force may be low: the note said until 2026-12-22 that the force applies in either horizontal direction, but it is the transverse force. In the example, 11.76 kip per bearing against 23.52 kip longitudinally (fix log EDEQ).
+
 ## Open
 
 ## Notes from other chats

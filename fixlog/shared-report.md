@@ -411,3 +411,43 @@ Loaded by: `apps/steel-bridge/index.html` (Report tab, `ui/report.js`). Tests: `
 - **Governing provision:** none (display only). No value, key or saved format.
 - **Check case:** `tests/smoke/report-print-default.mjs` (new): each of the 22 pages that load this file (19 root tools, crane-pick, steel-bridge, ps-bridge) mounts a small report with its own copy: Print report present (primary, last), its click prints the report alone (1 step in #rp-print, window.print called once); with `print: false` no button and `printLive()` prints the same. Plus the report smokes of the tools listed in the PR.
 - **Other copies:** none.
+
+## 2026-12-23 — RPLAB: `$…$` notation in step labels, notes and references and in topic titles   [display only]
+- **Problem:** notes, tables and captions set `$…$` as notation; a step's label, note and reference, a topic's title, reference and result line printed the text as it is ("phi V_n", or raw `$`). Retaining Wall Designer needs subscripts there.
+- **Where / before / after:** new `nt(s, html, o)` (splits at `$…$`, sets the inside with `lite` or `SharedSteps.toText`, escapes the rest as before) and `topSum(t, html, o)` (the result line of a topic). Used in `noteOf`, `topHtml`, `stepsHtml`, `text` and the search text of lazy items:
+```diff
+  @@ -133,0 +134,6 @@
+  +  /* RPLAB (2026-12-23): $…$ notation in a step's label and note, in a topic's title and in their references, set as in the other running
+  +     text (lite / SharedSteps.toText). A text without it comes out exactly as before; an amount ($5) opens no
+  +     notation. */
+  +  const NT = /(\$(?![\s\d])[^$]+\$)/, nt = (s, html, o) => { s = String(s == null ? '' : s); return NT.test(s) ? s.split(NT).map((p, i) => (i % 2 ? (html ? lite(p.slice(1, -1)) : ST().toText(p.slice(1, -1), o)) : html ? esc(p) : p)).join('') : html ? esc(s) : s; };
+  +  /* the one-line result of a topic (SharedSteps.summary), its label set the same way */
+  +  const topSum = (t, html, o) => { const l = t.res && t.res.label, k = '\u0001'; return l != null && NT.test(l) ? ST().summary({ ...t, res: { ...t.res, label: k } }, html, o).split(k).join(nt(l, html, o)) : ST().summary(t, html, o); };
+  @@ -135 +141 @@
+  -    return ps.map((p, i) => i % 2 ? (a => html && /\bsee\s*$/i.test(ps[i - 1]) ? a.replace('class="rp-see"', 'class="rp-see rp-seen"') : a)(rich(doc, `[[${seeKey(doc, it, p)}]]`, html, o)) : html ? esc(p) : p).join(''); };
+  +    return ps.map((p, i) => i % 2 ? (a => html && /\bsee\s*$/i.test(ps[i - 1]) ? a.replace('class="rp-see"', 'class="rp-see rp-seen"') : a)(rich(doc, `[[${seeKey(doc, it, p)}]]`, html, o)) : nt(p, html, o)).join(''); };
+  @@ -186 +192 @@
+  -  const topHtml = (t, k) => `<div class="rp-top${t.cls ? ' rp-top-' + t.cls : ''}"><span class="rp-tn">${k + 1}.</span> <span class="rp-tt">${esc(t.title)}</span>${t.ref ? ` <span class="rp-ref">${esc(t.ref)}</span>` : ''}${t.chip ? ` <span class="rp-tchip">${esc(t.chip)}</span>` : ''}${t.res ? `<div class="rp-tsum">${ST().summary(t, true)}</div>` : ''}</div>`;
+  +  const topHtml = (t, k) => `<div class="rp-top${t.cls ? ' rp-top-' + t.cls : ''}"><span class="rp-tn">${k + 1}.</span> <span class="rp-tt">${nt(t.title, true)}</span>${t.ref ? ` <span class="rp-ref">${nt(t.ref, true)}</span>` : ''}${t.chip ? ` <span class="rp-tchip">${esc(t.chip)}</span>` : ''}${t.res ? `<div class="rp-tsum">${topSum(t, true)}</div>` : ''}</div>`;
+  @@ -190 +196 @@
+  -    return (it.steps || []).map((s, i) => `${T.get(i) || ''}<div class="rp-step${s.ok === false ? ' rp-ng' : ''}" id="${it._anc[i]}"><div class="rp-d">${esc(s.label)}${s.ref ? `<span class="rp-ref">${esc(s.ref)}</span>` : ''}</div>
+  +    return (it.steps || []).map((s, i) => `${T.get(i) || ''}<div class="rp-step${s.ok === false ? ' rp-ng' : ''}" id="${it._anc[i]}"><div class="rp-d">${nt(s.label, true)}${s.ref ? `<span class="rp-ref">${nt(s.ref, true)}</span>` : ''}</div>
+  @@ -241 +247 @@
+  -    const m = doc.model, L = [], T = s => rich(doc, s, false, o), SM = t => ST().summary(t, false, o);
+  +    const m = doc.model, L = [], T = s => rich(doc, s, false, o), SM = t => topSum(t, false, o);
+  @@ -251,3 +257,3 @@
+  -          if (it.topic) { const t = it.topic; L.push(`  ${t.no != null ? t.no + '. ' : ''}${t.title}${t.ref ? ' [' + t.ref + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); }
+  -          if (it.type === 'steps') { if (it.title) L.push(T(it.title)); const tp = new Map(); { let j = 0; (it.topics || []).forEach((t, k) => { tp.set(j, `  ${k + 1}. ${t.title}${t.ref ? ' [' + t.ref + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); j += t.n; }); }
+  -            (it.steps || []).forEach((st, i) => { if (tp.has(i)) L.push(tp.get(i)); L.push(`  ${st.label}${st.ref ? ' [' + st.ref + ']' : ''}: ${ST().line(st, false, o)}${st.ok === true ? ' OK' : st.ok === false ? ' NG' : ''}${st.note && !NP(st.note) ? ' (' + noteOf(doc, it, st.note, false, o) + ')' : ''}`); if (NP(st.note)) L.push(...noteTxt(doc, it, st.note, o)); }); }
+  +          if (it.topic) { const t = it.topic; L.push(`  ${t.no != null ? t.no + '. ' : ''}${nt(t.title, false, o)}${t.ref ? ' [' + nt(t.ref, false, o) + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); }
+  +          if (it.type === 'steps') { if (it.title) L.push(T(it.title)); const tp = new Map(); { let j = 0; (it.topics || []).forEach((t, k) => { tp.set(j, `  ${k + 1}. ${nt(t.title, false, o)}${t.ref ? ' [' + nt(t.ref, false, o) + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); j += t.n; }); }
+  +            (it.steps || []).forEach((st, i) => { if (tp.has(i)) L.push(tp.get(i)); L.push(`  ${nt(st.label, false, o)}${st.ref ? ' [' + nt(st.ref, false, o) + ']' : ''}: ${ST().line(st, false, o)}${st.ok === true ? ' OK' : st.ok === false ? ' NG' : ''}${st.note && !NP(st.note) ? ' (' + noteOf(doc, it, st.note, false, o) + ')' : ''}`); if (NP(st.note)) L.push(...noteTxt(doc, it, st.note, o)); }); }
+  @@ -443 +449 @@ details.rp-lz{border-top:0.4pt solid #bbb;padding:2pt 0;} details.rp-lz>summary{
+  -      else { (it.topics || []).forEach(t => P.push(t.title, t.ref, t.chip)); (it.steps || []).forEach(st => P.push(st.label, st.ref, st.sym, st.eq, st.sub, typeof st.value === 'number' ? F(st.value, st.d) : st.value, st.unit, st.ok === true ? 'OK' : st.ok === false ? 'NG' : '', st.note ? noteSrc(st.note) : '')); }
+  +      else { (it.topics || []).forEach(t => P.push(nt(t.title), nt(t.ref), t.chip)); (it.steps || []).forEach(st => P.push(nt(st.label), nt(st.ref), st.sym, st.eq, st.sub, typeof st.value === 'number' ? F(st.value, st.d) : st.value, st.unit, st.ok === true ? 'OK' : st.ok === false ? 'NG' : '', st.note ? nt(noteSrc(st.note)) : '')); }
+```
+- **Unchanged for every other tool:** a text without a `$…$` pair comes out exactly as before. An amount opens no notation (`$` followed by a digit or a space): "at $5.00 or $6.00 per lb" stays text (Steel Bridge cost estimate).
+- **Governing provision:** none (display only). No value, key or saved format.
+- **Check case:** `tests/engine/report.test.mjs`, new test RPLAB: label "Strength $\\phi V_{n}$" gives V with the subscript n in the HTML and the text; the label, reference and note with amounts, `&` and `<` as before.
+- **Tools that load this file:** ASCE7-16 Load Generator, BasePlateAnchorDesigner, Bridge Substructure Loading, Concrete Beam Capacity, Gusset Plate Rating, Light Pole and Sign Post, Moving Load Generator, Pile Designer, Retaining Wall Designer, Section Property Calculator, Shear and Moment Diagrams, Spread Footing, Steel Beam Design - AISC 15th, Stone Masonry Arch Load Rating, Timber Beam Check, abutment_calculator, elastomeric_design_module, index (MIDAS), lldf, apps/crane-pick, apps/ps-bridge, apps/steel-bridge.
+- **Other copies:** `shared/report-pdf.js` has the same rule for the PDF (its fix log, RPLAB).

@@ -1896,3 +1896,20 @@ function transDisp(w,n,c,cap){
 - **After:** "… The MBE gives no modulus for masonry (Art. 6B.5.2.6 covers allowable stresses only); stone masonry is normally hundreds to thousands of ksi. Enter a positive value and state its basis."
 - **How verified:** article and commentary read in the local MBE 4th Ed.; `node tests/check-syntax.mjs`. No formula, limit, factor or default changed: the check is still E > 0.
 - **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Stone Masonry Arch Load Rating.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Stone Masonry Arch Load Rating',keys:[LSA],hide:'#inPanel,#hdrActs',banner:{before:$('wrap')},scroll:'#outPanel'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Stone Masonry Arch Load Rating',keys:[LSA],hide:'#hdr,#arDashCol,#inPanel',css:'html.spPop #wrap{grid-template-columns:minmax(0,1fr)!important}',banner:{before:$('wrap')},scroll:'#outPanel'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the rating summary column (#arDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The section, vehicle and position picker above the tab stays: it chooses what the tab shows. The page grid is one column (`css`): the tab was squeezed to 360 px of a 1200 px window, now it has the whole width. The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/arch-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

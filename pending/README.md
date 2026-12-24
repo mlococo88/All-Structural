@@ -10,6 +10,7 @@ What it's for: the engineer works on each app in its own chat. When a chat finds
 - **Found an issue in another tool?** Add one bullet at the end of that log's "Notes from other chats" list. Don't change the other tool's code (CLAUDE.md §7). If the tool has no log yet, create one from the template below.
 - A note may go in any PR, whatever tool the PR is for. A note-only change can also be its own small PR.
 - **Closing an item:** the PR that fixes or decides an item deletes its line from the pending log. The record goes in the fix log, as usual.
+- **Questions waiting on the engineer** go in the section "Questions for the engineer" at the top of the log, one numbered item each, with the numbers and a recommendation. Results the engineer should look at again go under "To check in past work".
 - **Decisions by the engineer:** when the engineer answers an open question, write the answer under the item with the date, or close it if the PR carries it out.
 - **Public repository:** never write project names, client data, file contents from the private repositories, or tokens in a pending log. Describe the case generically, e.g. "a 3-span RIDOT bridge with 35° skew".
 - **Merge conflicts:** two PRs adding notes to the same log conflict only in the list. Resolve by keeping both bullets.

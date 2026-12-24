@@ -18132,3 +18132,362 @@ function abdwSubsetDXF(D,list){ const D2=SharedDxf.drawing(); D2.E=[].concat(...
 - **How verified:** new `tests/smoke/abutment-wind-pressure.mjs` (K_Z for B, C, D against the rounded values of Table C3.8.1.2.1-1 at 33 to 300 ft; the hand values; own speed and panel I-8 speed; no speed; old save); `abutment-fr-ws-sub.mjs` unchanged.
 - **Saved data (§5):** additive fields in `wsSub` (entered pressure: Input ID unchanged). **Other copies:** Bridge Substructure Loading has its own K_Z code with the same constants (not changed).
 - **Open items:** loading the backwall, footing and wing faces automatically (pending log).
+
+## 2026-12-23 — AB3G, ABFG: 3D view and 2D figures (fitted views, a view from the backfill side, true H-piles, reinforcement layer, arrowheads and labels of the figures)   [§4: no formula, factor, unit or code reference; display only]
+- **Request (engineer 2026-12-23):** "see what we can do to improve the graphics, drawings and 3d model".
+- **Problems found:**
+  - The dimension and load arrows of every SVG figure had no arrowheads: all figures use `url(#arr)`, the browser takes the first element with that id, and that one was in a hidden tab, where Chromium draws no marker.
+  - Free-body diagram (Tab 3): the BR, TU, LSh and EHh labels were cut off at the right, and the top V labels at the top. Tab 6 pressure figure: three labels on each other at the seat. Tab 5 bar section: "D1" over the covers, ℓ_dh over the bars. Tab 5 seat plan: the pad text wider than the pad.
+  - 3D: the model used a fixed camera distance (small in the frame); piles of an H-section drawn as square boxes; no reinforcement; one P and one Vx label per girder hid the arrows; earth pressure and surcharge hidden behind the wall in every view; "Front" showed the end and "Side" the front.
+- **2D figures (ABFG), what and where:**
+  - First element of `<body>`: a zero-size SVG with `<marker id="arr">`, always rendered. The marker fill, there and in `svgDefs`, is `context-stroke` (was `#444`): the head has the colour of its line.
+  - `SVGHALO` (new const beside `dimH`): white stroke behind the text (`paint-order="stroke"`), used by `dimH`, `dimV`, `svgT` and `drawFBD`.
+  - `drawFBD`: `mr` 150 → 215; `mt` 120 → `Math.max(120, 64 + 15·n_V)` with n_V the number of V loads; "q = …" beside the pressure block.
+  - `svgWallPressure`: "backwall base" above the seat line, "seat" below it, the "soil above the stem top" note above both. `svgRebarDims`: D1, covers and the dowel ℓ_dh text beside the footing. `svgSeatPlan`: the pad label on two lines.
+- **3D view (AB3G), what and where:**
+  - `setD3View` with `D3VIEWS`: the camera distance is computed so that the box of the drawn solids fills the frame (was 1.55 × span). New view "Back" (from the backfill side). "Front" → "Section", "Side" → "Elevation" (names only; `data-d3view` values unchanged). `d3Refit`: a change of the model's size fits the chosen view again, unless the user has moved it (`D3.view = null` on the controls' `start`).
+  - `d3HPts`: the H outline of `iabSect(hpAuto(S.piles))` and its orientation, now used by the conventional pile footing too (was only the integral abutment); piles drawn into the footing by the embedment.
+  - `d3Arrow` (solid shaft and head) replaces the two `mkArrow` ArrowHelpers; `d3GirderLoads`: a component that is the same at every girder has one label "… each girder", otherwise one per girder; `d3Dim`: dimension lines with extension lines and ticks. `d3Label`: a constant size on the screen; "\n" starts a new row.
+  - "Reinforcement" layer (`d3Rebar`), off by default: A1 with its dowel, B1, C1, D1 and the shrinkage and temperature bars at the sizes, spacings and covers of Tab 5 §5.7, the concrete see-through. Bars at 2 × their diameter; the legend says so and names what is not drawn (approach slab, shelf, wingwall, seat mat and end diaphragm bars). Not available for an integral abutment (greyed, with the reason).
+  - `abdwBars(G,R)` (new, before the drawing fills): the bar positions, moved out of drawing sheet 3 unchanged, so the sheet and the 3D view have one source.
+  - The backfill block has the slope β over the heel; softer light; "Save image" (PNG).
+- **Check case (default project, L_ab = L_ftg = 44 ft = 528 in):** A1 #9 at 9 in, cover 2 in: floor((528 − 4)/9) + 1 = 59 bars, each 2 dowel legs + 1 stem bar = 177 pieces. C1 and D1 #8 at 9 in, cover 3 in: floor((528 − 6)/9) + 1 = 59 each. HP12: weak axis b_f = 12.0 in across × d = 11.8 in along the abutment; strong axis the reverse.
+- **Existing results:** unchanged. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`: default and 13 pile layouts).
+- **How verified:** new `tests/smoke/abutment-figures-3d.mjs` (marker rendered; no figure text cut off; every view fills the frame for spread, pile, integral and semi-integral abutments; bar counts; H-pile outline and orientation; project and results unchanged by the layer); all abutment smokes and `abutment-def.test.mjs`; screenshots before and after.
+- **Saved data (§5):** none changed. New per-browser key `abutcalc_d3Rebar_v1` ("1" shown, "0" or absent hidden), as `abutcalc_d3ApSlab_v1`; not in the project or its exports.
+- **Other copies:** none.
+- **Open items:** none (the drawing sheets: ABDW3, below).
+
+## 2026-12-23 — ABDW3: drawing sheets: front elevation, H-pile symbols, dimensions and bars that a comment had disabled, filled cut-off details, texts off the lines   [§4: no formula, factor, unit or code reference; display only]
+- **Request (engineer 2026-12-23):** "see what we can do to improve the graphics, drawings and 3d model" (second part; the first is AB3G, ABFG).
+- **Errors found and corrected on the sheets:**
+  - Three lines of `abdwBuild` had drawing calls after a `//` comment on the same line, so they never ran. Before → after: a line break after the comment.
+    - Abutment section, "ABBF2: front face of stem to CL BRG., a_f (panel I-1)": the dimensions bearing to backwall and backwall thickness were missing.
+    - Bridge seat detail, "ABBF2": the same two dimensions.
+    - Reinforcement, "ABSS: from the slab top": the top bars P3 of the approach slab were not drawn, though called out.
+    - The rest of the file was searched for the same fault: none, and none in a calculation.
+  - Bridge seat detail, conventional abutment: a second outline drew a line across the backwall at the top of the bearing. `else{` (after `if(G.off){…}`) → `else if(G.semi){`; that outline is the end diaphragm's.
+  - The same detail drew the approach slab up to the top of the backwall also when it is stepped on the stem shelf: top `G.yTop` → `ap.yT`.
+- **New sheet 3 "ABUTMENT ELEVATION"** (`sheet("elev",…)`, after the footing plan; the sheets after it move up by one, "APPROACH SLAB (SHEET n)" follows): front face seen from the span: footing, stem, backwall (or cap and end diaphragm), bearings, girder lines G1…, piles, wingwalls (in line: drawn; U: hidden), lengths, heights, girder and pile spacings, elevations of Tab 1 §1.1a. The sheet notes state: seat and wall top drawn level, steps and cross slope not inputs; joints, weep holes and drainage: detailer; pile length not to scale.
+- **Changed:**
+  - Footing plan: H-piles as their section and orientation (`d3HPts`), the number beside the pile, clear of the wall lines and the bearings (was a dashed square with the number inside). Round and square piles as before.
+  - Cut-off details (seat, stem and footing joint, pile in the footing, section A-A, shelf) filled up to their break lines (`cut()`), as the closed sections. "Section fills: Off" as before. The note on the Drawings tab says so.
+  - Texts moved off lines: N and its requirement beside the dimension, D1 ℓ_d beside its line, joint callouts beyond the footing outline, wall names off the break lines and bars, CL ROADWAY at the far end. `dH` has a new argument `up` (value above the line).
+- **Check case (default project):** 6 girders at 8 ft on a 44 ft abutment: end distances (44 − 5 × 8)/2 = 2 ft; heights 3 + 14 + 5 = 22 ft. Section: stem 4.5 ft = a_f 1.75 + 1.25 + backwall 1.5 ft, now all three dimensioned.
+- **Existing results:** unchanged. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`). The other sheets keep their scales in the 8 cases compared.
+- **How verified:** `tests/smoke/abutment-drawings.mjs`: the elevation in all its cases (fits, no text on text, no leader through a text, DXF valid) and a new part 5 (the restored dimensions and P3 bars, H-pile symbols, fills, girder lines, one wall outline); all abutment smokes; every sheet looked at for spread, pile, stem shelf, skew, in-line wings and integral cases.
+- **Saved data (§5):** none changed. **Other copies:** none.
+
+## 2026-12-23 — ABSEAT: bridge seat: deck length L of the support length as an input, bearing pad against the backwall, minimum seat width worked   [§4: value of L in Eq. 4.7.4.4-1 when the new input is used; a new geometry check]
+- **Request (engineer 2026-12-23):** "Also we should check min beam seat width".
+- **Problem:**
+  - The support length N was already checked (Tab 3 §3.5, AASHTO LRFD 10th Ed. 4.7.4.4), but always with L = the span length. 4.7.4.4 takes L to the next expansion joint or the end of the deck. For spans continuous over the piers N was too small, and nothing said so.
+  - A bearing pad reaching into an ordinary backwall gave no message (only the inset backwall was checked, ABBF).
+  - The smallest seat width the bridge needs was not shown.
+- **What and where (`abutment_calculator.html`):**
+  - Panel I-1, after the pier height H: new optional input "Deck length to the next expansion joint, L in N (blank = span length)", `geom.Ljt`; hidden for a single-span bridge.
+  - `computeAll`, C-9. Before: `const Nreq=(8+0.02*g.spanL+0.08*Hsup)*(1+0.000125*g.skew*g.skew);` After: `const Lsup=(HsupMode!=="single"&&+g.Ljt>0)? +g.Ljt : g.spanL;` and `const Nreq=(8+0.02*Lsup+0.08*Hsup)*(1+0.000125*g.skew*g.skew);`. `R.checks.seat.Lsup` only when it differs from the span. Entered 0 or negative: input error, the span length is used. Shorter than the span: "Check input" (right only for a hinge in the span).
+  - Before the ABBF block's end: `if(!OFF&&seatW>0){ const cB=(seatW-g.brgFront)*12-(+S.bearing.padL||0)/2; if(cB<-1e-9) warnFor("bw",… ,"err"); }`: input error when the pad runs into the backwall. The ABBF message named panel I-4 for the pad; corrected to I-10.
+  - Tab 3 §3.5: the L row says where L comes from; new block "Minimum bridge seat width (support length and bearing pad)", conventional abutment: b_min = max(N_req + g_end, 12·a_f + L_pad/2), b_seat, c_front, c_back; its note states that AASHTO gives no minimum edge distance of the pad (none added) and that masonry plates, anchor bolts and jacking room are not included. Zones 2 to 4: note that the displacement of the seismic analysis (4.7.4.3) governs where larger and is not computed.
+  - Report: N with the L used; the entered L in the input echo.
+- **Provision:** AASHTO LRFD 10th Ed. 4.7.4.4, Eq. 4.7.4.4-1 (formula unchanged).
+- **Check case (default project: span 80 ft, H = 19 ft, skew 0°, seat 36 in, g_end 4 in, pad 18 in, a_f = 1.75 ft):**
+  - Three continuous 80 ft spans, L = 240 ft: before N = 8 + 0.02(80) + 0.08(19) = 11.12 in, D/C 11.12/32 = 0.3475; after N = 8 + 0.02(240) + 0.08(19) = 14.32 in, D/C 14.32/32 = 0.4475.
+  - Minimum seat width, blank input: max(11.12 + 4, 21 + 9) = 30.0 in ≤ 36.0 in; c_front = 21 − 9 = 12 in; c_back = 36 − 21 − 9 = 6 in.
+  - Pad 34 in: 12(4.5 − 1.5 − 1.75) − 17 = 15 − 17 = −2.0 in: input error.
+- **Existing results:** unchanged while the input is blank (all saved projects), Input ID included. `LAST_R` identical to main in 14 cases (`abutment-pile-group-parity.mjs`). A saved project whose pad reaches into the backwall now shows the input error.
+- **How verified:** new `tests/smoke/abutment-seat-width.mjs`; all abutment smokes, `abutment-def.test.mjs`.
+- **Saved data (§5):** new optional field `geom.Ljt`, stored only once entered; no migration needed.
+- **Other copies:** none.
+- **Open items:** none.
+
+## 2026-12-23 — ABR10: corrections of the calculation review against AASHTO LRFD 10th Ed.: design lanes, heel, seismic increment, smallest pile reaction, shear friction, punching, service steel stress, k_h   [§4: eight changes, each with its check case]
+- **Request (engineer 2026-12-23):** review of 2026-12-23 against AASHTO LRFD 10th Ed. (pending questions 4 to 10); "Yes fix all the issues you found earlier".
+- **File:** `abutment_calculator.html`. Default project = the built-in example with its reactions (B = 13 ft, L_ab = 44 ft, L_heel = 5 ft, γ = 0.120 kcf, φ = 32°, f_y = 60 ksi).
+
+**1. Design lanes, roadway 20 to 24 ft: AASHTO LRFD 10th Ed. 3.6.1.1.1** (two design lanes, each half the roadway width).
+- New `designLanes(w)` before `mpfLanes`: `(w>=20&&w<24)? 2 : Math.max(1,Math.floor(w/12))`, and `designLanesTex` for the worked line.
+- `computeLongitudinal`: `Math.max(1,Math.floor((+Lg.roadwayW||0)/12))` → `designLanes(Lg.roadwayW)`; `computeAp` (`P.NL`): the same. Worked in Tab 1 §1.6 and the approach slab steps.
+- Check, w = 22 ft, 18 kip a lane: before 1 × 1.20 × 18 = 21.6 kip; after 2 × 1.00 × 18 = 36.0 kip.
+
+**2. Heel: vertical component of the earth pressure (3.11.5; statics).** EH_v acts on the virtual back plane at the heel end. The footing pressure and the pile reactions had it; the downward load of the heel design did not.
+- `heelLoads(c)`: + `vF = γ_EH·EH_v/L_ab` in V and `vF·L_heel` in M, with the γ_EH of the same permutation (`gs.EHv`, or `gs.EHvC` in the construction stage). `R.heelDem.vEH`, `.gEH` only when it is not zero. Service moment the same way. V-M diagram of the heel: the point load at the heel end. Worked in Tab 5 §5.4, note in the Report.
+- No effect with level Rankine backfill (EH_v = 0). Effect with a sloping backfill and with Coulomb pressure (the MassDOT method).
+- Check, β = 20°: P_a = 12.728 kip/ft, v_EH = 12.728 sin 20° = 4.353 kip/ft; γ_EH v_EH L_heel = 1.50 × 4.353 × 5 = 32.65 kip-ft/ft. M_u: before 51.24 − 27.06 = 24.19; after 83.89 − 27.06 = 56.84 kip-ft/ft (φM_n 150.4). V_u 6.93 → 13.46 kip/ft.
+- Others, M_u in kip-ft/ft: β = 26.57° 26.64 → 82.59; Coulomb δ = 17° 9.47 → 27.13; δ = 21° with a 7 ft heel 5.09 → 35.15; β = 20° on piles 26.43 → 59.08.
+- Not changed: the MassDOT 3.3.2.2 dead-load heel case (dead load above the heel only, as that article says).
+
+**3. Seismic increment, sloping backfill with Rankine pressure: 11.6.5.3.** P_AE (Mononobe-Okabe, δ = 0) is horizontal; the static force subtracted from it was the resultant inclined at β.
+- `computeAll`, seismic block: `cA = cos ι / cos δ_MO`; `PaSumA = PaFull·fAct` → `·cA`; `PaAbA = PaSum·fAct` → `·cA`. ΔP_AE, z̄_Δ and case B of 11.6.5.1 follow. cA = 1 for level backfill and for Coulomb (both forces at δ). The stem and backwall already used k_a cos ι.
+- Check, β = 20°, k_h = 0.05: P_AE = 15.420, P_a = 12.728 kip/ft. Before 15.420 − 12.728 = 2.692; after 15.420 − 12.728 cos 20° = 15.420 − 11.960 = 3.459 kip/ft. β = 10°: 1.828 → 1.981; β = 25°: 3.290 → 4.734.
+
+**4. Smallest pile reaction: C11.5.6.** The vertical surcharge over the heel, which holds the piles down, was counted in the minimum and in the uplift check.
+- Pile loop (`worstMin`): each permutation is also evaluated with `comboEffects(…, true)` (without LS_v and the vertical part of strip, line and point surcharges, as sliding) for the minimum only. The maximum is unchanged. Notes in Tab 4 §4.3, §4.4 and the Report; the hand-off to Pile Designer names the case.
+- Check, default project on 24 piles (Σx′² = 289 ft²), Strength I: LS_v = 52.8 kip at 10.5 ft from the toe, 4.0 ft from the pile centroid; heel row x′ = 4.25 ft: 1.75 × 52.8 × (1/24 + 4.0 × 4.25/289) = 3.850 + 5.435 = 9.285 kip. Before 10.58; after 10.58 − 9.29 = 1.30 kip. Strength V 11.97 → 4.81, Service I 49.31 → 44.01 kip.
+
+**5. Shear friction at the stem to footing joint: f_y ≤ 60 ksi, 5.7.4.2.** `fyv = min(f_y, 60)` in V_ni and in A_vf,min = 0.05 A_cv/f_y; `R.checks.shearFric.fyv` only above Grade 60.
+- Check, f_y = 75 ksi, A_vf = 1.333 in²/ft, P_c = 19.95 kip/ft, A_cv = 648 in²/ft, roughened: before 0.24 × 648 + 1.0(1.333 × 75 + 19.95) = 275.47; after 0.24 × 648 + 1.0(1.333 × 60 + 19.95) = 255.47 kip/ft; D/C 0.053 → 0.058. A_vf,min 0.432 → 0.540 in²/ft.
+
+**6. Punching at the piles, every case: 5.12.8.6.** Only the pile loads of the case with the largest pile compression D/C were used. Now every pile, against its own perimeter, in every strength and Extreme Event I permutation. φ = 0.90 in all of them (at the extreme event 1.3.2.1 would allow 1.0; stated in Tab 4 §4.6 and the Report).
+- Check, A_s = 0.30: before V_u = 200.97 kip (Strength I); after 210.02 kip (Extreme Event I); φV_n = 0.90 × 510.0 = 459.0 kip; D/C 0.438 → 0.458. Pile load: 1867.05/24 + 8487.4 × 4.25/289 + 1467.6 × 19.25/3811.5 = 77.79 + 124.82 + 7.41 = 210.02 kip.
+
+**7. Service steel stress above 0.6 f_y: 5.6.7.** Eq. 5.6.7-1 takes at most 0.6 f_y; the stress was capped without a word. The cap stays; the calculated stress is shown (`fssR`), with a REVIEW message, in the worked line, the dashboard row and the Report. No result changes.
+- Check, stem with #5 at 12 in: calculated 57.6 ksi, used 36.0 ksi.
+
+**8. k_h with a wall designed for at-rest pressure: 11.6.5.4.** REVIEW message when K_0 is the design pressure (panel I-3) and k_h is less than 1.0 k_h0 on a spread footing on soil. The k_h ratio is not changed.
+
+- **Also corrected (display):** the worked line of φ printed "0.900.90" for a tension-controlled section; now "0.90".
+- **Existing results:** a one-time notice (`meta.defRev` 12) lists for each saved project what changed. Unchanged, `LAST_R` identical: spread footing with level Rankine backfill (default, seismic, wings, semi-integral, approach slab, water table, rock). The Input ID does not change (`defRev` above 11 is left out of it).
+- **How verified:** new `tests/smoke/abutment-calc-review.mjs` (each check case above, and the heel V-M diagram ending at the design moment); old and new tool compared field by field in 16 cases: only the fields named here differ; all abutment smokes and engine tests. Tests updated: `abutment-br-couple.mjs` (P_min −3.91 → −13.20 kip = −3.913 − 9.285, item 4); `abutment-brg-front.mjs`, `abutment-stem-shelf.mjs` and `abutment-rx-table.mjs`, which compare with main, allow for the new fields.
+- **Saved data (§5):** no new field, no key or format changed; only the notice revision.
+- **Other copies:** none. The other tools already have the 20 to 24 ft lane rule.
+- **Open items:** none from this review, except what was not compared (pending log).
+
+## 2026-12-23 — ABRW: calculation fixes carried over from the wall review: at-rest pressure with sloping backfill, k_v on the weights, heel bottom steel on piles, resultant off the base, main bars as temperature steel, bars that do not yield, bearing without the surcharge over the heel   [§4: seven changes, each with its check case]
+- **Request (engineer 2026-12-23):** the seven [CALC] items of the pending log note of 2026-12-23 (from the Retaining Wall Designer review); "Yes, fix all seven and make the new defaults". k_v and both surcharge cases were approved in the same answer. (The new defaults are a separate change.)
+- **File:** `abutment_calculator.html`. Default project = the built-in example with its reactions (B = 13 ft: toe 3.5, stem 4.5, heel 5; L_ab = 44 ft, t_f = 3 ft, γ = 0.120 kcf, φ = 32°, f′c = 4 ksi, f_y = 60 ksi, q_n = 18 ksf, φ_b = 0.45).
+
+**1. At-rest pressure with a sloping backfill.** AASHTO LRFD 10th Ed. 3.11.5.2 gives K_0 = 1 − sin φ for level ground only. It was used for β > 0 as well, horizontal, with a warning. Now the slope rule of **EN 1997-1, 9.5.2(4)**: K_0h = K_0(1 + sin β), resultant parallel to the ground surface, not below the horizontal active coefficient k_a cos ι.
+- New `abutK0(betaDeg,KAk)`: `kh=max(K0(1+sinβ), KA.K·cosι)`, `K=kh/cosβ`, `iota=β`; β = 0 returns K_0 and 0. Used in the K selection of `computeAll` (`R.Ksel.sl`), in the 0.5(K_0 + K_a) option and in the wingwall (`Kof`, slope β_w). The vertical part K_0h tan β acts at the heel end with γ_EH, as for the active pressure.
+- Check, β = 20°, at rest: K_0 = 0.4701; K_0h = 0.4701(1 + 0.3420) = 0.6309 (k_a cos β = 0.3513); H = 22 + 5 tan 20° = 23.82 ft. EH_h = ½(0.6309)(0.120)(23.82)²(44): before 704.17, after 944.96 kip. EH_v = EH_h tan 20°: before 0, after 343.94 kip. D/C: sliding 1.543 → 1.623, eccentricity 1.192 → 0.983 (the vertical part is now counted), bearing 1.286 → 1.382, stem flexure 0.492 → 0.632, heel flexure 0.335 → 0.665.
+- Source: the rule was checked against a secondary source (a lecture page quoting EN 1997-1, 9.5.2), not against the standard itself. Same rule as the Retaining Wall Designer item RVW-14.
+
+**2. Vertical seismic coefficient on the weights: 11.6.5.1, 11.6.5.2.1, 11.6.5.3.** k_v was in θ_MO and in K_AE(1 − k_v) only. The weights that have horizontal inertia are now lighter by k_v·W in Extreme Event I.
+- New load group `groups.EQv` (V = −k_v ΣW): wall and footing, soil over the heel, attached wings, approach slab where it is in the horizontal inertia. In full in every Extreme Event I permutation (not halved with P_IR, not × 0.3). Not on the superstructure reactions. Not for a single-span bridge (no seismic earth pressure there).
+- Heel loads, toe and heel self-weight, P_c of the shear friction, the relieving self-weight moment at the stem and the approach slab couple on the backwall: × (1 − k_v). Independent wingwall: the group −k_v(W + W_s) in its stability, and its footing design. Worked in Tab 3 §3.6a and Tab 9.
+- Check, A_s = 0.30, k_v = 0.10: W = 722.7 + 501.6 + 60.7 = 1285.0 kip; ΣV of every Extreme Event I permutation is 128.50 kip lower. Largest H/V: 0.423 → 0.440. Heel load: 0.10(0.120 × 19 + 0.150 × 3) = 0.273 ksf less.
+- On piles, k_v = 0.05: uplift −2.30 kip appears at one pile (was none). No effect at k_v = 0 (the default).
+
+**3. Footing on piles, bottom steel of the heel: 5.12.8.4, 5.6.3.** The heel moment was taken at the stem back face; where the pile reactions exceed the loads above, a warning said to check the bottom steel by hand.
+- New `heelMat`/`heelBotOf`: M(s) = Σ P_row/L_ftg (s_row − s) − w_dn ℓ²/2 for the part of the heel beyond the section, 60 stations, refined about the largest, every strength and extreme event permutation. `R.heelBot`, section `R.checks.heelBot` ("Heel bottom") with the toe bars C1: flexure, minimum steel, crack control, and the development ℓ_d toward the heel end. New panel Tab 5 §5.4a, Report section, three dashboard rows.
+- **C1 now runs the full footing width on piles** (B − 2c_F): bar schedule, sketch, rebar section, 3D model, sheets and DXF. The bar stopped ℓ_d past the stem.
+- `heelDem` is top tension only, `max(0, M_dn − M_up)`, so the top bars are no longer charged with a bottom-tension moment.
+- Check, 3.5 ft heel on piles: w_dn = 1.00(2.280) + 1.25(0.450) = 2.8425 ksf; M_dn = 2.8425(3.5)²/2 = 17.41; heel row 610.2 kip at 2.0 ft: M_up = 610.2/44 × 2.0 = 27.74; M_bot = 10.33 kip-ft/ft; φM_n = 150.38 (#8 at 9 in); D/C 0.069. Service I 3.20 kip-ft/ft. Default 5 ft heel: 0.98 kip-ft/ft at 0.35 ft behind the stem.
+
+**4. Resultant off the base: 10.6.1.3, 11.6.3.2, 11.6.3.3.** A combination with |e| ≥ B/2 (or |e_L| ≥ L/2, or ΣV ≤ 0) was left out of the bearing check with a warning, so the bearing row could pass, and out of the toe and heel design without a message.
+- `R.checks.bearing.out` holds the worst one; the dashboard row fails ("resultant outside base — FAIL"), worked in Tab 3 §3.3 and the Report. New `footSegs`: for the footing design ΣV is placed at that edge (0.005 ft inside).
+- Tab 3 no longer stops with an error when no combination has its resultant on the footing.
+- Check, toe 1 ft, heel 1.5 ft (B = 7 ft), Construction Strength I: ΣV = 748.66 kip, e = 3.5 − (3341.88 − 4318.63)/748.66 = 4.805 ft > 3.5 ft. Bearing: before D/C 14.84 from the other combinations and a warning; after FAIL.
+
+**5. Main bars as shrinkage and temperature steel: 5.10.6 (Eqs. 5.10.6-1, 5.10.6-2, spacing).** Checked before only for the stem horizontal, footing longitudinal and backwall horizontal bars.
+- `R.checks.ts`: + stem A1 (and A1 above the cut-off), backwall B1 (conventional), toe C1, heel D1; area on their face and spacing ≤ 12 in (walls and footings over 18 in thick), else min(3t, 18 in). Tab 5 §5.7a, dashboard rows, Report.
+- Check, stem #9 at 9 in, b = 168, h = 54 in: A_s,ST = 1.30(168)(54)/(2 × 222 × 60) = 0.443 in²/ft ≤ 1.333; 9/12 = 0.75. The same bars at 14 in: 14/12 = 1.167, FAIL (was not checked).
+
+**6. Steel stress when the bars do not yield: 5.6.2.1 (Eq. 5.6.2.1-1).** φM_n always used f_y.
+- New `abutFlexS(As,fy,fc,b,d)`: f_y when ε_t ≥ f_y/E_s; else c from 0.85f′c β_1 b c² + 0.003E_s A_s c − 0.003E_s A_s d = 0 and f_s = E_s(0.003)(d − c)/c. In `sectionCheck`, the stem cut-off, the stem capacity profile, the keeper block and the heel dead load case. `c.fs` exists only when the bars do not yield, and the work is shown there.
+- Check, stem 15 in thick, #11 at 3 in: A_s = 6.24 in²/ft, d = 12.295 in. Before: a = 6.24(60)/40.8 = 9.176 in, φM_n = 0.75(6.24)(60)(12.295 − 4.588)/12 = 180.34. After: c = 8.102 in, f_s = 87(12.295 − 8.102)/8.102 = 45.03 ksi, a = 6.887 in, φM_n = 0.75(6.24)(45.03)(12.295 − 3.443)/12 = 155.44 kip-ft/ft (0.862 of before).
+
+**7. Bearing, piles and footing design with and without the live-load surcharge over the heel: 3.4.1, C11.5.6.** Sliding and eccentricity left out the vertical surcharge; bearing, the largest pile reaction, punching and the footing design always included it.
+- New `combosLS(ls)` (`R.combosLS`): every permutation with it and, when it is not zero, without it (label "vertical surcharge over the heel left out"). Used in bearing, Service I bearing, toe, heel, punching, service moments, the pile loop and the V-M diagrams.
+- Check, default project, Strength I: with it ΣV = 2913.8 kip, e = 1.857 ft, q = 2913.8/((13 − 3.714)(44)) = 7.131 ksf, D/C 0.8804; without it ΣV = 2913.8 − 1.75(52.8) = 2821.4 kip, e = 2.049 ft, q = 2821.4/((13 − 4.098)(44)) = 7.203 ksf, D/C **0.8892**. Largest pile reaction on 24 piles: 200.97 → 202.55 kip. Toe flexure D/C 0.337 → 0.340.
+- Heel 3 ft, toe 2 ft: bearing 1.545 → 1.643.
+
+- **Existing results:** a one-time notice (`meta.defRev` 13) lists for each saved project what changed. Items 5 and 7 touch every conventional and semi-integral abutment (item 7 by about 1 % in usual proportions); the others only the cases named. Integral abutments: identical, except an at-rest wingwall with a slope. The Input ID does not change.
+- **Built-in self-test re-baked** (`__ST_EXPECT`): its benchmark bearing pressure is now governed by the case without LS_v: V = 2977.875 − 1.75(52.8) = 2885.475 kip, M_V = 19538.156 − 1.75(554.4) = 18567.956, M_H = 6209.113 kip-ft; x̄ = 4.2831 ft, B′ = 8.5662 ft, q_f = 7.5602 → 7.6555 ksf, D/C 0.9334 → 0.9451. The other 14 key results are unchanged.
+- **How verified:** new `tests/smoke/abutment-wall-carryover.mjs` (each check case above against values computed in the test, not by the tool: an independent scan of every pile permutation for item 3, of every bearing and pile permutation for item 7); old and new tool compared in about 20 cases; every tab and the Report rendered in 10 cases without equation errors; all abutment smokes and engine tests. Tests updated, each with its hand check in the test: `abutment-br-couple.mjs` (bearing 0.546 → 0.575, P_max 122.22 → 123.81 kip), `abutment-pile-mat-level.mjs` (V_u 200.97 → 202.56 kip), `abutment-calc-review.mjs` (notice lines), `abutment-strip-surcharge.mjs` (bearing runs with and without the vertical part). `abutment-brg-front.mjs` and `abutment-stem-shelf.mjs` compare with main: against a main older than this change they compare the tool with itself (results differ by design); against later ones as before.
+- **Saved data (§5):** no new field, no key or format changed; only the notice revision.
+- **Other copies:** Retaining Wall Designer: items RVW-14, RVW-30 and RVW-33 are open there (its pending log).
+- **Open items (pending log):** spread footing with more pressure below the heel than load above it (bottom tension): the net upward moment is taken as 0, as before, and not checked against bottom steel; a permutation with q_n = 0 is still skipped with an error message.
+
+## 2026-12-23 — ABNEW: new defaults for new projects: FR by the factored reaction, the approach slab's volume deducted from the soil over the heel, the wind pressure on the substructure computed from the wind speed   [§4: three defaults, each with its check case]
+- **Request (engineer 2026-12-23):** questions 1 to 3 of the pending log; "Yes, fix all seven and make the new defaults". For new projects only, as proposed in the question; saved projects keep what they had.
+- **File:** `abutment_calculator.html`. No formula changed: the three choices existed (ABFRB, ABEVN, ABWSP); only what a new project starts with. The options themselves (FR at sliding bearings, wind on the substructure, approach slab) stay off until turned on. Default project below = the built-in example with its reactions.
+
+**1. Bearing friction FR (panel I-10): AASHTO LRFD 10th Ed. 14.6.3.1, Eq. 14.6.3.1-1 (H_u = μP_u, factored).**
+- `defaultState()`: `frCalc:{…, basis:"unf"}` → `basis:"fac"`.
+- Before: FR = μ(DC + DW) = 0.04(510 + 72) = 23.28 kip. After: FR = μP_u; Strength I: P_u = 1.25(510) + 1.50(72) + 1.75(420) = 1480.5 kip, FR = 0.04(1480.5) = 59.22 kip. D/C with FR on: stem flexure 0.395 → 0.432, eccentricity 0.695 → 0.688 (it is governed by the minimum factors with no live load, where μP_u = 0.04[0.90(510) + 0.65(72)] = 20.23 kip is the smaller force), bearing 0.918 → 0.967, sliding 1.101 unchanged (construction stage).
+
+**2. Soil over the heel with an approach slab (panel I-0b): statics (EV of 3.5.1 is the weight of the soil that is there).**
+- `defaultState()`: `apSlab:apDefault(false)` → `Object.assign(apDefault(false),{evNet:true})`.
+- Before: EV = 0.120(19)(5)(44) = 501.6 kip, the slab's volume included although its weight is applied as the slab's reaction. After: less 0.120(1.25)(5)(44) = 33.0 kip, EV = 468.6 kip. D/C with the slab on: eccentricity 0.429 → 0.445, bearing 0.835 → 0.834, sliding 1.101 unchanged (construction stage; 0.782 → 0.797 where the final stage governs, 12 ft of construction fill).
+
+**3. Wind on the substructure (panel I-8): 3.8.1.2.1 (Eq. 3.8.1.2.1-1), 3.8.1.2.3b.**
+- `defaultState()`: `wsSub:{…, mode:"user"}` → `mode:"calc"`. The wind speed V has no default: until it is entered an input error asks for it and 0.040 ksf is used.
+- Before: p = 0.040 ksf (V about 99 mph). After, V = 115 mph, exposure C, Z = 33 ft, G = 1.0, C_D = 1.6: K_Z = [2.5 ln(33/0.0984) + 7.35]²/478.4 = 1.0014; p = 2.56 × 10⁻⁶(115)²(1.0014)(1.0)(1.6) = 0.05425 ksf. On the 63 ft² end face, H_y = 2.520 → 3.418 kip. The D/C values above do not change.
+
+- **Texts:** the panels name the new default first; "(engineer decision …)" for the old choices in Tab 1 §1.2, §1.6b and the Report is now "(chosen in panel I-0b)" / "(panel I-10)". New note: 0.040 ksf corresponds to V of about 99 mph.
+- **Saved data (§5):** no new field, no key or format changed. `migrate()` fills a saved project that lacks the choices with the old ones (`basis:"unf"`, `mode:"user"`, `evNet:false`), and `abutMergeState()` no longer hands it the new-project values. Saved projects: identical results and Input ID. The options off: identical results and Input ID.
+- **How verified:** new `tests/smoke/abutment-new-defaults.mjs` (the check cases above; new page and Reset; projects saved with the old choices, without the fields and without the groups; projects saved with the new choices). `abutment-fr-basis`, `abutment-wind-pressure`, `abutment-stem-shelf` and `abutment-brg-front` set the old choices for their comparisons. All abutment smokes and engine tests; the Report rendered with the new and the old choices, no equation errors.
+- **Comparison with the 10th Ed. of the parts left out of the 2026-12-23 review (no change):** `KPE_A114` drawn over the printed Figure A11.4-2 (c = 0): every value on its marker. `PTFE_MU` against Table 14.7.2.5-1: all 48 values equal. Seat bearing against 5.6.5 (Eqs. 5.6.5-1 to -3, Figure 5.6.5-1): agrees; Eq. 5.6.5-4 (non-uniform stress) is not offered. Pile group: H/n with the C10.7.3.13.4 reduction instead of the p-multipliers of Table 10.7.2.4-1. The last two are questions in the pending log.
+- **Other copies:** none.
+
+## 2026-12-23 — OPOP2: a pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request (engineer 2026-12-23, with a photo of the Drawings window):** no summary cards, dashboard or other parts in a pop-out window: "I just want to see that tab".
+- **File:** `abutment_calculator.html`.
+- **Before:** the window hid the inputs and the header buttons only (`hide:'.col-in,#hdrActs'`); the page header, check summary, warnings, summary dashboard and tab bar were shown above and beside the tab.
+- **After:** `init()`, anchor `OPOP (2026-12-13`: `hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard,#tabbar'` and `css:'html.spPop #appmain{grid-template-columns:minmax(0,1fr)!important}'` (the rule for `body.abDashWide` removed: there is no summary column). The one-line "Results window (read only)" strip stays.
+- **Links to another tab:** new `abPopLink(to)`, called first in `gotoPanel()`. With no tab bar in the window, a link (e.g. "worked in Tab 5 §5.4") opens that tab in the same window with a button "← Back to <its tab>" in the strip; Back restores the tab and its scroll position. A reload (an input changed in the main window) returns to the window's own tab, as before.
+- **Main window:** unchanged. The warnings and check results are read there.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/abutment-popout.mjs`: the six parts are hidden in the 2 · Load Combinations window; a link to Tab 5 shows "← Back to 2 · Load Combinations", which returns to the tab and disappears.
+- **How verified:** the smoke above; the windows of Tabs 3, 7, 11 and the Report by screenshot, with no visible text outside the tab and the strip; `node tests/check-syntax.mjs`.
+- **Other copies:** none (`shared/popout.js` is not changed).
+
+## 2026-12-23 — ABROW: pile rows, p-multipliers of Table 10.7.2.4-1 for the load share, moment and shear   [CALC]
+- **Request (engineer 2026-12-23):** "go with your recommendations on all three"; this is question 1 of the pending log.
+- **File:** `abutment_calculator.html`; footing on piles, HP and pipe piles (a square / precast pile has no lateral solution here).
+- **Governing provision:** AASHTO LRFD 10th Ed. 10.7.2.4 (Table 10.7.2.4-1, Fig. 10.7.2.4-1), 10.7.3.12 (the p-y curves of a group are modified by the table).
+- **Before:** every pile took H/n; the elastic solution used n_h (or E_s) × the group factor of C10.7.3.13.4 (0.25 at 3B to 1.0 at 8B) for every pile; only the pile with the largest reaction was checked.
+- **After:**
+  - P_m by row and direction: row 1 (leading, on the side the load pushes toward) 0.8 at 3B to 1.0 at 5B, row 2 0.4 to 0.85, row 3 and beyond 0.3 to 0.7, linear; the 3B values below 3B, the 5B values above 5B (as Pile Designer). A single row loaded perpendicular to itself: row 1 values with the spacing along the row.
+  - Soil of the row: P_m·n_h (clay P_m·E_s) in place of the group factor, which stays in the depth to fixity D_f.
+  - Share: rigid footing, no plan rotation, equal head deflection: H_i = (ΣH/n)·f_i, f_i = n(1/δ_i)/Σ(1/δ_j), δ = head deflection per kip of the elastic solution (`pileLatSolve`). M_i = C_M·H_i·T_i, T_i = (EI/(P_m n_h))^(1/5) (clay R_i = (EI/(P_m E_s))^(1/4)).
+  - Every pile is checked with its own reaction, H and moment, in the permutation of each limit state with the largest pile reaction (that permutation is chosen as before).
+  - A p-y moment (panel I-7, or pulled from Pile Designer): the moment, its split and the pile it is checked on are unchanged; the shear takes the row share.
+  - Long-pile check (§4.4c): the longest T of the rows (lowest P_m).
+- **Code, new after `pileLatSolve`:**
+```js
+const PILE_PM={s:[3,5], v:[[0.8,1.0],[0.4,0.85],[0.3,0.7]]};
+function pilePm(row,sB){ const v=PILE_PM.v[Math.min(row,3)-1], t=Math.min(1,Math.max(0,(sB-3)/2)); return v[0]+(v[1]-v[0])*t; }
+/* rows of the piles act = [{x,y}] (ft) for a load along "x" or "y" pushing toward the + (to = 1) or − (to = −1) side; B = pile width (in). Lines of
+   equal x (within half a pile width) are the lines of piles along the abutment. Load along x: each line is a row, spacing = the smallest between
+   lines; one line only: a single row loaded perpendicular to itself, row 1 with the spacing along the line (P_m < 1 for spacings up to 5B).
+   Load along y: the piles of each line, counted from its leading end, spacing = the smallest in that line; a line of one pile: row 1 with the
+   spacing between lines. Returns per pile {row, s (ft), sB, pm, single}. */
+function pileRowsPm(act,B,dir,to){
+  const tol=B/24, idx=act.map((p,i)=>i).sort((a,b)=>act[a].x-act[b].x), L=[];
+  idx.forEach(i=>{ const l=L[L.length-1]; if(l&&act[i].x-act[l[0]].x<=tol) l.push(i); else L.push([i]); });
+  const minGap=v=>{ const u=v.slice().sort((a,b)=>a-b); let m=Infinity; for(let k=1;k<u.length;k++) m=Math.min(m,u[k]-u[k-1]); return m; };
+  const sL=minGap(L.map(l=>act[l[0]].x)), out=[], put=(i,row,s,single)=>{ const sB=s*12/B; out[i]={row, s, sB, pm:pilePm(row,sB), single}; };
+  if(dir==="x"){ if(L.length>1) (to>0? L.slice().reverse() : L).forEach((l,k)=>l.forEach(i=>put(i,k+1,sL,false)));
+    else{ const s=minGap(L[0].map(i=>act[i].y)); L[0].forEach(i=>put(i,1,s,true)); } }
+  else L.forEach(l=>{ if(l.length===1) return put(l[0],1,sL,true); const s=minGap(l.map(i=>act[i].y)); l.slice().sort((a,b)=>to*(act[b].y-act[a].y)).forEach((i,k)=>put(i,k+1,s,false)); });
+  return out;
+}
+```
+- **Code, `pileCombined`:** the lines `const lat=I=>{…}` and `const latL=…, latT=…` are replaced by
+```js
+    const act=activePiles(), lc={L:{},T:{}}, gc={};
+    const lat=(ax,pm)=>{ if(lc[ax][pm]) return lc[ax][pm]; const EI=E*(ax==="L"?IL:IT)/144, nh=G.nh0*pm, Es=G.Es0*pm, sand=G.mode==="sand";
+      const kz=sand? (z=>nh*144*z) : (z=>Es*144), T=sand? Math.pow(EI/(nh*144),0.2) : Math.pow(EI/(Es*144),0.25);
+      const s=pileLatSolve(EI,kz,G.Lu,G.fixed,12*T,240); return lc[ax][pm]={EI, T, M1:s.M, z:s.z, CM:s.M/T, y0:s.y0, k:sand?nh:Es}; };
+    const share=(ax,H)=>{ const to=(ax==="L"? H<0 : H>=0)? 1 : -1, key=ax+to; if(gc[key]) return gc[key];   // H_x + toward the toe (−x), H_y + toward +y
+      const r=pileRowsPm(act,G.D,ax==="L"?"x":"y",to); let q=0; r.forEach(p=>{ p.lat=lat(ax,p.pm); q+=1/p.lat.y0; }); r.forEach(p=>{ p.f=r.length/p.lat.y0/q; }); return gc[key]=r; };
+```
+  In the loop over the limit states `HxA=b.c.Hx/n, HyA=b.c.Hy/n` are the averages, and each pile is checked by
+```js
+      const chk=i=>{   // ABROW: pile i with its own reaction, H share and moment
+        const P=i===b.iMax? b.Pmax : Math.max(0,b.loads[i]), Pu=P+DRu, x=gx[i], y=gy[i], Hx=HxA*x.f, Hy=HyA*y.f;
+        const ML=M? M[0] : Math.abs(Hx)*x.lat.M1*12, MT=M? M[1] : Math.abs(Hy)*y.lat.M1*12;
+        const dL=(G.Lu>0&&src!=="pd")? (Pu<PeL? 1/(1-Pu/PeL) : Infinity) : 1, dT=(G.Lu>0&&src!=="pd")? (Pu<PeT? 1/(1-Pu/PeT) : Infinity) : 1;   // PXR: no δ_s on a Pile Designer moment
+        const MuL=ML*dL, MuT=MT*dT, rP=Pu/Pr, mS=MuL/MrL+MuT/MrT;
+        const val=!isFinite(mS)? 99 : cmpAll? (rP>=0.2? rP+8/9*mS : rP/2+mS) : rP+mS;
+        const eqn=cmpAll? (rP>=0.2?"6.9.2.2.1-2":"6.9.2.2.1-1") : "6.9.2.2.1-3";
+        return {i, pile:actIndexToNo(act,i), P, Pu, Hx, Hy, x, y, ML, MT, dL, dT, MuL, MuT, rP, mS, val, eqn, dV:Math.max(Math.abs(Hx)/VnL, Math.abs(Hy)/VnT)}; };
+      const all=[b.iMax,...act.map((p,i)=>i).filter(i=>i!==b.iMax)].map(chk);   // the pile with the largest reaction first (kept on a tie)
+      const q=M? all[0] : all.reduce((a,x)=>x.val>a.val+1e-9?x:a), qV=all.reduce((a,x)=>x.dV>a.dV+1e-9?x:a);
+      rows.push({ls:lsName, eq, ...q, Pmax:b.Pmax, pileP:all[0].pile, HxA, HyA, gx, gy, phiC, Pr, dV:qV.dV, V:qV, lbl:b.c.lbl, src, ...(pd?{pd}:{}), ...(PXR_STALE&&pxr0&&pxr0[lsName]?{pdStale:pxr0[lsName]}:{})});   // PXR: pd (only with a Pile Designer moment); PXR2: pdStale (stale, reference only)
+    }
+```
+  `latL`, `latT` of the result = the solutions with the longest T. `match()` (Pile Designer cases) compares with `HxA, HyA` and `pileP`: the cases sent carry H/n on the pile with the largest reaction. The hand-off data are unchanged.
+- **Check case 1 (hand), default project on piles:** 3 rows at 4.25 ft, 12 in piles, HP12X53, n_h 1.11 ksi/ft, Strength I, ΣH_x = 744.2 kip, n = 24: s/B = 4.25, P_m = 0.8 + 0.2(0.625) = 0.925, 0.4 + 0.45(0.625) = 0.681, 0.3 + 0.4(0.625) = 0.550. For a long pile in sand 1/δ is proportional to P_m^0.6: 0.9543, 0.7943, 0.6986, sum 2.4472, f_1 = 3(0.9543)/2.4472 = 1.170. H_1 = 1.170(744.2/24) = 1.170(31.01) = 36.28 kip (before 31.01). EI = 29000(125.355)/144 = 25245 kip-ft², T_1 = (25245/(0.925 × 159.84))^0.2 = 2.796 ft (before 3.247 ft), M_1 = 0.772(36.28)(2.796) = 78.3 kip-ft (before 0.772(31.01)(3.247) = 77.7). Interaction 0.376 + 939.6/1324.3 = 1.085 (before 1.080); shear 36.28/302.8 = 0.120 (before 0.102).
+- **Check case 2, other spacings (Strength I, interaction / shear D/C, before → after; H and M of the front pile):** 3 rows at 3B 1.230 → 1.287 / 0.102 → 0.139 (31.0 → 42.0 kip, 87.0 → 93.3 kip-ft); 3 rows at 4B 1.103 → 1.116 / 0.102 → 0.123; 4 rows at 3B 0.889 → 0.974 / 0.077 → 0.111; 2 rows at 5B 1.605 → 1.535 / 0.154 → 0.161 (the front row at 5B has P_m = 1.0).
+- **Shown:** Tab 4 §4.4b (new worked block, table of the rows, notes), §4.5 (H/n is the average; the largest shear is linked), dashboard rows "Pile structural axial + flexure" (pile number) and "Pile shear" (was "Pile shear H/n"), pile plan ("average shear"), Report (H and M steps), panel I-7 notes.
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 14) for a saved pile project.
+- **How verified:** new `tests/smoke/abutment-pile-rows.mjs` (table, rows, single row, omitted piles; interaction and shear of every limit state against an independent closed form, sand and clay; equilibrium; p-y moment; display). `tests/smoke/abutment-pile-length.mjs`: T 3.247 → 3.102 ft (row 3, P_m 0.55). Every other dashboard row equal to main in eight setups.
+- **Other copies:** none (Pile Designer has its own row rule).
+
+## 2026-12-23 — ABM56: bridge seat bearing, m for a bearing stress that is not uniform   [CALC, by choice; default unchanged]
+- **Request (engineer 2026-12-23):** as above; question 2 of the pending log.
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.6.5, Eq. 5.6.5-3 (uniform) and Eq. 5.6.5-4 (not uniform).
+- **Before:** m = √(A₂/A₁) ≤ 2.0 always (m = 1 when the seat is not wider than the pad on all sides).
+- **After:** panel I-10, "Bearing stress on the concrete seat (factor m)": "Uniform" (default, as before) or "Not uniform": m = 0.75√(A₂/A₁) ≤ 1.50; m = 1 when the seat is not wider than the pad on all sides, in both. q_b stays the average P_u/A₁.
+- **Code:** new `function seatMf(mRaw){ return S.bearing.mMode==="non"? Math.min(1.5,0.75*mRaw) : Math.min(2,mRaw); }`; in C-15 `seatM(i)` and in the seat plan figure `m:c[0]>0?Math.min(2,mRaw):1` → `m:c[0]>0? seatMf(mRaw) : 1`. New input `bearing.mMode` ("uni" | "non"), filled with "uni" in a saved project (`migrate()`), left out of the Input ID at its default.
+- **Check case, default project:** pad 18 × 24 in, A₁ = 432 in², c = 12 in, A₂ = (18 + 24)(24 + 24) = 2016 in², √(2016/432) = 2.160. Uniform: m = 2.0, D/C 0.120. Not uniform: 0.75(2.160) = 1.620 → 1.50, D/C = 0.120(2.0/1.5) = 0.160.
+- **Shown:** Tab 5 §5.6 (equation and notes), seat plan, Report.
+- **How verified:** new `tests/smoke/abutment-seat-heel-qn.mjs`.
+- **Other copies:** none.
+
+## 2026-12-23 — ABHBS: spread footing, bottom tension in the heel; ABQN0: q_n = 0 fails the bearing row   [CALC]
+- **Request (engineer 2026-12-23):** as above; two open items of the pending log.
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 10.6.5 (linear contact pressure for the footing design), 5.6.3 (flexure), 5.10.8 (development); 10.6.3.1.1, 10.6.3.1.2a (bearing resistance).
+- **ABHBS before:** M_u,heel = max(0, M_dn − M_up): where the contact pressure on the heel gives more moment than the loads on it, no bottom steel was checked; V_u = max(0, V_dn − V_up).
+- **ABHBS after:** as on piles (ABRW): the largest bottom moment M_up(s) − M_dn(s) between the stem back face and the heel end, every strength and extreme-event permutation with its own factors, Service I for crack control; section with the toe bars C1 (Tab 5 §5.4a, dashboard rows "Heel flexure, bottom steel" etc., Report). C1 then runs the full width of the footing (schedule, sketch, figures, drawings, 3D). V_u = |V_dn − V_up|, as on piles and as the printed equation already read. Moments below 0.005 kip-ft/ft are left out.
+- **Code:** `heelMat(hl,cc,rows,s,segs)`: `if(segs) M-=pressMoment(segs,xStemBack+s,B,xStemBack+s);`. `heelBotOf(c,loads,segs)`: pile rows only without `segs`. Spread branch, after `hVu`: `{ const b=heelBotOf(c,null,segs); if(b.M>0.005&&(!hBot||b.M>hBot.M+1e-12)) hBot={...b,c,ls:lsName}; }`, then `if(hBot) R.heelBot={src:"bearing", segs:hBot.segs, …}`; Service I loop: the same call for `Ms`. `R.c1Full=fn.branch==="pile"||!!R.heelBot` replaces `S.fnd.branch==="pile"` where the extent of C1 is drawn or listed.
+- **ABHBS check case (hand), default project, Strength I (1.25 DC + 1.50 DW + 1.00 EV + 0.90 EH, BR and TU toward the backfill):** pressure 4.995 ksf at the toe, 2.789 ksf at the heel, B = 13 ft; at the stem back face (x = 8 ft) q = 4.995 − 2.206(8/13) = 3.638 ksf. M_up = 2.789(5)(2.5) + ½(0.848)(5)(1.667) = 38.40; w_dn = 2.842 ksf, M_dn = 2.842(5²)/2 = 35.53; M_u = 2.87 kip-ft/ft (before 0, not checked) against φM_n = 150.4: D/C 0.019. Toe 8 ft and heel 5 ft: M_u = 23.13 kip-ft/ft, D/C 0.154; heel shear D/C 0.157 → 0.219 (upward shear governs).
+- **ABQN0 before:** with q_n computed from the soil parameters, a permutation with q_n = 0 was skipped with an error message; the row could read PASS (or no value when all were zero).
+- **ABQN0 after:** the bearing row fails ("q_n = 0 — FAIL"), as for a resultant off the base; Tab 3 §3.3 works q_n of that combination and its q_f; Report step; the footing is still designed for its contact pressure.
+- **Code:** bearing loop: `if(qnSoilOn && !(qnU>0)){ if(!qn0||q>qn0.q) qn0={q, e, eL, Bp, Lp, V:c.V, lbl:c.lbl, ls:lsName, c, qn:0, qc}; continue; }`, `if(qn0) brg.qn0=qn0;`, dashboard `else if(R.checks.bearing.qn0) addD("bearing",…,Infinity,…,"q_n = 0 — FAIL")`.
+- **ABQN0 check case:** default project, c = 0, φ_f = 0, D_f = 0: q_n = 0 + 0 + 0 = 0; q_f = 2821.4/((8.903)(44)) = 7.20 ksf > 0: FAIL (before: skipped, no failing row).
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 14) for a saved project on a spread footing.
+- **How verified:** `tests/smoke/abutment-seat-heel-qn.mjs` (M_bot and V_u against an independent integration over every combination, six geometries incl. sloping backfill, semi-integral and seismic; q_n cases; display). `tests/smoke/abutment-wall-carryover.mjs`, `-calc-review`, `-brg-front`, `-stem-shelf`, `-rx-table` follow the change. Every other dashboard row equal to main.
+- **Other copies:** none (Retaining Wall Designer: its own open item, RVW-35).
+
+## 2026-12-23 — ABHV: heel shear, the largest value along the heel   [CALC]
+- **Request (engineer 2026-12-23):** "Yes, fix both gaps"; question 2 of the pending log.
+- **File:** `abutment_calculator.html`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 5.7.3.2 (sections near supports), 5.7.3.3, 10.6.5 (linear contact pressure).
+- **Before:** V_u = |V_dn − V_up| at the stem back face only.
+- **After:** V_u = the largest |V_dn(s) − V_up(s)| of the loads beyond any section s, from the stem back face (s = 0) to the heel end, in every strength and extreme combination. Spread footing: 60 stations, refined about the largest. Piles: the face and just in front of / just behind each pile row, a row being a line load at its center line, as for the moments (conservative: 5.7.3.2 permits the section d_v from the pile where its reaction compresses the end region). The resistance is unchanged; with a heel longer than 3d_v the general method takes the new V_u in ε_s.
+- **Code, new after `heelBotOf`:**
+```js
+  function heelShearOf(hl,cc,rows,segs){ const L=g.Lheel;
+    const dn=s=> s<=0? hl.VheelDn : hl.wDn*(L-s)+(cc? 0 : hl.gEV*gam*R.EV.hWedge/L*(L*L-s*s)/2)+(hl.gSc? hl.gSc*R.surch.heel(L-s).V : 0)+(hl.vEH? hl.gEH*hl.vEH : 0);
+    const at=(s,out)=>{ const up=segs? pressForce(segs,xStemBack+s,B) : rows.reduce((a,q)=>a+((out? q.s>s+1e-9 : q.s>s-1e-9)? q.w : 0),0), d=dn(s); return {Vu:Math.abs(d-up), s, dn:d, up, out:!!out}; };
+    let m=at(0); const take=q=>{ if(q.Vu>m.Vu+1e-6) m=q; };
+    if(segs){ const N=60; let i0=0, v0=m.Vu; for(let i=1;i<=N;i++){ const q=at(L*i/N); if(q.Vu>v0+1e-9){ v0=q.Vu; i0=i; } take(q); }
+      let lo=Math.max(0,L*(i0-1)/N), hi=Math.min(L,L*(i0+1)/N); for(let k=0;k<50;k++){ const a=lo+(hi-lo)/3, b=hi-(hi-lo)/3; if(at(a).Vu<at(b).Vu) lo=a; else hi=b; } take(at((lo+hi)/2)); }
+    else rows.forEach(q=>{ take(at(q.s,false)); take(at(q.s,true)); });
+    return m; }
+```
+  Spread branch: `hVu=Math.abs(hl.VheelDn-VheelUp)` → `hS=heelShearOf(hl,!!LIMITS[lsName].noSuper,null,segs), hVu=hS.Vu`. Pile branch: `Vnet=Math.abs(hl.VheelDn-VhU)` → `hS=heelShearOf(hl,…,rows as {s, w}), Vnet=hS.Vu`. `heelDem.hVd` also carries `s`, `out`, `hl`; `VheelDn`, `VheelUp` are those at s. New `heelVdnTex` works V_dn at s.
+- **Check case (hand), default project with toe 2 ft, heel 9 ft (B = 15.5 ft), Strength I** (0.90 DC, 0.65 DW, 1.00 EV, 1.50 EH, surcharge over the heel left out): w_dn = 1.00(2.280) + 0.90(0.450) = 2.685 ksf; contact pressure 9.241 ksf at the toe to 0 at 13.543 ft. |V| is largest where q = w_dn: x = 13.543(1 − 2.685/9.241) = 9.608 ft, s = 9.608 − 6.5 = 3.108 ft. V_dn = 2.685(9 − 3.108) = 15.82, V_up = ½(2.685)(13.543 − 9.608) = 5.28, V_u = 10.54 kip/ft (before 8.77, at the face in another combination). D/C 0.235 → 0.289.
+- **Other cases (D/C before → after):** default project 0.229 (no change); backfill slope 20°, toe 2 ft, heel 9 ft 0.536 → 0.715; two pile rows at 11 ft, heel 6 ft 0.254 → 0.665; three rows at 7 ft, heel 10 ft 0.286 → 0.476; default pile grid 0.297 (no change).
+- **Shown:** Tab 5 §5.4 (section, V_dn and V_up worked at s; note), Report (note in the heel section).
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 15).
+- **How verified:** new `tests/smoke/abutment-heel-shear.mjs` (10 geometries against an independent integration); `-seat-heel-qn`, `-calc-review` (β = 20°: 13.462 → 13.513 kip/ft at s = 0.40 ft), `-wall-carryover` follow the change.
+- **Other copies:** none (Retaining Wall Designer: its own open item, RVW-31).
+
+## 2026-12-23 — ABRPC: piles checked in every load combination   [CALC]
+- **Request (engineer 2026-12-23):** as above; question 1 of the pending log.
+- **File:** `abutment_calculator.html`, `pileCombined`.
+- **Governing provision:** AASHTO LRFD 10th Ed. 6.9.2.2.1, 6.10.9.2, 6.12.1.2.3, 3.4.1 (each limit state in every combination of its load factors), 10.7.2.4.
+- **Before:** each limit state was checked in the one combination with the largest pile reaction.
+- **After:** every pile in every combination of the limit state, with and without the vertical surcharge over the heel. The largest interaction and the largest shear are taken separately. With an entered p-y moment, or one from Pile Designer, the interaction stays on the largest reaction (the moment belongs to it) and the shear takes every combination. A pile in tension is taken with P = 0 in the interaction (its uplift is checked in §4.3).
+- **Code:** `chk=i=>…` → `chk=(k,i)=>…`, with `P=k.best&&i===b.iMax? b.Pmax : Math.max(0,k.loads[i])`, `x=k.gx[i]`, `y=k.gy[i]`, `Hx=k.HxA*x.f`, `Hy=k.HyA*y.f`; then
+```js
+      const ks=[{best:true, c:b.c, loads:b.loads, HxA, HyA, gx, gy}];
+      for(const c of R.combosLS(lsName)){ if(c.V<=0) continue; const My=c.Mv-c.Mh-c.V*R.pile.xgcT, Mx=c.Mt-c.V*R.pile.ygc, hx=c.Hx/n, hy=c.Hy/n;
+        ks.push({c, loads:act.map(q=>pileReaction(c.V,My,Mx,q.x-R.pile.xgc,q.y-R.pile.ygc,R.pile)), HxA:hx, HyA:hy, gx:share("L",hx), gy:share("T",hy)}); }
+      const all=[chk(ks[0],b.iMax)]; ks.forEach(k=>act.forEach((p,i)=>{ if(!(k.best&&i===b.iMax)) all.push(chk(k,i)); }));   // the pile with the largest reaction first (kept on a tie)
+      const q=M? all[0] : all.reduce((a,x)=>x.val>a.val+1e-9?x:a), qV=all.reduce((a,x)=>x.dV>a.dV+1e-9?x:a);
+```
+  Row fields: `HxA`, `HyA`, `gx`, `gy`, `lbl` are those of the combination shown; new `HxB`, `HyB` (H/n of the largest reaction, used by the Pile Designer match), `isP`, `useL`, `useT` (an axis loaded in any combination, for the long-pile check), `nComb`. `V.k` is the combination of the largest shear.
+- **Check case (hand), default project on piles, A_s = 0.20, Extreme Event I:** the combination with the largest reaction gives an interaction of 1.003 and a shear D/C of 0.123; another one, with a larger horizontal load, gives 1.042 and 0.130. The strength limit states do not change (Strength I 1.085 / 0.120).
+  Worked for the second one (case A of 11.6.5.1: P_AE + 0.5P_IR; ΣV = 1867.05 kip, ΣH_x = 808.13, ΣH_y = 81.93 kip, 24 piles, pile 8): P = 1867.05/24 + 6019.66(4.25)/289 + 978.43(19.25)/3811.5 = 77.79 + 88.52 + 4.94 = 171.26 kip (the largest reaction, 171.51 kip, is in case B: ΣH_x = 766.01 kip). H_x = 1.170(808.13/24) = 39.39 kip, H_y = 1.185(81.93/24) = 4.045 kip; M_x = 0.772(39.39)(2.796)(12) = 1020.4, M_y = 0.772(4.045)(3.444)(12) = 129.1 kip-in. Interaction 171.26/769.75 + 1020.4/1324.3 + 129.1/2608.1 = 0.2225 + 0.7705 + 0.0495 = 1.042; shear 39.39/302.8 = 0.130.
+- **Shown:** Tab 4 §4.4b (the permutation shown, a worked block for the largest shear, notes), §4.5, dashboard, Report.
+- **Saved data:** no input added or changed; Input ID unchanged; one-time notice (`meta.defRev` 15).
+- **How verified:** `tests/smoke/abutment-pile-rows.mjs` (every combination against an independent closed form; Extreme Event I; p-y moment; Pile Designer values). Thirteen setups compared with main: only the heel shear and the pile rows change.
+- **Other copies:** none.
+
+## 2026-12-23 — OPOP3: the pop-out window's way back moved to shared/popout.js   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Why:** the other tools' windows now show their own tab only too (engineer: "Yes, fix both gaps and the other pop-out windows"), so the hidden tab bar and the "← Back to <its tab>" button of OPOP2 are in the shared file once (CLAUDE.md §3).
+- **Where:** `abPopLink()` and its call in `gotoPanel()` removed; `#tabbar` out of the `hide` list (the shared file hides the bar given to `SharedPopout.tabs`).
+- **Before:**
+     ```
+     /* OPOP2 (2026-12-23): a pop-out window has no tab bar; a link to another tab opens there with "← Back to <its tab>" in the window's top line */
+     function abPopLink(to){
+     const P=window.SharedPopout, line=document.getElementById("spPopBar"); if(!P||!P.active||!line) return;
+     let b=document.getElementById("abPopBack");
+     if(to===P.tab){ if(b) b.remove(); return; }
+     if(b) return;
+     const home=P.tab, t=document.querySelector(`#tabbar .tab[data-tab="${home}"]`), c=document.querySelector(".col-out"), at=[c?c.scrollTop:0,window.scrollY];
+     b=document.createElement("button"); b.type="button"; b.id="abPopBack"; b.className="mini-btn"; b.style.marginRight="8px"; b.textContent="← Back to "+(t?t.textContent.trim():"the results");
+     b.addEventListener("click",()=>{ b.remove(); activateTab(home); if(c) c.scrollTop=at[0]; window.scrollTo(0,at[1]); });
+     line.prepend(b);
+     }
+     abPopLink(tab);
+     OPOP2 (engineer 2026-12-23: "I just want to see that tab"): the window shows its own tab only; the page header, check summary, warnings, dashboard and tab bar stay in the main window. A link to another tab: abPopLink(). */
+     SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard,#tabbar',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
+     ```
+- **After:**
+     ```
+     OPOP2 (engineer 2026-12-23: "I just want to see that tab"): the window shows its own tab only; the page header, check summary, warnings, dashboard and tab bar stay in the main window. The hidden tab bar and the way back from a link to another tab: shared/popout.js (OPOP3). */
+     SharedPopout.init({tool:'Bridge Abutment Design Calculator',keys:[AUTOSAVE_KEY],hide:'.app-head,.col-in,#abDashCol,#warnbox,#dashboard',banner:{before:document.getElementById('appmain')},scroll:'.col-out',
+     ```
+- **Behaviour:** as before; Back also returns to the scroll the tab had after a link that is not one of `gotoPanel()`.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/abutment-popout.mjs`.
+- **Other copies:** none (fixlog/shared-popout.md).

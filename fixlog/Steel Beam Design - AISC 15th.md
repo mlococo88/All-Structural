@@ -4415,3 +4415,20 @@ index ea4ace2..89f7db7 100644
 - **Saved data (§5):** no key or format change. A saved batch with a thin round HSS and L_x blank can show a lower φT_n / φV_n; a saved project with a pipe in torsion now gets a real ratio.
 - **Other copies:** none.
 - **Closes:** the open items "Pipe: the embedded database has no torsional constant C" (2026-11-13) and "the fallback to L_b when no member span is entered … is unconservative for H3-2a" (2026-11-13; member mode closed by TLS9, batch here).
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `Steel Beam Design - AISC 15th.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Steel Beam Designer',keys:[LS_AUTO],hide:'#inputPanel,#hdrActs,#stageTag',banner:{before:$('main')},scroll:'#outputPanel'});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Steel Beam Designer',keys:[LS_AUTO],hide:'#hdr,#govStrip,#sbDashCol,#inputPanel,#stageTag',banner:{before:$('main')},scroll:'#outputPanel'});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the governing strip (#govStrip), the checks column (#sbDashCol). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/steel-beam-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

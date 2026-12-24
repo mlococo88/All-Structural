@@ -131,8 +131,14 @@
     const m = (it.steps || []).find(t => String(t.id).endsWith('.' + id));   // an id relative to the engine's work prefix ('v.Vn' of 'pn.v.Vn')
     return keyOf(it.scope, m ? m.id : id);
   };
+  /* RPLAB (2026-12-23): $…$ notation in a step's label and note, in a topic's title and in their references, set as in the other running
+     text (lite / SharedSteps.toText). A text without it comes out exactly as before; an amount ($5) opens no
+     notation. */
+  const NT = /(\$(?![\s\d])[^$]+\$)/, nt = (s, html, o) => { s = String(s == null ? '' : s); return NT.test(s) ? s.split(NT).map((p, i) => (i % 2 ? (html ? lite(p.slice(1, -1)) : ST().toText(p.slice(1, -1), o)) : html ? esc(p) : p)).join('') : html ? esc(s) : s; };
+  /* the one-line result of a topic (SharedSteps.summary), its label set the same way */
+  const topSum = (t, html, o) => { const l = t.res && t.res.label, k = '\u0001'; return l != null && NT.test(l) ? ST().summary({ ...t, res: { ...t.res, label: k } }, html, o).split(k).join(nt(l, html, o)) : ST().summary(t, html, o); };
   const noteOf = (doc, it, t, html, o) => { const ps = String(t).split(SEE);   // a note that already says "See §x" does not get the "see " of .rp-see in front a second time (class rp-seen)
-    return ps.map((p, i) => i % 2 ? (a => html && /\bsee\s*$/i.test(ps[i - 1]) ? a.replace('class="rp-see"', 'class="rp-see rp-seen"') : a)(rich(doc, `[[${seeKey(doc, it, p)}]]`, html, o)) : html ? esc(p) : p).join(''); };
+    return ps.map((p, i) => i % 2 ? (a => html && /\bsee\s*$/i.test(ps[i - 1]) ? a.replace('class="rp-see"', 'class="rp-see rp-seen"') : a)(rich(doc, `[[${seeKey(doc, it, p)}]]`, html, o)) : nt(p, html, o)).join(''); };
   const ref = (doc, key) => { const e = doc.index.get(key); return e ? '§' + e.n : null; };
   /* SNL (2026-11-08): a step note may be a list note { lead, items: [[lead, text] | text, …], action? } (SharedSteps.noteParts). A string
      note goes through exactly the code of before (one italic line .rp-nt; " (note)" after the step's line in the text). A list note:
@@ -183,11 +189,11 @@
     return v + (s.ok === true ? ' <span class="rp-okt">OK</span>' : s.ok === false ? ' <span class="rp-ngt">NG</span>' : '');
   };
   /* the sub-heading of a topic (item.topics): number, title, reference, one-line result, status */
-  const topHtml = (t, k) => `<div class="rp-top${t.cls ? ' rp-top-' + t.cls : ''}"><span class="rp-tn">${k + 1}.</span> <span class="rp-tt">${esc(t.title)}</span>${t.ref ? ` <span class="rp-ref">${esc(t.ref)}</span>` : ''}${t.chip ? ` <span class="rp-tchip">${esc(t.chip)}</span>` : ''}${t.res ? `<div class="rp-tsum">${ST().summary(t, true)}</div>` : ''}</div>`;
+  const topHtml = (t, k) => `<div class="rp-top${t.cls ? ' rp-top-' + t.cls : ''}"><span class="rp-tn">${k + 1}.</span> <span class="rp-tt">${nt(t.title, true)}</span>${t.ref ? ` <span class="rp-ref">${nt(t.ref, true)}</span>` : ''}${t.chip ? ` <span class="rp-tchip">${esc(t.chip)}</span>` : ''}${t.res ? `<div class="rp-tsum">${topSum(t, true)}</div>` : ''}</div>`;
   const topAt = it => { const m = new Map(); let j = 0; (it.topics || []).forEach((t, k) => { m.set(j, topHtml(t, k)); j += t.n; }); return m; };
   function stepsHtml(doc, it) {
     const T = topAt(it);
-    return (it.steps || []).map((s, i) => `${T.get(i) || ''}<div class="rp-step${s.ok === false ? ' rp-ng' : ''}" id="${it._anc[i]}"><div class="rp-d">${esc(s.label)}${s.ref ? `<span class="rp-ref">${esc(s.ref)}</span>` : ''}</div>
+    return (it.steps || []).map((s, i) => `${T.get(i) || ''}<div class="rp-step${s.ok === false ? ' rp-ng' : ''}" id="${it._anc[i]}"><div class="rp-d">${nt(s.label, true)}${s.ref ? `<span class="rp-ref">${nt(s.ref, true)}</span>` : ''}</div>
       <div class="rp-m">${ST().line({ ...s, value: null, unit: '' }, true)}</div><div class="rp-r">${stepVal(s)}</div>${s.note ? noteHtml(doc, it, s.note) : ''}</div>`).join('');
   }
   function cellHtml(doc, c, th) {
@@ -238,7 +244,7 @@
 
   /* ---------- plain text ---------- */
   function text(doc, o) {   // o.legacy (TXP, 2026-11-07): equation notation as before TXP (SharedSteps.toText), for the tools that compare it with their tabs
-    const m = doc.model, L = [], T = s => rich(doc, s, false, o), SM = t => ST().summary(t, false, o);
+    const m = doc.model, L = [], T = s => rich(doc, s, false, o), SM = t => topSum(t, false, o);
     L.push(m.title || '', m.subtitle || '', m.code || '');
     if (m.refs && m.refs.length) { L.push('', 'References'); m.refs.forEach(([a, b]) => L.push(`${a}: ${b}`)); }
     (m.info || []).forEach(([l, v]) => L.push(`${l}: ${v == null || v === '' ? '—' : v}`));
@@ -248,9 +254,9 @@
       (s.subs || []).forEach((q, j) => {
         L.push('', `${i + 1}.${j + 1} ${T(q.title)}${q.ref ? ' [' + q.ref + ']' : ''}`);
         (q.items || []).forEach(it => {
-          if (it.topic) { const t = it.topic; L.push(`  ${t.no != null ? t.no + '. ' : ''}${t.title}${t.ref ? ' [' + t.ref + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); }
-          if (it.type === 'steps') { if (it.title) L.push(T(it.title)); const tp = new Map(); { let j = 0; (it.topics || []).forEach((t, k) => { tp.set(j, `  ${k + 1}. ${t.title}${t.ref ? ' [' + t.ref + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); j += t.n; }); }
-            (it.steps || []).forEach((st, i) => { if (tp.has(i)) L.push(tp.get(i)); L.push(`  ${st.label}${st.ref ? ' [' + st.ref + ']' : ''}: ${ST().line(st, false, o)}${st.ok === true ? ' OK' : st.ok === false ? ' NG' : ''}${st.note && !NP(st.note) ? ' (' + noteOf(doc, it, st.note, false, o) + ')' : ''}`); if (NP(st.note)) L.push(...noteTxt(doc, it, st.note, o)); }); }
+          if (it.topic) { const t = it.topic; L.push(`  ${t.no != null ? t.no + '. ' : ''}${nt(t.title, false, o)}${t.ref ? ' [' + nt(t.ref, false, o) + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); }
+          if (it.type === 'steps') { if (it.title) L.push(T(it.title)); const tp = new Map(); { let j = 0; (it.topics || []).forEach((t, k) => { tp.set(j, `  ${k + 1}. ${nt(t.title, false, o)}${t.ref ? ' [' + nt(t.ref, false, o) + ']' : ''}${t.chip ? ' (' + t.chip + ')' : ''}${t.res ? ' — ' + SM(t) : ''}`); j += t.n; }); }
+            (it.steps || []).forEach((st, i) => { if (tp.has(i)) L.push(tp.get(i)); L.push(`  ${nt(st.label, false, o)}${st.ref ? ' [' + nt(st.ref, false, o) + ']' : ''}: ${ST().line(st, false, o)}${st.ok === true ? ' OK' : st.ok === false ? ' NG' : ''}${st.note && !NP(st.note) ? ' (' + noteOf(doc, it, st.note, false, o) + ')' : ''}`); if (NP(st.note)) L.push(...noteTxt(doc, it, st.note, o)); }); }
           else if (it.type === 'table') { if (it.caption) L.push(T(it.caption)); const c = x => { const o = x && typeof x === 'object' ? x : { t: x }; return T(o.t) + (o.key ? ' ' + T(`[[${o.key}]]`) : ''); };
             L.push((it.head || []).map(c).join(' | ')); (it.rows || []).forEach(r => L.push((Array.isArray(r) ? r : r.cells).map(c).join(' | '))); }
           else if (it.type === 'figure') L.push('[Figure] ' + T(it.caption));
@@ -440,7 +446,7 @@ details.rp-lz{border-top:0.4pt solid #bbb;padding:2pt 0;} details.rp-lz>summary{
     const TOC = new Map(Array.from(root.querySelectorAll('.rp-toc [data-rpto]'), a => [a.dataset.rpto, a])), LZT = [], Q = { v: '', w: [], re: null, hits: [], all: [], toc: [], cur: -1, seen: 0, full: false, secs: 0 };
     const lzText = i => { if (LZT[i] != null) return LZT[i]; const it = doc.lazy[i], F = ST().fmt, P = [it.title, it.caption];
       if (it.type === 'table') [it.head || []].concat((it.rows || []).map(r => (Array.isArray(r) ? r : r.cells))).forEach(R => R.forEach(c => { const o = c && typeof c === 'object' ? c : { t: c }; P.push(rich(doc, o.t, false)); if (o.key) P.push(ref(doc, o.key)); }));
-      else { (it.topics || []).forEach(t => P.push(t.title, t.ref, t.chip)); (it.steps || []).forEach(st => P.push(st.label, st.ref, st.sym, st.eq, st.sub, typeof st.value === 'number' ? F(st.value, st.d) : st.value, st.unit, st.ok === true ? 'OK' : st.ok === false ? 'NG' : '', st.note ? noteSrc(st.note) : '')); }
+      else { (it.topics || []).forEach(t => P.push(nt(t.title), nt(t.ref), t.chip)); (it.steps || []).forEach(st => P.push(nt(st.label), nt(st.ref), st.sym, st.eq, st.sub, typeof st.value === 'number' ? F(st.value, st.d) : st.value, st.unit, st.ok === true ? 'OK' : st.ok === false ? 'NG' : '', st.note ? nt(noteSrc(st.note)) : '')); }
       return (LZT[i] = P.filter(x => x != null && x !== '').join('\n').toLowerCase()); };
     const textOf = el => (el._rpq != null ? el._rpq : (el._rpq = [el.textContent].concat(Array.from(el.querySelectorAll('details.rp-lz'), d => lzText(+d.dataset.rplz))).join('\n').toLowerCase()));
     function fillOne(d) {   // a lazy item filled (opened, a § link, or a search step); while a search is shown, its hits are marked

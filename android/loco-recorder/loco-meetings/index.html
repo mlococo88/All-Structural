@@ -30,9 +30,22 @@
     <h2>1. Add the bookmark (once)</h2>
     <ol>
       <li>Show your favorites/bookmarks bar: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li>
-      <li>Drag this button onto the bar:<br><a id="bm" class="bm wait" href="#">Loading…</a></li>
+      <li>Drag this button onto the bar:<br><a id="bm" class="bm wait">Loading…</a></li>
     </ol>
+    <p class="note" id="ver"></p>
+    <p class="note">Wait until the button turns dark and says <b>LocoMeetings</b> before dragging. Each update needs a fresh drag (delete the old bookmark).</p>
     <p class="note">If dragging doesn't work: <button id="copy" type="button">Copy the bookmark code</button>, then right-click the bar › <b>Add page</b> (Chrome) or <b>Add favorite</b> (Edge), name it <b>LocoMeetings</b>, and paste the code as the URL.</p>
+  </div>
+
+  <div class="card">
+    <h2>If the bookmark does nothing in Teams: use a DevTools snippet</h2>
+    <p class="note">First reload the Teams tab and click the bookmark once: a box or a message should always appear. If nothing does, the bookmark itself is bad; a DevTools snippet runs the same script without it.</p>
+    <ol>
+      <li><button id="copySnippet" type="button">Copy script for DevTools</button></li>
+      <li>In the Teams tab press <kbd>F12</kbd>, open <b>Sources</b> › <b>Snippets</b> (it may be under <b>»</b>), click <b>+ New snippet</b>, name it <b>LocoMeetings</b>, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>) and save (<kbd>Ctrl</kbd>+<kbd>S</kbd>).</li>
+      <li>Each meeting: <kbd>F12</kbd>, then <kbd>Ctrl</kbd>+<kbd>P</kbd>, type <b>!LocoMeetings</b>, press <kbd>Enter</kbd>, then close DevTools. The LocoMeetings box appears.</li>
+      <li>After an update: open the snippet, select all, paste the new copy, save.</li>
+    </ol>
   </div>
 
   <div class="card">
@@ -41,11 +54,13 @@
       <li>Join the meeting in <b>Teams on the web</b> (Edge or Chrome), not the desktop app.</li>
       <li>Click the <b>LocoMeetings</b> bookmark. It turns on live captions for you (you'll see the More menu open and close) and a small box shows how many lines it has captured.</li>
       <li>If it can't turn them on (Teams changed its menus), it says so: turn them on yourself with <b>More › Language and speech › Show live captions</b>.</li>
+      <li><b>📝 Notes</b> opens a side panel with tabs: <b>Notes</b> (type freely; ⏱ adds the time), <b>Actions</b> (who / what / due), <b>Transcript</b> (live; click a line to quote it into your notes) and <b>People</b> (attendees and your ★ marks). <b>✕ Hide</b> puts it away; <b>⇆</b> moves it to the other side. Notes and action items go at the top of the saved .txt.</li>
+      <li>During the meeting: <b>★ Mark</b> flags an important moment; type in the <b>note box</b> and press Enter to add your own note at that point. A few minutes in, it briefly opens the People list to record who attended.</li>
       <li>Keep the Teams tab visible (another window beside it is fine). Teams stops sending captions to a minimized or hidden tab.</li>
       <li>When you leave the meeting, the <b>.txt downloads by itself</b> to your Downloads folder. <b>Stop</b> does the same. <b>Copy</b> puts it on the clipboard for Claude any time.</li>
       <li>Leave the box open between meetings in the same tab: it starts a new capture for the next one.</li>
     </ol>
-    <p class="note"><b>Past</b> in the box lists your last 40 meetings (kept in this browser), each with Save .txt and Copy, so nothing is lost if a download was missed. If the tab reloads or crashes, click the bookmark again: it offers to carry on, or files the old capture under Past.</p>
+    <p class="note"><b>Past</b> in the box lists your last 40 meetings (kept in this browser), with search, and Save .txt, Copy, Rename and Delete for each, so nothing is lost if a download was missed. If the tab reloads or crashes, click the bookmark again: it offers to carry on, or files the old capture under Past.</p>
   </div>
 
   <div class="card">
@@ -57,20 +72,41 @@
     </ul>
   </div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/terser@5.31.0/dist/bundle.min.js"></script>
 <script>
 (function () {
   var link = document.getElementById('bm');
-  var code = '';
+  var code = '', script = '';
+  // Until the script is ready, a dragged button only says so (instead of doing nothing).
+  link.href = "javascript:alert('LocoMeetings: that bookmark was made before the setup page finished loading. Delete it and drag the button again.')";
+  /* Long bookmarks can get cut off when dragged, so the script is minified (Terser) and
+     only %, # and line breaks are escaped. Without Terser it falls back to the full text. */
+  function toBookmark(src) {
+    return 'javascript:' + src.replace(/%/g, '%25').replace(/#/g, '%23').replace(/\r?\n/g, '%0A');
+  }
   fetch('locomeetings.js', { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(function (src) {
-      code = 'javascript:' + encodeURIComponent(src);
+      var small = window.Terser ? Terser.minify(src, { compress: true, mangle: true }).then(function (m) { return m.code; }, function () { return src; })
+                                : Promise.resolve(src);
+      return small;
+    })
+    .then(function (min) {
+      script = min;
+      var v = min.match(/Dec \d+ [A-Z]/);
+      document.getElementById('ver').textContent = v ? 'Version on this page: ' + v[0] : '';
+      code = toBookmark(min);
       link.href = code;
       link.textContent = 'LocoMeetings';
       link.className = 'bm';
+      link.title = 'Drag me to your bookmarks bar (' + Math.round(code.length / 1000) + 'k characters)';
       link.onclick = function (e) { e.preventDefault(); alert('Drag this button to your bookmarks bar, then click it there during a Teams meeting.'); };
     })
-    .catch(function () { link.textContent = 'Couldn\'t load the script; open this page from GitHub Pages.'; });
+    .catch(function () { link.textContent = 'Couldn\'t load the script; reload this page.'; });
+  document.getElementById('copySnippet').onclick = function () {
+    if (!script) { alert('Still loading; try again in a moment.'); return; }
+    navigator.clipboard.writeText(script).then(function () { alert('Copied. Paste it into a new DevTools snippet named LocoMeetings.'); });
+  };
   document.getElementById('copy').onclick = function () {
     if (!code) return;
     navigator.clipboard.writeText(code).then(function () { alert('Copied. Paste it as the bookmark\'s URL.'); });

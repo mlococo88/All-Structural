@@ -100,8 +100,8 @@ console.log('2. Drawings: sheets, DXF validity, no overlapping text');
   let n = 0; const st = { ld: 0, dims: 0 };
   for (const [nm, su] of Object.entries(cases)) {
     const r = await withCase(p, su, () => { const B = abdwBuild(window.LAST_R), t = B.D.toDXF({ ltscale: 1 }), G = B.G;
-      // ABD2: the sheets expected from the inputs (the first three always; then the detail sheets that apply)
-      const want = ['sec', 'plan', 'bars'].concat(G.ap ? ['apslab'] : [], G.integ ? [] : ['seat'], ['joint'], S.wing.on && window.LAST_R.wing ? ['wing'] : [], ['notes']);
+      // ABD2: the sheets expected from the inputs (the first four always; then the detail sheets that apply)
+      const want = ['sec', 'plan', 'elev', 'bars'].concat(G.ap ? ['apslab'] : [], G.integ ? [] : ['seat'], ['joint'], S.wing.on && window.LAST_R.wing ? ['wing'] : [], ['notes']);
       return { fmt16: B.D.fmt === SharedDxf.fmtFtIn16, valid: SharedDxf.validate(t), want, sheetNo: B.S.map(s => s.sheetEnt.s), sheets: B.S.map(s => ({ id: s.id, k: s.k, over: s.over, E: B.D.E.slice(s.i0, s.iC) })) }; });
     if (r.err) { check(false, `${nm}: ${r.err}`); continue; }
     const ids = r.sheets.map(s => s.id).join(',');
@@ -140,7 +140,7 @@ console.log('4. Section fills (SFIL, 2026-12-08): Off / Color / Hatch / Color + 
     for (const m of ['color', 'hatch', 'both']) { const R = r[m];
       const same = R.sheets.length === off.sheets.length && R.sheets.every((s, i) => s.id === off.sheets[i].id && s.k === off.sheets[i].k && strip(s.E) === strip(off.sheets[i].E));
       const fill = R.sheets.map(s => ({ id: s.id, f: s.E.filter(e => e.bg && /-FILL$/.test(e.l)).length, h: s.E.filter(e => e.bg && /-HATCH$/.test(e.l)).length }));
-      const secs = fill.filter(q => q.id === 'sec' || q.id === 'bars'), plan = fill.find(q => q.id === 'plan');
+      const secs = fill.filter(q => q.id === 'sec' || q.id === 'bars'), plan = fill.filter(q => q.id === 'plan' || q.id === 'elev').reduce((a, q) => ({ f: a.f + q.f, h: a.h + q.h }), { f: 0, h: 0 });
       const wantF = m !== 'hatch', wantH = m !== 'color';
       // each fill polygon: its triangles' areas add up to the polygon carried for the preview
       let areaOk = true; R.sheets.forEach(s => { let P = null, sum = 0; const flush = () => { if (P && Math.abs(sum - area(P)) > 1e-6 * Math.max(1, area(P))) areaOk = false; };
@@ -153,6 +153,29 @@ console.log('4. Section fills (SFIL, 2026-12-08): Off / Color / Hatch / Color + 
   }
   check(!o.errs.length, `console errors: ${o.errs.length} ${o.errs.slice(0, 3).join(' | ')}`);
   await o.b.close(); }
+
+console.log('5. ABDW3 (2026-12-23): front elevation, H-pile symbols, dimensions and bars that a comment had disabled, fills of the cut-off details');
+{ const o = await openPage(FILE, { vw: 1400, vh: 1000 }), p = o.p; await ready(p);
+  const get = () => { const B = abdwBuild(window.LAST_R), G = B.G, out = { G: { yTop: G.yTop, ySeat: G.ySeat, tf: G.tf, Lab: G.Lab, Lftg: G.Lftg, tbw: G.tbw, a: G.xbwF - G.xBrg, np: G.piles.length, pad: G.padH }, nb: (window.LAST_R.beamPos || beamPositions()).length, sk: iabSect(hpAuto(S.piles)), seat: SharedDxf.str };
+    delete out.seat; B.S.forEach(s => { out[s.id] = { k: s.k, E: B.D.E.slice(s.i0, s.iC) }; }); return out; };
+  const L = e => Math.abs(e.pts[1][0] - e.pts[0][0]), near = (a, b) => Math.abs(a - b) < 1e-6;
+  const r = await withCase(p, () => { S.fnd.branch = 'pile'; S.apSlab.on = true; }, get);
+  if (r.err) check(false, r.err); else {
+    for (const id of ['sec', 'seat']) { const d = r[id].E.filter(e => e.t === 'DIM').map(L); check(d.some(v => near(v, r.G.tbw)) && d.some(v => near(v, r.G.a)), `${id}: the backwall thickness ${r.G.tbw} in and bearing to backwall ${r.G.a} in are dimensioned`); }
+    const cy = r.bars.E.filter(e => e.t === 'CIRCLE' && /REBAR$/.test(e.l)).length, tx = r.bars.E.some(e => e.t === 'TEXT' && /^P3 /.test(e.s));
+    const lines = r.bars.E.filter(e => e.t === 'LINE' && /REBAR$/.test(e.l) && near(e.pts[0][1], e.pts[1][1]) && L(e) > 50 && L(e) < 60);   // P1 and P3 along the 60 in of slab shown
+    check(tx && lines.length === 2 && cy > 0, `bars: the P3 callout has its bars drawn (${lines.length} slab bar lines: P1 bottom, P3 top)`);
+    const hp = r.plan.E.filter(e => /-PILE$/.test(e.l) && (e.pts || []).length === 12), w = hp.map(e => { const x = e.pts.map(q => q[0]), y = e.pts.map(q => q[1]); return [Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)]; });
+    check(hp.length === r.G.np && w.every(q => near(q[0], r.sk.d) && near(q[1], r.sk.bf)), `plan: ${hp.length} H-pile symbols, d ${r.sk.d} in along the abutment x b_f ${r.sk.bf} in (weak axis)`);
+    for (const id of ['seat', 'joint', 'apslab']) check(r[id].E.some(e => e.bg && /CONC-FILL$/.test(e.l)), `${id}: the cut-off concrete is filled`);
+    const E = r.elev.E, g = E.filter(e => e.t === 'TEXT' && /^G\d+$/.test(e.s)).length, dl = E.filter(e => e.t === 'DIM').map(e => Math.max(L(e), Math.abs(e.pts[1][1] - e.pts[0][1])));
+    check(g === r.nb && dl.some(v => near(v, r.G.Lab)) && dl.some(v => near(v, r.G.yTop)) && dl.some(v => near(v, r.G.ySeat - r.G.tf)) && !E.some(e => e.bg), `elevation: ${g} girder lines; L_ab, the wall height and the stem height dimensioned; no fill`);
+  }
+  // hand check of the default project: 44 ft abutment, 6 girders at 8 ft: ends 2 ft, G1 at -20 ft
+  const q = await withCase(p, () => {}, get), xs = q.elev.E.filter(e => e.t === 'TEXT' && /^G\d+$/.test(e.s)).map(e => e.pts[0][0]);
+  check(xs.length === 6 && xs.slice(1).every((x, i) => near(x - xs[i], 96)), `elevation, default project: 6 girder lines at 8'-0"`);
+  const wall = q.seat.E.filter(e => /AB-CONC$/.test(e.l) && (e.pts || []).length > 2); check(wall.length === 2, `seat detail, conventional: ${wall.length} concrete polylines: the wall outline and its break line (no second outline across the backwall at the bearing top)`);
+  check(!o.errs.length, `console errors: ${o.errs.length}`); await o.b.close(); }
 
 console.log('3. The Drawings tab');
 for (const vw of [1440, 390]) {

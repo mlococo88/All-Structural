@@ -278,6 +278,8 @@ export const TOOLS = {
   },
   baseplate: {
     file: 'BasePlateAnchorDesigner.html', list: 'bpad_projects_v1', auto: 'bpad_autosave_v1',
+    // BPDEF (2026-12-22): the default column of a new project changed; A and B start from a save that names it, so the results compare
+    seed: { bpad_autosave_v1: JSON.stringify({ col: { shapeType: 'W', shape: 'W10X33', custom: false, d: 9.73, b: 7.96 } }) },
     ready: p => p.waitForFunction(() => typeof computeAll === 'function' && document.querySelector('#inputPanel input')),
     results: p => p.evaluate(() => { const seen = new WeakSet(); return JSON.parse(JSON.stringify(computeAll(), (k, v) => typeof v === 'function' ? undefined : (typeof v === 'number' && !isFinite(v) ? String(v) : v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
     change: p => bump(p, '#inputPanel input[type=number]', 0.5),
@@ -292,10 +294,10 @@ export const TOOLS = {
     view: p => tabView(p, '.tab-btn', 2, '.active'),
     save: async (p, name) => { if (await stdSave(p, name)) return; await p.evaluate(n => { const pn = document.getElementById('proj_name'); pn.value = n; document.getElementById('proj_save_btn').click(); }, name); await p.waitForTimeout(300); }   // STDS: the standard Save as (branch), the old Save (main)
   },
-  gusset: {
+  gusset: {   // phiFE, phiFEL, feEps: code parameters added with the finite element option (GPFEA, 2026-12-24), used only by it
     file: 'Gusset Plate Rating.html', list: 'gussetRating.projects.v1', auto: 'gussetRating.autosave.v1',
     ready: p => p.waitForFunction(() => window.__gprForTest && window.__gprForTest().R),
-    results: p => p.evaluate(() => { const t = window.__gprForTest(); const seen = new WeakSet(); return JSON.parse(JSON.stringify({ R: t.R, minRF: t.minRF }, (k, v) => typeof v === 'function' || k === 'ui' ? undefined : (v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
+    results: p => p.evaluate(() => { const t = window.__gprForTest(); const seen = new WeakSet(); return JSON.parse(JSON.stringify({ R: t.R, minRF: t.minRF }, (k, v) => typeof v === 'function' || k === 'ui' || ['phiFE', 'phiFEL', 'feEps'].includes(k) ? undefined : (v && typeof v === 'object' ? (seen.has(v) ? '[cycle]' : (seen.add(v), v)) : v))); }),
     change: p => bump(p, '#sidebar input[type=number][data-k^="plates"], #sidebar input[type=number]', 0.125),
     view: p => tabView(p, 'header ~ * .tab-btn, .tab-btn', 3, '.active'),
     save: async (p, name) => { if (await stdSave(p, name)) return; await p.evaluate(n => { const pr = window.prompt; window.prompt = () => n; CUR = ''; try { document.getElementById('pb_saveas').click(); } finally { window.prompt = pr; } }, name); await p.waitForTimeout(300); }

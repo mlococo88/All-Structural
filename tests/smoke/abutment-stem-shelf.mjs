@@ -28,13 +28,19 @@ const REF = arg('a', 'origin/main');
 const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim();
 const ADIR = path.join(os.tmpdir(), 'allstruct-tests', 'tree-' + sha);
 if (!fs.existsSync(path.join(ADIR, '.done'))) { fs.mkdirSync(ADIR, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} | tar -x -C "${ADIR}"`]); fs.writeFileSync(path.join(ADIR, '.done'), sha); }
-const FA = path.join(ADIR, 'abutment_calculator.html'), FB = path.join(REPO, 'abutment_calculator.html');
+// ABRW, then ABROW / ABHBS / ABM56 and ABHV / ABRPC (2026-12-23): calculation changes. A main before them differs by design (worked in tests/smoke/abutment-wall-carryover.mjs,
+// abutment-pile-rows.mjs, abutment-seat-heel-qn.mjs and abutment-heel-shear.mjs); against such a
+// reference this file is compared with itself, so the saved / entered / feature-off checks still run. Against any later main it is a real comparison again.
+const FB = path.join(REPO, 'abutment_calculator.html'), FA0 = path.join(ADIR, 'abutment_calculator.html'), PRE = !/ABRPC/.test(fs.readFileSync(FA0, 'utf8')), FA = PRE ? FB : FA0;
+if (PRE) console.log(`reference ${REF} is older than ABRPC: this tree compared with itself`);
 const dctx = { window: {} }; vm.createContext(dctx); vm.runInContext(fs.readFileSync(path.join(REPO, 'shared/dxf.js'), 'utf8'), dctx); const X = dctx.window.SharedDxf;
 
 let fails = 0; const check = (ok, m) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${m}`); if (!ok) fails++; };
 const near = (a, b, tol = 1e-3) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const ready = p => p.waitForFunction(() => window.LAST_R, null, { timeout: 60000 });
 
+// ABNEW (2026-12-23): new projects deduct the slab volume from the heel soil, take FR by the factored reaction and compute the wind pressure; the comparisons
+// and hand checks here use the choices saved projects keep (tests/smoke/abutment-new-defaults.mjs works the new defaults)
 const CASES = {
   default: () => {},
   slabNotch: () => { S.apSlab.on = true; },
@@ -52,12 +58,12 @@ async function snapAll(file) {
   const out = {};
   for (const [nm, su] of Object.entries(CASES)) {
     out[nm] = await o.p.evaluate(su0 => { const st = JSON.parse(JSON.stringify(S));
-      try { eval('(' + su0 + ')')(); migrate(); recalcAll();
+      try { S.apSlab.evNet = false; S.frCalc.basis = 'unf'; S.wsSub.mode = 'user'; eval('(' + su0 + ')')(); migrate(); recalcAll();
         return { R: JSON.parse(JSON.stringify(window.LAST_R, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v)), W: WARNINGS.map(w => w.level + ':' + w.msg), fp: window.LAST_R.fingerprint };
       } finally { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, st); recalcAll(); } }, su.toString());
   }
   // a saved project without the new fields (as main saves it) opens with the same results
-  out.saved = await o.p.evaluate(() => { const st = JSON.parse(JSON.stringify(S)); try { S.apSlab.on = true; migrate(); recalcAll();
+  out.saved = await o.p.evaluate(() => { const st = JSON.parse(JSON.stringify(S)); try { S.apSlab.on = true; S.apSlab.evNet = false; S.frCalc.basis = 'unf'; S.wsSub.mode = 'user'; migrate(); recalcAll();
       const j = JSON.parse(JSON.stringify(S)); delete j.geom.bwOff; delete j.geom.shD; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, j); migrate(); recalcAll();
       return { R: JSON.parse(JSON.stringify(window.LAST_R, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v)), fp: window.LAST_R.fingerprint, bwOff: S.geom.bwOff };
     } finally { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, st); recalcAll(); } });
@@ -68,7 +74,12 @@ console.log(`1. e = 0: identical to ${REF} (${sha})`);
 { const [a, b] = await Promise.all([snapAll(FA), snapAll(FB)]);
   // AB-1 (2026-11-12): the BR vertical couple (R.brCouple, its REVIEW warning while the elevation inputs are blank) is new; tests/smoke/abutment-br-couple.mjs
   // ABEVN (2026-12-22): R.EV.ov (the slab volume counted twice, shown for information) and R.EV.net = false (option off) are new, no number changes; tests/smoke/abutment-heel-slab-overlap.mjs
-  for (const nm of [...Object.keys(CASES), 'saved']) { const x = a.out[nm], y = b.out[nm], dR = diff(x.R, y.R).filter(d => !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dW = diff((x.W || []).filter(m => !/Braking vertical couple/.test(m)), (y.W || []).filter(m => !/Braking vertical couple/.test(m)));
+  for (const nm of [...Object.keys(CASES), 'saved']) { const x = a.out[nm], y = b.out[nm];
+    // ABR10 (2026-12-23), compared with a main before it: the calculated f_ss above 0.6f_y (fssR, its text in the crack-control rows, its REVIEW warning) is new;
+    // the heel design takes the vertical component of the earth pressure (Coulomb case); tests/smoke/abutment-calc-review.mjs
+    const hEv = !!(y.R.heelDem && y.R.heelDem.vEH) && !(x.R.heelDem && x.R.heelDem.vEH), hRow = p => { const m = /^\.dash\[(\d+)\]/.exec(p); return !!m && /^Heel/.test(y.R.dash[+m[1]].name); };
+    const NEWF = d => /\.fssR$/.test(d[0]) || (/^\.dash\[\d+\]\.gov$/.test(d[0]) && /REVIEW: calculated f_ss/.test(d[2])) || (hEv && (/^\.(checks\.heelFlex|heelDem|footSvc|vm\.heel)\b/.test(d[0]) || hRow(d[0])));
+    const dR = diff(x.R, y.R).filter(d => !NEWF(d) && !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dW = diff((x.W || []).filter(m => !/Braking vertical couple|REVIEW — Crack control/.test(m)), (y.W || []).filter(m => !/Braking vertical couple|REVIEW — Crack control/.test(m)));
     check(!dR.length && !dW.length && x.fp === y.fp, `${nm}: LAST_R ${dR.length ? dR.length + ' diffs ' + JSON.stringify(dR.slice(0, 2)) : 'identical'} (${JSON.stringify(y.R).length} chars), warnings ${dW.length ? 'DIFF' : 'same'}, Input ID ${y.fp}`); }
   check(b.out.saved.bwOff === 0, 'saved project without geom.bwOff opens with e = 0');
   check(!b.errs.length, `console errors (B): ${b.errs.length} ${b.errs.slice(0, 2).join(' | ')}`); }
@@ -76,7 +87,7 @@ console.log(`1. e = 0: identical to ${REF} (${sha})`);
 console.log('2. Hand check: 2\'-0" backwall, e = 10 in, slab seat 9 in below the top');
 { const o = await openPage(FB, { vw: 1400, vh: 1000 }), p = o.p; await ready(p);
   const r = await p.evaluate(() => {
-    const setup = e => { S.apSlab.on = true; S.apSlab.t = 0.75; S.geom.tbw = 2.0; S.geom.tst = 5.5; S.geom.tsb = 5.5; delete S.geom.brgFront; S.geom.bwOff = e; S.geom.shD = e > 0 ? 9 : 0; migrate(); recalcAll(); };
+    const setup = e => { S.apSlab.on = true; S.apSlab.evNet = false; S.apSlab.t = 0.75; S.geom.tbw = 2.0; S.geom.tst = 5.5; S.geom.tsb = 5.5; delete S.geom.brgFront; S.geom.bwOff = e; S.geom.shD = e > 0 ? 9 : 0; migrate(); recalcAll(); };
     const perm = l => window.LAST_R.permTables['Strength I'].find(x => x.lbl === l);
     const P1 = '0.90·DC + 0.65·DW + 1.00·EV + 1.50·EH + 1.75·(BR,LS), LL reaction off + 1.00·TU/CR/SH';
     const pick = () => { const R = window.LAST_R, G = R.groups, c = R.checks, q = perm(P1);

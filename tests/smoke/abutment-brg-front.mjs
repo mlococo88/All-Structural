@@ -24,13 +24,19 @@ const REF = arg('a', 'origin/main');
 const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim();
 const ADIR = path.join(os.tmpdir(), 'allstruct-tests', 'tree-' + sha);
 if (!fs.existsSync(path.join(ADIR, '.done'))) { fs.mkdirSync(ADIR, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} | tar -x -C "${ADIR}"`]); fs.writeFileSync(path.join(ADIR, '.done'), sha); }
-const FA = path.join(ADIR, 'abutment_calculator.html'), FB = path.join(REPO, 'abutment_calculator.html');
+// ABRW, then ABROW / ABHBS / ABM56 and ABHV / ABRPC (2026-12-23): calculation changes. A main before them differs by design (worked in tests/smoke/abutment-wall-carryover.mjs,
+// abutment-pile-rows.mjs, abutment-seat-heel-qn.mjs and abutment-heel-shear.mjs); against such a
+// reference this file is compared with itself, so the saved / entered / feature-off checks still run. Against any later main it is a real comparison again.
+const FB = path.join(REPO, 'abutment_calculator.html'), FA0 = path.join(ADIR, 'abutment_calculator.html'), PRE = !/ABRPC/.test(fs.readFileSync(FA0, 'utf8')), FA = PRE ? FB : FA0;
+if (PRE) console.log(`reference ${REF} is older than ABRPC: this tree compared with itself`);
 const dctx = { window: {} }; vm.createContext(dctx); vm.runInContext(fs.readFileSync(path.join(REPO, 'shared/dxf.js'), 'utf8'), dctx);
 
 let fails = 0; const check = (ok, m) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${m}`); if (!ok) fails++; };
 const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 const ready = p => p.waitForFunction(() => window.LAST_R, null, { timeout: 60000 });
 
+// ABNEW (2026-12-23): new projects deduct the slab volume from the heel soil, take FR by the factored reaction and compute the wind pressure; the comparisons
+// here use the choices saved projects keep (tests/smoke/abutment-new-defaults.mjs works the new defaults)
 const CASES = {
   default: () => {},
   offsetShelf: () => { S.apSlab.on = true; S.apSlab.t = 0.75; S.geom.tbw = 2; S.geom.tst = 5.5; S.geom.tsb = 5.5; S.geom.bwOff = 10; S.geom.shD = 9; },
@@ -49,7 +55,7 @@ async function snapAll(file, mode) {
   const out = {};
   for (const [nm, su] of Object.entries(CASES)) {
     out[nm] = await o.p.evaluate(async ([su0, mode]) => { const st = JSON.parse(JSON.stringify(S));
-      try { eval('(' + su0 + ')')();
+      try { S.apSlab.evNet = false; S.frCalc.basis = 'unf'; S.wsSub.mode = 'user'; eval('(' + su0 + ')')();
         if (mode === 'old') delete S.geom.brgFront;   // a saved project of main: no a_f
         if (mode === 'entered') S.geom.brgFront = (+S.geom.tst) - (+S.geom.tbw) - (+S.geom.brgSetback);
         migrate(); buildInputs(); recalcAll();
@@ -71,13 +77,15 @@ console.log(`1. Main (${REF} ${sha}) vs this tree: identical geometry, identical
     // the owner check rows quote a_f now (ABBF2): their display strings .val / .tex change, nothing else
     // AB-1 (2026-11-12): the BR vertical couple (R.brCouple, its REVIEW warning while the elevation inputs are blank) is new; tests/smoke/abutment-br-couple.mjs
     // ABEVN (2026-12-22): R.EV.ov (the slab volume counted twice, shown for information) and R.EV.net = false (option off) are new, no number changes; tests/smoke/abutment-heel-slab-overlap.mjs
-    const TXT = /^\.own\.rows\[\d+\]\.(val|tex)$/, dAll = diff(x.R, y.R).filter(d => !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dR = dAll.filter(d => !TXT.test(d[0]));
+    // ABR10 (2026-12-23): the calculated f_ss above 0.6f_y (fssR), its text in the crack-control rows and its REVIEW warning are new, no number changes; tests/smoke/abutment-calc-review.mjs
+    const NEWF = d => /\.fssR$/.test(d[0]) || (/^\.dash\[\d+\]\.gov$/.test(d[0]) && /REVIEW: calculated f_ss/.test(d[2]));
+    const TXT = /^\.own\.rows\[\d+\]\.(val|tex)$/, dAll = diff(x.R, y.R).filter(d => !NEWF(d) && !/^\.brCouple/.test(d[0]) && !(d[0] === '.EV.ov' && d[1] == null) && !(d[0] === '.EV.net' && d[1] == null && d[2] === false)), dR = dAll.filter(d => !TXT.test(d[0]));
     dAll.filter(d => TXT.test(d[0])).forEach(d => console.log(`       owner row text ${d[0]}:\n         − ${String(d[1]).slice(0, 200)}\n         + ${String(d[2]).slice(0, 200)}`));
-    const wA = x.W.filter(m => !/Braking vertical couple/.test(m)), wB = y.W.filter(m => !/Braking vertical couple/.test(m)); let ren = 0;
+    const wA = x.W.filter(m => !/Braking vertical couple|REVIEW — Crack control/.test(m)), wB = y.W.filter(m => !/Braking vertical couple|REVIEW — Crack control/.test(m)); let ren = 0;
     const rw = []; const wOK = wA.length === wB.length && wA.every((m, i) => m === wB[i] || (RENAMED_MSG.some(([p, q]) => p.test(m) && q.test(wB[i])) && rw.push([m, wB[i]]))); ren = rw.length;
     rw.forEach(([m, n]) => console.log('       reworded warning:\n         − ' + m.slice(0, 300) + '\n         + ' + n.slice(0, 300)));
     check(!dR.length && wOK && x.fp === y.fp, `${nm} (saved without a_f → a_f = ${y.af}): LAST_R ${dR.length ? dR.length + ' diffs ' + JSON.stringify(dR.slice(0, 2)) : 'identical'} (${JSON.stringify(y.R).length} chars), warnings ${wOK ? 'same' + (ren ? ` (${ren} reworded, same values)` : '') : 'DIFF ' + JSON.stringify([wA, wB]).slice(0, 400)}, Input ID ${x.fp} / ${y.fp}`);
-    let bad = []; (function walk(p, q, k) { if (/^R\.own\.rows\.\d+\.(val|tex)$/.test(k) || /^R\.brCouple\b/.test(k)) return;   /* AB-7: R.brCouple.miss no longer lists the haunch */ if (typeof p === 'number' && typeof q === 'number') { if (!near(p, q)) bad.push(k + ': ' + p + ' / ' + q); } else if (p && typeof p === 'object' && q && typeof q === 'object') { for (const j of Object.keys(p)) walk(p[j], q[j], k + '.' + j); } else if (p !== q) bad.push(k + ': ' + JSON.stringify(p).slice(0, 60) + ' / ' + JSON.stringify(q).slice(0, 60)); })(x.R, z.R, 'R');
+    let bad = []; (function walk(p, q, k) { if (/^R\.own\.rows\.\d+\.(val|tex)$/.test(k) || /^R\.brCouple\b/.test(k)) return;   /* AB-7: R.brCouple.miss no longer lists the haunch */ if (typeof p === 'number' && typeof q === 'number') { if (!near(p, q)) bad.push(k + ': ' + p + ' / ' + q); } else if (p && typeof p === 'object' && q && typeof q === 'object') { for (const j of Object.keys(p)) walk(p[j], q[j], k + '.' + j); } else if (p !== q && !NEWF([k.slice(1).replace(/\.(\d+)/g, '[$1]'), p, q])) bad.push(k + ': ' + JSON.stringify(p).slice(0, 60) + ' / ' + JSON.stringify(q).slice(0, 60)); })(x.R, z.R, 'R');
     check(!bad.length && x.fp === z.fp, `${nm} (a_f entered = ${z.af}, setback ${z.sb}): every number within 1e-9 (${bad.length} diffs ${bad.slice(0, 2).join(' | ')}), Input ID ${z.fp}`);
     for (const [k, lab] of [['txt', 'tabs'], ['rpt', 'Report']]) { const d = textDiff(x[k], y[k]);
       console.log(`       ${lab} text: ${d.gone.length} line(s) of main changed, ${d.added.length} new/changed in this tree`);

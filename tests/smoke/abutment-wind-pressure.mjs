@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Abutment calculator: wind pressure on the substructure computed by AASHTO LRFD 10th Ed. Eq. 3.8.1.2.1-1 (ABWSP, 2026-12-22), a choice beside the
-// entered pressure (default).
+// entered pressure. New projects open on the computed pressure (ABNEW, 2026-12-23).
 //   node tests/smoke/abutment-wind-pressure.mjs [file]
 // K_Z is checked against the rounded values of Table C3.8.1.2.1-1 (the tool uses Eqs. 3.8.1.2.1-2 to -4). By hand, default project (end face
 // 14 × 4.5 = 63 ft², centroid 10 ft above the footing base), V = 115 mph, exposure C, Z ≤ 33 ft, G = 1.0, C_D = 1.6:
@@ -20,7 +20,7 @@ await o.p.waitForFunction(() => window.LAST_R, null, { timeout: 60000 });
 const r = await o.p.evaluate(() => {
   const snap = () => JSON.stringify(window.LAST_R, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : v), out = {};
   const maxHy = (ls, base) => LAST_R.permTables[ls].map((c, i) => Math.abs(c.Hy - base.permTables[ls][i].Hy)).reduce((a, b) => Math.max(a, b), 0);
-  recalcAll(); const st0 = JSON.stringify(S), off = LAST_R; S.wsSub.on = 1; recalcAll(); const st1 = JSON.stringify(S); out.user = { s: snap(), fp: LAST_R.fingerprint, p: LAST_R.wsSub.p };
+  recalcAll(); const st0 = JSON.stringify(S), off = LAST_R; out.def = S.wsSub.mode; S.wsSub.on = 1; S.wsSub.mode = 'user'; recalcAll(); const st1 = JSON.stringify(S); out.user = { s: snap(), fp: LAST_R.fingerprint, p: LAST_R.wsSub.p };
   { const sv = JSON.parse(st1); ['mode', 'V', 'exp', 'Z', 'G', 'CD'].forEach(k => delete sv.wsSub[k]); S = abutMergeState(sv); migrate(); recalcAll(); out.old = snap() === out.user.s && S.wsSub.mode === 'user'; }
   // computed, no wind speed anywhere: flagged, the entered pressure used
   S = JSON.parse(st1); S.wsSub.mode = 'calc'; recalcAll(); out.noV = { w: WARNINGS.some(w => w.level === 'err' && /no Strength III wind speed/.test(w.msg)), p: LAST_R.wsSub.p };
@@ -45,6 +45,7 @@ check(near(Kz, 1.0014, 1e-4) && near(r.own.p3, p3, 1e-12) && near(p3, 0.05425, 1
 check(near(r.own.Hy[0], p3 * 63, 1e-9) && near(r.own.Hy[1], p5 * 63, 1e-9) && near(r.own.Hy[2], ps * 63, 1e-9) && r.own.Hy[3] === 0 && near(r.own.Hy[1], 1.6515, 1e-4) && near(r.own.Hy[2], 1.2644, 1e-4), 'H_y on the abutment: Strength III 3.418, Strength V 1.6515, Service I 1.2644 kip, none at Strength I: ' + r.own.Hy);
 check(r.own.ws === 1, 'the pressure\'s own wind speed leaves the WS reactions unscaled');
 check(r.I8.V === 115 && [p3, p5, ps].every((p, i) => near(r.I8.Hy[i], p * 63, 1e-9)) && near(r.I8.ws, (80 / 115) ** 2, 1e-12) && near(r.Mt, p3 * 630, 1e-9), 'with V_III in panel I-8: that speed is used, the same substructure forces, the WS reactions × (80/115)²');
+check(r.def === 'calc', 'a new project opens on the computed pressure');
 check(r.noV.w && r.noV.p === 0.04, 'computed without a wind speed: flagged, the entered pressure used');
 check(r.old && r.user.p === 0.04 && r.user.fp !== r.own.fp, 'a project saved with the entered pressure: identical results and Input ID');
 check(/K_Z|KZ/.test(r.txt) && /0\.0542|0\.0543/.test(r.txt) && /3\.8\.1\.2\.3b/.test(r.txt) && !/3\.8\.1\.2\.4/.test(r.txt) && r.kt === 0 && r.cmp, 'Tab 1 §1.6c: worked, cited to 3.8.1.2.3b; the entered pressure is compared when V_III is known');

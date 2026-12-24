@@ -26,20 +26,21 @@ const run = (c) => p.evaluate((c) => { const S0 = JSON.parse(JSON.stringify(S));
   Object.keys(S).forEach(k => delete S[k]); Object.assign(S, S0); recalcAll(); return out; }, c);
 
 console.log('1. Hand check (ABPH, 2026-11-10: punching on the concrete above the pile head; the toe keeps the mat at c_F)');
+// ABRW (2026-12-23): V_u also without the vertical surcharge over the heel, + 1.75 x 52.8 (4.0 x 4.25/289 - 1/24) = +1.585 kip on the toe row (200.97 -> 202.555)
 const d0 = await run({});
 check(d0.pu && d0.pu.de === null && near(d0.pu.hP, 24) && near(d0.pu.dv, 17.28) && near(d0.toe.d, 32.5),
   `default on piles: h_p = 36 − 12 = 24.0 in, mat below the pile head (no d_e), d_v = 0.72·24 = 17.28 in; toe d stays 32.50: ${JSON.stringify(d0.pu)}`);
-check(near(d0.pu.b0, 117.12, 0.01) && near(d0.pu.Vn, 510.006, 0.01) && near(0.9 * d0.pu.Vn, 459.005, 0.01) && near(d0.pu.Vu, 200.97, 0.01) && near(d0.pu.dc, 0.4378, 0.0001),
-  `default: b_0 = 4(12 + 17.28) = 117.12 in, V_n = 0.126·√4·117.12·17.28 = 510.01 kip, φV_n = 459.01, V_u 200.97, D/C 0.438 (pre-#1375 0.410, #1375 0.184)`);
+check(near(d0.pu.b0, 117.12, 0.01) && near(d0.pu.Vn, 510.006, 0.01) && near(0.9 * d0.pu.Vn, 459.005, 0.01) && near(d0.pu.Vu, 202.555, 0.01) && near(d0.pu.dc, 0.4413, 0.0001),
+  `default: b_0 = 4(12 + 17.28) = 117.12 in, V_n = 0.126·√4·117.12·17.28 = 510.01 kip, φV_n = 459.01, V_u 202.56, D/C 0.441`);
 const d1 = await run({ tf: 3.5, embed: 18, clr: 4 });
-check(d1.pu && d1.pu.de === null && near(d1.pu.hP, 24) && near(d1.pu.dv, 17.28) && near(d1.pu.b0, 117.12) && near(d1.pu.Vn, 510.006, 0.01) && near(d1.pu.dc, 0.4549, 0.0001) && d1.pu.pile === 1,
-  `variant t_f 42, e 18, c_top 4: h_p 24, d_v 17.28, b_0 117.12, V_n 510.01 kip, D/C 0.455 at pile 1 (pre-#1375 the same; #1375 0.142): ${JSON.stringify(d1.pu)}`);
+check(d1.pu && d1.pu.de === null && near(d1.pu.hP, 24) && near(d1.pu.dv, 17.28) && near(d1.pu.b0, 117.12) && near(d1.pu.Vn, 510.006, 0.01) && near(d1.pu.dc, 0.4583, 0.0001) && d1.pu.pile === 1,
+  `variant t_f 42, e 18, c_top 4: h_p 24, d_v 17.28, b_0 117.12, V_n 510.01 kip, D/C 0.458 at pile 1: ${JSON.stringify(d1.pu)}`);
 const d2 = await run({ tf: 1.5 });
-check(d2.pu && near(d2.pu.hP, 6) && near(d2.pu.dv, 4.32) && near(d2.pu.b0, 65.28) && near(d2.pu.Vn, 71.066, 0.01) && near(d2.pu.dc, 2.7957, 0.0005),
-  `t_f 18 in: h_p 6, d_v 4.32, b_0 65.28, V_n 71.07 kip, D/C 2.80 FAIL (pre-#1375 2.80; #1375 0.60): ${JSON.stringify(d2.pu)}`);
+check(d2.pu && near(d2.pu.hP, 6) && near(d2.pu.dv, 4.32) && near(d2.pu.b0, 65.28) && near(d2.pu.Vn, 71.066, 0.01) && near(d2.pu.dc, 2.8204, 0.0005),
+  `t_f 18 in: h_p 6, d_v 4.32, b_0 65.28, V_n 71.07 kip, D/C 2.82 FAIL: ${JSON.stringify(d2.pu)}`);
 const d3 = await run({ embed: 0, clr: 2.5 });
-check(d3.pu && near(d3.pu.hP, 36) && near(d3.pu.de, 32.5) && near(d3.pu.dv, 29.25) && near(d3.pu.dc, 0.1836, 0.0001),
-  `pile head at the footing bottom (e 0, mat above it): d_e = toe d 32.50, d_v = max(29.25, 25.92) = 29.25, D/C 0.184 (all three versions): ${JSON.stringify(d3.pu)}`);
+check(d3.pu && near(d3.pu.hP, 36) && near(d3.pu.de, 32.5) && near(d3.pu.dv, 29.25) && near(d3.pu.dc, 0.1851, 0.0001),
+  `pile head at the footing bottom (e 0, mat above it): d_e = toe d 32.50, d_v = max(29.25, 25.92) = 29.25, D/C 0.185: ${JSON.stringify(d3.pu)}`);
 
 console.log('2. The clear cover of panel I-7 changes no result');
 for (const [nm, a, b] of [['pile default', { clr: 3 }, { clr: 7.5 }], ['pile variant', { tf: 3.5, embed: 18, clr: 4 }, { tf: 3.5, embed: 18, clr: 0 }], ['spread', { branch: 'spread', clr: 3 }, { branch: 'spread', clr: 9 }]]) {

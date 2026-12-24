@@ -320,6 +320,10 @@
       });
       return out;
     }
+    /* RPLAB (2026-12-23): $…$ notation in step labels and notes, topic titles and their references (shared/report.js nt); other text as before */
+    const NT = /(\$(?![\s\d])[^$]+\$)/, nt = (s, base) => { s = String(s == null ? '' : s); return NT.test(s) ? s.split(NT).flatMap((p, i) => (i % 2 ? htmlRuns(lite(p.slice(1, -1)), base) : p ? [{ ...base, t: clean(p) }] : [])) : [{ ...base, t: clean(s) }]; };
+    const sumRuns = (t, base) => { const l = t.res.label, k = '\u0001'; if (l == null || !NT.test(l)) return htmlRuns(noKx(() => ST.summary(t, true)), base);   // a topic's result line, its label set the same way
+      return noKx(() => ST.summary({ ...t, res: { ...t.res, label: k } }, true)).split(k).flatMap((h, i) => [...(i ? nt(l, base) : []), ...(h ? htmlRuns(h, base) : [])]); };
     const keyRuns = (before, key, base) => { const e = rdoc.index.get(key); if (!e) return [{ ...base, t: ' §?', c: C.bad }];
       return [{ ...base, t: SEE_BEFORE.test(String(before == null ? '' : before)) ? ' ' : ' see ' }, { ...base, t: '§' + e.n, c: C.link, link: e.anchor }]; };
     /* step notes: "§<step id>" names another step (shared/report.js seeKey) */
@@ -329,7 +333,7 @@
       if (rdoc.index.has(k(it.scope, id))) return k(it.scope, id);
       const m = (it.steps || []).find(t => String(t.id).endsWith('.' + id)); return k(it.scope, m ? m.id : id); };
     const noteRich = (it, t, base) => { const ps = String(t).split(SEE), out = [];
-      ps.forEach((p, i) => { if (i % 2 === 0) { if (p) out.push({ ...base, t: clean(p) }); return; }   // the text of a note is plain (shared/report.js noteOf)
+      ps.forEach((p, i) => { if (i % 2 === 0) { if (p) out.push(...nt(p, base)); return; }   // the text of a note is plain (shared/report.js noteOf)
         const key = seeKey(it, p), e = rdoc.index.get(key);
         if (!e) { out.push({ ...base, t: '§?', c: C.bad }); return; }
         if (!/\bsee\s*$/i.test(ps[i - 1])) out.push({ ...base, t: 'see ' });
@@ -402,6 +406,7 @@
       drop.forEach(d => d.remove());
       /* a <text> with <tspan>s (a subscript by baseline-shift, a smaller size): svg2pdf neither shifts the baseline nor always advances past
          the text before a tspan; each piece becomes its own <text> where the browser laid it out (getStartPositionOfChar) */
+      const split = new Set();
       texts.forEach(([el, d]) => {
         if (!d.parentNode) return;
         if (!el.querySelector('tspan')) { d.textContent = clean(d.textContent); return; }
@@ -416,9 +421,10 @@
           if (sg.el !== el) { t.setAttribute('fill', cs.fill); t.setAttribute('font-weight', parseInt(cs.fontWeight, 10) >= 600 ? 'bold' : 'normal'); }
           t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = clean(sg.t); g.appendChild(t); });
         d.parentNode.replaceChild(g, d);
-        const hi = halo.indexOf(d); if (hi >= 0) halo.splice(hi, 1, ...g.children);
+        const hi = halo.indexOf(d); if (hi >= 0) { halo.splice(hi, 1, ...g.children); split.add(g); }
       });
-      halo.forEach(d => { const h = d.cloneNode(true); h.setAttribute('fill', d.getAttribute('stroke')); h.setAttribute('stroke-linejoin', 'round'); d.parentNode.insertBefore(h, d); d.setAttribute('stroke', 'none'); });
+      halo.forEach(d => { const h = d.cloneNode(true); h.setAttribute('fill', d.getAttribute('stroke')); h.setAttribute('stroke-linejoin', 'round');
+        const g = d.parentNode; g.insertBefore(h, split.has(g) ? g.firstChild : d); d.setAttribute('stroke', 'none'); });   // RPLAB: the halos of a split text all lie under its letters (a subscript's halo covered the letter before it)
       const r = src.getBoundingClientRect();
       if (!cp.getAttribute('viewBox')) cp.setAttribute('viewBox', `0 0 ${r.width || 100} ${r.height || 100}`);
       cp.removeAttribute('width'); cp.removeAttribute('height'); cp.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -522,7 +528,7 @@
     const breathe = async () => { if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); if (opt.signal && opt.signal.cancelled) throw new Error('cancelled'); } };
     const STEPW = W, RES_GAP = 12, IND = 18;
     function stepBlock(it, s, i) {
-      const lab = [R(s.label, { z: Z.label })]; if (s.ref) lab.push(R('  ' + s.ref, { z: Z.ref, s: 'italic', c: C.grey }));
+      const lab = nt(s.label, R('', { z: Z.label })); if (s.ref) lab.push(...nt('  ' + s.ref, R('', { z: Z.ref, s: 'italic', c: C.grey })));
       const hasV = typeof s.value === 'number' || (s.value != null && s.value !== '');
       const vr = hasV ? htmlRuns(noKx(() => ST.line({ value: s.value, unit: s.unit, d: s.d }, true)), R('', { z: Z.res, s: s.ok === false ? 'bold' : 'normal', u: s.ok === false })) : [];
       if (s.ok === true) vr.push(R(' OK', { z: Z.ref })); else if (s.ok === false) vr.push(R(' NG', { z: Z.ref, s: 'bold', u: true }));
@@ -544,10 +550,10 @@
       return b;
     }
     function topicBlock(t, k, anchorId) {
-      const runs = [R(`${k + 1}. `, { s: 'bold', z: Z.body }), R(t.title, { s: 'bold', z: Z.body })];
-      if (t.ref) runs.push(R('  ' + t.ref, { s: 'italic', z: Z.ref, c: C.grey }));
+      const runs = [R(`${k + 1}. `, { s: 'bold', z: Z.body }), ...nt(t.title, R('', { s: 'bold', z: Z.body }))];
+      if (t.ref) runs.push(...nt('  ' + t.ref, R('', { s: 'italic', z: Z.ref, c: C.grey })));
       if (t.chip) runs.push(R('  [' + t.chip + ']', { s: 'bold', z: Z.ref }));
-      const p1 = para(runs, W - 8), p2 = t.res ? para(htmlRuns(noKx(() => ST.summary(t, true)), R('', { z: Z.note })), W - 8) : null;
+      const p1 = para(runs, W - 8), p2 = t.res ? para(sumRuns(t, R('', { z: Z.note })), W - 8) : null;
       const b = { kind: 'topic', mt: 8, keepNext: true, h: 2 + p1.h + (p2 ? p2.h : 0) + 2, p1, p2, bar: C['t' + t.cls] || C.topic };
       if (anchorId) anchor(b, anchorId, 0);
       return b;

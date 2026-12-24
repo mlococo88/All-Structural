@@ -102,7 +102,7 @@
        when the main window's autosave (crane.project.current) changes. Display only. */
     if (window.SharedPopout) {
       SharedPopout.tabs({ bar: tb, tab: 'button[data-otab]', key: b => b.dataset.otab });
-      SharedPopout.init({ tool: 'Crane Pick Analyzer', keys: [M.KEYS.current], hide: '#inputPanel,#hdrBtns', banner: { before: $('main') } });
+      SharedPopout.init({ tool: 'Crane Pick Analyzer', keys: [M.KEYS.current], hide: '#hdr,#appFoot,#inputPanel', banner: { before: $('main') } });
     }
     // Delete / Esc for the map tools: not while typing in a field
     document.addEventListener('keydown', e => { const a = document.activeElement; if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return; emit('key', e); });

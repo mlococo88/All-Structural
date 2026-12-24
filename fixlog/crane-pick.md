@@ -1845,3 +1845,20 @@ errors). Screenshot of Cranes & setups after Add setup checked by eye.
 - **Why:** notes closed on 2026-12-13 had come back into `pending/crane-pick.md` when a merge script kept both sides of the pending-log conflicts. Each was checked against the code and this log, and the ones that are done were deleted. Details that were only in the deleted notes are kept here.
 - **Closed:** verification against published worked examples (X-4, engineer 2026-12-13), sheet index beside the preview (CRDWIDX, #2057), output pop-out windows (OPOP, #2066).
 - **Sources looked for on 2026-12-08 and not reachable (for a later comparison):** ITI "Ground bearing pressure – practical applications" slides; the CICA / CANZ guidance note (its sample outrigger reaction); an engrXiv paper on HDPE mats; a CSCE 2017 paper. Wanted: a worked outrigger-reaction example (rigid-body float loads from crane weights and CGs, e.g. a manufacturer's outrigger-load printout) and a Boussinesq stress-at-depth example.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `apps/crane-pick/ui/app.js`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({ tool: 'Crane Pick Analyzer', keys: [M.KEYS.current], hide: '#inputPanel,#hdrBtns', banner: { before: $('main') } });
+     ```
+- **After:**
+     ```
+     SharedPopout.init({ tool: 'Crane Pick Analyzer', keys: [M.KEYS.current], hide: '#hdr,#appFoot,#inputPanel', banner: { before: $('main') } });
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header (#hdr), the footer (#appFoot). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/crane-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

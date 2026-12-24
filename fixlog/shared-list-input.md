@@ -247,6 +247,22 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   Every number and all other text are compared as before.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default and custom identical, saved text equal, 0 console errors.
 
+## 2026-12-22 — BPFEA (BasePlateAnchorDesigner, plate finite element option, #2121) — RLI17: bpad part, the reworded Manual 0.3.1 read as at the baseline (tests only)
+- **Why:** BPFEA rewords one sentence of Manual 0.3.1 (what a flexible plate does to the anchor forces) and adds the 22 × 22 in example after it. Display text only.
+- **Checked first:** `node tests/smoke/list-input.mjs --part bpad` before this change: both cases failed only in the Manual tab (`.tabs[11]` default, `.tabs[12]` custom), at that sentence. `S`, the stored autosave, every other tab and the saved text identical.
+- **Change (`TOOLS.bpad`):** new list `BPAD_WORDING` of exact texts `[text now, text at the baseline]`, applied to the tab texts at the end of `read`, anchor `// RLI17 (BPFEA, 2026-12-22)`. Every other character is still compared; `BASE` unchanged; nothing re-baselined.
+- **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 2cdb16ac9405 / 2cdb16ac9405, custom a939b4acb7d9 / a939b4acb7d9, saved text equal, 0 console errors; all passed.
+
+## 2026-12-22 — BPDEF (BasePlateAnchorDesigner, default column of a new project) — RLI18: bpad part, the same column set on both sides (tests only)
+- **Why:** BPDEF changes the default column of a new project from W12X65 to W10X33, so the default project's plate bending moves on purpose (0.662 → 0.894; `tests/smoke/bpad-default.mjs`).
+- **Change (`TOOLS.bpad.setup`):** both sides set `S.col` to the W10X33 and call `refreshAll()` before the readout, anchor `// RLI18 (BPDEF, 2026-12-22)`. Everything is still compared; `BASE` unchanged; nothing re-baselined.
+- **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 0855b4e207a0 / 0855b4e207a0, custom caf997f39779 / caf997f39779, saved text equal, 0 console errors; all passed.
+
+## 2026-12-22 — PFCK (BasePlateAnchorDesigner, PROFIS check tab) — RLI19: bpad part, the corrected parts of the Validation tab left out, the Manual 0.35 row read as at the baseline (tests only)
+- **Why:** PFCK corrects the built-in PROFIS check cases and their notes. That tab does not depend on the project; `tests/smoke/bpad-profis-check.mjs` checks the new values and texts.
+- **Change (`TOOLS.bpad.read`, anchor `// RLI19 (PFCK, 2026-12-22`):** on both sides, the breakout and pryout rows of msa3a, the shear breakout row of each case, the notes, diagnostics and summary line under each table, and the lines "Exact matches", "Pedestal check" and "May differ" of the box at the top are left out. `BPAD_WORDING`: the Manual 0.35 rows, exact text. Every other row and text of the tab, every other tab, `S`, the stored autosave and the saved text are still compared; `BASE` unchanged; nothing re-baselined.
+- **How verified:** `node tests/smoke/list-input.mjs --part bpad`: default 349859a7a075 / 349859a7a075, custom 9601c6a6d5b5 / 9601c6a6d5b5, saved text equal, 0 console errors; all passed.
+
 ## 2026-12-22 — SHLL-E, LLTW (Steel Bridge, the pier region, §4) — RLI17: sbridge part re-baselined on its own (tests only)
 - **Why:** SHLL-E and LLTW change Steel Bridge results on purpose at the ends of the pier regions (fixlog/steel-bridge.md).
 - **Checked first:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` against 8a2ea89bdd, the readouts of A and B compared character by character:

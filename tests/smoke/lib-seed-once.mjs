@@ -23,6 +23,8 @@ try {
   ok(kept === 3, `2. a later write survives 3 reloads with sessionStorage lost (${kept} of 3)`);
   ok(await p.evaluate(() => localStorage.getItem('seedTest.other')) === 'x', '3. the other seeded key kept');
   ok(o.errs.length === 0, '4. no console errors');
+  // SEED2 (2026-12-23): the browser switch that keeps the storage connected (tests/lib.mjs, CHROMIUM_ARGS) must not let a tool read a local file here that it cannot read for a user
+  ok(await p.evaluate(() => new Promise(r => { const x = new XMLHttpRequest(); x.onload = () => r(x.responseText.length || 0); x.onerror = () => r('refused'); try { x.open('GET', location.href); x.send(); } catch (e) { r('refused'); } })) === 'refused', '5. a local file read by XMLHttpRequest is refused, as in a user\'s browser');
 } finally { await o.b.close(); }
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

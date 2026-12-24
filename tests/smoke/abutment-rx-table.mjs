@@ -169,7 +169,10 @@ const cellSel = (r, c) => `#rxGrid input[data-r="${r}"][data-c="${c}"]`;
     await o.b.close(); return st; })();
   // ABBF2: main does not know geom.brgFront (a_f, derived from the setback and left out of the Input ID here): main opens the seed without it
   // ABFR / ABWSS / ABCUT / ABKEY (2026-12-08): nor the additive frCalc, wsSub, stemCut, keeper, permit (ABS2), surch (ABSTS) (off: left out of the Input ID here)
-  const seedMain = (() => { const j = JSON.parse(seed); if (j.geom) delete j.geom.brgFront; ['frCalc', 'wsSub', 'stemCut', 'keeper', 'permit', 'surch'].forEach(k => { delete j[k]; }); return JSON.stringify(j); })();
+  // ABM56 (2026-12-23): nor bearing.mMode (uniform bearing stress: left out of the Input ID here)
+  const seedMain = (() => { const j = JSON.parse(seed); if (j.geom) delete j.geom.brgFront; if (j.bearing) delete j.bearing.mMode; ['frCalc', 'wsSub', 'stemCut', 'keeper', 'permit', 'surch'].forEach(k => { delete j[k]; });
+    if (j.meta && j.meta.defRev > 11) j.meta.defRev = 11;   // ABR10 (2026-12-23): the notice revision 12 is left out of the Input ID here, main before it does not know it
+    return JSON.stringify(j); })();
   const open = async (f, sd = seed) => { const o = await openPage(f, { vw: 1440, vh: 900, ls: { abutcalc_v1_autosave: sd, abutcalc_rxEntry_v1: 'table' } }); await ready(o.p); await settle(o.p);
     const r = await o.p.evaluate(() => ({ rx: JSON.stringify(S.rx), fp: LAST_R.fingerprint, ui: JSON.stringify(S.ui) })); allErrs.push(...o.errs); await o.b.close(); return r; };
   const br = await open(FILE);

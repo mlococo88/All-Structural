@@ -8,12 +8,12 @@ import path from 'path';
 import fs from 'fs';
 import assert from 'assert/strict';
 import { pathToFileURL } from 'url';
-import { REPO, HERE, loadPlaywright, chromiumPath, libFor } from '../lib.mjs';
+import { REPO, HERE, loadPlaywright, chromiumPath, CHROMIUM_ARGS, libFor } from '../lib.mjs';
 const LIBS = path.join(HERE, 'libs');
 const SUB = { 'unpkg.com/react@18.3.1/umd/react.production.min.js': path.join(LIBS, 'react@18.2.0/umd/react.production.min.js'),
   'unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js': path.join(LIBS, 'react-dom@18.2.0/umd/react-dom.production.min.js') };
 export async function openPile(saved) {
-  const { chromium } = await loadPlaywright(), b = await chromium.launch({ executablePath: chromiumPath() });
+  const { chromium } = await loadPlaywright(), b = await chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
   const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 } }), errs = [];
   await ctx.route('**/*', r => { const u = r.request().url(); if (/^(file|data|about|blob):/.test(u)) return r.continue();
     const f = SUB[u.replace(/^https?:\/\//, '').split('?')[0]] || libFor(u);

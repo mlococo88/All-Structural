@@ -6104,7 +6104,7 @@ function tbcInit() {
   if (TBPL) TBPL.h.reset();   /* PLIB: the history starts at the opened project */
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if (window.SharedPopout) { SharedPopout.tabs({ bar: '#tabBar', tab: 'button[id^="tab_"]', key: b => b.id.slice(4) });
-    SharedPopout.init({ tool: 'Timber Beam Check', keys: [LS_AUTO], hide: '#inputPanel,#hdrActs', banner: { before: $('main') }, scroll: '#outputPanel' }); }
+    SharedPopout.init({ tool: 'Timber Beam Check', keys: [LS_AUTO], hide: '#hdr,#govStrip,#tbcDashCol,#inputPanel', banner: { before: $('main') }, scroll: '#outputPanel' }); }
   window.addEventListener('resize', () => { if (typeof Plotly !== 'undefined') document.querySelectorAll('.plotHold.js-plotly-plot').forEach(d => { try { Plotly.Plots.resize(d); } catch (e) { } }); });
 }
 // test / automation hook (read-only use; not part of the saved data)

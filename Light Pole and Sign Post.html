@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><!-- LPSV (2026-11-02): the sign 3D view (Geometry tab); the suite's pinned r128 -->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><!-- LPSV (2026-11-02), LPV3 (2026-12-22): the sign / pole 3D view (Geometry tab); the suite's pinned r128 -->
 <script src="shared/steps.js"></script><!-- LPRP: worked steps and the shared report viewer (Report tab) -->
 <script src="shared/report.js"></script>
 <script src="shared/report-pdf.js"></script><!-- LPPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the calculation report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use only) -->
@@ -440,7 +440,7 @@
   .lts-dev{font-family:var(--font-ui);font-size:9pt;color:#78350F;background:#FFFBEB;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:4px;padding:5px 9px;margin:0 0 8px}
   .lts-flag{font-family:var(--font-ui);font-size:8pt;font-weight:600;color:#92400E;background:#FEF3C7;border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}
   #codeSeg{margin-bottom:8px}
-  /* LPSV (2026-11-02): sign views — the Drawings card also in the LRFDLTS sign mode; the 3D card (Geometry tab, sign mode, both code modes) */
+  /* LPSV (2026-11-02): sign views — the Drawings card also in the LRFDLTS sign mode; the 3D card (Geometry tab, both code modes; LPV3 2026-12-22: also the light pole) */
   body.lts-mode .tabpage > section.lpdCard.lpdLtsOn{display:block!important}
   body.lts-mode .tabpage > #lp3dCard{display:block!important}
   .lp3dBar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
@@ -737,6 +737,8 @@
         <div class="tbl-note ibcOnly lpNL" id="soilClassNote" style="margin:-4px 0 8px 0"></div>
         <div class="row ibcOnly"><label>Lateral bearing S₁<span class="note" id="s1Src">psf/ft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="S1" type="number" value="150" step="10"><span class="unit">psf/ft</span></div></div>
         <div class="row ibcOnly"><label>Allowable bearing, q<sub>a</sub><span class="note">vertical, base of shaft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="qAllow" type="number" value="2.0" step="0.5"><span class="unit">ksf</span></div></div>
+        <div class="row"><label>Groundwater<span class="note"><span class="ibcOnly">halves S₁ and q<sub>a</sub> (engineer's decision; IBC gives no value)</span><span class="ltsOnly">buoyant unit weight in the cohesionless Broms embedment</span></span></label><div class="ctl"><label class="card-toggle"><input type="checkbox" id="gwOn"><span>Water table is within the shaft depth</span></label></div></div>
+        <div class="tbl-note lpNL" id="gwNote" style="display:none;margin:-4px 0 8px 0"></div>
         <div class="subpanel ref" id="bromsPanel">
           <div class="sp-h"><span class="ibcOnly">Broms reference check — AASHTO LTS C13.6.1.1 <span class="ref-chip">reference only</span></span><span class="ltsOnly">Broms embedment — design method, LRFDLTS Art. 13.6.1.1, C13.6.1.1 <span class="ref-chip">required</span></span></div>
           <p class="tbl-note ltsOnly" style="margin:0 0 8px 0">Required in the LRFDLTS mode: the shaft embedment is designed by Broms with the factored groundline M<sub>F</sub>, V<sub>F</sub> (Shaft tab). Choose cohesive or cohesionless and enter the soil parameters from the geotechnical report.</p>
@@ -748,7 +750,9 @@
           </select></div></div>
         <div class="row" id="rowBromsC" style="display:none"><label>Undrained shear strength, c<span class="note">from geotechnical report</span></label><div class="ctl"><input id="bromsC" type="number" value="1.0" step="0.1"><span class="unit">ksf</span></div></div>
         <div class="row" id="rowBromsPhi" style="display:none"><label>Friction angle, φ<span class="note">from geotechnical report</span></label><div class="ctl"><input id="bromsPhi" type="number" value="30" step="1"><span class="unit">°</span></div></div>
-        <div class="row" id="rowBromsGam" style="display:none"><label>Effective unit weight, γ<span class="note">buoyant below water table</span></label><div class="ctl"><input id="bromsGam" type="number" value="0.115" step="0.005"><span class="unit">k/ft³</span></div></div>
+        <div class="row" id="rowBromsGam" style="display:none"><label>Effective unit weight, γ<span class="note">moist (total) weight; the Groundwater box makes it buoyant below the water. Do not enter a buoyant value with the box ticked</span></label><div class="ctl"><input id="bromsGam" type="number" value="0.115" step="0.005"><span class="unit">k/ft³</span></div></div>
+        <div class="row" id="rowGwDepth" style="display:none"><label>Water table depth below grade, z<sub>w</sub><span class="note">optional, Broms only; highest expected level. Blank = at grade (conservative)</span></label><div class="ctl"><input id="gwDepth" type="number" value="" step="0.5" min="0" placeholder="0"><span class="unit">ft</span></div></div>
+        <div class="row" id="rowBromsGamSat" style="display:none"><label>Saturated unit weight, γ<sub>sat</sub><span class="note">below z<sub>w</sub>: buoyant γ′ = γ<sub>sat</sub> − 0.0624. Blank = γ (conservative)</span></label><div class="ctl"><input id="bromsGamSat" type="number" value="" step="0.005" min="0" placeholder="= γ"><span class="unit">k/ft³</span></div></div>
         <div class="row" id="rowBromsPhiR" style="display:none"><label>Resistance factor, φ <span class="note">optional margin on soil resistance. φ = 1.00 reproduces AASHTO LTS exactly as printed; the code prescribes no value.</span></label><div class="ctl"><input id="bromsPhiR" type="number" value="1.0" step="0.05" min="0.05" max="1"><span class="unit">—</span></div></div>
         <div class="row" id="rowBromsOL" style="display:none"><label>Overload factor, λ <span class="note">extra multiplier on the factored demands M_F, V_F. λ = 1.00 leaves the LRFD demands unchanged.</span></label><div class="ctl"><input id="bromsOL" type="number" value="1.0" step="0.05" min="1"><span class="unit">—</span></div></div>
         </div>
@@ -1336,6 +1340,7 @@ function lpNL(lead,items,o){ o=o||{}; const L=o.ol?'ol':'ul';
   const li=(items||[]).filter(Boolean).map(x=>'<li>'+(Array.isArray(x)?'<b class="lpNLk">'+x[0]+'</b> '+x[1]+(x[2]?'<ul class="lpNLs">'+x[2].filter(Boolean).map(s=>'<li>'+s+'</li>').join('')+'</ul>':''):x)+'</li>').join('');   // [lead words, text, sub-items]
   return (o.act||[]).filter(Boolean).map(a=>'<div class="flag lpNLa">'+a+'</div>').join('')+(lead?'<div class="lpNLl">'+lead+'</div>':'')+(li?'<'+L+' class="lpNLu">'+li+'</'+L+'>':''); }
 const num=id=>parseFloat($(id).value)||0;
+const lppOptNum=id=>{ const e=$(id), v=e?parseFloat(e.value):NaN; return isFinite(v)?v:null; };   // GWT: an optional number, null when blank
 // NaN / ±Infinity / undefined must never print as a plausible number (it used to print "0.00",
 // so a broken result looked like zero). Non-finite values print "ERR"; markErr() below paints
 // every "ERR" token red wherever it lands in the page (HTML, textContent or tables).
@@ -1428,9 +1433,11 @@ function applyBromsUI(){
   show('rowBromsC', v==='cohesive');
   show('rowBromsPhi', v==='cohesionless');
   show('rowBromsGam', v==='cohesionless');
+  const gw=!!($('gwOn')&&$('gwOn').checked); show('rowBromsGamSat', v==='cohesionless'&&gw); show('rowGwDepth', v==='cohesionless'&&gw);   // GWT
   show('rowBromsPhiR', v!=='none');
   show('rowBromsOL', v!=='none');
 }
+if($('gwOn')) $('gwOn').addEventListener('change',()=>{applyBromsUI();markDirty();calc();});   // GWT
 if($('bromsSoil')) $('bromsSoil').addEventListener('change',()=>{applyBromsUI();markDirty();calc();});
 function applyRebarUI(){
   const man=$('rebarMode')&&$('rebarMode').value==='manual';
@@ -2976,6 +2983,9 @@ manPart("p2","2. Input Reference",[
  ["Shaft shape","\u2014","A<sub>g</sub>, base area, bar layout, compression-block geometry","Round drilled shaft or square pier. Square uses a perimeter bar layout and checks two bending axes."],
  ["Shaft diameter or width, b","ft","Embedment formula, A<sub>g</sub>, bearing area, bar circle, tie perimeter","The most influential geometric input. Embedment falls roughly as 1/b, and P\u2013M capacity rises steeply with b."],
  ["Shaft projection above grade, p","ft","Grade actions V<sub>F</sub> = V + F<sub>s</sub>, M<sub>F</sub> = B\u00b7M + V\u00b7p + F<sub>s</sub>\u00b7p/2, N<sub>F</sub> = N + \u03b3<sub>D</sub>W<sub>c</sub> for the embedment, bearing, Broms and shaft design; K<sub>z</sub>, q<sub>z</sub>, t<sub>d</sub> heights + p; sign post length clr + s \u2212 p; hand-off pier depth d + p","Both code modes (added 2026-11-03). 0 = shaft flush with grade (every earlier save). The base plate, anchors and pole / post checks keep the actions at the top of the shaft. Cables are not raised (slightly unconservative for p &gt; 0). F<sub>s</sub>: wind on b \u00d7 p at p/2 (IBC: Fig. 29.4-1 rough / square row; LRFDLTS: Table 3.8.7-1 cylindrical / 2.0); W<sub>c</sub> at 150 pcf. Must be less than the sign clearance."],
+ ["Groundwater: water table is within the shaft depth","\u2014","IBC: S\u2081 \u00d7 0.5 in the embedment and q<sub>a</sub> \u00d7 0.5 in the soil bearing check. LRFDLTS (and the Broms reference check): buoyant unit weight in cohesionless soil","A tick box, off by default and in every earlier save. The 0.5 is the engineer's decision, not an IBC value. See \u00a74B.3 and \u00a74D.2. Cohesive Broms does not use it: c must be the value for the saturated condition."],
+ ["Water table depth below grade, z<sub>w</sub>","ft","Cohesionless Broms with groundwater","Optional. Blank = at grade (conservative: \u03b3\u2032 over the full depth)."],
+ ["Saturated unit weight, \u03b3<sub>sat</sub>","k/ft\u00b3","\u03b3\u2032 = \u03b3<sub>sat</sub> \u2212 0.0624 below z<sub>w</sub>","Cohesionless Broms with a water table. Blank = the moist \u03b3 (conservative)."],
  ["Soil class","\u2014","Fills S\u2081 and q<sub>allow</sub> together","See §2.7.2."],
  ["Lateral bearing, S\u2081","psf/ft","IBC embedment","Increases linearly with depth; the formula evaluates it at d/3 for the non-constrained case."],
  ["Allowable bearing, q<sub>allow</sub>","ksf","Soil bearing check at the shaft base","Compared against service axial over the base area."],
@@ -3199,6 +3209,7 @@ manPart("p4b","4B. Foundation &amp; Soil",[
  "<b>One-third increase</b> \u2014 permitted where wind or seismic acts alone or with other loads. This is <b>not</b> applied automatically. If you intend to take it, use a custom value and record the basis."
 ]},
 {warn:"Presumptive values are a fallback for when no site data exists. They are deliberately conservative and take no account of groundwater, layering, fill, or seasonal variation. Where a geotechnical report exists, its values govern."},
+{nl:["Groundwater:", [["S\u2081 and q<sub>a</sub> \u00d7 0.5:", "applied when the box \u201cWater table is within the shaft depth\u201d is ticked, over the full embedment and at the base, for any soil class and for Custom values. This is the engineer's decision, not an IBC value: the tool knows no groundwater adjustment in IBC Table 1806.2 or \u00a71807.3."], ["Basis:", "lateral resistance follows the effective vertical stress, and the buoyant unit weight is about half the moist one (125 \u2212 62.4 = 62.6 pcf)."], ["Verify", "with the geotechnical engineer and the state amendments; leave the box unticked if the geotechnical values already include groundwater."]]],c:"manWarn"},
 
 {h:"4B.4 Service versus strength \u2014 why embedment uses ASD"},
 {nl:["The presumptive values in Table 1806.2 are <b>allowable</b> (service-level) bearing pressures.", [["Demand:", "they must therefore be compared against <b>service-level</b> demand, which means the governing <b>ASD</b> combination."], ["Factored loads:", "feeding factored loads into this formula double-counts the safety margin and produces a needlessly deep shaft."]]],c:"manKey"},
@@ -3297,6 +3308,9 @@ manPart("p4d","4D. Broms Reference Check",[
 {h3:"Cohesionless soil"},
 {eq:"K_p = \\tan^2\\!\\left(45+\\frac{\\phi}{2}\\right) \\qquad L^3 - \\frac{2V_F L}{K_p\\gamma D} - \\frac{2M_F}{K_p\\gamma D} = 0"},
 {eqn:["M_u = V_F\\left(H + 0.54\\sqrt{\\frac{V_F}{\\gamma D K_p}}\\right)","located at 0.82\\sqrt{V_F/(\\gamma D K_p)} below groundline"]},
+{p:"With a water table at z<sub>w</sub> above the tip, the same resistance 3K<sub>p</sub>D\u03c3\u2032<sub>v</sub> is taken with the effective stress: \u03b3z above the water, \u03b3z<sub>w</sub> + \u03b3\u2032(z \u2212 z<sub>w</sub>) below it. This is the tool's derivation from the printed method, not a printed equation; it gives Eq. C13.6.1.1-5 with \u03b3 when the water is below the tip and with \u03b3\u2032 when it is at grade."},
+{eq:"\\gamma' = \\gamma_{sat} - \\gamma_w \\qquad L^3 - \\frac{\\gamma-\\gamma'}{\\gamma}(L-z_w)^3 - \\frac{2V_F L}{K_p\\gamma D} - \\frac{2M_F}{K_p\\gamma D} = 0"},
+{eqn:["M_u = V_F(H+x) - \\tfrac12 K_pD\\left[\\gamma x^3-(\\gamma-\\gamma')(x-z_w)^3\\right]","\\gamma x^2-(\\gamma-\\gamma')(x-z_w)^2 = \\frac{2V_F}{3K_pD}, when the peak is below the water"]},
 {p:"The cubic is solved by bisection; the specification calls for trial and error, and the first iterations are tabulated so the root can be verified."},
 
 {h:"4D.3 Why it cannot be compared directly with the IBC result"},
@@ -3519,6 +3533,7 @@ function summaryHTML(ctx){
   stacks.forEach(st=>{ const m=st.found&&lppShaftFlowMsg(st.found.reo); if(m) warnL.push('<b>Shaft cage'+(st.label?' ('+lppEsc(st.label)+')':'')+':</b> '+lppEsc(m)); });   // LPL2
   if(stacks.some(st=>st.found&&st.found.Tu>0))
     warnL.push((mode==='sign'?'Monopost torsion from the eccentric sign wind (Cases B/C)':'Torsion from the wind on offset fixtures and arms')+': the <b>torsional resistance of the soil around the shaft is NOT CHECKED</b> — verify with the geotechnical engineer.');
+  if(inp.gwOn) warnL.push('<b>Groundwater:</b> '+lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value. Verify with the geotechnical engineer "+lppLink('emb',0)+'.');   // GWT
   if(warnL.length) H+=`<div class="flag lpNL" style="background:#fbeeea;border-color:#e0a390;color:#8a2318;margin:8px 0">${lpNL('Not checked, or to verify:',warnL)}</div>`;   // LPNL
   // ---- design summary ----
   H+=`<div class="step-label" style="margin-top:14px">Design — as ${stacks[0].found.reo.manual?'specified (check mode)':'designed'}</div>`;
@@ -3566,7 +3581,7 @@ function summaryHTML(ctx){
   // (they were kept on one line, so a two-post sign's per-post values set the table at 6.2 pt with words broken in the PDF).
   H+=`<table class="tbl" data-lpwrap><tr><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th><th style="text-align:left">Parameter</th><th style="text-align:left">Value</th></tr>
     <tr><td style="text-align:left">Basic wind speed, V</td><td style="text-align:left">${fmt(inp.V,0)} mph (Exp. ${inp.expo})</td><td style="text-align:left">K_zt · K_d · G</td><td style="text-align:left">${fmt(inp.Kzt,2)} · ${kdStr(inp)} · ${fmt(inp.G,2)}</td></tr>
-    <tr><td style="text-align:left">Soil class</td><td style="text-align:left">${sc?sc.name:'Custom (geotech report)'}</td><td style="text-align:left">S₁ / q_allow</td><td style="text-align:left">${fmt(inp.S1,0)} psf/ft${isoFac!==1?' ×'+fmt(isoFac,0):''} / ${fmt(inp.qAllow,2)} ksf</td></tr>
+    <tr><td style="text-align:left">Soil class</td><td style="text-align:left">${sc?sc.name:'Custom (geotech report)'}</td><td style="text-align:left">S₁ / q_allow</td><td style="text-align:left">${fmt(inp.S1,0)} psf/ft${isoFac!==1?' ×'+fmt(isoFac,0):''}${inp.gwOn?' × 0.5 (groundwater)':''} / ${fmt(inp.qAllow,2)} ksf${inp.gwOn?' × 0.5 (groundwater)':''}</td></tr>
     <tr><td style="text-align:left">Concrete f′c</td><td style="text-align:left">${fmt(inp.fc,0)} psi</td><td style="text-align:left">Reinforcement f_y</td><td style="text-align:left">${fmt(inp.fy,0)} psi</td></tr>
     <tr><td style="text-align:left">Constraint at grade</td><td style="text-align:left">${constraint==='non'?'Non-constrained':'Constrained'}</td><td style="text-align:left">Clear cover</td><td style="text-align:left">${fmt(inp.cover,1)} in</td></tr>
     <tr><td style="text-align:left">Natural frequency n₁ (Rayleigh est.)</td><td style="text-align:left">${stacks.map(st=>st.nat?fmt(st.nat.n1,2):'—').join(' / ')} Hz${natL.some(x=>!(x.n1>=1.0))?' — flexible (&lt; 1 Hz)':' — rigid (≥ 1 Hz)'}</td><td style="text-align:left">P-Δ amplifier B₂ (max-moment LRFD)</td><td style="text-align:left">${stacks.map(st=>st.b2?fmt(st.b2.B2,3)+' ('+st.b2.name+(st.b2.B2max!==undefined?'; range '+fmt(st.b2.B2min,3)+'–'+fmt(st.b2.B2max,3):'')+')':'—').join(' / ')}${lppWorkedIn(stacks.map((st,si)=>['b2',si,stacks.length>1?'B₂ '+st.label:'B₂']))}</td></tr></table>`;
@@ -4195,7 +4210,8 @@ function designRebar(inp,Mu,Pu,Vu,demands){
 function bearingCheck(inp,Pservice){
   const Abase=(inp.shaftShape==='square') ? inp.b*inp.b : Math.PI/4*inp.b*inp.b;   // ft^2
   const q=Pservice/1000/Abase;              // ksf (P in lb)
-  return {Abase, q, qAllow:inp.qAllow, ok:q<=inp.qAllow, ratio:q/inp.qAllow};
+  const qa=inp.qAllow*lppGwS1(inp);   // GWT (2026-12-22): q_a × 0.5 with groundwater (engineer's decision)
+  return {Abase, q, qAllow:qa, ok:q<=qa, ratio:q/qa};
 }
 
 // ================= ANCHOR BOLTS (ASTM F1554 / ACI 318 Ch.17) =================
@@ -4405,8 +4421,13 @@ function anchorBolts(inp,gov,struct){
           torq,sAnch,sMinReq,spOK,edReq,edProv,edOK,sqShaft,ca17,caGovK:(caGovB?caGovB.k:1),caGovAng:(caGovB?caGovB.ang:0),splitW};
 }
 
+// GWT (2026-12-22, engineer's decision): S₁ and q_a × 0.5 when the water table is within the shaft depth. Not an IBC value: IBC Table 1806.2 and
+// §1807.3 state no groundwater adjustment known to the tool. Basis: lateral resistance follows the effective vertical stress, and the buoyant
+// unit weight is about half the moist one (125 − 62.4 = 62.6 pcf). Applied to any soil class and to custom values.
+const LPP_GW_S1=0.5;
+const lppGwS1=inp=>inp.gwOn?LPP_GW_S1:1;
 function solveEmbed(P,M,h,inp){
-  const S1coef=inp.S1*isoFac, b=inp.b;
+  const S1coef=inp.S1*isoFac*lppGwS1(inp), b=inp.b;
   let d=6,rows=[];
   for(let i=0;i<60;i++){
     // IBC 2021 §1806.3.3 (verify: the tabulated value may be increased per foot of depth up to
@@ -5096,6 +5117,12 @@ function lppInputErrors(inp){
     if(inp.pProj>0 && inp.signClr>=0 && inp.pProj>=inp.signClr) e.push('Shaft projection p ('+fmt(inp.pProj,2)+' ft) must be less than the clearance to the bottom of the panel ('+fmt(inp.signClr,2)+' ft): the steel post runs from the top of the shaft to the top of the panel.');   // LPPJ
   } else pos(inp.H,'Pole height H');
   if($('shaftProj') && num('shaftProj')<0) e.push('Shaft projection above grade p must be 0 or more.');   // LPPJ (2026-11-03)
+  if(inp.gw!=null){   // GWT (2026-12-22)
+    if(inp.gw<0) e.push('Water table depth below grade z_w must be 0 or more (blank = at grade).');
+    if(inp.bromsSoil==='cohesionless' && inp.bromsGam>0){ const gs=inp.bromsGamSat!=null?inp.bromsGamSat:inp.bromsGam;
+      if(gs<inp.bromsGam) e.push('Saturated unit weight γ_sat ('+fmt(gs,4)+' k/ft³) must not be less than the moist unit weight γ ('+fmt(inp.bromsGam,4)+' k/ft³).');
+      if(!(gs-LPP_GW>0)) e.push('Below the water table γ′ = γ_sat − 0.0624 must be greater than 0: with the Groundwater box ticked, γ and γ_sat are total unit weights, not buoyant.'); }
+  }
   const lbl=sign?'Post':'Pole';
   pos(inp.poleDiaTop,lbl+' diameter / width'+(inp.poleTaper?' (top)':''));
   pos(inp.poleTwTop,lbl+' wall thickness'+(inp.poleTaper?' (top)':''));
@@ -5174,6 +5201,7 @@ let lppLastInp=null;
 function calc(){
   lppCalcIbc();
   if(codeMode==='lts') ltsCalc(); else ltsClear();
+  lppGwNote();   // GWT (2026-12-22)
   if(typeof lpsvRefresh==='function') lpsvRefresh();   // LPSV (2026-11-02): the sign 3D view, and the sign drawings in the LRFDLTS mode
   lppDashRender();   // LPDC (2026-11-03): the check summary panel, from the results just shown
   if(codeMode==='lts') ltsCvApply();   // LPCV (2026-11-23): governing-only view of the LRFDLTS tables (display only; nothing in the "all" view)
@@ -5193,6 +5221,7 @@ function lppCalcIbc(){
     soilClass:($('soilClass')?$('soilClass').value:'sand'),
     bromsSoil:($('bromsSoil')?$('bromsSoil').value:'none'),
     bromsC:num('bromsC'), bromsPhi:num('bromsPhi'), bromsGam:num('bromsGam'),
+    gwOn:!!($('gwOn')&&$('gwOn').checked), gw:$('gwOn')&&$('gwOn').checked?(lppOptNum('gwDepth')||0):null, bromsGamSat:lppOptNum('bromsGamSat'),   // GWT (2026-12-22): gw = z_w (blank: at grade), null = no water
     bromsPhiR:($('bromsPhiR')?Math.min(1,Math.max(0.05,num('bromsPhiR')||1.0)):1.0),
     bromsOL:($('bromsOL')?Math.max(1,num('bromsOL')||1.0):1.0),
     rebarMode:($('rebarMode')?$('rebarMode').value:'auto'),
@@ -5631,7 +5660,7 @@ function lppCalcIbc(){
 `EMBEDMENT governed by ASD: ${fASD.name}${sp?' (at grade, shaft projection p = '+fmt(sp.p,2)+' ft)':''}
   P = ${fmt(fASD.P,0)} lb   M = ${fmt(fASD.M,0)} lb·ft   h = ${fmt(fASD.h,2)} ft   N = ${fmt(fASD.axial,0)} lb
   cable net ${fmt(fASD.cableRes,0)} lb @ ${fmt(fASD.cableAng,1)}° ; pole wind ${fmt(fASD.poleWind,0)} lb
-  → d = ${fmt(d,2)} ft (d/b = ${fmt(ratio,2)}), IBC §1807.3 ${constraint==='non'?'non-constrained':'constrained'}, S₁·${isoFac}× iso
+  → d = ${fmt(d,2)} ft (d/b = ${fmt(ratio,2)}), IBC §1807.3 ${constraint==='non'?'non-constrained':'constrained'}, S₁·${isoFac}× iso${inp.gwOn?' · 0.5 groundwater':''}
 SHAFT governed by LRFD: ${govLRFD.name}
   Mu = ${fmt(Mu,0)} lb·ft   Pu = ${fmt(Pu,0)} lb   Vu = ${fmt(Vu,0)} lb`;
   let it=`<tr><th>Iteration</th><th>Depth assumed<span class="sym">d (ft)</span></th><th>Allow. lateral bearing<span class="sym">S₁ at min(d,12)/3 (psf)</span></th><th>Coefficient<span class="sym">A</span></th><th>Depth computed<span class="sym">d (ft)</span></th></tr>`;
@@ -5818,7 +5847,7 @@ function embedWorkedHTML(embed, inp, P, M, h){
   const g=(t)=>`\\[${t}\\]`;
   const step=(t)=>`<div class="step-label">${t}</div>`;
   const ref=(s)=>`<span class="eq-ref">[${s}]</span>`;
-  const b=inp.b, S1c=inp.S1*isoFac, ratio=embed.d/b;
+  const b=inp.b, S1c=inp.S1*isoFac*lppGwS1(inp), ratio=embed.d/b;
   const non=constraint==='non';
   let H='';
 
@@ -5830,8 +5859,9 @@ function embedWorkedHTML(embed, inp, P, M, h){
   const _sc=(typeof SOIL_CLASSES!=='undefined')?SOIL_CLASSES[inp.soilClass]:null;
   const _scTxt=_sc?`Soil class: <b>${_sc.name}</b> (${_sc.desc}) — IBC Table 1806.2 gives S₁ = ${_sc.lat} psf/ft of depth.`:`S₁ is a custom value from the project geotechnical report (supersedes the IBC presumptive table).`;
   H+=`<div class="eq-why lpNL">${lpNL(_scTxt,[['Depth:','the presumptive lateral bearing increases with depth.'],isoFac!==1?['Isolated pole:',`an isolated-pole increase factor of ${fmt(isoFac,2)} is applied per §1806.3.4 (permitted for poles not adversely affected by ½-inch motion at grade).`]:null,['Evaluated at','⅓ of the embedment for the non-constrained case (or at full depth for the constrained case).']])}</div>`;   // LPNL
-  H+=g(`S_1 = ${fmt(inp.S1,0)}${isoFac!==1?`\\times${fmt(isoFac,2)}`:''}\\cdot\\tfrac{\\min(d,\\,12)}{3} = ${fmt(S1c,0)}\\cdot\\tfrac{\\min(d,\\,12)}{3}\\ \\text{psf}\\quad(\\text{IBC §1807.3.2.1: }d \\le 12\\text{ ft for the lateral pressure})`);
+  H+=g(`S_1 = ${fmt(inp.S1,0)}${isoFac!==1?`\\times${fmt(isoFac,2)}`:''}${inp.gwOn?'\\times 0.50_{\\,groundwater}':''}\\cdot\\tfrac{\\min(d,\\,12)}{3} = ${fmt(S1c,0)}\\cdot\\tfrac{\\min(d,\\,12)}{3}\\ \\text{psf}\\quad(\\text{IBC §1807.3.2.1: }d \\le 12\\text{ ft for the lateral pressure})`);
 
+  { const w=lppGwIbc(inp); if(w) H+=`<div class="flag lpNL" style="background:#fdf8ee;border-color:#e0c48a;color:#7a5a1e;margin:8px 0">${lpNL(w[0],w[1])}</div>`; }   // GWT
   H+=step(`3 · Governing embedment equation ${ref(non?'§1807.3.2.1 (non-constrained)':'§1807.3.2.2 (constrained)')}`);
   if(non){
     H+=`<p class="eq-why">The shaft is free to rotate at grade (no slab restraint). Solving the rigid-pier equilibrium gives the required depth d:</p>`;
@@ -5983,6 +6013,22 @@ function renderRebarExample(reo,inp,Mu,Pu,Vu,sfx){
 //               M_u = V_F(H + 0.54*sqrt(V_F/(gam*D*Kp)))  at 0.82*sqrt(V_F/(gam*D*Kp))
 // NOTE: M_F and V_F are FACTORED (LRFD) demands per the spec; c, phi, gam are ultimate soil
 // parameters. This is deliberately kept separate from the service-level IBC 1807.3 design.
+// GWT (2026-12-22): water table at z_w below grade, cohesionless Broms. The resistance of AASHTO LRFDLTS Fig. C13.6.1.1-2, p = 3·K_p·D·σ′_v,
+// with σ′_v = γz above the water and γz_w + γ′(z − z_w) below it (hydrostatic, γ′ = γ_sat − γ_w). Moments about the shaft tip, as Eq. -5:
+//   L³ − (Δγ/γ)(L − z_w)³ − 2V_F·L/(K_pγD) − 2M_F/(K_pγD) = 0,  Δγ = γ − γ′   (z_w ≥ L: Eq. -5 with γ; z_w = 0: Eq. -5 with γ′)
+// Zero shear at x: γx² − Δγ(x − z_w)² = 2V_F/(3K_pD);  M_u = V_F(H + x) − ½K_pD[γx³ − Δγ(x − z_w)³]. Printed Eqs. -5 and -7 are used
+// unchanged wherever the water does not reach the depth concerned.
+const LPP_GW=0.0624;   // kcf, fresh water
+function bromsGwSolve(Kp,gam,gs,zw,D,H,MF,VF){
+  const gb=gs-LPP_GW, dg=gam-gb, K=Kp*gam*D, pos=x=>Math.max(0,x), iters=[];
+  const fL=L=>L*L*L-(dg/gam)*Math.pow(pos(L-zw),3)-2*VF*L/K-2*MF/K;
+  let lo=0.1, hi=1; while(fL(hi)<0&&hi<1000) hi*=2;
+  for(let i=0;i<100;i++){ const mid=(lo+hi)/2, v=fL(mid); if(i<6) iters.push({i:i+1,L:mid,f:v}); if(v>0) hi=mid; else lo=mid; if(Math.abs(hi-lo)<1e-7) break; }
+  const L=(lo+hi)/2, rootTerm=Math.sqrt(VF/(gam*D*Kp)), C=2*VF/(3*Kp*D);
+  if(0.82*rootTerm<=zw) return {Kp,K,L,Mu:VF*(H+0.54*rootTerm),xMu:0.82*rootTerm,iters,rootTerm,gwPeak:false};
+  const x=(-dg*zw+Math.sqrt(dg*dg*zw*zw+gb*(dg*zw*zw+C)))/gb;
+  return {Kp,K,L,Mu:VF*(H+x)-0.5*Kp*D*(gam*x*x*x-dg*Math.pow(pos(x-zw),3)),xMu:x,iters,rootTerm,gwPeak:true};
+}
 function bromsEmbedment(inp, MF, VF){
   const model=inp.bromsSoil;
   if(!model || model==='none') return null;
@@ -5998,7 +6044,7 @@ function bromsEmbedment(inp, MF, VF){
   // Solve once for a given soil-resistance multiplier `k` (k=1 -> nominal/ultimate,
   // k=phiR -> factored resistance). The resistance factor reduces the soil strength
   // (c for cohesive, Kp for cohesionless) because AASHTO LTS prints no resistance factor.
-  const solve=(k)=>{
+  const solve=(k,gEff)=>{   // gEff (GWT): the buoyant weight when the water is at grade
     if(model==='cohesive'){
       const c=inp.bromsC*k;
       if(!(c>0)) return null;
@@ -6007,7 +6053,7 @@ function bromsEmbedment(inp, MF, VF){
       const Mu=VF*(H+1.5*D+0.5*q);
       return {q,c,L,Mu,xMu:1.5*D+q};
     }
-    const phi=inp.bromsPhi, gam=inp.bromsGam;
+    const phi=inp.bromsPhi, gam=gEff||inp.bromsGam;
     if(!(phi>0)||!(gam>0)) return null;
     const Kp=Math.pow(Math.tan((45+phi/2)*RAD),2)*k;
     const K=Kp*gam*D;
@@ -6024,15 +6070,55 @@ function bromsEmbedment(inp, MF, VF){
     const L=(lo+hi)/2, rootTerm=Math.sqrt(VF/(gam*D*Kp));
     return {Kp,K,L,Mu:VF*(H+0.54*rootTerm),xMu:0.82*rootTerm,iters,rootTerm};
   };
-  const nom=solve(1), fac=solve(phiR);
+  let nom=solve(1), fac=solve(phiR), gw=null;
   if(!nom||!fac) return null;
-  return {model,D,H,MF,VF,phiR,lambda,MF0,VF0,
-          phi:inp.bromsPhi, gam:inp.bromsGam, cInput:inp.bromsC,
+  // GWT (2026-12-22): gw.kind = 'below' (tip above the water: nothing changes), 'full' (water at grade) or 'part'
+  if(model==='cohesionless'&&inp.gw!=null){
+    const zw=inp.gw, gs=inp.bromsGamSat!=null?inp.bromsGamSat:inp.bromsGam, gb=gs-LPP_GW;
+    if(!(gb>0)||zw<0) return null;
+    const dry=fac.L, one=(s,k)=>s.L<=zw?s:zw===0?solve(k,gb):bromsGwSolve(s.Kp,inp.bromsGam,gs,zw,D,H,MF,VF);
+    gw={zw,gs,gb,gam:inp.bromsGam,dry,kind:fac.L<=zw?'below':zw===0?'full':'part'};
+    nom=one(nom,1); fac=one(fac,phiR); gw.peak=!!fac.gwPeak;
+  }
+  return {model,D,H,MF,VF,phiR,lambda,MF0,VF0,gw,
+          phi:inp.bromsPhi, gam:gw&&gw.kind==='full'?gw.gb:inp.bromsGam, cInput:inp.bromsC,
           nom, fac,
           // headline values are the FACTORED (design) ones
           L:fac.L, Mu:fac.Mu, xMu:fac.xMu, q:fac.q, Kp:fac.Kp, K:fac.K,
           iters:fac.iters, rootTerm:fac.rootTerm, c:fac.c};
 }
+// GWT: the equations of the water table case (TeX), used by the IBC-mode reference check, the LRFDLTS steps and the report
+function bromsGwTex(br){
+  const w=br.gw, dg=w.gam-w.gb, F=(x,d)=>fmt(x,d);
+  return {gb:{eq:'\\gamma_{sat} - \\gamma_{w}',sub:`${F(w.gs,4)} - ${F(LPP_GW,4)}`},
+    L:{eq:"L^{3} - \\frac{\\gamma-\\gamma'}{\\gamma}(L - z_{w})^{3} - \\frac{2V_{F}L}{K_{p}\\gamma D} - \\frac{2M_{F}}{K_{p}\\gamma D} = 0",
+       sub:`L^{3} - \\frac{${F(dg,4)}}{${F(w.gam,4)}}(L - ${F(w.zw,2)})^{3} - \\frac{2(${F(br.VF,3)})L}{${F(br.K,4)}} - \\frac{2(${F(br.MF,2)})}{${F(br.K,4)}} = 0`},
+    x:{eq:"\\gamma x^{2} - (\\gamma-\\gamma')(x - z_{w})^{2} = \\frac{2V_{F}}{3K_{p}D}",sub:`\\frac{2(${F(br.VF,3)})}{3(${F(br.Kp,3)})(${F(br.D,2)})} = ${F(2*br.VF/(3*br.Kp*br.D),4)}`},
+    M:{eq:"V_{F}(H + x) - \\tfrac{1}{2}K_{p}D\\left[\\gamma x^{3} - (\\gamma-\\gamma')(x - z_{w})^{3}\\right]",
+       sub:`${F(br.VF,3)}(${F(br.H,3)} + ${F(br.xMu,3)}) - \\tfrac{1}{2}(${F(br.Kp,3)})(${F(br.D,2)})\\left[${F(w.gam,4)}(${F(br.xMu,3)})^{3} - ${F(dg,4)}(${F(Math.max(0,br.xMu-w.zw),3)})^{3}\\right]`}};
+}
+const LPP_GW_BASIS="Water table: the printed method has one unit weight; the tool applies its resistance 3K_pDσ′_v with the effective stress σ′_v = γz above the water and γz_w + γ′(z − z_w) below it, moments about the tip as in Eq. C13.6.1.1-5 (derivation, not printed in the specification). Static water at z_w, γ_w = 62.4 pcf, the same φ_s above and below; no seepage.";
+function bromsGwKindTxt(br){ const w=br.gw; return w.kind==='below'?`The water table (z_w = ${fmt(w.zw,2)} ft) is below the tip of the shaft (L = ${fmt(br.L,2)} ft): γ applies over the full embedment and the water does not change L.`
+  :`Without water L = ${fmt(w.dry,2)} ft; with the water table at z_w = ${fmt(w.zw,2)} ft L = ${fmt(br.L,2)} ft (+${fmt(100*(br.L/w.dry-1),0)} %).`; }
+// GWT: the groundwater statement for the IBC embedment (S₁ is never changed by the tool) and for cohesive Broms. d = the embedment
+function lppGwIbc(inp){
+  if(!inp.gwOn) return null;
+  return ['Water table within the shaft depth: S₁ × 0.5 = '+fmt(inp.S1*LPP_GW_S1,1)+' psf/ft'+(isoFac!==1?' (before the isolated-pole factor)':'')+', q_a × 0.5 = '+fmt(inp.qAllow*LPP_GW_S1,2)+' ksf.',[
+    ['Basis:',"the engineer's decision, not an IBC value: the tool knows no groundwater adjustment in IBC Table 1806.2 or §1807.3. Soil resistance follows the effective vertical stress, and the buoyant unit weight is about half the moist one (125 − 62.4 = 62.6 pcf)."],
+    ['Applied to','the full embedment, whatever the depth of the water, any soil class, and Custom S₁ and q_a too: leave the box unticked if the geotechnical values already include groundwater.'],
+    ['Implications:','a deeper shaft for the same load and half the allowable base bearing; excavation below water may need casing or slurry and tremie concrete, and loose saturated sand can lose strength in an earthquake (neither is checked).'],
+    ['Verify','the water level and the reduction with the geotechnical engineer, and check the state amendments.']]];
+}
+// the note under the input: what the water table does in the active code mode, from the last run
+function lppGwNote(){
+  const el=$('gwNote'); if(!el) return; const inp=lppLastInp, it=[]; el.style.display='none'; if(!inp||inp.gw==null) return;
+  if(codeMode==='lts'){ const g=lppLtsLast&&lppLtsLast.fd&&lppLtsLast.fd.gov; if(!g) return;
+    it.push(['Broms:',lppEsc(g.br.gw?bromsGwKindTxt(g.br):LPP_GW_CLAY)]); }
+  else { const c=LPP_SUMCTX; if(!c||!c.stacks) return; it.push(['IBC embedment:',lppGwIbc(inp)[0]]); it.push(...lppGwIbc(inp)[1]);
+    if(inp.bromsSoil==='cohesive') it.push(['Broms reference:',lppEsc(LPP_GW_CLAY)]); }
+  el.innerHTML=lpNL('Groundwater',it); el.style.display='';
+}
+const LPP_GW_CLAY='Water table: not used for cohesive soil. The Broms resistance 9cD depends on the undrained shear strength c only; enter c for the saturated condition.';
 function bromsWorkedHTML(br, inp, govLRFD, MuDesign){
   if(!br) return '';
   const g=(t)=>`\\[${t}\\]`, step=(t)=>`<div class="step-label">${t}</div>`, ref=(x)=>`<span class="eq-ref">[${x}]</span>`;
@@ -6080,6 +6166,7 @@ function bromsWorkedHTML(br, inp, govLRFD, MuDesign){
   H+=`<p class="eq-why">H is the height above groundline at which V<sub>F</sub> would act alone to produce the same overturning — the effective lever arm.</p>`;
   if(br.model==='cohesive'){
     H+=step(`3 · Cohesive soil — ultimate resistance parameter q ${ref('C13.6.1.1-3')}`);
+    if(inp.gw!=null) H+=`<p class="eq-why">${LPP_GW_CLAY}</p>`;   // GWT
     H+=`<p class="eq-why">Broms models a cohesive soil's ultimate lateral resistance as 9c·D acting below a surface zone of 1.5D that is neglected (the soil there is assumed disturbed and ineffective). The term q is the depth of shaft needed to develop V<sub>F</sub> against that resistance.</p>`;
     H+=g(`q = \\frac{V_F}{9cD} = \\frac{${fmt(br.VF,2)}}{9(${fmt(br.c,2)})(${fmt(br.D,2)})} = ${fmt(br.q,3)}\\ \\text{ft}`);
     H+=step(`4 · Required embedment ${ref('C13.6.1.1-1')}`);
@@ -6093,9 +6180,13 @@ function bromsWorkedHTML(br, inp, govLRFD, MuDesign){
     H+=step(`3 · Cohesionless soil — passive resistance coefficient ${ref('C13.6.1.1-6')}`);
     H+=`<p class="eq-why">For a cohesionless soil the ultimate resistance grows linearly with depth as 3γK<sub>p</sub>D·L (see AASHTO Figure C13.6.1.1-2), so the embedment follows from a cubic equilibrium rather than a closed form.</p>`;
     H+=g(`K_p = \\tan^2\\left(45+\\frac{\\phi}{2}\\right) = \\tan^2\\left(45+\\frac{${fmt(br.phi,1)}}{2}\\right) = ${fmt(br.Kp,3)}`);
+    const part=br.gw&&br.gw.kind==='part', gt=br.gw?bromsGwTex(br):null;   // GWT
+    if(br.gw){ H+=`<p class="eq-why">${lppEsc(LPP_GW_BASIS)} ${lppEsc(bromsGwKindTxt(br))}</p>`;
+      if(br.gw.kind!=='below') H+=g(`\\gamma' = ${gt.gb.eq} = ${gt.gb.sub} = ${fmt(br.gw.gb,4)}\\ \\tfrac{\\text{k}}{\\text{ft}^3}${br.gw.kind==='full'?"\\quad(\\gamma = \\gamma'\\text{ below: water at grade})":''}`); }
     H+=g(`K_p\\gamma D = ${fmt(br.Kp,3)}(${fmt(br.gam,4)}\\ \\tfrac{\\text{k}}{\\text{ft}^3})(${fmt(br.D,2)}\\ \\text{ft}) = ${fmt(br.K,4)}\\ \\tfrac{\\text{kip}}{\\text{ft}^2}`);
     H+=step(`4 · Required embedment — solve the cubic ${ref('C13.6.1.1-5')}`);
     H+=`<p class="eq-why">The spec calls for trial and error; the root is found here by bisection (first iterations shown), converged to the value below.</p>`;
+    if(part){ H+=g(gt.L.eq); H+=g(gt.L.sub); } else
     H+=g(`L^3-\\frac{2V_F L}{K_p\\gamma D}-\\frac{2M_F}{K_p\\gamma D}=0\\quad\\Rightarrow\\quad L^3-\\frac{2(${fmt(br.VF,2)})L}{${fmt(br.K,4)}}-\\frac{2(${fmt(br.MF,1)})}{${fmt(br.K,4)}}=0`);
     if(br.iters&&br.iters.length){
       H+=`<table class="tbl"><tr><th>Trial</th><th>L (ft)</th><th>f(L)</th></tr>`;
@@ -6104,8 +6195,10 @@ function bromsWorkedHTML(br, inp, govLRFD, MuDesign){
     }
     H+=g(`L = ${fmt(br.L,2)}\\ \\text{ft}`);
     H+=step(`5 · Maximum moment in the shaft ${ref('C13.6.1.1-7')}`);
+    if(part&&br.gw.peak){ H+=g(gt.x.eq+' = '+gt.x.sub.split(' = ')[0]+' = '+gt.x.sub.split(' = ')[1]+`\\quad\\Rightarrow\\quad x = ${fmt(br.xMu,3)}\\ \\text{ft below groundline}`); H+=g(`M_u = ${gt.M.eq}`); H+=g(`M_u = ${gt.M.sub} = ${fmt(br.Mu,1)}\\ \\text{kip}{\\cdot}\\text{ft}`); } else {
     H+=g(`M_u = V_F\\left(H+0.54\\sqrt{\\frac{V_F}{\\gamma D K_p}}\\right) = ${fmt(br.VF,2)}\\left(${fmt(br.H,2)}+0.54(${fmt(br.rootTerm,3)})\\right) = ${fmt(br.Mu,1)}\\ \\text{kip}{\\cdot}\\text{ft}`);
     H+=g(`\\text{located at } 0.82\\sqrt{\\frac{V_F}{\\gamma D K_p}} = ${fmt(br.xMu,2)}\\ \\text{ft below groundline}`);
+    }
   }
   if(br.phiR<0.999){
   H+=`<div class="step-label" style="margin-top:12px">Effect of the resistance factor</div>`;
@@ -6182,6 +6275,7 @@ function bearingWorkedHTML(bearing, N, inp){
   H+=g(inp.shaftShape==='square'   // D11: a square shaft showed the circular formula (the value was b², as bearingCheck computes)
     ? `A_{base} = b^2 = (${fmt(inp.b,2)}\\ \\text{ft})^2 = ${fmt(bearing.Abase,2)}\\ \\text{ft}^2`
     : `A_{base} = \\tfrac{\\pi}{4}b^2 = \\tfrac{\\pi}{4}(${fmt(inp.b,2)}\\ \\text{ft})^2 = ${fmt(bearing.Abase,2)}\\ \\text{ft}^2`);
+  if(inp.gwOn) H+=`<p class="eq-why">Water table within the shaft depth: q<sub>allow</sub> × 0.5, the engineer's decision, not an IBC value ${lppLink('emb',0)}.</p>`+g(`q_{allow} = ${fmt(inp.qAllow,2)}\\times 0.50_{\\,groundwater} = ${fmt(bearing.qAllow,2)}\\ \\text{ksf}`);   // GWT
   H+=g(`q = \\frac{N}{A_{base}} = \\frac{${fmt(N,0)}\\ \\text{lb}\\times\\tfrac{1\\,\\text{kip}}{1000\\,\\text{lb}}}{${fmt(bearing.Abase,2)}\\ \\text{ft}^2} = ${fmt(bearing.q,2)}\\ \\text{ksf}\\ ${bearing.ok?'\\le':'\\gt'}\\ q_{allow} = ${fmt(bearing.qAllow,2)}\\ \\text{ksf}`);
   return H;
 }
@@ -7518,6 +7612,8 @@ function lppDashItems(){
         text:`${fmt(c.demand,d)} ${c.unit} vs ${c.capTxt!==undefined?c.capTxt:fmt(c.cap,d)+' '+c.unit} (utilization ${fmt(100*c.ratio,0)}%)`,ref:c.code,go:()=>lppGoto(k,si),where:lppTgt(k,si)});
     });
     { const m=s.found&&lppShaftFlowMsg(s.found.reo); if(m) out.push({name:'Shaft cage clear spacing (concrete flow)'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['< 5.0 in: review'],text:m,ref:'AASHTO LRFD 10th Art. 5.12.9.5.2 (practice; not an ACI check)',go:()=>lppGoto('spacing',si),where:lppTgt('spacing',si)}); }   // LPL2
+    if(inp.gwOn) out.push({name:'Groundwater in the shaft depth'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['S₁, q_a × 0.5: verify'],   // GWT (2026-12-22)
+      text:lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value.",ref:'not in IBC; geotechnical engineer to verify',go:()=>lppGoto('emb',si),where:lppTgt('emb',si)});
     if(s.found&&s.found.Tu>0)   // LPM2 (2026-11-07): no silent pass on the soil torsion (the Summary's warning, also in the check panel)
       out.push({name:'Shaft — soil torsion resistance'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['not computed: verify'],
         text:`T_u = ${fmt(s.found.Tu,0)} lb·ft: the soil's torsional resistance around the shaft is not computed — verify with the geotechnical engineer.`,ref:'not checked by this tool (open item N2)',go:()=>lppGoto('torsion',si),where:lppTgt('torsion',si)});
@@ -7645,7 +7741,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<div class="subhead">Ice${cablesEnabled?' &amp; cable wind':''}</div>`;
   H+=`<p class="varsub">t = ${n(inp.tIce,2)} in radial &nbsp;·&nbsp; ice density = ${n(inp.iceDen,0)} pcf${cablesEnabled?` &nbsp;·&nbsp; C<sub>f,cable</sub> = ${n(inp.cfCable,2)} &nbsp;·&nbsp; cable wind pressures computed per cable below`:''}</p>`;
   H+=`<div class="subhead">Shaft &amp; soil</div>`;
-  H+=`<p class="varsub">b = ${n(b,2)} ft &nbsp;·&nbsp; S₁ = ${n(inp.S1,0)} psf/ft ${isoFac===2?'× 2 (isolated)':''} &nbsp;·&nbsp; q<sub>allow</sub> = ${n(inp.qAllow,2)} ksf &nbsp;·&nbsp; f′c = ${n(inp.fc,0)} psi &nbsp;·&nbsp; f<sub>y</sub> = ${n(inp.fy,0)} psi &nbsp;·&nbsp; cover = ${n(inp.cover,1)} in</p>`;
+  H+=`<p class="varsub">b = ${n(b,2)} ft &nbsp;·&nbsp; S₁ = ${n(inp.S1,0)} psf/ft ${isoFac===2?'× 2 (isolated)':''}${inp.gwOn?' × 0.5 (groundwater)':''} &nbsp;·&nbsp; q<sub>allow</sub> = ${n(inp.qAllow,2)} ksf${inp.gwOn?' × 0.5 (groundwater)':''} &nbsp;·&nbsp; f′c = ${n(inp.fc,0)} psi &nbsp;·&nbsp; f<sub>y</sub> = ${n(inp.fy,0)} psi &nbsp;·&nbsp; cover = ${n(inp.cover,1)} in</p>`;
   H+=`<div class="subhead">Anchor bolts</div>`;
   H+=`<p class="varsub">(${inp.boltQty}) ${n(inp.boltDia,3)} in Ø ASTM F1554 Gr. ${inp.boltGrade} &nbsp;·&nbsp; bolt circle ${n(inp.boltBC,0)} in &nbsp;·&nbsp; h<sub>ef</sub> = ${n(inp.boltHef,0)} in &nbsp;·&nbsp; anchor reinforcement ${anchRe==='yes'?'provided':'none'} &nbsp;·&nbsp; ${anchTq==='torqued'?'torqued (pretensioned)':'untorqued'} &nbsp;·&nbsp; splitting reinforcement ${splitRe==='yes'?'provided (§17.9.1)':'none'}</p>`;
   if(fxs.length){
@@ -7796,7 +7892,8 @@ function buildReport(inp,allCombos,gov,embed,struct){
 
   // ---- 6. Embedment ----
   H+=`<details class="rpt-sec" data-old="6" open><summary><span class="tag">6</span><h3>Embedment depth — IBC §1807.3</h3><span class="arw">▶</span></summary><div class="rpt-body">`;
-  const S1c=inp.S1*isoFac;
+  const S1c=inp.S1*isoFac*lppGwS1(inp);
+  if(inp.gwOn){ const w=lppGwIbc(inp); H+=`<div class="eq-why lpNL">${lpNL(w[0],w[1])}</div>`; }   // GWT
   if(constraint==='non'){
     H+=eqB(
       'Non-constrained embedded pier',
@@ -7830,6 +7927,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<div class="eq-why lpNL">${lpNL('Beyond lateral stability, the base of the shaft must not overstress the soil in vertical bearing.',[['Service axial load',`(from the ASD combination with the largest axial${bearing.comboName?', '+bearing.comboName:''}): spread over the shaft base area and compared against the allowable bearing pressure.`],['Skin friction','is conservatively neglected.']])}</div>`;   // LPNL
   H+=`<div class="eq-title">Vertical bearing pressure at the base <span class="eq-ref">[IBC Table 1806.2]</span></div>`;
   H+=bearingWorkedHTML(bearing,(bearing.axial!==undefined?bearing.axial:govASD.axial),inp);   // D11: the Shaft tab's worked lines
+  if(inp.gwOn) H+=`<p class="eq-why">Water table within the shaft depth: q_allow = ${n(inp.qAllow,2)} × 0.5 = ${n(bearing.qAllow,2)} ksf (engineer's decision, not an IBC value; see section 6).</p>`;   // GWT
   H+=`<p class="eq-result">q = ${n(bearing.q,2)} ksf ${bearing.ok?'≤':'>'} q_allow = ${n(bearing.qAllow,2)} ksf — ${bearing.ok?'bearing is adequate':'bearing exceeded; increase shaft diameter or improve bearing stratum'} (utilization ${n(bearing.ratio*100,0)}%).</p>`;
   H+=lppRes('bearing');
   H+=`</div></details>`;
@@ -9026,6 +9124,36 @@ function lpsvData(){
   return Object.assign({}, ctx, {code:'ibc', wind:{deg:g.phi||0, short:`GOVERNING ASD ${g.name||''}, CASE ${g.case||'A'}${two?' (POST 1)':''}`.toUpperCase(),
     long:`governing ASD ${g.name||''}, case ${g.case||'A'}${two?', post 1':''} (embedment)`}});
 }
+// LPV3 (2026-12-22): the light pole in the same 3D view (engineer request), both code modes. lpv3Data(): the pole context of the active
+// code mode ({mode:'pole', inp, stacks, wind, fixtures, cables}); values as lpsvData: IBC — LPP_SUMCTX (embedment d, ACI cage, the ASD
+// combination that governs the embedment and its wind azimuth); LRFDLTS — lppLtsLast (Broms L, ACI cage, the governing row). Cables: IBC only.
+function lpv3Data(){
+  if($('lppInErr')&&$('lppInErr').classList.contains('on')) return {error:'correct the input errors first.'};
+  const fx=fixtures.map(x=>({hf:+x.hf||0, th:+x.th||0, a:+x.a||0, epa:+x.epa||0, armD:+x.armD||0}));
+  if(codeMode==='lts'){
+    const X=lppLtsLast; if(!X||!X.mc||!X.inp||X.g.mode!=='pole') return {error:'no LRFDLTS results yet (correct any input errors first).'};
+    const fd=X.fd, base={code:'lts', mode:'pole', inp:X.inp, fixtures:fx, cables:[]};
+    if(!fd||!fd.gov||!fd.reo) return Object.assign(base,{error:'select the Broms soil model (Shaft & soil inputs): in the LRFDLTS mode the shaft embedment comes from Broms (Shaft tab).'});
+    const q=fd.gov.r;
+    return Object.assign(base,{stacks:[{found:{d:fd.gov.br.L, reo:fd.reo}}],
+      wind:{deg:((Math.atan2(q.Vy,q.Vx)/RAD)%360+360)%360, long:`${q.name}, ${q.lcName} — the row that governs the Broms embedment L`}});
+  }
+  const ctx=LPP_SUMCTX; if(!ctx||ctx.mode!=='pole'||!ctx.stacks||!ctx.stacks.length) return {error:'no results yet (correct any input errors first).'};
+  const g=ctx.stacks[0].asd||{}, f=COMBOS[g.key]||{}, blows=!!(f.W||f.Wi);   // no arrow when a combination without wind (D + 0.7Di) governs
+  return {code:'ibc', mode:'pole', inp:ctx.inp, stacks:ctx.stacks, fixtures:fx, cables:cablesEnabled?cables:[],
+    wind:blows&&isFinite(g.phi)?{deg:g.phi, long:`governing ASD ${g.name||''} (embedment)`}:null, noWind:blows?'':(g.name||'')};
+}
+function lp3dData(){ return appMode==='sign'?lpsvData():lpv3Data(); }
+function lpv3PoleTxt(inp){ const w=(a,b,d)=>fmt(a,d)+(Math.abs(a-b)>1e-9?' → '+fmt(b,d):'');
+  return (inp.poleShape==='round'?'Ø':inp.poleShape==='square'?'square ':'rect. ')+w(inp.poleDiaBase,inp.poleDiaTop,2)+(inp.poleShape==='rect'?' × '+w(inp.poleDepthBase,inp.poleDepthTop,2)+' (depth along x)':'')
+    +' in, wall '+w(inp.poleTwBase,inp.poleTwTop,4)+' in'; }
+// the pole geometry in the shape lpsvGeom gives for a sign (inches); B = the width spanned by the arms, for the extents and the labels
+function lpv3Geom(d){
+  const G=lpsvGeom(Object.assign({},d,{inp:Object.assign({},d.inp,{signPosts:1})})), i=d.inp;
+  const amax=Math.max(0,...d.fixtures.map(f=>Math.abs(f.a)+Math.max(Math.sqrt(Math.max(f.epa,0)),0.5)/2));
+  return Object.assign(G,{B:24*amax, s:0, clr:0, H:i.H*12+G.Pz, wY:i.poleDiaBase, wX:i.poleShape==='rect'?i.poleDepthBase:i.poleDiaBase,
+    wYt:i.poleDiaTop, wXt:i.poleShape==='rect'?i.poleDepthTop:i.poleDiaTop, tPan:0});
+}
 function lpsvGeomNote(inp){ return 'SIGN PANEL '+fmt(inp.signB,2)+' FT x '+fmt(inp.signS,2)+' FT, CLEARANCE '+fmt(inp.signClr,2)+' FT GRADE TO PANEL BOTTOM; '+(inp.signPosts===2?'TWO POSTS AT '+fmt(inp.signSpacing,2)+' FT, PANEL CENTERED':'ONE POST')+'; '+lpsvPostTxt(inp).replace(/^POST: /,'POST ')+'.'; }
 function lpsvLtsNotes(ctx){
   const strip=t=>String(t).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
@@ -9033,14 +9161,17 @@ function lpsvLtsNotes(ctx){
     'L ON THE ELEVATIONS = REQUIRED EMBEDMENT BY BROMS FOR THE GOVERNING ROW (SHAFT TAB); THE SHAFT CAGE IS THE ACI 318-19 DESIGN OF THE LRFDLTS RUN.',
     'SEE THE LRFDLTS CALCULATION REPORT (REPORT TAB) FOR THE DESIGN; THESE DRAWINGS SHOW THE GEOMETRY AS ENTERED AND THE SHAFT AS DESIGNED / CHECKED BY THE TOOL.']);
 }
+// LPV3 (2026-12-22): sign and light pole.
 // ---- 3D view (three.js r128, the suite's pinned copy). Feet; three axes X = eng. x (panel normal), Y = up, Z = −eng. y ----
-const LPSV={r:null, scene:null, cam:null, root:null, orb:null, home:null, raf:0, lay:{panel:true,post:true,rods:true,shaft:true,cage:true,ground:true,wind:true,labels:true}};
+const LPSV={r:null, scene:null, cam:null, root:null, orb:null, home:null, raf:0, lay:{panel:true,arms:true,cables:true,post:true,rods:true,shaft:true,cage:true,ground:true,wind:true,labels:true}};
 const LPSV_LAYERS=[['panel','Sign panel'],['post','Posts & base plates'],['rods','Anchor rods'],['shaft','Shaft concrete'],['cage','Reinforcement'],['ground','Grade & soil'],['wind','Wind arrow'],['labels','Labels']];
-function lpsvCardSync(){   // the 3D card exists in sign mode only (the pole views are unchanged)
+const LPV3_LAYERS=[['post','Pole & base plate'],['arms','Arms & fixtures'],['cables','Cables']].concat(LPSV_LAYERS.slice(2));   // LPV3
+const lp3dLayers=()=>appMode==='sign'?LPSV_LAYERS:LPV3_LAYERS.filter(l=>l[0]!=='cables'||codeMode!=='lts');   // no cables in the LRFDLTS mode
+function lpsvCardSync(){   // LPV3 (2026-12-22): sign and pole modes; the card is rebuilt when the mode changes (its layers and views differ)
   let c=$('lp3dCard'); const sign=appMode==='sign';
-  if(!sign){ if(c){ lpsvDispose(); c.remove(); } return null; }
-  if(!c){ c=document.createElement('section'); c.className='card'; c.id='lp3dCard';
-    c.innerHTML='<div class="card-h"><span class="num">3D</span><h2>Sign structure and foundations — 3D</h2><span class="hint">values from the design · three.js</span></div><div class="card-body" id="lp3dHost"></div>'; }
+  if(c&&c.dataset.mode!==appMode+codeMode){ lpsvDispose(); c.remove(); c=null; }
+  if(!c){ c=document.createElement('section'); c.className='card'; c.id='lp3dCard'; c.dataset.mode=appMode+codeMode;
+    c.innerHTML='<div class="card-h"><span class="num">3D</span><h2>'+(sign?'Sign structure and foundations':'Light pole and foundation')+' — 3D</h2><span class="hint">values from the design · three.js</span></div><div class="card-body" id="lp3dHost"></div>'; }
   const pg=$('page-geometry'); if(!pg) return c;
   const ref=codeMode==='lts'?$('ltsGeoCard'):($('elevDraw')&&$('elevDraw').closest('section'));
   if(ref&&ref.parentElement===pg){ if(ref.nextSibling!==c) ref.after(c); } else if(c.parentElement!==pg) pg.insertBefore(c, pg.firstChild);
@@ -9053,20 +9184,20 @@ function lpsvRefresh(){
   if(dc) dc.classList.toggle('lpdLtsOn', sign&&codeMode==='lts');
   lpsvCardSync();
   if(sign&&codeMode==='lts'&&typeof lpdActive==='function'&&lpdActive()) lpdRender();
-  if(sign&&lpsvGeoActive()) lpsv3dRender();
+  if(lpsvGeoActive()) lpsv3dRender();   // LPV3: both modes
 }
 function lpsvDispose(){ if(LPSV.root){ LPSV.root.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.map) m.map.dispose(); m.dispose(); }); } }); }
   if(LPSV.r){ LPSV.r.dispose(); } LPSV.r=null; LPSV.scene=null; LPSV.root=null; }
 function lpsv3dRender(){
   const host=$('lp3dHost'); if(!host) return;
-  const d=lpsvData();
+  const d=lp3dData(), sign=appMode==='sign';
   if(!d||(d.error&&!d.inp)){ lpsvDispose(); host.innerHTML='<div class="flag bad">No 3D view: '+lppEsc(d?d.error:'no results yet')+'</div>'; return; }
   if(typeof THREE==='undefined'&&document.readyState!=='complete'){ host.innerHTML='<div class="tbl-note">Loading the 3D library…</div>'; window.addEventListener('load',()=>{ if(lpsvGeoActive()) lpsv3dRender(); },{once:true}); return; }
   if(typeof THREE==='undefined'){ lpsvDispose(); host.innerHTML='<div class="flag">The 3D view needs the three.js library, loaded from the internet (cdnjs, r128) like the equation library: open the tool with a connection. The 2D drawings (Drawings tab) and every result work without it.</div>'; return; }
   if(!host.querySelector('#lp3dCanvas')||!LPSV.r){
-    host.innerHTML='<div class="lp3dBar">'+['reset:Reset view','front:Front','side:Side','top:Plan','png:Save PNG'].map(x=>{ const [k,t]=x.split(':'); return '<button type="button" class="btn mini ghost" data-v3="'+k+'">'+t+'</button>'; }).join('')+'</div>'
-      +'<div class="lp3dLay">'+LPSV_LAYERS.map(([k,t])=>'<label><input type="checkbox" data-l3="'+k+'"'+(LPSV.lay[k]?' checked':'')+'> '+t+'</label>').join('')+'</div>'
-      +'<div class="lp3dWrap"><canvas id="lp3dCanvas" aria-label="3D view of the sign structure and its foundations"></canvas><div class="lp3dHint"><span class="lp3dWide">drag: orbit · right-drag, shift-drag or two fingers: pan · wheel or pinch: zoom · double-click: reset</span><span class="lp3dNarrow">drag: orbit · two fingers: pan, zoom</span></div></div>'
+    host.innerHTML='<div class="lp3dBar">'+['reset:Reset view'].concat(sign?['front:Front','side:Side']:['side:Elevation x–z','front:Elevation y–z'],['top:Plan','png:Save PNG']).map(x=>{ const [k,t]=x.split(':'); return '<button type="button" class="btn mini ghost" data-v3="'+k+'">'+t+'</button>'; }).join('')+'</div>'
+      +'<div class="lp3dLay">'+lp3dLayers().map(([k,t])=>'<label><input type="checkbox" data-l3="'+k+'"'+(LPSV.lay[k]?' checked':'')+'> '+t+'</label>').join('')+'</div>'
+      +'<div class="lp3dWrap"><canvas id="lp3dCanvas" aria-label="3D view of the '+(sign?'sign structure and its foundations':'light pole and its foundation')+'"></canvas><div class="lp3dHint"><span class="lp3dWide">drag: orbit · right-drag, shift-drag or two fingers: pan · wheel or pinch: zoom · double-click: reset</span><span class="lp3dNarrow">drag: orbit · two fingers: pan, zoom</span></div></div>'
       +'<div class="tbl-note" id="lp3dInfo"></div>';
     try{ LPSV.r=new THREE.WebGLRenderer({canvas:host.querySelector('#lp3dCanvas'), antialias:true, preserveDrawingBuffer:true}); }
     catch(e){ LPSV.r=null; host.innerHTML='<div class="flag">The 3D view could not start WebGL in this browser ('+lppEsc(e&&e.message)+'). The 2D drawings (Drawings tab) show the same geometry.</div>'; return; }
@@ -9080,22 +9211,29 @@ function lpsv3dRender(){
 }
 function lpsvInfo(d){
   const el=$('lp3dInfo'); if(!el) return;
-  const inp=d.inp, lts=d.code==='lts', st=d.stacks, sh=st?lpdShaft(st[0],inp):null, two=inp.signPosts===2;
+  const pole=d.mode==='pole', inp=d.inp, lts=d.code==='lts', st=d.stacks, sh=st?lpdShaft(st[0],inp):null, two=!pole&&inp.signPosts===2;
   const same=st&&st.every(s=>Math.abs(s.found.d-st[0].found.d)<1e-9);
   // LPNL (2026-11-08): a lead line and one list item per fact (same words)
-  const it=[['Panel:',fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft at '+fmt(inp.signClr,2)+' ft clearance; '+lppEsc(lpsvPostTxt(inp).replace(/^POST: /,'post '))+(two?', two posts at '+fmt(inp.signSpacing,2)+' ft':'')+'.']];
+  const cabs=pole?d.cables:[], it=pole?[['Pole:',lppEsc(lpv3PoleTxt(inp))+', H = '+fmt(inp.H,2)+' ft.'],   // LPV3
+    ['Fixtures:',d.fixtures.length?d.fixtures.map((f,i)=>'F'+(i+1)+' at '+fmt(f.hf,1)+' ft, arm '+fmt(f.a,1)+' ft toward '+fmt(f.th,0)+'°').join('; ')+'.':'none.']]
+    .concat(cabs.length?[['Cables:',cabs.map((c,i)=>'C'+(i+1)+' at '+fmt(c.hc,1)+' ft toward '+fmt(c.th,0)+'°, span '+fmt(c.L,0)+' ft, sag '+fmt(c.s,1)+' ft').join('; ')+'. Only the first '+fmt(lpv3Stub(d),1)+' ft of each span (at most half of it) is drawn, on the entered sag, y = 4s(x/L)(1 − x/L).']]:[])
+    :[['Panel:',fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft at '+fmt(inp.signClr,2)+' ft clearance; '+lppEsc(lpsvPostTxt(inp).replace(/^POST: /,'post '))+(two?', two posts at '+fmt(inp.signSpacing,2)+' ft':'')+'.']];
   if(st) it.push(['Shaft'+(two?(same?'s (each)':'s')+'':'')+':',(inp.shaftShape==='square'?'':'Ø')+fmt(inp.b,2)+' ft'+(inp.shaftShape==='square'?' square':'')+' × '+(lts?'L':'d')+' = '+st.map(s=>fmt(s.found.d,2)).filter((v,i,a)=>!same||i===0).join(' / ')+' ft'+(lts?' (Broms)':' (IBC §1807.3)')
     +', ('+sh.n+') '+lppEsc(sh.bar.n)+' vertical, '+lppEsc(sh.tie.n)+' ties @ '+fmt(sh.s,0)+' in ('+fmt(sh.sTop,0)+' in o.c. within the top '+fmt(sh.zoneH,0)+' in), '+fmt(sh.cover,1)+' in cover — <a href="#" data-l3go="shaft">Shaft tab</a>.']);
   else it.push(['Shafts not drawn:',lppEsc(d.error)]);
   if(d.wind) it.push(['Wind arrow:','toward '+fmt(d.wind.deg,0)+'°, '+lppEsc(d.wind.long)+' (<a href="#" data-l3go="'+(lts?'shaft':'loading')+'">'+(lts?'Shaft':'Loading')+' tab</a>).']);
-  if(inp.pProj>0) it.push(['Projection:','the shaft projects p = '+fmt(inp.pProj,2)+' ft above grade (plate on the shaft top; the post runs from there to the top of the panel).']);   // LPPJ
-  it.push(['Soil:',lppEsc(lpsvSoilTxt(inp))+'.'],['Not inputs, drawn nominal:','panel thickness 1 in, rod projection 2.5 d<sub>b</sub> above the plate, plate on the shaft top (no standoff); ties start 3 in below the top.']);
+  else if(d.noWind) it.push(['No wind arrow:','the governing ASD combination, '+lppEsc(d.noWind)+', has no wind.']);
+  if(inp.pProj>0) it.push(['Projection:','the shaft projects p = '+fmt(inp.pProj,2)+' ft above grade (plate on the shaft top; '+(pole?'the pole, fixture and cable heights are measured from there':'the post runs from there to the top of the panel')+').']);   // LPPJ
+  it.push(['Soil:',lppEsc(lpsvSoilTxt(inp))+'.'],['Not inputs, drawn nominal:',(pole?'fixtures as a box of side √EPA (6 in minimum) hung from the arm, arms horizontal'+(d.fixtures.some(f=>f.a&&!(f.armD>0))?' (2 in diameter where none is entered)':'')+(cabs.length?', cables thickened to be visible':'')+', wind arrow at 0.6 H, ':'panel thickness 1 in, ')+'rod projection 2.5 d<sub>b</sub> above the plate, plate on the shaft top (no standoff); ties start 3 in below the top.']);
   el.classList.add('lpNL'); el.innerHTML=lpNL((lts?'AASHTO LRFDLTS':'IBC 2021 · ASCE 7-16')+' results.',it);
 }
+// LPV3: the length of cable drawn (ft) before the half-span limit: a quarter of the pole height, 8 ft or more
+function lpv3Stub(d){ return Math.max(8, 0.25*d.inp.H); }
 function lpsvSoilTxt(inp){
   const bs=inp.bromsSoil, br=bs==='cohesive'?`Broms cohesive, c = ${fmt(inp.bromsC,2)} ksf`:bs==='cohesionless'?`Broms cohesionless, φ = ${fmt(inp.bromsPhi,0)}°, γ = ${fmt(inp.bromsGam,3)} k/ft³`:'';
-  if(codeMode==='lts') return br||'no Broms soil model';
-  const o=$('soilClass')&&$('soilClass').selectedOptions[0]; return (o?o.textContent.replace(/\s*\(.*\)\s*$/,''):'')+`, S₁ = ${fmt(inp.S1,0)} psf/ft`+(br?'; '+br+' (reference)':'');
+  const wt=!inp.gwOn?'':inp.gw>0?`; water table ${fmt(inp.gw,2)} ft below grade`:'; water table within the shaft depth';   // GWT
+  if(codeMode==='lts') return (br||'no Broms soil model')+wt;
+  const o=$('soilClass')&&$('soilClass').selectedOptions[0]; return (o?o.textContent.replace(/\s*\(.*\)\s*$/,''):'')+`, S₁ = ${fmt(inp.S1,0)}${inp.gwOn?' × 0.5':''} psf/ft`+(br?'; '+br+' (reference)':'')+wt;
 }
 function lpsvLabel(text,hFt,color){   // a text sprite, hFt feet tall
   const T=THREE, fs=48, pad=10, c=document.createElement('canvas'), x=c.getContext('2d'); x.font='600 '+fs+'px Arial, Helvetica, sans-serif';
@@ -9107,11 +9245,11 @@ function lpsvLabel(text,hFt,color){   // a text sprite, hFt feet tall
   sp.scale.set(hFt*w/(fs+8), hFt*h/(fs+8), 1); return sp;
 }
 function lpsvBuild(d){
-  const T=THREE, inp=d.inp, G=lpsvGeom(d), f=1/12, lay=LPSV.lay;
+  const T=THREE, inp=d.inp, pole=d.mode==='pole', G=pole?lpv3Geom(d):lpsvGeom(d), f=1/12, lay=LPSV.lay;   // LPV3: pole
   if(LPSV.root){ LPSV.root.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.map) m.map.dispose(); m.dispose(); }); } }); }
   const sc=new T.Scene(), root=new T.Group(); sc.add(root); LPSV.scene=sc; LPSV.root=root;
   sc.add(new T.AmbientLight(0xffffff,0.62)); const dl=new T.DirectionalLight(0xffffff,0.62); dl.position.set(-30,50,25); sc.add(dl); const dl2=new T.DirectionalLight(0xffffff,0.25); dl2.position.set(30,20,-30); sc.add(dl2);
-  const grp={}; LPSV_LAYERS.forEach(([k])=>{ grp[k]=new T.Group(); grp[k].visible=!!lay[k]; root.add(grp[k]); }); LPSV.grp=grp;
+  const grp={}; lp3dLayers().forEach(([k])=>{ grp[k]=new T.Group(); grp[k].visible=!!lay[k]; root.add(grp[k]); }); LPSV.grp=grp;
   const M=(c,o)=>new T.MeshLambertMaterial(Object.assign({color:c}, o<1?{transparent:true, opacity:o, depthWrite:false}:{}));
   const V=(x,y,z)=>new T.Vector3(x,z,-y);   // eng → three
   const add=(g,geo,mat,x,y,z)=>{ const m=new T.Mesh(geo,mat); m.position.copy(V(x,y,z)); g.add(m); return m; };
@@ -9121,11 +9259,12 @@ function lpsvBuild(d){
   const narrow=(LPSV.cam&&LPSV.r&&LPSV.r.domElement.clientWidth<600);   // phone: fewer, larger labels
   const ys=G.posts.map(p=>p*f), dEst=st0d(d), hL=Math.max(0.5, Math.min(2.4, Math.max(B, H+dEst)/24))*(narrow?1.5:1);   // label height (ft)
   // sign panel (the face toward −x) with edges; posts; plates; rods
-  const xPan=-wX/2-tPan/2, pg=new T.BoxGeometry(tPan, s, B);
+  const xPan=-wX/2-tPan/2;
+  if(!pole){ const pg=new T.BoxGeometry(tPan, s, B);
   add(grp.panel, pg, [0xb0b8c2,0x1f7a46,0x9aa3af,0x9aa3af,0x9aa3af,0x9aa3af].map(c=>M(c,1)), xPan, 0, clr+s/2);   // box faces +x, −x, … : the −x face is the front
-  edges(grp.panel, pg, 0xffffff, xPan, 0, clr+s/2);
+  edges(grp.panel, pg, 0xffffff, xPan, 0, clr+s/2); }
   ys.forEach((y,pi)=>{
-    const len=H-pz-tP, pgeo=inp.poleShape==='round'?new T.CylinderGeometry(wX/2,wX/2,len,28):new T.BoxGeometry(wX,len,wY);
+    const len=H-pz-tP, pgeo=pole?lpv3PoleGeo(inp,G,len):inp.poleShape==='round'?new T.CylinderGeometry(wX/2,wX/2,len,28):new T.BoxGeometry(wX,len,wY);
     add(grp.post, pgeo, M(0x8d99a8,1), 0, y, pz+tP+len/2);
     if(bp>0){ add(grp.post, G.bpSq? new T.BoxGeometry(bp,Math.max(tP,0.02),bp) : new T.CylinderGeometry(bp/2,bp/2,Math.max(tP,0.02),40), M(0x5b6676,1), 0, y, pz+tP/2); }   // LPAS: square plate
     G.ang.forEach(a=>{ const rx=Rb*Math.cos(a), ry=y+Rb*Math.sin(a), L=hef+tP+up;
@@ -9133,6 +9272,7 @@ function lpsvBuild(d){
       add(grp.rods, new T.CylinderGeometry(rd*0.85,rd*0.85,rd*0.9,6), M(0x2b3440,1), rx, ry, pz+tP+rd*0.45);
       add(grp.rods, new T.CylinderGeometry(rd*0.85,rd*0.85,rd*0.9,6), M(0x2b3440,1), rx, ry, pz-hef+rd*0.45); });
   });
+  if(pole) lpv3Attach(d,{T,V,M,add,grp,pz,hL,narrow});   // LPV3: arms, fixtures, cables
   // shafts and cages (from the design results)
   const st=d.stacks; let dmax=0, bft=inp.b;
   if(st) ys.forEach((y,pi)=>{
@@ -9158,25 +9298,55 @@ function lpsvBuild(d){
   const gp=new T.Mesh(new T.PlaneGeometry(2*ext,2*ext), new T.MeshLambertMaterial({color:0x7d9a5b, transparent:true, opacity:0.32, side:T.DoubleSide, depthWrite:false}));
   gp.rotation.x=-Math.PI/2; gp.renderOrder=2; grp.ground.add(gp);
   const sb=new T.BoxGeometry(2*ext,soilD,2*ext); add(grp.ground, sb, M(0x9c7a4b,0.07), 0,0,-soilD/2); edges(grp.ground, sb, 0xb59a70, 0,0,-soilD/2);
+  if(inp.gw>0&&inp.gw<soilD){   // GWT: the water table, where its depth is entered
+    const wp=new T.Mesh(new T.PlaneGeometry(2*ext,2*ext), new T.MeshLambertMaterial({color:0x3b82c4, transparent:true, opacity:0.3, side:T.DoubleSide, depthWrite:false})); wp.rotation.x=-Math.PI/2; wp.position.copy(V(0,0,-inp.gw)); grp.ground.add(wp);
+    const wt=lpsvLabel('WATER '+fmt(inp.gw,1)+' ft', hL*0.6, '#1d5f96'); wt.center.set(1,0.5); wt.position.copy(V(ext,ext,-inp.gw)); grp.labels.add(wt); }
   const gl=lpsvLabel('GRADE', hL*0.7, '#3f5a2a'); gl.position.copy(V(-ext*0.9, -ext*0.9, hL*0.5)); grp.labels.add(gl);
-  if(!narrow){ const sl=lpsvLabel('SOIL: '+lpsvSoilTxt(inp), hL*0.6, '#6b4f2a'); sl.position.copy(V(ext*0.3, ext, -soilD*0.35)); grp.labels.add(sl); }
+  if(!narrow){ const sl=lpsvLabel('SOIL: '+lpsvSoilTxt(inp), hL*0.6, '#6b4f2a'); if(pole) sl.center.set(0,0.5); sl.position.copy(pole?V(-ext,-ext,-soilD*0.4):V(ext*0.3, ext, -soilD*0.35)); grp.labels.add(sl); }
   // wind arrow of the governing case, toward the structure, at the panel centroid
-  if(d.wind){ const a=d.wind.deg*RAD, u=new T.Vector3(Math.cos(a),0,-Math.sin(a)), Lw=Math.max(3,Math.min(0.6*H,0.35*Math.max(B,s))), zc=clr+s/2;
+  if(d.wind){ const a=d.wind.deg*RAD, u=new T.Vector3(Math.cos(a),0,-Math.sin(a)), Lw=Math.max(3,Math.min(0.6*H,0.35*Math.max(B,s))), zc=pole?pz+0.6*inp.H:clr+s/2;
     const tip=V(0,0,zc).add(u.clone().multiplyScalar(-(Math.max(wX/2+tPan,0.5)+0.6))), org=tip.clone().add(u.clone().multiplyScalar(-Lw));
     const hl=Lw*0.28, rs=Math.max(0.06,Lw*0.035), wm=M(0xd22222,1), q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),u);
     const sh1=new T.Mesh(new T.CylinderGeometry(rs,rs,Lw-hl,12),wm); sh1.quaternion.copy(q); sh1.position.copy(org.clone().add(u.clone().multiplyScalar((Lw-hl)/2))); grp.wind.add(sh1);
     const cn=new T.Mesh(new T.ConeGeometry(rs*3,hl,16),wm); cn.quaternion.copy(q); cn.position.copy(org.clone().add(u.clone().multiplyScalar(Lw-hl/2))); grp.wind.add(cn);
     const wl=lpsvLabel('WIND TOWARD '+fmt(d.wind.deg,0)+'°'+(narrow?'':'\n'+d.wind.long), hL*0.6, '#a11'); wl.position.copy(org.clone().add(new T.Vector3(0,-hL*1.9,0))); grp.labels.add(wl); }
+  if(pole){   // LPV3: pole and azimuth labels
+    const pt=lpsvLabel('POLE '+lpv3PoleTxt(inp).replace(/, wall.*$/,'').replace(' (depth along x)','')+'\nH = '+fmt(inp.H,2)+' ft', hL*0.8, '#334155'); pt.position.copy(V(-hL*3,-hL*3,pz+0.35*inp.H)); grp.labels.add(pt);   // right of the pole in the home view
+    [['+x (0°)',ext,0],['+y (90°)',0,ext]].forEach(([s1,x,y])=>{ const l=lpsvLabel(s1,hL*0.6,'#475569'); l.position.copy(V(x,y,hL*0.4)); grp.labels.add(l);
+      grp.labels.add(new T.Line(new T.BufferGeometry().setFromPoints([V(0,0,0.02),V(x,y,0.02)]), new T.LineBasicMaterial({color:0x64748b}))); });
+  } else {
   // labels: panel, clearance, post
   const pl=lpsvLabel('SIGN '+fmt(inp.signB,2)+' × '+fmt(inp.signS,2)+' ft', hL, '#14532d'); pl.position.copy(V(xPan, 0, H+hL*1.0)); grp.labels.add(pl);
   const cyy=-B/2-0.6; const cl=new T.Line(new T.BufferGeometry().setFromPoints([V(xPan,cyy,0),V(xPan,cyy,clr)]), new T.LineBasicMaterial({color:0x1f4fc4})); grp.labels.add(cl);
   const ct=lpsvLabel('CLR '+fmt(inp.signClr,2)+' ft', hL*0.8, '#1f4fc4'); ct.position.copy(V(xPan, cyy-hL*1.6, clr/2)); grp.labels.add(ct);
   if(!narrow){ const pt=lpsvLabel(lpsvPostTxt(inp).replace(/, Fy.*$/,'').replace(/^POST: /,'')+(G.two?' (2)':''), hL*0.7, '#334155'); pt.position.copy(V(wX+hL*2.5, ys[ys.length-1], clr*0.45)); grp.labels.add(pt); }
+  }
   LPSV.ext={B, H, dmax:Math.max(dmax, hef), ext, hL};
   if(!LPSV.orb||LPSV.orb.sig!==lpsvSig(d)){ LPSV.home=lpsvHome(); LPSV.orb=Object.assign({}, LPSV.home, {sig:lpsvSig(d)}); }
 }
+// LPV3: the tapered pole (inches in G, ft here): a truncated cone, or a box whose top corners move to the top dimensions
+function lpv3PoleGeo(inp,G,len){
+  const T=THREE, f=1/12; if(inp.poleShape==='round') return new T.CylinderGeometry(G.wXt/2*f,G.wX/2*f,len,28);
+  const g=new T.BoxGeometry(1,len,1), p=g.attributes.position;
+  for(let i=0;i<p.count;i++){ const top=p.getY(i)>0; p.setX(i,p.getX(i)*(top?G.wXt:G.wX)*f); p.setZ(i,p.getZ(i)*(top?G.wYt:G.wY)*f); }
+  p.needsUpdate=true; g.computeVertexNormals(); return g;
+}
+// LPV3: arms and fixtures (as the drawings: the arm at h_f, the fixture hung below it), and the first length of each cable on its sag
+function lpv3Attach(d,o){
+  const {T,V,M,add,grp,pz,hL,narrow}=o, inp=d.inp;
+  d.fixtures.forEach((x,i)=>{ const c=Math.cos(x.th*RAD), s=Math.sin(x.th*RAD), z=x.hf+pz, w=Math.max(Math.sqrt(Math.max(x.epa,0)),0.5), r=(x.armD>0?x.armD:2)/24;
+    if(x.a>0){ const m=add(grp.arms, new T.CylinderGeometry(r,r,x.a,12), M(0x8d99a8,1), c*x.a/2, s*x.a/2, z); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), new T.Vector3(c,0,-s)); }
+    const b=add(grp.arms, new T.BoxGeometry(w,w,w), M(0xe0a526,1), c*x.a, s*x.a, z-w/2); b.rotation.y=x.th*RAD;
+    const l=lpsvLabel('F'+(i+1), hL*0.6, '#7a5200'); l.position.copy(V(c*x.a, s*x.a, z+hL*0.7)); grp.labels.add(l); });
+  const stub=lpv3Stub(d);
+  d.cables.forEach((x,i)=>{ if(!(x.L>0)) return; const c=Math.cos(x.th*RAD), s=Math.sin(x.th*RAD), z=x.hc+pz, L=Math.min(stub,x.L/2), at=u=>V(c*u, s*u, z-4*(x.s||0)*(u/x.L)*(1-u/x.L));
+    const cv=new T.CatmullRomCurve3(Array.from({length:9},(_,j)=>at(L*j/8)));
+    grp.cables.add(new T.Mesh(new T.TubeGeometry(cv,16,Math.max((x.D||0)/24,0.05),8), M(0x1f4fc4,1)));
+    const l=lpsvLabel('C'+(i+1)+(narrow?'':' · '+fmt(x.th,0)+'°'), hL*0.6, '#1f4fc4'); l.position.copy(at(L)).add(new T.Vector3(c*hL,0,-s*hL)); grp.labels.add(l); });
+}
 function st0d(d){ return d.stacks?Math.max(...d.stacks.map(s=>s.found.d)):0; }
-function lpsvSig(d){ const i=d.inp; return [i.signB,i.signS,i.signClr,i.signPosts,i.signSpacing,i.b,d.code].join('|')+(i.pProj>0?'|'+i.pProj:''); }   // the view resets when the geometry changes
+function lpsvSig(d){ const i=d.inp; if(d.mode==='pole') return ['pole',i.H,i.b,d.code,i.pProj||0,Math.max(0,...d.fixtures.map(f=>f.a))].join('|');   // LPV3
+  return [i.signB,i.signS,i.signClr,i.signPosts,i.signSpacing,i.b,d.code].join('|')+(i.pProj>0?'|'+i.pProj:''); }   // the view resets when the geometry changes
 function lpsvHome(){ const e=LPSV.ext, tv=Math.tan(17.5*RAD), asp=(LPSV.cam&&LPSV.cam.aspect)||1.6, top=e.H+2.6*e.hL, bot=-e.dmax-2.6*e.hL;
   const r=Math.max((top-bot)/2/tv*1.12, e.ext*1.45/(tv*asp));   // the height (or the grade width, seen obliquely) fills the view
   return {az:-Math.PI/2-0.75, el:0.22, r, tx:0, ty:(top+bot)/2, tz:0}; }
@@ -9192,7 +9362,7 @@ function lpsvRenderNow(){ if(!LPSV.r||!LPSV.scene) return; const o=LPSV.orb, c=L
   LPSV.r.render(LPSV.scene,c); }
 function lpsvWire(host){
   host.querySelectorAll('[data-v3]').forEach(b=>b.addEventListener('click',()=>{ const k=b.dataset.v3;
-    if(k==='png'){ lpsvRenderNow(); const a=document.createElement('a'); a.href=$('lp3dCanvas').toDataURL('image/png'); a.download=(activeProject||'sign').replace(/[^\w.-]+/g,'_')+'_3d.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
+    if(k==='png'){ lpsvRenderNow(); const a=document.createElement('a'); a.href=$('lp3dCanvas').toDataURL('image/png'); a.download=(activeProject||(appMode==='sign'?'sign':'light_pole')).replace(/[^\w.-]+/g,'_')+'_3d.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
     lpsvView(k==='reset'?'home':k); }));
   host.querySelectorAll('[data-l3]').forEach(cb=>cb.addEventListener('change',()=>{ LPSV.lay[cb.dataset.l3]=cb.checked; if(LPSV.grp&&LPSV.grp[cb.dataset.l3]) LPSV.grp[cb.dataset.l3].visible=cb.checked; lpsvDraw(); }));
   host.addEventListener('click',e=>{ const a=e.target.closest('[data-l3go]'); if(!a) return; e.preventDefault(); switchTab(a.dataset.l3go); lppOutToTop(); });
@@ -9209,7 +9379,7 @@ function lpsvWire(host){
   cv.addEventListener('wheel',e=>{ e.preventDefault(); const o=LPSV.orb; o.r=Math.max(1,Math.min(o.r*Math.exp(Math.max(-300,Math.min(300,e.deltaMode===1?e.deltaY*33:e.deltaY))*0.0012), 4*LPSV.home.r)); lpsvDraw(); },{passive:false});
   cv.addEventListener('dblclick',()=>lpsvView('home'));
 }
-window.addEventListener('resize',()=>{ if(LPSV.r&&lpsvGeoActive()&&appMode==='sign'){ lpsvSize(); lpsvDraw(); } });
+window.addEventListener('resize',()=>{ if(LPSV.r&&lpsvGeoActive()){ lpsvSize(); lpsvDraw(); } });
 
 // ================= ANCHORAGE APP HAND-OFF (anchorGroup, HANDOFF.md §4.11; added 2026-11-01) =================
 // "Send anchors to the Anchorage app" publishes bridgeSuite.v1.anchorGroup with BridgeXfer (click only) and offers the same payload as a
@@ -9321,7 +9491,7 @@ function lppAnchorChip(groupId){
   if(res.error) return {state:stale?'stale':'error', text:'Anchors (Anchorage app): '+res.error+(stale?' — STALE (inputs changed since)':'')};
   const g=res.governing||{}, when=p.producedAt?new Date(p.producedAt).toLocaleString():'?';
   return {state:stale?'stale':'ok', dcr:g.dcr, mode:g.mode, combo:g.combo, ok:res.ok,
-    text:'Anchors (Anchorage app, '+when+'): D/C '+(isFinite(g.dcr)?fmt(g.dcr,2):'—')+' — '+(g.mode||'?')+(g.combo?', '+g.combo:'')+(stale?' — STALE: the inputs changed since these anchors were sent; send again and re-check':'')};
+    text:'Anchors (Anchorage app, '+when+'): D/C '+(g.dcr==null&&res.ok===false?'∞':isFinite(g.dcr)?fmt(g.dcr,2):'—')+' — '+(g.mode||'?')+(g.combo?', '+g.combo:'')+(stale?' — STALE: the inputs changed since these anchors were sent; send again and re-check':'')};
 }
 function lppAnchorChipHTML(groupId){
   const c=lppAnchorChip(groupId);
@@ -9579,12 +9749,18 @@ function ltsCalc(){
           {id:'f.H',label:'Height of the resultant above the groundline',sym:'H',eq:'M_{F}/V_{F}',sub:`${n2(b.MF,2)}/${n2(b.VF,3)}`,value:b.H,unit:'ft',d:3,ref:LpLts.ref('Eq. C13.6.1.1-2 (p. 13-3)')});
         const nF=st.length;
         if(b.model==='cohesive'){
-          st.push({id:'f.q',label:'Coefficient q (cohesive soil)',sym:'q',eq:'\\frac{V_{F}}{9cD}',sub:`\\frac{${n2(b.VF,3)}}{9\\cdot${n2(b.c,3)}\\cdot${n2(b.D,2)}}`,value:b.q,unit:'ft',d:4,ref:LpLts.ref('Eq. C13.6.1.1-3 (p. 13-3)')});
+          st.push({...(inp.gw!=null?{note:LPP_GW_CLAY}:{}),id:'f.q',label:'Coefficient q (cohesive soil)',sym:'q',eq:'\\frac{V_{F}}{9cD}',sub:`\\frac{${n2(b.VF,3)}}{9\\cdot${n2(b.c,3)}\\cdot${n2(b.D,2)}}`,value:b.q,unit:'ft',d:4,ref:LpLts.ref('Eq. C13.6.1.1-3 (p. 13-3)')});
           st.push({id:'f.L',label:'Required embedment (cohesive)',sym:'L',eq:'1.5D + q\\left[1 + \\sqrt{2 + \\frac{4H + 6D}{q}}\\right]',sub:`1.5\\cdot${n2(b.D,2)} + ${n2(b.q,4)}\\left[1 + \\sqrt{2 + \\frac{4\\cdot${n2(b.H,3)} + 6\\cdot${n2(b.D,2)}}{${n2(b.q,4)}}}\\right]`,value:b.L,unit:'ft',d:2,ref:LpLts.ref('Eq. C13.6.1.1-1 (p. 13-3)')});
           st.push({id:'f.Mu',label:'Maximum moment in the shaft',sym:'M_{u}',eq:'V_{F}(H + 1.5D + 0.5q)',sub:`${n2(b.VF,3)}(${n2(b.H,3)} + 1.5\\cdot${n2(b.D,2)} + 0.5\\cdot${n2(b.q,4)})`,value:b.Mu,unit:'kip-ft',d:2,ref:LpLts.ref('Eq. C13.6.1.1-4 (p. 13-3)')});
         } else {
           st.push({id:'f.Kp',label:'Passive pressure coefficient (φ applied to K_p)',sym:'K_{p}',eq:'\\phi\\tan^{2}(45 + \\phi_{s}/2)',sub:`${n2(inp.bromsPhiR,2)}\\cdot\\tan^{2}(45 + ${n2(b.phi,1)}/2)`,value:b.Kp,unit:'',d:3,ref:LpLts.ref('Eq. C13.6.1.1-6 (p. 13-4)')});
+          const w=b.gw, part=w&&w.kind==='part', gt=w?bromsGwTex(b):null;   // GWT (2026-12-22)
+          if(w) st.push({id:'f.gw',label:'Buoyant unit weight below the water table',sym:"\\gamma'",eq:gt.gb.eq,sub:gt.gb.sub,value:w.gb,unit:'k/ft³',d:4,ref:'effective stress; γ_w = 62.4 pcf',note:LPP_GW_BASIS+' '+bromsGwKindTxt(b)});
+          if(part) st.push({id:'f.L',label:'Required embedment (cohesionless, water table at z_w; root of the cubic)',sym:'L',eq:gt.L.eq,sub:gt.L.sub,value:b.L,unit:'ft',d:2,ref:'from '+LpLts.ref('Eq. C13.6.1.1-5, Fig. C13.6.1.1-2 (p. 13-4)')+', effective stress',note:'γ with a unit load factor (C13.6.1.1).'}); else
           st.push({id:'f.L',label:'Required embedment (cohesionless; root of the cubic)',sym:'L',eq:'L^{3} - \\frac{2V_{F}L}{K_{p}\\gamma D} - \\frac{2M_{F}}{K_{p}\\gamma D} = 0',sub:`K_{p}\\gamma D = ${n2(b.K,4)}`,value:b.L,unit:'ft',d:2,ref:LpLts.ref('Eq. C13.6.1.1-5 (p. 13-4)'),note:'γ with a unit load factor (C13.6.1.1).'});
+          if(part&&w.peak){
+            st.push({id:'f.x',label:'Depth of zero shear (maximum moment)',sym:'x',eq:gt.x.eq,sub:gt.x.sub,value:b.xMu,unit:'ft',d:3,ref:'statics, resistance of Fig. C13.6.1.1-2 with effective stress'});
+            st.push({id:'f.Mu',label:'Maximum moment in the shaft',sym:'M_{u}',eq:gt.M.eq,sub:gt.M.sub,value:b.Mu,unit:'kip-ft',d:2,ref:'statics; Eq. C13.6.1.1-7 where the water is below x'}); } else
           st.push({id:'f.Mu',label:'Maximum moment in the shaft',sym:'M_{u}',eq:'V_{F}\\left(H + 0.54\\sqrt{\\frac{V_{F}}{\\gamma DK_{p}}}\\right)',sub:`${n2(b.VF,3)}(${n2(b.H,3)} + 0.54\\cdot${n2(b.rootTerm,4)})`,value:b.Mu,unit:'kip-ft',d:2,ref:LpLts.ref('Eq. C13.6.1.1-7 (p. 13-4)')});
         }
         lppLtsLast.fdSteps=st;
@@ -9737,7 +9913,7 @@ function ltsReportRender(){
   try{ const M=ltsReportModel(); SharedReport.mount(host,M,{onGoto:lprGoto}); if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:(activeProject||'light_pole')+'-lrfdlts-report'}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }   // LPPDF: Save PDF
 }
 // ================= PROJECT MANAGEMENT + AUTOSAVE =================
-const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','cfLum','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
+const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','cfLum','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsGamSat','gwDepth','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
 const LS_PROJECTS='lpp_projects_v1';   // {name: state}
 const LS_SESSION='lpp_session_v1';     // {state, activeName, dirty}
 let activeProject=null;   // name of loaded project, or null (unsaved/new)
@@ -9749,7 +9925,7 @@ try{const k='__lpp_test';localStorage.setItem(k,'1');localStorage.removeItem(k);
 function captureState(){
   const inputs={};
   INPUT_IDS.forEach(id=>{const el=$(id); if(el) inputs[id]=el.value;});
-  return {inputs, isoFac, constraint, anchRe, anchTq, splitRe, cablesEnabled, appMode, signPosts, codeMode, cables:JSON.parse(JSON.stringify(cables)),
+  return {inputs, isoFac, constraint, anchRe, anchTq, splitRe, cablesEnabled, gwOn:!!($('gwOn')&&$('gwOn').checked), appMode, signPosts, codeMode, cables:JSON.parse(JSON.stringify(cables)),
           fixtures:JSON.parse(JSON.stringify(fixtures)), _v:2};
 }
 function applyState(st){
@@ -9784,6 +9960,8 @@ function applyState(st){
   // damping ratio for G_f (added 2026-10-12): older saves have none → default 0.005
   // shaft projection above grade p (added 2026-11-03, LPPJ): older saves have none → 0 (flush shaft, identical results)
   if($('shaftProj') && (!st.inputs || st.inputs.shaftProj===undefined)) $('shaftProj').value='0';
+  ['gwDepth','bromsGamSat'].forEach(id=>{ if($(id) && (!st.inputs || st.inputs[id]===undefined)) $(id).value=''; });
+  if($('gwOn')) $('gwOn').checked=st.gwOn===true;   // GWT: saves made before it have no water table
   if($('lppBeta') && (!st.inputs || st.inputs.lppBeta===undefined)) $('lppBeta').value='0.005';
   // K_d source (added 2026-10). Saves made before it have no KdMode: a stored K_d of 0.85 was the
   // old single default and moves to the per-component ASCE 7-16 values; any other value is kept as an override.
@@ -10086,7 +10264,7 @@ function switchTab(name,noSave){
   if(name==='report' && typeof lprRender==='function') lprRender();   // LPRP: the shared Report tab is built when shown
   if(name==='report' && codeMode==='lts' && typeof ltsReportRender==='function') ltsReportRender();   // LTS-9: the LRFDLTS report
   if(name==='drawings' && typeof lpdRender==='function') lpdRender(); // LPDW: the Drawings tab is built when shown
-  if(name==='geometry' && appMode==='sign' && typeof lpsv3dRender==='function') lpsv3dRender();   // LPSV: the sign 3D view is built when shown
+  if(name==='geometry' && typeof lpsv3dRender==='function') lpsv3dRender();   // LPSV, LPV3: the 3D view is built when shown
 }
 document.querySelectorAll('#tabBar button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 
@@ -10292,7 +10470,7 @@ function lppResetPoleOutputs(mode){ (LPP_MODE_OUT_SNAP[mode]||[]).forEach(x=>{ x
        if(lppOutTabValid(LPP_OUT_OLD[t]||t)) switchTab(t); }catch(e){}
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabBar',tab:'button[data-tab]'});
-    SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'.grid2>.col-in,header .projbar',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
+    SharedPopout.init({tool:'Light Pole and Sign Post',keys:[LS_SESSION],hide:'header.masthead,#lppDashCol,.grid2>.col-in',banner:{before:document.querySelector('body>.wrap')},scroll:'.grid2>.col-out'});}
 })();
 
 // KaTeX loads with defer; re-render once ready

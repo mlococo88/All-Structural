@@ -15,7 +15,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { REPO, HERE, loadPlaywright, chromiumPath, libFor } from '../lib.mjs';
+import { REPO, HERE, loadPlaywright, chromiumPath, CHROMIUM_ARGS, libFor } from '../lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const REF = arg('a', 'origin/main'), FILE = 'Pile Designer.html';
@@ -28,7 +28,7 @@ const SUB = { 'unpkg.com/react@18.3.1/umd/react.production.min.js': path.join(LI
 let fails = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fails++; };
 async function run(file) {
   const { chromium } = await loadPlaywright();
-  const b = await chromium.launch({ executablePath: chromiumPath() });
+  const b = await chromium.launch({ executablePath: chromiumPath(), args: CHROMIUM_ARGS });
   const ctx = await b.newContext({ viewport: { width: 1400, height: 1000 } });
   await ctx.route('**/*', r => { const u = r.request().url(); if (/^(file|data|about|blob):/.test(u)) return r.continue();
     const f = SUB[u.replace(/^https?:\/\//, '').split('?')[0]] || libFor(u);

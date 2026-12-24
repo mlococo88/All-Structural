@@ -92,7 +92,9 @@ for (const [vw, vh] of SIZES) {
       check(s.over <= 0 && s.overX <= 0 && s.doc === 0, `${t}: document larger than the window by ${s.over} / ${s.overX} px, scroll ${s.doc}`);
       const r = await p.$eval('#outputPanel', e => { const q = e.getBoundingClientRect(); return { x: q.left + 4, y: q.top + q.height / 2, max: e.scrollHeight - e.clientHeight }; });
       await p.mouse.move(r.x, r.y); for (let k = 0; k < 10; k++) await p.mouse.wheel(0, 1500); await p.waitForTimeout(250);
-      const d = await state(p);
+      let d = await state(p);
+      // the Summary is redrawn while the checks run, for a moment with nothing to scroll (1920x1080: 0 px): wheeled again until it scrolls, 20 s at most
+      for (let k = 0; k < 80 && r.max > 0 && d.out <= 0; k++) { await p.mouse.wheel(0, 1500); await p.waitForTimeout(250); d = await state(p); }
       check(r.max <= 0 || d.out > 0, `${t}: the wheel did not scroll the output panel down`);
       check(d.doc === 0, `${t}: wheel down scrolled the document ${d.doc}`);
       await wheelBack(p);

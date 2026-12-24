@@ -5400,7 +5400,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   if(boot){ restore(boot); } else { a7HdrProj(); buildInputs(); recalc(); }
   /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
   if(window.SharedPopout){SharedPopout.tabs({bar:'#tabs',tab:'.tab[data-tab]'});
-    SharedPopout.init({tool:'ASCE 7-16 Load Generator',keys:[LSA],hide:'#inpanel,#tbactions',banner:{before:document.getElementById('main')},scroll:'#outbody'});}
+    SharedPopout.init({tool:'ASCE 7-16 Load Generator',keys:[LSA],hide:'#titlebar,#a7lsCol,#inpanel',banner:{before:document.getElementById('main')},scroll:'#outbody'});}
 });
 </script>
 <script>

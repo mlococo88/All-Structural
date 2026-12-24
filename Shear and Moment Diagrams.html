@@ -2598,7 +2598,7 @@ function smrView(on){
 document.querySelectorAll('#smdViewTabs button').forEach(b=>b.addEventListener('click',()=>smrView(b.dataset.v==='rpt')));
 /* OPOP (2026-12-13; the Steel Bridge app's, engineer: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens it in a results-only window (?popout=<tab>) that hides the inputs, writes nothing to storage and reloads when the main window's autosave changes. Display only. */
 if(window.SharedPopout){SharedPopout.tabs({bar:'#smdViewTabs',tab:'button[data-v]',key:b=>b.dataset.v});
- SharedPopout.init({tool:'Multi-Span Beam Pro',keys:[LSA],hide:'.layout>.sb,header>div:last-of-type',banner:{before:document.querySelector('.layout')},scroll:'.main'});}
+ SharedPopout.init({tool:'Multi-Span Beam Pro',keys:[LSA],hide:'body>header,#smdDashCol,.layout>.sb',banner:{before:document.querySelector('.layout')},scroll:'.main'});}
 /* the report follows every recalculation: the Engineering Calculations cards (#cOut) are re-rendered after each edit */
 new MutationObserver(()=>{if(SMRP.on)smrRender();}).observe(g('cOut'),{childList:true});   /* SMRX: the repMode (D11 print) guard removed with that report */
 /* SMRX (2026-11-02): 🖨 Print, Ctrl+P and the browser's Print print the Report alone (shared/report.js print layout, running header

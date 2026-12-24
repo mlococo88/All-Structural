@@ -1985,3 +1985,20 @@ Engineer's decision 2026-11-10.
 - **Example (hand):** simple span, 5 girders, P_DL 78.4 kip at each bearing, A_s 0.04 (k 0.15). Transverse per bearing: 0.15 × 78.4 = 11.76 kip (what the tool computes). Longitudinal per fixed bearing: 0.15 × (2 × 5 × 78.4) / 5 = 23.52 kip, twice as much.
 - **Not built (for the engineer):** an optional input for the segment's permanent load, so the tool computes the longitudinal force too. Bridge Substructure Loading already does this (Z1F).
 - **How verified:** `node tests/check-syntax.mjs`; `git diff` shows strings only. **Saved data (§5):** none. **Other copies:** none.
+
+## 2026-12-23 — OPOP3: pop-out window shows its own tab only   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+- **Request:** engineer 2026-12-23, first for the abutment calculator ("I just want to see that tab"), then "Yes, fix both gaps and the other pop-out windows".
+- **Where:** `elastomeric_design_module.html`, the start-up lines with the anchor `SharedPopout.init(`.
+- **Before:**
+     ```
+     SharedPopout.init({tool:'Bearing Assembly Design Module',keys:[AUTOSAVE],hide:'#inputPanel,.wrap>.toolbar',banner:{before:document.querySelector('.layout')}});}
+     ```
+- **After:**
+     ```
+     SharedPopout.init({tool:'Bearing Assembly Design Module',keys:[AUTOSAVE],hide:'.wrap>header,.wrap>.toolbar,#edmSumCol,#dashboard,#inputPanel',css:'html.spPop .layout>#outputPanel{width:100%!important}',banner:{before:document.querySelector('.layout')}});}
+     ```
+- **Behaviour:** the window of an output tab shows that tab alone, over the full width, under the "Results window (read only)" line. Hidden besides the inputs: the page header, the design summary column (#edmSumCol) and card (#dashboard). The tab bar is hidden by `shared/popout.js`; a link that shows another tab opens it in the same window with "← Back to <its tab>" in that line (fixlog/shared-popout.md, OPOP3). The output panel takes the whole width (`css`; it was 53 % of a 1200 px window). The main window is unchanged.
+- **Governing provision:** none (display only).
+- **Check case:** `node tests/smoke/elastomeric-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
+- **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
+- **Other copies:** none (the shared file: fixlog/shared-popout.md).

@@ -2,6 +2,12 @@
 
 Open items, decisions for the engineer and notes from other chats for `Moving Load Generator.html`. Rules and format: [README.md](README.md).
 
+## Questions for the engineer
+
+Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log for each and we will address later". The tool runs as described until answered.
+
+1. **[CALC] Lane-type legal loads: keep the two trucks exactly 30 ft apart in new projects?** Built 2026-12-22 (fix log MLHX) to match your Steel Bridge rule and AASHTO MBE 4th Ed. 6A.4.4.2.1a, Fig. D6A-5. It lowers the pier moment by up to 10 % (150 + 150 ft: −2701.7 → −2430.2 kip-ft per lane) against trying every spacing of 30 ft and more. Saved projects keep the old rule with a note. Recommended: keep.
+
 ## Open
 
 ## Notes from other chats
