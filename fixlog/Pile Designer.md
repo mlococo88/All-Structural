@@ -22370,7 +22370,7 @@ function hpNeutralPlane({ rows, top, toe, perim, Rp, Qd, t, zSettle, bias, rigid
 - **How verified:** `node tests/engine/run.mjs pile projects handoffs` (54 pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. A project that stored "⚠ unverified" with its last applied preset keeps that label until a preset is applied again. **Other copies:** none.
 
-## 2026-12-24 — PR: claude/upbeat-keller-whft5i — In-depth review: calculation fixes, figures, symbols and report layout
+## 2026-12-24 — PR: claude/upbeat-keller-whft5i ([#2216](https://github.com/mlococo88/All-Structural/pull/2216)) — In-depth review: calculation fixes, figures, symbols and report layout
 
 Engineer, 2026-12-24: in-depth review of calculations, formatting, layout and graphics, then "fix all the issues you think need to be fixed and make any improvements you suggest". Every change is tagged in the code with the letters given here and "(2026-12-24)". The exact before/after code of the calculation changes is at the end of this entry; tests are in `tests/engine/pile-calc-review.test.mjs`. Provisions are AASHTO LRFD 10th Ed. (2024) unless another source is named.
 
