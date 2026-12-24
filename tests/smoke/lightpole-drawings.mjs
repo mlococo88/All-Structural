@@ -75,6 +75,8 @@ try {
     const strip = B => JSON.stringify(B.D.E.filter(e => !e.bg).map(e => [e.t, e.l, e.s || '', e.pts.map(q => q.map(v => +v.toFixed(6)))]));
     return { on: cnt(B1), off: cnt(B0), same: strip(B1) === strip(B0) };
   });
+  const ks = await o.p.evaluate(() => lpdBuild(null).S.find(s => s.id === 'elev').k);
+  ok(ks === 96, `the default pole elevation, with its schedule, stays at 1/8" = 1'-0" (1:${ks})`);   // LP8
   ok(fl.on['S-CONC-FILL'] >= 2 && Object.keys(fl.on).length === 1, 'fills on by default: ' + JSON.stringify(fl.on));
   ok(Object.keys(fl.off).length === 0, 'fills off: no bg entity');
   ok(fl.same, 'fills off = fills on minus the fill SOLIDs');

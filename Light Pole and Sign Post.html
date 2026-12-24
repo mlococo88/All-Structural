@@ -8712,7 +8712,7 @@ function lpdElevation(D, L, k, ctx){
     D.rect(L.conc, px-sh.b/2, -sh.d, px+sh.b/2, Pz);
     const xr=sh.sq ? sh.rbar : sh.rbar;
     D.line(L.bar, px-xr, -sh.d+sh.cover, px-xr, Pz-2, D.ltype('HIDDEN')); D.line(L.bar, px+xr, -sh.d+sh.cover, px+xr, Pz-2, D.ltype('HIDDEN'));
-    if(pi===posts.length-1) D.text(L.txt, px+sh.b/2+0.15*k, -sh.d/2, h, (posts.length>1?'EACH SHAFT: ':'')+'('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES @ '+fmt(sh.s,0)+'" ('+fmt(sh.sTop,0)+'" TOP '+fmt(sh.zoneH,0)+'", '+sh.nTop5+' IN TOP 5")', 0);
+    if(pi===posts.length-1) D.text(L.txt, px+sh.b/2+0.15*k, -sh.d/2, h, '('+sh.n+') '+sh.bar.n+' VERT., '+sh.tie.n+' TIES (SCHEDULE)', 0);   // LP8: the spacings are in the schedule on this sheet; a longer note halves the sheet's scale
     // base plate and pole / post
     if(bp>0) D.rect(L.plate, px-bp/2, Pz, px+bp/2, tP);
     D.pline(L.pole, [[px-Db/2,tP],[px-Dt/2,H],[px+Dt/2,H],[px+Db/2,tP]], true);
