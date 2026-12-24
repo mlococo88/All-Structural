@@ -295,3 +295,8 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Checked:** `--part bpad --a origin/main` against the GFX-H code commit 75c2eeb3b6, word by word: the text of the 3-D & Visuals tab (buttons, layer boxes, notes), and in the project and
   the stored project only `ui.layers3d` (`breakout` true → false for a new project; `breakoutV`, `forces` added). Every other tab, input and saved field identical, default and custom case.
 - **Change:** `TOOLS.bpad.base = '75c2eeb3b6'` (was 8cc2b28c6e). `shared/list-input.js` is not changed.
+
+## 2026-12-24 — GFX-I (BasePlateAnchorDesigner, 2D drawings, display only) — RLI24: bpad part re-baselined on its own (tests only)
+- **Checked:** `--part bpad --a origin/main` against the GFX-I code commit 06c5a5f23a, word by word: only `tabs` differs: the labels of the 2D drawings (subscripts without "_", V_x, V_y, T on the
+  plan, ledges, "Pedestal drawn broken", "looking along −x"), the figure captions and the note under the schematics, on the Input, Anchor Bolts, Concrete, Rebar and Report tabs and in the Manual. The project and the saved data are identical, in the default and the custom case.
+- **Change:** `TOOLS.bpad.base = '06c5a5f23a'` (was 75c2eeb3b6). `shared/list-input.js` is not changed.
