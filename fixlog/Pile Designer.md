@@ -22369,3 +22369,789 @@ function hpNeutralPlane({ rows, top, toe, perim, Rp, Qd, t, zSettle, bias, rigid
 - **Check case:** `PHI_PRESETS` and `PHI_INFO` numbers extracted from main and from this branch: identical.
 - **How verified:** `node tests/engine/run.mjs pile projects handoffs` (54 pass), `node tests/check-syntax.mjs`.
 - **Saved data (§5):** none. A project that stored "⚠ unverified" with its last applied preset keeps that label until a preset is applied again. **Other copies:** none.
+
+## 2026-12-24 — PR: claude/upbeat-keller-whft5i — In-depth review: calculation fixes, figures, symbols and report layout
+
+Engineer, 2026-12-24: in-depth review of calculations, formatting, layout and graphics, then "fix all the issues you think need to be fixed and make any improvements you suggest". Every change is tagged in the code with the letters given here and "(2026-12-24)". The exact before/after code of the calculation changes is at the end of this entry; tests are in `tests/engine/pile-calc-review.test.mjs`. Provisions are AASHTO LRFD 10th Ed. (2024) unless another source is named.
+
+### A. Calculation changes
+
+**PDFH — fixed pile heads: head moments added to the overturning of the group**   [calc change] [MORE conservative]
+- **Where:** `PD_FRAME`, `pdFrameCan`, `pdFrameOn`, `pdFrameMoments`, `pdFrameLine`, `pdCapNote` after `stemTopZ`; `caseLoadList`; `computeCapDistAt`; `frameSig` in `App`.
+- **Problem:** with a fixed head selected, the lateral module gave each pile a head moment M_h, but the axial distribution still assumed pinned heads. A cap that holds its piles against rotation has to balance n·M_h with more push and pull in the piles.
+- **After:** ΔM_y = n·M_h·V_x/V and ΔM_x = n·M_h·V_y/V join each group case as their own load line. M_h is from the fixed-head lateral solution at the average shear, axial load and p-multiplier. Check box "add the pile-head moments" (saved as the optional field `groupFixedMom`; missing = on). A typed-in lateral moment is not included, and the note says so.
+- **Provision:** statics of the cap; M_h is from the lateral analysis of 10.7.2.4.
+- **Check case:** 2×2 piles at 4 ft, P 400 kip, V_x 80 kip, M_h 88 kip·ft per pile: ΔM_y = 4(88) = 352 kip·ft; ΔP = 352(2)/16 = ±44 kip; largest pile load **100 → 144 kip**.
+
+**PDZT — stem-top loads: lever arm includes the cap thickness**   [calc change] [MORE conservative]
+- **Where:** `stemTopZ`. **Before:** `I.stemH`. **After:** `I.stemH + Math.max(I.capThk || 0, 0)`.
+- **Problem:** moments are taken at the pile heads (bottom of cap), but z of a stem-top load was measured from the top of the cap, so V × cap thickness was missing. **Provision:** statics.
+- **Check case:** V 20 kip, stem 12 ft, cap 3 ft: M = 20(12) = 240 → 20(15) = **300 kip·ft**. Loads whose z was typed are not changed; the note says z is measured from the pile heads.
+
+**PDTQ — torsion of the cap in the pile shears**   [calc change] [MORE conservative]
+- **Where:** `computeCapDistAt`. **Before:** `Vx: Vx / n, Vy: Vy / n`. **After:** V_x/n − T·y/J, V_y/n + T·x/J, with T = Σ(e_x V_y − e_y V_x) and J = S_xx + S_yy. The Group rows use the largest pile shear (or the pile the user picked).
+- **Provision:** elastic distribution to equal vertical piles, as the axial distribution.
+- **Check case:** 6 piles at x = 0/4/8 ft, y = 0/4 ft; V_y 60 kip acting 2 ft off the centroid: T = 120 kip·ft; J = 4(4²) + 6(2²) = 88 ft²; corner pile V_x = 120(2)/88 = 2.73, V_y = 10 + 120(4)/88 = 15.45, V = **10.0 → 15.69 kip**.
+
+**PDCL — piles in one line**   [calc change] [mixed]
+- **Where:** `computeCapDistAt` (`lin`, `ux`, `uy`, `unresM`). **Problem:** for a line at an angle both moment components were each divided by their own S, which counted the moment twice; the moment about the line itself was dropped without a message.
+- **After:** the component along the line acts on the distance along it; the rest is reported as not carried.
+- **Check case:** two piles at (0, 0) and (4, 4) ft, M_x = M_y = 10 kip·ft: resultant 14.14 kip·ft over 5.657 ft = ±2.5 kip (**5.0 → 2.5 kip**). Two piles on the x axis at 4 ft, P 100, M_x 10, M_y 20: 45 / 55 kip as before, now with the warning that 10 kip·ft is not carried.
+
+**PDT2 — integral abutment, Tier 2: the larger of the linear and nonlinear interactions governs**   [calc change] [MORE conservative]
+- **Where:** `computeAll`, `t2_pass`, new `interaction_gov`, `nlGov`, `nlFail`, `extM`; `pdT2Note`; hand-off `basis` text.
+- **Problem:** the check used only the linear constant-modulus moment. The nonlinear p-y moment at the same head displacement was shown but did not enter the check, and it is often larger.
+- **After:** the larger one governs; NG when the nonlinear solve does not reach the imposed displacement. A moment entered by the user is used alone, as before.
+- **Provision:** MassDOT Bridge Manual 3.10.11.3 (interaction), 6.9.2.2.1.
+- **Check case:** HP10×57, Dry Loose Sand, δ_T 0.5 in, P_u 145, P_r 588, M_ry 123.1: M_uy 35.6 linear, 67.0 nonlinear. The rotation factor θ is unchanged. Interaction **0.394 → 0.523**; δ_T 1.0 in: 0.541 → 0.739. Stiff clay stays 0.904 (linear governs; nonlinear 0.676).
+
+**PDIG — integral abutment, layered soil: equivalent depths**   [calc change] [mostly MORE conservative]
+- **Where:** `iabLayeredSoilAt` calls `pyGeorgiadis(recs)`. **Problem:** each layer's p-y curves restarted at depth 0, so a deep layer had the resistance of a surface layer. **Provision:** Georgiadis (1983), as Module 02; 10.7.2.4.
+- **Check case:** one uniform sand (φ 34°, k 90 pci, γ 120 pcf) split into 4 layers at 0/3/6/10 ft has to give the answer of 1 layer, 80.9 kip·ft: **50.5 → 80.9**. Loose over dense 60.1 → 75.4; sand/clay/sand 70.9 → 74.3 kip·ft.
+
+**PDIT — integral abutment, nonlinear solve: convergence**   [calc change] [MORE conservative when it applies]
+- **Where:** `iabNonlinearSolve`. The solve closest to the imposed displacement is kept, and it is used only when it is within 1 % or 0.005 in. **Before:** the last trial was used whatever its deflection.
+
+**PDTF — tension with flexure**   [calc change] [MORE conservative]
+- **Where:** `computeAll`, `R.tfx`; `hpBiaxCombine`; `pmRowSummary`; `PdTfBlock`, `pdXRows`, `pdXItems`. **Problem:** for an uplift case the lateral check was M_u/M_r only.
+- **After:** 6.8.2.3 with P_r = the factored tensile resistance (Module 09). Micropiles: only when the casing is counted in tension; at 0 % joint efficiency the bar carries the uplift and the casing the bending, and the note says so.
+- **Check case:** H-pile, T_u 150, M_u 120, P_r 721.7, M_r 266.2: T_u/P_r = 0.208 ≥ 0.2, not compact: 0.208 + 0.451 = **0.451 → 0.659**.
+
+**PDCV — micropile casing shear**   [new check] [MORE conservative]
+- **Where:** `computeAll`, `R.casShear`; `PdCasShearBlock`. **Provision:** 6.12.1.2.3c (circular tubes); the length-dependent F_cr is not used, which is conservative.
+- **Check case:** reduced OD 6.875, ID 6.4845 in: A_g = π/4(6.875² − 6.4845²) = 4.097 in²; D/t 35.2; F_cr = min(0.78(29000)/35.2^1.5 = 108, 0.58(80) = 46.4) = 46.4 ksi; V_n = 0.5(46.4)(4.097) = 95.06; φV_n = 0.90(95.06) = **85.55 kip** ≥ V_u 13.12.
+
+**PDVU — H-pile shear demand**   [calc change] [MORE conservative]
+- **Where:** `computeAll`, `Vu`; `pyVmaxOf`. **Before:** the head shear. **After:** the largest shear along the pile from the lateral analysis, not less than the head shear.
+- **Check case:** V 10 kip at the head, 5 ft stickup: **10.0 → 13.5 kip**; with a head moment of 100 kip·ft: 19.9 kip. (Head shear 10 kip, moment 100 kip·ft at the head: the soil has to stop the pile over a short length, so the shear below grade is larger.)
+
+**PDCM — CFST flexural resistance read on the factored curve**   [calc change] [MORE conservative]
+- **Where:** `computeAll`, `Mr_cfst`. **Before:** `phi_c_cfst * MSB(Pu_cfst)`. **After:** `phi_c_cfst * MSB(Pu_cfst / phi_c_cfst)`.
+- **Problem:** the factored curve is φ_c(P, M). At a given P_u its moment is φ_c·M(P_u/φ_c), as the diagram draws it. **Provision:** 6.12.2.3.3, 6.9.6.3.4.
+- **Check case:** P_u 86: 100.13 → 99.01; 250: 80.89 → 77.63; 350: **69.15 → 64.59 kip·ft**.
+
+**PDLF — deflection-matched depth to fixity: scour counted once**   [calc change] [LESS conservative with scour]
+- **Where:** new `pyMatchedLfOf`. **Problem:** the equivalent cantilever L contains the whole unsupported length (stickup and scour), but only the stickup was subtracted before `computeAll` added both back.
+- **Check case:** 5 ft stickup and 5 ft scour, equivalent cantilever 17 ft: L_f 12 → 7 ft, L_e 5 + 5 + 12 = **22 → 17 ft**.
+
+**PDSG — small-group factor not used in Extreme Event cases**   [calc change] [LESS conservative]
+- **Where:** `hpGeoAxial` (`smGrp`). **Provision:** 10.5.5.2.3 applies the 20 % reduction to the strength-limit φ; 10.5.5.3.3 sets φ = 1.0 (uplift 0.80 or less) for extreme events.
+- **Check case:** HP12×53, 40 ft in sand N60 20, small group on: φR_n Extreme Event **144.4 → 180.5 kip** (180.5 × 0.80 = 144.4); Strength 43.31 kip unchanged.
+
+**PDWR — weak rock: no equivalent depth from the soil above**   [calc change] [MORE conservative]
+- **Where:** `pyGeorgiadis`. **Problem:** the depth into rock x_r is measured from the rock surface (Reese 1997), but soil above the rock raised it. **Check case:** weak rock under 10 ft of sand: p_u at the rock surface 9,376 → **2,345 lb/in**.
+
+**PDMA — moment-curvature curves at each case's own axial load**   [calc change] [mixed]
+- **Where:** `buildPySetup(axis, Pax)`, `SAt` in "Run all cases". **Before:** every case used the active case's axial load. **Check case:** cased EI at 15 kip·ft: 1.338×10⁶ at P = 0, 1.464×10⁶ kip·in² at P = 86 kip.
+- `mphiSection` fallback EI (used only when the core has no curve) takes E_c of the section instead of 57√f'c.
+
+**PDEV, PDPC, PDST, PDRG — "Run all cases" and the P-crit sweep**   [calc change] [mixed]
+- PDEV: each row of the envelope uses its own depth to fixity, matched L_f, largest shear and the P_cr of the ramp. **Before:** these were not passed, so with the deflection-matched or P-crit method the rows fell back to Davisson.
+- PDPC: a case that is not stable governs and stays. **Before:** a later stable case replaced it.
+- PDST: Module 05 status is `comb_pass2`. **Before:** always OK once P_cr was computed.
+- PDRG: casing inner diameter = OD − 2t_c (corrosion is outside only), as everywhere else. **Before:** OD − 2·corrosion − 2t_c, which moved the corrosion to the inside.
+
+**PDBS — faster solver, same results**   [no computed result changed]
+- **Where:** `pyRowEnds`, `pyDense`, `gaussSolve`, `iabDispSolve`. The elimination skips entries that are zero in a banded system; every operation on a nonzero entry is the same. p-y solve 278 → 59 ms, integral abutment 10.7 → 1.9 s. **Check:** results compared as JSON, identical.
+
+**Text only:** the cyclic p-y texts now say what the code does (sand and soft clay have a cyclic form; stiff clay and weak rock stay static, which is unconservative for stiff clay under real cyclic loading). The λ limits comment in `hpileSection` names its source.
+
+### B. Figures, symbols, wording and report   [DISPLAY ONLY; no computed value, key or saved-data format changed]
+
+- **PDPM — interaction figure** (`pdPmPoint`, `pdPmEnv`, `PdPmFig`, `PdPmRpt`, `PdPmBlock`; replaces `InteractionDiagram`). **Problem:** the envelope was drawn through (0.18, 0.2) for every section, so a passing pile could plot outside it. **After:** D/C = 1.0 of the equations the check uses: compact, corners (1, 0), (0.9, 0.2), (0, 1) from Eqs. 6.9.2.2.1-1 and -2; not compact, a straight line (Eq. -3). Uplift is drawn below the axis. All load cases can be shown on it, with their D/C.
+- **PDPF — response against depth** (`LpileProfilePlot`, `IabProfilePlot`): one depth axis, positive down, shared by the soil strip, deflection, moment, shear and soil reaction; the pointer reads all values at a depth. The Tier 2 plots used negative depths and ran off the page.
+- **PDPL — plots** (`Plot`, `PLOT_CONFIG`, `plotFontFloor`): tool bar on hover (zoom, reset, PNG at 3×), smallest text 10.5 px, and the plot takes the width of its card.
+- **PDGP — group plan** (`pdPlanWeb`, `pdHPts`, `GroupPlanDir`, `pdCapOff`): piles, cap and spacing drawn to scale, H-piles in their real web direction, one figure in place of two; a warning when a pile centre is outside the cap outline.
+- **PDSB — symbols** (`pdTx`, the `React.createElement` wrapper, `PD_SYM`/`pdSym`, `PD_UNI`/`pdUni`, `pdRaw`, `pdrSym`): symbols such as M_u and φP_n have a real subscript on screen, in the figures and in the report. Names typed by the user (project, initials, load cases) are left as typed. The page now loads `shared/symbols.js` (not changed).
+- **PDUI — text and layout:** notes at 4.5:1 contrast or better; the check summary and the bar above it give the same count, because checks without a D/C are listed when not satisfied (`pdOtherNG`); soil profile as wide as its longest layer line; H-pile elevation gives the H-pile's lengths; module names and step numbers made consistent; module grid in two columns only from 1720 px; no history of old versions in the notes.
+- **Report tab:** the real drawing is shown where the legend symbol was taken as the figure (`pdrSvg`); figure hatching kept (`pdrSvgHtml` gives each figure its own ids); captions belong to their own chart (`capOf`); tables, check rows and figures are not printed twice; steps show substituted values (`pdrPM`); two KaTeX errors `\geqP_{cas}` fixed; narrow screens (`.pd-rpt` container query).
+- Not used and deleted: `HPileCrossSection`.
+
+### Saved data
+- One optional new field, `groupFixedMom`, written only when the box is changed. No key or format changed. An old project opens as before; a fixed-head group project shows larger pile loads (PDFH), and a stem-top load a larger moment (PDZT).
+- `pileResults` hand-off: same schema; `integral.tier2.pass` is on the larger interaction (HANDOFF.md §4.10).
+
+### How verified
+- `node tests/engine/run.mjs pile projects pile-calc-review`; `node tests/check-syntax.mjs`; all smoke tests in `tests/smoke/` that open Pile Designer. Screenshots of the micropile, H-pile and integral-abutment tabs and reports were looked at; no console errors.
+- `tests/smoke/pile-library.mjs` compares the page with origin/main: the text comparison is skipped while main predates PDSB; the saved inputs are still compared exactly.
+- **Other copies:** none.
+
+### Open items (not changed)
+- The H-pile's own weight is not in the axial demand; punching d_e of the cap is the user's input. Both are stated in the tool.
+
+### Exact code of section A (`git diff -U0`; "-" before, "+" after)
+```diff
+@@ -1001 +1001 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-      else r.warn.push('The abutment\'s distribution assumes pinned pile heads (no head moment); the p-y head condition here stays '+(I.solverHead||'free')+'.');
++      else r.warn.push('The abutment\'s distribution assumes pinned pile heads (no head moment); the p-y head condition here stays '+(I.solverHead||'free')+'.'+(I.solverHead==='fixed'?' The fixed-head pile moments are then added to the overturning here, so the pile loads differ from the abutment\'s.':''));
+@@ -1031 +1031 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        var cd=computeCapDist(Ip,grp,caseLoadList(pts,g,stemTopZ(Ip)));
++        var cd=computeCapDist(Ip,grp,caseLoadList(pts,g,stemTopZ(Ip),true));
+@@ -1460 +1460 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        basis:'Tier 2: delta_T imposed at a fixed pile head (gamma_TU = 1.0); M_uy, M_ux = the largest moment of the linear constant-k solve (MassDOT basis), _nl of the nonlinear p-y solve; P_u/P_r + 8/9[M_uy/(theta_w M_ry) + M_ux/(theta_s M_rx)] (MassDOT 3.10.11.3)' } : null };
++        basis:'Tier 2: delta_T imposed at a fixed pile head (gamma_TU = 1.0); M_uy, M_ux = the largest moment of the linear constant-k solve (MassDOT basis), _nl of the nonlinear p-y solve; pass is on the larger of the two interactions (the linear one alone when M_uy was typed in); P_u/P_r + 8/9[M_uy/(theta_w M_ry) + M_ux/(theta_s M_rx)] (MassDOT 3.10.11.3)' } : null };
+@@ -1667 +1667,2 @@ function iabDispSolve({ EI_kipin2, kline_lbin2, L_ft, delta_in, scourDepth_ft, n
+-      for (let r = 0; r < m; r++) { if (r === c) continue; const f = M[r][c]; for (let k = c; k <= m; k++) M[r][k] -= f * M[c][k]; }
++      let e = m - 1; while (e > c && M[c][e] === 0) e--;   // PDBS: banded, same results
++      for (let r = 0; r < m; r++) { if (r === c) continue; const f = M[r][c]; if (f === 0) continue; for (let k = c; k <= e; k++) M[r][k] -= f * M[c][k]; M[r][m] -= f * M[c][m]; }
+@@ -1739 +1740 @@ function iabLayeredSoilAt(I, D_in, scour_in) {
+-    recs.push({ z0, z1, model, prm, type: ly.type || "sand", topDepth: Math.max(ly.topDepth, 0) });
++    recs.push({ z0, z1, model, prm, thick: z1 - z0, type: ly.type || "sand", topDepth: Math.max(ly.topDepth, 0) });
+@@ -1740,0 +1742,3 @@ function iabLayeredSoilAt(I, D_in, scour_in) {
++  // PDIG (2026-12-24): Georgiadis (1983) equivalent depths, as Module 02 (buildPySetup). Before: every layer started again at depth 0
++  // (zeOff missing), so a layer below the first had the resistance of a layer at the ground surface.
++  if (recs.length > 1) pyGeorgiadis(recs);
+@@ -1769 +1773 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  let best = null;
++  let best = null, bestErr = Infinity;
+@@ -1774,3 +1778,3 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-    best = rm;
+-    const yh = Math.abs(rm.y[0]);
+-    if (Math.abs(yh - deltaT_in) < 1e-4) break;
++    const yh = Math.abs(rm.y[0]), err = Math.abs(yh - deltaT_in);
++    if (err <= bestErr) { best = rm; bestErr = err; }
++    if (err < 1e-4) break;
+@@ -1779 +1783,3 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  if (!best || !best.ok) return { ok: false };
++  // PDIT (2026-12-24): the solve is used only when its head deflection is the imposed displacement (within 1 % or 0.005 in). Before, the last
++  // converged trial was used whatever its deflection.
++  if (!best || !best.ok || bestErr > Math.max(0.005, 0.01 * deltaT_in)) return { ok: false, noConv: true, yHead_in: best ? best.y[0] : null };
+@@ -2614 +2620,3 @@ function pyGeorgiadis(recs) {
+-    if (j === 0 || F <= 0) { L.prm.zeOff = 0; }
++    // PDWR (2026-12-24): weak rock takes no equivalent depth. Reese (1997) measures x_r from the rock surface, so soil above the rock does not
++    // raise p_ur; the rock still counts in F for a layer below it. Before: zeOff from the overlying soil, as for a soil layer.
++    if (j === 0 || F <= 0 || L.model === "weakrock") { L.prm.zeOff = 0; }
+@@ -2630,0 +2639,6 @@ function pyGeorgiadis(recs) {
++/* PDBS (2026-12-24): last nonzero column of each row, and the last row with a nonzero at or left of a column. The finite-difference
++   systems are banded (5 terms a row, plus the boundary-condition rows), so the elimination below touches only the entries that can be
++   nonzero. The pivoting, the order and every operation on a nonzero entry are those of the full elimination: the results are identical. */
++function pyRowEnds(A) {
++  return A.map(r => { let e = r.length - 1; while (e > 0 && r[e] === 0) e--; return e; });
++}
+@@ -2632,0 +2647 @@ function pyDense(A, b) {
++  const end = pyRowEnds(A);
+@@ -2634,5 +2649,5 @@ function pyDense(A, b) {
+-    let piv = col;
+-    for (let r = col + 1; r < n; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+-    if (Math.abs(A[piv][col]) < 1e-30) throw new Error('Singular system — check inputs');
+-    if (piv !== col) { [A[piv], A[col]] = [A[col], A[piv]]; [b[piv], b[col]] = [b[col], b[piv]]; }
+-    const d = A[col][col];
++    let piv = col, mx = A[col][col]; if (mx < 0) mx = -mx;
++    for (let r = col + 1; r < n; r++) { let v = A[r][col]; if (v === 0) continue; if (v < 0) v = -v; if (v > mx) { mx = v; piv = r; } }
++    if (mx < 1e-30) throw new Error('Singular system — check inputs');
++    if (piv !== col) { [A[piv], A[col]] = [A[col], A[piv]]; [b[piv], b[col]] = [b[col], b[piv]]; [end[piv], end[col]] = [end[col], end[piv]]; }
++    const d = A[col][col], pr = A[col], e = end[col];
+@@ -2642 +2657,3 @@ function pyDense(A, b) {
+-      for (let c = col; c < n; c++) A[r][c] -= f * A[col][c];
++      const Ar = A[r];
++      for (let c = col; c <= e; c++) Ar[c] -= f * pr[c];
++      if (e > end[r]) end[r] = e;
+@@ -2649 +2666 @@ function pyDense(A, b) {
+-    for (let c = r + 1; c < n; c++) s -= A[r][c] * x[c];
++    for (let c = r + 1; c <= end[r]; c++) s -= A[r][c] * x[c];
+@@ -2725 +2742 @@ function hpileSection({ d, bf, tf, tw, Fy, E, shape }) {
+-  // λ limits — PLACEHOLDER coefficients, flagged UNVERIFIED vs AASHTO 10th Ed Section 6.
++  // λ limits for the classification shown (AISC 360 Tables B4.1a/b); the resistances use the AASHTO limits in hpMn / hpPn.
+@@ -3092,0 +3110,3 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
++  // PDSG (2026-12-24): the 0.80 small-group factor is on the strength-limit phi (10.5.5.2.3); Extreme Event phi = 1.0 (10.5.5.3.3) is not reduced,
++  // as phi_dyn already was. Before: static phi R_n = 0.80 x 1.0 in an Extreme Event case.
++  const smGrp = !!I.hpSmallGroup && !xPhi;
+@@ -3098 +3118 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
+-    smallGroup: !!I.hpSmallGroup,
++    smallGroup: smGrp,
+@@ -3107 +3127 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
+-    const g0 = (scour || 0) > 0 ? hpileGeoCapacity({ layers: lays, d, bf, embedTop: embedTop_ft, embedLen: embedLen_ft, smallGroup: !!I.hpSmallGroup, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis }) : geo;
++    const g0 = (scour || 0) > 0 ? hpileGeoCapacity({ layers: lays, d, bf, embedTop: embedTop_ft, embedLen: embedLen_ft, smallGroup: smGrp, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis }) : geo;
+@@ -3129 +3149 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
+-        smallGroup: !!I.hpSmallGroup, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis });
++        smallGroup: smGrp, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis });
+@@ -3135 +3155 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
+-    return { method: I.hpResMethod, label: m.label, phiTab: m.phi, phiDyn, grpFac: geo.grpFac, xPhi, Rn_req, Rs_scour, bias, Rs_scour_b: bias * Rs_scour, own, Rdd,
++    return { method: I.hpResMethod, label: m.label, phiTab: m.phi, phiDyn, grpFac: I.hpSmallGroup ? 0.80 : 1.0, xPhi, Rn_req, Rs_scour, bias, Rs_scour_b: bias * Rs_scour, own, Rdd,
+@@ -3167 +3187 @@ function hpGeoAxial(I, { d, bf, toe_ft, embedTop_ft, scour, STL, xPhi, Fy }) {
+-        smallGroup: !!I.hpSmallGroup, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis });
++        smallGroup: smGrp, phiSand: I.hpPhiGeo, phiClay: I.hpPhiGeoClay, phiUp: I.hpPhiUp, phiTipClay: I.hpPhiTipClay, scour: 0, nBasis: I.hpSptBasis });
+@@ -3452 +3472 @@ function mphiSection(sec) {
+-    const EIel = (57 * Math.sqrt(sec.fc_psi) / 1000) * (Math.PI / 64) * Math.pow(sec.Dcore, 4); // rough elastic EI, kip-in^2
++    const EIel = Ec * (Math.PI / 64) * Math.pow(sec.Dcore, 4); // rough elastic EI, kip-in^2
+@@ -3652 +3672,52 @@ const PY_NC_TEX = "\\text{NG: the lateral p-y solve did not converge (no valid m
+-const PY_LAT_ROW = /^(Flexure|Combined axial \+ flexure|Combined \(interaction\)|Casing flexure|Combined loading \(casing-only|Combined \(casing\)|Combined loading \(CFST P-M\)|Combined \(CFST P-M\)|Casing past active moment zone|Uncased flexure)/;
++const PY_LAT_ROW = /^(Flexure|Combined axial \+ flexure|Combined \(interaction\)|Casing flexure|Combined loading \(casing-only|Combined \(casing\)|Combined loading \(CFST P-M\)|Combined \(CFST P-M\)|Casing past active moment zone|Uncased flexure|Tension \+ flexure|Casing shear)/;
++/* PDTF / PDCV: the summary rows of the tension + flexure and casing shear checks, for the dashboard ("dash"), the printed report ("rep") and the Report tab ("pdr") */
++function pdXRows(r, kind) {
++  const o = [], add = (l, cap, u, dem, pass, art, link) => o.push(kind === "dash" ? [l, cap, dem, pass, art] : ["rep", "pdr"].includes(kind) ? [l, cap, u, dem, pass, "AASHTO " + art].concat(kind === "pdr" ? [link] : []) : null);
++  if (r.tfx) add("Tension + flexure" + (kind === "dash" ? "" : " (D/C)"), 1.0, "", r.tfx.ratio, r.tfx.pass, "6.8.2.3", "tf/dc");
++  if (r.casShear) add("Casing shear" + (kind === "dash" ? "" : " at joints"), r.casShear.phiVn, "kip", r.casShear.Vu, r.casShear.pass, "6.12.1.2.3c", "cv/dc");
++  return o;
++}
++const pdTfTex = b => b === "-3" ? "\\dfrac{T_u}{P_r}+\\dfrac{M_u}{M_r}" : b === "<0.2" ? "\\dfrac{T_u}{2P_r}+\\dfrac{M_u}{M_r}" : "\\dfrac{T_u}{P_r}+\\dfrac{8}{9}\\dfrac{M_u}{M_r}";
++const PD_TF_NOTE = "Checked for the active uplift case with its own moment. The equations are those of combined compression and flexure, with P_r = the factored tensile resistance (AASHTO LRFD 10th Ed. Art. 6.8.2.3).";
++const PD_TF_NOTE0 = "Tension with flexure: the casing is not counted in tension (joint efficiency 0 %), so the central bar carries the uplift at the pile axis and the casing carries the bending; they are checked separately (Modules 09 and 04).";
++// PDT2: which Tier 2 interaction governs (screen, printed report, Report tab)
++const pdT2Note = t => t.extM ? "The moment entered for M_uy is used alone; the nonlinear p-y solve is shown for information and does not enter the check."
++  : t.nlFail ? "NG: the nonlinear p-y solve does not reach the imposed displacement, so its moment isn't known. Check the soil layers and the pile length, or enter the moment from another analysis."
++  : t.interaction_nl == null ? "The check uses the linear interaction (MassDOT constant-modulus basis)."
++  : "The check takes the larger of the two interactions: linear (MassDOT constant-modulus basis) " + fmt(t.interaction, 3) + ", nonlinear p-y " + fmt(t.interaction_nl, 3) + ". The " + (t.nlGov ? "nonlinear" : "linear") + " one governs.";
++const PD_CV_NOTE = "V_u is the largest shear along the pile from the lateral analysis (the head shear when the moment is typed in). The section is the threaded joint of the flexure check (wall t_r/2). F_cr uses only the length-independent expression, which is conservative. The uncased length has no separate shear check.";
++// worked block on screen and in the printed report
++function PdTfBlock({ r, I }) {
++  const e = React.createElement, t = r.tfx;
++  if (!t) return (I.pileType === "micropile" && r.tension && r.tension.enable && !(I.STL > 0) && !(r.tension.casJointEff > 0)) ? e("div", { className: "text-[10px] text-slate-500 mt-2 leading-snug" }, PD_TF_NOTE0) : null;
++  return e("div", { className: "mt-2" }, e(RptHeading, { n: "", title: "Tension + flexure (uplift case)", code: "AASHTO 6.8.2.3" }),
++    e(Calc, { label: "Tension ratio", eq: `\\dfrac{T_u}{P_r}=\\dfrac{${fmt(t.Tu, 1)}}{${fmt(t.Pr, 1)}}=${fmt(t.TuPr, 3)}`, note: t.hp ? "P_r = the factored tensile resistance (Module 09)" : "P_r = the cased section in tension, bar + casing at the joint efficiency (Module 09)" }),
++    e(Calc, { label: "Flexural ratio", eq: t.biax ? `\\dfrac{M_{ux}}{M_{rx}}+\\dfrac{M_{uy}}{M_{ry}}=${fmt(t.MuMr, 3)}` : `\\dfrac{M_u}{M_r}=\\dfrac{${fmt(t.Mu, 1)}}{${fmt(t.Mr, 1)}}=${fmt(t.MuMr, 3)}` }),
++    e(Calc, { label: "Interaction value", eq: pdTfTex(t.branch), result: `=${fmt(t.ratio, 3)}`, note: t.compact ? "compact for flexure" : "not compact for flexure: additive form" }),
++    e(RptCheck, { pass: r.lateralNoConv ? false : t.pass, eq: r.lateralNoConv ? PY_NC_TEX : `\\text{D/C}=${fmt(t.ratio, 3)}\\ ${t.pass ? "\\le" : ">"}\\ 1.0` }),
++    e("div", { className: "text-[10px] text-slate-500 mt-1 leading-snug" }, PD_TF_NOTE));
++}
++function PdCasShearBlock({ r }) {
++  const e = React.createElement, v = r.casShear;
++  if (!v) return null;
++  return e("div", { className: "mt-3" }, e(RptHeading, { n: "", title: "Casing shear at the joints", code: "AASHTO 6.12.1.2.3c" }),
++    e(Calc, { label: "Shear area at the joint", eq: `A_g=\\tfrac{\\pi}{4}(OD_r^2-ID_j^2)=\\tfrac{\\pi}{4}(${fmt(r.flex.OD_r, 3)}^2-${fmt(r.flex.IDj, 3)}^2)=${fmt(v.Agv, 2)}\\ \\text{in}^2` }),
++    e(Calc, { label: "Shear buckling stress", eq: `F_{cr}=\\min\\!\\left(\\dfrac{0.78E}{(D/t)^{1.5}},\\,0.58f_{yc}\\right)=\\min(${fmt(v.FcrRaw, 1)},\\,${fmt(0.58 * v.Fy, 1)})=${fmt(v.Fcr, 1)}\\ \\text{ksi}`, note: "D/t = " + fmt(v.Dt, 1) }),
++    e(Calc, { label: "Nominal shear resistance", eq: `V_n=0.5F_{cr}A_g=0.5(${fmt(v.Fcr, 1)})(${fmt(v.Agv, 2)})=${fmt(v.Vn, 1)}\\ \\text{kip}` }),
++    e(RptCheck, { pass: v.pass, eq: r.lateralNoConv ? PY_NC_TEX : `\\phi_v V_n=${fmt(v.phi, 2)}(${fmt(v.Vn, 1)})=${fmt(v.phiVn, 1)}\\ ${v.pass ? "\\ge" : "<"}\\ V_u=${fmt(v.Vu, 1)}\\ \\text{kip}${v.z != null ? `\\quad(\\text{at }${fmt(v.z, 1)}\\text{ ft below grade; head }${fmt(v.VuHead, 1)})` : ""}` }),
++    e("div", { className: "text-[10px] text-slate-500 mt-1 leading-snug" }, PD_CV_NOTE));
++}
++// Report tab items: { tf, cv } (null when not applicable)
++function pdXItems(r, nc) {
++  const AA10 = "AASHTO LRFD 10th Ed. ", t = r.tfx, v = r.casShear;
++  return {
++    tf: t ? pdrItem("tf", [{ title: "Tension + flexure (uplift case)", ref: AA10 + "Art. 6.8.2.3", steps: [
++      pdrS("T", "Tension ratio (P_r = factored tensile resistance)", "\\frac{T_{u}}{P_{r}}", "", "\\frac{" + pdrN(t.Tu, 1) + "}{" + pdrN(t.Pr, 1) + "}", t.TuPr, "", 3),
++      pdrS("M", "Flexural ratio" + (t.biax ? " (both axes)" : ""), "\\frac{M_{u}}{M_{r}}", "", t.biax ? "" : "\\frac{" + pdrN(t.Mu, 1) + "}{" + pdrN(t.Mr, 1) + "}", t.MuMr, "", 3),
++      pdrS("dc", "Interaction" + (nc ? ": p-y did not converge" : ""), "D/C", pdTfTex(t.branch).replace(/dfrac/g, "frac"), "", t.ratio, "", 3, { ok: !!t.pass, note: PD_TF_NOTE })] }]) : null,
++    cv: v ? pdrItem("cv", [{ title: "Casing shear at the joints", ref: AA10 + "Art. 6.12.1.2.3c", steps: [
++      pdrS("A", "Shear area at the joint", "A_{g}", "\\frac{\\pi}{4}(OD_{r}^{2} \\minus ID_{j}^{2})", "\\frac{\\pi}{4}(" + pdrN(r.flex.OD_r, 3) + "^{2} \\minus " + pdrN(r.flex.IDj, 3) + "^{2})", v.Agv, "in^{2}", 2),
++      pdrS("F", "Shear buckling stress (D/t = " + fmt(v.Dt, 1) + ")", "F_{cr}", "\\min(0.78E/(D/t)^{1.5},\\, 0.58f_{yc})", "\\min(" + pdrN(v.FcrRaw, 1) + ",\\, " + pdrN(0.58 * v.Fy, 1) + ")", v.Fcr, "ksi", 1),
++      pdrS("Vn", "Nominal shear resistance", "V_{n}", "0.5F_{cr}A_{g}", "0.5(" + pdrN(v.Fcr, 1) + ")(" + pdrN(v.Agv, 2) + ")", v.Vn, "kip", 1),
++      pdrS("dc", "Casing shear: \u03c6_v V_n \u2265 V_u (\u03c6_v = " + fmt(v.phi, 2) + ")" + (nc ? ": p-y did not converge" : ""), "\\frac{V_{u}}{\\phi_{v}V_{n}}", "", "\\frac{" + pdrN(v.Vu, 1) + "}{" + pdrN(v.phiVn, 1) + "}", v.phiVn > 0 ? v.Vu / v.phiVn : Infinity, "", 3, { ok: !!v.pass, note: PD_CV_NOTE })] }]) : null };
++}
+@@ -3727,0 +3799,27 @@ function PyNoConvNote({ why, print }) {
++/* PDLF (2026-12-24): deflection-matched depth to fixity L_f (ft) of one p-y solve, for the "deflection-matched" buckling method: the equivalent
++   cantilever L of the solve's own head deflection (free head V L^3/3EI + M L^2/2EI, fixed head V L^3/12EI) minus the unsupported length L_u that
++   computeAll adds back (max(added length, stickup + design scour), as the LPILE path). null when L - L_u < 0.5 ft (no match). Before: only the
++   stickup was subtracted, so a design scour or added length was counted twice; "Run all cases" had no match at all and used Davisson. */
++function pyMatchedLfOf(I, V, defl_in, EI, Mhead_kft) {
++  if (!(V > 0 && defl_in > 0 && EI > 0) || I.pyKrot > 0) return null;
++  const Mh = (I.solverHead === "fixed" ? 0 : (Mhead_kft || 0)) * 12; // kip-in
++  let Lin;
++  if (I.solverHead === "fixed") Lin = Math.pow(12 * EI * defl_in / V, 1 / 3);
++  else if (Math.abs(Mh) < 1e-9) Lin = Math.pow(3 * EI * defl_in / V, 1 / 3);
++  else {
++    const f = Lq => V * Lq * Lq * Lq / (3 * EI) + Mh * Lq * Lq / (2 * EI) - defl_in;
++    let lo = 0.01, hi = 2400;
++    if (f(lo) * f(hi) <= 0) {
++      for (let it = 0; it < 80; it++) { const mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; }
++      Lin = (lo + hi) / 2;
++    } else Lin = Math.pow(3 * EI * defl_in / V, 1 / 3);
++  }
++  const Lu = Math.max(I.LuFree || 0, Math.max(I.solverFree || 0, 0) + Math.max(I.scourDepth || 0, 0));
++  const Lf = Lin / 12 - Lu;
++  return (isFinite(Lf) && Lf >= 0.5) ? Lf : null;
++}
++// PDVU: the largest shear along a solved pile (V in lb) and its depth below grade (ft; negative = in the stickup)
++function pyVmaxOf(rs, stick_in) {
++  let k = 0; for (let i = 1; i < rs.V.length; i++) if (Math.abs(rs.V[i]) > Math.abs(rs.V[k])) k = i;
++  return { V: Math.abs(rs.V[k]) / 1000, z: (rs.z[k] - (stick_in || 0)) / 12 };
++}
+@@ -3830,2 +3928,2 @@ function pmRowSummary(R, pr, I) {
+-  const combR = nc ? null : (isHP ? hs.comb_ratio : R.comb.interaction);
+-  const latPass = !nc && (isHP ? (hs.flex_pass && hs.comb_pass2 !== false) : (R.flex.pass && R.comb.pass && R.casingExt.pass)) && !!(R.stability && R.stability.pass);
++  const combR = nc ? null : (R.tfx ? R.tfx.ratio : isHP ? hs.comb_ratio : R.comb.interaction);   // PDTF
++  const latPass = !nc && (!R.tfx || R.tfx.pass) && (!R.casShear || isHP || R.casShear.pass) && (isHP ? (hs.flex_pass && hs.comb_pass2 !== false) : (R.flex.pass && R.comb.pass && R.casingExt.pass)) && !!(R.stability && R.stability.pass);
+@@ -3837,0 +3936,2 @@ function pmRowSummary(R, pr, I) {
++    ...(R.tfx && !R.tfx.pass ? ["tension + flexure"] : []),
++    ...(!isHP && R.casShear && !R.casShear.pass ? ["casing shear"] : []),
+@@ -4194,0 +4295,4 @@ function hpBiaxCombine(Rx, Ry, okX, okY, yX, yY, STL) {
++  // PDTF: an uplift row: T_u / P_r (tension) with both moment ratios
++  let tfx = null;
++  if (!nc && Rx.tfx) { const t = Rx.tfx, sM = (mx || 0) + (my || 0), it = hpInteract(t.TuPr, sM, t.compact);
++    tfx = Object.assign({}, t, { MuMr: sM, biax: true, branch: it.branch, ratio: it.ratio, pass: it.ratio <= 1.0 }); ratio = tfx.ratio; }
+@@ -4207 +4311 @@ function hpBiaxCombine(Rx, Ry, okX, okY, yX, yY, STL) {
+-  return { noConv: nc, flexRx, flexRy, flexR, combR: nc ? null : ratio, comb_branch: branch, PuPr, Pr, Pn, PnX, PnY, phiC, mx, my,
++  return { noConv: nc, flexRx, flexRy, flexR, combR: nc ? null : ratio, comb_branch: branch, PuPr, Pr, Pn, PnX, PnY, phiC, mx, my, tfx,
+@@ -4219 +4323 @@ function hpBiaxR(Rgov, C, axX, axY) {
+-  return Object.assign({}, Rgov, { allPass: C.allPass, hpileStruct: Object.assign({}, hs, {
++  return Object.assign({}, Rgov, { allPass: C.allPass, tfx: C.tfx || Rgov.tfx, hpileStruct: Object.assign({}, hs, {
+@@ -4840 +4944,2 @@ function computeAll(I, opts = {}) {
+-  const Mr_cfst = phi_c_cfst * MSB(Pu_cfst);
++  // PDCM (2026-12-24): M_r read from the factored curve the diagram draws, phi (P, M): M_r = phi M_SB(P_u / phi). Before: phi M_SB(P_u).
++  const Mr_cfst = phi_c_cfst * MSB(Pu_cfst / phi_c_cfst);
+@@ -6072,2 +6177,4 @@ function computeAll(I, opts = {}) {
+-    // shear demand: lateral load Plat (kip) is the pile-head shear proxy
+-    const Vu = Plat;
++    // PDVU (2026-12-24): V_u = the largest shear along the pile from the lateral solution (opts.pyVmax), not less than the head shear.
++    // Before: the head shear only; with a head moment, a stickup or a fixed head the shear below grade can be larger.
++    const VuHead = Math.abs(Plat || 0), VuPile = (opts.pyVmax != null && isFinite(opts.pyVmax)) ? Math.abs(opts.pyVmax) : null;
++    const Vu = VuPile != null ? Math.max(VuPile, VuHead) : VuHead;
+@@ -6098 +6205 @@ function computeAll(I, opts = {}) {
+-      Vn, phiVn, Vu, phi_v, shear_pass, shearAxisNote, Vshear_area,
++      Vn, phiVn, Vu, VuHead, VuPile, zVu: VuPile != null && VuPile > VuHead * (1 + 1e-9) ? opts.zVmax : null, phi_v, shear_pass, shearAxisNote, Vshear_area,
+@@ -6371 +6478,11 @@ function computeAll(I, opts = {}) {
+-      const t2_pass = interaction != null && interaction <= 1.0;
++      // PDT2 (2026-12-24): the Tier 2 check takes the larger of the linear (constant modulus) and the nonlinear p-y interaction, and is NG when the
++      // nonlinear solve does not reach the imposed displacement. An entered moment (iabMoments_ext) is used alone, as before.
++      // Before: the linear interaction only; the nonlinear one was shown and did not enter the check.
++      const extM = !!(I.iabMoments_ext && I.iabMoments_ext > 0);
++      const nlRun = dWeak > 0 || dStrong > 0;
++      const nlOK = nlRun && (!(dWeak > 0) || !!(nl && nl.ok)) && (!(dStrong > 0) || !!(nlStrong && nlStrong.ok));
++      const interaction_nl = (nlOK && Pr > 0) ? (Pu_dem / Pr) + (8 / 9) * ((Muy_nl || 0) / (thetaWeak * Mry) + (Mux_nl || 0) / (thetaStrong * Mrx)) : null;
++      const nlFail = nlRun && !nlOK && !extM;
++      const nlGov = !extM && interaction_nl != null && interaction != null && interaction_nl > interaction;
++      const interaction_gov = nlGov ? interaction_nl : interaction;
++      const t2_pass = interaction_gov != null && interaction_gov <= 1.0 && !nlFail;
+@@ -6380,4 +6497 @@ function computeAll(I, opts = {}) {
+-        // nonlinear interaction (uses nonlinear moments per axis where available)
+-        interaction_nl: (nl && nl.ok && Pr > 0)
+-          ? ((Pu_dem / Pr) + (8 / 9) * ((Muy_nl || 0) / (thetaWeak * Mry) + (Mux_nl || 0) / (thetaStrong * Mrx)))
+-          : null
++        interaction_nl, interaction_gov, nlGov, nlFail, extM   // PDT2
+@@ -6389,0 +6504,26 @@ function computeAll(I, opts = {}) {
++  // ---- PDTF (2026-12-24): tension + flexure (AASHTO LRFD 10th Ed. Art. 6.8.2.3), for the active uplift case (STL = 0, T_u > 0) ----
++  // The same equations as compression + flexure with P_r = the factored tensile resistance. Micropile: only when the casing is counted in tension
++  // (joint efficiency > 0); with 0 % the central bar alone carries the tension at the pile axis and the casing the bending. Before: M_u / M_r only.
++  R.tfx = null;
++  if (I.pileType !== "iab" && !(STL > 0) && enableTension) {
++    const hsT = isHPile ? R.hpileStruct : null, Ta = Tu_manual > 0 ? Tu_manual : Tu;
++    const Prt = hsT ? hsT.phiPn_tension : (casJointEff > 0 ? phiPn_tension_cased : 0);
++    const Mrt = hsT ? hsT.Mr : R.comb.Mr_comb, cpt = hsT ? !!(hsT.mnd && hsT.mnd.compact) : !!R.comb.isCompact;
++    if (Prt > 0 && Mrt > 0) {
++      const it = hpInteract(Ta / Prt, Math.abs(Mmax) / Mrt, cpt);
++      R.tfx = { Tu: Ta, Pr: Prt, Mu: Math.abs(Mmax), Mr: Mrt, TuPr: Ta / Prt, MuMr: Math.abs(Mmax) / Mrt, branch: it.branch, ratio: it.ratio, compact: cpt, hp: !!hsT, pass: it.ratio <= 1.0 };
++    }
++  }
++  // ---- PDCV (2026-12-24): micropile casing shear at the threaded joint (AASHTO LRFD 10th Ed. Art. 6.12.1.2.3c, circular tubes) ----
++  // V_n = 0.5 F_cr A_g, F_cr = 0.78E/(D/t)^1.5 <= 0.58 F_y (the length-dependent F_cr, which can only be larger, is not used); the joint section of the
++  // flexure check (wall t_r/2). V_u = the largest shear along the pile. Not checked before.
++  R.casShear = null;
++  if (I.pileType === "micropile") {
++    const Agv = tc_r > 0 ? PI / 4 * (OD_r * OD_r - IDj * IDj) : 0;
++    const FcrV = tc_r > 0 ? Math.min(0.78 * Es / Math.pow(Dt_ref, 1.5), 0.58 * fyc) : 0;
++    const phv = I.phiV != null ? I.phiV : 1.00, VnC = 0.5 * FcrV * Agv;
++    const vH = Math.abs(Plat || 0), vP = (opts.pyVmax != null && isFinite(opts.pyVmax)) ? Math.abs(opts.pyVmax) : null, VuC = vP != null ? Math.max(vP, vH) : vH;
++    R.casShear = { Agv, Dt: Dt_ref, FcrRaw: tc_r > 0 ? 0.78 * Es / Math.pow(Dt_ref, 1.5) : 0, Fcr: FcrV, Fy: fyc, Vn: VnC, phi: phv, phiVn: phv * VnC, Vu: VuC, VuHead: vH, z: vP != null && vP > vH * (1 + 1e-9) ? opts.zVmax : null,
++      pass: phv * VnC >= VuC };
++  }
++
+@@ -6404,0 +6545,2 @@ function computeAll(I, opts = {}) {
++    if (R.tfx) R.tfx.pass = false;
++    if (R.casShear) R.casShear.pass = false;
+@@ -6421,0 +6564 @@ function computeAll(I, opts = {}) {
++      (!R.tfx || R.tfx.pass) &&   // PDTF
+@@ -6429 +6572 @@ function computeAll(I, opts = {}) {
+-    R.allPass = R.geoChecks.pass && R.geo.pass && R.axial.cased_pass && R.axial.ucased_pass && R.flex.pass && R.comb.pass && R.bearing.pass && R.punch.pass && R.tests.verf_pass && R.tests.proof_pass && (!enableTension || geoUp_pass && strUp_pass) && (!enableBuckling || buck_pass) && (!I.cfstEnable || R.cfst.pass) && R.casingExt.pass && (!grpOn || (R.group.geoGroup_pass && (R.group.blockComputed === false || R.group.block_pass) && (!R.group.upl || R.group.upl.pass))) && R.stability.pass;   // PDA-D7; PDA-M6a group uplift
++    R.allPass = R.geoChecks.pass && R.geo.pass && R.axial.cased_pass && R.axial.ucased_pass && R.flex.pass && R.comb.pass && R.bearing.pass && R.punch.pass && R.tests.verf_pass && R.tests.proof_pass && (!enableTension || geoUp_pass && strUp_pass) && (!enableBuckling || buck_pass) && (!I.cfstEnable || R.cfst.pass) && R.casingExt.pass && (!R.tfx || R.tfx.pass) && (!R.casShear || R.casShear.pass) && (!grpOn || (R.group.geoGroup_pass && (R.group.blockComputed === false || R.group.block_pass) && (!R.group.upl || R.group.upl.pass))) && R.stability.pass;   // PDA-D7; PDA-M6a group uplift
+@@ -6485,0 +6629 @@ function gaussSolve(A, b, N) {
++  const end = pyRowEnds(M);   // PDBS: banded, same results
+@@ -6489,3 +6633,5 @@ function gaussSolve(A, b, N) {
+-    for (let r = col + 1; r < N; r++) if (Math.abs(M[r][col]) > mx) {
+-      mx = Math.abs(M[r][col]);
+-      piv = r;
++    for (let r = col + 1; r < N; r++) {
++      let v = M[r][col];
++      if (v === 0) continue;
++      if (v < 0) v = -v;
++      if (v > mx) { mx = v; piv = r; }
+@@ -6499,0 +6646,3 @@ function gaussSolve(A, b, N) {
++      const te = end[piv];
++      end[piv] = end[col];
++      end[col] = te;
+@@ -6505 +6654,2 @@ function gaussSolve(A, b, N) {
+-      for (let k = col; k < N; k++) M[r][k] -= f * M[col][k];
++      for (let k = col, e = end[col]; k <= e; k++) M[r][k] -= f * M[col][k];
++      if (end[col] > end[r]) end[r] = end[col];
+@@ -6512 +6662 @@ function gaussSolve(A, b, N) {
+-    for (let k = r + 1; k < N; k++) s -= M[r][k] * y[k];
++    for (let k = r + 1, e = end[r]; k <= e; k++) s -= M[r][k] * y[k];
+@@ -8591 +8741 @@ function GroupPlanSvg({ I, cd, print, showAxial = true }) {
+-  const lpts = (cd.loads || []).filter(L => !L._capWeight && !L._stemWeight);
++  const lpts = (cd.loads || []).filter(L => !L._capWeight && !L._stemWeight && !L._frame);
+@@ -8712 +8862 @@ function GroupLayoutView({ I, cases, activeIdx }) {
+-      e("div", { className: "text-[8px] text-slate-400 mt-1 leading-snug" }, "◉ = design pile for this case. Axial = P/n + biaxial bending share; shear = equal share of ΣV (rigid cap, pinned heads). The same values feed the Group ▦ row of this case in the design case table.")) : null);
++      e("div", { className: "text-[8px] text-slate-400 mt-1 leading-snug" }, "◉ = design pile for this case. Axial = P/n + biaxial bending share. " + pdCapNote(I, cd) + " The same values feed the Group ▦ row of this case in the design case table.")) : null);
+@@ -11435 +11585 @@ function PrintReport({
+-    if (b.tier2) rows.push(["Tier 2 \u2014 \u03b4\u1d1b modified interaction", 1.0, "", b.tier2.interaction, b.tier2.t2_pass, "\u00a73.10.11.3"]);
++    if (b.tier2) rows.push(["Tier 2 \u2014 \u03b4\u1d1b modified interaction", 1.0, "", b.tier2.interaction_gov, b.tier2.t2_pass, "\u00a73.10.11.3"]);
+@@ -11454,0 +11605 @@ function PrintReport({
++      rows.push(...pdXRows(r, "rep"));
+@@ -11462 +11613 @@ function PrintReport({
+-  if (I.pileType !== "iab" && I.pileType !== "hpile" && r.geoChecks) resultRows.push(["Uncased flexure (below casing tip)", r.geoChecks.phiMn_uncased, "kip·ft", r.geoChecks.M_belowTip, r.geoChecks.uncasedFlex_pass, "AASHTO 10.9 / FHWA NHI-05-039"]);
++  if (I.pileType !== "iab" && I.pileType !== "hpile" && r.geoChecks) resultRows.push(["Uncased flexure (below casing tip)", r.geoChecks.phiMn_uncased, "kip·ft", r.geoChecks.M_belowTip, r.geoChecks.uncasedFlex_pass, "AASHTO 10.9 / FHWA NHI-05-039"], ...pdXRows(r, "rep"));
+@@ -11913 +12064,2 @@ function PrintReport({
+-              /*#__PURE__*/React.createElement(RptRow, { label: "Pu/Pr + 8/9\u00b7[Muy/(\u03b8i,w\u00b7Mry) + Mux/(\u03b8i,s\u00b7Mrx)] \u2264 1.0", val: fmt(b.tier2.interaction, 3) + " \u2264 1.0", pass: b.tier2.t2_pass }),
++              line(pdT2Note(b.tier2)),
++              /*#__PURE__*/React.createElement(RptRow, { label: "Pu/Pr + 8/9\u00b7[Muy/(\u03b8i,w\u00b7Mry) + Mux/(\u03b8i,s\u00b7Mrx)] \u2264 1.0" + (b.tier2.nlGov ? " (nonlinear p-y)" : ""), val: fmt(b.tier2.interaction_gov, 3) + (b.tier2.interaction_gov <= 1.0 ? " \u2264 1.0" : " > 1.0"), pass: b.tier2.t2_pass }),
+@@ -12027,0 +12180 @@ function PrintReport({
++        hs.VuPile != null && line("V_u = largest shear along the pile" + (hs.zVu != null ? " (" + fmt(hs.zVu, 1) + " ft below grade; head shear " + fmt(hs.VuHead, 1) + " kip)." : " = the head shear.")),
+@@ -12028,0 +12182 @@ function PrintReport({
++        r.tfx && /*#__PURE__*/React.createElement(RptRow, { label: "Tension + flexure (6.8.2.3): Tu/Pr = " + fmt(r.tfx.TuPr, 3) + ", Mu/Mr = " + fmt(r.tfx.MuMr, 3), val: fmt(r.tfx.ratio, 3) + " ≤ 1.0", pass: r.tfx.pass }),
+@@ -12361 +12515 @@ function PrintReport({
+-  })), r.cfst.enable && /*#__PURE__*/React.createElement("div", {
++  }), React.createElement(PdTfBlock, { r, I }), React.createElement(PdCasShearBlock, { r })), r.cfst.enable && /*#__PURE__*/React.createElement("div", {
+@@ -12389 +12543 @@ function PrintReport({
+-    eq: `M_r = \\phi_c M_{SB}(P_u) = ${fmt(r.cfst.Mr_cfst, 1)}\\ \\text{kip}\\cdot\\text{ft}`,
++    eq: `M_r = \\phi_c M_{SB}(P_u/\\phi_c) = ${fmt(r.cfst.Mr_cfst, 1)}\\ \\text{kip}\\cdot\\text{ft}`,
+@@ -12784 +12938 @@ function PrintReport({
+-            ? { crit: I.pyCyclic ? "Sand \u2014 cyclic" : "Sand \u2014 static", ref: "Reese, Cox & Koop (1974)", cal: I.pyCyclic ? "UNCALIBRATED \u2014 no LPILE cyclic-sand benchmark" : "Validated vs LPILE 2026 (0.00%)" }
++            ? { crit: I.pyCyclic ? "Sand \u2014 cyclic" : "Sand \u2014 static", ref: "Reese, Cox & Koop (1974)", cal: I.pyCyclic ? "Cyclic A, B coefficients validated vs LPILE 2026 (p-y within 0.5%)" : "Validated vs LPILE 2026 (0.00%)" }
+@@ -12786 +12940 @@ function PrintReport({
+-              ? { crit: "Stiff clay (no free water)", ref: "Welch & Reese (1972)", cal: "Free-water variant not implemented \u2014 downgraded with warning" }
++              ? { crit: "Stiff clay (no free water)" + (I.pyCyclic ? " \u2014 static (no cyclic form)" : ""), ref: "Welch & Reese (1972)", cal: "Free-water variant not implemented \u2014 downgraded with warning" }
+@@ -12864 +13018 @@ function PrintReport({
+-      "Generalized elastic bolt-group statics (biaxial bending incl. product term S", /*#__PURE__*/React.createElement("sub", null, "xy"), "). ", r.capDist.nLoads, " load(s) resolved to the group centroid; rigid cap, identical vertical piles, pinned heads (axial + overturning; equal shear share)."),
++      "Generalized elastic bolt-group statics (biaxial bending incl. product term S", /*#__PURE__*/React.createElement("sub", null, "xy"), "). ", r.capDist.nLoads, " load(s) resolved to the group centroid. " + pdCapNote(I, r.capDist) + (r.capDist.torOn ? " T = \u03a3(e_x V_y \u2212 e_y V_x) = " + fmt(r.capDist.Tz, 1) + " kip\u00b7ft, J = " + fmt(r.capDist.Jpolar, 1) + " ft\u00b2; pile shear V_x/n \u2212 T y/J, V_y/n + T x/J." : "")),
+@@ -12905 +13059 @@ function PrintReport({
+-      "Load cases in this report are driven by the group: design pile #", r.capDist.selId, " axial = ", fmt(r.capDist.sel.axial, 1), " kip, shear = ", fmt(r.capDist.sel.Vres, 1), " kip, M", /*#__PURE__*/React.createElement("sub", null, "head"), " = 0.")),
++      "Load cases in this report are driven by the group: design pile #", r.capDist.selId, " axial = ", fmt(r.capDist.sel.axial, 1), " kip, shear = ", fmt(r.capDist.vRow.Vres, 1), " kip, M", /*#__PURE__*/React.createElement("sub", null, "head"), " = 0.")),
+@@ -13582 +13736 @@ function pdUtilRows(r, I) {
+-    if (b.tier2) out.push(["Tier 2 \u2014 \u03b4\u1d1b interaction", 1.0, b.tier2.interaction, b.tier2.t2_pass, "3.10.11.3"]);
++    if (b.tier2) out.push(["Tier 2 \u2014 \u03b4\u1d1b interaction", 1.0, b.tier2.interaction_gov, b.tier2.t2_pass, "3.10.11.3"]);
+@@ -13605,0 +13760 @@ function pdUtilRows(r, I) {
++    out.push(...pdXRows(r, "dash"));
+@@ -13640,0 +13796 @@ function pdUtilRows(r, I) {
++    ...pdXRows(r, "dash"),
+@@ -14277 +14433,2 @@ function deriveGroupCases(I) {
+-// Stem-top elevation for load application (z is height above cap; stem top = stem height).
++// Stem-top elevation for load application. z is measured from the pile heads (bottom of the cap), the plane V z is taken about.
++// PDZT (2026-12-24): stem top = cap thickness + stem height. Before: the stem height only, so V x cap thickness was left out of the overturning.
+@@ -14279 +14436,42 @@ function stemTopZ(I) {
+-  return (I && I.stemEnable && I.stemH > 0) ? I.stemH : null;
++  return (I && I.stemEnable && I.stemH > 0) ? I.stemH + Math.max(I.capThk || 0, 0) : null;
++}
++/* PDFH (2026-12-24): fixed pile heads. A pile head that can't rotate puts its head moment M_h into the cap, and the cap can only balance it with more
++   push and pull in the piles (the portal-frame couple). The sum n M_h is added to the overturning of each group case as its own load line, about the axis
++   the shear bends: Delta M_y = n M_h V_x/V, Delta M_x = n M_h V_y/V. M_h = the head moment of the fixed-head lateral solution at the average shear
++   V/n, the average axial load and the average p-multiplier. Statics of the cap; the fixed-head lateral solution is the one of the p-y module (AASHTO LRFD 10th Ed. 10.7.2.4).
++   Before: pinned heads were assumed in the axial distribution even with the fixed head selected. Optional saved field groupFixedMom (missing = on).
++   PD_FRAME = { [group case id]: line } is set by the app before anything is distributed; null (pinned heads, off, Node tests) = no line. */
++let PD_FRAME = null;
++function pdFrameCan(I) { return !!(I && I.groupEnable && I.pileType !== "iab" && I.solverHead === "fixed" && (I.lateralSource === "py" || I.lateralSource === "solver")); }
++function pdFrameOn(I) { return pdFrameCan(I) && I.groupFixedMom !== false; }
++// headM(V, P, axis) -> |M_h| (kip-ft) of one pile with head shear V and axial P (kip); null when it does not converge
++function pdFrameMoments(I, geom, headM) {
++  const pts = deriveLoadPoints(I), out = {};
++  deriveGroupCases(I).forEach(gc => {
++    if (caseIsZero(gc)) return;
++    const cd = computeCapDist(I, geom, caseLoadList(pts, gc, stemTopZ(I), true));
++    if (!cd || !(cd.n > 1)) return;
++    const vx = cd.Vx / cd.n, vy = cd.Vy / cd.n, v = Math.sqrt(vx * vx + vy * vy), P = Math.max(cd.Pv / cd.n, 0);
++    if (!(v > 1e-6)) return;
++    let mhx, mhy;
++    if (hpWebOn(I)) { mhx = Math.abs(vx) > 1e-6 ? headM(Math.abs(vx), P, hpAxisOfDir(I, "x")) : 0; mhy = Math.abs(vy) > 1e-6 ? headM(Math.abs(vy), P, hpAxisOfDir(I, "y")) : 0; }
++    else { const m = headM(v, P); mhx = m == null ? null : m * Math.abs(vx) / v; mhy = m == null ? null : m * Math.abs(vy) / v; }
++    if (mhx == null || mhy == null) { out[gc.id] = { fail: true, n: cd.n, v, P }; return; }
++    out[gc.id] = { n: cd.n, v, P, mhx, mhy, My: cd.n * mhx * Math.sign(vx), Mx: cd.n * mhy * Math.sign(vy) };
++  });
++  return out;
++}
++function pdFrameLine(id) {
++  const f = PD_FRAME && PD_FRAME[id];
++  return f && !f.fail ? { name: "Fixed-head pile moments (n\u00b7M_h)", x: 0, y: 0, z: 0, P: 0, Vx: 0, Vy: 0, Mx: f.Mx, My: f.My, _frame: f } : null;
++}
++// one paragraph on the assumptions of the distribution shown (screen and report)
++function pdCapNote(I, cd) {
++  const f = cd && cd.loads ? (cd.loads.find(L => L._frame) || {})._frame : null;
++  return "Rigid cap, identical vertical piles, linear elastic. " + (cd && cd.torOn
++      ? "The horizontal loads act off the pile-group centroid, so the shear is V/n plus the torsion share T r/J; the Group rows use the largest pile shear in the group" + (cd.picked ? " (here the pile you picked)" : "") + ", also as the average shear of the per-row distribution. "
++      : "The horizontal load goes through the pile-group centroid: equal shear per pile. ")
++    + (f ? "Fixed heads: each pile's head moment (" + fmt(Math.sqrt(f.mhx * f.mhx + f.mhy * f.mhy), 1) + " kip\u00b7ft at the average shear " + fmt(f.v, 1) + " kip) is added to the overturning. "
++      : pdFrameCan(I) ? (I.groupFixedMom === false ? "Fixed heads: the pile-head moments are left out of the overturning (box off); add them to M_x, M_y yourself. " : PD_FRAME && Object.values(PD_FRAME).some(q => q.fail) ? "Fixed heads: the lateral solve at the average shear did not converge for a case, so its pile-head moments are NOT in the overturning. " : "")
++      : I && I.solverHead === "fixed" ? "Fixed heads with a typed-in lateral moment: the pile-head moments are not in the overturning; add them to M_x, M_y. " : "Pinned heads. ")
++    + "V\u00b7z is taken about the pile heads (bottom of the cap): for a load at the cap top enter z = the cap thickness." + (cd && cd.unresM > 1e-3 ? " Warning: the piles are in one line, so " + fmt(cd.unresM, 1) + " kip\u00b7ft about that line can't be carried by axial loads and is NOT in the pile loads." : "");
+@@ -14283 +14481 @@ function stemTopZ(I) {
+-function caseLoadList(loadPoints, gcase, stemTop) {
++function caseLoadList(loadPoints, gcase, stemTop, noFrame) {
+@@ -14290,0 +14489 @@ function caseLoadList(loadPoints, gcase, stemTop) {
++  const fr = !noFrame && gcase ? pdFrameLine(gcase.id) : null; if (fr) list.push(fr);   // PDFH
+@@ -14312,2 +14511,2 @@ function pupUpliftRow(gc, cd) {
+-      STL: Math.abs(q.axial), Plat: q.Vres || 0, Mhead: 0, _fromGroup: true, _groupCaseId: gc.id, _pileId: q.id, _ee: true,
+-      _Vx: q.Vx, _Vy: q.Vy };
++      STL: Math.abs(q.axial), Plat: (cd.vMax || q).Vres || 0, Mhead: 0, _fromGroup: true, _groupCaseId: gc.id, _pileId: q.id, _ee: true,
++      _Vx: (cd.vMax || q).Vx, _Vy: (cd.vMax || q).Vy };   // PDTQ
+@@ -14358 +14557 @@ function computeCapDist(I, grp, loadListOverride) {
+-    Vx: oPile.Vx, Vy: oPile.Vy, Vres: oPile.Vres };   // PUP: shears of that pile, for the uplift row of a compression-governed case
++    Vx: (use.vMax || oPile).Vx, Vy: (use.vMax || oPile).Vy, Vres: (use.vMax || oPile).Vres };   // PUP: shears of that pile, for the uplift row of a compression-governed case
+@@ -14382 +14581 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
+-      x: L.x || 0, y: L.y || 0, z: L.z || 0
++      x: L.x || 0, y: L.y || 0, z: L.z || 0, ...(L._frame ? { _frame: L._frame } : {})
+@@ -14393,0 +14593 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
++  if (!Array.isArray(loadListOverride)) { const fr = pdFrameLine(1); if (fr) loadList = [...loadList, fr]; }   // PDFH: the single-load layout (its case id is 1)
+@@ -14430,0 +14631,8 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
++  // PDTQ (2026-12-24): horizontal loads off the centroid twist the cap: T = sum(e_x V_y - e_y V_x), and each pile takes V/n + T r/J (J = S_xx + S_yy),
++  // the elastic share of equal piles. Before: V/n for every pile whatever the eccentricity.
++  const Tz = loadContrib.reduce((a, L) => a + L.ex * L.Vy - L.ey * L.Vx, 0), Jp = Sxx + Syy;
++  const torOn = Math.abs(Tz) > 1e-6 && Jp > 1e-9;
++  // PDCL (2026-12-24): piles in one line (S_xx S_yy = S_xy^2): the moment component along the line, by the distance along it. The component about the line
++  // can't be carried by axial loads: unresM, reported. Before: an inclined line took both components twice; the other component was dropped without a word.
++  const lin = !(det > 1e-9) && Jp > 1e-9, ux = lin ? Math.sqrt(Sxx / Jp) : 0, uy = lin ? Math.sign(Sxy || (Sxx > 0 ? 0 : 1)) * Math.sqrt(Syy / Jp) : 0;
++  const unresM = det > 1e-9 ? 0 : lin ? Math.abs(Mx_eff * ux - My_eff * uy) : Math.sqrt(Mx_eff * Mx_eff + My_eff * My_eff);
+@@ -14436 +14644 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
+-    else bend = (Syy > 0 ? Mx_eff * p.y / Syy : 0) + (Sxx > 0 ? My_eff * p.x / Sxx : 0);
++    else if (lin) bend = (My_eff * ux + Mx_eff * uy) * (p.x * ux + p.y * uy) / Jp;
+@@ -14437,0 +14646 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
++    const vxi = torOn ? Vx / n - Tz * p.y / Jp : Vx / n, vyi = torOn ? Vy / n + Tz * p.x / Jp : Vy / n;
+@@ -14439 +14648 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
+-      Vx: Vx / n, Vy: Vy / n, Vres: Math.sqrt((Vx/n)**2 + (Vy/n)**2) };
++      Vx: vxi, Vy: vyi, Vres: Math.sqrt(vxi**2 + vyi**2) };
+@@ -14442,0 +14652 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
++  const picked = !!(I.groupSelPile && piles.find(p => p.id === I.groupSelPile));
+@@ -14448,0 +14659 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
++  const vMax = torOn ? piles.reduce((a, p) => p.Vres > a.Vres + 1e-9 ? p : a, piles[0]) : null;   // PDTQ: the most sheared pile
+@@ -14449,0 +14661 @@ function computeCapDistAt(I, grp, loadListOverride, dlFOverride, dlBasis) {
++    Tz, torOn, vMax, picked, vRow: vMax && !picked ? vMax : sel, unresM, lin, ux, uy,   // vRow: the pile whose shear a Group row uses
+@@ -14516 +14728 @@ function CapResults({ cap, g, I, set }) {
+-        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1" }, "For reference, polar J = S", /*#__PURE__*/React.createElement("sub", null, "xx"), " + S", /*#__PURE__*/React.createElement("sub", null, "yy"), " = ", fmt(cap.Jpolar, 1), " ft\u00b2 \u2014 ", /*#__PURE__*/React.createElement("i", null, "not used here"), ": J governs torsion (in-plane vertical-axis moment distributing shear radially). Pinned vertical piles carry axial + equal shear share, so the distribution uses the bending terms S", /*#__PURE__*/React.createElement("sub", null, "xx"), "/S", /*#__PURE__*/React.createElement("sub", null, "yy"), "/S", /*#__PURE__*/React.createElement("sub", null, "xy"), ", not J.")),
++        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1" }, "For reference, polar J = S", /*#__PURE__*/React.createElement("sub", null, "xx"), " + S", /*#__PURE__*/React.createElement("sub", null, "yy"), " = ", fmt(cap.Jpolar, 1), " ft\u00b2: used only for the torsion share of the pile shears (part D), not for the axial loads.")),
+@@ -14520 +14732 @@ function CapResults({ cap, g, I, set }) {
+-        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-500 mb-0.5" }, cap.nLoads, " loads resolved to the centroid (rigid cap \u2192 superposition). Each contributes \u0394M", /*#__PURE__*/React.createElement("sub", null, "x"), " = M", /*#__PURE__*/React.createElement("sub", null, "x"), " + V", /*#__PURE__*/React.createElement("sub", null, "y"), "z + P\u00b7e", /*#__PURE__*/React.createElement("sub", null, "y"), ":"),
++        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-500 mb-0.5" }, cap.nLoads, " loads resolved to the centroid (superposition). Each contributes \u0394M", /*#__PURE__*/React.createElement("sub", null, "x"), " = M", /*#__PURE__*/React.createElement("sub", null, "x"), " + V", /*#__PURE__*/React.createElement("sub", null, "y"), "z + P\u00b7e", /*#__PURE__*/React.createElement("sub", null, "y"), ":"),
+@@ -14543 +14755 @@ function CapResults({ cap, g, I, set }) {
+-        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1" }, "Totals \u03a3M", /*#__PURE__*/React.createElement("sub", null, "x,eff"), " = ", fmt(cap.Mx_eff, 1), ", \u03a3M", /*#__PURE__*/React.createElement("sub", null, "y,eff"), " = ", fmt(cap.My_eff, 1), " kip\u00b7ft feed the bending distribution below. Resultant shear ", fmt(cap.Vresultant, 1), " kip \u2192 ", fmt(cap.Vres_each, 2), " kip/pile."))
++        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1" }, "Totals \u03a3M", /*#__PURE__*/React.createElement("sub", null, "x,eff"), " = ", fmt(cap.Mx_eff, 1), ", \u03a3M", /*#__PURE__*/React.createElement("sub", null, "y,eff"), " = ", fmt(cap.My_eff, 1), " kip\u00b7ft feed the bending distribution below. Resultant shear ", fmt(cap.Vresultant, 1), " kip \u2192 ", fmt(cap.Vres_each, 2), " kip/pile on average."))
+@@ -14550 +14762 @@ function CapResults({ cap, g, I, set }) {
+-        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1" }, "Three overturning sources per axis: applied moment + shear\u00d7height + vertical\u00d7offset. Resultant shear V = \u221a(V", /*#__PURE__*/React.createElement("sub", null, "x"), "\u00b2+V", /*#__PURE__*/React.createElement("sub", null, "y"), "\u00b2) = ", fmt(cap.Vresultant, 1), " kip, shared equally \u2192 ", fmt(cap.Vres_each, 2), " kip/pile.")),
++        /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1" }, "Three overturning sources per axis: applied moment + shear\u00d7height + vertical\u00d7offset. Resultant shear V = \u221a(V", /*#__PURE__*/React.createElement("sub", null, "x"), "\u00b2+V", /*#__PURE__*/React.createElement("sub", null, "y"), "\u00b2) = ", fmt(cap.Vresultant, 1), " kip \u2192 ", fmt(cap.Vres_each, 2), " kip/pile on average.")),
+@@ -14558 +14770,8 @@ function CapResults({ cap, g, I, set }) {
+-      /*#__PURE__*/React.createElement("div", { className: "text-[8.5px] text-slate-500 mt-1" }, "Shear share = V", /*#__PURE__*/React.createElement("sub", null, "res"), "/n = ", fmt(sp.Vres, 2), " kip (equal distribution). Head moment = 0 (pinned).")),
++      React.createElement("div", { className: "text-[9px] font-semibold text-slate-600 mb-0.5 mt-1.5" }, "D. Shear in Pile ", sp.id),
++      React.createElement("div", { className: "eqbox-lite p-2 rounded-sm", style: { background: "#f6f8fa", border: "1px solid #e2e8f0" } },
++        cap.torOn ? React.createElement(React.Fragment, null,
++          React.createElement(Tex, { tex: `T=\\textstyle\\sum(e_xV_y-e_yV_x)=${fmt(cap.Tz, 1)}\\ \\text{kip}\\cdot\\text{ft},\\quad J=S_{xx}+S_{yy}=${fmt(cap.Jpolar, 1)}\\ \\text{ft}^2`, display: true }),
++          React.createElement(Tex, { tex: `V_{x,${sp.id}}=\\tfrac{V_x}{n}-\\tfrac{T\\,y}{J}=\\tfrac{${fmt(cap.Vx, 1)}}{${cap.n}}-\\tfrac{(${fmt(cap.Tz, 1)})(${fmt(sp.y, 2)})}{${fmt(cap.Jpolar, 1)}}=${fmt(sp.Vx, 2)}\\ \\text{kip}`, display: true }),
++          React.createElement(Tex, { tex: `V_{y,${sp.id}}=\\tfrac{V_y}{n}+\\tfrac{T\\,x}{J}=\\tfrac{${fmt(cap.Vy, 1)}}{${cap.n}}+\\tfrac{(${fmt(cap.Tz, 1)})(${fmt(sp.x, 2)})}{${fmt(cap.Jpolar, 1)}}=${fmt(sp.Vy, 2)}\\ \\text{kip}`, display: true })) : null,
++        React.createElement(Tex, { tex: `V_{${sp.id}}=\\sqrt{V_x^2+V_y^2}${cap.torOn ? "" : "/n"}=${fmt(sp.Vres, 2)}\\ \\text{kip}`, display: true }))),
++    React.createElement("div", { className: "text-[9px] mt-1.5 leading-snug", style: { color: cap.unresM > 1e-3 ? "#b23b3b" : "#64748b" } }, pdCapNote(I, cap)),
+@@ -14562 +14781 @@ function CapResults({ cap, g, I, set }) {
+-      "Assumptions: rigid cap, identical vertical piles, pinned heads (axial + overturning; equal shear share). Lateral moment/deflection per pile comes from the p-y module using the shear share. Working-load elastic statics \u2014 no yield redistribution; for flexible caps or battered piles use a full group model."));
++      "Lateral moment/deflection per pile comes from the p-y module using the pile shear. Working-load elastic statics \u2014 no yield redistribution; for flexible caps or battered piles use a full group model."));
+@@ -14602 +14821 @@ function GroupCasesTable({ I }) {
+-    /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1 leading-snug" }, "\u25c9 = governing pile (max compression) for the selected case. Uplift (negative axial) shown red. Axial = P/n + biaxial bending share; shear = equal share of \u03a3V. Selecting a case here does not change the app's active case \u2014 set that in the load-case table (Loads & group input tab, or the Summary output tab)."));
++    /*#__PURE__*/React.createElement("div", { className: "text-[8px] text-slate-400 mt-1 leading-snug" }, "\u25c9 = governing pile (max compression) for the selected case. Uplift (negative axial) shown red. Axial = P/n + biaxial bending share. " + pdCapNote(I, cd) + " Selecting a case here does not change the app's active case \u2014 set that in the load-case table (Loads & group input tab, or the Summary output tab)."));
+@@ -14699 +14918,2 @@ function Group3D({ cap, g, I }) {
+-      const px = L.x - cx, pz = -(L.y - cy), zHt = Math.max(L.z, 0);
++      if (L._frame) return;   // PDFH: not an applied load
++      const px = L.x - cx, pz = -(L.y - cy), zHt = Math.max(L.z - capT, 0);   // PDZT: z from the pile heads; the scene's y = 0 is the cap top
+@@ -14863 +15083 @@ function GroupWorkspaceBody({ I, set, cap, g, rail, cases, activeIdx }) {
+-          /*#__PURE__*/React.createElement("div", { className: "text-[8.5px] text-slate-400 mb-1.5" }, "Where each load acts (shared across all cases). x along columns, y along rows, z up (height above cap for V\u00d7z overturning). Same origin as pile coordinates."),
++          /*#__PURE__*/React.createElement("div", { className: "text-[8.5px] text-slate-400 mb-1.5" }, "Where each load acts (shared across all cases). x along columns, y along rows, z up from the pile heads (bottom of the cap), the arm of V\u00d7z: for a load at the cap top enter the cap thickness. Same origin as pile coordinates."),
+@@ -14872 +15092 @@ function GroupWorkspaceBody({ I, set, cap, g, rail, cases, activeIdx }) {
+-                    ? /*#__PURE__*/React.createElement(PdNumIn, { type: "number", disabled: true, className: "w-12 text-[9.5px] px-1 py-0.5 border border-slate-200 rounded-sm bg-slate-100 text-slate-400", value: I.stemH, title: "z locked to stem-wall top (" + fmt(I.stemH, 2) + " ft above cap)" })
++                    ? /*#__PURE__*/React.createElement(PdNumIn, { type: "number", disabled: true, className: "w-12 text-[9.5px] px-1 py-0.5 border border-slate-200 rounded-sm bg-slate-100 text-slate-400", value: stemTopZ(I), title: "z locked to the stem-wall top: cap thickness + stem height = " + fmt(stemTopZ(I), 2) + " ft above the pile heads" })
+@@ -14948 +15168 @@ function GroupWorkspaceBody({ I, set, cap, g, rail, cases, activeIdx }) {
+-            /*#__PURE__*/React.createElement("div", { className: "text-[8.5px] text-slate-400 mb-1.5 leading-snug" }, "Stem uses concrete \u03b3 above. Position is the stem plan centroid in the same x-y origin as the piles; eccentricity from the group centroid produces overturning. Loads can be applied at the stem top via the checkbox in the load-locations table (z = stem height above cap).")),
++            /*#__PURE__*/React.createElement("div", { className: "text-[8.5px] text-slate-400 mb-1.5 leading-snug" }, "Stem uses concrete \u03b3 above. Position is the stem plan centroid in the same x-y origin as the piles; eccentricity from the group centroid produces overturning. Loads can be applied at the stem top via the checkbox in the load-locations table (z = cap thickness + stem height).")),
+@@ -14960 +15180 @@ function GroupWorkspaceBody({ I, set, cap, g, rail, cases, activeIdx }) {
+-          cap && cap.sel && /*#__PURE__*/React.createElement("div", { className: "text-[9px] text-slate-500 mt-1" }, "Design pile: #", cap.selId, " \u00b7 axial ", fmt(cap.sel.axial, 1), " kip, shear ", fmt(cap.sel.Vres, 1), " kip")
++          cap && cap.sel && /*#__PURE__*/React.createElement("div", { className: "text-[9px] text-slate-500 mt-1" }, "Design pile: #", cap.selId, " \u00b7 axial ", fmt(cap.sel.axial, 1), " kip, shear ", fmt(cap.vRow.Vres, 1), " kip")
+@@ -15036,0 +15257,5 @@ function GroupModal({ open, onClose, I, set, cap, g }) {
++      pdFrameCan(I) && React.createElement("label", { className: "flex items-start gap-2 mb-3 px-3 py-2 rounded-sm border border-slate-200 bg-white cursor-pointer" },
++        React.createElement("input", { type: "checkbox", className: "mt-0.5", checked: I.groupFixedMom !== false, onChange: e => set('groupFixedMom', e.target.checked) }),
++        React.createElement("div", null,
++          React.createElement("div", { className: "text-[11px] font-medium", style: { color: "#14304a" } }, "Include fixed-head pile moments in the axial distribution"),
++          React.createElement("div", { className: "text-[9.5px] text-slate-500 leading-snug" }, "Fixed heads put a moment into the cap that more push and pull in the piles must balance (n\u00b7M_h, from the lateral solution at the average shear). Clear the box only if your M_x and M_y already contain it."))),
+@@ -15811,3 +16036,3 @@ function CyclicInfoModal({ open, onClose, onRevert }) {
+-      P("Turning this on switches the sand and clay p-y curves to their cyclic forms for ",
+-        /*#__PURE__*/React.createElement("b", null, "every"), " layer and ", /*#__PURE__*/React.createElement("b", null, "every"),
+-        " load case in the run \u2014 it is a global switch, not per-case. Results will change materially. Weak rock (Reese 1997) has no cyclic form and is unaffected."),
++      P("Turning this on switches the sand and soft clay p-y curves to their cyclic forms for ",
++        /*#__PURE__*/React.createElement("b", null, "every"), " such layer and ", /*#__PURE__*/React.createElement("b", null, "every"),
++        " load case in the run \u2014 it is a global switch, not per-case. Results will change materially. Stiff clay (Welch & Reese 1972) and weak rock (Reese 1997) have no cyclic form here and stay static, which is unconservative for stiff clay under real cyclic loading."),
+@@ -16254 +16479 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-        "⚠ Cyclic p-y active — all sand and clay layers, all load cases.", [
++        "⚠ Cyclic p-y active — all sand and soft clay layers, all load cases. Stiff clay and weak rock stay static.", [
+@@ -16467 +16692 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-          "Axial thrust Q = STL = ", fmt(I.STL, 0), " kip is carried in the governing equation (P-\u0394 native). Cyclic Reese A/B factors are uncalibrated placeholders \u2014 the static path is the benchmarked one.",
++          "Axial thrust Q = STL = ", fmt(I.STL, 0), " kip is carried in the governing equation (P-\u0394 native). Reese sand is validated against LPILE 2026, static and cyclic; the soft-clay cyclic form is not.",
+@@ -16697 +16922 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      if (b.tier2) o.push(["Tier 2 \u2014 \u03b4\u1d1b modified interaction", 1.0, "", b.tier2.interaction, b.tier2.t2_pass, "\u00a73.10.11.3", "t2/int"]);
++      if (b.tier2) o.push(["Tier 2 \u2014 \u03b4\u1d1b modified interaction", 1.0, "", b.tier2.interaction_gov, b.tier2.t2_pass, "\u00a73.10.11.3", "t2/int"]);
+@@ -16767,2 +16992,3 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-        pdrS("int", "Modified interaction (\u03b8_i = " + fmt(t.theta_i, 2) + ")", "\\frac{P_{u}}{P_{r}} + \\frac{8}{9}\\left[\\frac{M_{uy}}{\\theta_{i,w}M_{ry}} + \\frac{M_{ux}}{\\theta_{i,s}M_{rx}}\\right]", "", "\\frac{" + pdrN(t.Pu_dem, 0) + "}{" + pdrN(t.Pr, 0) + "} + \\frac{8}{9}\\left[\\frac{" + pdrN(t.Muy, 1) + "}{" + pdrN(t.thetaWeak, 2) + "(" + pdrN(t.Mry, 1) + ")} + \\frac{" + pdrN(t.Mux, 1) + "}{" + pdrN(t.thetaStrong, 2) + "(" + pdrN(t.Mrx, 1) + ")}\\right]", t.interaction, "", 3, { ok: !!t.t2_pass, ref: "MassDOT \u00a73.10.11.3" })];
+-      if (t.nl && t.nl.ok) st.push(pdrS("nl", "Nonlinear p-y check (same \u03b4T, " + (t.nlLayeredUsed ? "project layered soil" + (t.nlLayers ? ": " + t.nlLayers.map(l => l.type + "@" + fmt(l.topDepth, 0) + "'").join(", ") : "") : "MassDOT idealized soil") + "): M_uy = " + fmt(t.Muy_nl, 1) + " kip-ft @ " + fmt(t.nl.zMmax, 1) + " ft" + (t.Mux_nl ? ", M_ux = " + fmt(t.Mux_nl, 1) + " kip-ft" : "") + ", V_max = " + fmt(Math.abs(t.nl.Vmax_kip), 1) + " kip", "D/C_{nl}", "", "", t.interaction_nl, "", 3, { ok: !!t.t2_pass_nl }));
++        pdrS("int", "Modified interaction (\u03b8_i = " + fmt(t.theta_i, 2) + ")", "\\frac{P_{u}}{P_{r}} + \\frac{8}{9}\\left[\\frac{M_{uy}}{\\theta_{i,w}M_{ry}} + \\frac{M_{ux}}{\\theta_{i,s}M_{rx}}\\right]", "", "\\frac{" + pdrN(t.Pu_dem, 0) + "}{" + pdrN(t.Pr, 0) + "} + \\frac{8}{9}\\left[\\frac{" + pdrN(t.Muy, 1) + "}{" + pdrN(t.thetaWeak, 2) + "(" + pdrN(t.Mry, 1) + ")} + \\frac{" + pdrN(t.Mux, 1) + "}{" + pdrN(t.thetaStrong, 2) + "(" + pdrN(t.Mrx, 1) + ")}\\right]", t.interaction, "", 3, { ok: t.interaction != null && t.interaction <= 1.0, ref: "MassDOT \u00a73.10.11.3" })];
++      if (t.nl && t.nl.ok) st.push(pdrS("nl", "Nonlinear p-y check (same \u03b4T, " + (t.nlLayeredUsed ? "project layered soil" + (t.nlLayers ? ": " + t.nlLayers.map(l => l.type + "@" + fmt(l.topDepth, 0) + "'").join(", ") : "") : "MassDOT idealized soil") + "): M_uy = " + fmt(t.Muy_nl, 1) + " kip-ft @ " + fmt(t.nl.zMmax, 1) + " ft" + (t.Mux_nl ? ", M_ux = " + fmt(t.Mux_nl, 1) + " kip-ft" : "") + ", V_max = " + fmt(Math.abs(t.nl.Vmax_kip), 1) + " kip", "D/C_{nl}", "", "", t.interaction_nl, "", 3, t.extM ? {} : { ok: !!t.t2_pass_nl }));
++      st.push(pdrS("gov", "Governing interaction", "D/C", "", "", t.nlFail ? Infinity : t.interaction_gov, "", 3, { ok: !!t.t2_pass, note: pdT2Note(t) }));   // PDT2
+@@ -16912 +17138 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-        pdrS("pm", "CFST P-M: M_r = \u03c6_c M_SB(P_u) \u2265 M_u" + (nc ? ": p-y did not converge" : ""), "\\frac{M_{u}}{M_{r}}", "", "\\frac{" + pdrN(CF.Mmax, 1) + "}{" + pdrN(CF.Mr_cfst, 1) + "}", CF.Mr_cfst > 0 ? Math.abs(CF.Mmax) / CF.Mr_cfst : Infinity, "", 3, { ok: !!CF.cfst_pm_pass, ref: AA("Art. 6.9.6.3.4") })] } : null]),
++        pdrS("pm", "CFST P-M: M_r = \u03c6_c M_SB(P_u/\u03c6_c) \u2265 M_u" + (nc ? ": p-y did not converge" : ""), "\\frac{M_{u}}{M_{r}}", "", "\\frac{" + pdrN(CF.Mmax, 1) + "}{" + pdrN(CF.Mr_cfst, 1) + "}", CF.Mr_cfst > 0 ? Math.abs(CF.Mmax) / CF.Mr_cfst : Infinity, "", 3, { ok: !!CF.cfst_pm_pass, ref: AA("Art. 6.9.6.3.4") })] } : null]),
+@@ -17585,0 +17812 @@ function App() {
++    EI_aashtoAt,
+@@ -17634,0 +17862 @@ function App() {
++      EI_aashtoAt: Pk => EI_cased + I.E * Ibar + Math.min(0.15 + (Pk || 0) / Math.max(Po_sec, 1e-6) + (Acas_g + I.Ab) / Math.max(Ag_sec, 1e-6), 0.9) * Ec_aashto * Icore_net,   // PDMA
+@@ -17676 +17904,3 @@ function App() {
+-  function buildPySetup(axis) {
++  // PDMA (2026-12-24): Pax = the axial load (kip) of the moment-curvature curves; omitted -> the active case's (I.STL).
++  function buildPySetup(axis, Pax) {
++      const Pmc = Pax != null ? Pax : (I.STL || 0);
+@@ -17776 +18006 @@ function App() {
+-      let EIcasedSel = I.pyEIBasis === "casing" ? EI : (I.pyEIBasis === "aashto" ? EI_aashto_kipin2 : EI_composite_kipin2);
++      let EIcasedSel = I.pyEIBasis === "casing" ? EI : (I.pyEIBasis === "aashto" ? (Pax != null ? EI_aashtoAt(Pmc) : EI_aashto_kipin2) : EI_composite_kipin2);
+@@ -17780,2 +18010,2 @@ function App() {
+-        mphiC = mphiSection({ Dg: I.OD, Dcore: ID2, casOD: OD_r2, casID: ID2, Es: I.E, fyc: I.fyc, Ab: I.Ab, fyb: I.fyb, fc_psi: Math.max(I.fcGrout, 500), c2: 1.0, epsCrFac: 1.0, P: I.STL || 0 });
+-        mphiU = mphiSection({ Dg: bondHoleDia(I), Dcore: bondHoleDia(I), casOD: null, casID: null, Es: I.E, fyc: I.fyc, Ab: I.Ab, fyb: I.fyb, fc_psi: Math.max(I.fcGrout, 500), c2: 1.0, epsCrFac: 1.0, P: I.STL || 0 });
++        mphiC = mphiSection({ Dg: I.OD, Dcore: ID2, casOD: OD_r2, casID: ID2, Es: I.E, fyc: I.fyc, Ab: I.Ab, fyb: I.fyb, fc_psi: Math.max(I.fcGrout, 500), c2: 1.0, epsCrFac: 1.0, P: Pmc });
++        mphiU = mphiSection({ Dg: bondHoleDia(I), Dcore: bondHoleDia(I), casOD: null, casID: null, Es: I.E, fyc: I.fyc, Ab: I.Ab, fyb: I.fyb, fc_psi: Math.max(I.fcGrout, 500), c2: 1.0, epsCrFac: 1.0, P: Pmc });
+@@ -18021,0 +18252,19 @@ function App() {
++  // PDFH: fixed-head pile moments per group case, solved once per case and change of input (the active case's own loads do not enter)
++  const frameKey = groupEnabled && pdFrameOn(I) ? (() => { const { STL, Plat, pyMhead, Tu, SVL, activeCase, loadCases, ...q } = I; return JSON.stringify(q); })() : "";
++  const frameM = React.useMemo(() => {
++    if (!frameKey) return null;
++    try {
++      const Sc = {}, tbl = pmAutoOn ? pmTblApp : null;
++      const gP = tbl ? groupPmModOf(I) * tbl.rows.reduce((a, p) => a + p.fm, 0) / tbl.rows.length : (I.pyPM || 1);
++      return pdFrameMoments(I, groupGeom, (V, P, ax) => {
++        if (I.lateralSource === "solver") return Math.abs(solveLateral({ P: V, e: I.solverFree, EI: EI_kipft2, nh: I.solverNh, kh: I.solverKh, soilType: I.solverSoil, Lembed: analysisDepth, n: 200, headFixity: "fixed", layers: activeLayers, EIprofile, scour: Math.max(I.scourDepth || 0, 0) }).M[0]);
++        const k = (ax || "") + "|" + P, S = Sc[k] || (Sc[k] = buildPySetup(ax, P));
++        if (S.embed_in <= 24) return null;
++        const sol = solvePyWithRetry({ L: S.L_in, nNodes: Math.max(80, Math.min(Math.round(I.pyNodes || 120), 200)), D: S.D, EIfn: S.EIfn, EIsecFn: S.EIsecFn, soilAt: S.soilAt, zg: S.stick_in,
++          Pt: V * 1000, Mt: 0, Qt: P * 1000, headFixed: true, headKrot: 0, gPM: gP, gYM: I.pyYM || 1, tol: 1e-6, zCut: S.cut_in }, S.D);
++        return sol.noConv ? null : Math.abs(sol.res.M[0]) / 12000;
++      });
++    } catch (e) { return null; }
++  }, [frameKey]);
++  PD_FRAME = frameM;
++  const frameSig = frameM ? JSON.stringify(frameM) : "";
+@@ -18042 +18291 @@ function App() {
+-          STL: Math.abs(sel.axial), Plat: sel.Vres || 0, Mhead: 0,
++          STL: Math.abs(sel.axial), Plat: cd.vRow.Vres || 0, Mhead: 0,   // PDTQ: the largest pile shear when the cap twists
+@@ -18044 +18293 @@ function App() {
+-          _Vx: sel.Vx, _Vy: sel.Vy,   // F36 (O47): per-pile shear components (not saved; synthetic rows)
++          _Vx: cd.vRow.Vx, _Vy: cd.vRow.Vy,   // F36 (O47): per-pile shear components (not saved; synthetic rows)
+@@ -18056 +18305 @@ function App() {
+-    const sel = cd.sel, uplift = sel.axial < -1e-6;
++    const sel = cd.sel, uplift = sel.axial < -1e-6, vR = cd.vRow;
+@@ -18059,3 +18308,3 @@ function App() {
+-      ? { name: "Group \u25a6 pile P" + sel.id + " (uplift)", type: "tension", STL: Math.abs(sel.axial), Plat: sel.Vres || 0, Mhead: 0, _fromGroup: true, _Vx: sel.Vx, _Vy: sel.Vy }
+-      : { name: "Group \u25a6 pile P" + sel.id, type: "strength", STL: sel.axial, Plat: sel.Vres || 0, Mhead: 0, _fromGroup: true, _Vx: sel.Vx, _Vy: sel.Vy }].concat(urL ? [urL] : []);
+-  }, [groupEnabled, I.dlFactor, I.stemEnable, I.stemWx, I.stemWy, I.stemH, I.stemX, I.stemY, JSON.stringify(I.groupCases), JSON.stringify(I.loadPoints), JSON.stringify(I.capLoads), I.capPz, I.capVx, I.capVy, I.capMx, I.capMy, I.capH, I.capLx, I.capLy, I.capIncludeWeight, I.capL, I.capW, I.capThk, I.capGamma, I.capSoilSurcharge, I.capCx, I.capCy, JSON.stringify(I.groupPiles), I.groupSelPile, I.groupNrows, I.groupNcols, I.groupSpacingDia, I.groupSpacingIn, I.OD, I.pileType, I.hpAxis, I.hpBf, I.hpD]);
++      ? { name: "Group \u25a6 pile P" + sel.id + " (uplift)", type: "tension", STL: Math.abs(sel.axial), Plat: vR.Vres || 0, Mhead: 0, _fromGroup: true, _Vx: vR.Vx, _Vy: vR.Vy }
++      : { name: "Group \u25a6 pile P" + sel.id, type: "strength", STL: sel.axial, Plat: vR.Vres || 0, Mhead: 0, _fromGroup: true, _Vx: vR.Vx, _Vy: vR.Vy }].concat(urL ? [urL] : []);
++  }, [groupEnabled, frameSig, I.dlFactor, I.stemEnable, I.stemWx, I.stemWy, I.stemH, I.stemX, I.stemY, JSON.stringify(I.groupCases), JSON.stringify(I.loadPoints), JSON.stringify(I.capLoads), I.capPz, I.capVx, I.capVy, I.capMx, I.capMy, I.capH, I.capLx, I.capLy, I.capIncludeWeight, I.capL, I.capW, I.capThk, I.capGamma, I.capSoilSurcharge, I.capCx, I.capCy, JSON.stringify(I.groupPiles), I.groupSelPile, I.groupNrows, I.groupNcols, I.groupSpacingDia, I.groupSpacingIn, I.OD, I.pileType, I.hpAxis, I.hpBf, I.hpD]);
+@@ -18172,2 +18421,5 @@ function App() {
+-        const Sax = {};
+-        const SFor = ax => (!ax || !usePy) ? S : (Sax[ax] || (Sax[ax] = buildPySetup(ax)));
++        // PDMA (2026-12-24): and once per case axial load, which the M-phi curves are built at. Before: every case used the active case's axial
++        // load, so a row's result depended on which case was active.
++        const Sax = {}, mcOn = (!!I.pyEIvar || I.pyEIBasis === "aashto") && I.pileType !== "hpile";
++        const SAt = (ax, Pk) => { const k = (ax || "") + "|" + (mcOn ? Pk : ""); return (!usePy || (!ax && !mcOn)) ? S : (Sax[k] || (Sax[k] = buildPySetup(ax || undefined, mcOn ? Pk : undefined))); };
++        const pcrK = (pcr && pcr.ok && isFinite(pcr.Pcr) && pcr.Pcr > 0) ? pcr.Pcr : null;
+@@ -18177,0 +18430 @@ function App() {
++         const SFor = ax => SAt(ax, c.type === "tension" ? 0 : (c.STL || 0));
+@@ -18191,2 +18444,2 @@ function App() {
+-          // per-case p-y solve (M-phi curves held at the ACTIVE case axial)
+-          let Mx = null, y0 = null, decay = null, noConv = false, ncWhy = null, rsBelow = null, zMx = null, rot0 = null, zFx = null;   // PXR: zMx, rot0, zFx (pile results hand-off)
++          // per-case p-y solve (M-phi curves at this case's axial load, PDMA)
++          let vMx = null, fixR = null, Lfm = null, Mx = null, y0 = null, decay = null, noConv = false, ncWhy = null, rsBelow = null, zMx = null, rot0 = null, zFx = null;   // PXR: zMx, rot0, zFx (pile results hand-off)
+@@ -18207 +18460,3 @@ function App() {
+-                zFx = momentZeroCrossings(zE, ME).second; }
++                const mz = momentZeroCrossings(zE, ME); zFx = mz.second; fixR = mz.second != null ? mz.second : (mz.crossings.length ? mz.crossings[0] : null); }
++              vMx = pyVmaxOf(rs, S.stick_in);                                              // PDVU
++              Lfm = pyMatchedLfOf(I, Vc, rs.y[0], S.EIcasedSel, c.Mhead);                  // PDLF
+@@ -18229 +18484,4 @@ function App() {
+-          const R2 = computeAll(I2, { layered: !!activeLayers, pyMmax: Mx, Mmax_kft: Mx != null ? Mx : undefined, zMomentDecay: decay != null ? decay : undefined,
++          // PDEV (2026-12-24): the case's own fixity depth, deflection-matched L_f, largest shear and Extreme Event flag, and the P_cr of the ramp, as
++          // the modules use them. Before: not passed, so with the deflection-matched or P-crit method the rows fell back to Davisson.
++          const R2 = computeAll(I2, { layered: !!activeLayers, ...(fixR != null ? { solvedFixity: fixR } : {}), pyMatchedLf: Lfm, pcrKip: pcrK, extremePhi: c.type === "extreme" || !!c._ee,
++            pyVmax: vMx ? vMx.V : null, zVmax: vMx ? vMx.z : null, pyMmax: Mx, Mmax_kft: Mx != null ? Mx : undefined, zMomentDecay: decay != null ? decay : undefined,
+@@ -18245 +18503 @@ function App() {
+-            combR: (c.type === "service" || noConv) ? null : (isHPc ? hs.comb_ratio : R2.comb.interaction), // P-M interaction value (was R2.comb.ratio = Po/Pe)
++            combR: (c.type === "service" || noConv) ? null : (R2.tfx ? R2.tfx.ratio : isHPc ? hs.comb_ratio : R2.comb.interaction), // P-M interaction value (was R2.comb.ratio = Po/Pe)
+@@ -18368,0 +18627 @@ function App() {
++  React.useEffect(() => { setCaseRes(null); }, [I.bklTab, pcr]);   // PDEV: the envelope reads the buckling method and P_cr
+@@ -18665,2 +18924,3 @@ function App() {
+-            Aeff = Math.PI / 4 * (Math.pow(I.OD - 2 * (I.corr || 0), 2) - Math.pow(I.OD - 2 * (I.corr || 0) - 2 * I.tc, 2));
+-            Ieff = Math.PI / 64 * (Math.pow(I.OD - 2 * (I.corr || 0), 4) - Math.pow(I.OD - 2 * (I.corr || 0) - 2 * I.tc, 4));
++            // PDRG (2026-12-24): inner diameter = OD - 2 t_c (corrosion is outside only), as the section used everywhere else; before: OD - 2 corr - 2 t_c
++            Aeff = Math.PI / 4 * (Math.pow(I.OD - 2 * (I.corr || 0), 2) - Math.pow(I.OD - 2 * I.tc, 2));
++            Ieff = Math.PI / 64 * (Math.pow(I.OD - 2 * (I.corr || 0), 4) - Math.pow(I.OD - 2 * I.tc, 4));
+@@ -18744 +19004,4 @@ function App() {
+-          if (res.fail) { if (!govResult || !govResult.ok) { governing = cl; govResult = res; } }
++          // PDPC (2026-12-24): the first failed case governs and stays. Before: a later case that solved replaced it, so a pile that is not
++          // stable in one case could show the P_cr of another.
++          if (res.fail) { if (!govResult || !govResult.fail) { governing = cl; govResult = res; } }
++          else if (govResult && govResult.fail) { /* a failed case already governs */ }
+@@ -18746 +19009 @@ function App() {
+-            if (!govResult || govResult.fail || govResult.none || (govResult.Pcr != null && res.Pcr < govResult.Pcr)) {
++            if (!govResult || govResult.none || (govResult.Pcr != null && res.Pcr < govResult.Pcr)) {
+@@ -18805,26 +19068,6 @@ function App() {
+-    if (pyOK && Iv.Plat > 0 && pyRes.headDefl_in > 0 && !(I.pyKrot > 0)) {
+-      const EIv = pyRes.EIcased_used; // kip-in^2
+-      const Mh = (I.solverHead === "fixed" ? 0 : (I.pyMhead || 0)) * 12; // kip-in
+-      let Lin;
+-      // Same head-condition branch as the LPILE-entered path (see the buckling block):
+-      //   free  -> delta = V L^3/(3 EI)   ; fixed -> delta = V L^3/(12 EI)
+-      // A fixed head develops its own reaction moment, so an applied M is not an input
+-      // there and Mh is used only on the free branch.
+-      if (I.solverHead === "fixed") {
+-        Lin = Math.pow(12 * EIv * pyRes.headDefl_in / Iv.Plat, 1 / 3);
+-      } else if (Math.abs(Mh) < 1e-9) {
+-        Lin = Math.pow(3 * EIv * pyRes.headDefl_in / Iv.Plat, 1 / 3);
+-      } else {
+-        const f = Lq => Iv.Plat * Lq * Lq * Lq / (3 * EIv) + Mh * Lq * Lq / (2 * EIv) - pyRes.headDefl_in;
+-        let lo = 0.01, hi = 2400;
+-        if (f(lo) * f(hi) <= 0) {
+-          for (let it = 0; it < 80; it++) { const mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; }
+-          Lin = (lo + hi) / 2;
+-        } else Lin = Math.pow(3 * EIv * pyRes.headDefl_in / Iv.Plat, 1 / 3);
+-      }
+-      // Same rule as the LPILE path: a match is only meaningful when the equivalent
+-      // cantilever is LONGER than the unsupported span. Clamping a negative Lf to 0
+-      // would silently assert fixity AT the mudline (unconservative). Reject instead.
+-      const _LfRaw = Lin / 12 - (I.solverFree || 0);
+-      pyMatchedLf = (isFinite(_LfRaw) && _LfRaw >= 0.5) ? _LfRaw : null;
+-    }
++    if (pyOK) pyMatchedLf = pyMatchedLfOf(I, Iv.Plat, pyRes.headDefl_in, pyRes.EIcased_used, I.pyMhead);   // PDLF
++    // PDVU: the largest shear along the pile: p-y, or the slope of the linear estimate's moment diagram; typed-in moments: head shear only
++    const vPk = (() => { const o = { pyVmax: null, zVmax: null };
++      if (pyOK) pyRes.records.forEach(q => { if (o.pyVmax == null || Math.abs(q.shear) > o.pyVmax) { o.pyVmax = Math.abs(q.shear); o.zVmax = q.depth - (I.solverFree || 0); } });
++      else if (I.lateralSource === "solver" && solved.M) for (let k = 1; k < solved.M.length; k++) { const v = Math.abs(solved.M[k] - solved.M[k - 1]) / solved.dz; if (o.pyVmax == null || v > o.pyVmax) { o.pyVmax = v; o.zVmax = (k - 0.5) * solved.dz; } }
++      return o; })();
+@@ -18843,0 +19087 @@ function App() {
++      ...vPk,   // PDVU
+@@ -18953 +19197 @@ function App() {
+-  }, [I, activeLayers, solved, pyRowsRaw, pyBiaxRaw, pcr, actDir && actDir.axis, actDir && actDir.V, actHpWeb, lpileParse]);
++  }, [I, activeLayers, solved, pyRowsRaw, pyBiaxRaw, pcr, actDir && actDir.axis, actDir && actDir.V, actHpWeb, lpileParse, frameSig]);
+@@ -18958 +19202 @@ function App() {
+-  }, [I, activeLayers, solved, pyRes, pcr, pyRowsEval, lpileParse]);   // F43: lpileParse (uncased demand, Input Mmax)
++  }, [I, activeLayers, solved, pyRes, pcr, pyRowsEval, lpileParse, frameSig]);   // F43: lpileParse (uncased demand, Input Mmax)
+@@ -20323 +20567,2 @@ function App() {
+-      /*#__PURE__*/React.createElement(RptCheck, { pass: t.t2_pass, eq: `\\text{interaction}=${fmt(t.interaction, 3)}\\ ${t.t2_pass ? "\\le" : ">"}\\ 1.0` }),
++      /*#__PURE__*/React.createElement(RptCheck, { pass: t.t2_pass, eq: t.nlFail ? `\\text{nonlinear p-y solve did not reach }\\delta_T\\text{: NG}` : `\\text{interaction}=${fmt(t.interaction_gov, 3)}\\ ${t.interaction_gov <= 1 ? "\\le" : ">"}\\ 1.0${t.nlGov ? "\\quad\\text{(nonlinear p-y governs, step 4)}" : ""}` }),
++      React.createElement("div", { className: "text-[10px] text-slate-500 mb-2 leading-snug" }, pdT2Note(t)),   // PDT2
+@@ -20334,2 +20579,3 @@ function App() {
+-          ["Difference:", "unlike the linear MassDOT-basis solve above, this runs on the project soil profile and full nonlinear curves, so it may diverge from the tabulated Pu, which is expected."],
+-          ["Use:", "this is the honest check for the scoured condition, where the exposed length is unbraced."]] }),
++          ["Difference:", "this uses the full nonlinear curves (and the project soil profile when selected), so its moment can be larger or smaller than the constant-modulus one."],
++          ["Layers:", "in a layered profile each layer below the first takes its equivalent depth from the soil above it (Georgiadis 1983), as in Module 02."],
++          ["Use:", "the larger of the two interactions is the Tier 2 check."]] }),
+@@ -20344,0 +20591 @@ function App() {
++          t.interaction_nl != null && React.createElement("tr", { style: { borderTop: "1px solid #eef2f6" } }, React.createElement("td", { className: "py-0.5 text-slate-500" }, "Nonlinear interaction"), React.createElement("td", { className: "py-0.5 text-right text-slate-500", colSpan: 2 }, fmt(t.Pu_dem, 0) + "/" + fmt(t.Pr, 0) + " + 8/9 [" + fmt(t.Muy_nl || 0, 1) + "/(" + fmt(t.thetaWeak, 2) + " \u00d7 " + fmt(t.Mry, 1) + ") + " + fmt(t.Mux_nl || 0, 1) + "/(" + fmt(t.thetaStrong, 2) + " \u00d7 " + fmt(t.Mrx, 1) + ")] = " + fmt(t.interaction_nl, 3))),
+@@ -20561 +20808 @@ function App() {
+-    status: (() => { const hs = r.hpileStruct; if (r.lateralNoConv) return false; if (!hs.hasStickup || hs.buckMethod !== "pcrit") return hs.comb_pass2; return (pcr && pcr.ok) ? true : null; })(),
++    status: (() => { const hs = r.hpileStruct; if (r.lateralNoConv) return false; return hs.comb_pass2; })(),   // PDST (2026-12-24): with P-crit too (null until computed); before, always OK once P_cr was computed
+@@ -20613 +20860 @@ function App() {
+-      /*#__PURE__*/React.createElement("div", { className: "text-[9px] text-slate-400 mt-1" }, "V\u1d64 taken as the pile-head lateral shear from the p\u2013y analysis."));
++      /*#__PURE__*/React.createElement("div", { className: "text-[10px] text-slate-500 mt-1" }, hs.VuPile != null ? "V\u1d64 is the largest shear along the pile from the lateral analysis" + (hs.zVu != null ? ": " + fmt(hs.Vu, 1) + " kip at " + fmt(hs.zVu, 1) + " ft below grade (head shear " + fmt(hs.VuHead, 1) + " kip)." : ": here the head shear, " + fmt(hs.VuHead, 1) + " kip.") : "V\u1d64 is the head shear: with a typed-in moment there is no shear diagram. Check the shear along the pile from the analysis the moment came from."));
+@@ -20631 +20878,2 @@ function App() {
+-      /*#__PURE__*/React.createElement(RptCheck, { pass: hs.strTension_pass, eq: `\\phi P_n=\\min(${fmt(hs.phiPn_ty,0)},${fmt(hs.phiPn_tu,0)})=${fmt(hs.phiPn_tension,0)}\\ \\text{kip}\\ ${hs.strTension_pass?"\\ge":"<"}\\ T_u=${fmt(hs.Tu,0)}\\ \\text{kip}` }));
++      /*#__PURE__*/React.createElement(RptCheck, { pass: hs.strTension_pass, eq: `\\phi P_n=\\min(${fmt(hs.phiPn_ty,0)},${fmt(hs.phiPn_tu,0)})=${fmt(hs.phiPn_tension,0)}\\ \\text{kip}\\ ${hs.strTension_pass?"\\ge":"<"}\\ T_u=${fmt(hs.Tu,0)}\\ \\text{kip}` }),
++      React.createElement(PdTfBlock, { r, I }));
+@@ -21182,2 +21430,2 @@ function App() {
+-    code: "AASHTO 6.12.2.2.3 · round HSS",
+-    status: r.flex.pass,
++    code: "AASHTO 6.12.2.2.3, 6.12.1.2.3c · round HSS",
++    status: r.flex.pass && (!r.casShear || r.casShear.pass),
+@@ -21227 +21475 @@ function App() {
+-  }), React.createElement(PdWorkedIn, { I: I, items: [{ mod: "02", txt: "M_max", title: "Lateral Analysis \u2014 Maximum Moment" }] }))), /*#__PURE__*/(I.pileType === "micropile") && React.createElement(Module, {
++  }), React.createElement(PdCasShearBlock, { r }), React.createElement(PdWorkedIn, { I: I, items: [{ mod: "02", txt: "M_max, V_u", title: "Lateral Analysis \u2014 Maximum Moment" }] }))), /*#__PURE__*/(I.pileType === "micropile") && React.createElement(Module, {
+@@ -21391 +21639 @@ function App() {
+-    tex: `M_r=\\phi_c M_{SB}(P_u)=${fmt(r.cfst.Mr_cfst, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
++    tex: `M_r=\\phi_c M_{SB}(P_u/\\phi_c)=${fmt(r.cfst.Mr_cfst, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
+@@ -21409,2 +21657,2 @@ function App() {
+-    /*#__PURE__*/React.createElement(DerivLine, { label: "Nominal moment capacity @ Pu (stability curve)", tex: `M_{SB}(P_u)=${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
+-    /*#__PURE__*/React.createElement(DerivLine, { label: "Factored moment capacity", tex: `M_r=\\phi_c\\,M_{SB}(P_u)=${fmt(r.cfst.phi_c_cfst, 2)}(${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)})=${fmt(r.cfst.Mr_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
++    /*#__PURE__*/React.createElement(DerivLine, { label: "Nominal moment capacity at P_u/\u03c6_c (stability curve)", tex: `M_{SB}(P_u/\\phi_c)=M_{SB}(${fmt(r.cfst.Pu_cfst / r.cfst.phi_c_cfst, 0)})=${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
++    /*#__PURE__*/React.createElement(DerivLine, { label: "Factored moment capacity", tex: `M_r=\\phi_c\\,M_{SB}(P_u/\\phi_c)=${fmt(r.cfst.phi_c_cfst, 2)}(${fmt(r.cfst.Mr_cfst / r.cfst.phi_c_cfst, 1)})=${fmt(r.cfst.Mr_cfst, 1)}\\text{ kip}\\cdot\\text{ft}` }),
+```

@@ -8,7 +8,7 @@ import { test, ROOT, loadShared } from './harness.mjs';
 
 const FILE = path.join(ROOT, 'Pile Designer.html');
 const NAMES = ['computeAll', 'computeCapDist', 'computeCapDistAt', 'caseLoadList', 'stemTopZ', 'pdFrameMoments', 'pdFrameOn', 'pdCapNote', 'pupUpliftRow', 'iabNonlinearSolve', 'iabLayeredSoilAt', 'IAB_SECTIONS',
-  'MASSDOT_IAB', 'pyGeorgiadis', 'pyMatchedLfOf', 'pyVmaxOf', 'pmRowSummary', 'DEFAULT_INPUTS'];
+  'MASSDOT_IAB', 'pyGeorgiadis', 'pyMatchedLfOf', 'pyVmaxOf', 'pmRowSummary', 'DEFAULT_INPUTS', 'pdUni', 'pdRaw', 'PD_SUB_RE', 'pdPmEnv', 'pdCapOff', 'pdrPM', 'hpInteract'];
 function loadPage() {
   const lines = fs.readFileSync(FILE, 'utf8').split('\n');
   let a = -1;
@@ -127,4 +127,31 @@ test('PDFH: fixed heads: 4 piles at 4 ft, V 20 kip and M_h 78.5 kip-ft per pile 
   assert.ok(dist().piles.every(p => p.axial === 100));
   assert.equal(P.pdFrameOn({ ...I, groupFixedMom: false }), false); assert.equal(P.pdFrameOn({ ...I, solverHead: 'free' }), false); assert.equal(P.pdFrameOn(I), true);
   const y = P.pdFrameMoments({ ...I, groupCases: [{ ...I.groupCases[0], mags: { 1: { P: 400, Vx: -30, Vy: 40 } } }] }, {}, () => 50)[7]; near(y.My, -4 * 50 * 0.6, 1e-9, 'signs'); near(y.Mx, 4 * 50 * 0.8, 1e-9, 'signs');
+});
+
+// ---------- display (no result changes) ----------
+test('PDSB: symbols read as base + subscript; file names, case names and plain words are left alone', () => {
+  const f = t => P.pdUni(t).replace(P.PD_SUB_RE, (q, a, b, c) => `${a}${b}<${c.replace(/[{}]/g, '')}>`);
+  for (const [a, b] of [['M_u', 'M<u>'], ['φPn ≥ Pu', 'φP<n> ≥ P<u>'], ['φstat·Rn', 'φ<stat>·R<n>'], ['L_b,eff', 'L<b,eff>'], ['M\u2098\u2090\u2093', 'M<max>'], ['F\u1d67A', 'F<y>A'], ['F\u1d67b', 'F<yb>'], ['P\u1d04\u0280', 'P<cr>'],
+    ['ℓ_d', 'ℓ<d>'], ['EI/h\u2090', 'EI/h<a>']]) assert.equal(f(a), b, a);
+  for (const t of ['my_pile_file', 'case_1.json', 'HP12x53_v2', 'As built, by others', 'Pier 2, Abut. 1', '(M+V)/2']) assert.equal(f(t), t, t);
+  P.pdRaw({ projBy: 'Lu', loadCases: [{ name: 'Pu max' }] }); assert.equal(P.pdUni('Lu'), 'Lu', 'initials as typed'); assert.equal(P.pdUni('Pu max'), 'Pu max'); assert.equal(P.pdUni('Lu = 3'), 'L_u = 3'); P.pdRaw({}); assert.equal(P.pdUni('Lu'), 'L_u');
+});
+
+test('PDPM: every corner of the drawn envelope has D/C = 1.0 by the equation of the check', () => {
+  for (const compact of [true, false]) { const env = P.pdPmEnv(compact); assert.equal(env.length, compact ? 3 : 2);
+    for (const [x, y] of env) near(P.hpInteract(y, x, compact).ratio, 1, 1e-12, `${compact} ${x},${y}`);
+    for (let i = 1; i < env.length; i++) near(P.hpInteract((env[i - 1][1] + env[i][1]) / 2, (env[i - 1][0] + env[i][0]) / 2, compact).ratio, 1, 1e-12, 'middle of a side'); }
+});
+
+test('Report, combined loading: the substituted fractions add up to the D/C of the check', () => {
+  const val = t => { const F = t.replace(/\\frac\{([\d.]+)\}\{(?:([\d.]+)|2\(([\d.]+)\))\}/g, (q, a, b, c) => ` (${a}/${b || `(2*${c})`}) `).replace(/\\left\(/g, '*(').replace(/\\right\)/g, ')').replace(/\) {2}\(/g, ')*('); return Function('return ' + F)(); };
+  for (const [Pu, compact] of [[140, false], [140, true], [30, true]]) { const h = P.hpInteract(Pu / 329, 69.5 / 266.2, compact); near(val(P.pdrPM(h.branch, Pu, 329, [69.5, 266.2])[1]), h.ratio, 1e-9, h.branch); }
+  const b = P.hpInteract(140 / 329, 60 / 266.2 + 20 / 120, true); near(val(P.pdrPM(b.branch, 140, 329, null, { Mux: 60, Mrx: 266.2, Muy: 20, Mry: 120 })[1]), b.ratio, 1e-9, 'two axes');
+});
+
+test('PDGP: piles with their centre outside the cap outline are listed', () => {
+  const piles = [{ id: 1, xg: 0, yg: 0 }, { id: 2, xg: 4, yg: 0 }, { id: 3, xg: 9, yg: 0 }];
+  assert.deepEqual([...P.pdCapOff({ capL: 10, capW: 6, capCx: 3, capCy: 0 }, piles)].map(p => p.id ?? p), [3]);
+  assert.equal(P.pdCapOff({ capL: 14, capW: 6, capCx: 4, capCy: 0 }, piles).length, 0);
 });

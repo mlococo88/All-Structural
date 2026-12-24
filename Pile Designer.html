@@ -1568,7 +1568,10 @@ const PD_UNI = "\u2090a\u2091e\u2095h\u2097l\u2098m\u2099n\u2092o\u209ap\u209bs\
 /* Symbols typed without an underscore ("φc", "φMn", "Fy", "bf"): only this list, as whole words */
 const PD_SYM = /(^|[^A-Za-z0-9_\u0370-\u03ff'\u2032])(?:(\u03c6)(cc|cu|c|f|v|t|y|u|TC|TU|CC|CU|stat|up|geo|da|dyn|b)|(\u03c6?)([MVRT][nru]|P[nrueo]|F(?:y|u|cr)|fy|t[wf]|bf|A[gb]|[IrZS][xy]|L[uf]))(?![A-Za-z0-9_'\u2032])/g;
 const pdSym = t => t.replace(PD_SYM, (q, p, a, b, c, d) => a ? p + a + "_" + b : p + c + d[0] + "_" + d.slice(1));
-const pdUni = t => pdSym(t).replace(/([A-Za-z\u0391-\u03c9])([\u2090-\u209c\u1d62-\u1d67\u1d47\u1d48\u1da0\u1d00\u0299\u1d04\u1d1b\u0280]+)([a-z]{1,2}(?![A-Za-z]))?/g, (q, a, b, z) => a + "_{" + ([...b].map(c => PD_UNI[PD_UNI.indexOf(c) + 1] || c).join("") + (z || "")).replace("vv", "w").replace(/^C[Rr]$/, "cr").replace(/^C$/, a === "\u03c6" ? "c" : "C") + "}");
+/* names the user types (project, initials, load cases, loads) are shown as typed: "Lu" can be a person */
+let PD_RAW = new Set();
+const pdRaw = I => { PD_RAW = new Set([I.projName, I.projNum, I.projSubject, I.projBy, I.projChk, ...(I.loadCases || []), ...(I.groupCases || []), ...(I.loadPoints || [])].map(x => String(x && typeof x === "object" ? x.name : x == null ? "" : x).trim())); };
+const pdUni = t => PD_RAW.has(t.trim()) ? t : pdSym(t).replace(/([A-Za-z\u0391-\u03c9])([\u2090-\u209c\u1d62-\u1d67\u1d47\u1d48\u1da0\u1d00\u0299\u1d04\u1d1b\u0280]+)([a-z]{1,2}(?![A-Za-z]))?/g, (q, a, b, z) => a + "_{" + ([...b].map(c => PD_UNI[PD_UNI.indexOf(c) + 1] || c).join("") + (z || "")).replace("vv", "w").replace(/^C[Rr]$/, "cr").replace(/^C$/, a === "\u03c6" ? "c" : "C") + "}");
 const PD_SUB_TAGS = { div: 1, span: 1, p: 1, b: 1, strong: 1, i: 1, em: 1, li: 1, td: 1, th: 1, h1: 1, h2: 1, h3: 1, h4: 1, label: 1, dt: 1, dd: 1, button: 1, a: 1, summary: 1, small: 1 };
 if (typeof React.createElement === "function" && !React.createElement.pdSub) {
   const ce = React.createElement;
@@ -14217,7 +14220,7 @@ function stemTopZ(I) {
 /* PDFH (2026-12-24): fixed pile heads. A pile head that can't rotate puts its head moment M_h into the cap, and the cap can only balance it with more
    push and pull in the piles (the portal-frame couple). The sum n M_h is added to the overturning of each group case as its own load line, about the axis
    the shear bends: Delta M_y = n M_h V_x/V, Delta M_x = n M_h V_y/V. M_h = the head moment of the fixed-head lateral solution at the average shear
-   V/n, the average axial load and the average p-multiplier. Statics; AASHTO LRFD 10th Ed. 10.7.2.4 / 10.7.3.9 require the head condition to be considered.
+   V/n, the average axial load and the average p-multiplier. Statics of the cap; the fixed-head lateral solution is the one of the p-y module (AASHTO LRFD 10th Ed. 10.7.2.4).
    Before: pinned heads were assumed in the axial distribution even with the fixed head selected. Optional saved field groupFixedMom (missing = on).
    PD_FRAME = { [group case id]: line } is set by the app before anything is distributed; null (pinned heads, off, Node tests) = no line. */
 let PD_FRAME = null;
@@ -18998,6 +19001,7 @@ function App() {
     return { pyRes: Object.assign({}, ev[g].res, { pmAuto: info }, pyRowsRaw.ax ? { hpAx: pyRowsRaw.ax } : {}), R: otherNG.length ? Object.assign({}, ev[g].R, { allPass: false, pmOtherRowNG: otherNG }) : ev[g].R, info };
   }, [I, activeLayers, solved, pyRowsRaw, pyBiaxRaw, pcr, actDir && actDir.axis, actDir && actDir.V, actHpWeb, lpileParse, frameSig]);
   const pyRes = pyRowsEval ? pyRowsEval.pyRes : pyResSingle;
+  pdRaw(I);   // PDSB
   const r = useMemo(() => {
     if (pyRowsEval) return pyRowsEval.R;
     return computeAll(I, rOptsFor(pyRes));

@@ -11,9 +11,14 @@ Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log fo
 
 ## Open
 
-- **Pile Designer — open items (review 2026-10-20, see scratchpad pdrev/review.md):** Nordlund/β/CPT/rock-socket static methods; t-z / q-z neutral plane analysis (C3.11.8 recommends it over the simplified one built 2026-12-22, PDNP; its reference, FHWA GEC 12 / Hannigan et al. 2016, is not in the local library), downdrag settlement (10.7.2.5) and group settlement (10.7.2.3); battered piles; pipe, concrete-filled and prestressed piles; liquefaction/seismic; pier pile-cap design (no tool covers it); §6 work for H-pile modules 01/03–09; P-M figures; interactive figures like the abutment's.
+- **Pile Designer — open items (review 2026-10-20, see scratchpad pdrev/review.md):** Nordlund/β/CPT/rock-socket static methods; t-z / q-z neutral plane analysis (C3.11.8 recommends it over the simplified one built 2026-12-22, PDNP; its reference, FHWA GEC 12 / Hannigan et al. 2016, is not in the local library), downdrag settlement (10.7.2.5) and group settlement (10.7.2.3); battered piles; pipe, concrete-filled and prestressed piles; liquefaction/seismic; pier pile-cap design (no tool covers it); §6 work for H-pile modules 01/03–09; interactive figures like the abutment's (the interaction figure was rebuilt 2026-12-24, PDPM).
   - Proposed (overnight run 2026-12-08, awaiting engineer): these are new features, not fixes, and each needs its own scope decision. Suggested order, highest value first: (3) Nordlund and β static methods for H-piles in sand (10.7.3.8.6), so the SPT method is no longer the only one; (5) the rest (pipe and prestressed piles, battered piles, seismic, pier cap) as separate tools or modules.
   - Engineer 2026-12-08: **keep all as future updates** (none built now). Overnight run 2026-12-22 (engineer: address the open items of all apps): built as options, off by default: group uplift (PDHU, fix log); simplified neutral plane and drag load (PDNP, fix log). Also built: the resistance-against-depth figure (PDRD, display only).
+
+- **From the review of 2026-12-24 (fix log, same date), not changed:**
+  - [CALC] The H-pile's own weight is not in the axial demand (HP14×117, 60 ft: 7 kip before load factors). Suggested: an option, off by default, as the micropile note.
+  - [CALC] Cyclic p-y curves exist for sand and soft clay only; stiff clay and weak rock stay static with cyclic loading on. The tool says so. Suggested: add the Welch & Reese (1972) cyclic form for stiff clay when a benchmark is available.
+  - Projects saved with z typed for loads at the cap top: z is measured from the pile heads (cap bottom), so z = 0 leaves out V × cap thickness. The tool can't tell which was meant; it says how z is measured.
 
 ## Notes from other chats
 
