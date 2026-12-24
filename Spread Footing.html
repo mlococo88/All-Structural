@@ -174,6 +174,8 @@ body.sfdStale .tabbar button:not([data-tab="tab-manual"])::after{content:" \26A0
 #v3dcanvas:active{cursor:grabbing}
 .v3d-panel{position:absolute;background:rgba(255,255,255,0.94);border:1px solid #99a;font-size:11px;padding:6px 8px}
 .v3d-controls{top:8px;left:8px;max-width:210px}
+/* SFUI: on a phone the controls and the legend stand below the view, not over it (the canvas gives the view's height: v3dHt) */
+@media screen and (max-width:600px){#v3dwrap#v3dwrap{height:auto}#v3dwrap #v3dcanvas,#v3dwrap #v3dLeaders{height:380px!important}#v3dwrap .v3d-controls,#v3dwrap .v3d-legend,#v3dwrap .v3d-hint{position:static;max-width:none;border-width:1px 0 0}#v3dwrap .v3d-inspect{top:8px;bottom:auto}}
 .v3d-controls label{display:block;margin:2px 0;cursor:pointer;font-family:inherit}
 .sfdwNotes{margin:4px 0 6px;font-size:12px}.sfdwNotes>summary{cursor:pointer;color:#1f4e8c;padding:2px 0}
 /* SFUI (2026-12-24): input and output layout (screen only) */
@@ -2164,7 +2166,7 @@ function sfdLrView(){
 function sfdLrPick(i){
  SEL.asdLr=i;
  const P=document.getElementById('outputPanel'),st=P?P.scrollTop:0,wy=window.scrollY;
- renderBearing();renderStability();renderPlots();syncSelTo3D('asd');
+ renderBearing();renderStability();renderPlots();sfdSubTabs();syncSelTo3D('asd');
  {const c=document.getElementById('o-cb-ped');if(c)renderPedCb(c.querySelector('.secbody'));}   /* SFPC: card 2.6 follows the selection */
  if(P)P.scrollTop=st;if(!sfdPanelLayout())window.scrollTo(0,wy);
 }
@@ -2402,11 +2404,29 @@ function renderDashboard(){
    sfd_dashCollapsed_v1 ('1' = collapsed; absent = open); not in the project, the autosave or the export. */
 const SFDC={key:'sfd_dashCollapsed_v1',mq:window.matchMedia?window.matchMedia('screen and (min-width:1200px)')/* SFLB: was 1500px */:null,open:new Map(),coll:false};
 try{SFDC.coll=localStorage.getItem(SFDC.key)==='1';}catch(e){}
+/* SFUI (2026-12-24): "P_u" in running text shown as P with a subscript. SFUS: the symbol, then its subscript ("n,max" whole; in "e_x, e_y"
+   and "A_v,A_s" the comma ends it). On screen (sfdSubText) the "_" stays in the text, not shown (class sfU): names are looked up by their
+   text; sfxWalk puts it back before it reads a tab. The Report (sfusReport) gets the $…$ notation shared/report.js sets. Display only. */
+const SFUS=/([A-Za-z\u0370-\u03ff\u2113\u2032|])_([A-Za-z0-9]+(?:,[A-Za-z\u03b8]+(?![A-Za-z_]))*|[\u03b1-\u03c9])/g;
 function sfdSubText(e){
- const W=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),L=[];while(W.nextNode())L.push(W.currentNode);
- L.forEach(x=>{const s=x.nodeValue,re=/([A-Za-z\u0370-\u03ff\u2113])_([A-Za-z0-9]+(?:,[A-Za-z]+)*)/g;let i=0,m,f=null;
+ const W=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),L=[];while(W.nextNode()){const x=W.currentNode;if(x.nodeValue.includes('_')&&!x.parentElement.closest('.katex,svg,script,style,textarea,option'))L.push(x);}
+ L.forEach(x=>{const s=x.nodeValue,re=new RegExp(SFUS);let i=0,m,f=null;
   while((m=re.exec(s))){f=f||document.createDocumentFragment();f.appendChild(document.createTextNode(s.slice(i,m.index+1)));f.appendChild(el('span','sfU','_'));const q=document.createElement('sub');q.textContent=m[2];f.appendChild(q);i=re.lastIndex;}
   if(f){f.appendChild(document.createTextNode(s.slice(i)));x.replaceWith(f);}});}
+function sfusReport(M){   /* a copy: the steps and topics are the tabs' own objects. Links ([[…]], §id) and notation already set are left as they are */
+ const T=t=>typeof t==='string'&&t.includes('_')?t.split(/(\[\[[^\]]+\]\]|\$[^$]+\$|§[A-Za-z][\w.]*)/).map((p,i)=>i%2?p:p.replace(SFUS,'$1$$_{$2}$$')).join(''):t;
+ const D=v=>typeof v==='string'?T(v):Array.isArray(v)?v.map(D):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,D(x)])):v;
+ const C=c=>c&&typeof c==='object'?{...c,t:T(c.t)}:T(c),P=t=>t&&{...t,title:T(t.title),ref:T(t.ref),...(t.res?{res:{...t.res,label:T(t.res.label)}}:{})};
+ const I=it=>{const o={...it};['title','caption','text'].forEach(k=>{if(o[k])o[k]=T(o[k]);});
+  if(it.topic)o.topic=P(it.topic);if(it.topics)o.topics=it.topics.map(P);
+  if(it.steps)o.steps=it.steps.map(s=>({...s,label:T(s.label),ref:T(s.ref),...(s.note?{note:D(s.note)}:{})}));
+  if(it.head)o.head=it.head.map(C);
+  if(it.rows)o.rows=it.type==='kv'?it.rows.map(r=>[T(r[0]),T(r[1]),...r.slice(2)]):it.rows.map(r=>Array.isArray(r)?r.map(C):{...r,cells:r.cells.map(C)});
+  return o;};
+ return {...M,sections:M.sections.map(s=>({...s,note:T(s.note),subs:(s.subs||[]).map(q=>({...q,title:T(q.title),items:(q.items||[]).map(I)}))}))};
+}
+/* SFUI: the status word of a row, the same on the dashboard and in the Report: INFO = a value is reported (a factor of safety, a ratio) but not checked; N/A = no value */
+const sfdStWord=x=>x.st==='na'&&((x.dc!=null&&!isNaN(x.dc))||/FS = [\d.]+/.test(x.val))?'INFO':{pass:'PASS',fail:'FAIL',warn:'REVIEW',na:'N/A'}[x.st]||'N/A';
 function sfdDashDecorate(){
  let rows=[];try{rows=sfdResultRows();}catch(e){rows=[];}
  const byChip=new Map(rows.map(r=>[r.chip,r]));
@@ -2439,7 +2459,7 @@ function sfdDashDecorate(){
  $$('#dashboard .chip').forEach(c=>{const nm=c.querySelector('.cn'),m=/^(.*?)(\s\((?:ACI|ASCE|IBC|AASHTO)[^)]*\))$/.exec(nm.textContent);
   if(m){nm.textContent=m[1];nm.appendChild(el('span','sfdCnR'));nm.lastChild.textContent=m[2];}
   c.querySelectorAll('.cn,.cv,.sfdChR').forEach(sfdSubText);
-  const cs=c.querySelector('.cs'),sr=c.querySelector('.sfdChR');if(c.classList.contains('na')&&sr&&sr.textContent)cs.textContent='INFO';});   /* a value that is reported, not checked */
+  const r=byChip.get(c);if(r&&c.classList.contains('na'))c.querySelector('.cs').textContent=sfdStWord({st:'na',val:c.querySelector('.cv').textContent,dc:r.dc});});
  const n=$('#sfdDashCnt'),any=$$('#dashboard .chip').length;
  if(n)n.innerHTML=(cnt.fail?'<span class="sfdCf">'+cnt.fail+' FAIL</span>':'')+(cnt.warn?'<span class="sfdCw">'+cnt.warn+' REVIEW</span>':'')+(any&&!cnt.fail&&!cnt.warn?'<span class="sfdCp">no FAIL</span>':'');
 }
@@ -5064,7 +5084,7 @@ function sfrModel(){
   const bc=P2.bandChk;
   if(bc&&bc.applies)subs.push({title:'Short-direction band reinforcement (advisory)',items:[{type:'steps',scope:'band',steps:[
    S({id:'gs',label:'Banded fraction',sym:'\\gamma_{s}',eq:'\\frac{2}{\\beta + 1}',sub:'\\frac{2}{'+sfrN(bc.beta,3)+' + 1}',value:bc.gs,unit:'',d:3,ref:'ACI 318-19 13.3.3.3'}),
-   S({id:'req',label:'Steel required in the '+sfrN(bc.shortDim)+' ft band',sym:'\\gamma_{s} A_{s}',eq:'',sub:sfrN(bc.gs,3)+'\\cdot'+sfrN(bc.AsTot,3),value:bc.AsBandReq,unit:'in^{2}',note:'uniform layout delivers '+sfrN(bc.AsBandProv,3)+' in² in the band'+(bc.ok?'':' (less: concentrate bars in the band)')})]},
+   S({id:'req',label:'Steel for the '+sfrN(bc.shortDim)+' ft band'+(bc.bandW<bc.shortDim-0.005?' ('+sfrN(bc.bandW)+' ft of it on the footing)':''),sym:'\\gamma_{s} A_{s}',eq:'',sub:sfrN(bc.gs,3)+'\\cdot'+sfrN(bc.AsTot,3),value:bc.AsBandReq,unit:'in^{2}',note:'uniform layout delivers '+sfrN(bc.AsBandProv,3)+' in² in the band'+(bc.ok?'':' (less: concentrate bars in the band)')})]},
    ...sfrNL('Advisory: the tool distributes the bars uniformly and takes no band-steel input.',[sfrCombined()?['Combined footing:','13.3.3.3 is a rule for two-way isolated footings (13.3.3); this footing carries '+R.peds.length+' bearing elements, a combined footing (13.3.4, designed under Chapter 8), so the band is shown for information only.']:null])]});
   if(P2.covChk){const st=P2.covChk.rows.filter(z=>z.applies).map(z=>S({id:'cov'+z.k,label:z.label+' (min '+sfrN(z.min)+' in)',sym:'c_{'+z.k+'}',eq:'',sub:sfrN(z.c)+(z.ok?' \\ge ':' \\lt ')+sfrN(z.min),value:z.c,unit:'in',ok:!!z.ok}));   /* SFCV */
    subs.push({title:'Concrete cover (Table 20.5.1.3.1)',key:'S-cov',items:[sfrTopics('fcov',[{title:'Footing covers',ref:'ACI 318-19 20.5.1.3, Table 20.5.1.3.1',steps:st}])]});}
@@ -5195,12 +5215,11 @@ function sfrModel(){
    'Wall in-plane shear (ACI 318-19 11.5.4)':((P2&&P2.bearing)||[]).filter(z=>z.wall&&z.wall.applied).map(z=>'S-wd'+z.idx),   /* SFWC-2 */
    'Wall bar spacing and layers (ACI 318-19 11.7)':((P2&&P2.bearing)||[]).filter(z=>z.wall&&z.wall.applied).map(z=>'S-wd'+z.idx)};
   ['Wall out-of-plane P–M (ACI 318-19 11.5.2)','Wall in-plane P–M (ACI 318-19 11.5.2)','Wall out-of-plane shear (ACI 318-19 11.5.5)','Wall ties and bar fit (ACI 318-19 11.7.4.1, 25.2.3)','Wall minimum thickness (ACI 318-19 11.3.1.1)'].forEach(k=>{W[k]=((P2&&P2.wallD)||[]).map((o,i)=>o&&o.applied?'S-wd'+i:null).filter(Boolean);});   /* SFWD-2 */   /* SFWC-3 */
-  const ST={pass:'PASS',fail:'FAIL',warn:'REVIEW',na:'N/A'};
   const RR=(typeof sfdResultRows==='function'?sfdResultRows():[]);
   const rows=RR.map(x=>{const ks=(W[sfdChipKey(x.name)]||[]).filter(k=>have.has(k));
    const dc=(x.dc==null||isNaN(x.dc))?'n/a':(isFinite(x.dc)?sfrN(x.dc,2):'\u221e'), cd=sfdRowCond(x);   /* SFDF-R */
-   if(cd)return {cells:[x.name,(cd.ratio?cd.ratio+'; ':'')+String(x.val).replace(/\$/g,''),{t:cd.cond,cls:'sfnw'},{t:ST[x.st]||'N/A',cls:x.st==='pass'?'ok':x.st==='fail'?'ng':'na'},ks.length?ks.map(k=>'[['+k+']]').join(', '):'\u2014']};
-   return {cells:[x.name,String(x.val).replace(/\$/g,''),{t:dc,n:true},{t:ST[x.st]||'N/A',cls:x.st==='pass'?'ok':x.st==='fail'?'ng':'na'},ks.length?ks.map(k=>'[['+k+']]').join(', '):'\u2014']};});
+   if(cd)return {cells:[x.name,(cd.ratio?cd.ratio+'; ':'')+String(x.val).replace(/\$/g,''),{t:cd.cond,cls:'sfnw'},{t:sfdStWord(x),cls:x.st==='pass'?'ok':x.st==='fail'?'ng':'na'},ks.length?ks.map(k=>'[['+k+']]').join(', '):'\u2014']};
+   return {cells:[x.name,String(x.val).replace(/\$/g,''),{t:dc,n:true},{t:sfdStWord(x),cls:x.st==='pass'?'ok':x.st==='fail'?'ng':'na'},ks.length?ks.map(k=>'[['+k+']]').join(', '):'\u2014']};});
   /* SFNG (2026-11-03, engineer; review C9): every NG and REVIEW item in one list, each naming what fails, linked to its work */
   const bad=RR.filter(x=>x.st==='fail'||x.st==='warn').sort((a,b)=>(a.st==='fail'?0:1)-(b.st==='fail'?0:1)).map(x=>{const ks=(W[sfdChipKey(x.name)]||[]).filter(k=>have.has(k));
    return {cells:[{t:x.st==='fail'?'NG':'REVIEW',cls:x.st==='fail'?'ng':'na'},x.name,String(x.val).replace(/\$/g,''),ks.length?ks.map(k=>'[['+k+']]').join(', '):'\u2014']};});
@@ -5315,14 +5334,18 @@ function renderReport(){
  let M;
  try{
  sfpDrawHidden();   /* SFAC: the plots of hidden tabs, which sfxApply reads */
- try{M=sfovReport(sfroOrder(sfdPcReport(sfdLrReport(sfxApply(sfrModel())))));}catch(e){T.innerHTML='<div class="errbox">Report error: '+sfEsc(e&&e.message)+'</div>';SFRP.api=null;SFRP.doc=null;return;}   /* SFRO: the design order (display only) */
+ try{M=sfusReport(sfovReport(sfroOrder(sfdPcReport(sfdLrReport(sfxApply(sfrModel()))))));}catch(e){T.innerHTML='<div class="errbox">Report error: '+sfEsc(e&&e.message)+'</div>';SFRP.api=null;SFRP.doc=null;return;}   /* SFRO: the design order (display only) */
  }finally{if(lrKeep!=null){SEL.asdLr=lrKeep;renderBearing();renderStability();SFPLT.skip=true;}}
  SFRP.api=SharedReport.mount(T,M,{closed:SFRP.closed,onGoto:sfrGoto,controls:sfxControls()});   /* SFRX: the Include box */
+ sfrStick();T.querySelectorAll('.rp-toc a').forEach(a=>{if(a.textContent.includes('$_{'))a.innerHTML=a.innerHTML.replace(/\$_\{([^}]*)\}\$/g,'<sub>$1</sub>');});   /* SFUS: a contents entry of a topic is set as plain text */
  SFRP.doc=SFRP.api.doc;sfxWire(T);
  /* SF-1 (2026-12-13): "Save PDF" after Print report (kept): the same report model as a PDF with bookmarks of the § sections and
     subsections, contents with page numbers and the "see §" links (shared/report-pdf.js, as the other tools); display only */
  if(window.SharedReportPdf)SharedReportPdf.attach(T,M,{file:(String((typeof state!=='undefined'&&state&&state.meta&&state.meta.project)||'').trim()||'spread-footing')+'-report'});
 }
+/* SFUI (2026-12-24): the report's bar sticks below the tab strip (sticky too); before, it covered the strip once the report was scrolled */
+function sfrStick(){const r=document.querySelector('#tab-report>.rp'),b=document.getElementById('tabbar');if(r&&b)r.style.setProperty('--rp-stick',b.offsetHeight+'px');}
+window.addEventListener('resize',sfrStick);
 /* [[tab:…]] links of the report: an output tab, or an input tab (in-…) */
 function sfrGoto(name){
  if(name.indexOf('in-')===0){sfdGotoInput(name.slice(3),'sec-'+name.slice(3));return;}
@@ -5394,6 +5417,7 @@ function sfxPlotSvg(d){
 }
 /* one rendered tab (a clone) → report items, in document order; a card title (summary) or a heading is the topic of its first item */
 function sfxWalk(root,scope,T){
+ root.querySelectorAll('.sfU').forEach(u=>{const s=u.nextSibling,p=u.parentNode;u.replaceWith('_'+(s?s.textContent:''));if(s)s.remove();p.normalize();});   /* SFUS: as written */
  const out=[];let topic=null,card='',cno='',nfig=0,k=0,ntp=0;   /* cno: the tab card number (SFRF) */
  /* a "Worked in" line: as on screen ("<value> → <tab> · <card>"; the Report links the values itself), an input echo link as printed */
  root.querySelectorAll('.wkLink').forEach(w=>{const c=w.cloneNode(true);c.querySelectorAll('a.wkA:not(.sfdInA) .wkPrt,a.sfdInA .wkScr').forEach(x=>x.remove());
@@ -5408,7 +5432,7 @@ function sfxWalk(root,scope,T){
   return c.textContent.replace(/\s+/g,' ').trim();};
  const texOf=e=>{const s=e.querySelector('.sfx-tex');return s&&e.textContent.trim()===s.textContent.trim()?s.dataset.tex:e.textContent.replace(/\$/g,'').replace(/\s+/g,' ').trim();};
  const push=it=>{if(topic){it.topic={title:topic,no:++ntp};topic=null;}it._card={no:cno,title:card};out.push(it);};
- const cellOf=v=>{if(/^(PASS|OK)\b/.test(v))return {t:v,cls:'ok'};if(/^(FAIL|NG)\b/.test(v))return {t:v,cls:'ng'};if(/^(REVIEW|N\/A)\b/.test(v))return {t:v,cls:'na'};
+ const cellOf=v=>{if(/^(PASS|OK)\b/.test(v))return {t:v,cls:'ok'};if(/^(FAIL|NG)\b/.test(v))return {t:v,cls:'ng'};if(/^(REVIEW|INFO|N\/A)\b/.test(v))return {t:v,cls:'na'};
   return /^[-−\d.,e+\s%/×()—°|=≤≥∞–]+$/.test(v)&&/\d/.test(v)?{t:v,n:true}:v;};
  /* SFIE (2026-11-05): a table is read as its grid, so a rowspan / colspan cell stays over the columns it spans. A rowspan cell is
     repeated in each row it spans (each row reads on its own); a header of several rows (the first row's rowspan) becomes one row,
@@ -5449,7 +5473,7 @@ function sfxWalk(root,scope,T){
   if(steps.length)push({type:'steps',scope,steps});};
  const dash=e=>{
   const rows=[...e.querySelectorAll('.chip')].map(c=>{const st=['pass','fail','warn','na'].find(q=>c.classList.contains(q))||'na';
-   return [txt(c.querySelector('.cn')||c),txt(c.querySelector('.cv')||c),txt(c.querySelector('.cs')||c),{t:{pass:'PASS',fail:'FAIL',warn:'REVIEW',na:'N/A'}[st],cls:st==='pass'?'ok':st==='fail'?'ng':'na'}];});
+   return [txt(c.querySelector('.cn')||c),txt(c.querySelector('.cv')||c),txt(c.querySelector('.cs')||c),{t:{pass:'PASS',fail:'FAIL',warn:'REVIEW'}[st]||c.querySelector('.cs').textContent,cls:st==='pass'?'ok':st==='fail'?'ng':'na'}];});
   const all=rows.map(r=>r.slice(0,3).join(' ')).join(' ');
   if(rows.length&&(T.newNum(all)||rows.some(r=>T.fresh(r[2]))))push({type:'table',head:['Check','Result','Detail','Status'],rows,wide:true});T.seen(all);};
  const visit=e=>{
@@ -5495,10 +5519,10 @@ function sfxEcho(){
 }
 /* the result lines the print report printed after each tab (one per dashboard chip) */
 function sfxResults(tab){
- const ST={pass:'PASS',fail:'FAIL',warn:'REVIEW',na:'N/A'},fdc=v=>(v==null||isNaN(v))?'n/a':(isFinite(v)?v.toFixed(2):'∞');
+ const fdc=v=>(v==null||isNaN(v))?'n/a':(isFinite(v)?v.toFixed(2):'∞');
  const rows=(typeof sfdResultRows==='function'?sfdResultRows():[]).filter(x=>x.tab===tab);
  if(!rows.length)return null;
- return {type:'table',wide:true,head:['Check','D/C','Reference; result','Status'],rows:rows.map(x=>{const cd=sfdRowCond(x);return [x.name+':',cd?{t:cd.cond,cls:'sfnw'}:{t:fdc(x.dc),n:true},sfrPlain((x.ref?x.ref+'; ':'')+(cd&&cd.ratio?cd.ratio+'; ':'')+String(x.val).replace(/\$/g,'')),{t:ST[x.st],cls:x.st==='pass'?'ok':x.st==='fail'?'ng':'na'}];})};   /* SFDF-R */
+ return {type:'table',wide:true,head:['Check','D/C','Reference; result','Status'],rows:rows.map(x=>{const cd=sfdRowCond(x);return [x.name+':',cd?{t:cd.cond,cls:'sfnw'}:{t:fdc(x.dc),n:true},sfrPlain((x.ref?x.ref+'; ':'')+(cd&&cd.ratio?cd.ratio+'; ':'')+String(x.val).replace(/\$/g,'')),{t:sfdStWord(x),cls:x.st==='pass'?'ok':x.st==='fail'?'ng':'na'}];})};   /* SFDF-R */
 }
 function sfxApply(model){
  const secs=model.sections;
@@ -5516,7 +5540,7 @@ function sfxApply(model){
   const items=sfxWalk(root,scope,T);
   if(items.length)s.subs.push({title:'As printed: tables, equations, notes and figures',items});
   const r=tab?sfxResults(tab):null;
-  if(r){s.subs.push({title:'Results — '+title,items:[r,{type:'note',text:'One line per dashboard check worked in this section; status = the chip’s own PASS / FAIL / REVIEW / N/A. For a factor-of-safety check, D/C = FS_target/FS.'}]});T.seen(JSON.stringify(r.rows));}};
+  if(r){s.subs.push({title:'Results — '+title,items:[r,{type:'note',text:'One line per dashboard check worked in this section; status = the chip’s own PASS / FAIL / REVIEW / INFO / N/A. For a factor-of-safety check, D/C = FS_target/FS.'}]});T.seen(JSON.stringify(r.rows));}};
  SFX_TABS.forEach(([id,title])=>add(title,id==='dash'?[$('#dashboard'),$('#warnings'),$('#consistency')]:[document.getElementById(id)],'sfx-'+id,id==='dash'?null:id));
  /* the User Manual (Include box: state.manPrint), every part in order, as the print report printed it */
  if(state.manPrint&&typeof MANUAL_ORDER!=='undefined'){
@@ -5529,7 +5553,7 @@ function sfxApply(model){
  if(ref){const RR=(typeof sfdResultRows==='function'?sfdResultRows():[]),cnt={pass:0,fail:0,warn:0,na:0};RR.forEach(x=>cnt[x.st]++);
   const verdict=(cnt.fail?cnt.fail+' of '+RR.length+' checks FAIL':'No check fails')+' · '+cnt.pass+' PASS'+(cnt.warn?' · '+cnt.warn+' REVIEW':'')+(cnt.na?' · '+cnt.na+' N/A':'');
   ref.subs.push({title:'About this report',items:[{type:'note',text:'ACI 318-19 · ASCE 7-16 · IBC 2021 · Shallow Foundation Design (spread, combined and wall footings), by Mario Lococo.'},{type:'note',text:'Verdict: '+verdict+'.'},
-   ...sfrNL('Each result section ends with the result lines of its checks (one per dashboard chip; status = the chip’s own PASS / FAIL / REVIEW / N/A).',[['Factor-of-safety check:','D/C = FS_target/FS.'],['§ links:','where a value is used away from where it is worked, a § link gives the section where it is worked.'],['Units:','kips, ft, ksf unless noted.']])]});}
+   ...sfrNL('Each result section ends with the result lines of its checks (one per dashboard chip; status = the chip’s own PASS / FAIL / REVIEW / INFO / N/A).',[['Factor-of-safety check:','D/C = FS_target/FS.'],['§ links:','where a value is used away from where it is worked, a § link gives the section where it is worked.'],['Units:','kips, ft, ksf unless noted.']])]});}
  return model;
 }
 /* SFQC (2026-11-05): the four footing-corner pressures in the Report (governing combination, [[S-bp]]): the same values and table
@@ -6517,9 +6541,11 @@ function sfdMarkOod(id,bad){
  if(!bad&&b)b.remove();
  const btn=document.querySelector('#tabbar button[data-tab="'+id+'"]');if(btn)btn.classList.toggle('sfdTabErr',!!bad);}
 /* run renderers ([ids, name, fn]); afterwards each tab they draw is marked out of date while any renderer's last run on it failed */
+function sfdSubTabs(){SFX_TABS.forEach(([id])=>{const T=document.getElementById(id);if(T&&id!=='dash')sfdSubText(T);});sfdSubText($('#inputPanel'));}   /* SFUS */
 function sfdRunAll(list){
  const ran=new Set();list.forEach(([ids,name,fn])=>{(typeof ids==='function'?ids():ids||[]).forEach(id=>{ran.add(id);SFD_OOD.delete(id+'|'+name);});});
  list.forEach(([ids,name,fn])=>sfdRun(ids,name,fn));
+ sfdSubTabs();
  ran.forEach(id=>sfdMarkOod(id,[...SFD_OOD].some(k=>k.startsWith(id+'|'))));}
 function recalc(){
  clearTimeout(rcTimer);sfdSetStale(false);   /* SFAC */
@@ -8810,7 +8836,7 @@ function renderFootingDesign(){
  // LRFD combo selector — drives the shear/moment diagram; capacity checks use the envelope
  const govLR=(P2.desX.govPos&&P2.desX.govPos.cb)?R.lrfd.findIndex(l=>l.cb.name===P2.desX.govPos.cb.name):0;
  if(!R.directMode){
-  const bar=comboSelectorBar('lrfd',govLR>=0?govLR:0,()=>{renderFootingDesign();renderPlots();syncSelTo3D('lrfd');});
+  const bar=comboSelectorBar('lrfd',govLR>=0?govLR:0,()=>{renderFootingDesign();renderPlots();sfdSubTabs();syncSelTo3D('lrfd');});
   T.appendChild(bar);
   T.appendChild(el('div','note','Flexure and shear <b>capacities</b> are checked against the moment/shear <b>envelope</b> over all LRFD combinations (correct design basis). The selector drives the shear &amp; moment <b>diagram</b> below and lets you inspect any single combination\u2019s demand.'));
  }
@@ -9021,26 +9047,28 @@ function renderFootingDesign(){
   P2.bearing.some(z=>z.excess)?['Beyond φP<sub>nb</sub>:','the dowels carry the excess compression (ACI 318-19 16.3.1.2(a)) at φ = 0.65 (compression-controlled, Table 21.2.2) with the project f<sub>y</sub>: A<sub>s,req</sub> = (P<sub>u</sub> − φP<sub>nb</sub>)/(0.65f<sub>y</sub>).']:null])));
  { const bc=P2.bandChk;
    if(bc&&bc.applies){
+    const cut=bc.bandW<bc.shortDim-0.005,cmb=sfrCombined();   /* SFUI: the band is centred on the first pedestal and may run past the footing edge */
     const nb=secPanel(T,'o-fd-band','5.7  Short-Direction Band Reinforcement (ACI 318-19 13.3.3.3) \u2014 advisory');
     nb.appendChild(el('div','note sfNL',sfNL('Short-direction band steel:',[   /* SFNL */
      ['Rule:','for a rectangular two-way footing the reinforcement in the <b>short</b> direction must not be spread uniformly: a fraction γ<sub>s</sub> of it has to sit in a band of width equal to the short side, centred on the column, with the remainder distributed over the two side strips.'],
-     ['This program:','<b>distributes uniformly in both directions and does not take a band-steel input, so this section is reported for information only and does not drive a pass/fail.</b>']])));
+     ['This program:','<b>distributes uniformly in both directions and does not take a band-steel input, so this section is reported for information only and does not drive a pass/fail.</b>'],cmb?['Combined footing:','13.3.3.3 is a rule for two-way isolated footings (13.3.3); this footing carries '+R.peds.length+' bearing elements, a combined footing (13.3.4, designed under Chapter 8), so the band is shown for information only.']:null].filter(Boolean))));
     nb.appendChild(eqBlock('Banded fraction','ACI 318-19 13.3.3.3',
      '\\gamma_s = \\frac{2}{\\beta+1},\\qquad \\beta = \\frac{\\text{long side}}{\\text{short side}}',
      '\\beta = '+f2(bc.longDim)+'/'+f2(bc.shortDim)+' = '+f2(bc.beta)+',\\qquad \\gamma_s = '+f2(bc.gs),
-     '\\gamma_s A_s = '+f2(bc.gs)+'\\cdot'+f2(bc.AsTot)+' = '+f2(bc.AsBandReq)+'\\;\\mathrm{in^2}\\;\\text{within a }'+f2(bc.shortDim)+'\\;\\mathrm{ft}\\;\\text{band}'));
+     '\\gamma_s A_s = '+f2(bc.gs)+'\\cdot'+f2(bc.AsTot)+' = '+f2(bc.AsBandReq)+'\\;\\mathrm{in^2}\\;\\text{in a band }'+f2(bc.shortDim)+'\\;\\mathrm{ft}\\;\\text{wide}'+(cut?'\\;\\text{('+f2(bc.bandW)+' ft of it on the footing)}':'')));
     const tb=document.createElement('table');tb.className='tbl';
     tb.innerHTML='<tr><th>Quantity</th><th>Value</th><th>Units</th></tr>';
     [['Short direction (bars run this way)',bc.dir,'\u2013'],
      ['Footing aspect ratio \u03b2',f2(bc.beta),'\u2013'],
      ['Banded fraction \u03b3\u209b = 2/(\u03b2+1)',f2(bc.gs),'\u2013'],
-     ['Band width (= short side, centred on the column)',f2(bc.bandW),'ft'],
+     [cut?'Band width on the footing ('+f2(bc.shortDim)+' ft, centred on '+R.peds[0].label+', cut at the footing edge)':'Band width (= short side, centred on '+R.peds[0].label+')',f2(bc.bandW),'ft'],
      ['Total '+bc.dir+'-direction steel provided',f2(bc.AsTot),'in\u00b2'],
      ['\u03b3\u209b A\u209b required inside the band',f2(bc.AsBandReq),'in\u00b2'],
      ['Inside the band with the current uniform layout',f2(bc.AsBandProv),'in\u00b2']
     ].forEach(r=>{const tr=document.createElement('tr');r.forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.appendChild(td);});tb.appendChild(tr);});
     nb.appendChild(tb);
-    if(!bc.ok)nb.appendChild(el('div','warnbox sfNL',sfNL('Advisory — not enforced by this program: detail it on the drawing and check it by hand.',[   /* SFNL */
+    if(!bc.ok&&cmb)nb.appendChild(el('div','note','A uniform layout places '+f2(bc.AsBandProv)+' in² inside the band; an isolated footing of this shape would need '+f2(bc.AsBandReq)+' in² there.'));
+    else if(!bc.ok)nb.appendChild(el('div','warnbox sfNL',sfNL('Advisory — not enforced by this program: detail it on the drawing and check it by hand.',[   /* SFNL */
      ['Band:','a uniform layout places '+f2(bc.AsBandProv)+' in² inside the band against the '+f2(bc.AsBandReq)+' in² that 13.3.3.3 requires.'],
      ['To comply:','concentrate the '+bc.dir+'-direction bars: tighten the spacing within the '+f2(bc.bandW)+' ft band and open it up outside.']])));
     else nb.appendChild(el('div','note','The uniform layout already places at least \u03b3\u209b A\u209b inside the band width, so 13.3.3.3 is satisfied without banding on this geometry.'));
@@ -9872,7 +9900,7 @@ function lyrChk(k,lbl){return '<label><input type="checkbox" data-lyr="'+k+'" ch
 
 function initThree(){
  const canvas=$('#v3dcanvas'),wrap=$('#v3dwrap');
- const W=wrap.clientWidth,H=wrap.clientHeight;
+ const W=wrap.clientWidth,H=v3dHt();
  const scene=new THREE.Scene();scene.background=new THREE.Color(0xeef1f4);
  const cam=new THREE.PerspectiveCamera(45,W/H,0.1,2000);
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -9889,7 +9917,7 @@ function initThree(){
  const loop=()=>{V3D.raf=requestAnimationFrame(loop);
   if(V3D.needsRender){updateCamera();v3dLayoutLabels();renderer.render(scene,cam);V3D.needsRender=false;}};   /* SF3L: place the load labels */
  loop();
- new ResizeObserver(()=>{const w=wrap.clientWidth,h=wrap.clientHeight;if(w&&h){cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false);V3D.needsRender=true;}}).observe(wrap);
+ new ResizeObserver(()=>{const w=wrap.clientWidth,h=v3dHt();if(w&&h){cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false);V3D.needsRender=true;}}).observe(wrap);
 }
 function updateCamera(){
  const o=V3D.orbit;const r=o.r||30;
@@ -9921,6 +9949,7 @@ function resetView(){V3D.orbit.az=0.9;V3D.orbit.el=0.5;v3dFit();}
 /* SFGX (2026-12-24): the free part of the canvas right of the control and legend panels, and a camera that fits the model into it: the
    footing, the pedestals with their load arrows, the pressure block and the axes. Before, the distance was 2.1 times the footing size with
    the model centred on the whole canvas, so the load arrows ran off the top and the panels covered the footing. Display only. */
+function v3dHt(){const c=$('#v3dcanvas');return c?c.clientHeight:0;}
 function v3dFree(W){const c=$('#v3dwrap .v3d-controls'),l=$('#v3dLegend');if(!c||!(W>560))return 0;return Math.min(0.45*W,8+Math.max(c.offsetWidth||0,l?l.offsetWidth||0:0)+6);}
 function v3dFitCalc(az,el,W,H,left){
  const {B,L,t}=R,P=[],Lc=Math.max(B,L),add=(x,y,z)=>P.push([x,z,-y]);
@@ -9935,10 +9964,10 @@ function v3dFitCalc(az,el,W,H,left){
   const pr=i=>Q.map(q=>(q[i]-c[i])/(r-(q[2]-c[2]))),a=pr(0),b=pr(1);c[0]+=0.5*r*(Math.max(...a)+Math.min(...a))/2;c[1]+=0.5*r*(Math.max(...b)+Math.min(...b))/2;}
  return {r:Math.max(4,Math.min(400,r)),t:[0,1,2].map(i=>c[0]*rt[i]+c[1]*up[i]+c[2]*bk[i])};
 }
-function v3dFit(){const w=$('#v3dwrap');if(!w||!R||R.fatal)return;const W=w.clientWidth||800,H=w.clientHeight||620,o=V3D.orbit,f=v3dFitCalc(o.az,o.el,W,H,v3dFree(W));
+function v3dFit(){const w=$('#v3dwrap');if(!w||!R||R.fatal)return;const W=w.clientWidth||800,H=v3dHt()||620,o=V3D.orbit,f=v3dFitCalc(o.az,o.el,W,H,v3dFree(W));
  o.r=f.r;o.tx=f.t[0];o.ty=f.t[1];o.tz=f.t[2];V3D.needsRender=true;}
 /* the model is centred in the free part: the projection is shifted right by half the width of the panels */
-function v3dShift(){const w=$('#v3dwrap');if(!w||!V3D.cam)return;const W=w.clientWidth,H=w.clientHeight,l=v3dFree(W);if(!W||!H)return;if(l>0)V3D.cam.setViewOffset(W,H,-l/2,0,W,H);else V3D.cam.clearViewOffset();}
+function v3dShift(){const w=$('#v3dwrap');if(!w||!V3D.cam)return;const W=w.clientWidth,H=v3dHt(),l=v3dFree(W);if(!W||!H)return;if(l>0)V3D.cam.setViewOffset(W,H,-l/2,0,W,H);else V3D.cam.clearViewOffset();}
 const V3D_ARR=0.4;   /* longest load arrow, as a part of the longer footing side */
 function wireV3DControls(){
  $('#v3dCombo').addEventListener('change',e=>{V3D.combo=e.target.value;rebuildScene();});

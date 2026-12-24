@@ -60,5 +60,13 @@ for (const st of [PART, FOUR]) { await set(st); await p.waitForTimeout(900);
 await tab('tab-report', 3500);
 { const r = await p.evaluate(() => { const q = document.getElementById('tab-report'); return { svg: q.querySelectorAll('svg.svgbox, .svgbox svg, svg').length, t: q.textContent, dcr: /\bDCR\b/.test(q.textContent), xy: /[Ll]ooking along \+y/.test(q.textContent) }; });
   assert.ok(r.svg >= 6, 'figures in the Report: ' + r.svg); assert.ok(r.xy); assert.ok(!r.dcr, 'D/C, one spelling'); ok('Report: the figures and one spelling of D/C'); }
+{ // Report: symbols set with subscripts, no raw "P_u" or "$" left; scrolled, its bar sits below the tab strip
+  const r = await p.evaluate(() => { const T = document.getElementById('tab-report'), st = [...T.querySelectorAll('.rp-tbl tr')].find(t => t.cells[0].textContent === 'Overturning').cells[3].textContent, W = document.createTreeWalker(T, NodeFilter.SHOW_TEXT), raw = []; while (W.nextNode()) { const x = W.currentNode; if (!x.parentElement.closest('.katex,svg,script,style,textarea') && /[A-Za-z\u0370-\u03ff]_[A-Za-z0-9]|\$/.test(x.nodeValue)) raw.push(x.nodeValue.slice(0, 60)); }
+    const P = document.getElementById('outputPanel'); P.scrollTop = 3000; const b = document.getElementById('tabbar').getBoundingClientRect(), s = T.querySelector('.rp-bar').getBoundingClientRect(); return { raw, st, gap: s.top - b.bottom, un: SFRP.doc.unresolved.length, sub: T.querySelectorAll('.rp-note sub,.rp-tbl sub,.rp-d sub').length }; });
+  assert.equal(r.st, 'INFO'); assert.deepEqual(r.raw, []); assert.ok(r.sub > 100); assert.equal(r.un, 0); assert.ok(Math.abs(r.gap) < 1.5, 'bar below the tab strip: ' + r.gap); ok('Report: subscripts; its bar stays below the tab strip'); }
+await tab('tab-footdes');
+{ const r = await p.evaluate(() => { const L = {}; ['tab-schem', 'tab-combos', 'tab-bearing', 'tab-stab', 'tab-footdes', 'tab-peddes'].forEach(id => { const W = document.createTreeWalker(document.getElementById(id), NodeFilter.SHOW_TEXT), raw = []; while (W.nextNode()) { const x = W.currentNode; if (!x.parentElement.closest('.katex,svg,script,style,textarea,option') && /[A-Za-z\u0370-\u03ff]_[A-Za-z0-9]/.test(x.nodeValue)) raw.push(x.nodeValue.slice(0, 60)); } if (raw.length) L[id] = raw; });
+    const e = document.getElementById('o-fd-band'), c = e && (e.closest('details') || e).textContent; return { L, c }; });
+  assert.deepEqual(r.L, {}); assert.match(r.c, /Combined footing:/); assert.doesNotMatch(r.c, /that 13\.3\.3\.3 requires/); ok('result tabs: subscripts; band steel of a combined footing is information only, as in the Report'); }
 assert.deepEqual(o.errs, []); ok('0 console errors');
 await o.b.close(); console.log(`${n} checks passed`); process.exit(0);

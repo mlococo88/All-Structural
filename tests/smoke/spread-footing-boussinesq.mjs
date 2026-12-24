@@ -67,7 +67,7 @@ for (const vw of [1400, 390]) {
   if (args.shots) { await o.p.evaluate(() => document.getElementById('o-br-bous').scrollIntoView()); await o.p.screenshot({ path: path.join(args.shots, 'bous-square-' + vw + '.png'), fullPage: false }); }
   let rp = await report();
   check(/Stress below the footing \(Boussinesq\)/.test(rp.text) && rp.figs >= 2 && rp.katex === 0, 'Report: S-bous with ' + rp.figs + ' figures, 0 KaTeX errors');
-  check(/Net: q − q_sur/.test(rp.text), 'Report states the basis');
+  check(/Net: q − q_?\(?sur/.test(rp.text), 'Report states the basis');
 
   // 2. gross, section along L, plan, custom profile point
   await apply(SQUARE + "p.loads.D.P=348;", { basis: 'gross', sec: 'L', plan: 'on', planZ: 5, prof: 'u', px: 2, py: 1 });
@@ -121,7 +121,7 @@ for (const vw of [1400, 390]) {
   const at = (i, h, v) => o.p.evaluate(([i, h, v]) => {
     const f = document.querySelectorAll('#o-br-bous .sfbqFig')[i]; f.scrollIntoView({ block: 'center' }); const m = f.sfbqMap, r = f.querySelector('svg').getBoundingClientRect();
     const u = m.kind === 'prof' ? m.ml + m.pw / 2 : m.ml + (h + m.hx) * m.sc, w = m.kind === 'prof' ? m.mt + v / m.zm * m.ph : m.kind === 'plan' ? m.mt + (m.v1 - v) * m.sc : m.mt + (v - m.v0) * m.sc;
-    return { x: r.left + u * r.width / m.W, y: r.top + w * r.height / m.H };
+    return { x: r.left + u * r.width / m.W, y: r.top + w * r.height / m.H, ft: m.W / (r.width * m.sc) };   // ft: one screen pixel, in feet
   }, [i, h, v]);
   // the exact point: a synthetic pointer event at the fractional client position; then the readout of the next frame
   const hover = async (i, h, v, ev) => { const c = await at(i, h, v);
@@ -168,7 +168,8 @@ for (const vw of [1400, 390]) {
     await o.p.waitForTimeout(100); return o.p.evaluate(() => document.querySelectorAll('#o-br-bous .sfbqFig')[1].querySelector('.sfbqTip').style.display); })();
   check(tm === 'none', 'touch move without a tap: no readout');
   h = await hover(1, 0, 5, 'click');
-  check(h.shown && h.a.v === h.exact && near(h.a.v, 2.1027, 0.03) && h.inside && /Use this point/.test(h.text), 'tap: readout pinned near (0, 0, 5) (a click has whole-pixel coordinates): ' + h.a.v.toFixed(4) + ' ksf, inside the figure');
+  const px1 = (await at(1, 0, 5)).ft;
+  check(h.shown && h.a.v === h.exact && Math.abs(h.a.x) <= px1 + 1e-9 && Math.abs(h.a.z - 5) <= px1 + 1e-9 && h.inside && /Use this point/.test(h.text), 'tap: readout pinned near (0, 0, 5) (a click has whole-pixel coordinates: within 1 px = ' + px1.toFixed(3) + ' ft): z = ' + h.a.z.toFixed(3) + ', ' + h.a.v.toFixed(4) + ' ksf, inside the figure');
   if (args.shots) await o.p.screenshot({ path: path.join(args.shots, 'bous-tap-' + vw + '.png') });
   await o.p.emulateMedia({ media: 'print' });
   const pr = await o.p.evaluate(() => [...document.querySelectorAll('.sfbqTip')].every(t => t.getBoundingClientRect().width === 0));
