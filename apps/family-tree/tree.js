@@ -30,10 +30,13 @@ function rel(k){if(k===ROOT)return 'Where this tree starts';var b=blood(k);if(b)
  var w=weds(k).filter(blood)[0];if(w)return (P[k][2]==='F'?'Wife':'Husband')+' of '+name(w)+", Mario's "+blood(w);
  return VIA[k]===undefined?'':'Related to Mario by marriage'}
 function sure(k){return P[k][16]!==0}
+/* not confirmed, or behind a parent link that is doubtful */
+function doubt(k){if(!sure(k))return true;for(var z=VIA[k];z;z=VIA[k]){if(P[z][9]&&parents(z).indexOf(k)>=0||!sure(z))return true;k=z}return false}
 /* which side of the family, 'd' or 'm' */
 function side(k){while(k&&VIA[k]!==ROOT)k=VIA[k];return k===P[ROOT][7]?'d':k===P[ROOT][8]?'m':''}
 /* ---- what is shown ---- */
-var small=window.innerWidth<700,F={side:'',who:0,gens:small?2:4},OPEN={up:{},out:{},fam:{}},mark='';
+/* the tree and the map keep their own choice of filters; the map starts with everyone */
+var small=window.innerWidth<700,view='tree',FOR={tree:{side:'',who:0,gens:small?2:4},map:{side:'',who:2,gens:99}},F=FOR.tree,OPEN={up:{},out:{},fam:{}},mark='';
 function isOpen(t,k,d){return OPEN[t][k]!==undefined?OPEN[t][k]:d}
 /* ---- layout, in drawing units ---- */
 var CW=176,CH=92,PW=204,PH=36,ROW=43,IN=24,N,R,BOX;
@@ -70,6 +73,8 @@ function layout(){N=[];var seen={};
  R={};N.forEach(function(n){n.y=top[n.d]+CH/2;n.foot=top[n.d]+band[n.d];if(!R[n.k])R[n.k]=[n.x,n.y,n];
   n.rows.forEach(function(r,i){r.x=n.left?n.x-CW/2-30-r.l*IN-PW/2:n.x+CW/2+30+r.l*IN+PW/2;r.y=top[n.d]+PH/2+i*ROW;if(!R[r.k])R[r.k]=[r.x,r.y,n]})});
  BOX=[Math.min.apply(null,root.L)-30,top[top.length-1]-60,Math.max.apply(null,root.R)+30,170]}
+/* everyone the present filters let through, for the map */
+function pick(){var was=[OPEN,N,R,BOX],set={};OPEN={up:{},out:{},fam:{}};layout();N.forEach(function(n){set[n.k]=1;n.rows.forEach(function(r){set[r.k]=1})});OPEN=was[0];N=was[1];R=was[2];BOX=was[3];return set}
 /* ---- drawing ---- */
 var svg=$('tree'),world=$('world');
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
@@ -129,11 +134,15 @@ function into(b){var s=V[0],w=svg.clientWidth,h=free(),m=14,x=V[1],y=V[2];
 function around(L,pw,ph){return [Math.min.apply(null,L.map(function(r){return r.x}))-pw/2-26,Math.min.apply(null,L.map(function(r){return r.y}))-ph/2-20,Math.max.apply(null,L.map(function(r){return r.x}))+pw/2+26,Math.max.apply(null,L.map(function(r){return r.y}))+ph/2+20]}
 /* redraw, keeping one person where they are on the screen */
 function redraw(k){var a=k&&R[k]&&[R[k][0]*V[0]+V[1],R[k][1]*V[0]+V[2]];draw();if(a&&R[k])put(hold([V[0],a[0]-R[k][0]*V[0],a[1]-R[k][1]*V[0]]))}
-function filter(){OPEN={up:{},out:{},fam:{}};mark='';draw();press();glide(fitAll())}
-function press(){document.querySelectorAll('[data-f]').forEach(function(b){b.setAttribute('aria-pressed',String(String(F[b.getAttribute('data-f')])===b.getAttribute('data-v')))})}
+function filter(){if(view==='map'){press();window.FamilyMap.filter();return}OPEN={up:{},out:{},fam:{}};mark='';draw();press();glide(fitAll())}
+/* tree or map */
+function look(v){if(v===view)return;view=v;F=FOR[v];$('map').setAttribute('data-view',v);$('sat').hidden=v!=='map';$('mario').hidden=v==='map';$('tip').hidden=true;if(v==='tree')$('trip').hidden=true;press();
+ if(v==='map')window.FamilyMap.show();else{wide=0;draw();put(hold(V[0]===1&&!V[1]?fitAll():V))}}
+document.querySelectorAll('[data-look]').forEach(function(b){b.onclick=function(){look(b.getAttribute('data-look'))}});
+function press(){document.querySelectorAll('[data-look]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-look')===view))});document.querySelectorAll('.key').forEach(function(b){b.hidden=b.getAttribute('data-for')!==view});document.querySelectorAll('[data-f]').forEach(function(b){b.setAttribute('aria-pressed',String(String(F[b.getAttribute('data-f')])===b.getAttribute('data-v')))})}
 document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){var f=b.getAttribute('data-f'),v=b.getAttribute('data-v');F[f]=f==='side'?v:+v;filter()}});
 /* open whatever hides this person, then go to them */
-function reveal(k){if(!P[k]||VIA[k]===undefined)return false;if(F.side&&side(k)&&side(k)!==F.side){F.side='';press()}
+function reveal(k){if(!P[k]||VIA[k]===undefined)return false;look('tree');if(F.side&&side(k)&&side(k)!==F.side){F.side='';press()}
  function branch(a){while(a&&a!==ROOT){a=DOWN[a];if(a&&a!==ROOT)OPEN.up[a]=true}}
  if(GEN[k]!==undefined)branch(k);else{var c=k,a;while(GEN[VIA[c]]===undefined){c=VIA[c];OPEN.fam[c]=true}a=weds(VIA[c]).indexOf(c)>=0?VIA[c]:DOWN[VIA[c]];branch(a);OPEN.out[a]=true}
  mark=k;draw();if(!R[k])return false;glide(center(k,Math.max(V[0],small?.7:.8)));return true}
@@ -157,8 +166,8 @@ svg.addEventListener('click',function(e){if(moved){moved=false;return}if(svg.cla
 svg.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&act(e)){e.preventDefault();return}var m={ArrowLeft:[90,0],ArrowRight:[-90,0],ArrowUp:[0,90],ArrowDown:[0,-90]}[e.key];if(m){e.preventDefault();put(hold([V[0],V[1]+m[0],V[2]+m[1]]))}});
 /* tabbing to someone off the edge brings them in */
 svg.addEventListener('focusin',function(e){var b=e.target.closest('[data-k],[data-j]');if(!b||!e.target.matches(':focus-visible'))return;svg.scrollLeft=svg.scrollTop=0;var r=b.getBoundingClientRect(),q=svg.getBoundingClientRect();if(r.left<q.left||r.right>q.right||r.top<q.top||r.bottom>q.bottom)glide([V[0],V[1]+q.left+q.width/2-(r.left+r.right)/2,V[2]+q.top+q.height/2-(r.top+r.bottom)/2])});
-$('in').onclick=function(){glide(zoom(1.5))};$('out').onclick=function(){glide(zoom(1/1.5))};$('whole').onclick=function(){glide(fitAll())};$('mario').onclick=function(){glide(center(ROOT,Math.max(V[0],small?.5:.6)))};
-$('full').onclick=function(){var on=$('map').classList.toggle('full');document.documentElement.style.overflow=on?'hidden':'';this.textContent=on?'Close':'Full screen';this.setAttribute('aria-pressed',String(on));glide(fitAll())};
+$('in').onclick=function(){if(view==='map')window.FamilyMap.zoom(1);else glide(zoom(1.5))};$('out').onclick=function(){if(view==='map')window.FamilyMap.zoom(-1);else glide(zoom(1/1.5))};$('whole').onclick=function(){if(view==='map')window.FamilyMap.all();else glide(fitAll())};$('mario').onclick=function(){glide(center(ROOT,Math.max(V[0],small?.5:.6)))};
+$('full').onclick=function(){var on=$('map').classList.toggle('full');document.documentElement.style.overflow=on?'hidden':'';this.textContent=on?'Close':'Full screen';this.setAttribute('aria-pressed',String(on));if(view==='map')window.FamilyMap.size();else glide(fitAll())};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('map').classList.contains('full')&&!$('card').open)$('full').click()});
 var wide=0;new ResizeObserver(function(){var w=svg.clientWidth;if(!w||w===wide)return;var first=!wide;small=window.innerWidth<700;if(!first)put(hold([V[0],V[1]+(w-wide)/2,V[2]]));wide=w}).observe(svg);
 /* find a name */
@@ -166,11 +175,11 @@ function plain(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036
 var ids=Object.keys(P);
 $('find').oninput=function(){var q=plain(this.value).split(/\s+/).filter(Boolean),H=$('hits');H.textContent='';if(!q.length)return;
  var L=ids.filter(function(k){var n=plain(name(k)+' '+(/(?:Known as|called) (\w+)/.exec(P[k][10])||['',''])[1]);return q.every(function(w){return n.indexOf(w)>=0})}).sort(function(a,b){return (GEN[a]===undefined?99:GEN[a])-(GEN[b]===undefined?99:GEN[b])});
- L.slice(0,8).forEach(function(k){var l=document.createElement('li'),b=document.createElement('button'),y=years(k),s=document.createElement('small');b.type='button';b.textContent=name(k)+(y?', '+y:'');s.textContent=rel(k);b.appendChild(s);b.onclick=function(){H.textContent='';$('find').value='';if(reveal(k))$('map').scrollIntoView({block:'nearest'});else window.FamilyTree.open(k)};l.appendChild(b);H.appendChild(l)});
+ L.slice(0,8).forEach(function(k){var l=document.createElement('li'),b=document.createElement('button'),y=years(k),s=document.createElement('small');b.type='button';b.textContent=name(k)+(y?', '+y:'');s.textContent=rel(k);b.appendChild(s);b.onclick=function(){H.textContent='';$('find').value='';if(view==='map'?window.FamilyMap.path(k):reveal(k))$('map').scrollIntoView({block:'nearest'});else window.FamilyTree.open(k)};l.appendChild(b);H.appendChild(l)});
  if(L.length>8||!L.length){var m=document.createElement('li');m.textContent=L.length?'And '+(L.length-8)+' more. Keep typing.':'No one by that name.';H.appendChild(m)}};
 $('find').onkeydown=function(e){if(e.key==='Enter'){var b=$('hits').querySelector('button');if(b){e.preventDefault();b.click()}}};
-window.FamilyTree={P:P,ROOT:ROOT,GEN:GEN,VIA:VIA,name:name,years:years,rel:rel,parents:parents,kids:kids,weds:weds,sibs:sibs,sure:sure,yr:yr,add:add,reveal:reveal,draws:function(){return {N:N,R:R,BOX:BOX,V:V}}};
+window.FamilyTree={P:P,ROOT:ROOT,GEN:GEN,VIA:VIA,name:name,years:years,rel:rel,parents:parents,kids:kids,weds:weds,sibs:sibs,sure:sure,doubt:doubt,side:side,pick:pick,look:look,everyone:function(){F.side='';F.who=2;F.gens=99;press()},yr:yr,add:add,reveal:reveal,draws:function(){return {N:N,R:R,BOX:BOX,V:V}}};
 draw();press();put(fitAll());
-window.FamilyTree.go=function(){var h=location.hash.slice(1);if(P[h])reveal(h)};
+window.FamilyTree.go=function(){var h=location.hash.slice(1);if(P[h])reveal(h);else if(h==='where')look('map')};
 window.addEventListener('hashchange',window.FamilyTree.go);
 })();
