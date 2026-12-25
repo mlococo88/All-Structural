@@ -117,3 +117,12 @@
 - **Agreement found:** the Bellanti site has the same parents, husband and date of death for Giuseppa Busalacchi (`p667205`), Mario's 3x great-grandmother; her birth differs (about 1801 or about 1809), and her card says so.
 - **The cholera shrine** photo is on the cards of the seven people who died in July 1837.
 - **Check case:** 460 people, 459 of them can be shown, no boxes overlap; the map has 336 people and 444 figures in 37 places; the Sant'Elia card shows 3 photos and Captain Tony's shows 3.
+
+## 2026-12-25 — PR: claude/family-tree-records — old records, and Gioacchino's ship   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he would like the scans of documents that are in his father's Ancestry tree, and asked what can be found without that login.
+- **Where:** new `records.js` (`FamilyRecords`): 11 records with the register, volume, film and picture number of each. `card.js`: "Old records" on a person's card, and the list on the page; `index.html`: the "Old records" section. `people.js`: a life event for Giuseppe Francesco Domenico Crisci, and the note and two sources for Gioacchino Pizzo.
+- **Where the numbers come from:** the notes saved with each scan in the Ancestry export hold its Antenati address, for example `.../Solantooggi+Santa+Flavia/Matrimoni+processetti/1823/70/007803520_00183.jpg`: marriage papers, 1823, volume 70, film 007803520, picture 183. Those old Antenati addresses could not be opened from here, so the links go to the same film number on FamilySearch (`/search/film/<film>?i=<picture - 1>`).
+- **Not checked:** the film links have not been opened (FamilySearch needs an account), and none of the records has been read by us. The page says "should open" and gives the numbers.
+- **The notice of 1826** is told from the English translation saved with the scan. June 11, 1826 was a Sunday, as it says.
+- **The ship:** "probably the Lazio" is an inference, and his card says so: he sailed from Palermo and landed on May 30, 1906; the Siragusa family's list of arrivals has the Lazio that day; the ship worked Genoa, Naples, Palermo and New York from March 1906. Another ship may have come from Palermo on the same day.
+- **Check case:** Giuseppa Sanfilippo's card shows one old record, film 007803520, picture 183; Giuseppe Francesco Domenico Crisci's shows three.

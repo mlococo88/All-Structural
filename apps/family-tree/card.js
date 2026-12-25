@@ -10,6 +10,9 @@ function group(t,L,B){if(!L.length)return;heads(t,B);var u=make('ul','',B);L.for
 /* pictures come from other websites; one that does not load is left as a link */
 function pictures(L,B){if(!L||!L.length)return;heads(L.length>1?'Photos':'Photo',B);var d=make('div','',B,'pics');
  L.forEach(function(i){var f=make('figure','',d),a=away('',PH[i][1],f),m=document.createElement('img');m.alt=PH[i][0];m.loading='lazy';m.referrerPolicy='no-referrer';m.onerror=function(){f.className='gone'};m.src=PH[i][1];a.appendChild(m);away(PH[i][0],PH[i][1],make('figcaption','',f))})}
+/* old records that can be opened online; for one person, or all of them with names */
+function records(L,B,who){var u=make('ul','',B);L.forEach(function(r){var l=make('li','',u),f=r[4];away(r[1],f?'https://www.familysearch.org/search/film/'+r[3]+'?i='+(f-1):r[3],l);
+ l.appendChild(document.createTextNode('. '+r[2]+(f?', film '+r[3]+', picture '+f:'')+'.'));if(who){l.appendChild(document.createTextNode(' '));r[0].forEach(function(k){btn(k,l);l.appendChild(document.createTextNode(' '))})}})}
 function site(u){return /findagrave/.test(u)?'Find a Grave page':/geneanet/.test(u)?'Geneanet page (another researcher\'s tree)':/search\/record/.test(u)?'Look for more records on FamilySearch (free account)':/familysearch/.test(u)?'FamilySearch record':/newspapers|legacy|dolan/.test(u)?'Obituary':/geni\.com/.test(u)?'Geni page (another researcher\'s tree)':'Link'}
 function step(a,b){var s=P[a][2],f=s==='F',m=s==='M';
  if(FT.parents(b).indexOf(a)>=0)return f?'mother of':m?'father of':'parent of';
@@ -31,6 +34,7 @@ function open(k){hush();cur=k;card.classList.remove('wide');var p=P[k],B=$('cb')
  pictures(p[14],B);
  if(p[12].length){heads('Life',B);u=make('ul','',B);p[12].forEach(function(t){make('li',t,u)})}
  if(p[13].length)B.appendChild(para('Records on Ancestry (Gino\'s login needed to see them): '+p[13].join(', ')+'.'));
+ var old=window.FamilyRecords.list.filter(function(r){return r[0].indexOf(k)>=0});if(old.length){heads(old.length>1?'Old records':'Old record',B);records(old,B);B.appendChild(para('Should open on FamilySearch, which asks for a free account.','from'))}
  lived(k,B);
  group('Parents',FT.parents(k),B);var w=FT.weds(k);group(w.length>1?'Married, or had children with':P[k][2]==='F'?'Husband':P[k][2]==='M'?'Wife':'Husband or wife',w,B);group('Children',FT.kids(k),B);group('Brothers and sisters',FT.sibs(k),B);
  if(k!==ROOT&&FT.VIA[k]!==undefined){heads('How they connect to Mario',B);u=make('ul','',B);for(var c=k;FT.VIA[c];c=FT.VIA[c]){var l=make('li','',u);btn(c,l);l.appendChild(document.createTextNode(', '+step(c,FT.VIA[c])+' '+name(FT.VIA[c])))}}
@@ -82,5 +86,6 @@ var list=make('ul','',$('places'));Object.keys(FM.HERE).sort(function(a,b){retur
 var box=$('photos');
 [['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepe','pepw','pepb','pepv','pepk','pepl','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn','anth']],["Gino's side of the family",['joe','busand','busgae','busboat','buspier','busrock']],['Places on Gino\'s side',['shrine','elia','elia2','coast','solan']],["Places on Maria's side",['sq','ch','fest','sea']]].forEach(function(r){
  var d=make('details','',box);make('summary',r[0]+' ('+r[1].length+')',d);d.addEventListener('toggle',function(){if(d.childNodes.length<2){pictures(r[1],d);d.querySelector('h3').remove()}})});
+var od=make('details','',$('records'));make('summary','The records ('+window.FamilyRecords.list.length+')',od);records(window.FamilyRecords.list,od,true);
 FT.go();
 })();
