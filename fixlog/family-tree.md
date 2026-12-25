@@ -100,3 +100,11 @@
 - **Removed:** `pinch.js` (its job is in `tree.js`). `whole-tree.html` stays as a redirect that keeps the person in the address (`#p231479`).
 - **Photos** show inside the cards; one that does not load leaves its link.
 - **Check case:** Everyone and All show 451 people, no boxes overlap, and every one of them can be found and shown; the 452nd, Gaetana Pizzo, is not joined to anyone in Gino's list. Finding Angela Scola marks her card: "Mario's 3x great-grandmother".
+
+## 2026-12-25 — PR: claude/family-tree-map — the map   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he wants a map of the world with a symbol for each person where they lived.
+- **Where:** a Tree / Map switch in `index.html`; new `map.js` and `places.js`; `tree.js` keeps a separate choice of filters for each view (the map starts with everyone); `card.js` gains "Where they lived", a card for each place, and the list "Every place". `index.html#where` opens the map.
+- **What it shows:** one figure per person in every place where people.js, the memoir or the stories put them (born, married, lived, died). Towns whose figures would overlap share one crowd until the reader zooms in. Dashed lines join the places a person moved between; choosing one person shows only their path, numbered in order.
+- **Rules used:** nobody is placed by guesswork. People with no recorded place are counted but not drawn; places known only as a state or country, and two that could not be identified ("Santa Oliva", "Ospedale"), are left out. Positions are for the town, not a house. For people who may be living, only what the page already said is used.
+- **Library:** Leaflet 1.9.4 with OpenStreetMap and Esri pictures, the same as `Bridge Geometry.html`. Without a connection the tree still works and the map says why it is empty.
+- **Check case:** 331 people in 37 places (436 figures), 120 with no place recorded; Sant'Elia 112, Porticello 76. Finding Antonio D'Acquisto draws Porticello, Milwaukee, San Diego.
