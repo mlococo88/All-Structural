@@ -30,6 +30,8 @@ button.t{background:none;color:#7a3d10;padding:2px 0;margin:0;text-decoration:un
 .pick button:first-child{border-left-width:2px;border-radius:8px 0 0 8px}.pick button:last-child{border-radius:0 8px 8px 0}
 .pick button[aria-pressed=true]{background:#5b4128;color:#fff}
 .line .kin,.dad [data-s=m],.mom [data-s=d]{display:none}
+.story p{margin:0 0 12px;font-size:18px;line-height:1.65}.story h3{font-size:20px;font-weight:normal;margin:24px 0 6px}
+dialog.wide{width:min(680px,calc(100vw - 20px))}
 .p{cursor:pointer}
 .p rect{fill:var(--paper);stroke:var(--line);stroke-width:3}
 .p.q rect{stroke:var(--ask);stroke-dasharray:10 7}
@@ -60,6 +62,7 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <main>
 <div class="pick" role="group" aria-label="Who to show"><button type="button" data-v="line">Just my line</button><button type="button" data-v="all">Everyone</button></div>
 <div class="pick" role="group" aria-label="Which side"><button type="button" data-w="">Both sides</button><button type="button" data-w="dad">Dad's side</button><button type="button" data-w="mom">Mom's side</button></div>
+<p style="text-align:center"><button class="t" type="button" data-story="gino">Read Gino's story</button> &nbsp; <button class="t" type="button" data-story="maria">Read Maria's story</button></p>
 <p style="text-align:center"><a href="whole-tree.html">Go further back: all 404 people in Gino's tree</a></p>
 <div class="size"><button id="zoom" type="button">See the whole tree</button></div>
 <div class="box" id="box"><svg id="tree" viewBox="-60 290 2920 1940" role="group" aria-label="Family tree: Mario LoCoco at the trunk, his ancestors in the branches above"></svg></div>
@@ -89,6 +92,7 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <footer>Nothing here has been checked against original birth or marriage records yet. Last updated December 25, 2026.</footer>
 <dialog id="card" aria-labelledby="cn"><h2 id="cn"></h2><p class="rel" id="cr"></p><div id="cb"></div><button id="cx">Close</button></dialog>
 <script src="people.js"></script>
+<script src="stories.js"></script>
 <script>
 (function(){
 var E='https://www.ernandes.net/ricordi/rionelido/ferrante/',M='https://www.ernandes.net/papa/clip_image0';
@@ -173,7 +177,7 @@ var P={
  ste:['Stefano','LoCoco',140,900,'nic','Great-great-grandfather',1,'',[]],
  ant:['Antonina','Zizzo',330,900,'nic','Great-great-grandmother',1,'Also written Antonia. The tree gives her birth year as 1873, which looks too late: her grandson Francesco was born in 1909.',[]],
  mic:['Michele','Ferrante',1820,1010,'gab','Great-great-grandfather',1,'Probably the Michele Ferrante, a sailor married to Margherita Torre, who died on Favignana in 1926, aged 72.',[]],
- dom:['Domenico L.','Ernandes',2020,880,'ors','Great-great-grandfather',1,'Domenico Lorenzo, a shoemaker. Born in Trapani in 1868. Married Francesca on Favignana; died November 11, 1916.',['dom','house']],
+ dom:['Domenico L.','Ernandes',2020,880,'ors','Great-great-grandfather',1,'Domenico Lorenzo, a shoemaker who played clarinet in the town band. Born in Trapani in 1868. Married Francesca on Favignana on October 14, 1895, and lived with her on Via Paradiso. Died November 11, 1916.',['dom','house']],
  fra:['Francesca','Arpaia',2350,900,'ors','Great-great-grandmother',1,'A seamstress. Born on Favignana on June 2, 1873. She met Domenico when he came for the tuna festival.',['dom','fra']],
  nie:['Nicolò','Ernandes',1900,680,'dom','3x great-grandfather',0,'A shoemaker in Trapani, according to the memoir.',[]],
  man:['Maria','Manuguerra',2090,620,'dom','3x great-grandmother',0,'Assumed. An online tree has a Maria Manuguerra (1829 to 1900) who married a Nicola Ernandes in 1856, but no record yet names her as Domenico\'s mother.',[]],
@@ -292,9 +296,16 @@ function links(k,ids,B){var f=BIG[k]&&FP[BIG[k]],extra=f?f[11].map(function(u){r
  if(f&&(f[3]||f[5])||P[k]&&!BIG[k]&&k!=='maria'&&k!=='me'&&n[1].charAt(0)!=='(')extra.push(['Look for more records on FamilySearch (free account)','https://www.familysearch.org/en/search/record/results?q.givenName='+encodeURIComponent(f?f[0]:n[0])+'&q.surname='+encodeURIComponent(f?f[1]:n[1])]);
  if(!ids.length&&!extra.length)return;heads('Links',B);var u=ids.length?list(ids):document.createElement('ul');
  extra.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x[1];a.target='_blank';a.rel='noopener';a.textContent=x[0];l.appendChild(a);u.appendChild(l)});B.appendChild(u)}
-function open(k){var p=P[k],B=document.getElementById('cb');
+function story(k){var S=window.FamilyStories[k],B=document.getElementById('cb'),D=document.createElement('div');card.classList.add('wide');
+ document.getElementById('cn').textContent=S.title;document.getElementById('cr').textContent='Told from the records, a cousin\'s memoir and the family\'s own memory.';B.textContent='';D.className='story';
+ S.parts.forEach(function(s){heads(s[0],D);s[1].forEach(function(t){D.appendChild(para(t))})});B.appendChild(D);
+ heads('Where this comes from',B);var u=document.createElement('ul');S.src.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x[1];if(/^http/.test(x[1])){a.target='_blank';a.rel='noopener'}a.textContent=x[0];l.appendChild(a);u.appendChild(l)});B.appendChild(u);
+ var b=document.createElement('button');b.type='button';b.className='t';b.textContent='Back to '+name(P[k]);b.onclick=function(){open(k)};B.appendChild(b);
+ if(!card.open)card.showModal();card.scrollTop=0}
+document.querySelectorAll('[data-story]').forEach(function(b){b.onclick=function(){story(b.getAttribute('data-story'))}});
+function open(k){card.classList.remove('wide');var p=P[k],B=document.getElementById('cb');
  document.getElementById('cn').textContent=name(p);document.getElementById('cr').textContent=k==='me'?p[5]:'Mario\'s '+window.FamilyKin(up(k),0,sexOf(k));
- B.textContent='';if(!p[6])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));
+ B.textContent='';if(window.FamilyStories[k]){var sb=document.createElement('button');sb.type='button';sb.textContent='Read '+p[0]+'\'s story';sb.onclick=function(){story(k)};B.appendChild(sb)}if(!p[6])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));
  if(p[7])B.appendChild(para(p[7]));else if(k!=='me'&&DAD.indexOf(k)<0)B.appendChild(para('Name confirmed by the family. No dates or stories yet.'));
  if(p[8].length){heads('Photos',B);B.appendChild(list(p[8]))}
  facts(k,B,!!p[7]);
@@ -308,7 +319,7 @@ function open(k){var p=P[k],B=document.getElementById('cb');
  whole(k,B);if(!card.open)card.showModal();card.scrollTop=0}
 function whole(k,B){if(!BIG[k])return;heads('More family',B);var e=document.createElement('p'),a=document.createElement('a');a.href='whole-tree.html#p'+BIG[k];a.textContent='See '+(P[k]?name(P[k]):K[k][0])+' in Gino\'s whole tree';e.appendChild(a);B.appendChild(e)}
 function heads(t,B){var h=document.createElement('h3');h.textContent=t;B.appendChild(h)}
-function kin(k){var q=K[k],B=document.getElementById('cb'),n=0,j=k;while(K[j]){n++;j=K[j][3]}
+function kin(k){card.classList.remove('wide');var q=K[k],B=document.getElementById('cb'),n=0,j=k;while(K[j]){n++;j=K[j][3]}
  document.getElementById('cn').textContent=BIG[k]?(FP[BIG[k]][0]+' '+FP[BIG[k]][1]):q[0];
  document.getElementById('cr').textContent='Mario\'s '+window.FamilyKin(up(j)+1,n,sexOf(k))+'. '+q[4]+'.';B.textContent='';
  if(!q[5])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));if(q[6])B.appendChild(para(q[6]));
