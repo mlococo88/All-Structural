@@ -286,4 +286,4 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - **Without `opt.nav`** the viewer is as before (the Retaining Wall figures, `apps/retaining-wall/gravity-draw.js`).
 - **Tools that load it:** Base Plate & Anchor, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall, Section Property Calculator, Spread Footing, Abutment, Crane Pick, PS Bridge, Steel Bridge.
 - **Check case:** Spread Footing, Drawings: sheet 1 of 8 shows +, −, Fit, ▲ (off), ▼; ▼ shows sheet 2, ▲ sheet 1; sheet 8: ▼ off.
-- **How verified:** `tests/smoke/drawings-nav.mjs` (new, 11 tools), `tests/smoke/steel-bridge-drawings-nav.mjs` (unchanged, passes).
+- **How verified:** `tests/smoke/drawings-nav.mjs` (new, 11 tools), `tests/smoke/steel-bridge-drawings-nav.mjs` (unchanged, passes). `tests/smoke/list-input.mjs` (Base Plate part) leaves the two arrows out of the page text it compares with its baseline; every other character, the results and the saved data are identical.
