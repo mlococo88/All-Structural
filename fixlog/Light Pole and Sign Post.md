@@ -3450,3 +3450,30 @@ Asked for by the engineer (2026-12-25).
 - **After:** the options gain `nav:{list:B.S,cur,go:id=>pick(id)}`; the listener's body is now `const pick=id=>{ LPDW.cur=id; try{ localStorage.setItem(LPDW.key,id); }catch(er){} lpdRender(); };`, called by the list and the arrows.
 - **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
 - **How verified:** `tests/smoke/drawings-nav.mjs --tool lightpole`.
+
+## 2026-12-25 — PR: claude/optimistic-cerf-9bbg0e (LP11): "Flexural member" as a basis of the minimum vertical steel   [CALC, new option; the 0.5 % and 1 % bases and every existing project are unchanged]
+Asked for by the engineer (2026-12-25): the shaft of a light pole or sign has almost no axial load and its diameter is set by the soil.
+- **Where:** new `lppFlexMin`, `lppMinBasis`, `lppMinOut`, `lppFlexWorked`, `lppMinSteelHelp` before `designRebar`; in `designRebar` the closure `flexMin(As, n, rbar)`, called for the bars checked (check mode), each bar set that meets the strength (design mode) and the fallback; new result field `reo.flex` (absent on the other bases). Input: third option `flex` of `#minSteel`, helper `#minSteelHelp`. The option value is stored in the existing `minSteel` input: no new key; saves without it open as before, and an older copy of the tool reads an unknown value as 0.5 %.
+- **Before:** `A_s,min = 0.005·A_g` (§10.6.1.1 with §10.3.1.2) or `0.01·A_g` (§10.6.1.1).
+- **After, on the new basis only:**
+  - Qualifies if `P_u < 0.10·f'c·A_g` for the largest P_u of all LRFD combinations and `ε_t ≥ ε_ty + 0.003` at that P_u with the steel provided (§9.3.3.1, §9.5.2.1, Table 21.2.2). If not, 0.5 % is used and the helper says so.
+  - Part above grade, p (a part standing in air is designed as a column, §13.4.4.2; reinforced pedestals are in Ch. 10, §10.1.1; IBC §1810.1.3 permits a pedestal where p ≤ 3b): p > 3b does not qualify; 0 < p ≤ 3b qualifies with a REVIEW statement in the helper and the worked step.
+  - `A_s1 = max(3√f'c, 200)/f_y · b_w·d` (§9.6.1.2, f_y ≤ 80 ksi), b_w = b, d = 0.8b (§22.5.2.2, as in the shear check), for the steel in tension = half of the bars.
+  - `A_s,req`: φM_n = M_u,max for the same bar layout, axial compression neglected (§9.5.2.1, §22.3).
+  - `A_s,min = max[A_s,req, min(4/3·A_s,req, 2·A_s1)]` (§9.6.1.3, §9.6.1.2).
+- **Governing provision:** ACI 318-19 §9.3.3.1, §9.5.2.1, §9.6.1.2, §9.6.1.3; scope §1.4.7, §13.4.4.2. IBC §1810.3.9.4 (seismic minimum of cast-in-place deep foundations: 4 bars and 0.25 % in SDC C, 0.5 % in SDC D to F) is quoted beside the result, not checked: the tool has no SDC input. (Read in the 2018 IBC; the 2018 to 2021 change summary lists no change to it.)
+- **Check case:** 24 in round shaft, (7) #4 = 1.40 in², #3 ties, cover 3 in, f'c 4 ksi, f_y 60 ksi, M_u = 9,536 lb·ft, P_u = 2.9 kip.
+  - A_g = 452.4 in²; 0.10(4)(452.4) = 181 kip > 2.9 kip: qualifies.
+  - max(3√4000, 200) = max(189.7, 200) = 200; A_s1 = 200/60,000 × 24 × 19.2 = 1.536 in²; 2A_s1 = 3.07 in².
+  - r_bar = 12 − 3 − 0.375 − 0.25 = 8.375 in. A_s,req = 0.182 in² (φM_n = 9.54 kip·ft); 4/3 × 0.182 = 0.243 in².
+  - A_s,min = 0.24 in² (§9.6.1.3). Before (0.5 %): 2.26 in², 2.26/1.40 = 1.62 NG. After, with the new option: 0.24/1.40 = 0.17 OK.
+- **Stated in the tool (§6):** helper under the input; step 1 of the worked reinforcement (Shaft tab and both reports), with the notes: scope of ACI 318-19, the seismic minimum, what is kept from the column design (P–M, ties, clear spacing, 8 %), and that the crack-control bar spacing of beams (§9.7.2.2, §24.3) is not checked. Manual: input table, equation table, note after §10.3.1.2, references.
+- **How verified:** new `tests/engine/lightpole-flexmin.test.mjs` (A_s,req against an independent strain-compatibility calculation; §9.6.1.2 governing; both sides of 0.10f'cA_g and of p = 3b; design mode); `tests/smoke/lightpole-soil-inputs.mjs` extended; `tests/lightpole-compare.mjs --a origin/main`: all 34 cases identical; all light-pole engine tests and smokes; phone-layout (this tool). **Other copies:** none.
+
+## 2026-12-25 — PR: claude/optimistic-cerf-9bbg0e (LP12): no value of the last run beside the inputs when there is an input error   [display only]
+Reported by the engineer (2026-12-25): "C_f used = 2.000 (square)" was shown under a round pole with a manual C_f of 0.7.
+- **Cause:** an input error stops `lppCalcIbc` before the notes beside the inputs are written, so they kept the text of the last completed run (then a 4 in square pole, h/D = 27.67/0.333 = 83.0). No result used 2.000 for the round pole: with an input error there are no results.
+- **Where:** new `lppStaleNotes(inp)` before `kdComponents`, called where the error check returns. **Before:** `lppShowInputErrors(errs.concat(le)); if(errs.length) return; }` **After:** `lppShowInputErrors(errs.concat(le)); if(errs.length){ lppStaleNotes(inp); return; } }`. It blanks `#lppGfNote`, `#iceNote`, `#oSignHt` ("—") and writes in `#lppCfNote` the manual C_f entered, or "not calculated yet" for Auto.
+- **Check summary:** `lppDashRender` lists the errors themselves (the list of `#lppInErr`) instead of pointing to the list above the output tabs.
+- **Governing provision:** none (no calculation changed). **Check case:** square 4 in, H 27.67 ft → round 5 / 9 in with BC = 9 in: error, note "not calculated yet"; Manual 0.7: "C_f used = 0.70 (manual)"; BC = 13 in: results return with C_f = 0.70.
+- **How verified:** new `tests/smoke/lightpole-input-error.mjs`; `tests/lightpole-compare.mjs --a origin/main`: all cases identical; light-pole engine tests and smokes; phone-layout (this tool). **Other copies:** none.
