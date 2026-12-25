@@ -56,7 +56,7 @@ details{border-top:1px solid #cbbf9f;padding:6px 0}summary{cursor:pointer;paddin
 <div id="all"></div>
 <h2>About these names</h2>
 <ul>
-<li>They come from Gino LoCoco's tree on Ancestry, exported December 25, 2026. Many of the older names were copied there from other people's online trees and have not been checked against the original records.</li>
+<li>They come from Gino LoCoco's tree on Ancestry, exported December 25, 2026. One, Salvatore LoCoco, comes from his brother's obituary. Many of the older names were copied there from other people's online trees and have not been checked against the original records.</li>
 <li>The same person was often entered two or more times. Those copies are joined into one here.</li>
 <li>"Doubtful" means the dates don't fit or a name doesn't match somewhere between that person and the one at the bottom of the picture. Tap a name to see why.</li>
 <li>Dates are left out for anyone who may still be living.</li>
@@ -83,8 +83,11 @@ while(q0.length){var c0=q0.shift();[P[c0][7],P[c0][8]].forEach(function(x){if(x&
 /* shortest way back to Gino through parents, children and marriages */
 var VIA={},q1=[ROOT];VIA[ROOT]=null;
 while(q1.length){var c1=q1.shift();[P[c1][7],P[c1][8]].concat(KID[c1]||[],WED[c1]||[]).forEach(function(x){if(x&&VIA[x]===undefined){VIA[x]=c1;q1.push(x)}})}
-function rel(k){var g=GEN[k],f=P[k][2]==='F'?'mother':'father';if(k===ROOT)return 'Mario\'s father';if(g===undefined)return '';
- return "Mario's "+(g===1?'grand':g===2?'great-grand':g===3?'great-great-grand':(g-1)+'x great-grand')+f}
+function ups(k){var o={},q=[k];o[k]=0;while(q.length){var c=q.shift();[P[c][7],P[c][8]].forEach(function(x){if(x&&o[x]===undefined){o[x]=o[c]+1;q.push(x)}})}return o}
+function blood(k){var u=ups(k),best=null;Object.keys(u).forEach(function(x){if(GEN[x]===undefined)return;var t=u[x]+GEN[x];if(!best||t<best[0]||(t===best[0]&&u[x]<best[1]))best=[t,u[x],GEN[x]+1]});return best?window.FamilyKin(best[2],best[1],P[k][2]):''}
+function rel(k){if(k===ROOT)return "Mario's father";var b=blood(k);if(b)return "Mario's "+b;
+ var w=(WED[k]||[]).filter(blood)[0];if(w)return (P[k][2]==='F'?'Wife':'Husband')+' of '+name(w)+", Mario's "+blood(w);
+ return VIA[k]===undefined?'':'Related to Mario by marriage'}
 function step(a,b){var f=P[a][2]==='F',m=P[a][2]==='M';
  if(P[b][7]===a||P[b][8]===a)return f?'mother of':m?'father of':'parent of';
  if(P[a][7]===b||P[a][8]===b)return f?'daughter of':m?'son of':'child of';
@@ -152,14 +155,17 @@ function btn(k,extra){var b=document.createElement('button');b.className='t';b.t
 function para(t,c,B){var e=document.createElement('p');e.textContent=t;if(c)e.className=c;B.appendChild(e)}
 function group(t,ids,B){if(!ids.length)return;var h=document.createElement('h3');h.textContent=t;B.appendChild(h);var u=document.createElement('ul');
  ids.forEach(function(k){var l=document.createElement('li'),y=years(k);l.appendChild(btn(k));if(y)l.appendChild(document.createTextNode(', '+y));u.appendChild(l)});B.appendChild(u)}
-function site(u){return /findagrave/.test(u)?'Find a Grave page':/geneanet/.test(u)?'Geneanet page (another researcher\'s tree)':/familysearch/.test(u)?'FamilySearch record':/newspapers/.test(u)?'Newspaper obituary':'Link'}
+function site(u){return /findagrave/.test(u)?'Find a Grave page':/geneanet/.test(u)?'Geneanet page (another researcher\'s tree)':/search\/record/.test(u)?'Look for more records on FamilySearch (free account)':/familysearch/.test(u)?'FamilySearch record':/newspapers|legacy|dolan/.test(u)?'Obituary':/geni\.com/.test(u)?'Geni page (another researcher\'s tree)':'Link'}
+function more(k,B){var p=P[k],h,u;if(p[12].length){h=document.createElement('h3');h.textContent='Life';B.appendChild(h);u=document.createElement('ul');p[12].forEach(function(t){var l=document.createElement('li');l.textContent=t;u.appendChild(l)});B.appendChild(u)}
+ if(p[13].length)para('Records on Ancestry (Gino\'s login needed to see them): '+p[13].join(', ')+'.','',B)}
 var cur;
 function open(k){cur=k;var p=P[k],B=$('cb');$('cn').textContent=name(k);$('cr').textContent=rel(k);B.textContent='';
  var b=[p[3],p[4]].filter(Boolean).join(', '),d=[p[5],p[6]].filter(Boolean).join(', ');
  if(b)para('Born: '+b,'',B);if(d)para('Died: '+d,'',B);if(p[10])para(p[10],p[9]?'un':'',B);
  var z=GEN[k]?k:null;while(z&&z!==ROOT){z=VIA[z];if(z&&P[z][9]&&GEN[z]<GEN[k]){para('Doubtful: the line from here down to Gino has a weak link at '+name(z)+'. Tap that name below to see why.','un',B);break}}
+ more(k,B);
  group('Parents',[p[7],p[8]].filter(Boolean),B);group(WED[k]&&WED[k].length>1?'Married, or had children with':'Husband or wife',WED[k]||[],B);group('Children',KID[k]||[],B);group('Brothers and sisters',sibs(k),B);
- if(p[11].length){var h=document.createElement('h3');h.textContent='Links';B.appendChild(h);var u=document.createElement('ul');p[11].forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x;a.target='_blank';a.rel='noopener';a.textContent=site(x);l.appendChild(a);u.appendChild(l)});B.appendChild(u)}
+ var fs=p[1]&&p[0].charAt(0)!=='('&&(p[3]||p[5]||p[11].length)?['https://www.familysearch.org/en/search/record/results?q.givenName='+encodeURIComponent(p[0])+'&q.surname='+encodeURIComponent(p[1])]:[],LN=p[11].concat(fs);if(LN.length){var h=document.createElement('h3');h.textContent='Links';B.appendChild(h);var u=document.createElement('ul');LN.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x;a.target='_blank';a.rel='noopener';a.textContent=site(x);l.appendChild(a);u.appendChild(l)});B.appendChild(u)}
  if(k!==ROOT&&VIA[k]!==undefined){var h2=document.createElement('h3');h2.textContent='How they connect to Gino';B.appendChild(h2);var o=document.createElement('ul'),c=k;
   while(c&&VIA[c]){var l2=document.createElement('li');l2.appendChild(btn(c));l2.appendChild(document.createTextNode(', '+step(c,VIA[c])+' '+(VIA[c]===ROOT?'Gino':P[VIA[c]][0])));o.appendChild(l2);c=VIA[c]}B.appendChild(o)}
  var c2=$('card');if(!c2.open)c2.showModal();c2.scrollTop=0}
