@@ -11,6 +11,8 @@ From the 2026-12-24 review; nothing below was changed.
 3. **[CALC] IBC §1807.3.2.2, pole restrained at grade.** S₃ is increased with depth to 15 ft; one reading of the section caps the depth at 12 ft. Which applies? It matters only for restrained shafts deeper than 12 ft.
 4. **LRFDLTS, 2.5 % of the height (Art. 10.4.2.1).** Information only since 2026-11-02. Should it be a check for sign supports?
 5. **Arm self-weight** is not modelled: include it in the fixture weight W. Recommendation: a note beside W, or an input for the arm weight.
+6. **[CALC] Flexural-member minimum (LP11), crack-control bar spacing.** ACI 318-19 §9.7.2.2 / §24.3 limits the bar spacing of beams; the tool says it is not checked. Add it, with the service steel stress from a cracked section? The simple stress of 2/3 f_y (§24.3.2.1) can fail widely spaced bars that a calculated stress passes.
+7. **[CALC] IBC §1810.3.9 as a minimum-steel basis.** §1810.3.9.2 requires reinforcement in a cast-in-place deep foundation where there is uplift or M_u exceeds the design cracking moment 3√f'c·S_m (§1810.3.9.1); §1810.3.9.4 adds the seismic minimums. Add this as another basis, with an SDC input? It would also settle the part above grade as a plain concrete pedestal (ACI 318-19 §10.1.2, Ch. 14; not in SDC D to F, §14.1.4).
 
 ## Open
 

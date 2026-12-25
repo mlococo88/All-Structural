@@ -801,11 +801,13 @@
         <div class="row"><label>Clear cover<span class="note"><span class="ibcOnly">3 in for cast-against-earth (ACI §20.5.1.3)</span><span class="ltsOnly">3 in minimum, LRFDLTS Art. 13.6.2.1 (ACI 318-19 §20.5.1.3)</span></span></label><div class="ctl"><input id="cover" type="number" value="3.0" step="0.5"><span class="unit">in</span></div></div>
         <div class="subpanel" id="rebarPanel">
           <div class="sp-h">Shaft reinforcement</div>
-          <div class="row"><label>Min. steel basis<span class="note">§10.3.1.2 permits ½·A_g when the section is oversized</span></label>
+          <div class="row"><label>Min. steel basis<span class="note">§10.3.1.2 permits ½·A_g when the section is oversized. Little axial load: flexural member (§9.6.1)</span></label>
             <div class="ctl"><select id="minSteel" class="combo-sel">
               <option value="half" selected>0.5% — oversized member (§10.3.1.2)</option>
               <option value="full">1.0% — full column minimum (§10.6.1.1)</option>
+              <option value="flex">Flexural member (§9.6.1)</option>
             </select></div></div>
+          <div class="tbl-note lpNL" id="minSteelHelp" style="display:none;margin:4px 0 8px 0"></div>
           <div class="row"><label>Reinforcement mode<span class="note">design for me, or check the bars you specify</span></label>
             <div class="ctl"><select id="rebarMode" class="combo-sel">
               <option value="auto" selected>Design — find the lightest bar set that passes</option>
@@ -3053,7 +3055,7 @@ manPart("p2","2. Input Reference",[
  ["Concrete f\u2032<sub>c</sub>","psi","\u03b2\u2081, compression block, shear capacity, all anchor concrete limit states","4,000 psi typical for drilled shafts. \u03b2\u2081 begins reducing above 4,000 psi."],
  ["Reinforcement f<sub>y</sub>","psi","Bar force at yield in the P\u2013M analysis, tie shear capacity","60,000 psi typical (Grade 60)."],
  ["Clear cover","in","Bar circle radius, and therefore the lever arm of every bar","3 in for concrete cast against and permanently exposed to earth, per ACI §20.5.1.3. Increasing cover reduces capacity by shortening every bar's lever arm."],
- ["Minimum steel basis","\u2014","\u03c1<sub>min</sub> used in the design search and the check","1.0% is the full column minimum (§10.6.1.1). 0.5% is permitted by §10.3.1.2 where the member is larger than required by analysis \u2014 common for shafts sized by embedment. This is a judgement, so it is exposed rather than assumed."]
+ ["Minimum steel basis","\u2014","\u03c1<sub>min</sub> used in the design search and the check","1.0% is the full column minimum (§10.6.1.1). 0.5% is permitted by §10.3.1.2 where the member is larger than required by analysis \u2014 common for shafts sized by embedment. This is a judgement, so it is exposed rather than assumed. \"Flexural member\" uses the beam minimum of §9.6.1 where the shaft qualifies (P<sub>u</sub> &lt; 0.10 f\u2032<sub>c</sub>A<sub>g</sub>, tension-controlled); the note under the input shows whether it does."]
 ]}},
 
 {h:"2.9 Shaft reinforcement"},
@@ -3314,6 +3316,7 @@ manPart("p4c","4C. Concrete Shaft &amp; Anchors",[
 {h:"4C.2 Reinforcement limits and detailing"},
 {tbl:{head:["Check","Requirement","Provision"],rows:[
  ["Minimum steel","\u03c1<sub>min</sub>A<sub>g</sub>, with \u03c1<sub>min</sub> = 0.01 or 0.005","§10.6.1.1; §10.3.1.2 permits half where the member is oversized"],
+ ["Minimum steel, flexural member","The smaller of 4/3 of the A<sub>s</sub> required by analysis and 2 \u00d7 max(3\u221af\u2032<sub>c</sub>, 200)/f<sub>y</sub>\u00b7b(0.8b)","§9.6.1.3; §9.6.1.2. Only where P<sub>u</sub> &lt; 0.10 f\u2032<sub>c</sub>A<sub>g</sub> and the section is tension-controlled (§9.3.3.1); otherwise 0.5 %"],
  ["Maximum steel","A<sub>s</sub> \u2264 0.08A<sub>g</sub>","§10.6.1.1"],
  ["Clear spacing","\u2265 max(1.5 in, 1.5d<sub>b</sub>)","§25.2.3 \u2014 measured along the bar circle or tie perimeter"],
  ["Minimum tie size","#3, or #4 for #10 and larger longitudinals","§25.7.2.2"],
@@ -3323,6 +3326,7 @@ manPart("p4c","4C. Concrete Shaft &amp; Anchors",[
 ]}},
 {nl:["The \u00a710.3.1.2 allowance for half the usual minimum applies where a member is <b>larger than required by analysis</b>.", [["Drilled shafts:", "very common for drilled shafts, whose size is set by embedment or by constructability rather than by moment."], ["An input:", "the choice is exposed as an input because it is a judgement, not an automatic entitlement."]]],c:"manP"},
 {warn:"If you select the 0.5% basis, be prepared to justify that the section is genuinely oversized relative to the demand. A utilisation of 4% on flexure is good evidence; a utilisation of 80% is not."},
+{nl:["The <b>flexural member</b> basis (LP11, 2026-12-25) is for shafts with almost no axial load, whose diameter is set by the soil.", [["Seismic:", "IBC §1810.3.9.4 asks for at least 4 bars and 0.25 % in SDC C, 0.5 % in SDC D to F, whatever this basis gives. The tool has no SDC input."], ["Scope:", "ACI 318-19 §1.4.7 leaves drilled piers embedded in the ground to the building code in SDC A and B."], ["Above grade:", "a part standing in air is designed as a column (ACI 318-19 §13.4.4.2); IBC §1810.1.3 permits a pedestal where p \u2264 3b. The tool does not accept this basis for p > 3b, and marks it for review for a shorter projection."], ["Not checked:", "the crack-control bar spacing of beams (§9.7.2.2, §24.3)."]]],c:"manP"},
 
 {h:"4C.3 Anchor bolts \u2014 ACI 318-19 Chapter 17"},
 {p:"Background only: this tool no longer checks the anchor rods; they are designed in the Anchorage app."},
@@ -3503,7 +3507,7 @@ manPart("pA","A. Notation &amp; References",[
 {ul:[
  "International Code Council. <i>International Building Code</i>, 2021. §1806 (presumptive load-bearing values) and §1807.3 (embedded posts and poles).",
  "American Society of Civil Engineers. <i>ASCE/SEI 7-16, Minimum Design Loads and Associated Criteria for Buildings and Other Structures</i> (adopted by IBC 2021). Ch. 2 (combinations), Ch. 26 (wind general), Ch. 29 (other structures and appurtenances). Ice: Ch. 10, the design thickness t<sub>d</sub> = t·I<sub>i</sub>·f<sub>z</sub>·K<sub>zt</sub><sup>0.35</sup> (§10.4.6, Eq. 10.4-4 and 10.4-5; maps Figs. 10.4-2 to 10.4-6; I<sub>i</sub> Table 1.5-2, §10.4.4). K<sub>d</sub> = 1.0 for round and multi-sided masts is the ASCE 7-22 value, kept as a conservative choice (ASCE 7-16 Table 26.6-1: 0.95).",
- "American Concrete Institute. <i>ACI 318-19, Building Code Requirements for Structural Concrete.</i> Ch. 10, 17, 20, 22, 25.",
+ "American Concrete Institute. <i>ACI 318-19, Building Code Requirements for Structural Concrete.</i> Ch. 9, 10, 17, 20, 22, 25.",
  "American Institute of Steel Construction. <i>ANSI/AISC 360-16, Specification for Structural Steel Buildings.</i> Ch. E, F, H.",
  "AASHTO. <i>Standard Specifications for Structural Supports for Highway Signs, Luminaires, and Traffic Signals</i> (LTS). Article 13.6 and Commentary C13.6.1.1.",
  "Broms, B. B. \u201cLateral Resistance of Piles in Cohesive Soils\u201d and \u201cLateral Resistance of Piles in Cohesionless Soils,\u201d <i>Journal of the Soil Mechanics and Foundations Division</i>, ASCE, 1964."
@@ -3521,8 +3525,8 @@ function lppShaftRows(push, reo, Mu, Vu){
   const T=reo.tie, L=reo.long;
   push('Shaft flexure (P–M)','ACI 318-19 §22.4',Mu,L.phiMn,'lb·ft');
   push('Shaft shear','ACI 318-19 §22.5',Vu,T.phiVn,'lb');
-  // LPL1 (2026-11-07): the citation follows the minimum used — 1 % (§10.6.1.1) or 0.5 % of A_g, i.e. 1 % of a reduced effective area ≥ ½A_g (§10.3.1.2)
-  push('Longitudinal steel, min',reo.rhoMin>=0.01?'ACI 318-19 §10.6.1.1':'ACI 318-19 §10.6.1.1 with §10.3.1.2 (½A_g)',reo.AsMin,L.As,'in²',L.As>=reo.AsMin,reo.AsMin/Math.max(L.As,1e-9));
+  // LPL1 (2026-11-07): the citation follows the minimum used — 1 % (§10.6.1.1) or 0.5 % of A_g, i.e. 1 % of a reduced effective area ≥ ½A_g (§10.3.1.2), or §9.6.1 (LP11)
+  push('Longitudinal steel, min',lppMinBasis(reo).code,reo.AsMin,L.As,'in²',L.As>=reo.AsMin,reo.AsMin/Math.max(L.As,1e-9));
   push('Longitudinal steel, max','ACI 318-19 §10.6.1.1',L.As,reo.AsMax,'in²');
   push('Bar clear spacing','ACI 318-19 §25.2.3',Math.max(1.5,1.5*L.bar.d),L.sClear,'in',L.sClear>=Math.max(1.5,1.5*L.bar.d),Math.max(1.5,1.5*L.bar.d)/Math.max(L.sClear,1e-9));
   push('Tie spacing','ACI 318-19 §25.7.2.1',T.s,T.sLimit,'in');
@@ -4218,14 +4222,77 @@ function lppShaftBelowHTML(B){
   H+=g(`V_u = \\max(P,\\ |V(z_0)|) = ${fmt(s.Vmax,0)}\\ \\text{lb}`);
   return H;
 }
+// LP11 (2026-12-25, engineer's request): the minimum vertical steel of a shaft taken as a FLEXURAL MEMBER, ACI 318-19 Ch. 9.
+//  Qualifies when P_u < 0.10 f'c·A_g for every LRFD combination and the section is tension-controlled (§9.3.3.1, Table 21.2.2: ε_t ≥ ε_ty + 0.003).
+//  §9.6.1.2: A_s,min = max(3√f'c, 200)/f_y·b_w·d (f_y ≤ 80 ksi), with b_w = b and d = 0.8b (§22.5.2.2) as in the tool's shear check, for the steel in
+//    tension = half of the bars (as in the shear check): total 2·A_s,min.
+//  §9.6.1.3: not required where A_s is at least 4/3 of the A_s required by analysis. Required by analysis: φM_n(A_s) = M_u for the same bar layout with
+//    the axial compression neglected (§9.5.2.1, §22.3).
+//  Minimum = the smaller of the two, never less than the A_s required. n, rbar: the bar layout; As: the steel provided; DEM: every (M_u, P_u) pair.
+//  Part above grade (p, in): in air, so ACI 318-19 §13.4.4.2 designs it as a column (Ch. 10, with reinforced pedestals, §10.1.1); IBC §1810.1.3 permits a
+//  pedestal where p ≤ 3b. p > 3b does not qualify; 0 < p ≤ 3b qualifies with a REVIEW statement (the engineer's decision).
+function lppFlexMin(shape,b_in,fc,fy,Ag,DEM,As,n,rbar,p){
+  const Pu=Math.max(...DEM.map(x=>x.Pu)), P0=Math.min(0,...DEM.map(x=>x.Pu)), Mu=Math.max(0,...DEM.map(x=>x.Mu)), Plim=0.10*fc*Ag;
+  const cap=a=>pmCapacity(shape,b_in,a,n,rbar,fc,fy,P0), top=0.08*Ag;
+  let req=0, rc=null;
+  if(Mu>0){
+    if(cap(top).phiMn<Mu) req=Infinity;
+    else { let lo=0, hi=top; for(let i=0;i<40;i++){ const m=(lo+hi)/2; if(cap(m).phiMn<Mu) lo=m; else hi=m; } req=hi; rc=cap(hi); }
+  }
+  const at=pmCapacity(shape,b_in,As,n,rbar,fc,fy,Pu), et=Math.min(...at.axes.map(a=>a.epsT)), etLim=at.ety+0.003;
+  const bw=b_in, d=0.8*b_in, coef=Math.max(3*Math.sqrt(fc),200), fyL=Math.min(fy,80000), As1=coef/fyL*bw*d;
+  const okP=Pu<Plim, okT=et>=etLim, okH=!(p>3*b_in), r43=4/3*req, gov=r43<=2*As1?'9.6.1.3':'9.6.1.2';
+  return {Pu,Plim,Mu,P0,req,rc,et,etLim,bw,d,coef,fyL,As1,r43,gov,okP,okT,okH,p:p||0,ok:okP&&okT&&okH,n,AsMin:Math.max(req,Math.min(r43,2*As1))};
+}
+// the basis of the vertical-steel minimum of a designRebar() result: the code reference, and the criterion of the check-mode table
+function lppMinBasis(reo){
+  const fx=reo.flex;
+  if(fx&&fx.ok) return {code:`ACI 318-19 §${fx.gov} (flexural member)`, crit:fx.gov==='9.6.1.3'?'A_s ≥ 4/3 · A_s required':'A_s ≥ 2 · A_s1', ref:'§'+fx.gov};
+  return {code:reo.rhoMin>=0.01?'ACI 318-19 §10.6.1.1':'ACI 318-19 §10.6.1.1 with §10.3.1.2 (½A_g)', crit:'A_s ≥ ρ_min·A_g', ref:'§10.6.1.1 / §10.3.1.2'};
+}
+const lppMinOut=reo=>fmt(reo.AsMin,2)+' in²  ('+(reo.flex&&reo.flex.ok?`flexural member, §${reo.flex.gov}; ρ = ${fmt(reo.rhoMin*100,2)}%`:`ρ_min = ${fmt(reo.rhoMin*100,1)}%`)+')';
+const lppFlexAir=fx=>'ACI 318-19 §13.4.4.2 designs a part standing in air as a column (Ch. 10), so its 0.5 to 1 % minimum applies there by the letter. IBC §1810.1.3 permits a pedestal instead where p ≤ 3b.'+(fx.okH?' Using the beam minimum above grade is your decision.':'');
+// the helper under the input: does the shaft qualify, and what minimum follows (IBC: of the post with the larger minimum)
+function lppMinSteelHelp(){
+  const el=$('minSteelHelp'); if(!el) return; el.style.display='none';
+  if(!$('minSteel')||$('minSteel').value!=='flex') return;
+  const L=codeMode==='lts'?[lppLtsLast&&lppLtsLast.fd&&lppLtsLast.fd.reo]:((LPP_SUMCTX&&LPP_SUMCTX.stacks)||[]).map(s=>s.found&&s.found.reo);
+  const reo=L.filter(x=>x&&x.flex).reduce((a,x)=>!a||x.AsMin>a.AsMin?x:a,null); if(!reo||!lppLastInp) return;
+  const fx=reo.flex, As=reo.long.As, rho=reo.long.rho*100, k=v=>fmt(v/1000,1), pill=ok=>`<span class="pill ${ok?'ok':'bad'}">${ok?'OK':'NG'}</span>`;
+  const it=[['Axial load:',`P<sub>u</sub> = ${k(fx.Pu)} kip ${fx.okP?'&lt;':'≥'} 0.10 f′<sub>c</sub>A<sub>g</sub> = ${k(fx.Plim)} kip (§9.3.3.1) ${pill(fx.okP)}`],
+    ['Tension-controlled:',`ε<sub>t</sub> = ${fmt(fx.et,4)} ${fx.okT?'≥':'&lt;'} ${fmt(fx.etLim,4)} (§9.3.3.1, Table 21.2.2) ${pill(fx.okT)}`],
+    ['Minimum steel:',(fx.ok?(fx.gov==='9.6.1.3'?`4/3 of the ${fmt(fx.req,2)} in² that bending requires (§9.6.1.3)`:`§9.6.1.2, ${fmt(fx.As1,2)} in² on the tension side × 2`):'0.5 % of A<sub>g</sub> (§10.3.1.2)')+` = <b>${fmt(reo.AsMin,2)} in²</b>; provided ${fmt(As,2)} in² ${pill(As>=reo.AsMin*(1-1e-9))}`]];
+  if(fx.p>0) it.push(['Above grade:',`p = ${fmt(fx.p/12,2)} ft ${fx.okH?'≤':'&gt;'} 3b = ${fmt(fx.bw/4,2)} ft. ${lppFlexAir(fx)} ${fx.okH?'<span class="pill warn">REVIEW</span>':pill(false)}`]);
+  if(codeMode!=='lts') it.push(['Seismic (IBC §1810.3.9.4):',`a cast-in-place deep foundation needs at least 4 bars and 0.25 % in SDC C, 0.5 % in SDC D to F. Provided: (${reo.long.n}) bars, ${fmt(rho,2)} %, ${rho>=0.5?'enough for every SDC':rho>=0.25?'enough up to SDC C, <b>not for SDC D to F</b>':'<b>not enough for SDC C to F</b>'}. The tool has no SDC input: check this yourself.`]);
+  it.push(['Worked:',(codeMode==='lts'?'Shaft tab, Shaft reinforcement':lppLink('asmin',Math.max(0,L.indexOf(reo))))+', step 1.']);
+  el.innerHTML=lpNL(fx.ok?(fx.p>0?'Qualifies as a flexural member (ACI 318-19 Ch. 9). Review the part above grade.':'Qualifies as a flexural member (ACI 318-19 Ch. 9).'):'Does not qualify as a flexural member: the 0.5 % column minimum is used instead.',it); el.style.display='';
+}
+// worked derivation (Shaft tab · Reinforcement and the calculation reports)
+function lppFlexWorked(reo){
+  const fx=reo.flex, g=t=>`\\[${t}\\]`, k=v=>fmt(v/1000,1); if(!fx) return '';
+  let H=`<p class="eq-why"><b>Does the shaft qualify as a flexural member?</b> ACI 318-19 §9.3.3.1 and §9.5.2.1: the largest P<sub>u</sub> of all LRFD combinations below 0.10 f′<sub>c</sub>A<sub>g</sub>, and a tension-controlled section (Table 21.2.2).</p>`;
+  H+=g(`P_u = ${k(fx.Pu)}\\ \\text{kip} ${fx.okP?'\\lt':'\\ge'} 0.10f'_cA_g = 0.10(${fmt(reo.fc/1000,2)})(${fmt(reo.Ag,0)}) = ${k(fx.Plim)}\\ \\text{kip}\\qquad \\varepsilon_t = ${fmt(fx.et,4)} ${fx.okT?'\\ge':'\\lt'} \\varepsilon_{ty}+0.003 = ${fmt(fx.etLim,4)}`);
+  if(fx.p>0) H+=`<p class="eq-why"><b>Part above grade</b>, p = ${fmt(fx.p/12,2)} ft ${fx.okH?'≤':'&gt;'} 3b = ${fmt(fx.bw/4,2)} ft: ${lppFlexAir(fx).replace('your decision','the engineer’s decision')}</p>`;
+  if(!fx.ok) return H+`<p class="eq-why"><b>It does not qualify.</b> The column minimum with the reduced effective area ½A<sub>g</sub> (§10.6.1.1, §10.3.1.2) is used:</p>`+g(`A_{s,min} = ${fmt(reo.rhoMin,3)}A_g = ${fmt(reo.AsMin,2)}\\ \\text{in}^2`);
+  H+=`<p class="eq-why"><b>It qualifies.</b> Beam minimum A<sub>s1</sub>, §9.6.1.2, for the steel in tension: b<sub>w</sub> = b, d = 0.8b (§22.5.2.2, as in the shear check). Half of the bars are taken in tension, so the total is twice this area.</p>`;
+  H+=g(`A_{s1} = \\frac{\\max(3\\sqrt{f'_c},\\ 200)}{f_y}b_wd = \\frac{${fmt(fx.coef,1)}}{${fmt(fx.fyL,0)}}(${fmt(fx.bw,1)})(${fmt(fx.d,1)}) = ${fmt(fx.As1,2)}\\ \\text{in}^2\\quad\\Rightarrow\\quad 2A_{s1} = ${fmt(2*fx.As1,2)}\\ \\text{in}^2`);
+  H+=`<p class="eq-why">§9.6.1.3: that minimum need not be met where the steel provided is at least one-third more than analysis requires. Required by analysis: the total area A<sub>s,req</sub>, in the same (${fx.n})-bar layout, for which φM<sub>n</sub> = M<sub>u</sub> with the axial compression neglected (§22.3; the strain compatibility of step 3 with P = 0${fx.rc?`: c = ${fmt(fx.rc.c,2)} in, φ = ${fmt(fx.rc.phi,2)}`:''}).</p>`;
+  H+=g(`\\phi M_n(A_{s,req}) = M_u = ${fmt(fx.Mu,0)}\\ \\text{lb}{\\cdot}\\text{ft}\\ \\Rightarrow\\ A_{s,req} = ${fmt(fx.req,3)}\\ \\text{in}^2\\qquad \\tfrac43A_{s,req} = ${fmt(fx.r43,3)}\\ \\text{in}^2`);
+  H+=g(`A_{s,min} = \\max\\!\\left[A_{s,req},\\ \\min\\!\\left(\\tfrac43A_{s,req},\\ 2A_{s1}\\right)\\right] = ${fmt(reo.AsMin,2)}\\ \\text{in}^2\\quad(\\text{§${fx.gov}})`);
+  return H+`<div class="eq-why lpNL">${lpNL('Notes on this basis:',[
+    ['Scope:','ACI 318-19 §1.4.7 leaves drilled piers embedded in the ground to the building code, except parts in air, water or soil that gives no lateral support, and in SDC C to F. Treating the shaft as a flexural member is the engineer’s choice.'],
+    codeMode!=='lts'?['Seismic:',`IBC §1810.3.9.4 has its own minimum for cast-in-place deep foundations: at least 4 bars and 0.25 % in SDC C, 0.5 % in SDC D to F. Provided: ${fmt(reo.long.rho*100,2)} %. Not checked: the tool has no SDC input.`]:['LRFDLTS:','Art. 13.6.2 refers to the AASHTO LRFD Bridge Design Specifications, whose minimum reinforcement is not applied here.'],
+    ['Kept from the column design:','the P–M strength with the actual P<sub>u</sub>, the ties (§25.7.2), the clear spacing (§25.2.3) and the 8 % maximum.'],
+    ['Not checked:','the bar spacing for crack control in beams (§9.7.2.2, §24.3).']])}</div>`;
+}
 function designRebar(inp,Mu,Pu,Vu,demands){
   const b_in=inp.b*12;
   const shape=inp.shaftShape||'round';
   const sq=shape==='square';
   const Ag=sq ? b_in*b_in : Math.PI/4*b_in*b_in;
   const cover=inp.cover, dtie=0.5;        // assume #4 tie for cover calc initially
-  const rhoMin=inp.minSteel==='full'?0.01:0.005;
-  const AsMin=rhoMin*Ag, AsMax=0.08*Ag;
+  let rhoMin=inp.minSteel==='full'?0.01:0.005;
+  let AsMin=rhoMin*Ag; const AsMax=0.08*Ag;
   const fc=inp.fc, fy=inp.fy;
   // Every LRFD combination's (Mu, Pu) pair must be satisfied: the P–M capacity depends on the
   // axial load, so a low-axial case (0.9D + W) can govern at equal or smaller moment.
@@ -4238,6 +4305,10 @@ function designRebar(inp,Mu,Pu,Vu,demands){
       if(!gv || u>gv.u || isNaN(u)) gv={u,cap,dm}; });
     return gv; };
 
+  // LP11: minimum as a flexural member; it depends on the bar layout, so it is found for the bars being checked or tried
+  let flex=null;
+  const flexMin=(As,nb,rb)=>{ if(inp.minSteel!=='flex') return; flex=lppFlexMin(shape,b_in,fc,fy,Ag,DEM,As,nb,rb,(inp.pProj||0)*12); AsMin=flex.ok?flex.AsMin:0.005*Ag; rhoMin=AsMin/Ag; };
+
   // ---- MANUAL CHECK MODE: verify the user-specified reinforcement instead of designing ----
   const manual = inp.rebarMode==='manual';
   let choice=null;
@@ -4249,10 +4320,11 @@ function designRebar(inp,Mu,Pu,Vu,demands){
     const perim = sq ? 8*rbar : 2*Math.PI*rbar;
     const sClear=perim/nBars - bar.d;
     const As=nBars*bar.a;
+    flexMin(As, nBars, rbar);
     const gv=capAll(As, nBars, rbar), cap=gv.cap;
     const checks={
       spacing: sClear >= Math.max(1.5, 1.5*bar.d),           // ACI §25.2.3
-      rhoMin:  As >= AsMin*(1-1e-9),                          // §10.6.1.1 / §10.3.1.2 basis
+      rhoMin:  As >= AsMin*(1-1e-9),                          // §10.6.1.1 / §10.3.1.2 basis, or §9.6.1 (LP11)
       rhoMax:  As <= AsMax,                                   // §10.6.1.1 (8%)
       flex:    gv.u <= 1                                      // §22.4 strength, every LRFD combination
     };
@@ -4265,7 +4337,7 @@ function designRebar(inp,Mu,Pu,Vu,demands){
     if(bar.n==='#3'||bar.n==='#4'||bar.n==='#5') continue;      // longitudinal ≥ #6 typical
     for(let n=6;n<=24;n+=(n<12?1:2)){
       const As=n*bar.a;
-      if(As<AsMin) continue;
+      if(inp.minSteel!=='flex'&&As<AsMin) continue;
       if(As>AsMax) break;
       const rbar=b_in/2 - cover - dtie - bar.d/2;   // round: bar-circle radius; square: half bar-square
       // clear spacing along the bar perimeter (circle for round, tie square for square)
@@ -4274,6 +4346,7 @@ function designRebar(inp,Mu,Pu,Vu,demands){
       if(sClear<Math.max(1.5, 1.5*bar.d)) continue;    // ACI §25.2 clear spacing
       const gv=capAll(As, n, rbar);
       if(gv.u<=1){
+        flexMin(As, n, rbar); if(As<AsMin) continue;   // LP11 (no effect on the other two bases)
         choice={bar,n,As,rbar,sClear,phiMn:gv.cap.phiMn,rho:As/Ag,c:gv.cap.c,cap:gv.cap,govDem:gv.dm};
         break outer;
       }
@@ -4283,6 +4356,7 @@ function designRebar(inp,Mu,Pu,Vu,demands){
   if(!choice){
     const bar=barByName('#11'), n=24, As=n*bar.a;
     const rbar=b_in/2-cover-dtie-bar.d/2;
+    flexMin(As, n, rbar);
     const gv=capAll(As, n, rbar), cap=gv.cap;
     const perimF = sq ? 8*rbar : 2*Math.PI*rbar;
     choice={bar,n,As,rbar,sClear:perimF/n-bar.d,phiMn:cap.phiMn,rho:As/Ag,c:cap.c,cap,govDem:gv.dm,over:true};
@@ -4349,7 +4423,7 @@ function designRebar(inp,Mu,Pu,Vu,demands){
   const zoneH=Math.max(2*b_in, inp.boltHef!==undefined?inp.boltHef:0);   // in
   const sTop=Math.max(3, Math.floor(Math.min(sTie/2, 4)));               // ≤ s/2, ≤ 4"
 
-  return {b_in,Ag,rhoMin,AsMin,AsMax,fc,fy,cover,shape,sq,
+  return {b_in,Ag,rhoMin,AsMin,AsMax,fc,fy,cover,shape,sq,...(flex?{flex}:{}),
           manual,
           long:choice, tie:{bar:tieBar,mode:tieMode,Vc,phiVc,VsProv,phiVn,Vs,sShear,sLimit,s:sTie,VcA,VcB,lamS,rhoW,AsT,Av,avMinPerS,sAvMin,sMaxV,sTrial,vcBranch,
                             nTop5:tieBar.n==='#3'?3:2,   // LP7T: ACI 318-19 §10.7.6.1.5, ties around the anchor bolts within 5 in of the top: two #4 or three #3
@@ -5264,6 +5338,7 @@ function calc(){
   lppCalcIbc();
   if(codeMode==='lts') ltsCalc(); else ltsClear();
   lppGwNote();   // GWT (2026-12-22)
+  lppMinSteelHelp();   // LP11
   lpfGeometry();   // LP8: plan and elevation, both code modes
   if(typeof lpsvRefresh==='function') lpsvRefresh();   // LPSV (2026-11-02): the sign 3D view, and the sign drawings in the LRFDLTS mode
   lppDashRender();   // LPDC (2026-11-03): the check summary panel, from the results just shown
@@ -5685,7 +5760,7 @@ function lppCalcIbc(){
   if($('oVu')) $('oVu').textContent=fmt(VuG,0)+' lb';
   lppBelowOut('',below);   // LP7V
   $('oAs').textContent=fmt(As,2)+' in²';
-  $('oAsMin').textContent=fmt(AsMin,2)+` in²  (ρ_min = ${fmt(reo.rhoMin*100,1)}%)`;
+  $('oAsMin').textContent=lppMinOut(reo);
   const flexOK=reo.long.phiMn>=Mu;
   $('oBars').innerHTML=`${pick} vertical  <span class="pill ${flexOK?'ok':'bad'}">${flexOK?'OK':'NG'}</span>`;
   if($('oRho')) $('oRho').textContent=fmt(reo.long.rho*100,2)+' %'+(reo.long.over?'  (max section — increase b)':'');
@@ -5974,7 +6049,7 @@ function rebarWorkedHTML(reo, inp, Mu, Pu, Vu, below){   // below (LP7V): the IB
     H+=`<div class="flag lpNL" style="background:${allOK?'#eef6ef':'#fbeeea'};border-color:${allOK?'#bcd9c2':'#e0a390'};color:${allOK?'#2f6b3f':'#8a2318'};margin-bottom:10px">${lpNL('Check mode — user-specified reinforcement.',[['Bars:','the bars below were entered by the engineer, not designed by the tool.'],['Checks:','every code check is evaluated against this exact bar set and reported OK / NG; nothing is substituted or upsized.'],['Overall:',`<b>${allOK?'ALL CHECKS PASS':'ONE OR MORE CHECKS FAIL'}</b>.`]])}</div>`;   // LPNL
     H+=`<table class="tbl"><tr><th style="text-align:left">Check</th><th style="text-align:left">Criterion</th><th>Provided</th><th>Required / limit</th><th>Result</th></tr>
       <tr><td style="text-align:left">Flexure</td><td style="text-align:left">φM_n ≥ M_u  <span class="eq-ref">[§22.4]</span></td><td>${fmt(L.phiMn,0)} lb·ft</td><td>${fmt(Mu,0)} lb·ft</td><td>${pill(ck.flex)}</td></tr>
-      <tr><td style="text-align:left">Min steel</td><td style="text-align:left">A_s ≥ ρ_min·A_g  <span class="eq-ref">[§10.6.1.1 / §10.3.1.2]</span></td><td>${fmt(L.As,2)} in²</td><td>${fmt(reo.AsMin,2)} in²</td><td>${pill(ck.rhoMin)}</td></tr>
+      <tr><td style="text-align:left">Min steel</td><td style="text-align:left">${lppMinBasis(reo).crit}  <span class="eq-ref">[${lppMinBasis(reo).ref}]</span></td><td>${fmt(L.As,2)} in²</td><td>${fmt(reo.AsMin,2)} in²</td><td>${pill(ck.rhoMin)}</td></tr>
       <tr><td style="text-align:left">Max steel</td><td style="text-align:left">A_s ≤ 0.08·A_g  <span class="eq-ref">[§10.6.1.1]</span></td><td>${fmt(L.As,2)} in²</td><td>${fmt(reo.AsMax,2)} in²</td><td>${pill(ck.rhoMax)}</td></tr>
       <tr><td style="text-align:left">Bar spacing</td><td style="text-align:left">s_clear ≥ max(1.5", 1.5d_b)  <span class="eq-ref">[§25.2.3]</span></td><td>${fmt(L.sClear,2)} in</td><td>${fmt(Math.max(1.5,1.5*L.bar.d),2)} in</td><td>${pill(ck.spacing)}</td></tr>
       ${T.checks?`
@@ -5985,12 +6060,12 @@ function rebarWorkedHTML(reo, inp, Mu, Pu, Vu, below){   // below (LP7V): the IB
     H+=`<p class="eq-why">The full derivation below substantiates each row — same strain-compatibility, spacing, and shear derivations as design mode, evaluated for the specified bars.</p>`;
   }
 
-  H+=step(`1 · Gross section &amp; steel limits ${ref('ACI 318-19 §10.6')}`);
-  H+=`<p class="eq-why">The shaft is a circular reinforced-concrete column. Longitudinal steel must fall between the code minimum and maximum reinforcement ratios.${reo.rhoMin<0.01?' ρ<sub>min</sub> = 0.5 %: 1 % of a reduced effective area of ½A<sub>g</sub> (ACI 318-19 §10.3.1.2, the shaft is larger than required for strength); the strength below uses the full section.':''}</p>`;   // ASM (2026-11-10)
+  H+=step(`1 · Gross section &amp; steel limits ${ref(reo.flex?'ACI 318-19 §9.6.1, §10.6':'ACI 318-19 §10.6')}`);
+  H+=reo.flex?`<p class="eq-why">The minimum vertical steel is taken as that of a flexural member (selected in the inputs); the maximum is the column limit.</p>`:`<p class="eq-why">The shaft is a circular reinforced-concrete column. Longitudinal steel must fall between the code minimum and maximum reinforcement ratios.${reo.rhoMin<0.01?' ρ<sub>min</sub> = 0.5 %: 1 % of a reduced effective area of ½A<sub>g</sub> (ACI 318-19 §10.3.1.2, the shaft is larger than required for strength); the strength below uses the full section.':''}</p>`;   // ASM (2026-11-10)
   H+=g(reo.sq
     ? `A_g = b^2 = (${fmt(reo.b_in,1)}\\ \\text{in})^2 = ${fmt(reo.Ag,0)}\\ \\text{in}^2`
     : `A_g = \\tfrac{\\pi}{4}b^2 = \\tfrac{\\pi}{4}(${fmt(reo.b_in,1)}\\ \\text{in})^2 = ${fmt(reo.Ag,0)}\\ \\text{in}^2`);
-  H+=g(`A_{s,min} = ${fmt(reo.rhoMin,3)}A_g = ${fmt(reo.AsMin,2)}\\ \\text{in}^2\\qquad A_{s,max} = 0.08A_g = ${fmt(reo.AsMax,2)}\\ \\text{in}^2`);
+  H+=reo.flex?g(`A_{s,max} = 0.08A_g = ${fmt(reo.AsMax,2)}\\ \\text{in}^2`)+lppFlexWorked(reo):g(`A_{s,min} = ${fmt(reo.rhoMin,3)}A_g = ${fmt(reo.AsMin,2)}\\ \\text{in}^2\\qquad A_{s,max} = 0.08A_g = ${fmt(reo.AsMax,2)}\\ \\text{in}^2`);
 
   H+=step(`2 · Selected longitudinal bars`);
   H+=`<p class="eq-why">Bar size and count are chosen (smallest that works) so that the provided steel meets the minimum and the P-M capacity satisfies the demand, while keeping the clear bar spacing within ACI §25.2 limits. Selected: (${L.n}) ${L.bar.n} bars. A clear spacing below 5.0 in (drilled-shaft concrete flow, AASHTO LRFD 10th Ed. Art. 5.12.9.5.2) is listed for review, not as a failure; the spacing check is ACI 318-19 §25.2.3.</p>`;   // ASM (2026-11-10): the LPL2 basis stated
@@ -7756,8 +7831,8 @@ function lppDashColl(v,save){
 })();
 const LPP_REFS=[
   ['ASCE/SEI 7-16 (adopted by IBC 2021)','Ch. 26 wind: §26.2, Table 26.6-1 (K_d), §26.10 / Table 26.10-1 (K_z), Eq. 26.10-1 (q_z), §26.11.5 (G_f, flexible structures); Ch. 29: §29.3, Fig. 29.3-1, Eq. 29.3-1 (solid freestanding signs, Cases A, B, C), §29.4 (other structures); Ch. 10 (atmospheric ice: §10.4.6, §10.5.1, §10.5.2, wind-on-ice); §2.3.1, §2.3.3, §2.4.1, §2.4.3 (load combinations)'],
-  ['IBC 2021','Table 1806.2 (presumptive load-bearing values); §1806.3.3, §1806.3.4 (lateral bearing increases); §1807.3.2.1 (non-constrained) and §1807.3.2.2 (constrained) embedded posts and poles'],
-  ['ACI 318-19','Ch. 17: §17.5.1.2, §17.5.2.1 (anchor reinforcement), §17.6.1 to §17.6.4 (tension), §17.7.1 to §17.7.3 (shear), §17.8 (interaction), §17.9.1 to §17.9.4 (minimum spacing and edge distance, Table 17.9.2(a)); §20.5.1.3 (cover); §21.2, §22.2, §22.4 (axial and flexure), §22.5 (shear, §22.5.1.1, §22.5.8.5.3), §22.7.1.1 (threshold torsion); §10.3.1.2, §10.6.1.1, §10.7.6.1.5, §10.7.6.5.2; §25.2.3, §25.7.2 (bar spacing, ties)'],
+  ['IBC 2021','Table 1806.2 (presumptive load-bearing values); §1806.3.3, §1806.3.4 (lateral bearing increases); §1807.3.2.1 (non-constrained) and §1807.3.2.2 (constrained) embedded posts and poles; §1810.1.3 (part above grade), §1810.3.9.4 (seismic minimum of cast-in-place deep foundations: quoted, not checked)'],
+  ['ACI 318-19','Ch. 17: §17.5.1.2, §17.5.2.1 (anchor reinforcement), §17.6.1 to §17.6.4 (tension), §17.7.1 to §17.7.3 (shear), §17.8 (interaction), §17.9.1 to §17.9.4 (minimum spacing and edge distance, Table 17.9.2(a)); §20.5.1.3 (cover); §21.2, §22.2, §22.4 (axial and flexure), §22.5 (shear, §22.5.1.1, §22.5.8.5.3), §22.7.1.1 (threshold torsion); §9.3.3.1, §9.5.2.1, §9.6.1, §13.4.4.2 (flexural-member minimum, where selected); §10.3.1.2, §10.6.1.1, §10.7.6.1.5, §10.7.6.5.2; §25.2.3, §25.7.2 (bar spacing, ties)'],
   ['AISC 360-16','§E3 (flexural buckling; §E7 noted, not applied), §F7 (rectangular / square HSS), §F8 (round HSS), §H1.1 (interaction), §H3.2 (torsion), Tables B4.1a / B4.1b, Appendix 8 (B₂), Commentary Table C-A-7.1 (K = 2.1)'],
   ['ASTM F1554','Anchor rods, Grades 36, 55 and 105'],
   ['ASME B18.2.2','Heavy hex nuts: width across flats F = 1.5d + 1/8 in (pullout bearing area of the embedded nut)'],
@@ -8012,7 +8087,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
 
   // ---- 7. Shaft reinforcement (auto-sized) ----
   H+=`<details class="rpt-sec" data-old="7"><summary><span class="tag">7</span><h3>Shaft reinforcement — ACI 318${reo.manual?' (check of the specified bars)':' (auto-sized)'}</h3><span class="arw">▶</span></summary><div class="rpt-body">`;
-  H+=`<div class="eq-why lpNL">${lpNL(`The concrete shaft is designed as a reinforced-concrete column for the governing strength (LRFD) combination <b>${govLRFD.name}</b>.`,reo.manual?[['Check mode:','the longitudinal bars and ties are the ones specified in the inputs; every requirement is checked against them, nothing is resized.']]:[['Auto-sized:','the app auto-sizes the longitudinal bars and transverse ties:'],['Bars:','it selects a bar size and count that satisfy both the minimum-steel rule and the P-M flexural capacity;'],['Ties:','then determines tie size and spacing from the shear demand and the ACI detailing limits.']])}</div>`;   // LPNL
+  H+=`<div class="eq-why lpNL">${lpNL(`The concrete shaft is designed ${reo.flex&&reo.flex.ok?'for combined axial load and bending, with the minimum steel of a flexural member,':'as a reinforced-concrete column'} for the governing strength (LRFD) combination <b>${govLRFD.name}</b>.`,reo.manual?[['Check mode:','the longitudinal bars and ties are the ones specified in the inputs; every requirement is checked against them, nothing is resized.']]:[['Auto-sized:','the app auto-sizes the longitudinal bars and transverse ties:'],['Bars:','it selects a bar size and count that satisfy both the minimum-steel rule and the P-M flexural capacity;'],['Ties:','then determines tie size and spacing from the shear demand and the ACI detailing limits.']])}</div>`;   // LPNL
   H+=eqB(
     'Factored design demands',
     struct.proj?`The governing LRFD combination gives the factored moment, axial load, and shear at grade (shaft projection p = ${n(inp.pProj,2)} ft: M<sub>u</sub> = B·M + V·p + F<sub>s</sub>·p/2, worked in ${lppSecRef('5')}).`:`The governing LRFD combination gives the factored moment, axial load, and shear at grade; the larger values below grade are worked next.`,
@@ -8021,12 +8096,14 @@ function buildReport(inp,allCombos,gov,embed,struct){
   const rL=reo.long;
   H+=eqB(
     'Minimum longitudinal reinforcement',
-    inp.minSteel==='full'
+    inp.minSteel==='flex'
+      ? `The shaft carries little axial load and its diameter is set by the soil, so the minimum of a flexural member is selected in the inputs (ACI 318-19 §9.6.1), where the shaft qualifies.`
+      : inp.minSteel==='full'
       ? `A conventional column requires ρ = 1% of the gross area (§10.6.1.1); the full column minimum is selected in the inputs.`
       : ['A conventional column requires ρ = 1% of the gross area.',[['ACI §10.3.1.2','permits using a reduced effective area — not less than one-half the gross — when the member is larger than required for strength.'],['This drilled shaft','is sized by <i>lateral bearing against the soil</i> (its diameter is a geotechnical requirement, not a strength one), so the half-area provision applies and the effective minimum is 0.5% of A_g.']]],   // LPNL
     null,
-    `Minimum-steel basis: ${inp.minSteel==='full'?'1.0% (full column minimum)':'0.5% (oversized-member provision, §10.3.1.2)'}. A<sub>g</sub>, A<sub>s,min</sub> and A<sub>s,max</sub> are worked below.`,
-    'ACI 318-19 §10.3.1.2 / §10.6.1.1');
+    `Minimum-steel basis: ${inp.minSteel==='flex'?(reo.flex&&reo.flex.ok?'flexural member (§'+reo.flex.gov+')':'flexural member selected, but the shaft does not qualify: 0.5% (§10.3.1.2)'):inp.minSteel==='full'?'1.0% (full column minimum)':'0.5% (oversized-member provision, §10.3.1.2)'}. A<sub>g</sub>, A<sub>s,min</sub> and A<sub>s,max</sub> are worked below.`,
+    inp.minSteel==='flex'?'ACI 318-19 §9.6.1':'ACI 318-19 §10.3.1.2 / §10.6.1.1');
   // D11: the Shaft tab's worked derivation (same function, same arguments): steel limits, bars, P–M strain compatibility, ties / shear
   H+=`<div class="eq-title">Reinforcement — worked calculation <span class="eq-ref">[ACI 318-19 §10.6, §22.2, §22.4, §22.5, §25.7.2]</span></div>`;
   H+=rebarWorkedHTML(reo,inp,struct.Mu,struct.Pu,struct.Vu,struct.below);
@@ -8275,7 +8352,7 @@ function populateDetailStack(sfx, ctx){
   S('oMu').textContent=fmt(ctx.MuG,0)+' lb·ft'; lppBelowOut(sfx,ctx.below);   // LP7V
   S('oPu').textContent=fmt(Pu,0)+' lb';
   S('oVu').textContent=fmt(ctx.VuG,0)+' lb';
-  S('oAsMin').textContent=fmt(reo.AsMin,2)+` in²  (ρ_min = ${fmt(reo.rhoMin*100,1)}%)`;
+  S('oAsMin').textContent=lppMinOut(reo);
   S('oAs').textContent=fmt(reo.long.As,2)+' in²';
   S('oBars').innerHTML=`(${reo.long.n}) ${reo.long.bar.n} vertical  <span class="pill ${flexOK?'ok':'bad'}">${flexOK?'OK':'NG'}</span>`;
   S('oRho').textContent=fmt(reo.long.rho*100,2)+' %'+(reo.long.over?'  (max section — increase b)':'');

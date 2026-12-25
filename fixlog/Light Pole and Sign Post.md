@@ -3443,3 +3443,22 @@ Asked for by the engineer (2026-12-25).
 - **Governing provision:** IBC 2021 §1806.3.4 (paraphrased); the calculation is unchanged. **Check case:** default pole, sand: the line reads 300 psf/ft, equal to `S1coef` in `solveEmbed`; d 6.46 ft (No) → 5.06 ft (Yes), as before this change.
 - **Manual:** §2.7.6 and the "Isolated 2×" row of the input table.
 - **How verified:** new `tests/smoke/lightpole-soil-inputs.mjs`; `tests/lightpole-compare.mjs --a origin/main`: all 34 cases identical; all light-pole engine tests and smokes; phone-layout (this tool). **Other copies:** none.
+
+## 2026-12-25 — PR: claude/optimistic-cerf-9bbg0e (LP11): "Flexural member" as a basis of the minimum vertical steel   [CALC, new option; the 0.5 % and 1 % bases and every existing project are unchanged]
+Asked for by the engineer (2026-12-25): the shaft of a light pole or sign has almost no axial load and its diameter is set by the soil.
+- **Where:** new `lppFlexMin`, `lppMinBasis`, `lppMinOut`, `lppFlexWorked`, `lppMinSteelHelp` before `designRebar`; in `designRebar` the closure `flexMin(As, n, rbar)`, called for the bars checked (check mode), each bar set that meets the strength (design mode) and the fallback; new result field `reo.flex` (absent on the other bases). Input: third option `flex` of `#minSteel`, helper `#minSteelHelp`. The option value is stored in the existing `minSteel` input: no new key; saves without it open as before, and an older copy of the tool reads an unknown value as 0.5 %.
+- **Before:** `A_s,min = 0.005·A_g` (§10.6.1.1 with §10.3.1.2) or `0.01·A_g` (§10.6.1.1).
+- **After, on the new basis only:**
+  - Qualifies if `P_u < 0.10·f'c·A_g` for the largest P_u of all LRFD combinations and `ε_t ≥ ε_ty + 0.003` at that P_u with the steel provided (§9.3.3.1, §9.5.2.1, Table 21.2.2). If not, 0.5 % is used and the helper says so.
+  - Part above grade, p (a part standing in air is designed as a column, §13.4.4.2; reinforced pedestals are in Ch. 10, §10.1.1; IBC §1810.1.3 permits a pedestal where p ≤ 3b): p > 3b does not qualify; 0 < p ≤ 3b qualifies with a REVIEW statement in the helper and the worked step.
+  - `A_s1 = max(3√f'c, 200)/f_y · b_w·d` (§9.6.1.2, f_y ≤ 80 ksi), b_w = b, d = 0.8b (§22.5.2.2, as in the shear check), for the steel in tension = half of the bars.
+  - `A_s,req`: φM_n = M_u,max for the same bar layout, axial compression neglected (§9.5.2.1, §22.3).
+  - `A_s,min = max[A_s,req, min(4/3·A_s,req, 2·A_s1)]` (§9.6.1.3, §9.6.1.2).
+- **Governing provision:** ACI 318-19 §9.3.3.1, §9.5.2.1, §9.6.1.2, §9.6.1.3; scope §1.4.7, §13.4.4.2. IBC §1810.3.9.4 (seismic minimum of cast-in-place deep foundations: 4 bars and 0.25 % in SDC C, 0.5 % in SDC D to F) is quoted beside the result, not checked: the tool has no SDC input. (Read in the 2018 IBC; the 2018 to 2021 change summary lists no change to it.)
+- **Check case:** 24 in round shaft, (7) #4 = 1.40 in², #3 ties, cover 3 in, f'c 4 ksi, f_y 60 ksi, M_u = 9,536 lb·ft, P_u = 2.9 kip.
+  - A_g = 452.4 in²; 0.10(4)(452.4) = 181 kip > 2.9 kip: qualifies.
+  - max(3√4000, 200) = max(189.7, 200) = 200; A_s1 = 200/60,000 × 24 × 19.2 = 1.536 in²; 2A_s1 = 3.07 in².
+  - r_bar = 12 − 3 − 0.375 − 0.25 = 8.375 in. A_s,req = 0.182 in² (φM_n = 9.54 kip·ft); 4/3 × 0.182 = 0.243 in².
+  - A_s,min = 0.24 in² (§9.6.1.3). Before (0.5 %): 2.26 in², 2.26/1.40 = 1.62 NG. After, with the new option: 0.24/1.40 = 0.17 OK.
+- **Stated in the tool (§6):** helper under the input; step 1 of the worked reinforcement (Shaft tab and both reports), with the notes: scope of ACI 318-19, the seismic minimum, what is kept from the column design (P–M, ties, clear spacing, 8 %), and that the crack-control bar spacing of beams (§9.7.2.2, §24.3) is not checked. Manual: input table, equation table, note after §10.3.1.2, references.
+- **How verified:** new `tests/engine/lightpole-flexmin.test.mjs` (A_s,req against an independent strain-compatibility calculation; §9.6.1.2 governing; both sides of 0.10f'cA_g and of p = 3b; design mode); `tests/smoke/lightpole-soil-inputs.mjs` extended; `tests/lightpole-compare.mjs --a origin/main`: all 34 cases identical; all light-pole engine tests and smokes; phone-layout (this tool). **Other copies:** none.
