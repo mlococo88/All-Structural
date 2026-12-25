@@ -91,3 +91,12 @@
 - **Rules used:** the book is in copyright, so its facts are told in new words, with no passages from it and no pictures from it, and the end card names the book and links to it. A few facts come from elsewhere: Queen Bianca's flight and the king's net of 1799 from local histories, the births and weddings at Solanto from Gino's own tree. The crew list says only what the book prints; it does not say how those Lo Cocos are related to the family.
 - **Pictures:** public-domain prints and openly licensed photographs, linked from Wikimedia Commons, and one from the Ernandes memoir. A picture that does not load is skipped.
 - **Check case:** the film has 23 scenes, 89 sentences and 9 pictures, 7 minutes 43 seconds; `film.html` still plays its 74 sentences and 28 photos.
+
+## 2026-12-25 — PR: claude/family-tree-one — one tree with filters instead of two pages   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** his father's people were behind a separate button and page; he wants one tree with filters.
+- **Where:** `people.js` now holds everyone (452 people): his father's Ancestry list as before, plus Mario, Maria and her side, which used to be tables inside `index.html`, with three more fields (photos, sources, confirmed?) and the photo and source addresses. New `tree.js` (layout, drawing, filters, search, moving and zooming) and `card.js` (cards, stories, list of names). `index.html` keeps the page and styles.
+- **Filters:** both sides, dad's or mom's; straight line, with siblings, or everyone; 2, 4, 6 or all 13 generations. The + on a card opens one branch. Finding a name opens whatever hides it and marks it.
+- **Joined:** Gino's list had its own entry for Maria Peritore (`p803907`); it is now the same person as `maria`. Her relatives' husbands and wives named in the sources have their own cards.
+- **Removed:** `pinch.js` (its job is in `tree.js`). `whole-tree.html` stays as a redirect that keeps the person in the address (`#p231479`).
+- **Photos** show inside the cards; one that does not load leaves its link.
+- **Check case:** Everyone and All show 451 people, no boxes overlap, and every one of them can be found and shown; the 452nd, Gaetana Pizzo, is not joined to anyone in Gino's list. Finding Angela Scola marks her card: "Mario's 3x great-grandmother".
