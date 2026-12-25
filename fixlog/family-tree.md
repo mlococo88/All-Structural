@@ -29,3 +29,9 @@
 - **Why (engineer, 2026-12-25):** look for more public records on his mother's side, and add any more photos found.
 - **Where:** `P`: Margherita Torre, Antonio Ferrante, Giovanna Aiello (all to confirm); `K`: Vincenza, Pietro, Girolama (to confirm); `PH`: five photos of Peppino and of Francesca Giangrasso; mother's side moved 180 units right.
 - **Check case:** 49 names and 28 leaves; tap Peppino: three photos.
+
+## 2026-12-25 — PR: claude/family-tree-gedcom — everyone in Gino's Ancestry tree   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** his father's Ancestry export (GEDCOM, 503 entries) is to go on the site, with how each person connects.
+- **Where:** new `whole-tree.html` (family picture for any person, search, list of names) and `people.js` (403 people after joining repeated entries); `index.html`: `K` gains Gino's, Francesco's and Grazia's brothers, sisters and their children; dates in `P`; `BIG` links each person to the new page.
+- **Rules used:** dates left out for anyone born since 1926 with no death recorded; a parent link whose dates don't fit is dashed with the reason on the card; Paola Busalacchi (b. 1836) is not shown as mother of Carmela Sanfilippo (b. 1788). The export file itself is not in the repo.
+- **Check case:** 403 people, 402 joined to Gino; Marcos Valiente shows as 11x great-grandfather, dashed.
