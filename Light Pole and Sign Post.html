@@ -513,6 +513,7 @@
     .lpdCh.lpdOpen .lpdV,.lpdCh.lpdOpen .lpdDC,.lpdCh.lpdOpen .lpdRef{display:block}
     .lpdCh.lpdOpen .lpdN{white-space:normal}
     .lpdMsg{grid-column:1/-1;font-size:8.5pt;padding:5px 8px;border:1px solid var(--line);border-left:4px solid var(--bad);background:#FEF2F2;color:#7F1D1D;border-radius:3px}
+    .lpdMsg ul{margin:3px 0 0 16px;padding:0}
     .lpdMsg.none{border-left-color:var(--slate-400);background:var(--slate-50);color:var(--slate-600)}
   }
   /* LPLB (2026-11-07, Decision pending engineer review: "the summary cards should be on the left panel"): the left column starts at
@@ -5309,6 +5310,13 @@ function lppShowInputErrors(errs){
     if($('bromsPanel')&&errs.some(x=>/Broms|γ_sat|z_w/.test(x))) $('bromsPanel').open=true;   // LP10: an error in a folded input shows the input
   } else { box.innerHTML=''; box.classList.remove('on'); wrap.classList.remove('lpp-blocked'); }
 }
+// LP12 (2026-12-25): the notes beside the inputs are written by a completed run; with an input error they kept the last run's values (e.g. "C_f used = 2.000,
+// square" after the pole was changed to round). Display only: the next completed run writes them again.
+function lppStaleNotes(inp){
+  const set=(id,t)=>{ if($(id)) $(id).textContent=t; };
+  set('lppGfNote',''); set('iceNote',''); set('oSignHt','—');
+  set('lppCfNote',(inp.cfPoleMode==='auto'?'C_f used: from Fig. 29.4-1, not calculated yet.':`C_f used = ${fmt(inp.cfPole,2)} (manual).`)+' There is an input error, so there are no results: see the check summary.');
+}
 function kdComponents(){
   const ov=($('KdMode')&&$('KdMode').value==='override');
   const shp=$('poleShape')?$('poleShape').value:'round';
@@ -5397,7 +5405,7 @@ function lppCalcIbc(){
   lppLastInp=null;
   lppBmbClear();   // LPBM: no stale base reactions / build-up (display only)
   lppLdClear();    // LPLS: no stale Loading sub-tab summaries (display only)
-  { const errs=lppInputErrors(inp), le=(codeMode==='lts')?lppLtsInputErrors(inp):[]; lppLtsBlocked=le.length>0; lppShowInputErrors(errs.concat(le)); if(errs.length) return; }   // LTS-L2
+  { const errs=lppInputErrors(inp), le=(codeMode==='lts')?lppLtsInputErrors(inp):[]; lppLtsBlocked=le.length>0; lppShowInputErrors(errs.concat(le)); if(errs.length){ lppStaleNotes(inp); return; } }   // LTS-L2
   lppLastInp=inp;   // LTS-1: the LRFDLTS engine reads the same geometry
 
   if(inp.mode==='sign'){
@@ -7782,7 +7790,7 @@ function lppDashRender(){
   let items=null; if(!blocked){ try{ items=lppDashItems(); }catch(e){ items=null; } }
   box.innerHTML='';
   if(blocked||!items){
-    box.innerHTML=blocked?'<div class="lpdMsg">Input error: no results. Correct the inputs listed above the output tabs.</div>':'<div class="lpdMsg none">No results yet.</div>';
+    box.innerHTML=blocked?'<div class="lpdMsg">Input error: no results until this is corrected:'+((er.querySelector('ul')||{}).outerHTML||'')+'</div>':'<div class="lpdMsg none">No results yet.</div>';
     if(cnt) cnt.innerHTML=blocked?'<span class="lpdCf">input error</span>':'';
     return;
   }
