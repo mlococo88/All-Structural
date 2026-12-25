@@ -191,3 +191,9 @@
 - **Where:** `tools.html`, a new last `<section>` just before `<p class="note">Fix history for each tool`.
 - **Before:** no Games section. **After:** `<section><h2>Games</h2>` with one card, `href="apps/left-right-center/index.html"`, tag "Game".
 - **Check case:** open tools.html: the last section is Games, and its card opens the game.
+
+## 2026-12-25 — PR: claude/family-tree — new "Family" section with a Family Tree card   [navigation only]
+- **Why (engineer, 2026-12-25):** put the family tree site in this repo and reach it from the splash page.
+- **Where:** `tools.html`, a new last `<section>` after Games, just before `<p class="note">Fix history for each tool`.
+- **Before:** no Family section. **After:** `<section><h2>Family</h2>` with one card, `href="apps/family-tree/index.html"`, tag "Family".
+- **Check case:** open tools.html: the last section is Family, and its card opens the tree.
