@@ -417,6 +417,7 @@ TOOLS.bpad = {   // BasePlateAnchorDesigner: stacked hairpin depths (S.vRebar.vD
         const cut = x => { const t = x.previousSibling; if (t && t.nodeType === 3 && !t.textContent.trim()) t.remove(); x.remove(); };
         k.querySelectorAll('#bpdwPrintSel, #bpdwDxfSel, .bpdwSelBar, [data-rpdf], .rp-pdfx').forEach(cut);
         k.querySelectorAll('#bpdwFill').forEach(x => cut(x.closest('label') || x));
+        k.querySelectorAll('.sdx-btns [data-dnav]').forEach(x => x.remove());   // SHNAV (2026-12-25, display only): the preview's previous / next sheet arrows; tests/smoke/drawings-nav.mjs checks them
         k.querySelectorAll('.bpdwIdx tr').forEach(tr => { if (tr.cells[0] && tr.cells[0].querySelector('input[type=checkbox]')) tr.cells[0].remove(); });
         k.querySelectorAll('.bpNLu li').forEach(li => { const h = li.querySelector('b.bpNLk'); if (h && /^(Dimensions|Leaders|Section fills|Selection):$/.test(h.textContent) && li.closest('#page_tabDrawings, .bpNL')) cut(li); });
         // RLI19 (PFCK, 2026-12-22; the Validation tab does not depend on the project): the corrected parts of the PROFIS check are left out of the

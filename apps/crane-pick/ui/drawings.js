@@ -89,7 +89,7 @@
       if (!c) { c = document.createElement('option'); c.dataset.custom = '1'; c.value = 'c'; zs.appendChild(c); } c.hidden = false; c.textContent = `${Math.round(L * 100)} %`; zs.value = 'c'; };
     let svg = SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title });
     if (cur.aerial) { const b = SharedDxf.bbox(B.D.E, cur.i0, cur.i1), pad = 0.02 * Math.max(b[2] - b[0], b[3] - b[1]); svg = withAerial(svg, cur, { x0: b[0] - pad, y1: b[3] + pad }); }
-    viewer = SharedDxf.viewer(el.querySelector('.dwg-box'), svg, { height: '68vh', level: z, onchange: sync });
+    viewer = SharedDxf.viewer(el.querySelector('.dwg-box'), svg, { height: '68vh', level: z, onchange: sync, nav: { list: sh, cur, go: id => set('sheet', id) } });   /* SHNAV: previous / next sheet arrows */
     refreshSel();
   }
   /* SBSEL: the ticked sheets of the last build (in sheet order), the counts and boxes updated in place (no redraw: the preview's view stays) */

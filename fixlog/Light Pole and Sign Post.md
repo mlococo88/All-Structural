@@ -3444,6 +3444,13 @@ Asked for by the engineer (2026-12-25).
 - **Manual:** §2.7.6 and the "Isolated 2×" row of the input table.
 - **How verified:** new `tests/smoke/lightpole-soil-inputs.mjs`; `tests/lightpole-compare.mjs --a origin/main`: all 34 cases identical; all light-pole engine tests and smokes; phone-layout (this tool). **Other copies:** none.
 
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** the Drawings tab render, `SharedDxf.viewer(T.querySelector('.lpdBox'), …)` and the `#lpdSheet` listener.
+- **After:** the options gain `nav:{list:B.S,cur,go:id=>pick(id)}`; the listener's body is now `const pick=id=>{ LPDW.cur=id; try{ localStorage.setItem(LPDW.key,id); }catch(er){} lpdRender(); };`, called by the list and the arrows.
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool lightpole`.
+
 ## 2026-12-25 — PR: claude/optimistic-cerf-9bbg0e (LP11): "Flexural member" as a basis of the minimum vertical steel   [CALC, new option; the 0.5 % and 1 % bases and every existing project are unchanged]
 Asked for by the engineer (2026-12-25): the shaft of a light pole or sign has almost no axial load and its diameter is set by the soil.
 - **Where:** new `lppFlexMin`, `lppMinBasis`, `lppMinOut`, `lppFlexWorked`, `lppMinSteelHelp` before `designRebar`; in `designRebar` the closure `flexMin(As, n, rbar)`, called for the bars checked (check mode), each bar set that meets the strength (design mode) and the fallback; new result field `reo.flex` (absent on the other bases). Input: third option `flex` of `#minSteel`, helper `#minSteelHelp`. The option value is stored in the existing `minSteel` input: no new key; saves without it open as before, and an older copy of the tool reads an unknown value as 0.5 %.

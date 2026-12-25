@@ -6405,3 +6405,10 @@ function bpInputGuard(bad,warns){
 - **Check case (by hand):** B_x = 36 in, B = 18 in, plate offset +1.5 in: ledges 18 − 9 + 1.5 = **10.50 in** at −x and 18 − 9 − 1.5 = **7.50 in** at +x (before: 9.00). P = −10 kip, M_y = +480 kip-in: tension in the anchors at x = −6 in; the arrow now lifts the left (−x) side.
 - **How verified:** `tests/smoke/bpad-figures.mjs`, new item 5: the four signs of M_x and M_y against the side of the anchors in tension; the directions of V_x, V_y, T; the ledges; a 180 in pedestal; 40 generated projects, 5 to 7 drawings each, without a raw subscript or NaN. Against main, 40 projects of `tests/bpad-circle.mjs`: every computed field identical; only figures, their labels and captions and the one note differ in the report. Every tab scanned for overlapping labels: 7 pairs before, 0 after. Screens of 10 varied projects and the saved PDF looked at. The PDF needs RPFIG (`fixlog/shared-report-pdf.md`).
 - **Other copies of this code:** none.
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `SharedDxf.viewer(T.querySelector('.bpdwBox'), …)` in the Drawings tab.
+- **After:** the options gain `nav:{list:B.S,cur,go:id=>pick(id)}`.
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool bpad`.

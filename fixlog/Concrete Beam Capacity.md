@@ -9089,3 +9089,10 @@ Items 1 to 26 of the "Questions for the engineer" of `pending/Concrete Beam Capa
 +    const NK=[['(c_b+K_tr)/d_b',['td/cbKtr']],['Coating factor 1.2',['td/coat']],['ψ_t·ψ_e',['td/psiTE']],['λ_rl·λ_cf',['td/rlcf']],['λ_rc',['td/lrc','td/ldcalc']],['K_tr ≥ 0.5d_b',['td/ktrHS','td/Ktr']]];   /* the step that works a limit line */
      try{ [].slice.call(document.querySelectorAll('#rbrDash .rbrdCh')).forEach(c=>{
 ````
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `SharedDxf.viewer(T.querySelector('.cbdwBox'), …)` in the Drawings tab.
+- **After:** the options gain `nav:{list:B.S,cur,go:id=>pick(id)}`.
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool cbc`.

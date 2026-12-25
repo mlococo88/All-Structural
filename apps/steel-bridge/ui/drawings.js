@@ -152,16 +152,9 @@
     /* KEEPV (2026-12-04, engineer's request): each sheet's zoom and pan (level and centre in drawing units) kept for the session, keyed by
        paper and sheet id (S.views), and put back when the tab is redrawn (an input change, results calculated); display only */
     const vk = paper + '|' + cur.id, sv = S.views[vk];
-    const VW = window.SharedDxf.viewer(host.querySelector('.dwg-box'), window.SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title, pen: window.SBDSheets.pen(cur) }), { height: '72vh', level: sv ? 1 : z,
+    const VW = window.SharedDxf.viewer(host.querySelector('.dwg-box'), window.SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title, pen: window.SBDSheets.pen(cur) }), { height: '72vh', level: sv ? 1 : z, nav: { list: sh, cur, go: id => set('sheet', id) },   // DWNAV (2026-12-14): previous / next sheet arrows, in the shared viewer since 2026-12-25 (SHNAV)
       onchange: L => { sync(L); const v = VW.el.getAttribute('viewBox').split(/[\s,]+/).map(Number); S.views[vk] = { L, c: [v[0] + v[2] / 2, v[1] + v[3] / 2] }; } });
     S.viewer = VW;
-    /* DWNAV (2026-12-14, engineer: "Next to the +-, I want a sheet navigation button, up and down to move to the next sheet"): ▲ previous
-       sheet and ▼ next sheet after the viewer's +, − and Fit buttons (styled as them; added here, the shared viewer unchanged), each disabled
-       at the first / last sheet; a click shows that sheet as picking it in the Sheet list or the index does (its kept view, KEEPV); display only */
-    const ix = sh.indexOf(cur), btns = host.querySelector('.dwg-box .sdx-btns');
-    if (btns && btns.querySelector('button')) { const mk = (t, d, lb) => { const b = btns.querySelector('button').cloneNode(false), to = sh[ix + d]; b.removeAttribute('data-sdx'); b.dataset.dnav = String(d); b.textContent = t; b.setAttribute('aria-label', lb); b.title = to ? `${lb}: ${to.n}. ${to.title}` : `${lb}: none (${d < 0 ? 'first' : 'last'} sheet)`;
-        if (to) b.addEventListener('click', () => set('sheet', to.id)); else { b.disabled = true; b.style.opacity = '0.4'; b.style.cursor = 'default'; } return b; };
-      const sp = document.createElement('span'); sp.style.width = '6px'; btns.append(sp, mk('▲', -1, 'Previous sheet'), mk('▼', 1, 'Next sheet')); }
     if (sv) requestAnimationFrame(() => { if (VW.el.isConnected) restoreView(VW, sv); });
     const set = (k, v) => { ui.dwg[k] = v; ctx.saveUi && ctx.saveUi(); render(host, ctx); };
     host.querySelector('#dwg_paper').addEventListener('change', e => set('paper', e.target.value));

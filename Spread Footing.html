@@ -6366,7 +6366,7 @@ function renderDrawings(){
   '<label>Sheets <input type="text" id="sfdwRng" size="12" placeholder="2-4, 7" value="'+sfEsc(SFDW.rng)+'"></label><button type="button" id="sfdwRngGo">Tick</button><span id="sfdwRngMsg" class="note"></span></div>'+
   '<table class="tbl sfdwIdx"><tr><th><input type="checkbox" id="sfdwSelHead" title="Tick all / none" aria-label="Tick all sheets"></th><th>No.</th><th>Sheet</th><th>Scale</th><th>Worked on</th></tr>'+B.S.map((s,j)=>{const w=src(s.id);
    return '<tr data-sfdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td><label><input type="checkbox" data-sfdwsel="'+s.id+'" aria-label="Select sheet '+(j+1)+'"></label></td><td>'+(j+1)+'</td><td style="text-align:left">'+sfEsc(s.title)+'</td><td>'+sfEsc(scName(s.k))+'</td><td style="text-align:left">'+(w?'<a href="#" data-sfdwgo="'+w[0]+'">'+w[1]+' tab</a>':'—')+'</td></tr>';}).join('')+'</table>';
- SharedDxf.viewer(T.querySelector('.sfdwBox'),sfdwSheetSVG(B,cur),{height:'68vh'});
+ SharedDxf.viewer(T.querySelector('.sfdwBox'),sfdwSheetSVG(B,cur),{height:'68vh',nav:{list:B.S,cur,go:id=>pick(id)}});   /* SHNAV: previous / next sheet arrows */
  const pick=id=>{SFDW.cur=id;try{localStorage.setItem(SFDW.key,id);}catch(e){}renderDrawings();};
  T.querySelector('#sfdwSheet').addEventListener('change',e=>pick(e.target.value));
  T.querySelectorAll('tr[data-sfdw]').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('a, label, input'))return;pick(tr.dataset.sfdw);}));   /* SFDA: a box does not preview the sheet */

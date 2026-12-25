@@ -18535,3 +18535,10 @@ function pileRowsPm(act,B,dir,to){
 - **How verified:** new `tests/smoke/abutment-heel-moment.mjs` (15 geometries against an independent integration, strength and Service I, and the diagram; the hand check; 14 of its checks fail on the version before). `abutment-calc-review.mjs`: the diagram is compared at its peak (was at the stem end; one Service I moment is 14.476 → 14.480 kip-ft/ft at s = 0.09 ft).
 - **Decided with it, no change (engineer 2026-12-24):** the heel shear stays at the pile's center line (conservative against 5.7.3.2); the faces loaded by wind on the substructure stay entered by the user (panel I-8); compaction pressure stays out, as stated in Tab 1 §1.0.
 - **Other copies:** Retaining Wall Designer, footing on piles: note in its pending log.
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `SharedDxf.viewer(T.querySelector(".abdwBox"), …)` in the Drawings tab.
+- **After:** the options gain `nav:{list:B.S,cur,go:id=>pick(id)}`.
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool abutment`.

@@ -46,6 +46,8 @@
      drawing({ font })      (MDSTY; opt-in) the font file of the DXF's STANDARD text style ('romans'; default 'txt')
      SharedDxf.viewer(host, svg, opt) (browser) the SVG in host with pan and zoom by its viewBox: wheel about the cursor, drag, pinch,
                              double-click / double-tap to fit, on-canvas + / - / Fit; returns { level, set, zoom, fit }
+                             opt.nav = { list, cur, go(id) } (SHNAV): previous / next sheet arrows after Fit; list = the sheets
+                             ({ id, title, n? }) in order, cur = the one shown, go = shows the sheet of that id
      SharedDxf.sheetSVG(D, s, opt)  one sheet as an SVG whose viewBox is exactly its sheet border: s = { i0, i1, ox, W, H, title } (a sheet
                              drawn at x offset ox, its outer border from (ox, 0) to (ox + W, H)); for printing at the plot scale (2026-11-03)
      SharedDxf.printSheets(items, opt) (browser) prints sheets through the browser's print dialog, one vector page per sheet, each SVG
@@ -342,6 +344,15 @@
     el.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
     el.addEventListener('dblclick', e => { e.preventDefault(); fit(); });
     box.querySelectorAll('[data-sdx]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.sdx; if (k === 'fit') fit(); else zoom(k === 'in' ? 1.5 : 1 / 1.5); }));
+    /* SHNAV (2026-12-25; the Steel Bridge app's DWNAV of 2026-12-14, engineer: "add those to all the other apps that have the drawings"): ▲ previous and
+       ▼ next sheet after the Fit button, disabled at the first / last sheet; with a single sheet, none. A click shows the sheet as the tool's Sheet list
+       does; pressed from the keyboard, the arrow of the new preview takes the focus, so that Enter goes on */
+    const nv = opt.nav, ns = (nv && nv.list) || [];
+    if (ns.length > 1) { const btns = box.querySelector('.sdx-btns'), sp = document.createElement('span'); sp.style.width = '6px'; btns.append(sp);
+      [['▲', -1, 'Previous sheet'], ['▼', 1, 'Next sheet']].forEach(([t, d, lb]) => { const b = btns.querySelector('button').cloneNode(false), i = ns.indexOf(nv.cur) + d, to = ns[i];
+        b.removeAttribute('data-sdx'); b.dataset.dnav = String(d); b.textContent = t; b.setAttribute('aria-label', lb); b.title = to ? `${lb}: ${to.n || i + 1}. ${to.title}` : `${lb}: none (${d < 0 ? 'first' : 'last'} sheet)`;
+        if (to) b.addEventListener('click', e => { nv.go(to.id); if (e.detail === 0) { const q = document.querySelector(`.sdx-btns [data-dnav="${d}"]:not(:disabled)`); if (q) q.focus(); } });
+        else { b.disabled = true; b.style.opacity = '0.4'; b.style.cursor = 'default'; } btns.append(b); }); }
     if (opt.level && opt.level !== 1) requestAnimationFrame(() => set(opt.level));
     return { level, set, zoom, fit, el, box };
   }

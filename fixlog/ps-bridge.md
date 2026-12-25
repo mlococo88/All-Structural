@@ -12843,3 +12843,10 @@ None changed (`psb2.ui` `dwg.sheet` read as before).
 - **Check case:** `node tests/smoke/ps-bridge-popout.mjs` (part 5: `ownTab` of `popout-check.mjs`).
 - **How verified:** the smoke above; every output tab opened in its own window; `node tests/check-syntax.mjs`.
 - **Other copies:** `apps/steel-bridge/index.html` (the same change); the other tools through `shared/popout.js`.
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `apps/ps-bridge/ui/drawings.js` `render`, `const VW = window.SharedDxf.viewer(…)`.
+- **After:** the options gain `nav: { list: sh, cur, go: id => set('sheet', id) }`. Each sheet keeps its zoom and centre (KEEPV).
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool psbridge`.

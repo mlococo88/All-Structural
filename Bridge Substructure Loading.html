@@ -5514,14 +5514,14 @@ function sldwRender() {
       <div class="sldw-grid">${B.S.map(s => `<div class="sldw-th${s === cur ? ' on' : ''}" data-sldw="${esc(s.id)}" role="button" tabindex="0" aria-label="Sheet ${s.n}: ${esc(s.title)}"><img alt="" data-src="${s.n}"><div><label class="sldw-ck"><input type="checkbox" data-dsel="${esc(s.id)}"${SLDW.sel.has(s.id) ? ' checked' : ''} aria-label="Select sheet ${s.n}"></label><b>${s.n}.</b> ${esc(s.title)}</div><div class="note" style="padding:0">${esc(s.scale)} · ${wk(s)}</div></div>`).join('')}</div></div></div>
     <div class="card sldw-pv"><div class="card-h"><h2>${cur.n}. ${esc(cur.title)}</h2><span class="sub">Scale ${esc(cur.scale)}${cur.over ? ' · <span style="color:var(--fail)">does not fit the sheet even at the smallest scale</span>' : ''} · worked in: ${wk(cur)}</span></div><div class="card-b">
       <div class="sldw-box"></div><div class="note" style="padding:6px 0 0">Wheel: zoom about the cursor · drag: pan · pinch on a touch screen · double-click or double-tap: fit · + / − / Fit buttons.</div></div></div></div></div>`;
-  SharedDxf.viewer(T.querySelector('.sldw-box'), SharedDxf.sheetSVG(B.D, cur), { height: '62vh' });
+  SharedDxf.viewer(T.querySelector('.sldw-box'), SharedDxf.sheetSVG(B.D, cur), { height: '62vh', nav: { list: B.S, cur, go: id => pick(id, true) } });   /* SHNAV: previous / next sheet arrows */
   // thumbnails: each sheet as an image (not in the page's DOM), made when it scrolls into view
   const mk = img => { if (img.getAttribute('src')) return; const s = B.S[+img.dataset.src - 1]; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(SharedDxf.sheetSVG(B.D, s)); };
   const imgs = [...T.querySelectorAll('.sldw-th img')];
   if (window.IntersectionObserver) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mk(e.target); io.unobserve(e.target); } }), { rootMargin: '200px' }); imgs.forEach(i => io.observe(i)); }
   else imgs.forEach(mk);
-  const pick = id => { const g0 = T.querySelector('.sldw-ix .sldw-grid'), st = g0 ? g0.scrollTop : 0; SLDW.cur = id; sldwLs(SLDW.kSheet, id); sldwRender(); const g1 = T.querySelector('.sldw-ix .sldw-grid'); if (g1) g1.scrollTop = st;   // SLDWIDX: the index keeps its scroll
-    const c = T.querySelector('.sldw-box'); if (c) c.closest('.card').scrollIntoView({ block: 'nearest' }); };
+  const pick = (id, stay) => { const g0 = T.querySelector('.sldw-ix .sldw-grid'), st = g0 ? g0.scrollTop : 0; SLDW.cur = id; sldwLs(SLDW.kSheet, id); sldwRender(); const g1 = T.querySelector('.sldw-ix .sldw-grid'); if (g1) g1.scrollTop = st;   // SLDWIDX: the index keeps its scroll
+    const c = T.querySelector('.sldw-box'); if (c && !stay) c.closest('.card').scrollIntoView({ block: 'nearest' }); };
   T.querySelector('#sldwSheet').addEventListener('change', e => pick(e.target.value));
   T.querySelector('#sldwPaper').addEventListener('change', e => { SLDW.paper = e.target.value === 'B' ? 'B' : 'D'; sldwLs(SLDW.kPaper, SLDW.paper); sldwRender(); });
   T.querySelector('#sldwFill').addEventListener('change', e => { const v = e.target.value; SLDW.fill = null; try { if (v === 'color') localStorage.removeItem(SLDW.kFill); else localStorage.setItem(SLDW.kFill, v); } catch (x) { SLDW.fill = v; } sldwRender(); });   // SLFIL

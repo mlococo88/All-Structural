@@ -9164,9 +9164,10 @@ function lpdRender(){
       ['Selection:','tick sheets (All / None, or a range such as 1-2, 4) to print or download only those, in sheet order; the ticks are kept while the tool is open (not saved). The DXF of selected keeps each sheet where it is in the full file and its sheet number of the full set; the full-set DXF is unchanged.']])+'</div></details>'+
     '<div class="lpdHead"><b>'+(B.S.indexOf(cur)+1)+'. '+lppEsc(cur.title)+'</b> · scale '+lppEsc(scName(cur.k))+(cur.over?' · <span style="color:#b71c1c">does not fit the sheet even at the smallest scale</span>':'')+'</div>'+
     '<div class="lpdBox"></div><p class="tbl-note">Wheel: zoom about the cursor · drag: pan · pinch · double-click: fit · + / − / Fit buttons.</p>';
-  SharedDxf.viewer(T.querySelector('.lpdBox'), lpdSheetSVG(B,cur), {height:'64vh'});
+  SharedDxf.viewer(T.querySelector('.lpdBox'), lpdSheetSVG(B,cur), {height:'64vh',nav:{list:B.S,cur,go:id=>pick(id)}});   /* SHNAV: previous / next sheet arrows */
   T.querySelector('#lpdMoreSel').addEventListener('toggle',ev=>{ LPDW.selOpen=ev.target.open; });   // LP8
-  T.querySelector('#lpdSheet').addEventListener('change',e=>{ LPDW.cur=e.target.value; try{ localStorage.setItem(LPDW.key,LPDW.cur); }catch(er){} lpdRender(); });
+  const pick=id=>{ LPDW.cur=id; try{ localStorage.setItem(LPDW.key,id); }catch(er){} lpdRender(); };
+  T.querySelector('#lpdSheet').addEventListener('change',e=>pick(e.target.value));
   T.querySelector('#lpdDxf').addEventListener('click',()=>{ const txt=B.D.toDXF({ltscale:1}), chk=SharedDxf.validate(txt);
     if(!chk.ok){ alert('The DXF file failed its structure check:\n'+chk.errors.slice(0,8).join('\n')); return; }
     SharedDxf.download(txt, (activeProject||'light_pole').replace(/[^\w.-]+/g,'_')+'_drawings.dxf'); });
