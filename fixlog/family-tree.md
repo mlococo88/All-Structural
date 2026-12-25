@@ -24,3 +24,8 @@
 - **Where:** 21 new entries in `P` (6 great-great-grandparents, 15 of their parents); dates for Francesco, Gioacchino, Agata Angela; Antonia Zizzo now Antonina; all positions moved; `DAD` lists the names whose card says they come from that tree.
 - **Left off:** Maria Battaglia, which the photo shows only as a suggestion by Ancestry.
 - **Check case:** 46 names and 25 leaves; tap Salvatore Pizzo above Gioacchino: "Born in 1833; died in 1903."
+
+## 2026-12-25 — PR: claude/family-tree-ferrante — Gabriele Ferrante's probable parents' line; more photos   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** look for more public records on his mother's side, and add any more photos found.
+- **Where:** `P`: Margherita Torre, Antonio Ferrante, Giovanna Aiello (all to confirm); `K`: Vincenza, Pietro, Girolama (to confirm); `PH`: five photos of Peppino and of Francesca Giangrasso; mother's side moved 180 units right.
+- **Check case:** 49 names and 28 leaves; tap Peppino: three photos.
