@@ -6,3 +6,9 @@
 - **Links:** `PH` = photos, `SR` = sources, `LK` = which sources each person's card lists.
 - **Storage:** none. **Network:** none, apart from links the reader opens.
 - **Check case:** 25 names; the 5 dashed ones are Nicolò Ernandes, Maria Manuguerra, Nicola Arpaia, Ursula Venza and Salvatore Arpaia.
+
+## 2026-12-25 — PR: claude/family-tree-mario — Mario Peritore's dates; notes for his parents   [text only]
+- **Why:** the family confirmed his birth and death dates and that he was born in Licata, where his parents stayed.
+- **Where:** `P` table, entries `marp`, `gae`, `mpe`; `SR.mhPer` label "possible match" → "likely match".
+- **Not changed:** Maria's box still reads "(surname?)"; no maiden name is confirmed.
+- **Check case:** tap Mario Peritore: "Born January 20, 1920 in Licata, Sicily; died in February 1983."
