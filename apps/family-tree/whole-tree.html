@@ -48,7 +48,7 @@ details{border-top:1px solid #cbbf9f;padding:6px 0}summary{cursor:pointer;paddin
 <input id="find" type="search" placeholder="Find a name" aria-label="Find a name" autocomplete="off"><ul id="hits"></ul>
 <div class="key"><span><i></i>Parents and grandparents</span><span><i class="g"></i>Husbands, wives, brothers, sisters, children</span><span><i class="q"></i>Doubtful</span></div>
 <h2 id="who"></h2>
-<div><button id="more" type="button"></button><button id="home" type="button">Back to Gino</button></div>
+<div><button id="more" type="button"></button><button id="fit" type="button"></button><button id="home" type="button">Back to Gino</button></div>
 </header>
 <div class="box" id="box"><svg id="tree" role="group" aria-label="Family tree"></svg></div>
 <section>
@@ -65,6 +65,7 @@ details{border-top:1px solid #cbbf9f;padding:6px 0}summary{cursor:pointer;paddin
 <footer><p>Last updated December 25, 2026.</p></footer>
 <dialog id="card" aria-labelledby="cn"><h2 id="cn"></h2><p class="rel" id="cr"></p><div id="cb"></div><button id="cs" type="button">Show this person's tree</button><button id="cx" type="button">Close</button></dialog>
 <script src="people.js"></script>
+<script src="pinch.js"></script>
 <script>
 (function(){
 var D=window.FamilyPeople,P=D.people,ROOT=D.root,$=function(i){return document.getElementById(i)};
@@ -92,7 +93,8 @@ function step(a,b){var f=P[a][2]==='F',m=P[a][2]==='M';
  if(P[b][7]===a||P[b][8]===a)return f?'mother of':m?'father of':'parent of';
  if(P[a][7]===b||P[a][8]===b)return f?'daughter of':m?'son of':'child of';
  return f?'wife of':m?'husband of':'married to'}
-var NS='http://www.w3.org/2000/svg',svg=$('tree'),me=ROOT,deep=3;
+var NS='http://www.w3.org/2000/svg',svg=$('tree'),me=ROOT,deep=3,middle=0;
+var pinch=window.FamilyPinch($('box'),svg,label);
 function el(n,a,par){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);(par||svg).appendChild(e);return e}
 var SX=178,SY=150;
 function draw(){
@@ -149,7 +151,10 @@ function draw(){
  $('who').textContent=me===ROOT?'Gino LoCoco':name(me);
  var all=0;(function f(k,d,v){if(v[k])return;v[k]=1;all=Math.max(all,d);[P[k][7],P[k][8]].forEach(function(x){if(x)f(x,d+1,v)})})(me,0,{});
  $('more').hidden=all<=3;$('more').textContent=deep>3?'Show fewer generations':'Show every generation ('+all+' back)';$('home').hidden=me===ROOT;
- var bx=$('box');bx.scrollLeft=x0-left-bx.clientWidth/2}
+ middle=x0-left;size(false)}
+/* full size centers on the person; fitted shows the whole drawing */
+function size(fit){var bx=$('box');svg.style.width=svg.style.height=svg.style.maxWidth='';if(fit)pinch.width(0);else bx.scrollLeft=middle-bx.clientWidth/2;label()}
+function label(){$('fit').hidden=svg.viewBox.baseVal.width<=$('box').clientWidth;$('fit').textContent=pinch.fits()?'Make it bigger':'Fit it to the screen'}
 function go(k){me=k;deep=3;draw();try{history.replaceState(null,'','#'+k)}catch(e){location.hash=k}}
 function btn(k,extra){var b=document.createElement('button');b.className='t';b.type='button';b.textContent=name(k)+(extra?extra:'');b.onclick=function(){open(k)};return b}
 function para(t,c,B){var e=document.createElement('p');e.textContent=t;if(c)e.className=c;B.appendChild(e)}
@@ -172,6 +177,7 @@ function open(k){cur=k;var p=P[k],B=$('cb');$('cn').textContent=name(k);$('cr').
 $('cx').onclick=function(){$('card').close()};
 $('cs').onclick=function(){$('card').close();go(cur);$('who').scrollIntoView({block:'start'})};
 $('card').addEventListener('click',function(v){if(v.target===$('card'))$('card').close()});
+$('fit').onclick=function(){size(!pinch.fits())};
 $('more').onclick=function(){deep=deep>3?3:99;draw()};$('home').onclick=function(){go(ROOT)};
 var ids=Object.keys(P);$('count').textContent=ids.length+' people. Tap a name to see their family. The arrow on a name means the line goes further back.';
 function plain(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f']/g,'')}

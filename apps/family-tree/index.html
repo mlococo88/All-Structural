@@ -95,6 +95,7 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <dialog id="card" aria-labelledby="cn"><h2 id="cn"></h2><p class="rel" id="cr"></p><div id="cb"></div><button id="cx">Close</button></dialog>
 <script src="people.js"></script>
 <script src="stories.js"></script>
+<script src="pinch.js"></script>
 <script>
 (function(){
 var E='https://www.ernandes.net/ricordi/rionelido/ferrante/',M='https://www.ernandes.net/papa/clip_image0';
@@ -381,7 +382,9 @@ Object.keys(P).forEach(function(k){var p=P[k];
  e.addEventListener('click',function(){open(k)});
  e.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '){v.preventDefault();open(k)}})});
 var bx=document.getElementById('box'),zb=document.getElementById('zoom'),who='line',wh='',VW=[0,1];
-function big(on){bx.classList.toggle('big',on);zb.textContent=on?'Fit it to the screen':'Make it bigger';
+function label(on){bx.classList.toggle('big',on);zb.textContent=on?'Fit it to the screen':'Make it bigger'}
+window.FamilyPinch(bx,svg,function(fits){label(!fits)});
+function big(on){label(on);svg.style.height='';
  svg.style.width=on?VW[1]*.6+'px':'';svg.style.maxWidth=on?'none':VW[1]*.72+'px';if(on)bx.scrollLeft=(1522-VW[0])*.6-bx.clientWidth/2}
 function view(){var x0=1e9,x1=-1e9,y0=1e9;
  function seen(sd){return !sd||wh===''||(wh==='dad'?'d':'m')===sd}

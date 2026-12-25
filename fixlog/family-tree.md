@@ -60,3 +60,8 @@
 - **Why (engineer, 2026-12-25):** Gino's story should have the same level of detail as Maria's, without making anything up or filling it with names. The ending, that how they met is theirs to tell, stays as it is (engineer's choice).
 - **Where:** `stories.js`, `gino`: four new chapters (the twelve fishing families of 1772, the king and the Porticello church, the boy who lived, the D'Acquisto brothers) and more in the rest, from dates already in `people.js` and the local histories listed under the story. Doubtful points are worded as doubtful (the Crivello line; which people the 1772 surnames were).
 - **Check case:** Gino's story has ten chapters and ends with "you'll have to ask him."
+
+## 2026-12-25 — PR: claude/family-tree-pinch — two-finger zoom on the trees   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** with his father's tree fully open on a phone, he could not zoom out with his fingers (the page was already at its smallest, and the drawing had a fixed size).
+- **Where:** new `pinch.js` (`FamilyPinch`), loaded by `index.html` and `whole-tree.html`; it resizes the drawing under the fingers, from fitting the screen to twice full size, and also answers a trackpad pinch. `whole-tree.html`: `size()`, `label()` and a "Fit it to the screen" button.
+- **Check case:** on a phone, "Show every generation", then pinch in: all of it fits across the screen; one finger still scrolls.
