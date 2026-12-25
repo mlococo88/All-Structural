@@ -355,7 +355,7 @@
   .subpanel.ref{border-left:3px solid var(--steel);background:#F8FBFF}
   .subpanel.ref .sp-h{color:var(--steel)}
   /* LP10 (2026-12-25): the Broms panel folds in the IBC mode; in the LRFDLTS mode it is the design method and stays open */
-  #bromsPanel>summary.sp-h{display:list-item;cursor:pointer} #bromsPanel:not([open])>summary.sp-h{margin-bottom:4px} #bromsPanel[open]>summary .brSt{display:none}
+  #bromsPanel>summary.sp-h,#torPanel>summary.sp-h{display:list-item;cursor:pointer} #bromsPanel:not([open])>summary.sp-h,#torPanel:not([open])>summary.sp-h{margin-bottom:4px} #bromsPanel[open]>summary .brSt,#torPanel[open]>summary .brSt{display:none}
   .brSt{display:block;font-weight:400;letter-spacing:0;text-transform:none;font-size:8.5pt;color:var(--slate-600);margin-top:2px}
   body.lts-mode #bromsPanel>summary.sp-h{list-style:none;cursor:default} body.lts-mode #bromsPanel>summary::-webkit-details-marker{display:none}
   /* ---- summary tab ---- */
@@ -656,7 +656,6 @@
         </select></div></div>
         <div class="row ltsOnly" id="rowLtsRs"><label>Square / rect. tube corner ratio, r<sub>s</sub><span class="note">corner radius ÷ depth (Table 3.8.7-1); 0 = sharp corners (C<sub>d</sub> 2.0, conservative)</span></label><div class="ctl"><input id="ltsRs" type="number" value="0" step="0.025" min="0"><span class="unit">—</span></div></div>
         <div class="row ltsOnly" id="rowLtsRi"><label>Square / rect. tube inside corner radius, r<sub>i</sub><span class="note">optional; 0 = not known (flat width B − 3t, AISC torsional constant)</span></label><div class="ctl"><input id="ltsRi" type="number" value="0" step="0.0625" min="0"><span class="unit">in</span></div></div>
-        <div class="row ibcOnly" id="rowFixCf"><label>Fixture C<sub>f</sub><span class="note">drag coefficient, all fixtures</span></label><div class="ctl"><input id="cfLum" type="number" value="1.1" step="0.1"><span class="unit">—</span></div></div>
         <div class="row" id="rowDiaTop"><label id="poleDiaTopLabel">Diameter / width — top<span class="note">outside, at top</span></label><div class="ctl"><input id="poleDiaTop" type="number" value="6.0" step="0.5"><span class="unit">in</span></div></div>
         <div class="row" id="rowDiaBase"><label id="poleDiaBaseLabel">Diameter / width — base<span class="note">outside, at grade</span></label><div class="ctl"><input id="poleDiaBase" type="number" value="10.0" step="0.5"><span class="unit">in</span></div></div>
         <div class="row" id="rowDepthTop" style="display:none"><label id="poleDepthTopLabel">Depth — top<span class="note">rect. HSS, into-wind dimension</span></label><div class="ctl"><input id="poleDepthTop" type="number" value="4.0" step="0.5"><span class="unit">in</span></div></div>
@@ -696,13 +695,13 @@
       <div class="card-body">
         <div class="lppTblScroll"><table class="cable-tbl" id="fixTbl">
           <thead><tr>
-            <th>#</th><th>Mount<br>ht (ft)</th><th>Plan θ<br>(° from X)</th><th>Arm<br>a (ft)</th><th>EPA<br>(ft²)</th><th class="ibcOnly">Ice area<br>(ft²)</th><th class="ibcOnly">Ice depth<br>(ft)</th><th>Weight<br>(lb)</th><th>Arm OD<br>(in)</th><th></th>
+            <th>#</th><th>Mount<br>ht (ft)</th><th>Plan θ<br>(° from X)</th><th>Arm<br>a (ft)</th><th>EPA<br>(ft²)</th><th class="ibcOnly">C<sub>f</sub><br>(on EPA)</th><th class="ibcOnly">Ice area<br>(ft²)</th><th class="ibcOnly">Ice depth<br>(ft)</th><th>Weight<br>(lb)</th><th>Arm OD<br>(in)</th><th></th>
           </tr></thead>
           <tbody id="fixBody"></tbody>
         </table></div>
         <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
           <button class="btn mini ghost" id="addFix">+ Add fixture</button>
-          <span style="font-size:11px;color:var(--ink-soft)">θ = azimuth of the mast arm. Arm <i>a</i> = horizontal offset of the fixture from the pole centerline. Arm OD = outside diameter of the (round) arm for its own wind (0 = no arm wind).</span>
+          <span style="font-size:11px;color:var(--ink-soft)">θ = azimuth of the mast arm. Arm <i>a</i> = horizontal offset of the fixture from the pole centerline. Arm OD = outside diameter of the (round) arm for its own wind (0 = no arm wind).<span class="ibcOnly"> C<sub>f</sub> = drag coefficient, F = q<sub>z</sub>·EPA·C<sub>f</sub>: enter 1.0 if the catalogue EPA already includes drag.</span></span>
         </div>
         <p class="tbl-note" id="armMigNote" style="margin:8px 0 0 0;display:none;color:#b45309"></p>
       </div>
@@ -778,6 +777,12 @@
         <div class="row ibcOnly"><label>Allowable bearing, q<sub>a</sub><span class="note">vertical, base of shaft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="qAllow" type="number" value="2.0" step="0.5"><span class="unit">ksf</span></div></div>
         <div class="row"><label>Groundwater<span class="note"><span class="ibcOnly">halves S₁ and q<sub>a</sub> (engineer's decision; IBC gives no value)</span><span class="ltsOnly">buoyant unit weight in the cohesionless Broms embedment</span></span></label><div class="ctl"><label class="card-toggle"><input type="checkbox" id="gwOn"><span>Water table is within the shaft depth</span></label></div></div>
         <div class="tbl-note lpNL" id="gwNote" style="display:none;margin:5px 0 8px 0"></div>
+        <details class="subpanel ref ibcOnly" id="torPanel">
+          <summary class="sp-h">Soil torsion resistance, IBC §1810.3.3.1.4<span class="brSt" id="torSt"></span></summary>
+          <div class="tbl-note lpNL" id="torHelp" style="margin:0 0 8px 0"></div>
+        <div class="row"><label>Side friction, f<sub>s</sub><span class="note">allowable value from a geotechnical report. Blank = IBC: q<sub>a</sub>/6, at most 500 psf</span></label><div class="ctl"><input id="torFs" type="number" value="" step="25" min="0" placeholder="IBC"><span class="unit">psf</span></div></div>
+        <div class="row"><label>Top soil not counted<span class="note">below grade. Blank = one shaft diameter (IBC sets no depth)</span></label><div class="ctl"><input id="torZ" type="number" value="" step="0.5" min="0" placeholder="= b"><span class="unit">ft</span></div></div>
+        </details>
         <details class="subpanel ref" id="bromsPanel">
           <summary class="sp-h"><span class="ibcOnly">Broms reference check — AASHTO LTS C13.6.1.1 <span class="ref-chip">reference only</span></span><span class="ltsOnly">Broms embedment — design method, LRFDLTS Art. 13.6.1.1, C13.6.1.1 <span class="ref-chip">required</span></span><span class="brSt ibcOnly" id="bromsSt"></span></summary>
           <p class="tbl-note ltsOnly" style="margin:0 0 8px 0">Required in the LRFDLTS mode: the shaft embedment is designed by Broms with the factored groundline M<sub>F</sub>, V<sub>F</sub> (Shaft tab). Choose cohesive or cohesionless and enter the soil parameters from the geotechnical report.</p>
@@ -1566,7 +1571,6 @@ function applyMode(){
   if(fixCard) fixCard.style.display = sign?'none':'';
   if(cabCard) cabCard.style.display = sign?'none':'';
   show('iceCard', true);    // ice & wind-on-ice: light pole and (2026-11-01) sign panel and posts
-  show('rowFixCf', !sign);
   show('rowSpacing', sign && signPosts===2);
   // output panels that are light-pole-only
   ['fixOutCard','cableOutCard'].forEach(id=>show(id, !sign));
@@ -1671,9 +1675,13 @@ if($('bpShape')) $('bpShape').addEventListener('change',()=>{lppApplyBpUI();mark
 // Each fixture: mount height hf (ft), plan azimuth th (deg), cantilever arm a (ft),
 // wind EPA (ft^2), ice catch area Aice (ft^2), ice catch depth tf (ft), weight W (lb).
 let fixtures=[
-  {hf:35,th:0,a:6,epa:1.6,aIce:1.6,tIce:0.5,W:55,armD:2.375},
-  {hf:35,th:180,a:6,epa:1.6,aIce:1.6,tIce:0.5,W:55,armD:2.375},
+  {hf:35,th:0,a:6,epa:1.6,cf:1.1,aIce:1.6,tIce:0.5,W:55,armD:2.375},
+  {hf:35,th:180,a:6,epa:1.6,cf:1.1,aIce:1.6,tIce:0.5,W:55,armD:2.375},
 ];
+// LP13 (2026-12-25, engineer): C_f is entered per fixture (row field cf). Before: one value for all, #cfLum on the Pole tab. A row without cf
+// (a save made before) takes the saved inputs.cfLum, so its results do not change; captureState still writes inputs.cfLum (the largest C_f).
+const LPP_FIXCF=1.1;
+function lppFixCf(x,inp){ return x.cf!==undefined?x.cf:(inp&&inp.cfLum!==undefined?inp.cfLum:LPP_FIXCF); }
 function renderFixtures(){
   const tb=$('fixBody'); if(!tb) return; tb.innerHTML='';
   fixtures.forEach((x,i)=>{
@@ -1684,6 +1692,7 @@ function renderFixtures(){
       `<td><input type="number" data-i="${i}" data-k="th" value="${x.th}" step="15"></td>`+
       `<td><input type="number" data-i="${i}" data-k="a" value="${x.a}" step="0.5"></td>`+
       `<td><input type="number" data-i="${i}" data-k="epa" value="${x.epa}" step="0.1"></td>`+
+      `<td class="ibcOnly"><input type="number" data-i="${i}" data-k="cf" value="${lppFixCf(x)}" step="0.1" min="0"></td>`+
       `<td class="ibcOnly"><input type="number" data-i="${i}" data-k="aIce" value="${x.aIce}" step="0.1"></td>`+
       `<td class="ibcOnly"><input type="number" data-i="${i}" data-k="tIce" value="${x.tIce}" step="0.1"></td>`+
       `<td><input type="number" data-i="${i}" data-k="W" value="${x.W}" step="5"></td>`+
@@ -1696,7 +1705,7 @@ function renderFixtures(){
   }));
   tb.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{fixtures.splice(+btn.dataset.del,1);renderFixtures();markDirty();calc();});
 }
-if($('addFix')) $('addFix').onclick=()=>{fixtures.push({hf:num('H'),th:0,a:6,epa:1.6,aIce:1.6,tIce:0.5,W:55,armD:2.375});renderFixtures();markDirty();calc();};
+if($('addFix')) $('addFix').onclick=()=>{fixtures.push({hf:num('H'),th:0,a:6,epa:1.6,cf:fixtures.length?lppFixCf(fixtures[fixtures.length-1]):LPP_FIXCF,aIce:1.6,tIce:0.5,W:55,armD:2.375});renderFixtures();markDirty();calc();};
 
 // ---- cable rows ----
 let cablesEnabled=true;
@@ -2215,14 +2224,15 @@ function fixtureComponents(x,inp){
   const Kzf=Kz(lppZg(inp,x.hf),inp.expo);   // LPPJ: mount height above the pole base + p
   const qz  = 0.00256*Kzf*inp.Kzt*inp.Kd*inp.G*inp.V*inp.V;      // regular wind, WITH gust
   const qzi = 0.00256*Kzf*inp.Kzt*inp.Kd*inp.G*inp.Vice*inp.Vice; // wind-on-ice, WITH gust G (ASCE 7-16 §10.5 → Ch. 26–31)
-  const Fw  = qz*x.epa*inp.cfLum;                                 // lb, bare fixture
+  const cf  = lppFixCf(x,inp);                                    // LP13: the fixture's own C_f
+  const Fw  = qz*x.epa*cf;                                        // lb, bare fixture
   // iced fixture presents a slightly larger area: grow EPA by a perimeter-based ice band.
   // Approximate the fixture as a square face of side √EPA; radial ice t adds 2t to each side.
   const side = Math.sqrt(Math.max(x.epa,0));                      // ft
   const td   = iceTd(inp, lppZg(inp,x.hf));                       // in, design ice at the mount height (2026-11-01; + p, LPPJ)
   const tft  = td/12;                                             // ft
   const epaI = side>0 ? Math.pow(side+2*tft,2) : 0;               // ft^2, iced EPA
-  const Fwi = qzi*epaI*inp.cfLum;                                 // lb, iced fixture
+  const Fwi = qzi*epaI*cf;                                        // lb, iced fixture
   const volIce = x.aIce * x.tIce;                                 // ft^3 of ice envelope
   const Wice = inp.iceDen * tft * x.aIce;                         // lb — see note below
   // NOTE on ice weight: the accreted ice volume is the catch AREA times the radial ice
@@ -2842,6 +2852,7 @@ manPart("p0","0. Read This First",[
 {tbl:{head:["What","Against","Load basis"],rows:[
  ["Embedment depth","IBC §1807.3 lateral bearing","Service (ASD)"],
  ["Soil bearing at the base","IBC Table 1806.2 allowable","Service (ASD)"],
+ ["Soil torsion resistance","IBC \u00a71810.3.3.1.4 side friction","Service (ASD)"],
  ["Reinforced concrete shaft","ACI 318-19 P\u2013M, shear, detailing","Strength (LRFD)"],
  ["Anchor bolt group","ACI 318-19 Chapter 17","Strength (LRFD)"],
  ["Post section","AISC 360-16 §E, F, H","Strength (LRFD)"]
@@ -2860,7 +2871,7 @@ manPart("p0","0. Read This First",[
 {h:"0.3 Scope and limitations \u2014 read before relying on a result"},
 {warn:"These are deliberate exclusions, not oversights. If any of them governs your design, this tool is not sufficient on its own."},
 {tbl:{head:["Excluded","Why it matters","What to do instead"],rows:[
- ["<b>Torsion</b>","On a monopost, eccentric wind Cases B and C twist the post. The post (AISC \u00a7H3.2), the anchor bolts (T/(n\u00b7R) per bolt) and the shaft threshold torsion (ACI \u00a722.7.1.1) are checked; the soil's torsional resistance is not","Verify the soil torsional resistance of the shaft separately"],
+ ["<b>Torsion</b>","On a monopost, eccentric wind Cases B and C twist the post. The post (AISC \u00a7H3.2), the anchor bolts (T/(n\u00b7R) per bolt) and the shaft threshold torsion (ACI \u00a722.7.1.1) are checked; the soil's resistance is checked by side friction (IBC \u00a71810.3.3.1.4) in the IBC mode only","LRFDLTS mode: verify the soil torsional resistance of the shaft separately"],
  ["<b>Ice on sign panels</b>","The sign path carries dead and bare wind only; ice combinations produce no lateral demand for signs","Evaluate glaze ice on large panels separately. Ice <i>is</i> fully applied to light-pole cables, mast, and fixtures"],
  ["<b>p-y / soil\u2013structure interaction</b>","Embedment is the IBC presumptive method, not a non-linear analysis","Use LPILE or equivalent where deflection at grade matters or soils are layered"],
  ["<b>Group effects between sign shafts</b>","Each foundation is designed independently","Check spacing against the usual 3\u20136 diameter guidance; analyse as a group if closer"],
@@ -2972,13 +2983,11 @@ manPart("p2","2. Input Reference",[
  ["Wall thickness, top and base","in","Section properties; D/t ratio for classification","The D/t or b/t ratio drives whether the section is compact, non-compact, or slender under §F7/§F8."],
  ["Yield strength, F<sub>y</sub>","ksi","Flexural strength M<sub>n</sub>, compressive strength P<sub>n</sub>, slenderness limits","Typically 50 ksi for HSS and 55 ksi for spun-cast poles. The limits \u03bb<sub>p</sub> and \u03bb<sub>r</sub> scale with \u221a(E/F<sub>y</sub>), so a higher grade makes a section relatively more slender."],
  ["Steel density","lb/ft\u00b3","Pole self-weight, which becomes axial load N","490 lb/ft\u00b3 for steel. Self-weight matters for the axial term in the P\u2013M check and for soil bearing."],
- ["Pole drag coefficient, C<sub>f</sub>","\u2014","Wind force on the mast","Round: about 0.7 for a smooth section at high Reynolds number, higher for rough or multi-sided. Square or rectangular: about 1.3 to 2.0 depending on aspect ratio and corner rounding, per ASCE 7-16 Fig. 29.4-1. With ice on a round section the D\u221aq<sub>z</sub> \u2264 2.5 row is used (\u00a710.5.1), up to 1.2; a value you enter yourself is kept with ice."],
- ["Fixture drag coefficient","\u2014","Wind force on luminaires","Applies to the fixture EPA. Many luminaire manufacturers publish EPA already including drag; if so, enter 1.0 to avoid double-counting."]
+ ["Pole drag coefficient, C<sub>f</sub>","\u2014","Wind force on the mast","Round: about 0.7 for a smooth section at high Reynolds number, higher for rough or multi-sided. Square or rectangular: about 1.3 to 2.0 depending on aspect ratio and corner rounding, per ASCE 7-16 Fig. 29.4-1. With ice on a round section the D\u221aq<sub>z</sub> \u2264 2.5 row is used (\u00a710.5.1), up to 1.2; a value you enter yourself is kept with ice."]
 ]}},
-{key:"<b>EPA versus area.</b> If your luminaire catalogue gives an <i>Effective Projected Area</i>, that value already embeds the drag coefficient. Entering the physical area with a separate C<sub>f</sub> is also valid \u2014 but doing both inflates the load."},
 
 {h:"2.4 Fixtures (light pole only)"},
-{p:"Each fixture is a row: mount height, plan azimuth, cantilever arm length, EPA, weight, and ice-accretion depth. They contribute in three separate ways, which is why the arm length matters as much as the weight:"},
+{p:"Each fixture is a row: mount height, plan azimuth, cantilever arm length, EPA, drag coefficient C<sub>f</sub>, weight, and ice-accretion depth. They contribute in three separate ways, which is why the arm length matters as much as the weight:"},
 {ol:[
  "<b>Wind drag</b> \u2014 F = q<sub>z</sub>(h)\u00b7EPA\u00b7C<sub>f</sub> at the mount height, acting along the wind direction. The full EPA is exposed regardless of wind azimuth, since EPA already embeds shape effects.",
  "<b>Axial load</b> \u2014 the fixture and its accreted ice add directly to N at the base.",
@@ -2986,6 +2995,8 @@ manPart("p2","2. Input Reference",[
  "<b>Arm wind and torsion</b> (added 2026-11-01) \u2014 the round arm (input: arm OD) takes wind on its projected area a\u00b7D\u00b7|sin(\u03b8 \u2212 \u03c6)| with C<sub>f</sub> from ASCE 7-16 Fig. 29.4-1; the fixture wind (at the tip) and the arm wind (at mid-arm) twist the pole, T = \u03a3(F<sub>w</sub> + \u00bdF<sub>arm</sub>)\u00b7a\u00b7sin(\u03c6 \u2212 \u03b8). The pole is checked by AISC 360-16 \u00a7H3.2, the bolts carry T/(n\u00b7R) and the shaft is checked against \u03c6T<sub>th</sub>."
 ]},
 {key:"Two fixtures at opposing azimuths (0° and 180°) <b>cancel in moment</b> but <b>add in axial load and in wind shear</b>. A symmetric twin-arm pole therefore has no dead-load overturning but twice the axial and twice the fixture wind."},
+
+{key:"<b>EPA versus area.</b> If your luminaire catalogue gives an <i>Effective Projected Area</i>, that value already embeds the drag coefficient: enter C<sub>f</sub> = 1.0 for that fixture. Entering the physical area with a separate C<sub>f</sub> is also valid \u2014 but doing both inflates the load."},
 
 {h:"2.5 Cables (light pole only)"},
 {tbl:{head:["Input","Units","Feeds","Notes"],rows:[
@@ -3051,6 +3062,8 @@ manPart("p2","2. Input Reference",[
  ["Soil class","\u2014","Fills S\u2081 and q<sub>allow</sub> together","See §2.7.2."],
  ["Lateral bearing, S\u2081","psf/ft","IBC embedment","Increases linearly with depth; the formula evaluates it at d/3 for the non-constrained case."],
  ["Allowable bearing, q<sub>allow</sub>","ksf","Soil bearing check at the shaft base","Compared against service axial over the base area."],
+ ["Side friction, f<sub>s</sub>","psf","Soil torsion resistance","Folded panel. Blank = IBC \u00a71810.3.3.1.4: q<sub>allow</sub>/6, at most 500 psf. Enter the allowable value of a geotechnical report if there is one, and always when q<sub>allow</sub> is not a Table 1806.2 value."],
+ ["Top soil not counted, z<sub>0</sub>","ft","Soil torsion resistance","Below grade. Blank = one shaft diameter, an allowance for soil loosened by drilling, frost and pole movement; IBC sets no depth."],
  ["Isolated 2\u00d7","\u2014","Multiplies S\u2081","See §2.7.3. With Yes, the S\u2081 used is worked under the S\u2081 input."],
  ["Constraint at grade","\u2014","Selects the embedment formula","See §2.7.4."],
  ["Concrete f\u2032<sub>c</sub>","psi","\u03b2\u2081, compression block, shear capacity, all anchor concrete limit states","4,000 psi typical for drilled shafts. \u03b2\u2081 begins reducing above 4,000 psi."],
@@ -3237,7 +3250,7 @@ manPart("p4a","4A. Wind &amp; Load Path",[
  ["B","Offset e = 0.2B toward the windward edge","All configurations (two posts: unequal split; monopost: as torsion)"],
  ["C","Stepped pressure bands, net eccentricity computed","When B/s \u2265 2 (monopost: as torsion)"]
 ]}},
-{nl:["On a monopost, Cases B and C put the resultant off the post axis and twist it: T = F\u00b7e.", [["Post:", "the tool checks the post for combined torsion, shear, flexure and axial (AISC 360-16 \u00a7H3.2);"], ["Anchor bolts:", "adds T/(n\u00b7R) to every anchor bolt's shear;"], ["Shaft:", "checks the shaft against the ACI 318-19 \u00a722.7.1.1 threshold torsion."], ["Not checked:", "the torsional resistance of the soil around the shaft is NOT checked."], ["History:", "(Before 2026-10-12, monoposts used Case A only.)"]]],c:"manWarn"},
+{nl:["On a monopost, Cases B and C put the resultant off the post axis and twist it: T = F\u00b7e.", [["Post:", "the tool checks the post for combined torsion, shear, flexure and axial (AISC 360-16 \u00a7H3.2);"], ["Anchor bolts:", "adds T/(n\u00b7R) to every anchor bolt's shear;"], ["Shaft:", "checks the shaft against the ACI 318-19 \u00a722.7.1.1 threshold torsion."], ["Soil:", "IBC mode: side friction, IBC \u00a71810.3.3.1.4 (4B.5a). LRFDLTS mode: not checked."], ["History:", "(Before 2026-10-12, monoposts used Case A only.)"]]],c:"manWarn"},
 {p:"For two posts, a resultant F acting at distance x from the post-group centreline splits by statics about the spacing L<sub>p</sub>:"},
 {eqn:["\\text{share} = F\\left(\\tfrac{1}{2} \\pm \\frac{x}{L_p}\\right)","+ for the windward post, \u2212 for the leeward"]},
 {p:"Each post's shear and moment then assemble as V = share + F<sub>drag</sub> and M = share\u00b7z + F<sub>drag</sub>\u00b7(h/2), where z is the case's resultant height and F<sub>drag</sub> is the post's own section drag."},
@@ -3282,6 +3295,10 @@ manPart("p4b","4B. Foundation &amp; Soil",[
 {h:"4B.5 Soil bearing at the base"},
 {eq:"q = \\frac{N}{A_{base}} \\le q_{allow}"},
 {nl:["Service axial load over the base area, with skin friction conservatively neglected.", [["Base area:", "\u03c0b\u00b2/4 round, b\u00b2 square."], ["Rarely critical:", "for these structures bearing is rarely critical \u2014 the axial loads are small \u2014 but it is checked because a light pole on soft clay with a large shaft can approach the limit."]]],c:"manP"},
+
+{h:"4B.5a Soil torsion resistance"},
+{eq:"f_s = \\min\\left(\\frac{q_{allow}}{6},\\ 500\\ \\text{psf}\\right) \\qquad T_a = \\pi b\\,(d-z_0)\\,f_s\\,\\frac{b}{2} \\ge T"},
+{nl:["Friction on the side of the shaft resists the largest torsion of the ASD combinations (offset fixtures and arms; Cases B and C on a monopost sign).", [["Basis:", "IBC \u00a71810.3.3.1.4, the allowable shaft resistance of an uncased cast-in-place element."], ["Square shaft:", "perimeter 4b, each face at b/2 from the axis."], ["Not counted:", "the top soil z\u2080 and friction on the base."], ["With end bearing:", "the section asks for a geotechnical investigation before friction and end bearing are assumed to act together; the tool counts both for these lightly loaded shafts (engineer's decision)."], ["NG:", "the worked calculation gives the depth the torsion needs; the tool does not deepen the shaft for it."], ["LRFDLTS mode:", "Art. 13.6 gives no method: still a REVIEW item."]]],c:"manP"},
 
 {h:"4B.6 Rigid-pier validity"},
 {p:"The IBC formula presumes the pier rotates as a rigid body rather than flexing. That assumption weakens when the pier is short and wide relative to its stiffness. The program flags a low d/b ratio."},
@@ -3557,6 +3574,7 @@ function collectChecks(ctx){
   };
   lppShaftRows(push, reo, found.Mu, found.Vu);
   push('Soil bearing','IBC Table 1806.2',found.bearing.q,found.bearing.qAllow,'ksf');
+  if(found.sT) push('Soil torsion resistance','IBC §1810.3.3.1.4, side friction',found.sT.T,found.sT.Ta,'lb·ft',found.sT.ok,found.sT.ratio);   // LP14
   if(b){
     // anchor rod checks (ACI 318-19 Ch.17) are done in the Anchorage app (retired from this tool 2026-11-01);
     // base plate (bending line at the pole face, double-nut; engineering method), governing LRFD combination (added 2026-11-01)
@@ -3609,8 +3627,8 @@ function summaryHTML(ctx){
   if(mode==='pole'){ const oa=lppOffAxisFixtures(fixtures); if(oa.length){ const P=lppOffAxisP(oa); warnL.push(['Wind directions:',P[0],[P[1],P[2]]]); } }
   if(stacks.some(st=>st.found&&st.found.bolts)){ const B=lppBpVerifyNL(); warnL.push(['Base plate:',B[0],['<b class="lpNLk">Basis:</b> '+B[1][0][1],...B[1][1][2].map((s,i)=>i?s:'<b class="lpNLk">Not checked:</b> '+s)]]); }
   stacks.forEach(st=>{ const m=st.found&&lppShaftFlowMsg(st.found.reo); if(m) warnL.push('<b>Shaft cage'+(st.label?' ('+lppEsc(st.label)+')':'')+':</b> '+lppEsc(m)); });   // LPL2
-  if(stacks.some(st=>st.found&&st.found.Tu>0))
-    warnL.push((mode==='sign'?'Monopost torsion from the eccentric sign wind (Cases B/C)':'Torsion from the wind on offset fixtures and arms')+': the <b>torsional resistance of the soil around the shaft is NOT CHECKED</b> — verify with the geotechnical engineer.');
+  if(stacks.some(st=>st.found&&st.found.sT))
+    warnL.push((mode==='sign'?'Monopost torsion from the eccentric sign wind (Cases B/C)':'Torsion from the wind on offset fixtures and arms')+': the soil resistance is checked by side friction (IBC §1810.3.3.1.4), counted <b>together with end bearing</b>. The section asks for a geotechnical investigation for that: engineer\'s decision '+lppLink('sfric',0)+'.');   // LP14
   if(inp.gwOn) warnL.push('<b>Groundwater:</b> '+lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value. Verify with the geotechnical engineer "+lppLink('emb',0)+'.');   // GWT
   if(warnL.length) H+=`<div class="flag lpNL" style="margin:8px 0">${lpNL('Not checked, or to verify:',warnL)}</div>`;   // LPNL
   // ---- design summary ----
@@ -4819,6 +4837,47 @@ function lppShaftTorsion(inp,cands){
   const phiTth=0.75*1.0*Math.sqrt(inp.fc)*Acp*Acp/pcp/12;
   return {Tu,phiTth,Acp,pcp};
 }
+// ---- LP14 (2026-12-25, engineer): soil resistance to the torsion of the shaft, by side friction (IBC mode) ----
+// IBC 2021 §1810.3.3.1.4: the assumed (allowable) shaft resistance of an uncased cast-in-place element is at most 1/6 of the bearing value of
+// Table 1806.2 and 500 psf, unless a geotechnical investigation gives more. T: the largest torsion of the ASD combinations. The friction acts on
+// the perimeter from z₀ (top soil not counted; blank = one shaft width b, the tool's allowance: IBC sets no depth) to the design depth d, at
+// b/2 from the axis (round: the radius; square: each face); friction on the base is neglected. With the groundwater box, q_a × 0.5 as in the
+// bearing check. Counted together with end bearing: engineer's decision (the section asks for a geotechnical investigation for both).
+const LPP_FS_MAX=500;   // psf
+function lppSoilTorsion(inp,d,asd){
+  const g=(asd||[]).reduce((a,x)=>(x.T||0)>a.T?{T:x.T,name:x.name}:a,{T:0,name:''}); if(!(g.T>0)) return null;
+  const b=inp.b, sq=inp.shaftShape==='square', qa=inp.qAllow*lppGwS1(inp)*1000, own=inp.torFs>0, fs=own?inp.torFs:Math.min(qa/6,LPP_FS_MAX);
+  const z0=inp.torZ!=null?inp.torZ:b, per=sq?4*b:Math.PI*b, t1=per*fs*b/2, L=Math.max(0,d-z0), Ta=t1*L;   // t1: lb·ft per ft of depth
+  return {T:g.T,name:g.name,b,sq,d,qa,own,fs,z0,zAuto:inp.torZ==null,per,t1,L,Ta,dReq:z0+g.T/t1,ratio:Ta>0?g.T/Ta:Infinity,ok:g.T<=Ta};
+}
+function lppSoilTorsionHTML(s,inp){
+  if(!s) return '';
+  const g=x=>`\\[${x}\\]`, f=v=>fmt(v,0).replace(/,/g,'{,}');
+  let H=`<p class="eq-why">The largest torsion of the ASD combinations (${s.name}) is resisted by friction on the side of the shaft below grade. ${s.own?`f<sub>s</sub> = ${fmt(s.fs,0)} psf is the allowable value entered (geotechnical report).`:'f<sub>s</sub> is the presumptive value: 1/6 of the allowable bearing pressure, at most 500 psf.'}</p>`;
+  if(!s.own) H+=g(`f_s = \\min\\left(\\frac{q_a}{6},\\ 500\\right) = \\min\\left(\\frac{${f(s.qa)}}{6},\\ 500\\right) = ${fmt(s.fs,0)}\\ \\text{psf}${inp.gwOn?'\\quad(q_a\\times 0.5,\\ \\text{groundwater})':''}`);
+  H+=g(`L = d - z_0 = ${fmt(s.d,2)} - ${fmt(s.z0,2)} = ${fmt(s.d-s.z0,2)}\\ \\text{ft}${s.d<s.z0?'\\ \\Rightarrow\\ 0':''}`);
+  H+=`<p class="eq-why">z<sub>0</sub> = top soil not counted${s.zAuto?': one shaft '+(s.sq?'width':'diameter')+', an allowance for soil loosened by drilling, frost and pole movement (IBC sets no depth)':', as entered'}. Friction on the base is neglected.</p>`;
+  H+=g(`T_a = ${s.sq?'4b':'\\pi b'}\\,L\\,f_s\\,\\frac{b}{2} = ${s.sq?'4':'\\pi'}(${fmt(s.b,2)})(${fmt(s.L,2)})(${fmt(s.fs,1)})\\frac{${fmt(s.b,2)}}{2} = ${f(s.Ta)}\\ \\text{lb}{\\cdot}\\text{ft}`);
+  H+=g(`T = ${f(s.T)}\\ \\text{lb}{\\cdot}\\text{ft}\\ ${s.ok?'\\le':'\\gt'}\\ T_a = ${f(s.Ta)}\\ \\text{lb}{\\cdot}\\text{ft}`);
+  H+=`<p class="eq-result">${s.ok?'OK':'NG'}. Depth the torsion needs = z<sub>0</sub> + T ÷ (T<sub>a</sub> per ft) = ${fmt(s.z0,2)} + ${fmt(s.T,0)}/${fmt(s.t1,0)} = ${fmt(s.dReq,2)} ft${s.ok?`; design depth ${fmt(s.d,2)} ft`:`, more than the design depth of ${fmt(s.d,2)} ft: provide at least ${fmt(s.dReq,2)} ft below grade`}.</p>`;
+  return H+`<p class="eq-why">Friction is counted for torsion while end bearing carries the vertical load. IBC §1810.3.3.1.4 asks for a geotechnical investigation before the two are assumed to act together; for these lightly loaded shafts that is the engineer’s decision.</p>`;
+}
+const LPP_TORT='Soil torsion resistance: side friction <span class="eq-ref">[IBC §1810.3.3.1.4]</span>';
+// the helper in the folded input panel (Shaft & soil)
+function lppTorHelp(){
+  const el=$('torHelp'), st=$('torSt'); if(!el||!st) return;
+  const er=$('lppInErr'), bad=!!(er&&er.classList.contains('on')), L=(!bad&&LPP_SUMCTX?LPP_SUMCTX.stacks:[]).filter(x=>x.found&&x.found.sT);
+  if(codeMode==='lts') return;
+  if(!L.length){ el.textContent=st.textContent=bad?'Input error: no results.':'No torsion on the shaft'+(appMode==='sign'&&signPosts===2?': two posts resist an eccentric wind by unequal forces.':'.'); return; }
+  const s=L[0].found.sT;
+  st.textContent=`D/C ${isFinite(s.ratio)?fmt(s.ratio,2):'∞'} ${s.ok?'OK':'NG'}`;
+  el.innerHTML=lpNL(`T = ${fmt(s.T,0)} lb·ft ${s.ok?'≤':'&gt;'} T<sub>a</sub> = ${fmt(s.Ta,0)} lb·ft <span class="pill ${s.ok?'ok':'bad'}">${s.ok?'OK':'NG'}</span>`,[
+    ['Side friction:',s.own?`f<sub>s</sub> = ${fmt(s.fs,0)} psf, as entered.`:`f<sub>s</sub> = q<sub>a</sub>/6 = ${fmt(s.qa,0)}/6 = ${fmt(s.qa/6,0)} psf${s.qa/6>LPP_FS_MAX?', limited to 500 psf':''}.`],
+    !s.own&&$('soilClass')&&$('soilClass').value==='custom'?['Custom soil:','the 1/6 rule is for the bearing values of IBC Table 1806.2. Enter f<sub>s</sub> from the geotechnical report.']:null,
+    ['Depth counted:',`${fmt(s.d,2)} − ${fmt(s.z0,2)} = ${fmt(s.L,2)} ft.${s.ok?'':` The torsion needs a depth of ${fmt(s.dReq,2)} ft.`}`],
+    ['With end bearing:','both are counted together, your decision; IBC asks for a geotechnical investigation for that.'],
+    ['Worked:',lppLink('sfric',0)+'.']]);
+}
 // ================= SIGN MODE CALC =================
 function calcSign(inp){
   // post section properties (prismatic) + self-weight
@@ -4895,6 +4954,7 @@ function calcSign(inp){
       lrfdAllRecs.map(x=>({name:x.name, M:x.M*(x.B2||1), M1:x.M, B2:x.B2||1, axial:x.axial, P:x.P, Mang:x.phi||0, T:x.Tmax||0})),
       (sp?asdG:asdCombos).map(x=>({name:x.name, axial:x.axial})),
       sp? lrfdG.concat(lrfdGE).map(x=>({name:x.name, M:x.M, P:x.P, axial:x.axial})) : null);
+    found.sT=lppSoilTorsion(inp,found.d,asdCombos.concat(asdE).map(x=>({name:x.name,T:x.Tmax||0})));   // LP14
     if(sp) found.proj={sp, asd:asdF, lrfd:lrfdG.concat(lrfdGE).find(x=>x.name===found.shaftCombo)||lrfdF, sign:true};
     // natural frequency (Rayleigh): post segments + this post's share of the panel at the panel centroid
     const b2r=lrfdAllRecs.map(x=>x.B2||1);
@@ -5073,7 +5133,7 @@ function renderSign(inp,sw,pw,allCombos,postDesigns,poleSeg){
 
   // torsion note
   if(nPost===1){
-    $('sgTorsionNote').innerHTML=lpNL('Torsion (monopost): the eccentric Cases B and C twist the single post, T = F·e.',[['Post:','checked for combined torsion, shear, flexure and axial (AISC 360-16 §H3.2).'],['Anchor bolts:','carry T/(n·R) per bolt in addition to V/n.'],['Shaft:','checked against the ACI 318-19 §22.7.1.1 threshold torsion.'],['Demand cases:','the post is checked for the case with the largest moment and for the case with the largest torsion; the shaft and the anchor hand-off take the largest moment together with the largest torsion of each combination (conservative envelope).']],{act:['<b>Limitation:</b> the torsional resistance of the soil around the shaft is not checked — verify with the geotechnical engineer.']});   // LPNL
+    $('sgTorsionNote').innerHTML=lpNL('Torsion (monopost): the eccentric Cases B and C twist the single post, T = F·e.',[['Post:','checked for combined torsion, shear, flexure and axial (AISC 360-16 §H3.2).'],['Anchor bolts:','carry T/(n·R) per bolt in addition to V/n.'],['Shaft:','checked against the ACI 318-19 §22.7.1.1 threshold torsion.'],['Soil:','side friction, IBC §1810.3.3.1.4 (Shaft tab, Soil bearing).'],['Demand cases:','the post is checked for the case with the largest moment and for the case with the largest torsion; the shaft and the anchor hand-off take the largest moment together with the largest torsion of each combination (conservative envelope).']]);   // LPNL
   } else {
     $('sgTorsionNote').innerHTML=lpNL('Limitation: torsion is not evaluated.',[['Two posts:','the eccentric Cases B and C are resolved as an <i>unequal force split</i> between the posts (statics about the post spacing), not as torsion in any member.'],['Design:','each post/foundation is designed independently for the worst force it sees across all cases and wind directions.']]);   // LPNL
   }
@@ -5107,6 +5167,7 @@ function renderSign(inp,sw,pw,allCombos,postDesigns,poleSeg){
       <div class="resrow"><span class="k">Post stress (governing seg ${ps.govRow.i})</span><span class="v">ratio ${fmt(ps.govRow.ratio,3)} (${ps.govRow.form}, ${ps.comboName||'—'}${ps.tCase?' case '+ps.tCase:''}, B₂ ${fmt(ps.B2,3)}) <span class="pill ${ps.govRow.ok?'ok':'bad'}">${ps.govRow.ok?'OK':'NG'}</span></span></div>
       ${pd.pstressE?`<div class="resrow"><span class="k">Post stress, normal (0° / 180°) · ${pd.edgeLbl} (90°)</span><span class="v">${fmt(pd.pstressN.govRow.ratio,3)} · ${fmt(pd.pstressE.govRow.ratio,3)}${pd.pstress.edge?' — edge-on governs':''} ${lppGoA('poleStrEdge_sp'+pd.p,'worked →')}</span></div>`:''}
       ${F.Tu>0?`<div class="resrow"><span class="k">Torsion T_u (Case B/C) vs shaft φT_th</span><span class="v">${fmt(F.Tu,0)} vs ${fmt(F.phiTth,0)} lb·ft <span class="pill ${F.Tu<F.phiTth?'ok':'bad'}">${F.Tu<F.phiTth?'OK':'NG'}</span></span></div>`:''}
+      ${F.sT?`<div class="resrow"><span class="k">Soil torsion T (ASD) vs T_a, side friction</span><span class="v">${fmt(F.sT.T,0)} vs ${fmt(F.sT.Ta,0)} lb·ft <span class="pill ${F.sT.ok?'ok':'bad'}">${F.sT.ok?'OK':'NG'}</span></span></div>`:''}
       <div class="resrow"><span class="k">Anchor bolts (${inp.boltQty}) ${fmt(inp.boltDia,3)}″ Gr.${inp.boltGrade}</span><span class="v">T_max ${fmt(F.bolts.Tmax,0)} lb · interaction ${fmt(F.bolts.inter,2)} <span class="pill ${F.bolts.interOK?'ok':'bad'}">${F.bolts.interOK?'OK':'NG'}</span></span></div>
     </div>`;
   });
@@ -5202,6 +5263,7 @@ function buildSignReport(inp,sw,pw,allCombos,postDesigns,poleSeg){
     { const br=bromsEmbedment(inp, F.Mu/1000, F.Vu/1000);
       if(br) H+=`<div class="eq-title">Broms embedment — reference check, not a design check <span class="eq-ref">[AASHTO LTS C13.6.1.1]</span></div>`+bromsWorkedHTML(br,inp,{name:'governing LRFD'},F.Mu); }
     H+=`<div class="eq-title">Soil bearing <span class="eq-ref">[IBC Table 1806.2]</span></div>`+bearingWorkedHTML(F.bearing,(F.bearing.axial!==undefined?F.bearing.axial:asd.axial),inp)+lppRes('bearing',pi);
+    if(F.sT) H+=`<div class="eq-title">${LPP_TORT}</div>`+lppSoilTorsionHTML(F.sT,inp)+lppRes('sfric',pi);   // LP14
     H+=`<div class="eq-title">Shaft reinforcement <span class="eq-ref">[ACI 318-19]</span></div>`+rebarWorkedHTML(F.reo,inp,F.Mu,F.Pu,F.Vu)+lppRes('flex asmin asmax spacing ties shear',pi);
     if(F.Tu>0) H+=`<div class="eq-title">Shaft torsion threshold <span class="eq-ref">[ACI 318-19 §22.7.1.1]</span></div>`+lppTorsionHTML(F,inp)+lppRes('torsion',pi);
     H+=`<div class="eq-title">Base plate <span class="eq-ref">[bending line at the pole face — engineering method]</span></div>`;
@@ -5240,7 +5302,8 @@ function lppInputErrors(inp){
     if(!(inp.signClr>=0)) e.push('Clearance to bottom of panel must be 0 or more.');
     if(inp.signPosts===2) pos(inp.signSpacing,'Post spacing');
     if(inp.pProj>0 && inp.signClr>=0 && inp.pProj>=inp.signClr) e.push('Shaft projection p ('+fmt(inp.pProj,2)+' ft) must be less than the clearance to the bottom of the panel ('+fmt(inp.signClr,2)+' ft): the steel post runs from the top of the shaft to the top of the panel.');   // LPPJ
-  } else pos(inp.H,'Pole height H');
+  } else { pos(inp.H,'Pole height H');
+    if(!lts) fixtures.forEach((x,i)=>{ if(x.epa>0 && !(lppFixCf(x,inp)>0)) e.push('Fixture '+(i+1)+': C_f must be greater than 0 (1.0 if the catalogue EPA already includes drag).'); }); }   // LP13: a blank cell reads 0 = no wind on the fixture
   if($('shaftProj') && num('shaftProj')<0) e.push('Shaft projection above grade p must be 0 or more.');   // LPPJ (2026-11-03)
   if(inp.gw!=null){   // GWT (2026-12-22)
     if(inp.gw<0) e.push('Water table depth below grade z_w must be 0 or more (blank = at grade).');
@@ -5248,6 +5311,8 @@ function lppInputErrors(inp){
       if(gs<inp.bromsGam) e.push('Saturated unit weight γ_sat ('+fmt(gs,4)+' k/ft³) must not be less than the moist unit weight γ ('+fmt(inp.bromsGam,4)+' k/ft³).');
       if(!(gs-LPP_GW>0)) e.push('Below the water table γ′ = γ_sat − 0.0624 must be greater than 0: with the Groundwater box ticked, γ and γ_sat are total unit weights, not buoyant.'); }
   }
+  if(!lts){ if(inp.torFs!=null&&!(inp.torFs>0)) e.push('Soil torsion: side friction f_s must be greater than 0 (blank = the IBC value).');
+    if(inp.torZ!=null&&inp.torZ<0) e.push('Soil torsion: top soil not counted must be 0 or more (blank = one shaft diameter).'); }   // LP14
   const lbl=sign?'Post':'Pole';
   pos(inp.poleDiaTop,lbl+' diameter / width'+(inp.poleTaper?' (top)':''));
   pos(inp.poleTwTop,lbl+' wall thickness'+(inp.poleTaper?' (top)':''));
@@ -5308,6 +5373,7 @@ function lppShowInputErrors(errs){
     box.innerHTML='<b>Input error — results are not shown until this is fixed:</b><ul>'+errs.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
     box.classList.add('on'); wrap.classList.add('lpp-blocked');
     if($('bromsPanel')&&errs.some(x=>/Broms|γ_sat|z_w/.test(x))) $('bromsPanel').open=true;   // LP10: an error in a folded input shows the input
+    if($('torPanel')&&errs.some(x=>/^Soil torsion:/.test(x))) $('torPanel').open=true;   // LP14
   } else { box.innerHTML=''; box.classList.remove('on'); wrap.classList.remove('lpp-blocked'); }
 }
 // LP12 (2026-12-25): the notes beside the inputs are written by a completed run; with an input error they kept the last run's values (e.g. "C_f used = 2.000,
@@ -5347,6 +5413,7 @@ function calc(){
   if(codeMode==='lts') ltsCalc(); else ltsClear();
   lppGwNote();   // GWT (2026-12-22)
   lppMinSteelHelp();   // LP11
+  lppTorHelp();   // LP14
   lpfGeometry();   // LP8: plan and elevation, both code modes
   if(typeof lpsvRefresh==='function') lpsvRefresh();   // LPSV (2026-11-02): the sign 3D view, and the sign drawings in the LRFDLTS mode
   lppDashRender();   // LPDC (2026-11-03): the check summary panel, from the results just shown
@@ -5357,7 +5424,7 @@ function calc(){
 }
 function lppCalcIbc(){
   const inp={V:num('V'),expo:$('expo').value,Kzt:num('Kzt'),Kd:kdComponents().mast,KdSign:kdComponents().sign,KdMode:kdComponents().mode,G:num('G'),beta:($('lppBeta')?num('lppBeta'):0.005),
-    H:num('H'),cfLum:num('cfLum'),poleShape:($('poleShape')?$('poleShape').value:'round'),
+    H:num('H'),poleShape:($('poleShape')?$('poleShape').value:'round'),
     poleDiaTop:num('poleDiaTop'),poleDiaBase:num('poleDiaBase'),
     poleDepthTop:num('poleDepthTop'),poleDepthBase:num('poleDepthBase'),cfPole:num('cfPole'),DL:num('DL'),
     cfPoleMode:($('cfPoleMode')?$('cfPoleMode').value:'manual'),cfPoleSurf:($('cfPoleSurf')?$('cfPoleSurf').value:'smooth'),
@@ -5376,7 +5443,7 @@ function lppCalcIbc(){
     manBarN:Math.max(4,Math.round(num('manBarN')||8)),
     manTieBar:($('manTieBar')?$('manTieBar').value:'#3'),
     manTieS:Math.max(1,num('manTieS')||12),
-    b:num('b'),S1:num('S1'),qAllow:num('qAllow'),fc:num('fc'),fy:num('fy'),
+    b:num('b'),S1:num('S1'),qAllow:num('qAllow'),torFs:lppOptNum('torFs'),torZ:lppOptNum('torZ'),fc:num('fc'),fy:num('fy'),
     cover:num('cover'),minSteel:($('minSteel')?$('minSteel').value:'half'),
     boltDia:parseFloat($('boltDia')?$('boltDia').value:1),boltGrade:parseInt($('boltGrade')?$('boltGrade').value:55),
     boltQty:num('boltQty'),boltBC:num('boltBC'),boltTheta:num('boltTheta'),boltHef:num('boltHef'),bpDia:num('bpDia'),bpShape:($('bpShape')&&$('bpShape').value==='square'?'square':'round'),bpB:num('bpB'),bpFy:(num('bpFy')||36),bpT:num('bpT'),anchTq:anchTq,arBars:Math.max(1,Math.round(num('arBars')||1)),arBar:($('arBar')?$('arBar').value:'shaft'),arX:num('arX'),splitRe:splitRe,
@@ -5510,6 +5577,7 @@ function lppCalcIbc(){
   // anchor bolts (LRFD) — every LRFD combination, governing case per check (0.9D + W included)
   inp.arShaftBar=reo.long.bar;   // anchor reinforcement "shaft longitudinal bar" option
   const bolts=anchorsAllCombos(inp, lrfdCands);
+  const sT=lppSoilTorsion(inp, d, asdList.map(x=>({name:x.name,T:x.Tmax||0})));   // LP14
   const shT=lppShaftTorsion(inp, lrfdCands);   // shaft torsion threshold (fixture/arm torsion, 2026-11-01)
   // anchorGroup hand-off (HANDOFF.md §4.11): every LRFD combination at each wind direction, B₂·M (the same moments the anchors use)
   LPP_ANCH={mode:'pole', groups:[{id:'pole', label:'Pole', combos:[].concat(...lrfdList.map(r=>(r.dirs||[r]).map(dr=>{ const b2=b2Dir[r.key+'@'+dr.phi]||1;
@@ -5587,6 +5655,8 @@ function lppCalcIbc(){
         `<th>Mount ht<span class="sym">h (ft)</span></th>`+
         `<th>Azimuth<span class="sym">θ (°)</span></th>`+
         `<th>Arm<span class="sym">a (ft)</span></th>`+
+        `<th>EPA<span class="sym">(ft²)</span></th>`+
+        `<th>Drag<span class="sym">C_f</span></th>`+
         `<th>Vel. pressure<span class="sym">q_z (psf)</span></th>`+
         `<th>Wind force<span class="sym">F_w (lb)</span></th>`+
         `<th>Wind, iced<span class="sym">F_wi (lb)</span></th>`+
@@ -5595,7 +5665,7 @@ function lppCalcIbc(){
         `<th>Ecc. moment<span class="sym">W·a (lb·ft)</span></th></tr>`;
       fxs.forEach((fc,i)=>{
         ft+=`<tr><td>F${i+1}</td><td>${fmt(fc.hf,1)}</td><td>${fmt(fc.th,0)}</td><td>${fmt(fc.x.a,1)}</td>`+
-          `<td>${fmt(fc.qz,1)}</td><td>${fmt(fc.Fw,0)}</td><td>${fmt(fc.Fwi,0)}</td>`+
+          `<td>${fmt(fc.x.epa,2)}</td><td>${fmt(lppFixCf(fc.x,inp),2)}</td><td>${fmt(fc.qz,1)}</td><td>${fmt(fc.Fw,0)}</td><td>${fmt(fc.Fwi,0)}</td>`+
           `<td>${fmt(fc.Wice,0)}</td><td>${fmt(fc.Wdead,0)}</td><td>${fmt((fc.Wdead)*fc.x.a,0)}</td></tr>`;
       });
       // totals
@@ -5793,14 +5863,14 @@ function lppCalcIbc(){
   renderEmbedExample(emb,inp,fASD.P,fASD.M,fASD.h);
   renderRebarExample(reo,inp,Mu,Pu,Vu,'',below);
   if(shT.Tu>0 && $('rebarExample')){ const tb=document.createElement('div');
-    tb.innerHTML=`<div class="step-label">Shaft torsion threshold <span class="eq-ref">[ACI 318-19 §22.7.1.1]</span></div>`+lppTorsionHTML(shT,inp);
+    tb.innerHTML=`<div class="step-label">Shaft torsion threshold <span class="eq-ref">[ACI 318-19 §22.7.1.1]</span></div>`+lppTorsionHTML(Object.assign({sT},shT),inp);
     $('rebarExample').appendChild(tb); if(window.renderMathInElement) renderMathInElement(tb,{delimiters:[{left:'\\[',right:'\\]',display:true}],throwOnError:false}); }
-  renderBearingExample(bearing,bearing.axial,inp);
+  renderBearingExample(bearing,bearing.axial,inp,'',sT);
   // Broms reference check — LRFD demands, kip units per AASHTO
   renderBromsExample(bromsEmbedment(inp, MuG/1000, VuG/1000), inp, {name:shaftGov.name||govLRFD.name}, Mu);   // the shaft's B₂-amplified M and V at grade (LPB2)
   // ---- summary tab (reads the same objects the tabs above consume) ----
   renderSummary({inp, mode:'pole',
-    stacks:[{label:'', found:Object.assign({emb,d,ratio,Mu,Pu,Vu,MuG,VuG,below,reo,bearing,bolts,...shT}, projCtx?{proj:projCtx}:{}),
+    stacks:[{label:'', found:Object.assign({emb,d,ratio,Mu,Pu,Vu,MuG,VuG,below,reo,bearing,bolts,sT,...shT}, projCtx?{proj:projCtx}:{}),
              pstress, asd:fASD, lrfd:govLRFD, nat, b2:govB2,
              broms:bromsEmbedment(inp, MuG/1000, VuG/1000)}]});   // as the Shaft tab (LPB2)
 
@@ -5826,7 +5896,7 @@ Shaft (LRFD ${shaftGov.name||govLRFD.name}, below grade): Mu=${fmt(Mu,0)} lb·ft
 FOUNDATION ${inp.shaftShape==='square'?'':'Ø'}${fmt(inp.b,2)}ft${inp.shaftShape==='square'?' square':''} × ${fmt(d,2)}ft deep (d/b=${fmt(ratio,2)}); steel ${pick}; shear ${shearOK?'OK':'NG'}`;
 
   // report
-  const struct={Mu,Pu,Vu,MuG,VuG,below,Ag,dEff,As,AsMin,pick,phiVc,shearOK,reo,pstress,bearing,bolts,fxs,pw};
+  const struct={sT,Mu,Pu,Vu,MuG,VuG,below,Ag,dEff,As,AsMin,pick,phiVc,shearOK,reo,pstress,bearing,bolts,fxs,pw};
   if(projCtx) struct.proj=projCtx;   // LPPJ
   buildReport(inp,allCombos,{govASD,govLRFD,pw},{d,rows},struct);
 }
@@ -6437,10 +6507,10 @@ function bearingWorkedHTML(bearing, N, inp){
   H+=g(`q = \\frac{N}{A_{base}} = \\frac{${fmt(N,0)}\\ \\text{lb}\\times\\tfrac{1\\,\\text{kip}}{1000\\,\\text{lb}}}{${fmt(bearing.Abase,2)}\\ \\text{ft}^2} = ${fmt(bearing.q,2)}\\ \\text{ksf}\\ ${bearing.ok?'\\le':'\\gt'}\\ q_{allow} = ${fmt(bearing.qAllow,2)}\\ \\text{ksf}`);
   return H;
 }
-function renderBearingExample(bearing,N,inp,sfx){
+function renderBearingExample(bearing,N,inp,sfx,sT){
   sfx=sfx||'';
   const box=$('bearingExample'+sfx); if(!box) return;
-  box.innerHTML=bearingWorkedHTML(bearing,N,inp);
+  box.innerHTML=bearingWorkedHTML(bearing,N,inp)+(sT?`<div class="step-label">${LPP_TORT}</div>`+lppSoilTorsionHTML(sT,inp):'');   // LP14
   if(window.renderMathInElement) renderMathInElement(box,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false}],throwOnError:false});
 }
 
@@ -6623,13 +6693,13 @@ function fixtureWorkedHTML(fxs, inp, part){   // part (LPLS, 2026-11-23): 'wind'
   let H='';
   H+=`<div class="eq-why lpNL">${lpNL('Each fixture contributes four effects:',[['Wind:','a wind drag force at its mount height;'],['Iced wind:','an enlarged iced-wind force;'],['Ice weight:','an ice weight from the accreted glaze envelope;'],['Eccentric gravity moment:','— because it sits at the end of a mast arm — an eccentric gravity moment W·a directed along the arm azimuth θ.'],['Fixed vector:','the eccentric moment is a fixed vector that does not rotate with the wind, so fixtures on opposing arms (0° / 180°) cancel in moment while still adding to axial load and base shear.'],['Worked for','fixture F1; the table above lists all fixtures.']])}</div>`;   // LPNL
   H+=step(`1 · Fixture wind force ${ref('ASCE 7-16 Ch. 29')}`);
-  H+=`<p class="eq-why">The wind force uses the fixture's effective projected area (EPA), which bundles its drag coefficient; velocity pressure is evaluated at the mount height h with the gust factor G. Full EPA is taken as exposed for any wind azimuth.</p>`;
+  H+=`<p class="eq-why">The wind force uses the fixture's effective projected area (EPA) and the C<sub>f</sub> entered for it (1.0 where the catalogue EPA already includes drag); velocity pressure is evaluated at the mount height h with the gust factor G. Full EPA is taken as exposed for any wind azimuth.</p>`;
   H+=g(`q_z(h)K_dG = 0.00256\\,K_z(h)K_{zt}K_e V^2\\cdot K_d\\,G = 0.00256(${fmt(fg.Kzf,3)})(${fmt(inp.Kzt,2)})(1.00)(${inp.V})^2(${fmt(inp.Kd,2)})(${fmt(inp.G,2)}) = ${fmt(fg.qz,2)}\\ \\text{psf}`);
-  H+=g(`F_w = q_z\\,EPA\\,C_f = ${fmt(fg.qz,2)}(${fmt(fg.x.epa,2)})(${fmt(inp.cfLum,2)}) = ${fmt(fg.Fw,0)}\\ \\text{lb}`);
+  H+=g(`F_w = q_z\\,EPA\\,C_f = ${fmt(fg.qz,2)}(${fmt(fg.x.epa,2)})(${fmt(lppFixCf(fg.x,inp),2)}) = ${fmt(fg.Fw,0)}\\ \\text{lb}`);
   H+=step(`2 · Iced fixture wind ${ref('ASCE 7-16 §10.5')}`);
   H+=`<p class="eq-why">Under the wind-on-ice case the fixture face grows by the design ice thickness t<sub>d</sub> at its mount height on every edge (face modeled as a square of side √EPA), and the concurrent wind speed V_ice applies with the same gust factor G:</p>`;
   H+=g(`EPA_i = \\left(\\sqrt{EPA}+2t_d\\right)^2 = \\left(${fmt(fg.side,2)}+2(${fmt(tft,3)})\\right)^2 = ${fmt(fg.epaI,2)}\\ \\text{ft}^2`);
-  H+=g(`q_{zi}K_dG = 0.00256\\,K_z K_{zt} K_e V_{ice}^2\\cdot K_d\\,G = ${fmt(fg.qzi,2)}\\ \\text{psf}\\qquad F_{wi} = q_{zi}\\,EPA_i\\,C_f = ${fmt(fg.qzi,2)}(${fmt(fg.epaI,2)})(${fmt(inp.cfLum,2)}) = ${fmt(fg.Fwi,0)}\\ \\text{lb}`);
+  H+=g(`q_{zi}K_dG = 0.00256\\,K_z K_{zt} K_e V_{ice}^2\\cdot K_d\\,G = ${fmt(fg.qzi,2)}\\ \\text{psf}\\qquad F_{wi} = q_{zi}\\,EPA_i\\,C_f = ${fmt(fg.qzi,2)}(${fmt(fg.epaI,2)})(${fmt(lppFixCf(fg.x,inp),2)}) = ${fmt(fg.Fwi,0)}\\ \\text{lb}`);
   H+=step(`3 · Ice weight ${ref('ASCE 7-16 §10.4.1')}`);
   H+=`<p class="eq-why">Ice forms a glaze skin of radial thickness t<sub>d</sub> (the design ice thickness at the mount height) over the wetted surface — both faces of the catch area plus a perimeter band over the catch depth d_ice:</p>`;
   H+=g(`A_{surf} = 2A_{ice}+4\\sqrt{EPA}\\,d_{ice} = 2(${fmt(fg.x.aIce,2)})+4(${fmt(fg.side,2)})(${fmt(fg.x.tIce,2)}) = ${fmt(fg.surf,2)}\\ \\text{ft}^2`);
@@ -6691,7 +6761,7 @@ function signWindWorkedHTML(sw, inp, part){   // part (LPLS, 2026-11-23): 'wind'
       H+=`<p class="eq-why"><b>Case C</b> is not required because B/s = ${fmt(sw.bs,2)} &lt; 2.</p>`;
     }
   }
-  H+=`<p class="eq-result"><b>${nPost===1?'Torsion':'Limitation — torsion'}:</b> ${nPost===1?'the eccentric Cases B/C twist the monopost (T = F·e); the post, anchor bolts and shaft threshold are checked for it, the soil torsional resistance is not.':'eccentric Cases B/C are applied as an unequal two-post force split, and no member is checked for torsion; if true torsional resistance is required, a separate analysis is needed.'} All applicable cases are enveloped per post in the load-combination matrix below.</p>`;
+  H+=`<p class="eq-result"><b>${nPost===1?'Torsion':'Limitation — torsion'}:</b> ${nPost===1?'the eccentric Cases B/C twist the monopost (T = F·e); the post, anchor bolts, shaft threshold and the soil resistance (side friction) are checked for it.':'eccentric Cases B/C are applied as an unequal two-post force split, and no member is checked for torsion; if true torsional resistance is required, a separate analysis is needed.'} All applicable cases are enveloped per post in the load-combination matrix below.</p>`;
   H+=cfPoleWorkedHTML(inp);   // post drag C_f (used for the exposed post below the panel)
   if(sw.F_Ai!==undefined){
     H+=step(`Ice on the sign ${ref('ASCE 7-16 §10.4.1, §10.4.6, §10.5')}`);
@@ -7116,7 +7186,7 @@ function lppLdBasisM(L){
   R.push([sign?'Post force coefficient C_f':'Pole force coefficient C_f',fmt(inp.cfPole,3),inp.cfPoleMode==='auto'?'ASCE 7-16 Fig. 29.4-1 (auto)':'entered']);
   if(inp.tIce>0) R.push([sign?'Post force coefficient C_f, with ice':'Pole force coefficient C_f, with ice',fmt(inp.cfPoleI!==undefined?inp.cfPoleI:inp.cfPole,3),inp.cfPoleMode==='auto'?'ASCE 7-16 §10.5.1':'entered']);   // LP7I
   if(sign) R.push(['Sign force coefficient C_f (Case A / B)',fmt(sw.cfAB,3),sw.cfManual?'entered (manual)':'ASCE 7-16 Fig. 29.3-1, B/s = '+fmt(sw.bs,2)+', s/h = '+fmt(sw.sh,2)]);
-  else { R.push(['Fixture force coefficient C_f (on the EPA)',fmt(inp.cfLum,2),'entered']);
+  else { if(L.fxs.length){ const c=L.fxs.map(f=>fmt(lppFixCf(f.x,inp),2)); R.push(['Fixture force coefficient C_f (on the EPA)',c.every(v=>v===c[0])?c[0]:c.map((v,i)=>'F'+(i+1)+': '+v).join(', '),'entered']); }
     if(L.comps.length) R.push(['Cable force coefficient C_f',fmt(inp.cfCable,2),'entered']); }
   R.push(['Ice thickness t',fmt(inp.tIce,3)+' in',inp.iceBasis==='map'?'nominal (map) thickness; t_d(z) = t·f_z·K_zt^0.35·I_i, ASCE 7-16 §10.4.6':'uniform design thickness, as entered']);
   if(inp.iceBasis==='map') R.push(['Ice importance factor I_i',fmt(inp.iceIi,2),'ASCE 7-16 §10.4.4']);
@@ -7158,7 +7228,7 @@ function lppLdWindM(L,phi){
   const rows=lppSrcPole(inp,L.comps,L.fxs,L.pw,phi).filter(x=>x.k==='W'&&!x.ref), fx=L.fxs, arm={}, fxr={};
   let ia=0, ifx=0, ic=0;
   rows.forEach(x=>{ let q='—', cf='—', A='—';
-    if(x.grp==='wfix'){ const fc=fx[ifx++]; q=fmt(fc.qz,2); cf=fmt(inp.cfLum,2); A=fmt(fc.x.epa,2); }
+    if(x.grp==='wfix'){ const fc=fx[ifx++]; q=fmt(fc.qz,2); cf=fmt(lppFixCf(fc.x,inp),2); A=fmt(fc.x.epa,2); }
     else if(x.grp==='warm'){ while(ia<fx.length && !((fx[ia].FarmMax||0)>0||(fx[ia].FarmMaxI||0)>0)) ia++; const fc=fx[ia++]; q=fmt(fc.qz,2); cf=fmt(fc.cfArm,3); A=fmt(fc.armDin/12*fc.x.a*x.sin,2); }
     else if(x.grp==='wpole'){ cf=fmt(inp.cfPole,3); q='by segment'; }
     else if(x.grp==='cabW'){ const cp=L.comps[ic++]; q=fmt(cp.qW,2); cf=fmt(inp.cfCable,2); A=fmt(cp.c.D/12*cp.c.L/2,2); }
@@ -7615,7 +7685,7 @@ function lppShSum(pg){
   const ch=collectChecks({found:s.found,pstress:s.pstress,inp:ctx.inp,label:s.label}), of=ks=>ch.filter(c=>ks.indexOf(LPP_CHK2K[c.name])>=0);
   out.forces={txt:`at grade: M_u ${fmt(s.found.MuG,0)} lb·ft · V_u ${fmt(s.found.VuG,0)} lb`};
   out.embed={txt:`d = ${fmt(s.found.d,2)} ft required · d/b ${fmt(s.found.ratio,2)}`};
-  out.bearing=gov(of(['bearing']));
+  out.bearing=gov(of(['bearing','sfric']));
   out.reo=reoSum(of(['flex','shear','asmin','asmax','spacing','ties','torsion']));
   return out;
 }
@@ -7657,7 +7727,7 @@ const lppEsc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').
 const LPP_TABNAME={geometry:'Geometry',summary:'Summary',loading:'Loading',post:'Post',anchors:'Anchorage',shaft:'Shaft',drawings:'Drawings',report:'Report'};
 // collectChecks name -> derivation key
 const LPP_CHK2K={'Shaft flexure (P–M)':'flex','Shaft shear':'shear','Longitudinal steel, min':'asmin','Longitudinal steel, max':'asmax',
-  'Bar clear spacing':'spacing','Tie spacing':'ties','Tie size':'ties','Tie spacing, shear':'ties','Soil bearing':'bearing','Anchor tension':'anchors','Anchor shear':'anchors',
+  'Bar clear spacing':'spacing','Tie spacing':'ties','Tie size':'ties','Tie spacing, shear':'ties','Soil bearing':'bearing','Soil torsion resistance':'sfric','Anchor tension':'anchors','Anchor shear':'anchors',
   'Anchor T–V interaction':'anchors','Anchor breakout (group)':'anchors','Base plate thickness':'anchors','Anchor reinforcement, tension':'anchors','Anchor reinforcement, development':'anchors','Anchor reinforcement within 0.5h_ef':'anchors','Anchor min. spacing':'anchors','Anchor min. edge distance':'anchors','Shaft torsion ≤ φT_th (neglect)':'torsion','Post combined stress':'post','Round HSS D/t < 0.45E/Fy':'dt'};
 // derivation key -> [tab, element id (sign mode: + '_sp' + post), card]
 // LPSS (2026-11-23): the Shaft cards are "Forces on the shaft", "Embedment", "Soil bearing" and "Shaft reinforcement" (one per sub-tab);
@@ -7665,7 +7735,7 @@ const LPP_CHK2K={'Shaft flexure (P–M)':'flex','Shaft shear':'shear','Longitudi
 const LPP_K2TGT={flex:['shaft','rebarExample','Shaft reinforcement'],shear:['shaft','rebarExample','Shaft reinforcement'],
   asmin:['shaft','rebarExample','Shaft reinforcement'],asmax:['shaft','rebarExample','Shaft reinforcement'],
   spacing:['shaft','rebarExample','Shaft reinforcement'],ties:['shaft','rebarExample','Shaft reinforcement'],
-  bearing:['shaft','bearingExample','Soil bearing'],emb:['shaft','embedExample','Embedment'],
+  bearing:['shaft','bearingExample','Soil bearing'],sfric:['shaft','bearingExample','Soil bearing'],emb:['shaft','embedExample','Embedment'],
   anchors:['anchors','boltExample','Base plate'],torsion:['shaft','rebarExample','Shaft reinforcement'],anchorage:['anchors','lpAnchCard','Anchorage'],
   post:['post','poleStrExample','Pole combined stress'],dt:['post','poleStressTbl','Pole combined stress'],b2:['post','poleStrExample','Pole combined stress'],
   dem:['shaft','demandExample','Forces on the shaft'],proj:['shaft','projWorked','Forces on the shaft (at grade, shaft projection)'],combo:['loading','comboMatrixTbl','Load combinations']};
@@ -7774,9 +7844,6 @@ function lppDashItems(){
     { const m=s.found&&lppShaftFlowMsg(s.found.reo); if(m) out.push({name:'Shaft cage clear spacing (concrete flow)'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['< 5.0 in: review'],text:m,ref:'AASHTO LRFD 10th Art. 5.12.9.5.2 (practice; not an ACI check)',go:()=>lppGoto('spacing',si),where:lppTgt('spacing',si)}); }   // LPL2
     if(inp.gwOn) out.push({name:'Groundwater in the shaft depth'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['S₁, q_a × 0.5: verify'],   // GWT (2026-12-22)
       text:lppGwIbc(inp)[0]+" Engineer's decision, not an IBC value.",ref:'not in IBC; geotechnical engineer to verify',go:()=>lppGoto('emb',si),where:lppTgt('emb',si)});
-    if(s.found&&s.found.Tu>0)   // LPM2 (2026-11-07): no silent pass on the soil torsion (the Summary's warning, also in the check panel)
-      out.push({name:'Shaft — soil torsion resistance'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['not computed: verify'],
-        text:`T_u = ${fmt(s.found.Tu,0)} lb·ft: the soil's torsional resistance around the shaft is not computed — verify with the geotechnical engineer.`,ref:'not checked by this tool (open item N2)',go:()=>lppGoto('torsion',si),where:lppTgt('torsion',si)});
     if(s.pstress&&s.pstress.lim&&s.pstress.lim.e7Slender)
       out.push({name:'Slender wall (§E7 not applied)'+(s.label?' · '+s.label:''),dc:null,st:'warn',cond:['verify'],
         text:'λ > λ_r (Table B4.1a): the §E7 effective-area reduction is not applied, so the axial capacity is unconservative — verify.',ref:'AISC 360-16 §E7, Table B4.1a',go:()=>lppGoto('post',si),where:lppTgt('post',si)});
@@ -7839,7 +7906,7 @@ function lppDashColl(v,save){
 })();
 const LPP_REFS=[
   ['ASCE/SEI 7-16 (adopted by IBC 2021)','Ch. 26 wind: §26.2, Table 26.6-1 (K_d), §26.10 / Table 26.10-1 (K_z), Eq. 26.10-1 (q_z), §26.11.5 (G_f, flexible structures); Ch. 29: §29.3, Fig. 29.3-1, Eq. 29.3-1 (solid freestanding signs, Cases A, B, C), §29.4 (other structures); Ch. 10 (atmospheric ice: §10.4.6, §10.5.1, §10.5.2, wind-on-ice); §2.3.1, §2.3.3, §2.4.1, §2.4.3 (load combinations)'],
-  ['IBC 2021','Table 1806.2 (presumptive load-bearing values); §1806.3.3, §1806.3.4 (lateral bearing increases); §1807.3.2.1 (non-constrained) and §1807.3.2.2 (constrained) embedded posts and poles; §1810.1.3 (part above grade), §1810.3.9.4 (seismic minimum of cast-in-place deep foundations: quoted, not checked)'],
+  ['IBC 2021','Table 1806.2 (presumptive load-bearing values); §1806.3.3, §1806.3.4 (lateral bearing increases); §1807.3.2.1 (non-constrained) and §1807.3.2.2 (constrained) embedded posts and poles; §1810.1.3 (part above grade), §1810.3.3.1.4 (allowable side friction, for torsion), §1810.3.9.4 (seismic minimum of cast-in-place deep foundations: quoted, not checked)'],
   ['ACI 318-19','Ch. 17: §17.5.1.2, §17.5.2.1 (anchor reinforcement), §17.6.1 to §17.6.4 (tension), §17.7.1 to §17.7.3 (shear), §17.8 (interaction), §17.9.1 to §17.9.4 (minimum spacing and edge distance, Table 17.9.2(a)); §20.5.1.3 (cover); §21.2, §22.2, §22.4 (axial and flexure), §22.5 (shear, §22.5.1.1, §22.5.8.5.3), §22.7.1.1 (threshold torsion); §9.3.3.1, §9.5.2.1, §9.6.1, §13.4.4.2 (flexural-member minimum, where selected); §10.3.1.2, §10.6.1.1, §10.7.6.1.5, §10.7.6.5.2; §25.2.3, §25.7.2 (bar spacing, ties)'],
   ['AISC 360-16','§E3 (flexural buckling; §E7 noted, not applied), §F7 (rectangular / square HSS), §F8 (round HSS), §H1.1 (interaction), §H3.2 (torsion), Tables B4.1a / B4.1b, Appendix 8 (B₂), Commentary Table C-A-7.1 (K = 2.1)'],
   ['ASTM F1554','Anchor rods, Grades 36, 55 and 105'],
@@ -7857,7 +7924,7 @@ function lppDtHTML(ps){
 }
 function lppTorsionHTML(F,inp){
   if(!(F&&F.Tu>0)) return '';
-  return `<p class="eq-why">Torsion may be neglected when T<sub>u</sub> &lt; φT<sub>th</sub>; this tool designs no torsion reinforcement, so T<sub>u</sub> ≥ φT<sub>th</sub> is reported NG. Soil torsional resistance is not checked.</p>`+
+  return `<p class="eq-why">Torsion may be neglected when T<sub>u</sub> &lt; φT<sub>th</sub>; this tool designs no torsion reinforcement, so T<sub>u</sub> ≥ φT<sub>th</sub> is reported NG.${F.sT?' The soil resistance to the torsion is worked under Soil bearing.':''}</p>`+
     eq(`\\phi T_{th} = \\phi\\lambda\\sqrt{f'_c}\\,\\frac{A_{cp}^2}{p_{cp}} = 0.75(1.0)\\sqrt{${fmt(inp.fc,0)}}\\,\\frac{(${fmt(F.Acp,1)})^2}{${fmt(F.pcp,2)}}\\cdot\\frac{1}{12} = ${fmt(F.phiTth,0)}\\ \\text{lb}{\\cdot}\\text{ft}`)+
     eq(`T_u = ${fmt(F.Tu,0)}\\ \\text{lb}{\\cdot}\\text{ft}\\ ${F.Tu<F.phiTth?'\\lt':'\\ge'}\\ \\phi T_{th} = ${fmt(F.phiTth,0)}\\ \\text{lb}{\\cdot}\\text{ft}`);
 }
@@ -7898,7 +7965,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<div class="subhead">Site &amp; wind</div>`;
   H+=`<p class="varsub">V = ${inp.V} mph &nbsp;·&nbsp; V<sub>ice</sub> = ${inp.Vice} mph &nbsp;·&nbsp; Exposure ${inp.expo} &nbsp;·&nbsp; K<sub>zt</sub> = ${n(inp.Kzt,2)} &nbsp;·&nbsp; K<sub>d</sub> = ${kdStr(inp)} &nbsp;·&nbsp; G = ${n(inp.G,2)}</p>`;
   H+=`<div class="subhead">Pole</div>`;
-  H+=`<p class="varsub">H = ${n(inp.H,1)} ft &nbsp;·&nbsp; Ø top = ${n(inp.poleDiaTop,1)} in, Ø base = ${n(inp.poleDiaBase,1)} in (avg ${n(pw.Davg_in,2)} in) &nbsp;·&nbsp; wall ${n(inp.poleTwTop,3)}/${n(inp.poleTwBase,3)} in &nbsp;·&nbsp; F<sub>y</sub> = ${n(inp.poleFy,0)} ksi &nbsp;·&nbsp; C<sub>f,pole</sub> = ${n(inp.cfPole,2)} &nbsp;·&nbsp; ${fxs.length} fixture(s), C<sub>f</sub> = ${n(inp.cfLum,2)}</p>`;
+  H+=`<p class="varsub">H = ${n(inp.H,1)} ft &nbsp;·&nbsp; Ø top = ${n(inp.poleDiaTop,1)} in, Ø base = ${n(inp.poleDiaBase,1)} in (avg ${n(pw.Davg_in,2)} in) &nbsp;·&nbsp; wall ${n(inp.poleTwTop,3)}/${n(inp.poleTwBase,3)} in &nbsp;·&nbsp; F<sub>y</sub> = ${n(inp.poleFy,0)} ksi &nbsp;·&nbsp; C<sub>f,pole</sub> = ${n(inp.cfPole,2)} &nbsp;·&nbsp; ${fxs.length} fixture(s)${fxs.length?', C<sub>f</sub> per fixture in the schedule below':''}</p>`;
   H+=`<div class="subhead">Ice${cablesEnabled?' &amp; cable wind':''}</div>`;
   H+=`<p class="varsub">t = ${n(inp.tIce,2)} in radial &nbsp;·&nbsp; ice density = ${n(inp.iceDen,0)} pcf${cablesEnabled?` &nbsp;·&nbsp; C<sub>f,cable</sub> = ${n(inp.cfCable,2)} &nbsp;·&nbsp; cable wind pressures computed per cable below`:''}</p>`;
   H+=`<div class="subhead">Shaft &amp; soil</div>`;
@@ -7907,8 +7974,8 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<p class="varsub">(${inp.boltQty}) ${n(inp.boltDia,3)} in Ø ASTM F1554 Gr. ${inp.boltGrade} &nbsp;·&nbsp; bolt circle ${n(inp.boltBC,0)} in &nbsp;·&nbsp; h<sub>ef</sub> = ${n(inp.boltHef,0)} in &nbsp;·&nbsp; anchor reinforcement ${anchRe==='yes'?'provided':'none'} &nbsp;·&nbsp; ${anchTq==='torqued'?'torqued (pretensioned)':'untorqued'} &nbsp;·&nbsp; splitting reinforcement ${splitRe==='yes'?'provided (§17.9.1)':'none'}</p>`;
   if(fxs.length){
     H+=`<div class="subhead">Fixture schedule</div>`;
-    H+=`<table class="matrix"><thead><tr><th>Fixture</th><th>Mount height<span class="sym">h (ft)</span></th><th>Azimuth<span class="sym">θ (°)</span></th><th>Arm<span class="sym">a (ft)</span></th><th>Wind EPA<span class="sym">(ft²)</span></th><th>Ice area<span class="sym">(ft²)</span></th><th>Ice depth<span class="sym">(ft)</span></th><th>Weight<span class="sym">(lb)</span></th></tr></thead><tbody>`;
-    fxs.forEach((fc,i)=>{H+=`<tr><th>F${i+1}</th><td>${n(fc.hf,1)}</td><td>${n(fc.th,0)}</td><td>${n(fc.x.a,1)}</td><td>${n(fc.x.epa,2)}</td><td>${n(fc.x.aIce,2)}</td><td>${n(fc.x.tIce,2)}</td><td>${n(fc.x.W,0)}</td></tr>`;});
+    H+=`<table class="matrix"><thead><tr><th>Fixture</th><th>Mount height<span class="sym">h (ft)</span></th><th>Azimuth<span class="sym">θ (°)</span></th><th>Arm<span class="sym">a (ft)</span></th><th>Wind EPA<span class="sym">(ft²)</span></th><th>Drag<span class="sym">C_f</span></th><th>Ice area<span class="sym">(ft²)</span></th><th>Ice depth<span class="sym">(ft)</span></th><th>Weight<span class="sym">(lb)</span></th></tr></thead><tbody>`;
+    fxs.forEach((fc,i)=>{H+=`<tr><th>F${i+1}</th><td>${n(fc.hf,1)}</td><td>${n(fc.th,0)}</td><td>${n(fc.x.a,1)}</td><td>${n(fc.x.epa,2)}</td><td>${n(lppFixCf(fc.x,inp),2)}</td><td>${n(fc.x.aIce,2)}</td><td>${n(fc.x.tIce,2)}</td><td>${n(fc.x.W,0)}</td></tr>`;});
     H+=`</tbody></table>`;
   }
   if(cablesEnabled){
@@ -8091,6 +8158,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   if(inp.gwOn) H+=`<p class="eq-why">Water table within the shaft depth: q_allow = ${n(inp.qAllow,2)} × 0.5 = ${n(bearing.qAllow,2)} ksf (engineer's decision, not an IBC value; see section 6).</p>`;   // GWT
   H+=`<p class="eq-result">q = ${n(bearing.q,2)} ksf ${bearing.ok?'≤':'>'} q_allow = ${n(bearing.qAllow,2)} ksf — ${bearing.ok?'bearing is adequate':'bearing exceeded; increase shaft diameter or improve bearing stratum'} (utilization ${n(bearing.ratio*100,0)}%).</p>`;
   H+=lppRes('bearing');
+  if(struct.sT) H+=`<div class="eq-title">${LPP_TORT}</div>`+lppSoilTorsionHTML(struct.sT,inp)+lppRes('sfric');   // LP14
   H+=`</div></details>`;
 
   // ---- 7. Shaft reinforcement (auto-sized) ----
@@ -8392,7 +8460,7 @@ function populateDetailStack(sfx, ctx){
   renderDemandExample(ctx.asdBase||asd, inp, sfx, ctx.found&&ctx.found.proj);   // LPPJ: post base, then the groundline steps (p > 0)
   renderEmbedExample({d, rows:ctx.rows||[]}, inp, asd.P, asd.M, asd.h, sfx);
   renderRebarExample(reo, inp, Mu, Pu, Vu, sfx, ctx.below);
-  renderBearingExample(bearing, (bearing.axial!==undefined?bearing.axial:asd.axial), inp, sfx);
+  renderBearingExample(bearing, (bearing.axial!==undefined?bearing.axial:asd.axial), inp, sfx, ctx.found&&ctx.found.sT);
   // Broms reference check per post (LRFD demands, kip units per AASHTO)
   renderBromsExample(bromsEmbedment(inp, ctx.MuG/1000, ctx.VuG/1000), inp, {name:ctx.lrfdName||'governing LRFD'}, Mu, sfx);
 }
@@ -8507,7 +8575,7 @@ function lprModel(){
   const xpost=[];   // sign: each post section split into its post / base plate / foundation parts
   // LPSS (2026-11-23): the foundation part of a post section in the four parts of the Shaft sub-tabs (forces, embed, bearing, reo), by its headings
   if(sign) X.filter(x=>/^3/.test(x.old)).forEach(x=>xpost.push(lprxSplit(x.body,t=>/^\s*(Post combined|Round HSS)/.test(t)?'post':/^\s*Base plate/.test(t)?'bp'
-    :/^\s*(Embedment|Broms)/.test(t)?'embed':/^\s*Soil bearing/.test(t)?'bearing':/^\s*Shaft (reinforcement|torsion)/.test(t)?'reo':'forces','forces')));
+    :/^\s*(Embedment|Broms)/.test(t)?'embed':/^\s*Soil (bearing|torsion)/.test(t)?'bearing':/^\s*Shaft (reinforcement|torsion)/.test(t)?'reo':'forces','forces')));
   const xps=(part,suffix)=>X.filter(x=>/^3/.test(x.old)).map((x,i)=>xsub(x.title+' — '+suffix,xpost[i][part])).filter(q=>!(q.items.length===1&&q.items[0].text==='—'));
   /* 1. Project and scope */
   secs.push({title:'Project and scope',subs:[{title:'Project',items:[{type:'kv',rows:[
@@ -8696,6 +8764,11 @@ function lprModel(){
         {title:'Soil bearing ('+(f.bearing.comboName||'')+')',ref:'IBC 2021 Table 1806.2',steps:[
           S({id:'q',label:'Bearing pressure',sym:'q',eq:'\\frac{N}{A_{base}}',sub:'\\frac{'+N(f.bearing.axial/1000,3)+'}{'+N(f.bearing.Abase,2)+'}',value:f.bearing.q,unit:'ksf',d:3}),
           S({id:'qr',label:'Bearing D/C',sym:'q/q_{a}',eq:'',sub:'\\frac{'+N(f.bearing.q,3)+'}{'+N(f.bearing.qAllow)+'}',value:f.bearing.q/f.bearing.qAllow,unit:'',d:3,ok:f.bearing.ok})]}];
+      if(f.sT){ const s=f.sT; tp.push({title:'Soil torsion resistance ('+s.name+')',ref:'IBC 2021 §1810.3.3.1.4',steps:[   // LP14
+        S({id:'fs',label:s.own?'Side friction, allowable, as entered':'Side friction, presumptive',sym:'f_{s}',eq:s.own?'':'\\min(q_{a}/6,\\ 500)',sub:s.own?'':'\\min('+N(s.qa,0)+'/6,\\ 500)',value:s.fs,unit:'psf',d:1}),
+        S({id:'tL',label:'Depth counted (top '+N(s.z0,2)+' ft of soil left out)',sym:'L',eq:'d-z_{0}\\ge 0',sub:N(s.d,2)+'-'+N(s.z0,2),value:s.L,unit:'ft',d:2}),
+        S({id:'Ta',label:'Allowable torsion',sym:'T_{a}',eq:(s.sq?'4b':'\\pi b')+'\\,L\\,f_{s}\\frac{b}{2}',sub:(s.sq?'4':'\\pi')+'('+N(s.b,2)+')('+N(s.L,2)+')('+N(s.fs,1)+')\\frac{'+N(s.b,2)+'}{2}',value:s.Ta,unit:'lb-ft',d:0}),
+        S({id:'tsr',label:'Soil torsion D/C',sym:'T/T_{a}',eq:'',sub:N(s.T,0)+'/'+N(s.Ta,0),value:s.ratio,unit:'',d:3,ok:s.ok})]}); }
       if(f.Tu>0) tp.push({title:'Torsion threshold',ref:'ACI 318-19 §22.7.1.1, Table 22.7.4.1(a)',steps:[
         S({id:'tth',label:'Threshold torsion',sym:'\\phi T_{th}',eq:'0.75\\lambda\\sqrt{f^{\\prime}_{c}}\\frac{A_{cp}^{2}}{p_{cp}}',sub:'0.75\\sqrt{'+N(inp.fc,0)+'}\\frac{'+N(f.Acp,1)+'^{2}}{'+N(f.pcp,2)+'}\\cdot\\frac{1}{12}',value:f.phiTth,unit:'lb-ft',d:0}),
         S({id:'tr',label:'Torsion may be neglected',sym:'T_{u}/\\phi T_{th}',eq:'',sub:N(f.Tu,0)+'/'+N(f.phiTth,0),value:f.Tu/f.phiTth,unit:'',d:3,ok:f.Tu<f.phiTth})]});
@@ -8711,7 +8784,7 @@ function lprModel(){
         {type:'note',text:'Worked in full on the [[tab:shaft|Shaft tab]] (sub-tabs Forces, Embedment, Soil bearing, Reinforcement).'}]});
       subs.push(...legacy('Embedment','6','embed'));
       if(st.broms) subs.push({title:'Embedment — Broms reference check'+lab(st),items:[{type:'kv',rows:[['Broms embedment (AASHTO LTS C13.6.1.1, reference only)',N(st.broms.L)+' ft'],['IBC §1807.3 embedment (governs)',N(f.d)+' ft']]}]});
-      subs.push({title:'Soil bearing — '+shT,items:[lprTopics('sh'+si,tpOf(/^Soil bearing/))]});
+      subs.push({title:'Soil bearing — '+shT,items:[lprTopics('sh'+si,tpOf(/^Soil (bearing|torsion)/))]});
       subs.push(...legacy('Soil bearing','6b','bearing'));
       subs.push({title:'Reinforcement — '+shT,items:[...lpfShaftFigs(inp,f.d,f.reo,f.below,false),lprTopics('sh'+si,tpOf(/^(Shaft moment|Flexure|Shear|Torsion)/))]});
       subs.push(...legacy('Reinforcement','7','reo'));
@@ -8725,7 +8798,8 @@ function lprModel(){
         :'Wind toward 0°, 90°, 180° and 270° only; arms or fixtures off these axes are flagged (the results may be unconservative).',
       'K_d (source "Per component", ASCE 7-16 Table 26.6-1): round mast or post 1.0 (no reduction to 0.95 taken), square or rectangular 0.90, solid sign panel 0.85; cables and fixtures take the mast value (the table has no row for them; conservative). With the source "Single value" the entered K_d applies to every component.',   // ASM (2026-11-10)
       'Cables: catenary pull model as on the Loading tab; cable ice uses the entered thickness t; the entered cable C_f is also used for the ice case (ASCE 7-16 §10.5.5 gives 1.2 for ice-covered cables; kept as entered by engineer\'s decision).',
-      'Anchor rods (ACI 318-19 Ch. 17) are not checked in this tool; they are designed in the Anchorage app. The soil torsional resistance is not checked.',
+      'Anchor rods (ACI 318-19 Ch. 17) are not checked in this tool; they are designed in the Anchorage app.',
+      ...(stacks.some(st=>st.found&&st.found.sT)?['Soil torsion: side friction by IBC §1810.3.3.1.4, counted together with end bearing (the section asks for a geotechnical investigation for both; engineer\'s decision).']:[]),
       LPP_BP_VERIFY,
       'Ice on a round mast, post or arm: C_f of the D√q_z ≤ 2.5 row of Fig. 29.4-1 for every ice thickness, wind speed and diameter (ASCE 7-16 §10.5.1); an entered (manual) C_f is kept with ice.',
       'Shaft moment and shear below grade: statics of a rigid pier of depth d with the soil pressure proportional to depth × displacement (modulus increasing linearly with depth); side friction and the weight of the embedded shaft are not included, and P_u is the axial load at grade. IBC §1807.3 gives the depth only.',
@@ -10034,7 +10108,7 @@ function ltsReportRender(){
   try{ const M=ltsReportModel(); LPRP.ltsDoc=SharedReport.mount(host,M,{onGoto:lprGoto}).doc; if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:(activeProject||'light_pole')+'-lrfdlts-report'}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }   // LPPDF: Save PDF
 }
 // ================= PROJECT MANAGEMENT + AUTOSAVE =================
-const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','cfLum','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsGamSat','gwDepth','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
+const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsGamSat','gwDepth','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','torFs','torZ','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
 const LS_PROJECTS='lpp_projects_v1';   // {name: state}
 const LS_SESSION='lpp_session_v1';     // {state, activeName, dirty}
 let activeProject=null;   // name of loaded project, or null (unsaved/new)
@@ -10046,6 +10120,7 @@ try{const k='__lpp_test';localStorage.setItem(k,'1');localStorage.removeItem(k);
 function captureState(){
   const inputs={};
   INPUT_IDS.forEach(id=>{const el=$(id); if(el) inputs[id]=el.value;});
+  inputs.cfLum=String(fixtures.length?Math.max(...fixtures.map(x=>lppFixCf(x))):LPP_FIXCF);   // LP13: kept for copies of the tool with one C_f for all fixtures
   return {inputs, isoFac, constraint, anchRe, anchTq, splitRe, cablesEnabled, gwOn:!!($('gwOn')&&$('gwOn').checked), appMode, signPosts, codeMode, cables:JSON.parse(JSON.stringify(cables)),
           fixtures:JSON.parse(JSON.stringify(fixtures)), _v:2};
 }
@@ -10139,6 +10214,10 @@ function applyState(st){
   signPosts = st.signPosts || 1;
   if(Array.isArray(st.cables)) cables=JSON.parse(JSON.stringify(st.cables));
   if(Array.isArray(st.fixtures)) fixtures=JSON.parse(JSON.stringify(st.fixtures));
+  // LP13: a save written by a copy of the tool from before the C_f column (a row without cf, or inputs.cfLum not the largest cf, as captureState
+  // writes it) used the one C_f inputs.cfLum for every fixture: the rows take it, so the results do not change.
+  { const c0=st.inputs&&st.inputs.cfLum!==undefined?(parseFloat(st.inputs.cfLum)||0):LPP_FIXCF;
+    if(fixtures.some(x=>x.cf===undefined)||(fixtures.length&&Math.max(...fixtures.map(x=>x.cf))!==c0)) fixtures.forEach(x=>{ x.cf=c0; }); }
   // arm OD (added 2026-11-01, LP-R5): fixture rows saved before it have none → 0 (no arm wind, the old behaviour), with a notice
   { const mn=$('armMigNote'); let miss=false;
     fixtures.forEach(x=>{ if(x.armD===undefined){ x.armD=0; miss=true; } });
