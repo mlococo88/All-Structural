@@ -40,3 +40,8 @@
 - **Why (engineer, 2026-12-25):** show just his direct line or everyone, his father's or mother's side, and as much as possible about each person, including how they relate to him.
 - **Where:** `index.html`: two button groups (`view()`; `data-s` marks the side, `kin` the brothers, sisters and cousins), cards rebuilt (`open`, `kin`, `facts`, `links`, `chain`); `people.js`: life events, records, obituary details and `FamilyKin` (names the relationship); `whole-tree.html` uses the same.
 - **Check case:** Just my line shows 49 people, Dad's side 31, Mom's side 19; Peppino is a great-great-uncle; Stefano LoCoco (1941 to 2015) is a first cousin once removed.
+
+## 2026-12-25 — PR: claude/family-tree-stories — Gino's and Maria's stories   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** a written story for each parent, opened from their card, going back as far as the lines go.
+- **Where:** new `stories.js`; `index.html`: `story()`, a button on both cards and two links above the tree; `people.js`: Angela Tarantino's parents marked doubtful (the published Tarantino tree gives Ludovico a different wife), so the line to Vincenzo Tarantino (1606) is dashed.
+- **Check case:** tap Gino, then "Read Gino's story"; Vincenzo Tarantino's card says the line is doubtful.
