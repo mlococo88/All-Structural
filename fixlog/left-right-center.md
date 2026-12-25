@@ -12,3 +12,10 @@
 - **Before:** full game only. **After:** Just dice shows the table, a 1 / 2 / 3 dice choice and a Roll button; it reads out each die ("Left, center, dot. Loser!"). A full game in progress is kept while the switch is on Just dice.
 - **Storage:** `lrc-game-v1` gains two optional fields, `solo` (default false) and `n` (dice, default 3); older saves load unchanged.
 - **Check case:** Just dice, 3 dice showing L, C, R reads "Left, center, right. Loser!"; switch to Full game: chips and pot are as they were.
+
+## 2026-12-25 — PR: claude/lrc-tap-table — tap the table to roll   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** roll by pressing the center of the screen instead of the yellow button.
+- **Where:** `#roll`, `#hint` and `#turn` in the game screen.
+- **Before:** `<button id="roll" class="go">` below the table, its text naming the player and dice. **After:** `#roll` is a clear oval button over the table with the hint "Tap the table to roll" (hidden while rolling); whose turn it is and how many dice is plain text (`#turn`) below the table, not shown in Just dice.
+- **Storage:** no change.
+- **Check case:** tap the middle of the table in Full game and in Just dice: the dice roll; taps during a roll do nothing.
