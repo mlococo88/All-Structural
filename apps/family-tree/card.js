@@ -18,7 +18,7 @@ function step(a,b){var s=P[a][2],f=s==='F',m=s==='M';
 /* where someone lived; and everyone who lived in one place */
 function lived(k,B){var L=FM.LIVES[k];if(!L)return;heads('Where they lived',B);var u=make('ul','',B);L.forEach(function(e){var l=make('li','',u),b=make('button',FM.AT[e.at][0],l,'t');b.type='button';b.onclick=function(){place(e.at)};l.appendChild(document.createTextNode(': '+e.t.join(', ')))});
  var m=make('button','Show on the map',B);m.type='button';m.onclick=function(){card.close();FT.look('map');FM.path(k);$('map').scrollIntoView({block:'nearest'})}}
-function place(a){hush();card.classList.remove('wide');var L=FM.HERE[a],B=$('cb');cur=null;$('cs').hidden=true;$('cn').textContent=FM.AT[a][0];$('cr').textContent=FM.AT[a][1]+'. '+L.length+(L.length===1?' person':' people')+' in the family tree.';B.textContent='';var u=make('ul','',B);
+function place(a){hush();card.classList.remove('wide');var L=FM.HERE[a],B=$('cb');cur=null;$('cs').hidden=true;$('cn').textContent=FM.AT[a][0];$('cr').textContent=FM.AT[a][1]+'. '+L.length+(L.length===1?' person':' people')+' in the family tree.';B.textContent='';pictures(window.FamilyPlaces.pics[a],B);var u=make('ul','',B);
  L.slice().sort(function(x,y){return (yr(P[x][3])||9999)-(yr(P[y][3])||9999)}).forEach(function(k){var l=make('li','',u);btn(k,l);l.appendChild(document.createTextNode(': '+FM.LIVES[k].filter(function(e){return e.at===a})[0].t.join(', ')))});show()}
 FM.place=place;
 function show(){if(!card.open)card.showModal();card.scrollTop=0}
@@ -80,7 +80,7 @@ Object.keys(G).sort(function(a,b){return G[b].length-G[a].length||a.localeCompar
 /* every place, busiest first */
 var list=make('ul','',$('places'));Object.keys(FM.HERE).sort(function(a,b){return FM.HERE[b].length-FM.HERE[a].length}).forEach(function(a){var l=make('li','',list),b=make('button',FM.AT[a][0],l,'t');b.type='button';b.onclick=function(){place(a)};l.appendChild(document.createTextNode(', '+FM.AT[a][1]+': '+FM.HERE[a].length))});
 var box=$('photos');
-[['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepe','pepw','pepb','pepv','pepk','pepl','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn','anth']],['The places',['sq','ch','fest','sea']]].forEach(function(r){
+[['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepe','pepw','pepb','pepv','pepk','pepl','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn','anth']],["Gino's side of the family",['joe','busand','busgae','busboat','buspier','busrock']],['Places on Gino\'s side',['shrine','elia','elia2','coast','solan']],["Places on Maria's side",['sq','ch','fest','sea']]].forEach(function(r){
  var d=make('details','',box);make('summary',r[0]+' ('+r[1].length+')',d);d.addEventListener('toggle',function(){if(d.childNodes.length<2){pictures(r[1],d);d.querySelector('h3').remove()}})});
 FT.go();
 })();

@@ -1,6 +1,7 @@
 /* Where people lived, for the map. Coordinates are for the town or village, not a house.
    at: id: [name, region, latitude, longitude]
    called: how people.js writes the place -> id. A place known only as a state or country, or not identified (Santa Oliva, Ospedale), is left out.
+   pics: photos (ids in people.js) shown on a place's card.
    lives: person: [[place, year, words]]: places named in people.js notes and life events, the memoir and the stories, beyond where someone was born, married or died. */
 window.FamilyPlaces={at:{
 porticello:["Porticello","Sicily",38.08812,13.53759],
@@ -41,7 +42,11 @@ burlington:["Burlington","Wisconsin",42.6781,-88.2762],
 chicago:["Chicago","Illinois",41.85003,-87.65005],
 sandiego:["San Diego","California",32.71571,-117.16472]},
 called:{"Porticello":"porticello","Sant'Elia":"santelia","Sant'Elia, Santa Flavia":"santelia","Solanto":"solanto","Santa Flavia":"santaflavia","Aspra":"aspra","Bagheria":"bagheria","Bagaria":"bagheria","Bagheria Pal":"bagheria","Palermo":"palermo","Palermo, SIcily":"palermo","Villabate":"villabate","Trabia":"trabia","Termini Imerese":"termini","Cinisi":"cinisi","Carini":"carini","Prizzi":"prizzi","Barrafranca, Enna":"barrafranca","Maria Santissima della Purificazione, Barrafranca, Enna":"barrafranca","Mazzarino, Caltanissetta":"mazzarino","Mazzarino, Enna":"mazzarino","Racalmuto, Agrigento":"racalmuto","Licata, Sicily":"licata","Sciacca, Agrigento":"sciacca","Trapani":"trapani","Favignana":"favignana","Marettimo, Trapani":"marettimo","Rome":"rome","Nava del Rey, Valladolid, Spain":"nava","Tripoli, Libya":"tripoli","Gloucester, Massachusetts":"gloucester","Boston, Massachusetts":"boston","New York City, New York":"newyork","Brooklyn, New York":"brooklyn","Milwaukee, Wisconsin":"milwaukee","Racine, Wisconsin":"racine","Burlington, Wisconsin":"burlington","Chicago, Illinois":"chicago","San Diego, California":"sandiego","San Diego":"sandiego"},
+pics:{santelia:["elia2","elia","shrine"],porticello:["coast","shrine"],solanto:["solan"],favignana:["sq","ch","fest"],tripoli:["sea"]},
 lives:{
+busga:[["milwaukee",0,"settled there as a boy of eleven"]],
+busto:[["boston",1920,"his son Andrew was born there in 1920"]],
+buspi:[["boston",0,"there the day the Rita B. was christened"]],
 p665401:[["newyork",1906,"arrived in 1906"],["milwaukee",1908,"there in 1908, when Agata was born"]],
 p665576:[["milwaukee",1908,"there in 1908, when Agata was born"]],
 p675066:[["milwaukee",1907,"living there in 1907 and 1910"]],
