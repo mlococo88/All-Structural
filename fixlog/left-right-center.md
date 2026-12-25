@@ -34,3 +34,13 @@
 - **Before:** plain narration; banners "Loser!" and "Safe!". **After:** the spoken lines are spelled as they should sound ("Sentah! ... ya loozah!", "ovah to", "wicked smaht") and picked at random from a few versions; banners "Losah!" and "Wicked smaht!". The browser has no Boston voice, so the accent comes from the spelling only.
 - **Not changed:** rules, odds, storage; the text under the table still uses normal spelling, except "Losah!".
 - **Check case:** Just dice showing dot, dot, C says "Dot, dot, sentah." and a loozah line; all dots shows "Wicked smaht!".
+
+## 2026-12-25 — PR: claude/lrc-boston-voice — recorded Boston narrator, several lines per kind of roll   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** the slang was there but not the accent, and he wants several phrases for each kind of roll.
+- **Where:** new `apps/left-right-center/voice.js` (`window.LRCVoice`, 921 short MP3 clips in base64, about 3 MB: his lines, every 1 to 3 dice result, common first names, Player 1 to 12); in `index.html`: `say()`, `prep()`, `LINES`, `pick()`, `nameClip()`, `spoken()`, `spokenFree()`.
+- **Before:** the browser's own voice read respelled words ("ya loozah"), which it said in its own accent. **After:** clips made with the Piper voice en_US-joe-medium (listed as CC0) from phonemes: no R unless a vowel follows, fronted "ah" in car / park / smart, rounded o in dot / pot. `say()` plays clips back to back through Web Audio.
+- **Lines:** separate sets for 1, 2, 3 centers, all dots, 1 to 3 lefts, 1 to 3 rights, left and right, one of each, next player, go again, win and welcome. `pick()` uses every line of a set before one repeats. Any center still says "loser".
+- **Names:** a name without a clip is left out of the sentence (it still shows on screen). If voice.js does not load, the browser's voice reads the same words.
+- **Adding a line:** it needs a clip in voice.js under exactly the same text.
+- **Not changed:** rules, odds, storage. No new library.
+- **Check case:** every text in `LINES` is a key of `LRCVoice`; a full game and 60 Just dice rolls play with no fallback to the browser voice.
