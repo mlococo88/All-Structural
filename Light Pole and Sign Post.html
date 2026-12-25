@@ -656,7 +656,6 @@
         </select></div></div>
         <div class="row ltsOnly" id="rowLtsRs"><label>Square / rect. tube corner ratio, r<sub>s</sub><span class="note">corner radius ÷ depth (Table 3.8.7-1); 0 = sharp corners (C<sub>d</sub> 2.0, conservative)</span></label><div class="ctl"><input id="ltsRs" type="number" value="0" step="0.025" min="0"><span class="unit">—</span></div></div>
         <div class="row ltsOnly" id="rowLtsRi"><label>Square / rect. tube inside corner radius, r<sub>i</sub><span class="note">optional; 0 = not known (flat width B − 3t, AISC torsional constant)</span></label><div class="ctl"><input id="ltsRi" type="number" value="0" step="0.0625" min="0"><span class="unit">in</span></div></div>
-        <div class="row ibcOnly" id="rowFixCf"><label>Fixture C<sub>f</sub><span class="note">drag coefficient, all fixtures</span></label><div class="ctl"><input id="cfLum" type="number" value="1.1" step="0.1"><span class="unit">—</span></div></div>
         <div class="row" id="rowDiaTop"><label id="poleDiaTopLabel">Diameter / width — top<span class="note">outside, at top</span></label><div class="ctl"><input id="poleDiaTop" type="number" value="6.0" step="0.5"><span class="unit">in</span></div></div>
         <div class="row" id="rowDiaBase"><label id="poleDiaBaseLabel">Diameter / width — base<span class="note">outside, at grade</span></label><div class="ctl"><input id="poleDiaBase" type="number" value="10.0" step="0.5"><span class="unit">in</span></div></div>
         <div class="row" id="rowDepthTop" style="display:none"><label id="poleDepthTopLabel">Depth — top<span class="note">rect. HSS, into-wind dimension</span></label><div class="ctl"><input id="poleDepthTop" type="number" value="4.0" step="0.5"><span class="unit">in</span></div></div>
@@ -696,13 +695,13 @@
       <div class="card-body">
         <div class="lppTblScroll"><table class="cable-tbl" id="fixTbl">
           <thead><tr>
-            <th>#</th><th>Mount<br>ht (ft)</th><th>Plan θ<br>(° from X)</th><th>Arm<br>a (ft)</th><th>EPA<br>(ft²)</th><th class="ibcOnly">Ice area<br>(ft²)</th><th class="ibcOnly">Ice depth<br>(ft)</th><th>Weight<br>(lb)</th><th>Arm OD<br>(in)</th><th></th>
+            <th>#</th><th>Mount<br>ht (ft)</th><th>Plan θ<br>(° from X)</th><th>Arm<br>a (ft)</th><th>EPA<br>(ft²)</th><th class="ibcOnly">C<sub>f</sub><br>(on EPA)</th><th class="ibcOnly">Ice area<br>(ft²)</th><th class="ibcOnly">Ice depth<br>(ft)</th><th>Weight<br>(lb)</th><th>Arm OD<br>(in)</th><th></th>
           </tr></thead>
           <tbody id="fixBody"></tbody>
         </table></div>
         <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
           <button class="btn mini ghost" id="addFix">+ Add fixture</button>
-          <span style="font-size:11px;color:var(--ink-soft)">θ = azimuth of the mast arm. Arm <i>a</i> = horizontal offset of the fixture from the pole centerline. Arm OD = outside diameter of the (round) arm for its own wind (0 = no arm wind).</span>
+          <span style="font-size:11px;color:var(--ink-soft)">θ = azimuth of the mast arm. Arm <i>a</i> = horizontal offset of the fixture from the pole centerline. Arm OD = outside diameter of the (round) arm for its own wind (0 = no arm wind).<span class="ibcOnly"> C<sub>f</sub> = drag coefficient, F = q<sub>z</sub>·EPA·C<sub>f</sub>: enter 1.0 if the catalogue EPA already includes drag.</span></span>
         </div>
         <p class="tbl-note" id="armMigNote" style="margin:8px 0 0 0;display:none;color:#b45309"></p>
       </div>
@@ -1566,7 +1565,6 @@ function applyMode(){
   if(fixCard) fixCard.style.display = sign?'none':'';
   if(cabCard) cabCard.style.display = sign?'none':'';
   show('iceCard', true);    // ice & wind-on-ice: light pole and (2026-11-01) sign panel and posts
-  show('rowFixCf', !sign);
   show('rowSpacing', sign && signPosts===2);
   // output panels that are light-pole-only
   ['fixOutCard','cableOutCard'].forEach(id=>show(id, !sign));
@@ -1671,9 +1669,13 @@ if($('bpShape')) $('bpShape').addEventListener('change',()=>{lppApplyBpUI();mark
 // Each fixture: mount height hf (ft), plan azimuth th (deg), cantilever arm a (ft),
 // wind EPA (ft^2), ice catch area Aice (ft^2), ice catch depth tf (ft), weight W (lb).
 let fixtures=[
-  {hf:35,th:0,a:6,epa:1.6,aIce:1.6,tIce:0.5,W:55,armD:2.375},
-  {hf:35,th:180,a:6,epa:1.6,aIce:1.6,tIce:0.5,W:55,armD:2.375},
+  {hf:35,th:0,a:6,epa:1.6,cf:1.1,aIce:1.6,tIce:0.5,W:55,armD:2.375},
+  {hf:35,th:180,a:6,epa:1.6,cf:1.1,aIce:1.6,tIce:0.5,W:55,armD:2.375},
 ];
+// LP13 (2026-12-25, engineer): C_f is entered per fixture (row field cf). Before: one value for all, #cfLum on the Pole tab. A row without cf
+// (a save made before) takes the saved inputs.cfLum, so its results do not change; captureState still writes inputs.cfLum (the largest C_f).
+const LPP_FIXCF=1.1;
+function lppFixCf(x,inp){ return x.cf!==undefined?x.cf:(inp&&inp.cfLum!==undefined?inp.cfLum:LPP_FIXCF); }
 function renderFixtures(){
   const tb=$('fixBody'); if(!tb) return; tb.innerHTML='';
   fixtures.forEach((x,i)=>{
@@ -1684,6 +1686,7 @@ function renderFixtures(){
       `<td><input type="number" data-i="${i}" data-k="th" value="${x.th}" step="15"></td>`+
       `<td><input type="number" data-i="${i}" data-k="a" value="${x.a}" step="0.5"></td>`+
       `<td><input type="number" data-i="${i}" data-k="epa" value="${x.epa}" step="0.1"></td>`+
+      `<td class="ibcOnly"><input type="number" data-i="${i}" data-k="cf" value="${lppFixCf(x)}" step="0.1" min="0"></td>`+
       `<td class="ibcOnly"><input type="number" data-i="${i}" data-k="aIce" value="${x.aIce}" step="0.1"></td>`+
       `<td class="ibcOnly"><input type="number" data-i="${i}" data-k="tIce" value="${x.tIce}" step="0.1"></td>`+
       `<td><input type="number" data-i="${i}" data-k="W" value="${x.W}" step="5"></td>`+
@@ -1696,7 +1699,7 @@ function renderFixtures(){
   }));
   tb.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{fixtures.splice(+btn.dataset.del,1);renderFixtures();markDirty();calc();});
 }
-if($('addFix')) $('addFix').onclick=()=>{fixtures.push({hf:num('H'),th:0,a:6,epa:1.6,aIce:1.6,tIce:0.5,W:55,armD:2.375});renderFixtures();markDirty();calc();};
+if($('addFix')) $('addFix').onclick=()=>{fixtures.push({hf:num('H'),th:0,a:6,epa:1.6,cf:fixtures.length?lppFixCf(fixtures[fixtures.length-1]):LPP_FIXCF,aIce:1.6,tIce:0.5,W:55,armD:2.375});renderFixtures();markDirty();calc();};
 
 // ---- cable rows ----
 let cablesEnabled=true;
@@ -2215,14 +2218,15 @@ function fixtureComponents(x,inp){
   const Kzf=Kz(lppZg(inp,x.hf),inp.expo);   // LPPJ: mount height above the pole base + p
   const qz  = 0.00256*Kzf*inp.Kzt*inp.Kd*inp.G*inp.V*inp.V;      // regular wind, WITH gust
   const qzi = 0.00256*Kzf*inp.Kzt*inp.Kd*inp.G*inp.Vice*inp.Vice; // wind-on-ice, WITH gust G (ASCE 7-16 §10.5 → Ch. 26–31)
-  const Fw  = qz*x.epa*inp.cfLum;                                 // lb, bare fixture
+  const cf  = lppFixCf(x,inp);                                    // LP13: the fixture's own C_f
+  const Fw  = qz*x.epa*cf;                                        // lb, bare fixture
   // iced fixture presents a slightly larger area: grow EPA by a perimeter-based ice band.
   // Approximate the fixture as a square face of side √EPA; radial ice t adds 2t to each side.
   const side = Math.sqrt(Math.max(x.epa,0));                      // ft
   const td   = iceTd(inp, lppZg(inp,x.hf));                       // in, design ice at the mount height (2026-11-01; + p, LPPJ)
   const tft  = td/12;                                             // ft
   const epaI = side>0 ? Math.pow(side+2*tft,2) : 0;               // ft^2, iced EPA
-  const Fwi = qzi*epaI*inp.cfLum;                                 // lb, iced fixture
+  const Fwi = qzi*epaI*cf;                                        // lb, iced fixture
   const volIce = x.aIce * x.tIce;                                 // ft^3 of ice envelope
   const Wice = inp.iceDen * tft * x.aIce;                         // lb — see note below
   // NOTE on ice weight: the accreted ice volume is the catch AREA times the radial ice
@@ -2972,13 +2976,11 @@ manPart("p2","2. Input Reference",[
  ["Wall thickness, top and base","in","Section properties; D/t ratio for classification","The D/t or b/t ratio drives whether the section is compact, non-compact, or slender under §F7/§F8."],
  ["Yield strength, F<sub>y</sub>","ksi","Flexural strength M<sub>n</sub>, compressive strength P<sub>n</sub>, slenderness limits","Typically 50 ksi for HSS and 55 ksi for spun-cast poles. The limits \u03bb<sub>p</sub> and \u03bb<sub>r</sub> scale with \u221a(E/F<sub>y</sub>), so a higher grade makes a section relatively more slender."],
  ["Steel density","lb/ft\u00b3","Pole self-weight, which becomes axial load N","490 lb/ft\u00b3 for steel. Self-weight matters for the axial term in the P\u2013M check and for soil bearing."],
- ["Pole drag coefficient, C<sub>f</sub>","\u2014","Wind force on the mast","Round: about 0.7 for a smooth section at high Reynolds number, higher for rough or multi-sided. Square or rectangular: about 1.3 to 2.0 depending on aspect ratio and corner rounding, per ASCE 7-16 Fig. 29.4-1. With ice on a round section the D\u221aq<sub>z</sub> \u2264 2.5 row is used (\u00a710.5.1), up to 1.2; a value you enter yourself is kept with ice."],
- ["Fixture drag coefficient","\u2014","Wind force on luminaires","Applies to the fixture EPA. Many luminaire manufacturers publish EPA already including drag; if so, enter 1.0 to avoid double-counting."]
+ ["Pole drag coefficient, C<sub>f</sub>","\u2014","Wind force on the mast","Round: about 0.7 for a smooth section at high Reynolds number, higher for rough or multi-sided. Square or rectangular: about 1.3 to 2.0 depending on aspect ratio and corner rounding, per ASCE 7-16 Fig. 29.4-1. With ice on a round section the D\u221aq<sub>z</sub> \u2264 2.5 row is used (\u00a710.5.1), up to 1.2; a value you enter yourself is kept with ice."]
 ]}},
-{key:"<b>EPA versus area.</b> If your luminaire catalogue gives an <i>Effective Projected Area</i>, that value already embeds the drag coefficient. Entering the physical area with a separate C<sub>f</sub> is also valid \u2014 but doing both inflates the load."},
 
 {h:"2.4 Fixtures (light pole only)"},
-{p:"Each fixture is a row: mount height, plan azimuth, cantilever arm length, EPA, weight, and ice-accretion depth. They contribute in three separate ways, which is why the arm length matters as much as the weight:"},
+{p:"Each fixture is a row: mount height, plan azimuth, cantilever arm length, EPA, drag coefficient C<sub>f</sub>, weight, and ice-accretion depth. They contribute in three separate ways, which is why the arm length matters as much as the weight:"},
 {ol:[
  "<b>Wind drag</b> \u2014 F = q<sub>z</sub>(h)\u00b7EPA\u00b7C<sub>f</sub> at the mount height, acting along the wind direction. The full EPA is exposed regardless of wind azimuth, since EPA already embeds shape effects.",
  "<b>Axial load</b> \u2014 the fixture and its accreted ice add directly to N at the base.",
@@ -2986,6 +2988,8 @@ manPart("p2","2. Input Reference",[
  "<b>Arm wind and torsion</b> (added 2026-11-01) \u2014 the round arm (input: arm OD) takes wind on its projected area a\u00b7D\u00b7|sin(\u03b8 \u2212 \u03c6)| with C<sub>f</sub> from ASCE 7-16 Fig. 29.4-1; the fixture wind (at the tip) and the arm wind (at mid-arm) twist the pole, T = \u03a3(F<sub>w</sub> + \u00bdF<sub>arm</sub>)\u00b7a\u00b7sin(\u03c6 \u2212 \u03b8). The pole is checked by AISC 360-16 \u00a7H3.2, the bolts carry T/(n\u00b7R) and the shaft is checked against \u03c6T<sub>th</sub>."
 ]},
 {key:"Two fixtures at opposing azimuths (0° and 180°) <b>cancel in moment</b> but <b>add in axial load and in wind shear</b>. A symmetric twin-arm pole therefore has no dead-load overturning but twice the axial and twice the fixture wind."},
+
+{key:"<b>EPA versus area.</b> If your luminaire catalogue gives an <i>Effective Projected Area</i>, that value already embeds the drag coefficient: enter C<sub>f</sub> = 1.0 for that fixture. Entering the physical area with a separate C<sub>f</sub> is also valid \u2014 but doing both inflates the load."},
 
 {h:"2.5 Cables (light pole only)"},
 {tbl:{head:["Input","Units","Feeds","Notes"],rows:[
@@ -5240,7 +5244,8 @@ function lppInputErrors(inp){
     if(!(inp.signClr>=0)) e.push('Clearance to bottom of panel must be 0 or more.');
     if(inp.signPosts===2) pos(inp.signSpacing,'Post spacing');
     if(inp.pProj>0 && inp.signClr>=0 && inp.pProj>=inp.signClr) e.push('Shaft projection p ('+fmt(inp.pProj,2)+' ft) must be less than the clearance to the bottom of the panel ('+fmt(inp.signClr,2)+' ft): the steel post runs from the top of the shaft to the top of the panel.');   // LPPJ
-  } else pos(inp.H,'Pole height H');
+  } else { pos(inp.H,'Pole height H');
+    if(!lts) fixtures.forEach((x,i)=>{ if(x.epa>0 && !(lppFixCf(x,inp)>0)) e.push('Fixture '+(i+1)+': C_f must be greater than 0 (1.0 if the catalogue EPA already includes drag).'); }); }   // LP13: a blank cell reads 0 = no wind on the fixture
   if($('shaftProj') && num('shaftProj')<0) e.push('Shaft projection above grade p must be 0 or more.');   // LPPJ (2026-11-03)
   if(inp.gw!=null){   // GWT (2026-12-22)
     if(inp.gw<0) e.push('Water table depth below grade z_w must be 0 or more (blank = at grade).');
@@ -5357,7 +5362,7 @@ function calc(){
 }
 function lppCalcIbc(){
   const inp={V:num('V'),expo:$('expo').value,Kzt:num('Kzt'),Kd:kdComponents().mast,KdSign:kdComponents().sign,KdMode:kdComponents().mode,G:num('G'),beta:($('lppBeta')?num('lppBeta'):0.005),
-    H:num('H'),cfLum:num('cfLum'),poleShape:($('poleShape')?$('poleShape').value:'round'),
+    H:num('H'),poleShape:($('poleShape')?$('poleShape').value:'round'),
     poleDiaTop:num('poleDiaTop'),poleDiaBase:num('poleDiaBase'),
     poleDepthTop:num('poleDepthTop'),poleDepthBase:num('poleDepthBase'),cfPole:num('cfPole'),DL:num('DL'),
     cfPoleMode:($('cfPoleMode')?$('cfPoleMode').value:'manual'),cfPoleSurf:($('cfPoleSurf')?$('cfPoleSurf').value:'smooth'),
@@ -5587,6 +5592,8 @@ function lppCalcIbc(){
         `<th>Mount ht<span class="sym">h (ft)</span></th>`+
         `<th>Azimuth<span class="sym">θ (°)</span></th>`+
         `<th>Arm<span class="sym">a (ft)</span></th>`+
+        `<th>EPA<span class="sym">(ft²)</span></th>`+
+        `<th>Drag<span class="sym">C_f</span></th>`+
         `<th>Vel. pressure<span class="sym">q_z (psf)</span></th>`+
         `<th>Wind force<span class="sym">F_w (lb)</span></th>`+
         `<th>Wind, iced<span class="sym">F_wi (lb)</span></th>`+
@@ -5595,7 +5602,7 @@ function lppCalcIbc(){
         `<th>Ecc. moment<span class="sym">W·a (lb·ft)</span></th></tr>`;
       fxs.forEach((fc,i)=>{
         ft+=`<tr><td>F${i+1}</td><td>${fmt(fc.hf,1)}</td><td>${fmt(fc.th,0)}</td><td>${fmt(fc.x.a,1)}</td>`+
-          `<td>${fmt(fc.qz,1)}</td><td>${fmt(fc.Fw,0)}</td><td>${fmt(fc.Fwi,0)}</td>`+
+          `<td>${fmt(fc.x.epa,2)}</td><td>${fmt(lppFixCf(fc.x,inp),2)}</td><td>${fmt(fc.qz,1)}</td><td>${fmt(fc.Fw,0)}</td><td>${fmt(fc.Fwi,0)}</td>`+
           `<td>${fmt(fc.Wice,0)}</td><td>${fmt(fc.Wdead,0)}</td><td>${fmt((fc.Wdead)*fc.x.a,0)}</td></tr>`;
       });
       // totals
@@ -6623,13 +6630,13 @@ function fixtureWorkedHTML(fxs, inp, part){   // part (LPLS, 2026-11-23): 'wind'
   let H='';
   H+=`<div class="eq-why lpNL">${lpNL('Each fixture contributes four effects:',[['Wind:','a wind drag force at its mount height;'],['Iced wind:','an enlarged iced-wind force;'],['Ice weight:','an ice weight from the accreted glaze envelope;'],['Eccentric gravity moment:','— because it sits at the end of a mast arm — an eccentric gravity moment W·a directed along the arm azimuth θ.'],['Fixed vector:','the eccentric moment is a fixed vector that does not rotate with the wind, so fixtures on opposing arms (0° / 180°) cancel in moment while still adding to axial load and base shear.'],['Worked for','fixture F1; the table above lists all fixtures.']])}</div>`;   // LPNL
   H+=step(`1 · Fixture wind force ${ref('ASCE 7-16 Ch. 29')}`);
-  H+=`<p class="eq-why">The wind force uses the fixture's effective projected area (EPA), which bundles its drag coefficient; velocity pressure is evaluated at the mount height h with the gust factor G. Full EPA is taken as exposed for any wind azimuth.</p>`;
+  H+=`<p class="eq-why">The wind force uses the fixture's effective projected area (EPA) and the C<sub>f</sub> entered for it (1.0 where the catalogue EPA already includes drag); velocity pressure is evaluated at the mount height h with the gust factor G. Full EPA is taken as exposed for any wind azimuth.</p>`;
   H+=g(`q_z(h)K_dG = 0.00256\\,K_z(h)K_{zt}K_e V^2\\cdot K_d\\,G = 0.00256(${fmt(fg.Kzf,3)})(${fmt(inp.Kzt,2)})(1.00)(${inp.V})^2(${fmt(inp.Kd,2)})(${fmt(inp.G,2)}) = ${fmt(fg.qz,2)}\\ \\text{psf}`);
-  H+=g(`F_w = q_z\\,EPA\\,C_f = ${fmt(fg.qz,2)}(${fmt(fg.x.epa,2)})(${fmt(inp.cfLum,2)}) = ${fmt(fg.Fw,0)}\\ \\text{lb}`);
+  H+=g(`F_w = q_z\\,EPA\\,C_f = ${fmt(fg.qz,2)}(${fmt(fg.x.epa,2)})(${fmt(lppFixCf(fg.x,inp),2)}) = ${fmt(fg.Fw,0)}\\ \\text{lb}`);
   H+=step(`2 · Iced fixture wind ${ref('ASCE 7-16 §10.5')}`);
   H+=`<p class="eq-why">Under the wind-on-ice case the fixture face grows by the design ice thickness t<sub>d</sub> at its mount height on every edge (face modeled as a square of side √EPA), and the concurrent wind speed V_ice applies with the same gust factor G:</p>`;
   H+=g(`EPA_i = \\left(\\sqrt{EPA}+2t_d\\right)^2 = \\left(${fmt(fg.side,2)}+2(${fmt(tft,3)})\\right)^2 = ${fmt(fg.epaI,2)}\\ \\text{ft}^2`);
-  H+=g(`q_{zi}K_dG = 0.00256\\,K_z K_{zt} K_e V_{ice}^2\\cdot K_d\\,G = ${fmt(fg.qzi,2)}\\ \\text{psf}\\qquad F_{wi} = q_{zi}\\,EPA_i\\,C_f = ${fmt(fg.qzi,2)}(${fmt(fg.epaI,2)})(${fmt(inp.cfLum,2)}) = ${fmt(fg.Fwi,0)}\\ \\text{lb}`);
+  H+=g(`q_{zi}K_dG = 0.00256\\,K_z K_{zt} K_e V_{ice}^2\\cdot K_d\\,G = ${fmt(fg.qzi,2)}\\ \\text{psf}\\qquad F_{wi} = q_{zi}\\,EPA_i\\,C_f = ${fmt(fg.qzi,2)}(${fmt(fg.epaI,2)})(${fmt(lppFixCf(fg.x,inp),2)}) = ${fmt(fg.Fwi,0)}\\ \\text{lb}`);
   H+=step(`3 · Ice weight ${ref('ASCE 7-16 §10.4.1')}`);
   H+=`<p class="eq-why">Ice forms a glaze skin of radial thickness t<sub>d</sub> (the design ice thickness at the mount height) over the wetted surface — both faces of the catch area plus a perimeter band over the catch depth d_ice:</p>`;
   H+=g(`A_{surf} = 2A_{ice}+4\\sqrt{EPA}\\,d_{ice} = 2(${fmt(fg.x.aIce,2)})+4(${fmt(fg.side,2)})(${fmt(fg.x.tIce,2)}) = ${fmt(fg.surf,2)}\\ \\text{ft}^2`);
@@ -7116,7 +7123,7 @@ function lppLdBasisM(L){
   R.push([sign?'Post force coefficient C_f':'Pole force coefficient C_f',fmt(inp.cfPole,3),inp.cfPoleMode==='auto'?'ASCE 7-16 Fig. 29.4-1 (auto)':'entered']);
   if(inp.tIce>0) R.push([sign?'Post force coefficient C_f, with ice':'Pole force coefficient C_f, with ice',fmt(inp.cfPoleI!==undefined?inp.cfPoleI:inp.cfPole,3),inp.cfPoleMode==='auto'?'ASCE 7-16 §10.5.1':'entered']);   // LP7I
   if(sign) R.push(['Sign force coefficient C_f (Case A / B)',fmt(sw.cfAB,3),sw.cfManual?'entered (manual)':'ASCE 7-16 Fig. 29.3-1, B/s = '+fmt(sw.bs,2)+', s/h = '+fmt(sw.sh,2)]);
-  else { R.push(['Fixture force coefficient C_f (on the EPA)',fmt(inp.cfLum,2),'entered']);
+  else { if(L.fxs.length){ const c=L.fxs.map(f=>fmt(lppFixCf(f.x,inp),2)); R.push(['Fixture force coefficient C_f (on the EPA)',c.every(v=>v===c[0])?c[0]:c.map((v,i)=>'F'+(i+1)+': '+v).join(', '),'entered']); }
     if(L.comps.length) R.push(['Cable force coefficient C_f',fmt(inp.cfCable,2),'entered']); }
   R.push(['Ice thickness t',fmt(inp.tIce,3)+' in',inp.iceBasis==='map'?'nominal (map) thickness; t_d(z) = t·f_z·K_zt^0.35·I_i, ASCE 7-16 §10.4.6':'uniform design thickness, as entered']);
   if(inp.iceBasis==='map') R.push(['Ice importance factor I_i',fmt(inp.iceIi,2),'ASCE 7-16 §10.4.4']);
@@ -7158,7 +7165,7 @@ function lppLdWindM(L,phi){
   const rows=lppSrcPole(inp,L.comps,L.fxs,L.pw,phi).filter(x=>x.k==='W'&&!x.ref), fx=L.fxs, arm={}, fxr={};
   let ia=0, ifx=0, ic=0;
   rows.forEach(x=>{ let q='—', cf='—', A='—';
-    if(x.grp==='wfix'){ const fc=fx[ifx++]; q=fmt(fc.qz,2); cf=fmt(inp.cfLum,2); A=fmt(fc.x.epa,2); }
+    if(x.grp==='wfix'){ const fc=fx[ifx++]; q=fmt(fc.qz,2); cf=fmt(lppFixCf(fc.x,inp),2); A=fmt(fc.x.epa,2); }
     else if(x.grp==='warm'){ while(ia<fx.length && !((fx[ia].FarmMax||0)>0||(fx[ia].FarmMaxI||0)>0)) ia++; const fc=fx[ia++]; q=fmt(fc.qz,2); cf=fmt(fc.cfArm,3); A=fmt(fc.armDin/12*fc.x.a*x.sin,2); }
     else if(x.grp==='wpole'){ cf=fmt(inp.cfPole,3); q='by segment'; }
     else if(x.grp==='cabW'){ const cp=L.comps[ic++]; q=fmt(cp.qW,2); cf=fmt(inp.cfCable,2); A=fmt(cp.c.D/12*cp.c.L/2,2); }
@@ -7898,7 +7905,7 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<div class="subhead">Site &amp; wind</div>`;
   H+=`<p class="varsub">V = ${inp.V} mph &nbsp;·&nbsp; V<sub>ice</sub> = ${inp.Vice} mph &nbsp;·&nbsp; Exposure ${inp.expo} &nbsp;·&nbsp; K<sub>zt</sub> = ${n(inp.Kzt,2)} &nbsp;·&nbsp; K<sub>d</sub> = ${kdStr(inp)} &nbsp;·&nbsp; G = ${n(inp.G,2)}</p>`;
   H+=`<div class="subhead">Pole</div>`;
-  H+=`<p class="varsub">H = ${n(inp.H,1)} ft &nbsp;·&nbsp; Ø top = ${n(inp.poleDiaTop,1)} in, Ø base = ${n(inp.poleDiaBase,1)} in (avg ${n(pw.Davg_in,2)} in) &nbsp;·&nbsp; wall ${n(inp.poleTwTop,3)}/${n(inp.poleTwBase,3)} in &nbsp;·&nbsp; F<sub>y</sub> = ${n(inp.poleFy,0)} ksi &nbsp;·&nbsp; C<sub>f,pole</sub> = ${n(inp.cfPole,2)} &nbsp;·&nbsp; ${fxs.length} fixture(s), C<sub>f</sub> = ${n(inp.cfLum,2)}</p>`;
+  H+=`<p class="varsub">H = ${n(inp.H,1)} ft &nbsp;·&nbsp; Ø top = ${n(inp.poleDiaTop,1)} in, Ø base = ${n(inp.poleDiaBase,1)} in (avg ${n(pw.Davg_in,2)} in) &nbsp;·&nbsp; wall ${n(inp.poleTwTop,3)}/${n(inp.poleTwBase,3)} in &nbsp;·&nbsp; F<sub>y</sub> = ${n(inp.poleFy,0)} ksi &nbsp;·&nbsp; C<sub>f,pole</sub> = ${n(inp.cfPole,2)} &nbsp;·&nbsp; ${fxs.length} fixture(s)${fxs.length?', C<sub>f</sub> per fixture in the schedule below':''}</p>`;
   H+=`<div class="subhead">Ice${cablesEnabled?' &amp; cable wind':''}</div>`;
   H+=`<p class="varsub">t = ${n(inp.tIce,2)} in radial &nbsp;·&nbsp; ice density = ${n(inp.iceDen,0)} pcf${cablesEnabled?` &nbsp;·&nbsp; C<sub>f,cable</sub> = ${n(inp.cfCable,2)} &nbsp;·&nbsp; cable wind pressures computed per cable below`:''}</p>`;
   H+=`<div class="subhead">Shaft &amp; soil</div>`;
@@ -7907,8 +7914,8 @@ function buildReport(inp,allCombos,gov,embed,struct){
   H+=`<p class="varsub">(${inp.boltQty}) ${n(inp.boltDia,3)} in Ø ASTM F1554 Gr. ${inp.boltGrade} &nbsp;·&nbsp; bolt circle ${n(inp.boltBC,0)} in &nbsp;·&nbsp; h<sub>ef</sub> = ${n(inp.boltHef,0)} in &nbsp;·&nbsp; anchor reinforcement ${anchRe==='yes'?'provided':'none'} &nbsp;·&nbsp; ${anchTq==='torqued'?'torqued (pretensioned)':'untorqued'} &nbsp;·&nbsp; splitting reinforcement ${splitRe==='yes'?'provided (§17.9.1)':'none'}</p>`;
   if(fxs.length){
     H+=`<div class="subhead">Fixture schedule</div>`;
-    H+=`<table class="matrix"><thead><tr><th>Fixture</th><th>Mount height<span class="sym">h (ft)</span></th><th>Azimuth<span class="sym">θ (°)</span></th><th>Arm<span class="sym">a (ft)</span></th><th>Wind EPA<span class="sym">(ft²)</span></th><th>Ice area<span class="sym">(ft²)</span></th><th>Ice depth<span class="sym">(ft)</span></th><th>Weight<span class="sym">(lb)</span></th></tr></thead><tbody>`;
-    fxs.forEach((fc,i)=>{H+=`<tr><th>F${i+1}</th><td>${n(fc.hf,1)}</td><td>${n(fc.th,0)}</td><td>${n(fc.x.a,1)}</td><td>${n(fc.x.epa,2)}</td><td>${n(fc.x.aIce,2)}</td><td>${n(fc.x.tIce,2)}</td><td>${n(fc.x.W,0)}</td></tr>`;});
+    H+=`<table class="matrix"><thead><tr><th>Fixture</th><th>Mount height<span class="sym">h (ft)</span></th><th>Azimuth<span class="sym">θ (°)</span></th><th>Arm<span class="sym">a (ft)</span></th><th>Wind EPA<span class="sym">(ft²)</span></th><th>Drag<span class="sym">C_f</span></th><th>Ice area<span class="sym">(ft²)</span></th><th>Ice depth<span class="sym">(ft)</span></th><th>Weight<span class="sym">(lb)</span></th></tr></thead><tbody>`;
+    fxs.forEach((fc,i)=>{H+=`<tr><th>F${i+1}</th><td>${n(fc.hf,1)}</td><td>${n(fc.th,0)}</td><td>${n(fc.x.a,1)}</td><td>${n(fc.x.epa,2)}</td><td>${n(lppFixCf(fc.x,inp),2)}</td><td>${n(fc.x.aIce,2)}</td><td>${n(fc.x.tIce,2)}</td><td>${n(fc.x.W,0)}</td></tr>`;});
     H+=`</tbody></table>`;
   }
   if(cablesEnabled){
@@ -10033,7 +10040,7 @@ function ltsReportRender(){
   try{ const M=ltsReportModel(); LPRP.ltsDoc=SharedReport.mount(host,M,{onGoto:lprGoto}).doc; if(window.SharedReportPdf) SharedReportPdf.attach(host,M,{file:(activeProject||'light_pole')+'-lrfdlts-report'}); }catch(e){ host.innerHTML='<div class="flag bad">Report error: '+lppEsc(e&&e.message)+'</div>'; }   // LPPDF: Save PDF
 }
 // ================= PROJECT MANAGEMENT + AUTOSAVE =================
-const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','cfLum','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsGamSat','gwDepth','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
+const INPUT_IDS=['V','expo','Kzt','Kd','KdMode','G','lppBeta','H','poleShape','poleDiaTop','poleDiaBase','poleDepthTop','poleDepthBase','poleTwTop','poleTwBase','poleFy','poleDen','cfPole','cfPoleMode','cfPoleSurf','DL','tIce','iceBasis','iceIi','iceDen','Vice','cfCable','cableMethod','cableE','b','shaftShape','soilClass','bromsSoil','bromsC','bromsPhi','bromsGam','bromsGamSat','gwDepth','bromsPhiR','bromsOL','rebarMode','manBarSize','manBarN','manTieBar','manTieS','S1','qAllow','fc','fy','cover','minSteel','boltDia','boltGrade','boltQty','boltBC','boltTheta','boltHef','bpDia','bpShape','bpB','bpFy','bpT','arBars','arBar','arX','signB','signS','signClr','signWt','signSpacing','signCfMode','signCfMan','ltsRisk','ltsAdt','ltsV','ltsVSrc','ltsVsvc','ltsIce','ltsRs','ltsClearZone','ltsWeldType','ltsWeldW','ltsFexx','ltsRi','shaftProj'];
 const LS_PROJECTS='lpp_projects_v1';   // {name: state}
 const LS_SESSION='lpp_session_v1';     // {state, activeName, dirty}
 let activeProject=null;   // name of loaded project, or null (unsaved/new)
@@ -10045,6 +10052,7 @@ try{const k='__lpp_test';localStorage.setItem(k,'1');localStorage.removeItem(k);
 function captureState(){
   const inputs={};
   INPUT_IDS.forEach(id=>{const el=$(id); if(el) inputs[id]=el.value;});
+  inputs.cfLum=String(fixtures.length?Math.max(...fixtures.map(x=>lppFixCf(x))):LPP_FIXCF);   // LP13: kept for copies of the tool with one C_f for all fixtures
   return {inputs, isoFac, constraint, anchRe, anchTq, splitRe, cablesEnabled, gwOn:!!($('gwOn')&&$('gwOn').checked), appMode, signPosts, codeMode, cables:JSON.parse(JSON.stringify(cables)),
           fixtures:JSON.parse(JSON.stringify(fixtures)), _v:2};
 }
@@ -10138,6 +10146,10 @@ function applyState(st){
   signPosts = st.signPosts || 1;
   if(Array.isArray(st.cables)) cables=JSON.parse(JSON.stringify(st.cables));
   if(Array.isArray(st.fixtures)) fixtures=JSON.parse(JSON.stringify(st.fixtures));
+  // LP13: a save written by a copy of the tool from before the C_f column (a row without cf, or inputs.cfLum not the largest cf, as captureState
+  // writes it) used the one C_f inputs.cfLum for every fixture: the rows take it, so the results do not change.
+  { const c0=st.inputs&&st.inputs.cfLum!==undefined?(parseFloat(st.inputs.cfLum)||0):LPP_FIXCF;
+    if(fixtures.some(x=>x.cf===undefined)||(fixtures.length&&Math.max(...fixtures.map(x=>x.cf))!==c0)) fixtures.forEach(x=>{ x.cf=c0; }); }
   // arm OD (added 2026-11-01, LP-R5): fixture rows saved before it have none → 0 (no arm wind, the old behaviour), with a notice
   { const mn=$('armMigNote'); let miss=false;
     fixtures.forEach(x=>{ if(x.armD===undefined){ x.armD=0; miss=true; } });
