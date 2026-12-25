@@ -27,3 +27,10 @@
 - **Not changed:** the faces are drawn before the throw is animated, so swipe speed does not affect the odds (dot 3/6; L, C, R 1/6 each).
 - **Storage:** no change.
 - **Check case:** a slow slide gives a short roll with one rim bounce; a fast flick a longer one with several. A slide under 24 px counts as a tap.
+
+## 2026-12-25 — PR: claude/lrc-boston — Boston narrator   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** give the narrator a thick Boston accent with Boston slang.
+- **Where:** `spoken()` (full game), `spokenFree()` (new, Just dice), the welcome line in `begin()`, `LOSE`, and the all-dots banner in `react()`.
+- **Before:** plain narration; banners "Loser!" and "Safe!". **After:** the spoken lines are spelled as they should sound ("Sentah! ... ya loozah!", "ovah to", "wicked smaht") and picked at random from a few versions; banners "Losah!" and "Wicked smaht!". The browser has no Boston voice, so the accent comes from the spelling only.
+- **Not changed:** rules, odds, storage; the text under the table still uses normal spelling, except "Losah!".
+- **Check case:** Just dice showing dot, dot, C says "Dot, dot, sentah." and a loozah line; all dots shows "Wicked smaht!".

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Left Right Center</title>
-<meta name="claude:search" content="A pass-and-play Left Right Center dice game for 3 to 12 people sharing one phone. Players type names in seating order, then swipe across the table to throw 3D dice, harder for a faster swipe the table, a voice narrates each roll and calls anyone who hits center a loser, and chips fly left, right or to the pot. Bright cobalt, red and yellow with a different color for each player. A Just dice switch turns off names, chips and scores and only rolls and calls out the dice. Also known as LCR, a party dice game with chips.">
+<meta name="claude:search" content="A pass-and-play Left Right Center dice game for 3 to 12 people sharing one phone. Players type names in seating order, then swipe across the table to throw 3D dice, harder for a faster swipe the table, a narrator with a joke Boston accent calls each roll and calls anyone who hits center a losah, and chips fly left, right or to the pot. Bright cobalt, red and yellow with a different color for each player. A Just dice switch turns off names, chips and scores and only rolls and calls out the dice. Also known as LCR, a party dice game with chips.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <style>
@@ -125,7 +125,7 @@ function browserSay(text){
 }
 function say(text){
   if(S.mute)return;
-  if(tts)tts.speak(text,{rate:1.12}).catch(e=>{
+  if(tts)tts.speak(text,{rate:1.12,language:'en'}).catch(e=>{
     if(e?.code==='not_granted')tts=null;
     else if(e?.code==='rate_limited'||e?.code==='unavailable')browserSay(text);
   });
@@ -257,7 +257,8 @@ function table(g,on){
   document.querySelectorAll('.seat span').forEach((e,i)=>e.textContent=S.names[i]);
 }
 const count=(a,f)=>a.filter(x=>x===f).length;
-const LOSE=['','Loser!','Double loser!','Triple loser!'];
+const LOSE=['','Losah!','Double losah!','Triple losah!'];
+const pick=a=>a[rand(a.length)];
 function told({t,faces}){
   const n=S.names.length,k=f=>count(faces,f),p=[];
   if(k('L'))p.push(`${k('L')} to ${S.names[(t+1)%n]}`);
@@ -265,15 +266,24 @@ function told({t,faces}){
   if(k('C'))p.push(`${k('C')} to the pot`);
   return S.names[t]+(p.length?' passed '+p.join(', ')+'.':' kept every chip.')+(k('C')?' '+LOSE[k('C')]:'');
 }
+// The narrator is from Boston. These lines are spelled the way they should sound (loozah, sentah), so they are only spoken, never shown.
 function spoken(g){
   const{t,faces}=g.last,n=S.names.length,me=S.names[t],k=f=>count(faces,f),ch=x=>x===1?'one chip':x===2?'two chips':'three chips',p=[];
-  if(k('C'))p.push(k('C')===1?`Center! ${me}, you're a loser!`:k('C')===2?`Two centers! ${me}, you're a double loser!`:`Three centers! ${me}, you're a triple loser!`);
-  if(k('L'))p.push(`${ch(k('L'))} left, to ${S.names[(t+1)%n]}.`);
-  if(k('R'))p.push(`${ch(k('R'))} right, to ${S.names[(t+n-1)%n]}.`);
-  if(!p.length)p.push(`All dots! ${me} keeps everything.`);
-  if(g.won!=null)p.push(`Game over! ${S.names[g.won]} wins the pot!`);
-  else{const d=Math.min(3,g.c[g.t]);p.push(g.t===t?`${me}, go again!`:`${S.names[g.t]}, you're up. ${['','One die','Two dice','Three dice'][d]}.`)}
+  if(k('C')===1)p.push(pick([`Sentah! ${me}, ya loozah!`,`Sentah! Nice throw, ${me}, ya wicked loozah!`,`Oh, no suh! Sentah! ${me}, you're a loozah, kid!`,`Sentah! Hey ${me}, how d'ya like them apples? Loozah!`]));
+  if(k('C')===2)p.push(pick([`Two sentahs! ${me}, you're a wicked double loozah!`,`Two sentahs! Ahh ya kiddin' me, ${me}? Double loozah!`]));
+  if(k('C')===3)p.push(`Three sentahs! Holy chowdah! ${me}, you're a triple loozah!`);
+  if(k('L'))p.push(`${ch(k('L'))} left, ovah to ${S.names[(t+1)%n]}.`);
+  if(k('R'))p.push(`${ch(k('R'))} right, ovah to ${S.names[(t+n-1)%n]}.`);
+  if(!p.length)p.push(pick([`All dots! Wicked smaht, ${me}! Ya keep everything.`,`All dots! ${me}, that's a wicked good roll, kid! Ya keep everything.`]));
+  if(g.won!=null)p.push(pick([`Game ovah! ${S.names[g.won]} takes the whole pot! Wicked awesome, kid!`,`That's it, game ovah! ${S.names[g.won]} wins the pot! Drinks ahh on you, at Dunkies!`]));
+  else{const d=['','One die','Two dice','Three dice'][Math.min(3,g.c[g.t])],w=S.names[g.t];
+    p.push(g.t===t?pick([`${me}, go again, kid!`,`Still you, ${me}! Go again!`]):pick([`${w}, you're up, kid. ${d}.`,`Let's go, ${w}! ${d}.`,`${w}, get ovah heah! ${d}.`]))}
   return p.map(s=>s[0].toUpperCase()+s.slice(1)).join(' ');
+}
+function spokenFree(faces){
+  const t=faces.map(f=>({L:'left',R:'right',C:'sentah','.':'dot'})[f]).join(', '),c=count(faces,'C');
+  return t[0].toUpperCase()+t.slice(1)+'. '+(c===1?pick(['Ya loozah!','Loozah! Tough luck, kid!','Ya wicked loozah!']):c===2?pick(['Wicked double loozah!',"Double loozah! Ahh ya kiddin' me?"]):c===3?'Holy chowdah! Triple loozah!'
+    :faces.some(f=>f!=='.')?pick(['','','There ya go, kid.','Not bad, guy.']):pick(['Wicked smaht!','Wicked good roll, kid!']));
 }
 const sndLabel=()=>{$('snd').textContent=S.mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!S.mute)};
 function show(){
@@ -307,7 +317,7 @@ function begin(){
   S.names=S.names.map((n,i)=>{n=n.trim()||'Player '+(i+1);seen[n]=(seen[n]||0)+1;return seen[n]>1?n+' '+seen[n]:n});
   S.g={c:S.names.map(()=>3),pot:0,t:rand(S.names.length),last:null,won:null};
   wake();save();show();scrollTo(0,0);
-  say(`Welcome to Left, Right, Center! ${S.names[S.g.t]} goes first. Swipe across the table to throw the dice!`);
+  say(`How ahh ya! Welcome to Left, Right, Sentah! ${S.names[S.g.t]} goes first. Swipe the table and let 'er rip, kid!`);
 }
 async function yell(text,safe){
   const e=$('yell');e.textContent=text;e.className=safe?'safe':'';e.hidden=false;
@@ -331,7 +341,7 @@ async function tumble(faces,toss,g){
 }
 async function react(faces){
   const c=count(faces,'C');
-  if(c){womp();await yell(LOSE[c])}else if(!faces.some(f=>f!=='.'))await yell('Safe!',true);
+  if(c){womp();await yell(LOSE[c])}else if(!faces.some(f=>f!=='.'))await yell('Wicked smaht!',true);
 }
 // A plain tap (or the keyboard) is a gentle throw from the player's side of the table.
 const gentle=([x,y])=>({x,y,dx:50-x,dy:50-y,p:.12});
@@ -342,7 +352,7 @@ async function rollFree(toss){
   await tumble(faces,toss||gentle([50,95]),free);
   $('msg').textContent=called(faces);
   try{navigator.vibrate?.(count(faces,'C')?[90,60,160]:40)}catch{}
-  say(called(faces));
+  say(spokenFree(faces));
   await wait(450);await react(faces);
   busy=false;show();
 }
