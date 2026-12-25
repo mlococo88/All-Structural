@@ -45,3 +45,8 @@
 - **Why (engineer, 2026-12-25):** a written story for each parent, opened from their card, going back as far as the lines go.
 - **Where:** new `stories.js`; `index.html`: `story()`, a button on both cards and two links above the tree; `people.js`: Angela Tarantino's parents marked doubtful (the published Tarantino tree gives Ludovico a different wife), so the line to Vincenzo Tarantino (1606) is dashed.
 - **Check case:** tap Gino, then "Read Gino's story"; Vincenzo Tarantino's card says the line is doubtful.
+
+## 2026-12-25 — PR: claude/family-tree-photos — more photo links   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** wants as many photos of these people as can be found.
+- **Where:** `index.html` `PH`: nine photo links (Peppino, Anthony Onorio, Favignana and Tripoli); `stories.js`: photos under Maria's story; `people.js`: two baptism images on FamilySearch and a note where Gino's Ancestry tree holds a photograph.
+- **Check case:** tap Peppino: seven photos.
