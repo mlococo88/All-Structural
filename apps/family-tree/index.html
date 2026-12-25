@@ -17,8 +17,15 @@ h3{font-size:17px;margin:18px 0 4px}
 p{margin:6px 0}
 .key{display:flex;gap:8px 20px;justify-content:center;flex-wrap:wrap;font-size:15px;margin:12px 0 0}
 .key i{display:inline-block;width:26px;height:16px;border-radius:5px;background:var(--paper);border:2px solid var(--line);vertical-align:-3px;margin-right:6px}
+.key i.g{background:#dcebc6;border-color:#5f8a48}
 .key i.q{border:2px dashed var(--ask)}
-#tree{display:block;width:100%;max-width:900px;margin:4px auto 0;height:auto;overflow:visible}
+.box{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#tree{display:block;width:100%;max-width:1500px;margin:4px auto 0;height:auto}
+.big #tree{width:1080px;max-width:none}
+.size{text-align:center}.size button{margin-top:10px;padding:8px 16px}
+.p.k rect{fill:#dcebc6;stroke:#5f8a48;stroke-width:2.5}
+.p.k text{font-size:24px}
+button.t{background:none;color:#7a3d10;padding:2px 0;margin:0;text-decoration:underline;border-radius:0}
 .p{cursor:pointer}
 .p rect{fill:var(--paper);stroke:var(--line);stroke-width:3}
 .p.q rect{stroke:var(--ask);stroke-dasharray:10 7}
@@ -44,10 +51,11 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <header>
 <h1>The LoCoco and Peritore Family Tree</h1>
 <p>From Porticello, Licata and Favignana, through Tripoli, to Massachusetts. Tap a name for its story.</p>
-<div class="key"><span><i></i>Confirmed by the family</span><span><i class="q"></i>Found online, to confirm</span></div>
+<div class="key"><span><i></i>Confirmed by the family</span><span><i class="g"></i>Brothers, sisters and their children</span><span><i class="q"></i>Found online, to confirm</span></div>
 </header>
 <main>
-<svg id="tree" viewBox="0 190 1100 1660" role="group" aria-label="Family tree: Mario LoCoco at the trunk, his ancestors in the branches above"></svg>
+<div class="size"><button id="zoom" type="button">See the whole tree</button></div>
+<div class="box" id="box"><svg id="tree" viewBox="0 290 1800 1840" role="group" aria-label="Family tree: Mario LoCoco at the trunk, his ancestors in the branches above"></svg></div>
 <section>
 <h2>How the family got here</h2>
 <ul>
@@ -97,52 +105,55 @@ var SR={
  gPer:['Geneanet: the Peritore surname and Licata','https://en.geneanet.org/genealogy/peritore/PERITORE'],
  gErn:['Geneanet: Ernandes of Favignana','https://it.geneanet.org/fonds/individus/?go=1&nom=ERNANDES&place__0__=Favignana%2C+91023&size=50'],
  gMan:['Geneanet: Maria Manuguerra, wife of Nicola Ernandes','https://en.geneanet.org/fonds/individus/?go=1&nom=MANUGUERRA&place__0__=Favignana-Sicile-Italie&size=50'],
+ hol:['Summer visits to the relatives in Sicily (Italian)','http://www.ernandes.net/ricordi/rionelido/18-vacanze.htm'],
+ trip5:['Meeting Salvatore Arpaia on Favignana, 2006 (Italian)','https://www.ernandes.net/sicilia/05mar.htm'],
+ trip8:['Visiting Francesca Giangrasso, 2006 (Italian)','https://www.ernandes.net/sicilia/08mar.htm'],
  port:['About Porticello','https://en.wikipedia.org/wiki/Porticello,_Sicily'],
  flav:['About Santa Flavia','https://en.wikipedia.org/wiki/Santa_Flavia'],
  favi:['About Favignana','https://en.wikipedia.org/wiki/Favignana']};
 var LK={gino:['port'],maria:['libya'],franc:['aAng','port'],graz:['aAng','flav'],marg:['libya','mimma','anthony','list44'],marp:['libya','gPer'],
  nic:['aNic','aRos','port'],ros:['aRos','port'],gio:['aPiz','flav'],aga:['aPiz','flav'],gab:['memoir','libya','mimma','list44'],ors:['memoir','libya','peppino','mimma','list44'],
  gae:['mhPer','gPer'],mpe:['mhPer','gPer'],ste:['aNic','port'],ant:['aNic','port'],mic:['list44'],dom:['memoir','peppino','gErn'],fra:['memoir','peppino','favi'],
- nie:['memoir','gErn'],man:['gMan','gErn'],nia:['memoir','exiles'],urs:['memoir'],sal:['memoir','exiles']};
+ nie:['memoir','gErn'],man:['gMan','gErn'],nia:['memoir','exiles','trip5'],urs:['memoir','trip5'],sal:['memoir','exiles']};
 /* id: first line, second line, x, y, child id, relation to Mario, confirmed?, notes, photos */
 var P={
- me:['Mario','LoCoco',550,1640,null,'Where this tree starts',1,'',[]],
- gino:['Gino','LoCoco',300,1420,'me','Father',1,'Given name Gioacchino. Born in Porticello, Sicily.',[]],
- maria:['Maria','Peritore',800,1420,'me','Mother',1,'Known as Chi Chi. Born in Tripoli, Libya. The memoir site names her as Rita and Mario\'s daughter "Cicci".',[]],
- franc:['Francesco','LoCoco',160,1190,'gino','Grandfather',1,'',[]],
- graz:['Grazia','Pizzo',400,1190,'gino','Grandmother',1,'Known as Grace. Born December 4, 1914 in Santa Flavia; died July 1993 (dates from a US death index).',[]],
- marg:['Margherita','Ferrante',690,1190,'maria','Grandmother',1,'Known as Rita. Born in Tripoli in 1930; came to the United States in August 1959 and lived in Gloucester; died July 31, 2024.',['rita']],
- marp:['Mario','Peritore',950,1190,'maria','Grandfather',1,'Born January 20, 1920 in Licata, Sicily; died in February 1983. He and Rita worked at Mighty Mac in Gloucester.',['mario']],
- nic:['Nicola','LoCoco',95,905,'franc','Great-grandfather',1,'',[]],
- ros:['Rosalia','Crivello',218,1015,'franc','Great-grandmother',1,'',[]],
- gio:['Gioacchino','Pizzo',330,905,'graz','Great-grandfather',1,'Gino shares his first name.',[]],
- aga:['Agata Angela','D\'Acquisto',425,1015,'graz','Great-grandmother',1,'',[]],
- gab:['Gabriele','Ferrante',608,1015,'marg','Great-grandfather',1,'A fisherman in Tripoli with a small fleet. A young widower with a son, Michele, when he married Orsolina.',['gab','both']],
- ors:['Orsola','Ernandes',718,895,'marg','Great-grandmother',1,'Known as Orsolina. Born about 1900. Left Favignana for Tripoli in 1918, at 18, to marry Gabriele. Their children: Mimma, Rita, Domenico and Franca.',['ors','both']],
- gae:['Gaetano','Peritore',872,1015,'marp','Great-grandfather',1,'He lived in Licata, Sicily, and stayed there.',[]],
- mpe:['Maria','(surname?)',1005,905,'marp','Great-grandmother',1,'She lived in Licata, Sicily, and stayed there. Maiden name still to confirm. The best clue is Bellamaria: an online tree has a Mario Peritore, born in 1920, with parents Gaetano and "Bellamaria Maria". Another entry says Bello.',[]],
- ste:['Stefano','LoCoco',95,690,'nic','Great-great-grandfather',1,'',[]],
- ant:['Antonia','Zizzo',245,780,'nic','Great-great-grandmother',1,'',[]],
- mic:['Michele','Ferrante',450,790,'gab','Great-great-grandfather',1,'',[]],
- dom:['Domenico L.','Ernandes',620,700,'ors','Great-great-grandfather',1,'Domenico Lorenzo, a shoemaker. Born in Trapani in 1868. Married Francesca on Favignana; died November 11, 1916.',['dom','house']],
- fra:['Francesca','Arpaia',860,740,'ors','Great-great-grandmother',1,'A seamstress. Born on Favignana on June 2, 1873. She met Domenico when he came for the tuna festival.',['dom','fra']],
- nie:['Nicolò','Ernandes',455,560,'dom','3x great-grandfather',0,'A shoemaker in Trapani, according to the memoir.',[]],
- man:['Maria','Manuguerra',640,500,'dom','3x great-grandmother',0,'Assumed. An online tree has a Maria Manuguerra (1829 to 1900) who married a Nicola Ernandes in 1856, but no record yet names her as Domenico\'s mother.',[]],
- nia:['Nicola','Arpaia',840,520,'fra','3x great-grandfather',0,'A guard on Favignana. Died in 1891, aged 45, according to the memoir.',[]],
- urs:['Ursula','Venza',1000,620,'fra','3x great-grandmother',0,'Named in the memoir as Francesca\'s mother.',[]],
- sal:['Salvatore','Arpaia',840,320,'nia','4x great-grandfather',0,'From the Naples area. Sent to Favignana as a political prisoner; he stayed on the island after serving his sentence.',[]]};
+ me:['Mario','LoCoco',800,1900,null,'Where this tree starts',1,'',[]],
+ gino:['Gino','LoCoco',420,1680,'me','Father',1,'Given name Gioacchino. Born in Porticello, Sicily.',[]],
+ maria:['Maria','Peritore',1180,1680,'me','Mother',1,'Known as Chi Chi. Born in Tripoli, Libya. The memoir site names her as Rita and Mario\'s daughter "Cicci".',[]],
+ franc:['Francesco','LoCoco',230,1430,'gino','Grandfather',1,'',[]],
+ graz:['Grazia','Pizzo',560,1430,'gino','Grandmother',1,'Known as Grace. Born December 4, 1914 in Santa Flavia; died July 1993 (dates from a US death index).',[]],
+ marg:['Margherita','Ferrante',1010,1430,'maria','Grandmother',1,'Known as Rita. Born in Tripoli in 1930; came to the United States in August 1959 and lived in Gloucester; died July 31, 2024.',['rita']],
+ marp:['Mario','Peritore',1560,1430,'maria','Grandfather',1,'Born January 20, 1920 in Licata, Sicily; died in February 1983. He and Rita worked at Mighty Mac in Gloucester.',['mario']],
+ nic:['Nicola','LoCoco',110,1140,'franc','Great-grandfather',1,'',[]],
+ ros:['Rosalia','Crivello',300,1250,'franc','Great-grandmother',1,'',[]],
+ gio:['Gioacchino','Pizzo',480,1140,'graz','Great-grandfather',1,'Gino shares his first name.',[]],
+ aga:['Agata Angela','D\'Acquisto',620,1250,'graz','Great-grandmother',1,'',[]],
+ gab:['Gabriele','Ferrante',920,1250,'marg','Great-grandfather',1,'A fisherman in Tripoli with a small fleet. A young widower with a son, Michele, when he married Orsolina.',['gab','both']],
+ ors:['Orsola','Ernandes',1110,1120,'marg','Great-grandmother',1,'Known as Orsolina. Born about 1900. Left Favignana for Tripoli in 1918, at 18, to marry Gabriele. Their children: Mimma, Rita, Domenico and Franca.',['ors','both']],
+ gae:['Gaetano','Peritore',1545,1250,'marp','Great-grandfather',1,'He lived in Licata, Sicily, and stayed there.',[]],
+ mpe:['Maria','(surname?)',1695,1140,'marp','Great-grandmother',1,'She lived in Licata, Sicily, and stayed there. Maiden name still to confirm. The best clue is Bellamaria: an online tree has a Mario Peritore, born in 1920, with parents Gaetano and "Bellamaria Maria". Another entry says Bello.',[]],
+ ste:['Stefano','LoCoco',100,900,'nic','Great-great-grandfather',1,'',[]],
+ ant:['Antonia','Zizzo',270,1000,'nic','Great-great-grandmother',1,'',[]],
+ mic:['Michele','Ferrante',760,1010,'gab','Great-great-grandfather',1,'',[]],
+ dom:['Domenico L.','Ernandes',960,880,'ors','Great-great-grandfather',1,'Domenico Lorenzo, a shoemaker. Born in Trapani in 1868. Married Francesca on Favignana; died November 11, 1916.',['dom','house']],
+ fra:['Francesca','Arpaia',1290,900,'ors','Great-great-grandmother',1,'A seamstress. Born on Favignana on June 2, 1873. She met Domenico when he came for the tuna festival.',['dom','fra']],
+ nie:['Nicolò','Ernandes',840,680,'dom','3x great-grandfather',0,'A shoemaker in Trapani, according to the memoir.',[]],
+ man:['Maria','Manuguerra',1030,620,'dom','3x great-grandmother',0,'Assumed. An online tree has a Maria Manuguerra (1829 to 1900) who married a Nicola Ernandes in 1856, but no record yet names her as Domenico\'s mother.',[]],
+ nia:['Nicola','Arpaia',1230,650,'fra','3x great-grandfather',0,'A gendarme on Favignana. He died in 1891, at about 45. The memoir says he was apparently killed in a gunfight with outlaws; it does not say where, or who they were. His widow Ursula and the family carried on, and Francesca opened a small sewing workshop at home.',[]],
+ urs:['Ursula','Venza',1430,730,'fra','3x great-grandmother',0,'Named in the memoir as Francesca\'s mother.',[]],
+ sal:['Salvatore','Arpaia',1230,440,'nia','4x great-grandfather',0,'From the Naples area. Sent to Favignana as a political prisoner; he stayed on the island after serving his sentence.',[]]};
 var NS='http://www.w3.org/2000/svg',svg=document.getElementById('tree');
 function el(n,a,par){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);(par||svg).appendChild(e);return e}
 var s=7;function rnd(){s=(s*16807)%2147483647;return s/2147483647}
-el('ellipse',{cx:550,cy:1812,rx:520,ry:34,fill:'#b9cfa0'});
+el('ellipse',{cx:800,cy:2072,rx:700,ry:36,fill:'#b9cfa0'});
 var g=el('g',{});
 var greens=['#a9c78c','#b8d29b','#9bbd80','#c3daa8','#aecb93'];
-Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1300)return;
+Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1550)return;
  for(var i=0;i<7;i++)el('circle',{cx:(p[2]+(rnd()-.5)*210).toFixed(0),cy:(p[3]+(rnd()-.5)*150).toFixed(0),r:(55+rnd()*45).toFixed(0),fill:greens[Math.floor(rnd()*5)]},g)});
 var W={1:62,2:40,3:26,4:17,5:11,6:7};
 function depth(k){var d=0;while(P[k][4]){k=P[k][4];d++}return d}
 var bark='#7a5636',b=el('g',{fill:bark});
-el('path',{d:'M470 1822C505 1770 506 1700 508 1600L592 1600C594 1700 597 1770 632 1822C600 1808 575 1815 550 1826C525 1815 500 1808 470 1822Z'},b);
+el('path',{d:'M470 1822C505 1770 506 1700 508 1600L592 1600C594 1700 597 1770 632 1822C600 1808 575 1815 550 1826C525 1815 500 1808 470 1822Z',transform:'translate(250 260)'},b);
 Object.keys(P).forEach(function(k){var p=P[k];if(!p[4])return;var c=P[p[4]],d=depth(k),w0=W[d],w1=W[d+1]||5;
  var x0=c[2],y0=c[3],x1=p[2],y1=p[3],my=(y0+y1)/2,n=24,L=[],R=[];
  for(var i=0;i<=n;i++){var t=i/n,u=1-t;
@@ -151,9 +162,36 @@ Object.keys(P).forEach(function(k){var p=P[k];if(!p[4])return;var c=P[p[4]],d=de
   L.push((x-dy/h*w).toFixed(1)+' '+(y+dx/h*w).toFixed(1));R.unshift((x+dy/h*w).toFixed(1)+' '+(y-dx/h*w).toFixed(1))}
  el('path',{d:'M'+L.concat(R).join('L')+'Z'},b)});
 var lv=el('g',{});
-Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1300)return;
+Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1550)return;
  for(var i=0;i<9;i++){var x=p[2]+(rnd()-.5)*230,y=p[3]+(rnd()-.5)*160,r=rnd()*360;
   el('path',{d:'M0 0C8 -14 26 -14 34 0C26 14 8 14 0 0Z',fill:['#6f9a55','#7fa963','#5f8a48'][i%3],transform:'translate('+x.toFixed(0)+' '+y.toFixed(0)+') rotate('+r.toFixed(0)+')'},lv)}});
+/* brothers, sisters and their children. id: name, x, y, attached to, who they are, certain?, notes, photos, links */
+var K={
+ rosd:['Rosalia',195,1625,'gino','Gino\'s sister',1,'Born January 2, 1938 in Santa Flavia; died in April 1978. Her married name was D\'Amato.',[],[]],
+ ang:['Angelina',195,1705,'gino','Gino\'s sister',0,'An online tree lists her as a daughter of Francesco LoCoco and Grazia Pizzo, from Porticello.',[],['aAng']],
+ nico:['Nicola',92,1500,'franc','Francesco\'s brother',0,'An online tree lists him as a son of a Nicolo LoCoco and Rosalia Crivello, from Porticello.',[],['aRos']],
+ salp:['Salvatore',745,1480,'graz','Grazia\'s brother',0,'An online tree lists him as a son of Gioacchino Pizzo and Agata Angela D\'Acquisto, born in the United States.',[],['aPiz']],
+ micf:['Michele',1205,1200,'marg','Rita\'s half-brother',1,'Gabriele\'s son from his first marriage. He was a small boy when Gabriele married Orsolina.',[],['libya','mimma']],
+ mim:['Mimma',1205,1274,'marg','Rita\'s sister',1,'Girolama, born in Tripoli on February 12, 1929. Married Gaetano Onorio. Came to the United States in 1958 and died in Gloucester on July 3, 2021.',['mim','gae'],['libya','mimma']],
+ domf:['Domenico',1205,1384,'marg','Rita\'s brother',1,'Married Luciana.',['dfe','luc'],['libya','list44']],
+ fran:['Franca',1205,1472,'marg','Rita\'s sister',1,'Married Johnny Mercurio, who talked the family into moving to Gloucester.',['frn'],['libya','list44']],
+ anto:['Antonio',1375,1230,'mim','Son of Mimma and Gaetano Onorio',1,'Known as Anthony, and as Ninni. Born in Tripoli on November 30, 1952; grew up in Gloucester; died November 11, 2025.',[],['libya','anthony']],
+ gabo:['Gabriele',1375,1274,'mim','Son of Mimma and Gaetano Onorio',1,'Known as Lillo.',[],['libya']],
+ ango:['Angela',1375,1318,'mim','Daughter of Mimma and Gaetano Onorio',1,'',[],['libya']],
+ gabf:['Gabriele',1375,1362,'domf','Son of Domenico and Luciana',1,'',[],['libya']],
+ carl:['Carlo',1375,1406,'domf','Son of Domenico and Luciana',1,'',[],['libya']],
+ pete:['Peter',1375,1450,'fran','Son of Franca and Johnny Mercurio',1,'',[],['libya']],
+ vivi:['Vivian',1375,1494,'fran','Daughter of Franca and Johnny Mercurio',1,'',[],['libya']],
+ mari:['Marietta',1455,930,'ors','Orsolina\'s sister, the eldest',1,'Married a Giangrasso and stayed on Favignana, where she kept a grocery shop.',[],['memoir','peppino','hol']],
+ conc:['Concetta',1455,990,'ors','Orsolina\'s sister, the youngest',1,'Moved to Tripoli with her mother, Francesca, in 1922.',['fra'],['memoir','peppino']],
+ pepp:['Peppino',1455,1050,'ors','Orsolina\'s brother',1,'Giuseppe Nicola, born on Favignana on July 8, 1909. Sailed alone to Tripoli at 11, and Orsolina took him in. A blacksmith. Married Francesca Salmeri. Died in Rome on December 22, 1967.',[],['memoir','peppino']],
+ emag:['Emanuele',1630,886,'mari','Son of Marietta',1,'',[],['hol']],
+ domg:['Domenico',1630,928,'mari','Son of Marietta',1,'',[],['hol']],
+ marg2:['Maria',1630,970,'mari','Daughter of Marietta',1,'',[],['hol']],
+ frag:['Franca',1630,1012,'mari','Daughter of Marietta',1,'Francesca Giangrasso.',[],['hol','trip8']],
+ dome:['Domenico',1630,1056,'pepp','Son of Peppino and Francesca Salmeri',1,'Born in Tripoli in 1948. He wrote the memoir and runs the website that much of this page comes from.',[],['memoir','libya']],
+ giov:['Giovanni',1500,826,'fra','Francesca Arpaia\'s brother',1,'',[],['trip5']],
+ sala:['Salvatore',1672,826,'giov','Son of Giovanni Arpaia',1,'Born in 1914 and named like his great-grandfather. In 2006, at 92, he was still working his land on Favignana.',[],['trip5']]};
 var card=document.getElementById('card');
 function link(id){var r=PH[id]||SR[id],a=document.createElement('a');a.href=r[1];a.target='_blank';a.rel='noopener';a.textContent=r[0];return a}
 function list(ids){var u=document.createElement('ul');ids.forEach(function(i){var l=document.createElement('li');l.appendChild(link(i));u.appendChild(l)});return u}
@@ -165,7 +203,28 @@ function open(k){var p=P[k],B=document.getElementById('cb');
  if(p[7])B.appendChild(para(p[7]));else if(k!=='me')B.appendChild(para('Name confirmed by the family. No dates or stories yet.'));
  if(p[8].length){var h=document.createElement('h3');h.textContent='Photos';B.appendChild(h);B.appendChild(list(p[8]))}
  if(LK[k]){var h2=document.createElement('h3');h2.textContent='Links';B.appendChild(h2);B.appendChild(list(LK[k]))}
- card.showModal()}
+ kids(k,B);card.showModal();card.scrollTop=0}
+function heads(t,B){var h=document.createElement('h3');h.textContent=t;B.appendChild(h)}
+function kids(k,B){var g=Object.keys(K).filter(function(i){return K[i][3]===k});if(!g.length)return;
+ heads(K[k]?'Children':'Brothers and sisters',B);var u=document.createElement('ul');
+ g.forEach(function(i){var l=document.createElement('li'),b=document.createElement('button');b.className='t';b.textContent=K[i][0];b.onclick=function(){kin(i)};l.appendChild(b);u.appendChild(l)});B.appendChild(u)}
+function kin(k){var q=K[k],B=document.getElementById('cb');
+ document.getElementById('cn').textContent=q[0];document.getElementById('cr').textContent=q[4];B.textContent='';
+ if(!q[5])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));if(q[6])B.appendChild(para(q[6]));
+ kids(k,B);if(q[7].length){heads('Photos',B);B.appendChild(list(q[7]))}if(q[8].length){heads('Links',B);B.appendChild(list(q[8]))}
+ if(!card.open)card.showModal();card.scrollTop=0}
+var tw=el('g',{fill:'none',stroke:'#7a5636','stroke-width':5,'stroke-linecap':'round'});
+Object.keys(K).forEach(function(k){var q=K[k],a=P[q[3]],c=K[q[3]],x0,y0,x1,left;
+ if(a){x0=a[2];y0=a[3]-62}else{x0=c[1]+66;y0=c[2]}
+ left=q[1]<x0;x1=q[1]+(left?60:-60);
+ el('path',{d:'M'+x0+' '+y0+'C'+((x0+x1)/2)+' '+y0+' '+((x0+x1)/2)+' '+q[2]+' '+x1+' '+q[2]},tw)});
+Object.keys(K).forEach(function(k){var q=K[k];
+ var e=el('g',{'class':'p k'+(q[5]?'':' q'),tabindex:0,role:'button','aria-label':q[0]+', '+q[4]+(q[5]?'':', to confirm')});
+ el('rect',{x:q[1]-70,y:q[2]-19,width:140,height:38,rx:19},e);
+ var t=el('text',{x:q[1],y:q[2]+8},e);t.textContent=q[0];
+ if(q[7].length)el('circle',{cx:q[1]+60,cy:q[2]-15,r:8,fill:'#5b4128'},e);
+ e.addEventListener('click',function(){kin(k)});
+ e.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '){v.preventDefault();kin(k)}})});
 Object.keys(P).forEach(function(k){var p=P[k];
  var e=el('g',{'class':'p'+(p[6]?'':' q'),tabindex:0,role:'button','aria-label':name(p)+', '+p[5]+(p[6]?'':', to confirm')});
  el('rect',{x:p[2]-86,y:p[3]-43,width:172,height:86,rx:18},e);
@@ -174,6 +233,10 @@ Object.keys(P).forEach(function(k){var p=P[k];
  if(p[8].length){var c=el('g',{fill:'#5b4128'},e);el('circle',{cx:p[2]+80,cy:p[3]-38,r:19},c);el('rect',{x:p[2]+69,y:p[3]-44,width:22,height:15,rx:3,style:'fill:#fff;stroke:none'},c);el('circle',{cx:p[2]+80,cy:p[3]-36.5,r:4.5},c)}
  e.addEventListener('click',function(){open(k)});
  e.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '){v.preventDefault();open(k)}})});
+var bx=document.getElementById('box'),zb=document.getElementById('zoom');
+function big(on){bx.classList.toggle('big',on);zb.textContent=on?'See the whole tree':'Make it bigger';if(on)bx.scrollLeft=480-bx.clientWidth/2}
+if(window.innerWidth<900)big(true);else zb.parentNode.hidden=true;
+zb.onclick=function(){big(!bx.classList.contains('big'))};
 document.getElementById('cx').onclick=function(){card.close()};
 card.addEventListener('click',function(v){if(v.target===card)card.close()});
 var box=document.getElementById('photos');
