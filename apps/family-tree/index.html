@@ -75,7 +75,7 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <li><b>August 1959:</b> Rita arrives in the United States with her family.</li>
 </ul>
 <h2>Family photos</h2>
-<p>These open on Domenico Ernandes's website. He is Orsolina's nephew. The names are his captions and links.</p>
+<p>Most of these open on Domenico Ernandes's website. He is Orsolina's nephew, and the names are his captions and links. Anthony's comes from his obituary.</p>
 <div id="photos"></div>
 <h2>Where the names come from</h2>
 <ul>
@@ -103,6 +103,9 @@ var PH={
  mim:['Mimma Ferrante',E+'mimma1.jpg'],gae:['Gaetano Onorio, her husband',E+'gaetano1.jpg'],
  dfe:['Domenico Ferrante',E+'domenicoferrante.jpg'],luc:['Luciana, his wife',E+'luciana2.jpg'],frn:['Franca Ferrante',E+'franca1.jpg'],
  pep:['Peppino at 26',M+'35.jpg'],pepw:['Peppino and Francesca Salmeri, wedding day, Tripoli 1937',M+'27.jpg'],pepb:['Peppino with his baby son Domenico, Tripoli 1949',M+'29.jpg'],
+ pepe:['Peppino and Francesca Salmeri engaged, Zuara, May 1937',M+'25.jpg'],pepv:['Peppino and Francesca at their window, Tripoli 1949',M+'37.jpg'],pepk:['Peppino out walking with his son Domenico, Tripoli 1955',M+'41.jpg'],pepl:['The last picture in the memoir, probably Peppino',M+'64.jpg'],
+ sq:['The main square of Favignana, 1895',M+'12.jpg'],ch:['The church on Favignana where they married',M+'08.jpg'],fest:['A local family at the tuna festival, Favignana',M+'10.jpg'],sea:['The Tripoli seafront in the 1930s',M+'17.jpg'],
+ anth:['Anthony Onorio','https://cdn.tukioswebsites.com/6e11753e-2963-4594-a046-c08ad30950ff/lg'],
  gi1:['Francesca Giangrasso and Mariangela, Trapani 2006','https://www.ernandes.net/sicilia/giangrasso1a.jpg'],gi2:['Francesca Giangrasso and Mariangela, second photo','https://www.ernandes.net/sicilia/giangrasso2a.jpg']};
 /* sources: id: link text, address */
 var SR={
@@ -123,13 +126,14 @@ var SR={
  gMan:['Geneanet: Maria Manuguerra, wife of Nicola Ernandes','https://en.geneanet.org/fonds/individus/?go=1&nom=MANUGUERRA&place__0__=Favignana-Sicile-Italie&size=50'],
  mercF:['The Ferrante and Mercurio families of Favignana (forum)','https://www.italiangenealogy.com/forum/topic/38106'],
  mimO:['Mimma\'s obituary page, with her photo','https://www.greelyfuneralhome.com/obituaries/Girolama-Mimma-Onorio?obId=21622616'],
+ ritO:['Rita\'s obituary, in the funeral home\'s list','https://obituaries.gloucestertimes.com/funeral-home/ma/gloucester/james-c-greely-funeral-service-104891?limit=200&p=3'],
  hol:['Summer visits to the relatives in Sicily (Italian)','http://www.ernandes.net/ricordi/rionelido/18-vacanze.htm'],
  trip5:['Meeting Salvatore Arpaia on Favignana, 2006 (Italian)','https://www.ernandes.net/sicilia/05mar.htm'],
  trip8:['Visiting Francesca Giangrasso, 2006 (Italian)','https://www.ernandes.net/sicilia/08mar.htm'],
  port:['About Porticello','https://en.wikipedia.org/wiki/Porticello,_Sicily'],
  flav:['About Santa Flavia','https://en.wikipedia.org/wiki/Santa_Flavia'],
  favi:['About Favignana','https://en.wikipedia.org/wiki/Favignana']};
-var LK={gino:['port'],maria:['libya'],franc:['aAng','port'],graz:['aAng','flav'],marg:['libya','mimma','anthony','list44'],marp:['libya','gPer'],
+var LK={gino:['port'],maria:['libya'],franc:['aAng','port'],graz:['aAng','flav'],marg:['ritO','libya','mimma','anthony','list44'],marp:['libya','gPer'],
  nic:['aNic','aRos','port'],ros:['aRos','port'],gio:['aPiz','flav'],aga:['aPiz','flav'],gab:['memoir','libya','mimma','list44'],ors:['memoir','libya','peppino','mimma','list44'],
  gae:['mhPer','gPer'],mpe:['mhPer','gPer'],ste:['aNic','port'],ant:['aNic','port'],mic:['list44','mercF'],tor:['mercF'],anf:['mercF'],gai:['mercF'],dom:['memoir','peppino','gErn'],fra:['memoir','peppino','favi'],
  nie:['memoir','gErn'],man:['gMan','gErn'],nia:['memoir','exiles','trip5'],urs:['memoir','trip5'],sal:['memoir','exiles']};
@@ -170,15 +174,15 @@ var P={
  ros:['Rosalia','Crivello',615,1160,'franc','Great-grandmother',1,'',[]],
  gio:['Gioacchino','Pizzo',995,1160,'graz','Great-grandfather',1,'Born April 9, 1878 in Sant\'Elia. Sailed from Palermo and reached New York on May 30, 1906. His daughter Agata was born in Milwaukee in 1908. Gino shares his first name.',[]],
  aga:['Agata Angela','D\'Acquisto',1375,1160,'graz','Great-grandmother',1,'Born in 1887; died in 1918, when her daughter Grazia was only about three.',[]],
- gab:['Gabriele','Ferrante',1980,1250,'marg','Great-grandfather',1,'A fisherman in Tripoli with a small fleet. A young widower with a son, Michele, when he married Orsolina. The memoir\'s author describes him as tall and handsome, with blue eyes.',['gab','both']],
- ors:['Orsola','Ernandes',2170,1120,'marg','Great-grandmother',1,'Known as Orsolina. Born about 1900. Left Favignana for Tripoli in 1918, at 18, to marry Gabriele. His aunt had proposed the match; Orsolina turned it down, then saw his photograph and changed her mind. Their children: Mimma, Rita, Domenico and Franca.',['ors','both']],
+ gab:['Gabriele','Ferrante',1980,1250,'marg','Great-grandfather',1,'A fisherman in Tripoli with a small fleet. A young widower with a son, Michele, when he married Orsolina. The memoir\'s author describes him as tall and handsome, with blue eyes.',['gab','both','sea']],
+ ors:['Orsola','Ernandes',2170,1120,'marg','Great-grandmother',1,'Known as Orsolina. Born about 1900. Left Favignana for Tripoli in 1918, at 18, to marry Gabriele. His aunt had proposed the match; Orsolina turned it down, then saw his photograph and changed her mind. Their children: Mimma, Rita, Domenico and Franca.',['ors','both','sea']],
  gae:['Gaetano','Peritore',2605,1250,'marp','Great-grandfather',1,'He lived in Licata, Sicily, and stayed there.',[]],
  mpe:['Maria','(surname?)',2755,1140,'marp','Great-grandmother',1,'She lived in Licata, Sicily, and stayed there. Maiden name still to confirm. The best clue is Bellamaria: an online tree has a Mario Peritore, born in 1920, with parents Gaetano and "Bellamaria Maria". Another entry says Bello.',[]],
  ste:['Stefano','LoCoco',140,900,'nic','Great-great-grandfather',1,'',[]],
  ant:['Antonina','Zizzo',330,900,'nic','Great-great-grandmother',1,'Also written Antonia. The tree gives her birth year as 1873, which looks too late: her grandson Francesco was born in 1909.',[]],
  mic:['Michele','Ferrante',1820,1010,'gab','Great-great-grandfather',1,'Probably the Michele Ferrante, a sailor married to Margherita Torre, who died on Favignana in 1926, aged 72.',[]],
- dom:['Domenico L.','Ernandes',2020,880,'ors','Great-great-grandfather',1,'Domenico Lorenzo, a shoemaker who played clarinet in the town band. Born in Trapani in 1868. Married Francesca on Favignana on October 14, 1895, and lived with her on Via Paradiso. Died November 11, 1916.',['dom','house']],
- fra:['Francesca','Arpaia',2350,900,'ors','Great-great-grandmother',1,'A seamstress. Born on Favignana on June 2, 1873. She met Domenico when he came for the tuna festival.',['dom','fra']],
+ dom:['Domenico L.','Ernandes',2020,880,'ors','Great-great-grandfather',1,'Domenico Lorenzo, a shoemaker who played clarinet in the town band. Born in Trapani in 1868. Married Francesca on Favignana on October 14, 1895, and lived with her on Via Paradiso. Died November 11, 1916.',['dom','house','ch','sq','fest']],
+ fra:['Francesca','Arpaia',2350,900,'ors','Great-great-grandmother',1,'A seamstress. Born on Favignana on June 2, 1873. She met Domenico when he came for the tuna festival.',['dom','fra','house','ch','sq']],
  nie:['Nicolò','Ernandes',1900,680,'dom','3x great-grandfather',0,'A shoemaker in Trapani, according to the memoir.',[]],
  man:['Maria','Manuguerra',2090,620,'dom','3x great-grandmother',0,'Assumed. An online tree has a Maria Manuguerra (1829 to 1900) who married a Nicola Ernandes in 1856, but no record yet names her as Domenico\'s mother.',[]],
  nia:['Nicola','Arpaia',2290,650,'fra','3x great-grandfather',0,'A gendarme on Favignana. He died in 1891, at about 45. The memoir says he was apparently killed in a gunfight with outlaws; it does not say where, or who they were. His widow Ursula and the family carried on, and Francesca opened a small sewing workshop at home.',[]],
@@ -250,7 +254,7 @@ var K={
  mim:['Mimma',2265,1274,'marg','Rita\'s sister',1,'Girolama, born in Tripoli on February 12, 1929. Married Gaetano Onorio. Came to the United States in 1958 and died in Gloucester on July 3, 2021.',['mim','gae'],['mimO','libya','mimma']],
  domf:['Domenico',2265,1384,'marg','Rita\'s brother',1,'Married Luciana.',['dfe','luc'],['libya','list44']],
  fran:['Franca',2265,1472,'marg','Rita\'s sister',1,'Married Johnny Mercurio, who talked the family into moving to Gloucester.',['frn'],['libya','list44']],
- anto:['Antonio',2435,1230,'mim','Son of Mimma and Gaetano Onorio',1,'Known as Anthony, and as Ninni. Born in Tripoli on November 30, 1952; grew up in Gloucester; died November 11, 2025.',[],['libya','anthony']],
+ anto:['Antonio',2435,1230,'mim','Son of Mimma and Gaetano Onorio',1,'Known as Anthony, and as Ninni. Born in Tripoli on November 30, 1952; grew up in Gloucester; died November 11, 2025.',['anth'],['libya','anthony']],
  gabo:['Gabriele',2435,1274,'mim','Son of Mimma and Gaetano Onorio',1,'Known as Lillo.',[],['libya']],
  ango:['Angela',2435,1318,'mim','Daughter of Mimma and Gaetano Onorio',1,'',[],['libya']],
  gabf:['Gabriele',2435,1362,'domf','Son of Domenico and Luciana',1,'',[],['libya']],
@@ -259,12 +263,12 @@ var K={
  vivi:['Vivian',2435,1494,'fran','Daughter of Franca and Johnny Mercurio',1,'',[],['libya']],
  mari:['Marietta',2515,930,'ors','Orsolina\'s sister, the eldest',1,'Married a Giangrasso and stayed on Favignana, where she kept a grocery shop.',[],['memoir','peppino','hol']],
  conc:['Concetta',2515,990,'ors','Orsolina\'s sister, the youngest',1,'Moved to Tripoli with her mother, Francesca, in 1922.',['fra'],['memoir','peppino']],
- pepp:['Peppino',2515,1050,'ors','Orsolina\'s brother',1,'Giuseppe Nicola, born on Favignana on July 8, 1909. Sailed alone to Tripoli at 11, and Orsolina took him in. A blacksmith. Married Francesca Salmeri. Died in Rome on December 22, 1967.',['pep','pepw','pepb'],['memoir','peppino']],
+ pepp:['Peppino',2515,1050,'ors','Orsolina\'s brother',1,'Giuseppe Nicola, born on Favignana on July 8, 1909. Sailed alone to Tripoli at 11, and Orsolina took him in. A blacksmith. Married Francesca Salmeri. Died in Rome on December 22, 1967.',['pep','pepe','pepw','pepb','pepv','pepk','pepl'],['memoir','peppino']],
  emag:['Emanuele',2690,886,'mari','Son of Marietta',1,'',[],['hol']],
  domg:['Domenico',2690,928,'mari','Son of Marietta',1,'',[],['hol']],
  marg2:['Maria',2690,970,'mari','Daughter of Marietta',1,'',[],['hol']],
  frag:['Franca',2690,1012,'mari','Daughter of Marietta',1,'Francesca Giangrasso.',['gi1','gi2'],['hol','trip8']],
- dome:['Domenico',2690,1056,'pepp','Son of Peppino and Francesca Salmeri',1,'Born in Tripoli in 1948. He wrote the memoir and runs the website that much of this page comes from.',['pepb'],['memoir','libya']],
+ dome:['Domenico',2690,1056,'pepp','Son of Peppino and Francesca Salmeri',1,'Born in Tripoli in 1948. He wrote the memoir and runs the website that much of this page comes from.',['pepb','pepk'],['memoir','libya']],
  giov:['Giovanni',2560,826,'fra','Francesca Arpaia\'s brother',1,'',[],['trip5']],
  sala:['Salvatore',2732,826,'giov','Son of Giovanni Arpaia',1,'Born in 1914 and named like his great-grandfather. In 2006, at 92, he was still working his land on Favignana.',[],['trip5']]};
 /* the same people on the whole-tree page */
@@ -299,6 +303,7 @@ function links(k,ids,B){var f=BIG[k]&&FP[BIG[k]],extra=f?f[11].map(function(u){r
 function story(k){var S=window.FamilyStories[k],B=document.getElementById('cb'),D=document.createElement('div');card.classList.add('wide');
  document.getElementById('cn').textContent=S.title;document.getElementById('cr').textContent='Told from the records, a cousin\'s memoir and the family\'s own memory.';B.textContent='';D.className='story';
  S.parts.forEach(function(s){heads(s[0],D);s[1].forEach(function(t){D.appendChild(para(t))})});B.appendChild(D);
+ if(S.ph){heads('Photos',B);B.appendChild(list(S.ph))}
  heads('Where this comes from',B);var u=document.createElement('ul');S.src.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x[1];if(/^http/.test(x[1])){a.target='_blank';a.rel='noopener'}a.textContent=x[0];l.appendChild(a);u.appendChild(l)});B.appendChild(u);
  var b=document.createElement('button');b.type='button';b.className='t';b.textContent='Back to '+name(P[k]);b.onclick=function(){open(k)};B.appendChild(b);
  if(!card.open)card.showModal();card.scrollTop=0}
@@ -365,7 +370,7 @@ view();zb.onclick=function(){big(!bx.classList.contains('big'))};
 document.getElementById('cx').onclick=function(){card.close()};
 card.addEventListener('click',function(v){if(v.target===card)card.close()});
 var box=document.getElementById('photos');
-[['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepw','pepb','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn']]].forEach(function(r){
+[['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepe','pepw','pepb','pepv','pepk','pepl','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn','anth']],['The places',['sq','ch','fest','sea']]].forEach(function(r){
  var h=document.createElement('h3');h.textContent=r[0];box.appendChild(h);box.appendChild(list(r[1]))});
 })();
 </script>
