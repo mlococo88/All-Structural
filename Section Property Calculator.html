@@ -7532,7 +7532,7 @@ function buildDwg(pg) {
     '<div class="tscroll"><table class="tbl spdwIdx"><tr><th><input type="checkbox" id="spdwSelAll" title="All / none"></th><th>No.</th><th class="lft">Sheet</th><th>Scale</th><th class="lft">Worked in</th></tr>' + B.S.map((s, j) =>
       '<tr data-spdw="' + s.id + '"' + (s === cur ? ' class="on"' : '') + '><td><label><input type="checkbox" data-spsel="' + s.id + '"' + (SPDW.sel.has(s.id) ? ' checked' : '') + '></label></td><td>' + (j + 1) + '</td><td class="lft">' + esc(s.title) + '</td><td>' + esc(scTxt(s)) + '</td><td class="lft">' + (s.src ? '<a href="#" data-spdwgo="' + s.src[0] + '">' + esc(s.src[1]) + ' tab</a>' : '—') + '</td></tr>').join('') + '</table></div>';
   T.appendChild(spcWorkedIn([['cTab', 'A'], ['cCen', 'x̄, ȳ'], ['cI', 'I<sub>x</sub>, I<sub>y</sub>, I<sub>xy</sub>, S, r<sub>x</sub>, r<sub>y</sub>'], ['cP', 'I<sub>1</sub>, I<sub>2</sub>, θ<sub>p</sub>, r<sub>min</sub>'], ['plZx', 'Z<sub>x</sub>'], ['plZy', 'Z<sub>y</sub>'], ['tJ', 'J'], ['tCw', 'C<sub>w</sub>, shear centre']]));
-  SharedDxf.viewer(T.querySelector('.spdwBox'), SharedDxf.sheetSVG(B.D, cur), { height: '64vh' });
+  SharedDxf.viewer(T.querySelector('.spdwBox'), SharedDxf.sheetSVG(B.D, cur), { height: '64vh', nav: { list: B.S, cur, go: id => pick(id) } });   /* SHNAV: previous / next sheet arrows */
   const pick = id => { SPDW.cur = id; lsSet(SPDW.key, id); renderTab(); };
   T.querySelector('#spdwSheet').addEventListener('change', e => pick(e.target.value));
   T.querySelectorAll('tr[data-spdw]').forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('a, label, input')) return; pick(tr.dataset.spdw); }));

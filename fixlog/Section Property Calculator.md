@@ -3839,3 +3839,10 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **Check case:** `node tests/smoke/spc-popout.mjs`: nothing visible beside the tab, no tab bar, the tab at least 90 % of the window's width; another tab opens with the Back button in view, Back returns to the tab at the scroll it had; 0 storage writes, follows the main window; 0 console errors. On the code before, it fails ("hidden in the window").
 - **How verified:** the smoke above; every output tab opened in its window and its content compared with the same tab of the main window; `node tests/check-syntax.mjs`.
 - **Other copies:** none (the shared file: fixlog/shared-popout.md).
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `SharedDxf.viewer(T.querySelector('.spdwBox'), …)` in the Drawings tab.
+- **After:** the options gain `nav: { list: B.S, cur, go: id => pick(id) }`.
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool spc`.

@@ -15600,3 +15600,8 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 - **After:** `let d = await state(p);`, then `for (let k = 0; k < 80 && r.max > 0 && d.out <= 0; k++) { await p.mouse.wheel(0, 1500); await p.waitForTimeout(250); d = await state(p); }`. A panel that never scrolls still fails, after 20 s.
 - **Check case:** `node tests/smoke/steel-bridge-scroll.mjs`; with `#outputPanel{overflow:hidden}` the check fails.
 - **Governing provision:** none.
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: the sheet arrows come from the shared viewer   [refactor; no change on screen, no result changes]
+- **Where:** `apps/steel-bridge/ui/drawings.js` `render`.
+- **Before:** the DWNAV block after `S.viewer = VW;` (2026-12-14) added ▲ and ▼ to the viewer's buttons. **After:** the block is removed; the viewer's options gain `nav: { list: sh, cur, go: id => set('sheet', id) }` (`fixlog/shared-dxf.md`, SHNAV: the same buttons, titles and states).
+- **How verified:** `tests/smoke/steel-bridge-drawings-nav.mjs`, unchanged, passes.

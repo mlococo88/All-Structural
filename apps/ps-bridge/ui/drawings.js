@@ -144,7 +144,7 @@
     /* KEEPV (2026-12-08): the view (zoom level and centre) the user left each sheet at, kept per paper and sheet id (S.views), and put back
        when the tab is redrawn (an input change); display only */
     const vk = paper + '|' + cur.id, sv = S.views[vk];
-    const VW = window.SharedDxf.viewer(host.querySelector('.dwg-box'), window.SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title, pen: SH.pen(cur) }), { height: '72vh', level: sv ? 1 : z,
+    const VW = window.SharedDxf.viewer(host.querySelector('.dwg-box'), window.SharedDxf.toSVG(B.D, { i0: cur.i0, i1: cur.i1, bg: '#fff', title: cur.title, pen: SH.pen(cur) }), { height: '72vh', level: sv ? 1 : z, nav: { list: sh, cur, go: id => set('sheet', id) },   /* SHNAV: previous / next sheet arrows */
       onchange: L => { sync(L); const v = VW.el.getAttribute('viewBox').split(/[\s,]+/).map(Number); S.views[vk] = { L, c: [v[0] + v[2] / 2, v[1] + v[3] / 2] }; } });
     S.viewer = VW;
     if (sv) requestAnimationFrame(() => { if (VW.el.isConnected) restoreView(VW, sv); });

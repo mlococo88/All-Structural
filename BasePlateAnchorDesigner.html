@@ -12032,7 +12032,7 @@ function buildDrawingsTab(pg){
       '<label>Sheets <input type="text" id="bpdwRng" size="10" placeholder="1-2, 4"></label> <button type="button" id="bpdwRngGo">Tick</button> <span id="bpdwRngMsg" class="note"></span></div>'+
     '<div class="bpdwScroll"><table class="tbl bpdwIdx"><tr><th><input type="checkbox" id="bpdwSelAll" title="All / none"></th><th>No.</th><th class="lft">Sheet</th><th>Scale</th><th class="lft">Worked in</th></tr>'+B.S.map((s,j)=>
       '<tr data-bpdw="'+s.id+'"'+(s===cur?' class="on"':'')+'><td><label><input type="checkbox" data-bpsel="'+s.id+'"'+(BPDW.sel.has(s.id)?' checked':'')+'></label></td><td>'+(j+1)+'</td><td class="lft">'+esc(s.title)+'</td><td>'+esc(scTxt(s))+'</td><td class="lft">'+(s.src?'<a href="#" data-bpdwgo="'+s.src[0]+'">'+esc(s.src[1])+' tab</a>':'—')+'</td></tr>').join('')+'</table></div>';
-  SharedDxf.viewer(T.querySelector('.bpdwBox'),SharedDxf.sheetSVG(B.D,cur),{height:'62vh'});
+  SharedDxf.viewer(T.querySelector('.bpdwBox'),SharedDxf.sheetSVG(B.D,cur),{height:'62vh',nav:{list:B.S,cur,go:id=>pick(id)}});   /* SHNAV: previous / next sheet arrows */
   const pick=id=>{ BPDW.cur=id; lsSet(BPDW.key,id); buildOutput(); };
   T.querySelector('#bpdwSheet').addEventListener('change',e=>pick(e.target.value));
   T.querySelectorAll('tr[data-bpdw]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('a, label, input')) return; pick(tr.dataset.bpdw); }));

@@ -318,6 +318,7 @@
   "crane-terrain.mjs": 10,
   "crane-truck.mjs": 12,
   "decimal-entry.mjs": 94,
+  "drawings-nav.mjs": 110,
   "dxf-print-sheets.mjs": 134,
   "gd-reactions-handoff.mjs": 22,
   "geometry-handoff.mjs": 18,

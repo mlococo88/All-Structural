@@ -9337,3 +9337,10 @@ index 32153e4..953d349 100644
   3. One-way shear at a hogging section with no top bars (SFRV-1): ρ_w = 0, φV_c = 0, **NG**.
   4. Strength combinations with no equilibrium (SFRV-5): an **NG** row, and a footing row that would read PASS reads **REVIEW**.
 - **Where / Before / After:** no code, result, saved data or wording in the tool changes.
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `SharedDxf.viewer(T.querySelector('.sfdwBox'), …)` in the Drawings tab.
+- **After:** the options gain `nav:{list:B.S,cur,go:id=>pick(id)}`.
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool spreadfooting`.

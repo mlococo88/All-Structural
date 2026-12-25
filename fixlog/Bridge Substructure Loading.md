@@ -3499,3 +3499,10 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **Check case:** `node tests/smoke/bsl-popout.mjs`: the 3D window, and the main window reloaded on the 3D tab, show the model (canvas in the view box, message hidden). Before: no canvas in either.
 - **How verified:** the smoke above; a screenshot of the reloaded main window; the `bsl-*` smokes.
 - **Other copies:** none.
+
+## 2026-12-25 — PR: claude/drawing-sheet-arrows-1225 (SHNAV) — Drawings tab: previous / next sheet arrows on the preview   [display only; no result changes]
+- **Why (engineer, 2026-12-25):** the Steel Bridge app's sheet arrows in every app with drawings.
+- **Where:** `sldwRender`, `SharedDxf.viewer(T.querySelector('.sldw-box'), …)` and `pick`.
+- **After:** the options gain `nav: { list: B.S, cur, go: id => pick(id, true) }`; `pick = id =>` → `pick = (id, stay) =>`, and `if (c) c.closest('.card').scrollIntoView(…)` → `if (c && !stay) …`: the arrows do not scroll the page, so ▼ stays under the pointer (the Sheet list and the index scroll to the drawing as before).
+- **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
+- **How verified:** `tests/smoke/drawings-nav.mjs --tool bsl`.
