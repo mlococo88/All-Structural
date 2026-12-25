@@ -185,3 +185,9 @@
 - **Not changed:** `Steel Beam Design - AISC 15th.html`. Its `#hss` address still starts an HSS beam, so a bookmark of the old card keeps working. No calculation, key or saved format is touched.
 - **How to start an HSS beam now:** Steel Beam Design → Section & Material → Shape family → HSS.
 - **How verified:** `tests/smoke/home-projects.mjs`, `tests/smoke/home-sync.mjs`, `tests/check-syntax.mjs`; the page shows one Steel Beam card and no link with `#hss`.
+
+## 2026-12-25 — PR: claude/left-right-center — new "Games" section with a Left Right Center card   [navigation only]
+- **Why (engineer, 2026-12-25):** add the Left Right Center dice game to this repo and reach it from the splash page.
+- **Where:** `tools.html`, a new last `<section>` just before `<p class="note">Fix history for each tool`.
+- **Before:** no Games section. **After:** `<section><h2>Games</h2>` with one card, `href="apps/left-right-center/index.html"`, tag "Game".
+- **Check case:** open tools.html: the last section is Games, and its card opens the game.
