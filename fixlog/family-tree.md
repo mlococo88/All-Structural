@@ -65,3 +65,9 @@
 - **Why (engineer, 2026-12-25):** with his father's tree fully open on a phone, he could not zoom out with his fingers (the page was already at its smallest, and the drawing had a fixed size).
 - **Where:** new `pinch.js` (`FamilyPinch`), loaded by `index.html` and `whole-tree.html`; it resizes the drawing under the fingers, from fitting the screen to twice full size, and also answers a trackpad pinch. `whole-tree.html`: `size()`, `label()` and a "Fit it to the screen" button.
 - **Check case:** on a phone, "Show every generation", then pinch in: all of it fits across the screen; one finger still scrolls.
+
+## 2026-12-25 — PR: claude/family-tree-film — "Two Shores", the family film   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** a film of about five minutes that tells both stories as a timeline, going back and forth between his father's side and his mother's side, with narration, drawings and the family's photos.
+- **Where:** new `film.html` (player), `film-scenes.js` (script, drawings, photo links), `film-times.js` (when each sentence starts), `film-voice.mp3` (narration) and `film-music.mp3` (music); a link on `index.html`. The narration was recorded with the open Kokoro voice (Apache 2.0, voice `af_heart`), the music was written for this film, and no library is loaded. The photos are shown from Domenico Ernandes's website; one that does not load is skipped and the drawing stays.
+- **Wording:** every sentence comes from `stories.js`. "It seems" is kept for the 1944 return, and how Gino and Maria met is left for them to tell (engineer's choice).
+- **Check case:** 20 scenes, 72 sentences, 5 minutes 31 seconds; ends with "For that, you'll have to ask them." To change a sentence, change the script, the recording and the times together.
