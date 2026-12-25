@@ -78,3 +78,8 @@
 - **Where:** new `film-draw.js` (`FamilyFilmDraw`): the same drawings are painted once in pieces on a canvas and then only moved, and a new scene dissolves in over the old one, which stays whole underneath. `film.html`: one smoothed clock for sound and pictures, two photo frames that cross-fade, frames shaped to each photo. `film-scenes.js`: 28 photos instead of 13, a new scene (Via Paradiso, 1895) and a closing family album; `film-voice.mp3`, `film-music.mp3` and `film-times.js` made again.
 - **Photo sources:** Domenico Ernandes's memoir site; Library of Congress (Gordon Parks, 1943, LC-DIG-fsa-8d19977 and 8d30619); New York Public Library (Lewis Hine, 79887); Wikimedia Commons (Dedda71, CC BY 3.0; Carlo Columba, CC BY-SA 2.5 IT). Photos of places or other people say so in the caption.
 - **Check case:** 22 scenes, 6 minutes 24 seconds; brightness from 1772 into 1837 falls steadily, with no dip.
+
+## 2026-12-25 — PR: claude/family-tree-crossing-photo — Two Shores holds on the photo of Orsolina and Gabriele   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he wants the film to show the photo of his great-grandparents when Orsolina crosses to Libya; it was on screen for about four seconds.
+- **Where:** `film-scenes.js`: the 1918 scene has `hold:5` (seconds kept on screen after the last sentence), and the photo (`clip_image016.jpg`) starts .3 s into the sentence instead of .8. `film-times.js`, `film-voice.mp3` and `film-music.mp3` made again to match; every later scene starts 5 s later and nothing else moved.
+- **Check case:** the film is 6:29 (was 6:24); the photo stays from about 3:18 to 3:28; all 74 sentences and 28 photos still play in order.
