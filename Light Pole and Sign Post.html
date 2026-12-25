@@ -354,6 +354,10 @@
   .subpanel .sp-h{font-size:8pt;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--slate-700);margin:0 0 4px 0;display:flex;align-items:center;gap:8px}
   .subpanel.ref{border-left:3px solid var(--steel);background:#F8FBFF}
   .subpanel.ref .sp-h{color:var(--steel)}
+  /* LP10 (2026-12-25): the Broms panel folds in the IBC mode; in the LRFDLTS mode it is the design method and stays open */
+  #bromsPanel>summary.sp-h{display:list-item;cursor:pointer} #bromsPanel:not([open])>summary.sp-h{margin-bottom:4px} #bromsPanel[open]>summary .brSt{display:none}
+  .brSt{display:block;font-weight:400;letter-spacing:0;text-transform:none;font-size:8.5pt;color:var(--slate-600);margin-top:2px}
+  body.lts-mode #bromsPanel>summary.sp-h{list-style:none;cursor:default} body.lts-mode #bromsPanel>summary::-webkit-details-marker{display:none}
   /* ---- summary tab ---- */
   .verdict{border-radius:6px;padding:10px 12px;margin:4px 0 10px}
   .verdict.ok{background:#F0FDF4;border:1px solid #A7F3D0}
@@ -769,11 +773,12 @@
           </select></div></div>
         <div class="tbl-note ibcOnly lpNL" id="soilClassNote" style="margin:5px 0 8px 0"></div>
         <div class="row ibcOnly"><label>Lateral bearing S₁<span class="note" id="s1Src">psf/ft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="S1" type="number" value="150" step="10"><span class="unit">psf/ft</span></div></div>
+        <div class="tbl-note ibcOnly" id="s1Eff" style="display:none;margin:2px 0 8px 0"></div>
         <div class="row ibcOnly"><label>Allowable bearing, q<sub>a</sub><span class="note">vertical, base of shaft (IBC Tbl 1806.2)</span></label><div class="ctl"><input id="qAllow" type="number" value="2.0" step="0.5"><span class="unit">ksf</span></div></div>
         <div class="row"><label>Groundwater<span class="note"><span class="ibcOnly">halves S₁ and q<sub>a</sub> (engineer's decision; IBC gives no value)</span><span class="ltsOnly">buoyant unit weight in the cohesionless Broms embedment</span></span></label><div class="ctl"><label class="card-toggle"><input type="checkbox" id="gwOn"><span>Water table is within the shaft depth</span></label></div></div>
         <div class="tbl-note lpNL" id="gwNote" style="display:none;margin:5px 0 8px 0"></div>
-        <div class="subpanel ref" id="bromsPanel">
-          <div class="sp-h"><span class="ibcOnly">Broms reference check — AASHTO LTS C13.6.1.1 <span class="ref-chip">reference only</span></span><span class="ltsOnly">Broms embedment — design method, LRFDLTS Art. 13.6.1.1, C13.6.1.1 <span class="ref-chip">required</span></span></div>
+        <details class="subpanel ref" id="bromsPanel">
+          <summary class="sp-h"><span class="ibcOnly">Broms reference check — AASHTO LTS C13.6.1.1 <span class="ref-chip">reference only</span></span><span class="ltsOnly">Broms embedment — design method, LRFDLTS Art. 13.6.1.1, C13.6.1.1 <span class="ref-chip">required</span></span><span class="brSt ibcOnly" id="bromsSt"></span></summary>
           <p class="tbl-note ltsOnly" style="margin:0 0 8px 0">Required in the LRFDLTS mode: the shaft embedment is designed by Broms with the factored groundline M<sub>F</sub>, V<sub>F</sub> (Shaft tab). Choose cohesive or cohesionless and enter the soil parameters from the geotechnical report.</p>
           <div class="tbl-note ibcOnly lpNL" style="margin:0 0 8px 0"><div class="lpNLl">Optional.</div><ul class="lpNLu"><li><b class="lpNLk">Used by:</b> only the Broms comparison in the Shaft tab; these inputs do not affect the IBC design.</li><li><b class="lpNLk">Default:</b> leave the soil model at "Not evaluated" unless a geotechnical report supplies the parameters.</li></ul></div>
         <div class="row"><label>Broms soil model</label><div class="ctl"><select id="bromsSoil" class="combo-sel">
@@ -788,8 +793,8 @@
         <div class="row" id="rowBromsGamSat" style="display:none"><label>Saturated unit weight, γ<sub>sat</sub><span class="note">below z<sub>w</sub>: buoyant γ′ = γ<sub>sat</sub> − 0.0624. Blank = γ (conservative)</span></label><div class="ctl"><input id="bromsGamSat" type="number" value="" step="0.005" min="0" placeholder="= γ"><span class="unit">k/ft³</span></div></div>
         <div class="row" id="rowBromsPhiR" style="display:none"><label>Resistance factor, φ <span class="note">optional margin on soil resistance. φ = 1.00 reproduces AASHTO LTS exactly as printed; the code prescribes no value.</span></label><div class="ctl"><input id="bromsPhiR" type="number" value="1.0" step="0.05" min="0.05" max="1"><span class="unit">—</span></div></div>
         <div class="row" id="rowBromsOL" style="display:none"><label>Overload factor, λ <span class="note">extra multiplier on the factored demands M_F, V_F. λ = 1.00 leaves the LRFD demands unchanged.</span></label><div class="ctl"><input id="bromsOL" type="number" value="1.0" step="0.05" min="1"><span class="unit">—</span></div></div>
-        </div>
-        <div class="row ibcOnly"><label>Isolated 2× (§1806.3.4)</label><div class="ctl"><div class="seg" id="segIso"><button data-v="1" class="on">No</button><button data-v="2">Yes ×2</button></div></div></div>
+        </details>
+        <div class="row ibcOnly"><label>Isolated 2× (§1806.3.4)<span class="note">Yes doubles S₁. IBC allows it for an isolated pole (sign, flagpole, light pole) when ½ in of movement at the ground surface, under short-term load such as wind, does no harm. If that movement is a problem, choose No.<span id="isoCustom" style="display:none"> The doubling is for the IBC table values: with Custom S₁, use it only if the geotechnical report allows it.</span></span></label><div class="ctl"><div class="seg" id="segIso"><button data-v="1" class="on">No</button><button data-v="2">Yes ×2</button></div></div></div>
         <div class="row ibcOnly"><label>Constraint at grade</label><div class="ctl"><div class="seg" id="segCon"><button data-v="non" class="on">Non-constr.</button><button data-v="con">Constrained</button></div></div></div>
         <div class="row"><label>Concrete f′c</label><div class="ctl"><input id="fc" type="number" value="4000" step="500"><span class="unit">psi</span></div></div>
         <div class="row"><label>Reinf. f<sub>y</sub></label><div class="ctl"><input id="fy" type="number" value="60000" step="5000"><span class="unit">psi</span></div></div>
@@ -1530,7 +1535,17 @@ function lppBromsPanelPlace(lts){
   if(!LPP_BROMS_HOME) LPP_BROMS_HOME={parent:bp.parentNode, next:bp.nextElementSibling};
   const H=LPP_BROMS_HOME;
   if(lts){ if(H.parent.firstElementChild!==bp) H.parent.insertBefore(bp,H.parent.firstElementChild); }
-  else if(bp.nextElementSibling!==H.next) H.parent.insertBefore(bp,H.next);
+  else if(bp.nextElementSibling!==H.next){ H.parent.insertBefore(bp,H.next); bp.open=false; }
+  if(lts) bp.open=true;   // LP10: required inputs are never folded away
+}
+if($('bromsPanel')) $('bromsPanel').querySelector('summary').addEventListener('click',e=>{ if(codeMode==='lts') e.preventDefault(); });   // LP10
+// LP10 (2026-12-25): the S₁ the embedment uses, under the S₁ input, when "Isolated 2×" is Yes; and the soil model on the folded Broms heading. Display only.
+function lppSoilHelp(){
+  const s1=num('S1'), gw=!!($('gwOn')&&$('gwOn').checked), el=$('s1Eff'), n=x=>String(+x.toFixed(1)), on=isoFac!==1&&s1>0;
+  if(el){ el.style.display=on?'':'none';
+    el.innerHTML=on?`Isolated 2× = Yes: S₁ = ${n(s1)} × ${n(isoFac)}${gw?` × ${n(LPP_GW_S1)} (groundwater)`:''} = <b>${n(s1*isoFac*(gw?LPP_GW_S1:1))} psf/ft</b>`:''; }
+  if($('isoCustom')) $('isoCustom').style.display=$('soilClass')&&$('soilClass').value==='custom'?'':'none';
+  if($('bromsSt')) $('bromsSt').textContent={cohesive:'Cohesive (clay)',cohesionless:'Cohesionless (sand/gravel)'}[$('bromsSoil').value]||'Not evaluated';
 }
 function applyMode(){
   const sign=appMode==='sign';
@@ -3020,7 +3035,7 @@ manPart("p2","2. Input Reference",[
 {note:"The face axis often governs even though the diagonal has a smaller compression block, because the diagonal's longer lever arm to the corner bars more than compensates. Do not assume the diagonal is automatically critical."},
 
 {h3:"2.7.6 Broms soil parameters"},
-{nl:["The Broms inputs (c for cohesive; \u03c6 and \u03b3 for cohesionless) are <b>not</b> derived from the IBC soil class and have <b>no effect on the design</b>.", [["Used by:", "they feed only the reference comparison."], ["No geotechnical report:", "leave the Broms soil model at \u201cNot evaluated\u201d rather than entering assumed values \u2014 a reference check run on invented parameters is worse than no reference check."]]],c:"manWarn"},
+{nl:["The Broms inputs (c for cohesive; \u03c6 and \u03b3 for cohesionless) are <b>not</b> derived from the IBC soil class and have <b>no effect on the design</b>.", [["Used by:", "they feed only the reference comparison."], ["Folded:", "in the IBC mode the Broms panel is folded; click its heading to open it. In the LRFDLTS mode Broms is the design method and the panel stays open."], ["No geotechnical report:", "leave the Broms soil model at \u201cNot evaluated\u201d rather than entering assumed values \u2014 a reference check run on invented parameters is worse than no reference check."]]],c:"manWarn"},
 
 {h:"2.8 Shaft &amp; soil"},
 {tbl:{head:["Input","Units","Feeds","Notes"],rows:[
@@ -3033,7 +3048,7 @@ manPart("p2","2. Input Reference",[
  ["Soil class","\u2014","Fills S\u2081 and q<sub>allow</sub> together","See §2.7.2."],
  ["Lateral bearing, S\u2081","psf/ft","IBC embedment","Increases linearly with depth; the formula evaluates it at d/3 for the non-constrained case."],
  ["Allowable bearing, q<sub>allow</sub>","ksf","Soil bearing check at the shaft base","Compared against service axial over the base area."],
- ["Isolated 2\u00d7","\u2014","Multiplies S\u2081","See §2.7.3."],
+ ["Isolated 2\u00d7","\u2014","Multiplies S\u2081","See §2.7.3. With Yes, the S\u2081 used is worked under the S\u2081 input."],
  ["Constraint at grade","\u2014","Selects the embedment formula","See §2.7.4."],
  ["Concrete f\u2032<sub>c</sub>","psi","\u03b2\u2081, compression block, shear capacity, all anchor concrete limit states","4,000 psi typical for drilled shafts. \u03b2\u2081 begins reducing above 4,000 psi."],
  ["Reinforcement f<sub>y</sub>","psi","Bar force at yield in the P\u2013M analysis, tie shear capacity","60,000 psi typical (Grade 60)."],
@@ -5217,6 +5232,7 @@ function lppShowInputErrors(errs){
   if(errs.length){
     box.innerHTML='<b>Input error — results are not shown until this is fixed:</b><ul>'+errs.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
     box.classList.add('on'); wrap.classList.add('lpp-blocked');
+    if($('bromsPanel')&&errs.some(x=>/Broms|γ_sat|z_w/.test(x))) $('bromsPanel').open=true;   // LP10: an error in a folded input shows the input
   } else { box.innerHTML=''; box.classList.remove('on'); wrap.classList.remove('lpp-blocked'); }
 }
 function kdComponents(){
@@ -5244,6 +5260,7 @@ function lppSubs(root){
 }
 function lppSubsAll(){ document.querySelectorAll('.tabpage:not([data-page="report"]):not([data-page="manual"]),.col-in,#lppDash').forEach(lppSubs); }
 function calc(){
+  lppSoilHelp();   // LP10
   lppCalcIbc();
   if(codeMode==='lts') ltsCalc(); else ltsClear();
   lppGwNote();   // GWT (2026-12-22)
