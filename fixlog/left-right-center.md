@@ -19,3 +19,11 @@
 - **Before:** `<button id="roll" class="go">` below the table, its text naming the player and dice. **After:** `#roll` is a clear oval button over the table with the hint "Tap the table to roll" (hidden while rolling); whose turn it is and how many dice is plain text (`#turn`) below the table, not shown in Just dice.
 - **Storage:** no change.
 - **Check case:** tap the middle of the table in Full game and in Just dice: the dice roll; taps during a roll do nothing.
+
+## 2026-12-25 — PR: claude/lrc-swipe — swipe across the table to throw the dice   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** slide a finger across the table to roll; the faster the slide, the harder the throw.
+- **Where:** pointer listeners on `#stage` (above `$('roll').onclick`), `gentle()`, and `roll(faces,toss)` in `make3D()`.
+- **Before:** a tap rolled, always with the same motion. **After:** the last 0.1 s of the slide sets direction and power p (0 to 1); p sets the rim bounces (1 to 5), distance, hops, roll time (1.35 to 2.5 s) and knock volume. A plain tap or the keyboard still rolls, gently.
+- **Not changed:** the faces are drawn before the throw is animated, so swipe speed does not affect the odds (dot 3/6; L, C, R 1/6 each).
+- **Storage:** no change.
+- **Check case:** a slow slide gives a short roll with one rim bounce; a fast flick a longer one with several. A slide under 24 px counts as a tap.
