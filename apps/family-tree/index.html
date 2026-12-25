@@ -31,6 +31,7 @@ a{color:#7a3d10}
 ul{margin:4px 0;padding-left:20px}
 li{margin:5px 0}
 dialog{border:0;border-radius:14px;padding:20px;background:var(--paper);color:var(--ink);width:min(440px,calc(100vw - 28px));box-shadow:0 10px 40px #0006}
+dialog{max-height:calc(100dvh - 28px);overflow:auto}
 dialog::backdrop{background:#24301f99}
 dialog h2{margin:0 0 2px}
 dialog .rel{font-style:italic;margin-bottom:8px}
@@ -79,6 +80,30 @@ var PH={
  dom:['Domenico Lorenzo Ernandes and Francesca Arpaia',M+'04.jpg'],fra:['Francesca with her daughter Concetta',M+'21.jpg'],house:['The Ernandes home and workshop, Favignana',M+'14.jpg'],
  mim:['Mimma Ferrante',E+'mimma1.jpg'],gae:['Gaetano Onorio, her husband',E+'gaetano1.jpg'],
  dfe:['Domenico Ferrante',E+'domenicoferrante.jpg'],luc:['Luciana, his wife',E+'luciana2.jpg'],frn:['Franca Ferrante',E+'franca1.jpg']};
+/* sources: id: link text, address */
+var SR={
+ memoir:['Memoir by Orsolina\'s nephew (Italian)','https://www.ernandes.net/papa/index.htm'],
+ libya:['The families who left Libya (Italian)','http://www.ernandes.net/ricordi/rionelido/07-rientri.htm'],
+ peppino:['His page about his father\'s family (Italian)','http://www.ernandes.net/ricordi/rionelido/09-miopadre.htm'],
+ list44:['1944 refugee list, in a history of the islands (PDF, Italian)','https://www.favignana.com/michelegallitto/ilnovecentoegadino.pdf'],
+ exiles:['The exiles of Favignana (Italian)','https://www.favignana.com/michelegallitto/egadiierieoggi/Altri_patrioti_esiliati_a_favignana.html'],
+ mimma:['Obituary of Mimma Onorio, Rita\'s sister','https://obituaries.gloucestertimes.com/obituary/girolama-onorio-1082746826'],
+ anthony:['Obituary of Anthony Onorio, Rita\'s nephew','https://www.mcdonaldfs.com/obituaries/anthony-onorio'],
+ aNic:['Ancestry: Nicolo Lococo, son of Stefano and Antonia','https://www.ancestry.com/genealogy/records/results?firstName=nicolo&lastName=lococo&geo-lang=en'],
+ aRos:['Ancestry: a son of Nicolo Lococo and Rosalia Crivello','https://www.ancestry.com/genealogy/records/results?firstName=nicole&lastName=loscocco'],
+ aAng:['Ancestry: a daughter of Francesco LoCoco and Grazia Pizzo','https://www.ancestry.com/genealogy/records/results?firstName=angelica&lastName=locoti'],
+ aPiz:['Ancestry: Salvatore Pizzo, son of Gioacchino and Agata Angela','https://www.ancestry.com/genealogy/records/results?firstName=salvatore&lastName=pizzo'],
+ mhPer:['MyHeritage: Gaetano Peritore (possible match)','https://www.myheritage.com/names/gaetano_peritore'],
+ gPer:['Geneanet: the Peritore surname and Licata','https://en.geneanet.org/genealogy/peritore/PERITORE'],
+ gErn:['Geneanet: Ernandes of Favignana','https://it.geneanet.org/fonds/individus/?go=1&nom=ERNANDES&place__0__=Favignana%2C+91023&size=50'],
+ gMan:['Geneanet: Maria Manuguerra, wife of Nicola Ernandes','https://en.geneanet.org/fonds/individus/?go=1&nom=MANUGUERRA&place__0__=Favignana-Sicile-Italie&size=50'],
+ port:['About Porticello','https://en.wikipedia.org/wiki/Porticello,_Sicily'],
+ flav:['About Santa Flavia','https://en.wikipedia.org/wiki/Santa_Flavia'],
+ favi:['About Favignana','https://en.wikipedia.org/wiki/Favignana']};
+var LK={gino:['port'],maria:['libya'],franc:['aAng','port'],graz:['aAng','flav'],marg:['libya','mimma','anthony','list44'],marp:['libya','gPer'],
+ nic:['aNic','aRos','port'],ros:['aRos','port'],gio:['aPiz','flav'],aga:['aPiz','flav'],gab:['memoir','libya','mimma','list44'],ors:['memoir','libya','peppino','mimma','list44'],
+ gae:['mhPer','gPer'],mpe:['mhPer','gPer'],ste:['aNic','port'],ant:['aNic','port'],mic:['list44'],dom:['memoir','peppino','gErn'],fra:['memoir','peppino','favi'],
+ nie:['memoir','gErn'],man:['gMan','gErn'],nia:['memoir','exiles'],urs:['memoir'],sal:['memoir','exiles']};
 /* id: first line, second line, x, y, child id, relation to Mario, confirmed?, notes, photos */
 var P={
  me:['Mario','LoCoco',550,1640,null,'Where this tree starts',1,'',[]],
@@ -130,7 +155,7 @@ Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1300)return;
  for(var i=0;i<9;i++){var x=p[2]+(rnd()-.5)*230,y=p[3]+(rnd()-.5)*160,r=rnd()*360;
   el('path',{d:'M0 0C8 -14 26 -14 34 0C26 14 8 14 0 0Z',fill:['#6f9a55','#7fa963','#5f8a48'][i%3],transform:'translate('+x.toFixed(0)+' '+y.toFixed(0)+') rotate('+r.toFixed(0)+')'},lv)}});
 var card=document.getElementById('card');
-function link(id){var a=document.createElement('a');a.href=PH[id][1];a.target='_blank';a.rel='noopener';a.textContent=PH[id][0];return a}
+function link(id){var r=PH[id]||SR[id],a=document.createElement('a');a.href=r[1];a.target='_blank';a.rel='noopener';a.textContent=r[0];return a}
 function list(ids){var u=document.createElement('ul');ids.forEach(function(i){var l=document.createElement('li');l.appendChild(link(i));u.appendChild(l)});return u}
 function para(t,c){var e=document.createElement('p');e.textContent=t;if(c)e.className=c;return e}
 function name(p){return (p[0]+' '+p[1]).replace('Domenico L.','Domenico Lorenzo')}
@@ -139,6 +164,7 @@ function open(k){var p=P[k],B=document.getElementById('cb');
  B.textContent='';if(!p[6])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));
  if(p[7])B.appendChild(para(p[7]));else if(k!=='me')B.appendChild(para('Name confirmed by the family. No dates or stories yet.'));
  if(p[8].length){var h=document.createElement('h3');h.textContent='Photos';B.appendChild(h);B.appendChild(list(p[8]))}
+ if(LK[k]){var h2=document.createElement('h3');h2.textContent='Links';B.appendChild(h2);B.appendChild(list(LK[k]))}
  card.showModal()}
 Object.keys(P).forEach(function(k){var p=P[k];
  var e=el('g',{'class':'p'+(p[6]?'':' q'),tabindex:0,role:'button','aria-label':name(p)+', '+p[5]+(p[6]?'':', to confirm')});
