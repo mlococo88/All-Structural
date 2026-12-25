@@ -55,3 +55,8 @@
 - **Why (engineer, 2026-12-25):** the stories should be read to people, so they don't have to read them.
 - **Where:** `index.html`: `narrate()`, called from `story()`; `hush()` stops the voice when the card closes, changes or the page is left. It uses the browser's own speech voice (no library, no audio file), so edits to `stories.js` are read as written.
 - **Check case:** Gino, "Read Gino's story", "Listen to the story": the paragraph being read is highlighted; Pause, then "Keep listening" continues at the same sentence; Close stops the voice.
+
+## 2026-12-25 — PR: claude/family-tree-gino-story — a fuller story for Gino   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** Gino's story should have the same level of detail as Maria's, without making anything up or filling it with names. The ending, that how they met is theirs to tell, stays as it is (engineer's choice).
+- **Where:** `stories.js`, `gino`: four new chapters (the twelve fishing families of 1772, the king and the Porticello church, the boy who lived, the D'Acquisto brothers) and more in the rest, from dates already in `people.js` and the local histories listed under the story. Doubtful points are worded as doubtful (the Crivello line; which people the 1772 surnames were).
+- **Check case:** Gino's story has ten chapters and ends with "you'll have to ask him."
