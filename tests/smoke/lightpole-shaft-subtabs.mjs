@@ -4,7 +4,7 @@
 //   - first visit: sub-tab 1 · Forces, no key stored; the summary strip and the bar are second on the Shaft page (after the
 //     combination-view bar); IBC: four sub-tabs, LRFDLTS: three (no soil bearing check in that mode);
 //   - each sub-tab shows only its own cards / blocks; every output element of the Shaft page is shown in exactly one sub-tab;
-//   - the strip: the embedment depth = the engine's d (L in the LRFDLTS mode); the soil bearing D/C = that check in the check panel;
+//   - the strip: the embedment depth = the engine's d (L in the LRFDLTS mode); the soil bearing D/C = the larger of the soil bearing and soil torsion checks in the check panel;
 //     4 · Reinforcement (LPGD, 2026-11-23) = the largest STRENGTH D/C of the check panel (shaft flexure, shear, torsion threshold,
 //     shear tie spacing of a manual cage) with its name, then "Detailing OK" or "Detailing NG (the failed limits)" for the minimum /
 //     maximum steel, bar clear spacing, tie spacing and tie size; the node is marked NG when any of them fails (case detail_ng: the
@@ -132,7 +132,7 @@ for (const [name, mut] of Object.entries(CASES)) {
       // strip values = the engine / the check panel
       { const S = await o.p.evaluate(SNAP), st = Object.fromEntries(S.strip.map(n => [n.k, n])), si = S.sign && S.posts === 2 ? S.sel - 1 : 0, lab = S.sign ? ' · P' + (si + 1) : '';
         const it = re => S.items.filter(i => re.test(i.name) && (lts || i.name.endsWith(lab) || !S.sign) && i.dc != null);
-        const reo = it(/^(Shaft flexure|Shaft shear|Longitudinal steel|Bar clear spacing|Tie s|Shaft torsion ≤)/), bear = it(/^Soil bearing/);
+        const reo = it(/^(Shaft flexure|Shaft shear|Longitudinal steel|Bar clear spacing|Tie s|Shaft torsion ≤)/), bear = it(/^Soil (bearing|torsion)/);   // LP14: the sub-tab holds both checks, the strip shows the larger D/C
         const dEng = lts ? S.d : S.d[si], dStrip = num((st.embed.v.match(/= ([\d.,]+) ft/) || [])[1]);
         check(near(dStrip, dEng), `strip, 2 · Embedment: "${st.embed.v}" = the engine's ${lts ? 'L' : 'd'} ${dEng.toFixed(2)} ft`);
         const g = L => L.reduce((a, b) => b.dc > a.dc ? b : a, L[0]);
