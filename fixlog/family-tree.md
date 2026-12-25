@@ -83,3 +83,11 @@
 - **Why (engineer, 2026-12-25):** he wants the film to show the photo of his great-grandparents when Orsolina crosses to Libya; it was on screen for about four seconds.
 - **Where:** `film-scenes.js`: the 1918 scene has `hold:5` (seconds kept on screen after the last sentence), and the photo (`clip_image016.jpg`) starts .3 s into the sentence instead of .8. `film-times.js`, `film-voice.mp3` and `film-music.mp3` made again to match; every later scene starts 5 s later and nothing else moved.
 - **Check case:** the film is 6:29 (was 6:24); the photo stays from about 3:18 to 3:28; all 74 sentences and 28 photos still play in order.
+
+## 2026-12-25 — PR: claude/family-tree-tonnara — second film, The Last Haul   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** his father likes Nicolò Lo Coco's book *L'ultima levata* on the Solanto tuna trap; make a film like Two Shores on its contents, 5 to 10 minutes, linked from the site.
+- **Where:** new `solanto.html`, `solanto-scenes.js` (script, drawings, photo addresses), `solanto-times.js`, `solanto-voice.mp3`, `solanto-music.mp3`; `index.html` has a second film button.
+- **Shared by both films now:** `film-kit.js` (drawing pieces, moved out of `film-scenes.js` unchanged), `film-player.js` and `film.css` (moved out of `film.html`), `film-draw.js` (new movements `route`, `slide`, `haul`, `stream`, `near`, `smoke`; `leave` and `away` may start on a given sentence). A film gives the player `side` (label by family side) and `line` (years to places on the timeline), and may give a scene a list of `names`.
+- **Rules used:** the book is in copyright, so its facts are told in new words, with no passages from it and no pictures from it, and the end card names the book and links to it. A few facts come from elsewhere: Queen Bianca's flight and the king's net of 1799 from local histories, the births and weddings at Solanto from Gino's own tree. The crew list says only what the book prints; it does not say how those Lo Cocos are related to the family.
+- **Pictures:** public-domain prints and openly licensed photographs, linked from Wikimedia Commons, and one from the Ernandes memoir. A picture that does not load is skipped.
+- **Check case:** the film has 23 scenes, 89 sentences and 9 pictures, 7 minutes 43 seconds; `film.html` still plays its 74 sentences and 28 photos.
