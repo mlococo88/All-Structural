@@ -21,11 +21,15 @@ p{margin:6px 0}
 .key i.q{border:2px dashed var(--ask)}
 .box{overflow-x:auto;-webkit-overflow-scrolling:touch}
 #tree{display:block;width:100%;max-width:2100px;margin:4px auto 0;height:auto}
-.big #tree{width:1752px;max-width:none}
 .size{text-align:center}.size button{margin-top:10px;padding:8px 16px}
 .p.k rect{fill:#dcebc6;stroke:#5f8a48;stroke-width:2.5}
 .p.k text{font-size:24px}
 button.t{background:none;color:#7a3d10;padding:2px 0;margin:0;text-decoration:underline;border-radius:0}
+.pick{display:flex;justify-content:center;margin:10px 12px 0}
+.pick button{margin:0;padding:8px 14px;border-radius:0;background:var(--paper);color:var(--ink);border:2px solid #5b4128;border-left-width:0}
+.pick button:first-child{border-left-width:2px;border-radius:8px 0 0 8px}.pick button:last-child{border-radius:0 8px 8px 0}
+.pick button[aria-pressed=true]{background:#5b4128;color:#fff}
+.line .kin,.dad [data-s=m],.mom [data-s=d]{display:none}
 .p{cursor:pointer}
 .p rect{fill:var(--paper);stroke:var(--line);stroke-width:3}
 .p.q rect{stroke:var(--ask);stroke-dasharray:10 7}
@@ -50,11 +54,13 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <body>
 <header>
 <h1>The LoCoco and Peritore Family Tree</h1>
-<p>From Porticello, Licata and Favignana, through Tripoli, to Massachusetts. Tap a name for its story.</p>
+<p>From Porticello, Licata and Favignana, through Tripoli, to Massachusetts. Tap a name for everything known about them.</p>
 <div class="key"><span><i></i>Confirmed by the family</span><span><i class="g"></i>Brothers, sisters and their children</span><span><i class="q"></i>Found online, to confirm</span></div>
 </header>
 <main>
-<p style="text-align:center"><a href="whole-tree.html">See all 403 people in Gino's own tree</a></p>
+<div class="pick" role="group" aria-label="Who to show"><button type="button" data-v="line">Just my line</button><button type="button" data-v="all">Everyone</button></div>
+<div class="pick" role="group" aria-label="Which side"><button type="button" data-w="">Both sides</button><button type="button" data-w="dad">Dad's side</button><button type="button" data-w="mom">Mom's side</button></div>
+<p style="text-align:center"><a href="whole-tree.html">Go further back: all 404 people in Gino's tree</a></p>
 <div class="size"><button id="zoom" type="button">See the whole tree</button></div>
 <div class="box" id="box"><svg id="tree" viewBox="-60 290 2920 1940" role="group" aria-label="Family tree: Mario LoCoco at the trunk, his ancestors in the branches above"></svg></div>
 <section>
@@ -75,13 +81,14 @@ footer{max-width:900px;margin:30px auto;padding:0 18px;font-size:15px}
 <li><a href="https://www.favignana.com/michelegallitto/ilnovecentoegadino.pdf">Michele Gallitto's history of the Egadi islands</a> (PDF, in Italian): a 1944 refugee list naming Gabriele Ferrante, son of Michele.</li>
 <li><a href="https://www.favignana.com/michelegallitto/egadiierieoggi/Altri_patrioti_esiliati_a_favignana.html">Gallitto on the exiles of Favignana</a> (in Italian): Salvatore Arpaia and his son Nicola.</li>
 <li><a href="https://www.italiangenealogy.com/forum/topic/38106">A researcher's notes on the Ferrante and Mercurio families</a>: Gabriele's probable parents and grandparents.</li>
-<li><a href="whole-tree.html">Gino LoCoco's own family tree on Ancestry</a>, all 403 people: the LoCoco, Crivello, Pizzo and D'Acquisto side.</li>
+<li><a href="whole-tree.html">Gino LoCoco's own family tree on Ancestry</a>, all 404 people: the LoCoco, Crivello, Pizzo and D'Acquisto side.</li>
 <li>Gloucester Daily Times obituaries, online family trees, and the family's own memory.</li>
 </ul>
 </section>
 </main>
 <footer>Nothing here has been checked against original birth or marriage records yet. Last updated December 25, 2026.</footer>
 <dialog id="card" aria-labelledby="cn"><h2 id="cn"></h2><p class="rel" id="cr"></p><div id="cb"></div><button id="cx">Close</button></dialog>
+<script src="people.js"></script>
 <script>
 (function(){
 var E='https://www.ernandes.net/ricordi/rionelido/ferrante/',M='https://www.ernandes.net/papa/clip_image0';
@@ -178,9 +185,11 @@ function el(n,a,par){var e=document.createElementNS(NS,n);for(var k in a)e.setAt
 var s=7;function rnd(){s=(s*16807)%2147483647;return s/2147483647}
 el('ellipse',{cx:1522,cy:2172,rx:1050,ry:40,fill:'#b9cfa0'});
 var g=el('g',{});
+function side(k){while(P[k]&&P[k][4]&&P[k][4]!=='me')k=P[k][4];return k==='gino'?'d':k==='maria'?'m':''}
+function kside(k){while(K[k])k=K[k][3];return side(k)}
 var greens=['#a9c78c','#b8d29b','#9bbd80','#c3daa8','#aecb93'];
 Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1550)return;
- for(var i=0;i<7;i++)el('circle',{cx:(p[2]+(rnd()-.5)*210).toFixed(0),cy:(p[3]+(rnd()-.5)*150).toFixed(0),r:(55+rnd()*45).toFixed(0),fill:greens[Math.floor(rnd()*5)]},g)});
+ for(var i=0;i<7;i++)el('circle',{cx:(p[2]+(rnd()-.5)*210).toFixed(0),cy:(p[3]+(rnd()-.5)*150).toFixed(0),r:(55+rnd()*45).toFixed(0),fill:greens[Math.floor(rnd()*5)],'data-s':side(k)},g)});
 var W={1:62,2:40,3:26,4:17,5:11,6:7};
 function depth(k){var d=0;while(P[k][4]){k=P[k][4];d++}return d}
 var bark='#7a5636',b=el('g',{fill:bark});
@@ -191,11 +200,11 @@ Object.keys(P).forEach(function(k){var p=P[k];if(!p[4])return;var c=P[p[4]],d=de
   var x=u*u*u*x0+3*u*u*t*x0+3*u*t*t*x1+t*t*t*x1,y=u*u*u*y0+3*u*u*t*my+3*u*t*t*my+t*t*t*y1;
   var dx=6*u*t*(x1-x0),dy=3*u*u*(my-y0)+3*t*t*(y1-my),h=Math.sqrt(dx*dx+dy*dy)||1,w=(w0+(w1-w0)*t)/2;
   L.push((x-dy/h*w).toFixed(1)+' '+(y+dx/h*w).toFixed(1));R.unshift((x+dy/h*w).toFixed(1)+' '+(y-dx/h*w).toFixed(1))}
- el('path',{d:'M'+L.concat(R).join('L')+'Z'},b)});
+ el('path',{d:'M'+L.concat(R).join('L')+'Z','data-s':side(k)},b)});
 var lv=el('g',{});
 Object.keys(P).forEach(function(k){var p=P[k];if(p[3]>1550)return;
  for(var i=0;i<9;i++){var x=p[2]+(rnd()-.5)*230,y=p[3]+(rnd()-.5)*160,r=rnd()*360;
-  el('path',{d:'M0 0C8 -14 26 -14 34 0C26 14 8 14 0 0Z',fill:['#6f9a55','#7fa963','#5f8a48'][i%3],transform:'translate('+x.toFixed(0)+' '+y.toFixed(0)+') rotate('+r.toFixed(0)+')'},lv)}});
+  el('path',{d:'M0 0C8 -14 26 -14 34 0C26 14 8 14 0 0Z',fill:['#6f9a55','#7fa963','#5f8a48'][i%3],transform:'translate('+x.toFixed(0)+' '+y.toFixed(0)+') rotate('+r.toFixed(0)+')','data-s':side(k)},lv)}});
 /* brothers, sisters and their children. id: name, x, y, attached to, who they are, certain?, notes, photos, links */
 var K={
  vinf:['Vincenza',1650,1180,'gab','Gabriele\'s sister',0,'Probable. Born about 1899 on Favignana; married Pietro Mercurio, a sailor, there in 1927.',[],['mercF']],
@@ -210,7 +219,7 @@ var K={
  salf:['Salvatore',230,1414,'franc','Francesco\'s brother',1,'',[],[]],
  marf:['Mariano',230,1458,'franc','Francesco\'s brother',1,'',[],[]],
  fraf:['Francesco',230,1502,'franc','Francesco\'s brother',1,'',[],[]],
- giuf:['Giuseppe',230,1546,'franc','Francesco\'s brother',1,'Married Rosa Sanfilippo. They had nine children.',[],[]],
+ giuf:['Giuseppe',230,1546,'franc','Francesco\'s brother',1,'Married Rosa Sanfilippo. They had ten children.',[],[]],
  gaef:['Gaetano',230,1590,'franc','Francesco\'s brother',1,'',[],[]],
  nico:['Nicola',230,1634,'franc','Francesco\'s brother',1,'',[],['aRos']],
  sebf:['Sebastiano',230,1678,'franc','Francesco\'s brother',1,'',[],[]],
@@ -224,6 +233,7 @@ var K={
  gn7:['Angela',30,1634,'giuf','Daughter of Giuseppe LoCoco and Rosa Sanfilippo',1,'',[],[]],
  gn8:['M. Antonia',30,1678,'giuf','Daughter of Giuseppe LoCoco and Rosa Sanfilippo',1,'',[],[]],
  gn9:['Giuseppina',30,1722,'giuf','Daughter of Giuseppe LoCoco and Rosa Sanfilippo',1,'',[],[]],
+ gn10:['Salvatore',30,1766,'giuf','Son of Giuseppe LoCoco and Rosa Sanfilippo',1,'',[],[]],
  agap:['Agata',1395,1376,'graz','Grazia\'s sister',1,'Born June 24, 1908 in Milwaukee, Wisconsin.',[],[]],
  giup:['Giuseppina',1395,1432,'graz','Grazia\'s sister',1,'Born in the United States. Married a Francesco LoCoco. Died in San Diego, California.',[],[]],
  salp:['Salvatore',1395,1528,'graz','Grazia\'s brother',1,'Born in the United States; died in Porticello. His wife was Rosa.',[],['aPiz']],
@@ -254,56 +264,93 @@ var K={
  giov:['Giovanni',2560,826,'fra','Francesca Arpaia\'s brother',1,'',[],['trip5']],
  sala:['Salvatore',2732,826,'giov','Son of Giovanni Arpaia',1,'Born in 1914 and named like his great-grandfather. In 2006, at 92, he was still working his land on Favignana.',[],['trip5']]};
 /* the same people on the whole-tree page */
-var BIG={scr:'245589',gsp:'181441',spz:'666055',gvi:'666184',ada:'675066',ata:'955575',nlo:'960743',ata2:'252170',ziz:'181730',lcr:'880283',csa:'880139',msp:'880441',abu:'114137',ipz:'666831',gbu:'667205',avi:'666277',sca:'666338',gda:'298547',asc:'231479',sta:'300660',gco:'300661',gino:'559923',franc:'656853',graz:'650483',nic:'672485',ros:'672486',gio:'665401',aga:'665576',ste:'673725',ant:'673866',rosd:'404480',ang:'404481',nicg:'836127',antg:'832530',steg:'837272',nico:'868342',giuf:'868010',fraf:'868153',salf:'867936',marf:'868099',gaef:'868239',sebf:'868398',antf:'868467',stef:'867816',salp:'253383',agap:'253386',giup:'253382',gaep:'253384',gn1:'619809',gn2:'620542',gn3:'620625',gn4:'620726',gn5:'620796',gn6:'620910',gn7:'620975',gn8:'621037',gn9:'621104',gp1:'864311',gp2:'864422',sp1:'781233',sp2:'827053'};
+var BIG={scr:'245589',gsp:'181441',spz:'666055',gvi:'666184',ada:'675066',ata:'955575',nlo:'960743',ata2:'252170',ziz:'181730',lcr:'880283',csa:'880139',msp:'880441',abu:'114137',ipz:'666831',gbu:'667205',avi:'666277',sca:'666338',gda:'298547',asc:'231479',sta:'300660',gco:'300661',gino:'559923',franc:'656853',graz:'650483',nic:'672485',ros:'672486',gio:'665401',aga:'665576',ste:'673725',ant:'673866',rosd:'404480',ang:'404481',nicg:'836127',antg:'832530',steg:'837272',nico:'868342',giuf:'868010',fraf:'868153',salf:'867936',marf:'868099',gaef:'868239',sebf:'868398',antf:'868467',stef:'867816',salp:'253383',agap:'253386',giup:'253382',gaep:'253384',gn1:'619809',gn2:'620542',gn3:'620625',gn4:'620726',gn5:'620796',gn6:'620910',gn7:'620975',gn8:'621037',gn9:'621104',gn10:'900001',gp1:'864311',gp2:'864422',sp1:'781233',sp2:'827053'};
 var DAD='scr gsp spz gvi ada ata nlo ata2 ziz lcr csa msp abu ipz gbu avi sca gda asc sta gco franc gio aga ant'.split(' ');
 var card=document.getElementById('card');
 function link(id){var r=PH[id]||SR[id],a=document.createElement('a');a.href=r[1];a.target='_blank';a.rel='noopener';a.textContent=r[0];return a}
 function list(ids){var u=document.createElement('ul');ids.forEach(function(i){var l=document.createElement('li');l.appendChild(link(i));u.appendChild(l)});return u}
 function para(t,c){var e=document.createElement('p');e.textContent=t;if(c)e.className=c;return e}
 function name(p){return (p[0]+' '+p[1]).replace('Domenico L.','Domenico Lorenzo')}
+function up(k){var d=0;while(P[k][4]){k=P[k][4];d++}return d}
+function sexOf(k){if(BIG[k])return FP[BIG[k]][2];if(P[k])return /mother|Mother/.test(P[k][5])?'F':'M';return /sister|daughter/i.test(K[k][4])?'F':'M'}
+var FP={};Object.keys(window.FamilyPeople.people).forEach(function(i){FP[i.slice(1)]=window.FamilyPeople.people[i]});
+/* tappable name, with a few words after it */
+function tap(k,t){var l=document.createElement('li'),b=document.createElement('button');b.className='t';b.type='button';b.textContent=P[k]?name(P[k]):K[k][0];b.onclick=function(){P[k]?open(k):kin(k)};l.appendChild(b);if(t)l.appendChild(document.createTextNode(t));return l}
+function group(t,ids,B){if(!ids.length)return;heads(t,B);var u=document.createElement('ul');ids.forEach(function(k){u.appendChild(tap(k))});B.appendChild(u)}
+/* the steps from this person down to Mario */
+function chain(k,B){if(k==='me')return;heads('How they connect to Mario',B);var u=document.createElement('ul'),w;
+ while(K[k]){w=K[K[k][3]];u.appendChild(tap(k,', '+(w?(sexOf(k)==='F'?'daughter':'son')+' of '+w[0]:(/half/.test(K[k][4])?'half-':'')+(sexOf(k)==='F'?'sister':'brother')+' of '+name(P[K[k][3]]))));k=K[k][3]}
+ while(P[k][4]){u.appendChild(tap(k,', '+(sexOf(k)==='F'?'mother':'father')+' of '+name(P[P[k][4]])));k=P[k][4]}B.appendChild(u)}
+/* dates, life events and records from Gino's tree */
+function facts(k,B,own){var f=BIG[k]&&FP[BIG[k]];if(!f)return;
+ if(!own){var b=[f[3],f[4]].filter(Boolean).join(', '),d=[f[5],f[6]].filter(Boolean).join(', ');if(b)B.appendChild(para('Born: '+b));if(d)B.appendChild(para('Died: '+d))}
+ var L=f[12].filter(function(t){return !(own&&/^Reached|^Married Agata/.test(t))});
+ if(L.length){heads('Life',B);var u=document.createElement('ul');L.forEach(function(t){var l=document.createElement('li');l.textContent=t;u.appendChild(l)});B.appendChild(u)}
+ if(f[13].length)B.appendChild(para('Records on Ancestry (Gino\'s login needed to see them): '+f[13].join(', ')+'.'))}
+function site(u){return /findagrave/.test(u)?'Find a Grave page':/geneanet/.test(u)?'Geneanet page (another researcher\'s tree)':/geni\.com/.test(u)?'Geni page (another researcher\'s tree)':/legacy|dolan|newspapers/.test(u)?'Obituary':'Link'}
+function links(k,ids,B){var f=BIG[k]&&FP[BIG[k]],extra=f?f[11].map(function(u){return [site(u),u]}):[],n=P[k]?[P[k][0],P[k][1]]:f?[f[0],f[1]]:null;
+ if(f&&(f[3]||f[5])||P[k]&&!BIG[k]&&k!=='maria'&&k!=='me'&&n[1].charAt(0)!=='(')extra.push(['Look for more records on FamilySearch (free account)','https://www.familysearch.org/en/search/record/results?q.givenName='+encodeURIComponent(f?f[0]:n[0])+'&q.surname='+encodeURIComponent(f?f[1]:n[1])]);
+ if(!ids.length&&!extra.length)return;heads('Links',B);var u=ids.length?list(ids):document.createElement('ul');
+ extra.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x[1];a.target='_blank';a.rel='noopener';a.textContent=x[0];l.appendChild(a);u.appendChild(l)});B.appendChild(u)}
 function open(k){var p=P[k],B=document.getElementById('cb');
- document.getElementById('cn').textContent=name(p);document.getElementById('cr').textContent=p[5]+(p[4]&&k!=='gino'&&k!=='maria'?', parent of '+name(P[p[4]]):'');
+ document.getElementById('cn').textContent=name(p);document.getElementById('cr').textContent=k==='me'?p[5]:'Mario\'s '+window.FamilyKin(up(k),0,sexOf(k));
  B.textContent='';if(!p[6])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));
  if(p[7])B.appendChild(para(p[7]));else if(k!=='me'&&DAD.indexOf(k)<0)B.appendChild(para('Name confirmed by the family. No dates or stories yet.'));
+ if(p[8].length){heads('Photos',B);B.appendChild(list(p[8]))}
+ facts(k,B,!!p[7]);
+ var pk=Object.keys(P),kk=Object.keys(K);
+ group('Parents',pk.filter(function(i){return P[i][4]===k}),B);
+ if(p[4]){group(sexOf(k)==='F'?'Husband':'Wife',k==='gino'?['maria']:k==='maria'?['gino']:pk.filter(function(i){return i!==k&&P[i][4]===p[4]}),B);
+  if(p[4]!=='me')group('Children',[p[4]].concat(kk.filter(function(i){return K[i][3]===p[4]&&!(i==='micf'&&k==='ors')&&!(i==='rosd'&&k==='graz')})),B)}
+ group('Brothers and sisters',kk.filter(function(i){return K[i][3]===k}),B);
+ chain(k,B);links(k,LK[k]||[],B);
  if(DAD.indexOf(k)>=0)B.appendChild(para('From Gino\'s own family tree on Ancestry.'));
- if(p[8].length){var h=document.createElement('h3');h.textContent='Photos';B.appendChild(h);B.appendChild(list(p[8]))}
- if(LK[k]){var h2=document.createElement('h3');h2.textContent='Links';B.appendChild(h2);B.appendChild(list(LK[k]))}
- kids(k,B);whole(k,B);card.showModal();card.scrollTop=0}
+ whole(k,B);if(!card.open)card.showModal();card.scrollTop=0}
 function whole(k,B){if(!BIG[k])return;heads('More family',B);var e=document.createElement('p'),a=document.createElement('a');a.href='whole-tree.html#p'+BIG[k];a.textContent='See '+(P[k]?name(P[k]):K[k][0])+' in Gino\'s whole tree';e.appendChild(a);B.appendChild(e)}
 function heads(t,B){var h=document.createElement('h3');h.textContent=t;B.appendChild(h)}
-function kids(k,B){var g=Object.keys(K).filter(function(i){return K[i][3]===k});if(!g.length)return;
- heads(K[k]?'Children':'Brothers and sisters',B);var u=document.createElement('ul');
- g.forEach(function(i){var l=document.createElement('li'),b=document.createElement('button');b.className='t';b.textContent=K[i][0];b.onclick=function(){kin(i)};l.appendChild(b);u.appendChild(l)});B.appendChild(u)}
-function kin(k){var q=K[k],B=document.getElementById('cb');
- document.getElementById('cn').textContent=q[0];document.getElementById('cr').textContent=q[4];B.textContent='';
+function kin(k){var q=K[k],B=document.getElementById('cb'),n=0,j=k;while(K[j]){n++;j=K[j][3]}
+ document.getElementById('cn').textContent=BIG[k]?(FP[BIG[k]][0]+' '+FP[BIG[k]][1]):q[0];
+ document.getElementById('cr').textContent='Mario\'s '+window.FamilyKin(up(j)+1,n,sexOf(k))+'. '+q[4]+'.';B.textContent='';
  if(!q[5])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));if(q[6])B.appendChild(para(q[6]));
- kids(k,B);if(q[7].length){heads('Photos',B);B.appendChild(list(q[7]))}if(q[8].length){heads('Links',B);B.appendChild(list(q[8]))}
- if(BIG[k]&&!q[6])B.appendChild(para('From Gino\'s own family tree on Ancestry.'));whole(k,B);
+ if(q[7].length){heads('Photos',B);B.appendChild(list(q[7]))}
+ facts(k,B,/Born|born|Died|died/.test(q[6]));
+ var kk=Object.keys(K);group('Children',kk.filter(function(i){return K[i][3]===k}),B);
+ group('Brothers and sisters',(P[q[3]]?[q[3]]:[]).concat(kk.filter(function(i){return i!==k&&K[i][3]===q[3]})),B);
+ chain(k,B);links(k,q[8],B);if(BIG[k])B.appendChild(para(BIG[k]==='900001'?'From his brother Stefano\'s obituary.':'From Gino\'s own family tree on Ancestry.'));whole(k,B);
  if(!card.open)card.showModal();card.scrollTop=0}
 var tw=el('g',{fill:'none',stroke:'#7a5636','stroke-width':5,'stroke-linecap':'round'});
 Object.keys(K).forEach(function(k){var q=K[k],a=P[q[3]],c=K[q[3]],x0,y0,x1,left;
  if(a){x0=a[2];y0=a[3]-62}else{x0=c[1]+(q[1]<c[1]?-66:66);y0=c[2]}
  left=q[1]<x0;x1=q[1]+(left?60:-60);
- el('path',{d:'M'+x0+' '+y0+'C'+((x0+x1)/2)+' '+y0+' '+((x0+x1)/2)+' '+q[2]+' '+x1+' '+q[2]},tw)});
+ el('path',{d:'M'+x0+' '+y0+'C'+((x0+x1)/2)+' '+y0+' '+((x0+x1)/2)+' '+q[2]+' '+x1+' '+q[2],'class':'kin','data-s':kside(k)},tw)});
 Object.keys(K).forEach(function(k){var q=K[k];
- var e=el('g',{'class':'p k'+(q[5]?'':' q'),tabindex:0,role:'button','aria-label':q[0]+', '+q[4]+(q[5]?'':', to confirm')});
+ var e=el('g',{'class':'p k kin'+(q[5]?'':' q'),'data-s':kside(k),tabindex:0,role:'button','aria-label':q[0]+', '+q[4]+(q[5]?'':', to confirm')});
  el('rect',{x:q[1]-70,y:q[2]-19,width:140,height:38,rx:19},e);
  var t=el('text',{x:q[1],y:q[2]+8},e);t.textContent=q[0];
  if(q[7].length)el('circle',{cx:q[1]+60,cy:q[2]-15,r:8,fill:'#5b4128'},e);
  e.addEventListener('click',function(){kin(k)});
  e.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '){v.preventDefault();kin(k)}})});
 Object.keys(P).forEach(function(k){var p=P[k];
- var e=el('g',{'class':'p'+(p[6]?'':' q'),tabindex:0,role:'button','aria-label':name(p)+', '+p[5]+(p[6]?'':', to confirm')});
+ var e=el('g',{'class':'p'+(p[6]?'':' q'),'data-s':side(k),tabindex:0,role:'button','aria-label':name(p)+', '+p[5]+(p[6]?'':', to confirm')});
  el('rect',{x:p[2]-86,y:p[3]-43,width:172,height:86,rx:18},e);
  var a=el('text',{x:p[2],y:p[3]-6},e);a.textContent=p[0];if(p[0].length>10)a.setAttribute('style','font-size:25px');
  var t=el('text',{x:p[2],y:p[3]+27,'class':'l'},e);t.textContent=p[1];if(p[1].length>9)t.setAttribute('style','font-size:'+(p[1].length>12?21:p[1].length>10?23:25)+'px');
  if(p[8].length){var c=el('g',{fill:'#5b4128'},e);el('circle',{cx:p[2]+80,cy:p[3]-38,r:19},c);el('rect',{x:p[2]+69,y:p[3]-44,width:22,height:15,rx:3,style:'fill:#fff;stroke:none'},c);el('circle',{cx:p[2]+80,cy:p[3]-36.5,r:4.5},c)}
  e.addEventListener('click',function(){open(k)});
  e.addEventListener('keydown',function(v){if(v.key==='Enter'||v.key===' '){v.preventDefault();open(k)}})});
-var bx=document.getElementById('box'),zb=document.getElementById('zoom');
-function big(on){bx.classList.toggle('big',on);zb.textContent=on?'See the whole tree':'Make it bigger';if(on)bx.scrollLeft=949-bx.clientWidth/2}
-if(window.innerWidth<900)big(true);else zb.parentNode.hidden=true;
-zb.onclick=function(){big(!bx.classList.contains('big'))};
+var bx=document.getElementById('box'),zb=document.getElementById('zoom'),who='line',wh='',VW=[0,1];
+function big(on){bx.classList.toggle('big',on);zb.textContent=on?'Fit it to the screen':'Make it bigger';
+ svg.style.width=on?VW[1]*.6+'px':'';svg.style.maxWidth=on?'none':VW[1]*.72+'px';if(on)bx.scrollLeft=(1522-VW[0])*.6-bx.clientWidth/2}
+function view(){var x0=1e9,x1=-1e9,y0=1e9;
+ function seen(sd){return !sd||wh===''||(wh==='dad'?'d':'m')===sd}
+ Object.keys(P).forEach(function(k){if(seen(side(k))){x0=Math.min(x0,P[k][2]-(side(k)?150:100));x1=Math.max(x1,P[k][2]+(side(k)?205:100));y0=Math.min(y0,P[k][3]-150)}});
+ if(who==='all')Object.keys(K).forEach(function(k){if(seen(kside(k))){x0=Math.min(x0,K[k][1]-85);x1=Math.max(x1,K[k][1]+85)}});
+ VW=[x0,x1-x0];svg.setAttribute('viewBox',x0+' '+y0+' '+(x1-x0)+' '+(2230-y0));svg.setAttribute('class',(who==='line'?'line ':'')+wh);
+ document.querySelectorAll('.pick button').forEach(function(b){b.setAttribute('aria-pressed',String(b.hasAttribute('data-v')?b.getAttribute('data-v')===who:b.getAttribute('data-w')===wh))});
+ big(bx.classList.contains('big'))}
+document.querySelectorAll('.pick button').forEach(function(b){b.onclick=function(){if(b.hasAttribute('data-v'))who=b.getAttribute('data-v');else wh=b.getAttribute('data-w');view()}});
+if(window.innerWidth<900)bx.classList.add('big');else zb.parentNode.querySelector('#zoom').hidden=true;
+view();zb.onclick=function(){big(!bx.classList.contains('big'))};
 document.getElementById('cx').onclick=function(){card.close()};
 card.addEventListener('click',function(v){if(v.target===card)card.close()});
 var box=document.getElementById('photos');

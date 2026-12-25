@@ -35,3 +35,8 @@
 - **Where:** new `whole-tree.html` (family picture for any person, search, list of names) and `people.js` (403 people after joining repeated entries); `index.html`: `K` gains Gino's, Francesco's and Grazia's brothers, sisters and their children; dates in `P`; `BIG` links each person to the new page.
 - **Rules used:** dates left out for anyone born since 1926 with no death recorded; a parent link whose dates don't fit is dashed with the reason on the card; Paola Busalacchi (b. 1836) is not shown as mother of Carmela Sanfilippo (b. 1788). The export file itself is not in the repo.
 - **Check case:** 403 people, 402 joined to Gino; Marcos Valiente shows as 11x great-grandfather, dashed.
+
+## 2026-12-25 — PR: claude/family-tree-views — toggles and fuller cards   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** show just his direct line or everyone, his father's or mother's side, and as much as possible about each person, including how they relate to him.
+- **Where:** `index.html`: two button groups (`view()`; `data-s` marks the side, `kin` the brothers, sisters and cousins), cards rebuilt (`open`, `kin`, `facts`, `links`, `chain`); `people.js`: life events, records, obituary details and `FamilyKin` (names the relationship); `whole-tree.html` uses the same.
+- **Check case:** Just my line shows 49 people, Dad's side 31, Mom's side 19; Peppino is a great-great-uncle; Stefano LoCoco (1941 to 2015) is a first cousin once removed.
