@@ -1,6 +1,7 @@
 /* The family film: script, drawings and photos. Facts come from stories.js and people.js.
    Scene: {y: year or label, t: timeline year, w: 'd' Gino's side, 'm' Maria's side, 'b' both, place, art, say: [sentences], ph: [[address, caption, sentence it starts on, seconds after that sentence starts]]}, an empty address takes the photo away.
    A scene without sentences lasts for the seconds in `stay`, and its photos count from the start of the scene.
+   `hold` keeps a scene on screen that many seconds after its last sentence.
    A sentence starting with ~ waits a moment first. The recording (film-voice.mp3) and film-times.js are made from these sentences: change one and all three must be made again.
    Drawings fill x -300 to 1900, y 0 to 1250. Phones show only the middle, so the subject stays between x 500 and 1100, and above y 890. */
 (function(){
@@ -86,8 +87,8 @@ var F={art:A,scenes:[
 {y:'1906',t:1906,w:'d',place:'New York',art:'newyork',say:['On May 30, 1906, Gioacchino Pizzo reached New York.','He and his wife, Agata Angela, had a daughter in Milwaukee.','They could have stayed in America.','~Instead, they went home.'],
  ph:[['https://images.nypl.org/index.php?id=79887&t=w','Another family arriving at Ellis Island, 1905. Photo: Lewis Hine, New York Public Library',0,.8],['','',1,1.2]]},
 {y:'1914',t:1914,w:'d',place:'Santa Flavia',art:'home',say:['That is where their daughter Grazia was born, in 1914.','She was three when she lost her mother.','A few miles away, there was a boy named Francesco LoCoco.','One day, they would marry.']},
-{y:'1918',t:1920,w:'m',place:'Favignana',art:'letter',say:['On Favignana, Domenico and Francesca\'s daughter Orsolina had a proposal, from a fisherman who lived in Tripoli.','~She said no.','~Then somebody showed her his photograph.','In 1918 she crossed the sea to Africa, and married him.'],
- ph:[[E+'gabriele1.jpg','Gabriele Ferrante',2,.2],[M+'16.jpg','Orsolina and Gabriele',3,.8]]},
+{y:'1918',t:1920,w:'m',place:'Favignana',art:'letter',hold:5,say:['On Favignana, Domenico and Francesca\'s daughter Orsolina had a proposal, from a fisherman who lived in Tripoli.','~She said no.','~Then somebody showed her his photograph.','In 1918 she crossed the sea to Africa, and married him.'],
+ ph:[[E+'gabriele1.jpg','Gabriele Ferrante',2,.2],[M+'16.jpg','Orsolina and Gabriele Ferrante',3,.3]]},
 {y:'1920',t:1926,w:'m',place:'Tripoli',art:'sailor',say:['Two years later, she sent for her brother Peppino.','He was eleven years old.','He boarded the ship by himself, in a little sailor suit, with a pack on his back.','He grew up in Tripoli.','And he married there too, in 1937.'],
  ph:[[M+'35.jpg','Peppino at 26',2,3.4],[M+'27.jpg','Peppino and Francesca Salmeri, Tripoli, 1937',4,0]]},
 {y:'1930',t:1932,w:'m',place:'Tripoli',art:'tripoli',say:['Orsolina and Gabriele raised their family in the old city, near the harbor.','In 1930 they had a daughter, Margherita.','Everyone called her Rita.'],
