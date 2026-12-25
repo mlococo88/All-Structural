@@ -18,3 +18,9 @@
 - **Where:** new `K` table (25 people; third-to-last flag 0 = to confirm) drawn as green leaves on twigs; `kin()` and `kids()` fill their cards; every position in `P` moved for the wider drawing; on a phone the tree opens enlarged and scrolls sideways, with a button for the whole tree.
 - **Left off on purpose:** Mario's own brothers, wife and children (his choice), and the grandchildren named in obituaries.
 - **Check case:** tap Margherita Ferrante: Brothers and sisters lists Michele, Mimma, Domenico, Franca; tap Mimma: Children lists Antonio, Gabriele, Angela.
+
+## 2026-12-25 — PR: claude/family-tree-dad — father's side from his own Ancestry tree   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he sent a photo of his father's tree.
+- **Where:** 21 new entries in `P` (6 great-great-grandparents, 15 of their parents); dates for Francesco, Gioacchino, Agata Angela; Antonia Zizzo now Antonina; all positions moved; `DAD` lists the names whose card says they come from that tree.
+- **Left off:** Maria Battaglia, which the photo shows only as a suggestion by Ancestry.
+- **Check case:** 46 names and 25 leaves; tap Salvatore Pizzo above Gioacchino: "Born in 1833; died in 1903."
