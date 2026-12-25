@@ -50,3 +50,8 @@
 - **Why (engineer, 2026-12-25):** wants as many photos of these people as can be found.
 - **Where:** `index.html` `PH`: nine photo links (Peppino, Anthony Onorio, Favignana and Tripoli); `stories.js`: photos under Maria's story; `people.js`: two baptism images on FamilySearch and a note where Gino's Ancestry tree holds a photograph.
 - **Check case:** tap Peppino: seven photos.
+
+## 2026-12-25 — PR: claude/family-tree-narration — stories read aloud   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** the stories should be read to people, so they don't have to read them.
+- **Where:** `index.html`: `narrate()`, called from `story()`; `hush()` stops the voice when the card closes, changes or the page is left. It uses the browser's own speech voice (no library, no audio file), so edits to `stories.js` are read as written.
+- **Check case:** Gino, "Read Gino's story", "Listen to the story": the paragraph being read is highlighted; Pause, then "Keep listening" continues at the same sentence; Close stops the voice.

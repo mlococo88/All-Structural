@@ -31,6 +31,8 @@ button.t{background:none;color:#7a3d10;padding:2px 0;margin:0;text-decoration:un
 .pick button[aria-pressed=true]{background:#5b4128;color:#fff}
 .line .kin,.dad [data-s=m],.mom [data-s=d]{display:none}
 .story p{margin:0 0 12px;font-size:18px;line-height:1.65}.story h3{font-size:20px;font-weight:normal;margin:24px 0 6px}
+.play{position:sticky;top:-20px;z-index:1;background:var(--paper);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #5b412855}.play button{margin:0}.play span{font-size:15px}
+.story .now{background:#fff3c9;box-shadow:0 0 0 6px #fff3c9;border-radius:2px}
 dialog.wide{width:min(680px,calc(100vw - 20px))}
 .p{cursor:pointer}
 .p rect{fill:var(--paper);stroke:var(--line);stroke-width:3}
@@ -300,15 +302,39 @@ function links(k,ids,B){var f=BIG[k]&&FP[BIG[k]],extra=f?f[11].map(function(u){r
  if(f&&(f[3]||f[5])||P[k]&&!BIG[k]&&k!=='maria'&&k!=='me'&&n[1].charAt(0)!=='(')extra.push(['Look for more records on FamilySearch (free account)','https://www.familysearch.org/en/search/record/results?q.givenName='+encodeURIComponent(f?f[0]:n[0])+'&q.surname='+encodeURIComponent(f?f[1]:n[1])]);
  if(!ids.length&&!extra.length)return;heads('Links',B);var u=ids.length?list(ids):document.createElement('ul');
  extra.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x[1];a.target='_blank';a.rel='noopener';a.textContent=x[0];l.appendChild(a);u.appendChild(l)});B.appendChild(u)}
-function story(k){var S=window.FamilyStories[k],B=document.getElementById('cb'),D=document.createElement('div');card.classList.add('wide');
+/* Reads a story aloud with the device's own voice, a sentence at a time. Pausing stops the voice and
+   remembers the sentence, because Android browsers cannot resume a paused voice. */
+var hush=function(){};
+function narrate(D,B){var Y=window.speechSynthesis;if(!Y||!window.SpeechSynthesisUtterance)return;
+ var q=[],at=0,run=0,on=false,lock=null,u=null,bar=document.createElement('div'),go=document.createElement('button'),re=document.createElement('button'),msg=document.createElement('span');
+ D.querySelectorAll('h3,p').forEach(function(e){(e.textContent.match(/[^.!?]+[.!?]*["\u201d]?\s*/g)||[]).forEach(function(t){
+  while(t.length>200){var c=t.lastIndexOf(', ',200);if(c<40)break;q.push([e,t.slice(0,c+1)]);t=t.slice(c+2)}if(t.trim())q.push([e,t.trim()])})});
+ bar.className='play';msg.setAttribute('role','status');go.type=re.type='button';re.textContent='Start over';bar.appendChild(go);bar.appendChild(re);bar.appendChild(msg);B.insertBefore(bar,D);
+ function mark(e){var o=D.querySelector('.now');if(o===e)return;if(o)o.classList.remove('now');if(e){e.classList.add('now');e.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
+ function show(){go.textContent=on?'Pause':at?'Keep listening':'Listen to the story';re.hidden=!at}
+ function awake(){if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){if(on)lock=l;else l.release()}).catch(function(){})}
+ function stop(){run++;on=false;Y.cancel();if(lock){lock.release();lock=null}show()}
+ function voice(){var v=Y.getVoices().filter(function(x){return /^en[-_]US/i.test(x.lang)});return v.filter(function(x){return /natural|enhanced|premium/i.test(x.name)})[0]||v.filter(function(x){return x.default})[0]||v[0]}
+ function say(){if(at>=q.length){at=0;stop();mark(null);return}
+  var me=run,began=false,v=voice();u=new SpeechSynthesisUtterance(q[at][1]);u.lang='en-US';if(v)u.voice=v;u.rate=.95;
+  u.onstart=function(){began=true;msg.textContent=''};
+  u.onend=function(){if(me!==run)return;at++;show();say()};
+  u.onerror=function(){if(me!==run)return;stop();msg.textContent='The reading voice stopped. Tap to try again.'};
+  mark(q[at][0]);Y.speak(u);
+  setTimeout(function(){if(me===run&&!began&&!Y.speaking){stop();msg.textContent='This device has no reading voice turned on.'}},5000)}
+ function play(){run++;on=true;msg.textContent='';Y.cancel();awake();show();say()}
+ go.onclick=function(){if(on)stop();else play()};re.onclick=function(){at=0;play()};
+ hush=stop;show();Y.getVoices()}
+window.addEventListener('pagehide',function(){hush()});
+function story(k){hush();var S=window.FamilyStories[k],B=document.getElementById('cb'),D=document.createElement('div');card.classList.add('wide');
  document.getElementById('cn').textContent=S.title;document.getElementById('cr').textContent='Told from the records, a cousin\'s memoir and the family\'s own memory.';B.textContent='';D.className='story';
- S.parts.forEach(function(s){heads(s[0],D);s[1].forEach(function(t){D.appendChild(para(t))})});B.appendChild(D);
+ S.parts.forEach(function(s){heads(s[0],D);s[1].forEach(function(t){D.appendChild(para(t))})});B.appendChild(D);narrate(D,B);
  if(S.ph){heads('Photos',B);B.appendChild(list(S.ph))}
  heads('Where this comes from',B);var u=document.createElement('ul');S.src.forEach(function(x){var l=document.createElement('li'),a=document.createElement('a');a.href=x[1];if(/^http/.test(x[1])){a.target='_blank';a.rel='noopener'}a.textContent=x[0];l.appendChild(a);u.appendChild(l)});B.appendChild(u);
  var b=document.createElement('button');b.type='button';b.className='t';b.textContent='Back to '+name(P[k]);b.onclick=function(){open(k)};B.appendChild(b);
  if(!card.open)card.showModal();card.scrollTop=0}
 document.querySelectorAll('[data-story]').forEach(function(b){b.onclick=function(){story(b.getAttribute('data-story'))}});
-function open(k){card.classList.remove('wide');var p=P[k],B=document.getElementById('cb');
+function open(k){hush();card.classList.remove('wide');var p=P[k],B=document.getElementById('cb');
  document.getElementById('cn').textContent=name(p);document.getElementById('cr').textContent=k==='me'?p[5]:'Mario\'s '+window.FamilyKin(up(k),0,sexOf(k));
  B.textContent='';if(window.FamilyStories[k]){var sb=document.createElement('button');sb.type='button';sb.textContent='Read '+p[0]+'\'s story';sb.onclick=function(){story(k)};B.appendChild(sb)}if(!p[6])B.appendChild(para('Found online. Not confirmed by the family yet.','un'));
  if(p[7])B.appendChild(para(p[7]));else if(k!=='me'&&DAD.indexOf(k)<0)B.appendChild(para('Name confirmed by the family. No dates or stories yet.'));
@@ -367,6 +393,7 @@ function view(){var x0=1e9,x1=-1e9,y0=1e9;
 document.querySelectorAll('.pick button').forEach(function(b){b.onclick=function(){if(b.hasAttribute('data-v'))who=b.getAttribute('data-v');else wh=b.getAttribute('data-w');view()}});
 if(window.innerWidth<900)bx.classList.add('big');else zb.parentNode.querySelector('#zoom').hidden=true;
 view();zb.onclick=function(){big(!bx.classList.contains('big'))};
+card.addEventListener('close',function(){hush()});
 document.getElementById('cx').onclick=function(){card.close()};
 card.addEventListener('click',function(v){if(v.target===card)card.close()});
 var box=document.getElementById('photos');
