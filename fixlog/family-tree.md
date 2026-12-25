@@ -108,3 +108,12 @@
 - **Rules used:** nobody is placed by guesswork. People with no recorded place are counted but not drawn; places known only as a state or country, and two that could not be identified ("Santa Oliva", "Ospedale"), are left out. Positions are for the town, not a house. For people who may be living, only what the page already said is used.
 - **Library:** Leaflet 1.9.4 with OpenStreetMap and Esri pictures, the same as `Bridge Geometry.html`. Without a connection the tree still works and the map says why it is empty.
 - **Check case:** 331 people in 37 places (436 figures), 120 with no place recorded; Sant'Elia 112, Porticello 76. Finding Antonio D'Acquisto draws Porticello, Milwaukee, San Diego.
+
+## 2026-12-25 — PR: claude/family-tree-dad-photos — photos on Gino's side, and the Busalacchis of Milwaukee and Cape Cod   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he asked for more pictures on his father's side, which had none.
+- **Where:** `people.js`: 11 photos, 5 sources and 8 people; `places.js`: `pics`, the photos on a place's card, and three places in `lives`; `card.js`: `place()` shows those photos, and "Family photos" has groups for Gino's side and for the places on each side; `index.html`: the sentence that says where the photos come from.
+- **Photo sources:** Joseph D'Acquisto's obituary (Legacy.com); the Bellanti family site (bellanti.org), kept by another Sant'Elia family; Wikimedia Commons (Carlo Columba, CC BY-SA 2.5; Dedda71, CC BY 3.0). All are shown from their own address with the source in the caption; one that does not load leaves its link.
+- **New people (ids `bus..`):** Giovanni Busalacchi (1809 to 1891) and seven of his family, marked "Found online. Not confirmed by the family yet." They are joined at Antonino Busalacchi (`p987232`), who is in Gino's list and on the Bellanti site with the same years, 1775 to 1837, and a father Francesco who died in 1837. The two disagree on Francesco's birth, 1736 or 1755, and Giovanni's card says so. `p987232` is now marked as a man.
+- **Agreement found:** the Bellanti site has the same parents, husband and date of death for Giuseppa Busalacchi (`p667205`), Mario's 3x great-grandmother; her birth differs (about 1801 or about 1809), and her card says so.
+- **The cholera shrine** photo is on the cards of the seven people who died in July 1837.
+- **Check case:** 460 people, 459 of them can be shown, no boxes overlap; the map has 336 people and 444 figures in 37 places; the Sant'Elia card shows 3 photos and Captain Tony's shows 3.
