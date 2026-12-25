@@ -2,31 +2,51 @@
    Where the sources are silent or shaky, the story says so. parts: [heading, [paragraphs]] */
 window.FamilyStories={
 gino:{title:'How Gino Came to Be',parts:[
-['The little port',[
+["The little port",[
 "Start with the tuna. Every spring they came along the north coast of Sicily, and every spring the men went out to meet them with nets. A castle stood on the rocks at Solanto, built in the time of King Roger to guard the tuna trap below it.",
 "The fishermen came for the season, from March to September. They had nowhere to live, so they slept in caves left behind by stone quarries. When the tuna were gone they went home to their own towns. Then, around 1500, some of them began to stay. The place had a small natural harbor, and people came to call it Porticello, the little port.",
+"They tell a story there about a picture. Some fishermen were pulling in their nets by the old pier and found something caught in them. It was a piece of slate, and painted on it was the Madonna. They made her the patron of Porticello and of the sea, and every October the village still holds her feast.",
 "Gino's family comes from there, and from Sant'Elia, the next village along the shore. In three hundred years of names, most of them never moved more than a few miles."]],
-['Eleven children, and eleven more',[
+["Eleven children, and eleven more",[
 "The oldest LoCoco with a date beside his name is Pietro, born in 1667. His son Gaetano married Angela Tarantino on July 9, 1738, and the tree gives them eleven children. One little girl, Anna Giuseppa, did not live to see her first birthday.",
 "One family tree carries Angela's line back further still, to a Vincenzo Tarantino who married Agata Di Liberto in Palermo on September 14, 1625. The city was living through a plague that year. It would be a fine place to begin the story, but the link between Vincenzo's family and Angela's is doubtful, so he stands at the edge of the tree for now, waiting for someone to prove he belongs.",
 "After Gaetano came Giuseppe, then Niccolo, then Stefano, then Nicola. Nicola LoCoco married Rosalia Crivello, and they had eleven children of their own. One of them, born on November 24, 1909, was Francesco. He would be Gino's father."]],
-['July 1837',[
-"The family nearly ended before it got that far. In July 1837 cholera reached Sant'Elia. Seven people in this tree died that month.",
-"Two of them died on the same day, July 15. One was Lorenzo Crivello, on Francesco's side. The other was Ignazio Pizzo, on Gino's mother's side. Neither could have known that their families would one day meet in the same house.",
-"Ignazio left a little boy named Salvatore, three years old. The boy lived. Everything on the Pizzo side of this story depends on that."]],
-['To Milwaukee and back',[
-"Salvatore grew up and married Gaetana Vitrano, and on April 9, 1878 they had a son, Gioacchino. He is the one Gino is named for.",
-"Gioacchino Pizzo sailed from Palermo and reached New York on May 30, 1906. His wife was Agata Angela D'Acquisto, and her father was soon living in Milwaukee, Wisconsin, where a good many families from Porticello had settled. Gioacchino and Agata Angela had a daughter there in 1908, and two more of their children were born in America.",
+["Twelve families and a priest",[
+"The people of Sant'Elia lived too far from their parish church, and for generations they had worried about dying without a priest. In 1772 they struck a bargain. On November 1, the fishing families promised to keep a chaplain, and to pay for him out of the catch. Once a year they would walk in the procession of Saint Anne, carrying a torch of their own.",
+"A local history gives the names of twelve families in that agreement. Eight of the twelve are names in Gino's own line: Dentici, Tarantino, Busalacchi, Balistreri, Scardina, Corona, Camarda and Machi. It gives only the surnames, so nobody can say which of his people made the promise. But Giovanni Busalacchi, his ancestor, was born in Sant'Elia and died there. He was forty-five that autumn, and his wife was a Dentici.",
+"The church was finished the next year. Paying for it was harder. In 1778 their parish priest wrote to the king about how poor the fishermen were, and how heavily taxed. The archbishop alone was owed forty-two quintals of tuna, and after that a tenth of everything they caught."]],
+["The king goes fishing",[
+"At the end of 1798 the king himself turned up. War and revolution had driven Ferdinand out of Naples, and he waited it out in Palermo. He was mad about fishing. A diary from June 1799 has him setting a small tuna net of his own along this same shore, off Solanto and Sant'Elia. For the men who lived there it was a living. For him it was a day out.",
+"Around 1800 the fishermen of Porticello started a church for their Madonna. They ran out of money almost at once. Work began again in 1805, when the local princess and the queen, Maria Carolina, helped to pay for it, and it was finished in 1808.",
+"Giuseppe LoCoco was fifty-eight that year. His son Niccolo was born the same year. Giuseppe died in Porticello in 1831, so he lived to see the church finished. Six years after he was gone, something came up the coast that no church could keep out."]],
+["July 1837",[
+"On June 7, 1837, two sailors died of cholera in Palermo. By the end of that summer it had killed about twenty-four thousand people in a city of a little over a hundred and fifty thousand. Those who could run ran, and they carried it with them into the countryside.",
+"In July it was in Sant'Elia. The tree does not say what anyone died of, but the dates speak for themselves. Seven people in it died that month.",
+"Ignazio Pizzo died on July 15. He was about forty-three. His sister Maria Rosa died twelve days later. On the same day as Ignazio, the tree has Lorenzo Crivello, on Francesco's side. Neither man could have known that their families would one day meet in the same house.",
+"Then there is Angela Scola. Her parents had married on Christmas Day in 1823. In 1837 Angela was eight years old, and that year she lost her mother, her grandfather, and her grandmother Antonina. She grew up all the same. At eighteen she married Giuseppe D'Acquisto at Solanto, and Gino comes down from the two of them."]],
+["The boy who lived",[
+"Ignazio Pizzo left a widow, Giuseppa, and a little boy named Salvatore, who was three. The boy lived. Everything on the Pizzo side of this story depends on that.",
+"Salvatore grew up and married Gaetana Vitrano. On April 9, 1878 they had a son and called him Gioacchino. It was an old name in the family. Salvatore's grandfather had carried it, back in the 1700s.",
+"Giuseppa was still alive. More than forty years had gone by since she lost Ignazio. When she died, in December 1879, her grandson Gioacchino was a year and a half old. The name went on after her too. Gino is short for Gioacchino."]],
+["To Milwaukee and back",[
+"Antonino D'Acquisto, Angela Scola's son, was forty-four when he went to America. The census says he came in 1898. By 1907 he was living in Milwaukee, Wisconsin, and he was in good company. A great many of the Sicilians there came from Porticello and Sant'Elia. Most did heavy work, in the factories and on the railroad. By 1905 they had built a church of their own and painted it pink.",
+"Not everyone who crossed was young. If the tree has the right Crivello family, Francesco's grandmother Giuseppa Spadafora was widowed in Sicily in 1900, at about seventy-one. She died five years later in Brooklyn, New York.",
+"Gioacchino Pizzo sailed from Palermo and reached New York on May 30, 1906. His wife was Agata Angela, Antonino D'Acquisto's daughter. They had a daughter in Milwaukee in 1908, and two more of their children were born in America.",
 "They could have stayed, and this would be a story about Wisconsin. Instead they went home. No record says why. On December 4, 1914, back in Santa Flavia, their daughter Grazia was born.",
-"Agata Angela died in 1918, when she was about thirty. Grazia was three. Her mother's brothers were scattered by then between Sicily and America, and some of them would end their lives in Racine and San Diego. One of Grazia's first cousins, Joe D'Acquisto, was born in Porticello and became a tuna fisherman in California, half a world from the nets at Solanto."]],
-['Francesco and Grazia',[
+"Agata Angela died in 1918, when she was about thirty. Grazia was three."]],
+["The brothers who followed the tuna",[
+"Grazia's mother had brothers, and they went the other way. Donato settled in Racine, Wisconsin, where people called him Dan. His son Sal came home from the war in Korea with a Purple Heart.",
+"Salvatore, Thomas and Antonio ended up in San Diego. Antonio had tried Milwaukee first. His son Joe was born in Porticello in 1928, served in Korea, and became a tuna fisherman in California. The nets at Solanto were half a world away, and he was still going out after tuna.",
+"The brothers' mother, Agata, did not end her days with them. She died in Santa Flavia in February 1940. Four of her sons would live out their lives in America."]],
+["Francesco and Grazia",[
 "Grazia Pizzo married Francesco LoCoco. The tree doesn't give the date. Francesco's children were Rosalia, Nicola, Angelina, Antonia, Stefano and Gioacchino, the one everybody calls Gino.",
-"In 1953 or 1954 Francesco got his American Social Security number in Wisconsin, in the same state where Grazia's parents had tried their luck almost fifty years earlier. This time the family's road to America led somewhere else."]],
-['The other Porticello',[
+"In 1953 or 1954 Francesco got his American Social Security number in Wisconsin, in the same state where Grazia's parents had tried their luck almost fifty years earlier. This time the family's road to America led somewhere else.",
+"The old life was closing behind them. In 1960 the church in Porticello got new bells, paid for by people who had left for America. And on July 14, 1961, the tuna trap at Solanto fished for the last time. It had been there longer than anyone's family tree."]],
+["The other Porticello",[
 "People in Porticello like to say there are two Porticellos. The second one is in Massachusetts, and on the map it is called Gloucester. Fishermen from the village went to Boston first, then found their way to Gloucester, and family followed family across.",
 "Francesco and Grazia made the crossing too. Grazia died in Gloucester on July 13, 1993, and Francesco on September 15, 1995. They had been born within a few miles of each other on one shore, and they were together at the end on another.",
 "And Gino, born in the little port, met Maria, who was born in Tripoli. Her family had come to America the long way around. How he came over, and how the two of them met, are the parts no record has. For those, you'll have to ask him."]]],
-src:[['Gino\'s family tree','whole-tree.html'],['Porticello and the tuna traps (Italian)','https://accademiadeltonnorossoinsicilia.it/borghi-marinari/porticello/'],['Santa Flavia and the castle at Solanto (Italian)','https://it.wikipedia.org/wiki/Porticello'],['The two Porticellos, Boston Globe, 1998','http://graphics.boston.com/travel/world/italy/articles/sicily_italy_side.shtml'],['Joe D\'Acquisto\'s obituary','https://www.legacy.com/us/obituaries/sandiegouniontribune/name/joe-d-acquisto-obituary?id=17674687']]},
+src:[["Gino's family tree", "whole-tree.html"], ["Porticello and the tuna traps (Italian)", "https://accademiadeltonnorossoinsicilia.it/borghi-marinari/porticello/"], ["Santa Flavia: the castle, the two churches and the twelve families (Italian)", "https://it.wikipedia.org/wiki/Porticello"], ["The Madonna in the nets (Italian)", "https://www.latheotokos.it/modules.php?name=News&file=print&sid=1123"], ["How Porticello's church was finished (Italian)", "https://basilicasoluntina-diocesipa.it/parrocchia/personaggi"], ["King Ferdinand the fisherman (Italian)", "https://www.istitutoeuroarabo.it/DM/la-pesca-da-diporto-di-ferdinando-di-borbone/"], ["Palermo in the cholera of 1837 (Italian)", "https://palermo.italiani.it/colera-a-palermo-gli-errori-e-lecatombe-del-1837/"], ["The Sicilians of Milwaukee", "https://onmilwaukee.com/articles/italians"], ["Milwaukee's little pink church", "https://www.milwaukeemag.com/the-history-of-milwaukees-little-pink-church/"], ["The last season at Solanto (Italian)", "https://accademiadeltonnorossoinsicilia.it/tonnare-2/solanto/"], ["The two Porticellos, Boston Globe, 1998", "http://graphics.boston.com/travel/world/italy/articles/sicily_italy_side.shtml"], ["Joe D'Acquisto's obituary", "https://www.legacy.com/us/obituaries/sandiegouniontribune/name/joe-d-acquisto-obituary?id=17674687"]]},
 maria:{title:'How Maria Came to Be',parts:[
 ['The prisoner',[
 "Maria's story begins with a young man in trouble. His name was Salvatore Arpaia. He came from the country around Naples, he did not care for the people in charge, and the Bourbon kings who ruled southern Italy sent him away for it. They sent him to Favignana, a small island off the western tip of Sicily.",
