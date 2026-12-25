@@ -5,47 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Two Shores: a family film</title>
-<style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100dvh;overflow:hidden;background:#0e1a3d;color:#fff3d6;font-family:Georgia,"Times New Roman",serif}
-#stage{position:relative;height:100dvh;overflow:hidden;background:#0e1a3d}
-#art{position:absolute;inset:0;overflow:hidden}#art canvas{display:block;width:100%;height:100%}
-#when{position:absolute;left:max(24px,env(safe-area-inset-left));top:18px;padding:10px 18px 12px;background:#15203b;border-radius:4px;transition:opacity .6s}#when.gone{opacity:0}
-#when b{display:block;font-size:clamp(34px,5vw,64px);line-height:1;font-weight:normal}
-#when span{display:block;margin-top:6px;font-size:clamp(15px,1.5vw,20px)}
-#when.d{border-left:8px solid #ffc93c}#when.m{border-left:8px solid #f08a6b}#when.b{border-left:8px solid #8fc7dd}
-.photo{position:absolute;right:6%;top:11%;margin:0;padding:12px 12px 8px;background:#fff3d6;color:#15203b;border-radius:3px;box-shadow:0 14px 40px #0008;opacity:0;transform:rotate(-1deg) scale(.985);transition:opacity 1.1s ease-in-out,transform 5s ease-out;pointer-events:none;will-change:opacity,transform}
-.photo.on{opacity:1;transform:rotate(-1deg)}
-.photo img{display:block;width:100%;background:#d9cba8}
-.photo figcaption{text-align:center;font-size:clamp(14px,1.25vw,18px);line-height:1.3;padding-top:8px;text-wrap:balance}
-#low{position:absolute;left:0;right:0;bottom:0;padding:5vh 24px max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0e1a3d00,#0e1a3dcc 38%,#0e1a3df5)}
-#cap{min-height:2.7em;max-width:1100px;margin:0 auto;display:grid;align-content:center;text-align:center;font-size:clamp(19px,2.1vw,32px);line-height:1.35;text-wrap:balance;transition:opacity .2s}
-#line{position:relative;height:22px;max-width:1100px;margin:4px auto 0}
-#line:before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;background:#fff3d688}
-#line i{position:absolute;top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#8fc7dd}
-#line i.d{background:#ffc93c}#line i.m{background:#f08a6b}
-#line u{position:absolute;top:-1px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:3px solid #fff3d6;transition:left 1.4s}
-#bar{position:absolute;right:max(18px,env(safe-area-inset-right));top:18px;display:flex;gap:8px;transition:opacity .4s}
-#bar.away{opacity:0;pointer-events:none}
-button,.btn{font:16px Georgia,"Times New Roman",serif;color:#15203b;background:#fff3d6;border:0;border-radius:6px;padding:10px 16px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-button.q{background:#26375f;color:#fff3d6}button:disabled{opacity:.45;cursor:default}
-button:focus-visible,.btn:focus-visible{outline:3px solid #ffc93c;outline-offset:2px}
-#open,#fin{position:absolute;inset:0;transition:opacity 1.2s,visibility 1.2s;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e1a3db0;overflow:auto}
-#open.gone,#fin.gone{opacity:0;visibility:hidden}
-#open h1,#fin h2{font-weight:normal;font-size:clamp(46px,9vw,112px);line-height:1;margin:0}
-#fin h2{font-size:clamp(32px,4.6vw,58px);line-height:1.15;text-wrap:balance}
-#open p,#fin p{margin:0;font-size:19px;line-height:1.5;max-width:560px}
-#open button{font-size:22px;padding:14px 30px;background:#ffc93c}
-#fin div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-@media (max-aspect-ratio:1/1){
- #art{bottom:272px}#low{height:272px;padding:12px 16px 0;background:#0e1a3d}
- #cap{height:112px;min-height:0;font-size:20.5px}#when{left:14px;top:14px}#line{margin-top:2px}
- .photo{right:auto;left:50%;top:auto;bottom:290px;transform:translateX(-50%) rotate(-1deg) scale(.985)}.photo.on{transform:translateX(-50%) rotate(-1deg)}
- #bar,#bar.away{opacity:1;pointer-events:auto;top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;display:grid;grid-template-columns:repeat(3,1fr)}#bar button{padding:8px 6px}
- #bar #play{order:-1}#bar #prev{order:-2}}
-@media (max-height:480px) and (min-aspect-ratio:1/1){#cap{font-size:18px;min-height:1.4em}#line{display:none}#low{padding-top:26px}#when{top:10px;padding:6px 14px 8px}#when b{font-size:30px}#when span{font-size:14px;margin-top:3px}#bar{top:10px}}
-@media (prefers-reduced-motion:reduce){.photo{transition:opacity .6s}}
-</style>
+<link rel="stylesheet" href="film.css">
 </head>
 <body>
 <main id="stage">
@@ -61,71 +21,9 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #ffc93c;outline-offset
 <audio id="voice" src="film-voice.mp3" preload="auto"></audio>
 <audio id="music" src="film-music.mp3" preload="auto"></audio>
 <script src="film-times.js"></script>
+<script src="film-kit.js"></script>
 <script src="film-scenes.js"></script>
 <script src="film-draw.js"></script>
-<script>
-(function(){
-var S=window.FamilyFilm.scenes,T=window.FamilyFilmTimes,$=function(i){return document.getElementById(i)},stage=$('stage'),art=$('art'),when=$('when'),voice=$('voice'),music=$('music'),
- draw=window.FamilyFilmDraw(art.firstElementChild,window.FamilyFilm.art),pic=[].slice.call(document.querySelectorAll('.photo'));
-var at=-1,ln=-9,on=false,shown='',face=0,good={},lock=null,hide=0,frame=0,swap=null,tall=window.matchMedia('(max-aspect-ratio:1/1)'),BLEND=1.7;
-/* The narration is the clock, smoothed so the drawings move evenly. If it cannot play, a plain clock runs the film. */
-var clock={own:false,t:0,at:0};
-function fall(){if(clock.own)return;clock.own=true;clock.t=voice.currentTime||clock.t;clock.at=performance.now()}
-voice.addEventListener('error',fall);
-function now(){var p=performance.now();if(on){var t=clock.t+(p-clock.at)/1000;if(!clock.own){var v=voice.currentTime,d=v-t;if(voice.readyState<3||voice.paused||Math.abs(d)>.35)t=v;else t+=d*.03}clock.t=t}clock.at=p;return clock.t}
-/* photos that fail to load are skipped and the drawing stays */
-S.forEach(function(s){(s.ph||[]).forEach(function(p){if(!p[0]||good[p[0]]!==undefined)return;good[p[0]]=0;var i=new Image();i.referrerPolicy='no-referrer';i.onload=function(){good[p[0]]=i.naturalWidth/i.naturalHeight||1};i.src=p[0]})});
-function pos(t){var a=[[1500,1],[1667,8],[1772,15],[1837,22],[2000,98],[2026,99]];for(var i=1;i<a.length;i++)if(t<=a[i][0])return a[i-1][1]+(a[i][1]-a[i-1][1])*(t-a[i-1][0])/(a[i][0]-a[i-1][0]);return 99}
-S.forEach(function(s,i){if(!i||s.quiet)return;var d=document.createElement('i');d.className=s.w;d.style.left=pos(s.t)+'%';$('line').appendChild(d)});
-var mark=document.createElement('u');$('line').appendChild(mark);
-function ends(i){return i+1<S.length?T.scenes[i+1].t:T.dur}
-function moment(i,t){var q=T.scenes[i];return {art:S[i].art,s:t-q.t,long:ends(i)-q.t,l:q.l.map(function(x){return x-q.t-.12})}}
-function find(t){var i=0,j=-1;while(i+1<S.length&&t>=T.scenes[i+1].t-.02)i++;var l=T.scenes[i].l;while(j+1<l.length&&t>=l[j+1]-.12)j++;return [i,j]}
-/* swap remembers the scene on screen before a change, so every change is a dissolve, also after Back and Next */
-function paint(t){var m=moment(at,t),mix=swap?(t-swap.t)/BLEND:1;if(mix>=1||mix<0)swap=null;draw.paint(m,swap&&moment(swap.i,swap.from+t-swap.t),mix)}
-function label(s){var c=s.w+(s.y?'':' gone');if(!when.classList.contains('gone')&&!when.hidden)when.classList.add('gone');
- setTimeout(function(){if(S[at]!==s)return;when.hidden=false;if(s.y){when.querySelector('b').textContent=s.y;when.querySelector('span').textContent=(s.w==='d'?'Gino\'s side: ':s.w==='m'?'Maria\'s side: ':'')+s.place}when.className=c},when.hidden?0:620)}
-function scene(i,t){if(at>=0&&i!==at&&S[i].art!==S[at].art)swap={i:at,from:last,t:t};at=i;ln=-9;var s=S[i];label(s);mark.style.left=pos(s.t)+'%';$('low').hidden=$('bar').hidden=!!s.end;$('fin').classList.toggle('gone',!s.end);$('prev').disabled=!i;
- if(i+1<S.length)setTimeout(function(){if(at===i)draw.ready(S[i+1].art)},2600)}
-function words(x){var c=$('cap');c.style.opacity=0;clearTimeout(words.w);words.w=setTimeout(function(){c.textContent=x;c.style.opacity=1},c.textContent?190:0)}
-function photos(t){var s=S[at],q=T.scenes[at],p=null;(s.ph||[]).forEach(function(x){var a=(s.say.length?q.l[x[2]]:q.t+x[2])+(x[3]||0);if((!x[0]||good[x[0]])&&t>=a)p=x});
- if(p&&!p[0]||t>ends(at)-.15)p=null;var u=p?p[0]:'';if(u===shown)return;shown=u;if(!p){pic[face].classList.remove('on');return}
- var n=pic[1-face],m=n.querySelector('img');m.src=u;m.alt=p[1];n.querySelector('figcaption').textContent=p[1];fitted(n,good[u]);
- (m.decode?m.decode():Promise.resolve()).catch(function(){}).then(function(){if(shown!==u)return;pic[face].classList.remove('on');face=1-face;n.classList.add('on')})}
-/* a photo's frame follows its own shape */
-function fitted(n,r){var w=art.clientWidth,h=art.clientHeight,mw=tall.matches?w*.86:w*.42,mh=tall.matches?h-190:h*.6;n.style.width=Math.min(mw,Math.max(90,mh)*r)+24+'px'}
-var last=0;
-function show(t){var p=find(t);if(p[0]!==at)scene(p[0],t);if(p[1]!==ln){ln=p[1];words(ln<0?'':S[at].say[ln].replace('~',''))}photos(t);paint(t);last=t}
-var pace=16,before=0,slow=0;
-function tick(p){if(!on)return;var d=p-before;before=p;if(d>0&&d<400){pace+=(d-pace)*.05;slow=pace>34?slow+1:0;if(slow>90){slow=0;pace=16;if(draw.softer())resize()}}var t=now();show(t);if(S[at].end&&t>=T.dur-.4){stop();return}frame=requestAnimationFrame(tick)}
-function sync(t){try{if(Math.abs(music.currentTime-t)>.25)music.currentTime=t}catch(e){}}
-function play(){now();on=true;$('play').textContent='Pause';
- if(!clock.own){var q=voice.play();if(q)q.catch(function(e){if(e&&e.name==='AbortError')return;fall()})}
- sync(clock.t);var m=music.play();if(m)m.catch(function(){});
- if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){if(on)lock=l;else l.release()}).catch(function(){});
- cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);wake()}
-function stop(){now();on=false;voice.pause();music.pause();$('play').textContent='Play';if(lock){lock.release();lock=null}wake()}
-function seek(t){clock.t=t;clock.at=performance.now();if(!clock.own)voice.currentTime=t;sync(t);if(!on){show(t);swap=null;paint(t)}}
-function hop(d){var i=Math.max(0,Math.min(S.length-1,at+(d<0&&clock.t-T.scenes[at].t>4?0:d)));seek(T.scenes[i].t+.01)}
-function wake(){clearTimeout(hide);$('bar').classList.remove('away');if(on)hide=setTimeout(function(){if(on&&!$('bar').querySelector(':focus-visible'))$('bar').classList.add('away')},3200)}
-function start(){$('open').classList.add('gone');$('fin').classList.add('gone');at=-1;swap=null;seek(0);play()}
-$('go').onclick=start;$('again').onclick=start;
-$('play').onclick=function(){if(on)stop();else play()};$('prev').onclick=function(){hop(-1);wake()};$('next').onclick=function(){hop(1);wake()};
-$('tune').onclick=function(){music.muted=!music.muted;this.textContent=music.muted?'Music on':'Music off'};
-$('leave').onclick=function(){location.href='index.html'};
-if(!stage.requestFullscreen)$('full').hidden=true;
-$('full').onclick=function(){if(document.fullscreenElement)document.exitFullscreen();else stage.requestFullscreen().then(function(){if(screen.orientation&&screen.orientation.lock)return screen.orientation.lock('landscape')}).catch(function(){})};
-document.addEventListener('fullscreenchange',function(){$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
-stage.addEventListener('pointermove',wake);stage.addEventListener('pointerdown',wake);
-document.addEventListener('keydown',function(e){if(!$('open').classList.contains('gone')||S[at].end)return;wake();var b=/^(BUTTON|A)$/.test(e.target.tagName);if(e.key===' '&&!b){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('prev').click()});
-document.addEventListener('visibilitychange',function(){if(document.hidden&&on)stop()});
-function resize(){draw.size(art.clientWidth,art.clientHeight,tall.matches);if(at>=0&&!on)paint(clock.t);if(shown)fitted(pic[face],good[shown])}
-new ResizeObserver(resize).observe(art);
-draw.size(art.clientWidth,art.clientHeight,tall.matches);
-/* used by the tests to look at one moment */
-window.FilmAt=function(t){seek(t)};
-at=0;ln=-1;paint(5);$('low').hidden=$('bar').hidden=true;
-})();
-</script>
+<script src="film-player.js"></script>
 </body>
 </html>

@@ -15,10 +15,10 @@ window.FamilyFilmDraw=function(canvas,ART){
  function read(e,grads){var n={t:matrix(e)},k=e.tagName.toLowerCase(),f=e.getAttribute('fill'),p;
   if(k==='defs'){Array.prototype.forEach.call(e.querySelectorAll('linearGradient'),function(q){grads[q.id]=Array.prototype.map.call(q.querySelectorAll('stop'),function(s){return [num(s,'offset'),s.getAttribute('stop-color')]})});return null}
   if(k==='g'){var st=e.getAttribute('style')||'',c=(e.getAttribute('class')||'').split(/\s+/).filter(Boolean);n.move=c;n.lag=-(parseFloat((st.match(/animation-delay:([-\d.]+)/)||[])[1])||0);n.wait=parseFloat((st.match(/transition-delay:([\d.]+)/)||[])[1])||0;
-   if(e.hasAttribute('data-f'))n.f=num(e,'data-f');if(e.hasAttribute('data-u'))n.u=num(e,'data-u');n.op=e.hasAttribute('opacity')?num(e,'opacity'):1;
+   if(e.hasAttribute('data-f'))n.f=num(e,'data-f');if(e.hasAttribute('data-u'))n.u=num(e,'data-u');if(e.hasAttribute('data-p'))n.way=e.getAttribute('data-p').split(' ').map(function(q){return q.split(',').map(Number)});n.op=e.hasAttribute('opacity')?num(e,'opacity'):1;
    n.kids=Array.prototype.map.call(e.children,function(q){return read(q,grads)}).filter(Boolean);n.still=!c.length&&n.kids.every(function(q){return q.still});n.box=e.getBBox();return n}
   n.still=true;n.fill=f==='none'?null:f;n.line=e.getAttribute('stroke');n.lw=num(e,'stroke-width');
-  if(k==='text'){n.text=e.textContent;n.x=num(e,'x');n.y=num(e,'y');n.font=e.getAttribute('font-size')+'px Georgia,serif';n.box=e.getBBox();return n}
+  if(k==='text'){n.text=e.textContent;n.x=num(e,'x');n.y=num(e,'y');n.font=(e.getAttribute('font-style')||'')+' '+e.getAttribute('font-size')+'px Georgia,serif';n.box=e.getBBox();return n}
   p=new Path2D(k==='path'?e.getAttribute('d'):undefined);
   if(k==='rect'){if(num(e,'rx'))round(p,num(e,'x'),num(e,'y'),num(e,'width'),num(e,'height'),num(e,'rx'));else p.rect(num(e,'x'),num(e,'y'),num(e,'width'),num(e,'height'))}
   else if(k==='circle')p.arc(num(e,'cx'),num(e,'cy'),num(e,'r'),0,2*PI);
@@ -44,13 +44,20 @@ window.FamilyFilmDraw=function(canvas,ART){
   kids.forEach(function(n){if(n.still){run.push(n);return}flush();
    var s=n.t?Math.hypot(n.t[0],n.t[1]):1,slides=!n.move.every(function(m){return /^(cue|tw|beam|dimlast)$/.test(m)});
    if(/^w\d$/.test(n.move[0])){out.push(n);return}
-   out.push({t:n.t,move:n.move,lag:n.lag,wait:n.wait,f:n.f,u:n.u,list:plan(n.kids,d*s,cut&&!n.t&&!slides)})});flush();return out}
+   out.push({t:n.t,move:n.move,lag:n.lag,wait:n.wait,f:n.f,u:n.u,way:n.way,list:plan(n.kids,d*s,cut&&!n.t&&!slides)})});flush();return out}
  function make(name){if(built[name])return built[name];lab.innerHTML=ART[name]();var g={},k=Array.prototype.map.call(lab.children,function(e){return read(e,g)}).filter(Boolean);lab.textContent='';
   todo=[];built[name]=plan(k,K*1.06,true);order.push(name);while(order.length>3)delete built[order.shift()];return built[name]}
  /* movement: M is the moment being painted */
  function wavy(M,every,lag){return (1-Math.cos(2*PI*(M.s+lag)/every))/2}
+ function from(n,j){return n.f===undefined?j:n.f}
  function since(M,j){return M.s-(M.l[j]===undefined?1e9:M.l[j])}
+ /* a way is a list of stops: sentence (or -1 for the start of the scene), seconds after it, x, y */
+ function place(M,w,t){var a=null,b;for(var i=0;i<w.length;i++){b=w[i];var u=(b[0]<0?0:M.l[b[0]]===undefined?1e9:M.l[b[0]])+b[1];if(t<u)return a?[a[1]+(b[2]-a[1])*(t-a[0])/(u-a[0]),a[2]+(b[3]-a[2])*(t-a[0])/(u-a[0])]:[b[2],b[3]];a=[u,b[2],b[3]]}return [a[1],a[2]]}
+ function eased(M,w,t){var x=0,y=0;for(var i=0;i<7;i++){var q=place(M,w,t+(i-3)*.22);x+=q[0]/7;y+=q[1]/7}return [x,y]}
  var ACT={
+  /* along its way, turned the way it is going (route) or level (slide) */
+  route:function(c,M,n){var t=M.s-n.lag,a=eased(M,n.way,t),b=eased(M,n.way,t+.5),z=eased(M,n.way,t-.5),x=b[0]-z[0],y=b[1]-z[1];c.translate(a[0],a[1]);if(Math.abs(x)+Math.abs(y)>.5)n.turn=Math.atan2(y,x);c.rotate((n.turn||0)+.07*Math.sin(M.s*3+n.lag*2))},
+  slide:function(c,M,n){var a=eased(M,n.way,M.s-n.lag);c.translate(a[0],a[1])},
   bob:function(c,M,n){var k=wavy(M,6.4,n.lag);c.translate(0,-9*k);c.rotate(-.024*k)},
   swim:function(c,M,n){var k=wavy(M,9,n.lag);c.translate(44*k,-9*k)},
   sway:function(c,M,n){c.rotate(.02*wavy(M,5.6,n.lag))},
@@ -66,7 +73,9 @@ window.FamilyFilmDraw=function(canvas,ART){
   arrive:function(c,M,n){c.translate(-620*(1-glide(M.s/(n.move[1]==='slow'?15:8))),0)},slow:function(){},
   near1:function(c,M){c.translate(-620*(1-glide(M.s/26)),0)},near2:function(c,M){c.translate(620*(1-glide(M.s/26)),0)},
   inl:function(c,M){c.translate(-620*(1-glide(M.s/14)),0)},inr:function(c,M){c.translate(620*(1-glide(M.s/14)),0)},
-  leave:function(c,M){var x=Math.max(0,since(M,3))/10;c.translate(-1500*x*x,0)},away:function(c,M){var x=Math.max(0,since(M,1))/15;c.translate(-1500*x*x,0)},
+  leave:function(c,M,n){var x=Math.max(0,since(M,from(n,3)))/10;c.translate(-1500*x*x,0)},away:function(c,M,n){var x=Math.max(0,since(M,from(n,1)))/15;c.translate(-1500*x*x,0)},
+  /* hauled up from sentence f; fish crossing the screen; a slow approach from the right */
+  haul:function(c,M,n){c.translate(0,150*(1-smooth(since(M,from(n,1))/7)))},stream:function(c,M,n){c.translate((M.s*46+n.lag*100)%2700-700,14*Math.sin(M.s*.7+n.lag))},near:function(c,M){c.translate(760*(1-glide(M.s/17)),0)},smoke:function(c,M,n){var p=((M.s+n.lag)%9)/9;c.translate(50*p,-190*p);c.scale(1+p*1.6,1+p*1.6);return .55*Math.sin(PI*p)},
   sailout:function(c,M){c.translate(-1500*(1-glide(M.s/13)),0)},pass:function(c,M){c.translate(130*Math.min(1,Math.max(0,since(M,3))/9),0)},
   tw:function(c,M,n){return 1-.32*wavy(M,6.5,n.lag)},beam:function(c,M){return .55+.45*wavy(M,10,0)},dimlast:function(c,M){return 1-.78*smooth(since(M,3)/1.6)},
   cue:function(c,M,n){var a=n.f===0&&!n.wait?1e3:(n.f===0?M.s:since(M,n.f))-n.wait,o=smooth(a/1.2);if(n.u!==undefined)o*=1-smooth(since(M,n.u)/1.2);
