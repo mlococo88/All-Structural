@@ -12,3 +12,9 @@
 - **Where:** `P` table, entries `marp`, `gae`, `mpe`; `SR.mhPer` label "possible match" → "likely match".
 - **Not changed:** Maria's box still reads "(surname?)"; no maiden name is confirmed.
 - **Check case:** tap Mario Peritore: "Born January 20, 1920 in Licata, Sicily; died in February 1983."
+
+## 2026-12-25 — PR: claude/family-tree-kin — brothers, sisters and their children   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** add the siblings, and their children where the sources name them.
+- **Where:** new `K` table (25 people; third-to-last flag 0 = to confirm) drawn as green leaves on twigs; `kin()` and `kids()` fill their cards; every position in `P` moved for the wider drawing; on a phone the tree opens enlarged and scrolls sideways, with a button for the whole tree.
+- **Left off on purpose:** Mario's own brothers, wife and children (his choice), and the grandchildren named in obituaries.
+- **Check case:** tap Margherita Ferrante: Brothers and sisters lists Michele, Mimma, Domenico, Franca; tap Mimma: Children lists Antonio, Gabriele, Angela.

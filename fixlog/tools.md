@@ -197,3 +197,6 @@
 - **Where:** `tools.html`, a new last `<section>` after Games, just before `<p class="note">Fix history for each tool`.
 - **Before:** no Family section. **After:** `<section><h2>Family</h2>` with one card, `href="apps/family-tree/index.html"`, tag "Family".
 - **Check case:** open tools.html: the last section is Family, and its card opens the tree.
+
+## 2026-12-25 — PR: claude/family-tree-kin — Family Tree card: description names brothers, sisters and cousins   [display only]
+- **Before:** "seven generations: tap a name for its story" **After:** "seven generations with brothers, sisters and cousins: tap a name for its story".
