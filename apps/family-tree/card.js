@@ -26,7 +26,7 @@ function place(a){hush();card.classList.remove('wide');var L=FM.HERE[a],B=$('cb'
 FM.place=place;
 function show(){if(!card.open)card.showModal();card.scrollTop=0}
 function open(k){hush();cur=k;card.classList.remove('wide');var p=P[k],B=$('cb'),u;$('cn').textContent=name(k);$('cr').textContent=FT.rel(k);B.textContent='';$('cs').hidden=k===ROOT||FT.VIA[k]===undefined;
- var st={p559923:'gino',maria:'maria'}[k];if(st){var sb=make('button','Read '+(st==='gino'?'Gino':'Maria')+"'s story",B);sb.type='button';sb.onclick=function(){story(st)}}
+ var st={p559923:'gino',maria:'maria',amanda:'amanda'}[k];if(st){var sb=make('button','Read '+TOLD[st]+"'s story",B);sb.type='button';sb.onclick=function(){story(st)}}
  if(!FT.sure(k))B.appendChild(para(/^gt/.test(k)?"In Amanda's tree, but only copied from other people's online trees. Not checked against any record.":'Found online. Not confirmed by the family yet.','un'));
  var b=[p[3],p[4]].filter(Boolean).join(', '),d=[p[5],p[6]].filter(Boolean).join(', ');
  if(b)B.appendChild(para('Born: '+b));if(d)B.appendChild(para('Died: '+d));if(p[10])B.appendChild(para(p[10],p[9]?'un':''));
@@ -68,11 +68,12 @@ function narrate(D,B){var Y=window.speechSynthesis;if(!Y||!window.SpeechSynthesi
  go.onclick=function(){if(on)stop();else play()};re.onclick=function(){at=0;play()};
  hush=stop;show();Y.getVoices()}
 window.addEventListener('pagehide',function(){hush()});
+var TOLD={gino:'Gino',maria:'Maria',amanda:'Amanda'};
 function story(k){hush();var S=window.FamilyStories[k],B=$('cb'),d=document.createElement('div'),who=k==='gino'?'p559923':k;card.classList.add('wide');cur=who;$('cs').hidden=true;
- $('cn').textContent=S.title;$('cr').textContent='Told from the records, a cousin\'s memoir and the family\'s own memory.';B.textContent='';d.className='story';
+ $('cn').textContent=S.title;$('cr').textContent=S.by||'Told from the records, a cousin\'s memoir and the family\'s own memory.';B.textContent='';d.className='story';
  S.parts.forEach(function(s){heads(s[0],d);s[1].forEach(function(t){d.appendChild(para(t))})});B.appendChild(d);narrate(d,B);
  pictures(S.ph,B);heads('Where this comes from',B);var u=make('ul','',B);S.src.forEach(function(x){var l=make('li','',u);if(/^http/.test(x[1]))away(x[0],x[1],l);else make('span',x[0],l)});
- var b=make('button','Back to '+(k==='gino'?'Gino':'Maria'),B,'t');b.type='button';b.onclick=function(){open(who)};show()}
+ var b=make('button','Back to '+TOLD[k],B,'t');b.type='button';b.onclick=function(){open(who)};show()}
 document.querySelectorAll('[data-story]').forEach(function(b){b.onclick=function(){story(b.getAttribute('data-story'))}});
 $('cx').onclick=function(){card.close()};
 $('cs').onclick=function(){card.close();FT.reveal(cur);$('map').scrollIntoView({block:'nearest'})};

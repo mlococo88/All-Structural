@@ -184,3 +184,10 @@
 - **Left off, because the dates rule it out:** parents for John Linnehan (born after him), Edward Brown (mother aged nine), Hellin Huchison (mother aged eleven), Janet Whyte (parents married in infancy), Thomas Hamilton's father (dead three years), Patience Hamilton's mother (aged 54), and Benjamin Bearse (his own father). Also the children of Alexander Ross of Glasgow and of the Boston widow Elizabeth Griffin, which mix several families, the Wharff family of Gloucester (a father of 69 to 77), and everyone in the file who is not joined to her line.
 - **Marked doubtful:** the parents of Marie Thibault, Gertrude Perry, Ernest Pellerin (born 1879), Joshua Nickerson and Oliver C. Gossom. Each card says why.
 - **Check case:** 823 people in the tree, 365 of them on Amanda's side; Archelaus Smith (1734 to 1821) is Amanda's 8x great-grandfather.
+
+## 2026-12-25 — PR: claude/family-tree-amanda-story — Amanda's story   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** a narrative of Amanda's family like Gino's and Maria's, read aloud. He asked for five to ten minutes, then said long is fine.
+- **Where:** `stories.js`, `amanda` (ten chapters, with its own `by` line); `card.js`: `TOLD` names the three stories, `story()` uses `by`; `index.html`: a third story button. It is read aloud by the same `narrate()` as the others.
+- **New facts, with links on the cards:** `people.js`: John Ernest Gossom (1894 to 1918) was an Army medic, by a county war record and the Boston Globe, and is named on the memorial stone in the Annisquam woods; the Wakely family of Casco Bay, 1675; the Wagg and Holland families of Belfast, Maine. Susannah Holland's parents are now marked doubtful, because another tree gives her a different husband.
+- **Wording:** doubtful steps are said to be doubtful (Joshua Nickerson, Susannah Holland, the Pellerins before 1811, the date Eva Michaud died). How Kenneth met Collette, and Amanda met Mario, is left for them to tell. Living people have names only. The 1675 chapter says which step still has to be proved.
+- **Check case:** Amanda's story has ten chapters and ends with "they tell it best."
