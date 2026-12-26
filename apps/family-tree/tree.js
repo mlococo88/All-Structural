@@ -197,8 +197,19 @@ svg.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&ac
 /* tabbing to someone off the edge brings them in */
 svg.addEventListener('focusin',function(e){var b=e.target.closest('[data-k],[data-j]');if(!b||!e.target.matches(':focus-visible'))return;svg.scrollLeft=svg.scrollTop=0;var r=b.getBoundingClientRect(),q=svg.getBoundingClientRect();if(r.left<q.left||r.right>q.right||r.top<q.top||r.bottom>q.bottom)glide([V[0],V[1]+q.left+q.width/2-(r.left+r.right)/2,V[2]+q.top+q.height/2-(r.top+r.bottom)/2])});
 $('in').onclick=function(){if(view==='map')window.FamilyMap.zoom(1);else glide(zoom(1.5))};$('out').onclick=function(){if(view==='map')window.FamilyMap.zoom(-1);else glide(zoom(1/1.5))};$('whole').onclick=function(){if(view==='map')window.FamilyMap.all();else glide(fitAll())};$('mario').onclick=function(){glide(center(ROOT,Math.max(V[0],small?.5:.6)))};
-$('full').onclick=function(){var on=$('map').classList.toggle('full');document.documentElement.style.overflow=on?'hidden':'';this.textContent=on?'Close':'Full screen';this.setAttribute('aria-pressed',String(on));if(view==='map')window.FamilyMap.size();else glide(fitAll())};
+$('full').onclick=function(){var on=$('map').classList.toggle('full');document.documentElement.style.overflow=on?'hidden':'';this.textContent=on?'Exit full screen':'Full screen';this.setAttribute('aria-pressed',String(on));if(view==='map')window.FamilyMap.size();else glide(fitAll())};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('map').classList.contains('full')&&!$('card').open)$('full').click()});
+/* the side panel: open beside the tree on a computer; on a phone it slides over part of it, and a choice that moves the view, or a tap on the tree, closes it */
+(function(){var V=$('view'),po=$('po'),phone=window.matchMedia('(max-width:899px)');
+ function shown(){return phone.matches?V.getAttribute('data-panel')==='open':V.getAttribute('data-panel')!=='shut'}
+ function set(on){var had=$('panel').contains(document.activeElement);V.setAttribute('data-panel',on?'open':'shut');po.setAttribute('aria-expanded',String(on));if(on)$('pc').focus();else if(had)po.focus();if(!phone.matches&&window.FamilyMap&&view==='map')window.FamilyMap.size()}
+ po.setAttribute('aria-expanded',String(shown()));phone.addEventListener('change',function(){V.removeAttribute('data-panel');po.setAttribute('aria-expanded',String(shown()))});
+ po.onclick=function(){set(true)};$('pc').onclick=function(){set(false)};
+ function done(){if(phone.matches&&shown())set(false)}
+ ['whole','mario','full','flash'].forEach(function(i){$(i).addEventListener('click',done)});$('hits').addEventListener('click',done);
+ $('map').addEventListener('click',function(e){if(phone.matches&&shown()){e.stopPropagation();set(false)}},true);
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&phone.matches&&shown()){e.stopImmediatePropagation();set(false)}},true);
+ $('menu').addEventListener('click',function(e){if(e.target.closest('a,button')&&$('menu').hidePopover)$('menu').hidePopover()})})();
 var wide=0;new ResizeObserver(function(){var w=svg.clientWidth;if(!w||w===wide)return;var first=!wide;small=window.innerWidth<700;if(!first)put(hold([V[0],V[1]+(w-wide)/2,V[2]]));wide=w}).observe(svg);
 /* find a name */
 function plain(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f']/g,'')}
