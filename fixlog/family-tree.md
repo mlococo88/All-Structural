@@ -147,3 +147,11 @@
 - **Where:** `people.js`: `gcol` (Collette) and her father `ghen` (Henry) had "(surname?)". Rita's own maiden name is still not known, so hers stays "(surname?)".
 - **Looked for, not found:** an obituary or record of Henry and Rita Pellerin that names Collette. Other Rita Pellerins turned up with different husbands; none was used.
 - **Check case:** finding "pellerin" lists Collette and Henry, Amanda's mother and grandfather.
+
+## 2026-12-25 — PR: claude/family-tree-rita — Rita and Henry Pellerin of Mexico, Maine   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he said Amanda's grandmother Rita died around 2018, and that she and Henry lived in Mexico, Maine, and came from Quebec.
+- **Where:** `people.js`: Rita and Henry filled in; new Ernest Pellerin and Marie Thibault (Rita's parents) and Jacques "Jake" Pellerin (her son); `places.js`: Mexico, Rumford and Kittery, Maine; `index.html`: the sources list.
+- **Why it is the right Rita:** her obituary has her in Mexico, Maine, born in Quebec, married to Henry P. Pellerin; her son Jake's obituary names his parents Rita and Henri and a sister Colette. It gives her death as December 21, 2016.
+- **Marked as uncertain on the cards:** Rita's maiden name (her parents are printed as Pellerin too), and whether the Henry "Frenchie" Pellerin in the 1980 strike photo is her husband. That photo is in copyright (UPI, Getty Images), so the card links to the Maine Memory Network page and does not show it.
+- **Left off:** Jake's living brothers and sisters.
+- **Check case:** 485 people; Rita's card shows 1922 to 2016 and her parents.
