@@ -23,7 +23,7 @@ function label(s){var c=s.w+(s.y?'':' gone');if(!when.classList.contains('gone')
  setTimeout(function(){if(S[at]!==s)return;when.hidden=false;if(s.y){when.querySelector('b').textContent=s.y;when.querySelector('span').textContent=FILM.side[s.w]+s.place}when.className=c},when.hidden?0:620)}
 function scene(i,t){if(at>=0&&i!==at&&S[i].art!==S[at].art)swap={i:at,from:last,t:t};at=i;ln=-9;var s=S[i];label(s);mark.style.left=pos(s.t)+'%';$('low').hidden=$('bar').hidden=!!s.end;$('fin').classList.toggle('gone',!s.end);$('prev').disabled=!i;
  if(i+1<S.length)setTimeout(function(){if(at===i)draw.ready(S[i+1].art)},2600)}
-function words(x){var c=$('cap');c.style.opacity=0;clearTimeout(words.w);words.w=setTimeout(function(){c.textContent=x;c.style.opacity=1},c.textContent?190:0)}
+function words(x){var c=$('cap');c.style.opacity=0;clearTimeout(words.w);words.w=setTimeout(function(){c.textContent=x;c.classList.toggle('long',x.length>125);c.style.opacity=1},c.textContent?190:0)}
 function photos(t){var s=S[at],q=T.scenes[at],p=null;(s.ph||[]).forEach(function(x){var a=(s.say.length?q.l[x[2]]:q.t+x[2])+(x[3]||0);if((!x[0]||good[x[0]])&&t>=a)p=x});
  if(p&&!p[0]||t>ends(at)-.15)p=null;var u=p?p[0]:'';if(u===shown)return;shown=u;if(!p){pic[face].classList.remove('on');return}
  var n=pic[1-face],m=n.querySelector('img');m.src=u;m.alt=p[1];n.querySelector('figcaption').textContent=p[1];fitted(n,good[u]);
