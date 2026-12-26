@@ -8,7 +8,9 @@ function away(x,u,B){var a=make('a',x,B);a.href=u;a.target='_blank';a.rel='noope
 function btn(k,B){var b=make('button',name(k),B,'t');b.type='button';b.onclick=function(){open(k)};return b}
 function group(t,L,B){if(!L.length)return;heads(t,B);var u=make('ul','',B);L.forEach(function(k){var l=make('li','',u),y=years(k);btn(k,l);if(y)l.appendChild(document.createTextNode(', '+y))})}
 /* pictures come from other websites; one that does not load is left as a link */
-function pictures(L,B){if(!L||!L.length)return;heads(L.length>1?'Photos':'Photo',B);var d=make('div','',B,'pics');
+/* the third value of a picture: 1 is a scan of an old paper, 2 a drawing or print, nothing is a photo */
+function pictures(L,B){if(!L||!L.length)return;[['Photo','Photos'],['Old paper','Old papers'],['Picture','Pictures']].forEach(function(h,n){var M=L.filter(function(i){return (PH[i][2]||0)===n});if(M.length){heads(h[M.length>1?1:0],B);sheet(M,make('div','',B,n===1?'pics papers':'pics'))}})}
+function sheet(L,d){
  L.forEach(function(i){var f=make('figure','',d),a=away('',PH[i][1],f),m=document.createElement('img');m.alt=PH[i][0];m.loading='lazy';m.referrerPolicy='no-referrer';m.onerror=function(){f.className='gone'};m.src=PH[i][1];a.appendChild(m);away(PH[i][0],PH[i][1],make('figcaption','',f))})}
 /* old records that can be opened online; for one person, or all of them with names */
 function records(L,B,who){var u=make('ul','',B);L.forEach(function(r){var l=make('li','',u),f=r[4];away(r[1],f?'https://www.familysearch.org/search/film/'+r[3]+'?i='+(f-1):r[3],l);
@@ -85,7 +87,7 @@ Object.keys(G).sort(function(a,b){return G[b].length-G[a].length||a.localeCompar
 /* every place, busiest first */
 var list=make('ul','',$('places'));Object.keys(FM.HERE).sort(function(a,b){return FM.HERE[b].length-FM.HERE[a].length}).forEach(function(a){var l=make('li','',list),b=make('button',FM.AT[a][0],l,'t');b.type='button';b.onclick=function(){place(a)};l.appendChild(document.createTextNode(', '+FM.AT[a][1]+': '+FM.HERE[a].length))});
 var box=$('photos');
-[['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepe','pepw','pepb','pepv','pepk','pepl','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn','anth']],["Gino's side of the family",['joe','busand','busgae','busboat','buspier','busrock']],["Amanda's side of the family",['gcon','ggi','gcy','gsh','gmad']],['Places on Gino\'s side',['shrine','elia','elia2','coast','solan']],["Places on Maria's side",['sq','ch','fest','sea']]].forEach(function(r){
+[['Rita and Mario Peritore',['rita','mario']],['Orsolina and Gabriele Ferrante',['both','ors','gab']],['The Ernandes family of Favignana',['dom','fra','house','pep','pepe','pepw','pepb','pepv','pepk','pepl','gi1','gi2']],["Rita's brother, sisters and their families",['mim','gae','dfe','luc','frn','anth']],["Gino's side of the family",['joe','busand','busgae','busboat','buspier','busrock']],["Amanda's side of the family",['gcon','ggi','gcy','gsh','gca','gma','gmad','ggem']],["Old papers from Amanda's side",['dNS','dBap','dLand','d1667','dSig','dMar','d1681','dBur','dMarle']],['Places on Gino\'s side',['shrine','elia','elia2','coast','solan']],["Places on Maria's side",['sq','ch','fest','sea']]].forEach(function(r){
  var d=make('details','',box);make('summary',r[0]+' ('+r[1].length+')',d);d.addEventListener('toggle',function(){if(d.childNodes.length<2){pictures(r[1],d);d.querySelector('h3').remove()}})});
 var od=make('details','',$('records'));make('summary','The records ('+window.FamilyRecords.list.length+')',od);records(window.FamilyRecords.list,od,true);
 FT.go();
