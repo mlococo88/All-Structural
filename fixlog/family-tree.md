@@ -191,3 +191,10 @@
 - **New facts, with links on the cards:** `people.js`: John Ernest Gossom (1894 to 1918) was an Army medic, by a county war record and the Boston Globe, and is named on the memorial stone in the Annisquam woods; the Wakely family of Casco Bay, 1675; the Wagg and Holland families of Belfast, Maine. Susannah Holland's parents are now marked doubtful, because another tree gives her a different husband.
 - **Wording:** doubtful steps are said to be doubtful (Joshua Nickerson, Susannah Holland, the Pellerins before 1811, the date Eva Michaud died). How Kenneth met Collette, and Amanda met Mario, is left for them to tell. Living people have names only. The 1675 chapter says which step still has to be proved.
 - **Check case:** Amanda's story has ten chapters and ends with "they tell it best."
+
+## 2026-12-25 — PR: claude/family-tree-amanda-scotland — a Scottish chapter in Amanda's story   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he asked whether her story covers Scotland, and wanted the chapter added.
+- **Where:** `stories.js`, `amanda`: a new second chapter, "Born at sea", on Thomas Ross; the next chapter now says James Ross was his son; one line added at the end. `people.js`: Thomas and Abigail Ross, with links; `places.js`: Shelburne for Thomas.
+- **What the story claims:** the passenger list of the Gale (Stranraer, May 16, 1774) has one Ross family, Alexander and Jean with three girls. They may be Thomas's parents. The story says it isn't proof.
+- **Marked doubtful:** Thomas Ross's parents in Amanda's tree, and so the whole line behind them.
+- **Check case:** Amanda's story has eleven chapters; Thomas Ross's card says his parents are doubtful.
