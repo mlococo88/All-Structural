@@ -163,6 +163,10 @@ document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){v
 /* open whatever hides this person */
 function unfold(k){function branch(a){while(a=DOWN[a])if(DOWN[a])OPEN.up[a]=true}
  if(line(k))branch(k);else{var c=k,a;while(!line(VIA[c])){c=VIA[c];OPEN.fam[c]=true}a=weds(VIA[c]).indexOf(c)>=0?VIA[c]:DOWN[VIA[c]];branch(a);OPEN.out[a]=true}}
+/* the way VIA leads to someone is not always the way they are drawn (two families joined by two marriages): find them in the fully open tree and open the rows above them */
+function dig(k){var was=[OPEN,F.who,F.gens],to=null;OPEN={up:{},out:{},fam:{}};F.who=2;F.gens=99;layout();
+ N.forEach(function(n){for(var i=0;!to&&i<n.rows.length;i++)if(n.rows[i].k===k){to=[n.k];for(var l=n.rows[i].l;i>=0;i--)if(n.rows[i].l<l){l=n.rows[i].l;to.push(n.rows[i].k)}return}});
+ OPEN=was[0];F.who=was[1];F.gens=was[2];if(!to)return;var a=to.shift();OPEN.out[a]=true;to.forEach(function(x){OPEN.fam[x]=true});while(a=DOWN[a])if(DOWN[a])OPEN.up[a]=true}
 function unfoldLit(){OPEN={up:{},out:{},fam:{}};Object.keys(HAS).forEach(function(k){if(VIA[k]!==undefined&&(!F.side||side(k)===F.side))unfold(k)})}
 /* the Photos button: bring everyone with photos or records into view and flash them; pressed again, the tree goes back as it was */
 $('flash').onclick=function(){var on=!LIT,was=LIT;this.setAttribute('aria-pressed',String(on));$('map').classList.toggle('lit',on);
@@ -171,7 +175,7 @@ $('flash').onclick=function(){var on=!LIT,was=LIT;this.setAttribute('aria-presse
 /* open whatever hides this person, then go to them */
 function reveal(k){if(!P[k]||VIA[k]===undefined)return false;look('tree');if(F.side&&side(k)&&side(k)!==F.side){F.side='';press()}
  unfold(k);
- mark=k;draw();if(!R[k])return false;glide(center(k,Math.max(V[0],small?.7:.8)));return true}
+ mark=k;draw();if(!R[k]){dig(k);draw()}if(!R[k])return false;glide(center(k,Math.max(V[0],small?.7:.8)));return true}
 /* fingers, mouse and trackpad */
 var T={},moved=false,g0=null,speed=[0,0,0];
 function pts(){return Object.keys(T).map(function(i){return T[i]})}

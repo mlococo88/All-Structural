@@ -198,3 +198,12 @@
 - **What the story claims:** the passenger list of the Gale (Stranraer, May 16, 1774) has one Ross family, Alexander and Jean with three girls. They may be Thomas's parents. The story says it isn't proof.
 - **Marked doubtful:** Thomas Ross's parents in Amanda's tree, and so the whole line behind them.
 - **Check case:** Amanda's story has eleven chapters; Thomas Ross's card says his parents are doubtful.
+
+## 2026-12-25 — PR: claude/family-tree-amanda-check — the doubtful links on Amanda's side, checked   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** "please continue with the research and verification".
+- **Two Joshuas (`people.js`):** `gt417861885` is now Joshua Nickerson (December 4, 1801 to October 14, 1870), son of Absalom and Susanna Nickerson, with no doubt mark. Joshua Atwood Nickerson (1800 to 1870), husband of Rebecca Ross, is his own person (`gnja`). Archelaus and Elizabeth Smith are now an aunt and uncle, not direct ancestors.
+- **Sarah Bearse:** parents changed from Augustin and Bethia Bearse to Benjamin Bearse and Jane Collins. Augustin, Bethia and their six other children are taken out: nothing ties them to the family any more (`gt439729138`, `140`, `141`, `142`, `144` to `147`).
+- **Added:** the Nickersons back to William, the first settler of Chatham (England to Salem, 1637), and the Covells, with sources.
+- **`stories.js`, `amanda`:** the end of the first chapter and one line in the last chapter.
+- **`tree.js`, `dig()`:** going to a person now tries the way they are drawn when the shortest family link does not lead to them. Without it the Atwoods could not be opened.
+- **Check case:** `index.html#gt439725361` (Joseph Atwood) opens on the tree; 832 people in the count.
