@@ -167,3 +167,12 @@
 - **Source:** Madeleine's death notice (November 10, 2026) names her parents, Ernest Pellerin and Marie Thibault, and six brothers and sisters, among them Rita, wife of Henri P. Pellerin. That settles Rita's maiden name, which was marked as uncertain.
 - **Left off:** Germaine's eleven children, who may be living.
 - **Check case:** 496 people; Rita's card lists six brothers and sisters.
+
+## 2026-12-25 — PR: claude/family-tree-amanda-ancestry — the Pellerins back to Normandy, from Amanda's Ancestry tree   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he sent a photo of Amanda's own tree on Ancestry.
+- **Where:** `people.js`: Henry's years and parents (Ernest Pellerin, born 1879, and Eva Michaud) and his brothers Romeo and Joseph; years for Rita's parents, and before them Onisime and Démrise Pellerin, then Michel Pellerin II and Marcelline Paradis; `places.js`: Saint-André-de-Kamouraska, La Pocatière, Saint-Roch-des-Aulnaies, Saint-Jean-Port-Joli and Bacilly.
+- **Map label:** `map.js`, `title()`: a crowd that takes in Quebec is now called "U.S. and Quebec", not "United States"; Normandy counts as abroad.
+- **Buttons:** `tree.js`, `draw()`: on Amanda's side the button that opens a person's parents sits 11 units lower (`CH/2+2` to `CH/2+13`), so it no longer covers the years.
+- **Found online, marked to confirm:** the 1842 marriage of Michel II and Marcelline names both sets of parents. A local history then takes his father Michel back through François (1753 to 1825) to François Pellerin of Bacilly, Normandy (1718 to 1798).
+- **Not known:** whether the two Ernest Pellerins were related; whether Démrise was born a Pellerin. People past the left edge of the photo are not added.
+- **Check case:** 512 people; Rita's line ends at François Pellerin, Amanda's 6x great-grandfather.
