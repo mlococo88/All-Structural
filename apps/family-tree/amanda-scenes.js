@@ -32,11 +32,17 @@ var scenes=[
    "Years later he bought the land that became Chatham from the sachem Mattaquason, and he did it without the colony's permission.",
    "The colony fined him and took away his vote.",
    "He is remembered as the first settler of the town."]},
- {"y":"1774","t":1774,"w":"d","place":"Between Scotland and New York","art":"s08","say":[
+ {"y":"1638","t":1638,"w":"d","place":"Barnstable, Cape Cod","art":"s08","say":[
+   "Gideon's wife, Sarah Bearse, went back almost as far.",
+   "Her great-great-grandfather, Austin Bearse, came over from England in 1638, on a ship called the Confidence, when he was twenty.",
+   "There is a story that he married a Native princess named Mary Hyanno, and plenty of family trees still have it.",
+   "A genealogist took it apart in 1938.",
+   "What's left is a wife named Mary, and no last name."]},
+ {"y":"1774","t":1774,"w":"d","place":"Between Scotland and New York","art":"s09","say":[
    "Scotland comes into this story on a ship.",
    "Thomas Ross was born at sea around 1774, on the way from Scotland to New York.",
    "More than one family history tells it that way, and one of them names the ship, the Gale of Whitehaven."]},
- {"y":"May 16, 1774","t":1775,"w":"d","place":"Stranraer, Scotland","art":"s09","say":[
+ {"y":"May 16, 1774","t":1775,"w":"d","place":"Stranraer, Scotland","art":"s10","say":[
    "The Gale was real.",
    "She took on her passengers at Stranraer, in the southwest corner of Scotland, on May 16, 1774, and the list of them survives.",
    "Next to some of the names a clerk wrote down why they were leaving.",
@@ -44,42 +50,42 @@ var scenes=[
    "There was one Ross family on board: Alexander, a carpenter of thirty-two, his wife, Jean, and three little girls.",
    "There is no baby boy on the list.",
    "If he was born on the way, there wouldn't be."]},
- {"y":"1774","t":1776,"w":"d","place":"New York","art":"s10","say":[
+ {"y":"1774","t":1776,"w":"d","place":"New York","art":"s11","say":[
    "It fits, but it isn't proof.",
    "Amanda's tree gives him different parents, a Thomas Ross from Glasgow and a woman from New Jersey, and then goes on back to 1488.",
    "Researchers who have gone looking say they found no record that names his parents, so this story stops at the ship."]},
- {"y":"1802","t":1802,"w":"d","place":"Shelburne and Stoney Island","art":"s11","say":[
+ {"y":"1802","t":1802,"w":"d","place":"Shelburne and Stoney Island","art":"s12","say":[
    "What came after is firmer.",
    "Thomas lived in Shelburne, Nova Scotia, a town built by people who had left New York at the end of the Revolution.",
    "In 1802 he married Abigail Nickerson, one of Gideon's daughters.",
    "He took his house in Shelburne apart, carried it to Stoney Island, on Cape Sable Island, and put it back up.",
    "He and Abigail had twenty-one children, and several of them died young."]},
- {"y":"1930s","t":1846,"w":"d","place":"Stoney Island, Nova Scotia","art":"s12","hold":1.2,"say":[
+ {"y":"1930s","t":1846,"w":"d","place":"Stoney Island, Nova Scotia","art":"s13","hold":1.2,"say":[
    "The two of them are buried near the shore there, with about thirty of their family around them.",
    "In the 1930s their descendants built a stone wall around the plot and put up a monument."]},
- {"y":"1870","t":1870,"w":"d","place":"Nova Scotia","art":"s13","mood":"low","say":[
+ {"y":"1870","t":1870,"w":"d","place":"Nova Scotia","art":"s14","mood":"low","say":[
    "These were families who lived by the water, and the water did not always give them back.",
    "James Ross, Thomas and Abigail's son, was born in 1802.",
    "He was lost at sea on September 4, 1870, when he was sixty-eight.",
    "The tree gives the vessel's name, the Topaz, and nothing more."]},
- {"y":"1919","t":1919,"w":"d","place":"Boston and East Boston","art":"s14","say":[
+ {"y":"1919","t":1919,"w":"d","place":"Boston and East Boston","art":"s15","say":[
    "His great-great-grandson, Russell Brown, left for Boston.",
    "He landed on October 26, 1919, and three months later he married Gertrude Perry, who had come down from Prince Edward Island.",
    "They lived in East Boston, then moved to Gloucester around 1931.",
    "They had nine children."]},
- {"y":"1932","t":1932,"w":"d","place":"Gloucester","art":"s15","hold":1.6,"ph":[["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/22087826/Thumbnail_2.jpg","Connie Brown Gossom, Amanda’s grandmother, from her obituary",1,0.2]],"say":[
+ {"y":"1932","t":1932,"w":"d","place":"Gloucester","art":"s16","hold":1.6,"ph":[["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/22087826/Thumbnail_2.jpg","Connie Brown Gossom, Amanda’s grandmother, from her obituary",1,0.2]],"say":[
    "One of the nine was born in Gloucester a week before Christmas in 1932.",
    "Her name was Constance, and everybody called her Connie.",
    "Every September she took her family apple picking, and afterwards she baked the pies.",
    "She was Amanda's grandmother."]},
- {"y":"1800s","t":1805,"w":"d","place":"Annisquam, on Cape Ann","art":"s16","say":[
+ {"y":"1800s","t":1805,"w":"d","place":"Annisquam, on Cape Ann","art":"s17","say":[
    "Another side of the family had been on Cape Ann all along.",
    "The Griffins belonged to Annisquam, the village on the north side of Gloucester.",
    "In the early 1800s its trading ships went all over the world."]},
- {"y":"1822","t":1822,"w":"d","place":"Gloucester and Sulawesi","art":"s17","hold":0.8,"say":[
+ {"y":"1822","t":1822,"w":"d","place":"Gloucester and Sulawesi","art":"s18","hold":0.8,"say":[
    "Tristram Griffin married Nancy Sargent in November 1809.",
    "In February 1822 he died at sea, on the other side of the earth, off the island of Sulawesi in what is now Indonesia."]},
- {"y":"1834","t":1845,"w":"d","place":"Gloucester","art":"s18","hold":1,"say":[
+ {"y":"1834","t":1845,"w":"d","place":"Gloucester","art":"s19","hold":1,"say":[
    "He left a little boy of two, named Thaddeus.",
    "Nancy died when the boy was fourteen.",
    "He stayed in Gloucester, and he named a son Thaddeus.",
@@ -87,125 +93,135 @@ var scenes=[
    "There is a photograph from around 1912 of the third Thaddeus with his daughter.",
    "Her name was Florence.",
    "~Remember her."]},
- {"y":"1651","t":1651,"w":"d","place":"Gloucester and Casco Bay","art":"s19","say":[
+ {"y":"1651","t":1651,"w":"d","place":"Gloucester and Casco Bay","art":"s20","say":[
    "One line goes back much further.",
    "Sarah Coe was born in Gloucester around 1651.",
    "Her mother's family, the Wakelys, moved up the coast and had a farm near Casco Bay, close to where Portland, Maine, is now."]},
- {"y":"September 9, 1675","t":1675,"w":"d","place":"Casco Bay, Maine","art":"s20","mood":"low","say":[
+ {"y":"September 9, 1675","t":1675,"w":"d","place":"Casco Bay, Maine","art":"s21","mood":"low","say":[
    "On September 9, 1675, in the first months of King Philip's War, the house was attacked.",
    "Sarah's grandparents were killed, and so were her uncle John, his wife, and some of their children.",
    "A girl of eleven, Sarah's cousin Elizabeth, was carried off.",
    "She was freed the next June."]},
- {"y":"1675","t":1676,"w":"d","place":"Casco Bay, Maine","art":"s21","mood":"low","say":[
+ {"y":"1675","t":1676,"w":"d","place":"Casco Bay, Maine","art":"s22","mood":"low","say":[
    "The soldiers who went to find out what had happened were led by Lieutenant George Ingersoll, who had seen the smoke.",
    "He was Sarah's father-in-law."]},
- {"y":"Gloucester","t":1769,"w":"d","place":"From Sarah Coe to 1769","art":"s22","say":[
+ {"y":"Gloucester","t":1769,"w":"d","place":"From Sarah Coe to 1769","art":"s23","say":[
    "Sarah and her husband, Joseph Ingersoll, came back to Gloucester and ended their days there.",
    "Four generations after them, in 1769, a girl named Susannah Holland was born in the town.",
    "Amanda's tree says she married a man from Maine named John Wagg.",
    "Another family tree gives her a different husband, so that one step still has to be proved."]},
- {"y":"1833","t":1833,"w":"d","place":"Belfast and Augusta, Maine","art":"s23","say":[
+ {"y":"1833","t":1833,"w":"d","place":"Belfast and Augusta, Maine","art":"s24","say":[
    "The Waggs had a son, another John.",
    "A Reverend John Wagg was marrying couples in Belfast, Maine, in 1818, and he was very likely the same man.",
    "In March 1833 the Maine legislature passed an act that changed the family's name from Wagg to Holland, his mother's name.",
    "Why he wanted it, nobody wrote down.",
    "His daughter Harriet grew up a Holland, and in 1846 she married Oliver Gossom."]},
- {"y":"1840","t":1840,"w":"d","place":"Dublin and Boston","art":"s24","say":[
+ {"y":"1840","t":1840,"w":"d","place":"Dublin and Boston","art":"s25","say":[
    "David Henry Linnehan was born in Dublin in January 1840.",
    "The caption on his photograph calls him Captain, commanding Company D of the 11th Massachusetts, a regiment raised mostly in Boston for the Civil War.",
    "Later on, his daughters went by the name of Lyman.",
    "No record says why."]},
- {"y":"1899","t":1899,"w":"d","place":"Boston","art":"s25","mood":"low","say":[
+ {"y":"1899","t":1899,"w":"d","place":"Boston","art":"s26","mood":"low","say":[
    "One of those daughters, Elizabeth, married John Gossom, Harriet and Oliver's son, in Boston in 1894.",
    "They had two boys, John and Paul, and a third child on the way, when her husband died in October 1899.",
    "The baby came five weeks later.",
    "She called him George.",
    "Three years after that, Paul died too.",
    "~He was five."]},
- {"y":"1910","t":1910,"w":"d","place":"The census","art":"s26","say":[
+ {"y":"1910","t":1910,"w":"d","place":"The census","art":"s27","say":[
    "In the 1910 census Elizabeth is a widow of thirty-eight.",
    "She and her two boys are listed as a daughter and grandsons in somebody else's house.",
    "The captain was the only parent she had left, so the house was most likely his."]},
- {"y":"1917","t":1917,"w":"d","place":"Boston","art":"s27","say":[
+ {"y":"1917","t":1917,"w":"d","place":"Boston","art":"s28","say":[
    "When America went to war in April 1917, her older boy, John, enlisted a week later.",
    "He was twenty-two and worked in Boston, in the hat trade.",
    "He reported for duty on July 25.",
    "Two days later his grandfather, the old captain, died in Dorchester."]},
- {"y":"1918","t":1918,"w":"d","place":"Coblenz, Germany","art":"s28","mood":"low","hold":1.2,"say":[
+ {"y":"1918","t":1918,"w":"d","place":"Coblenz, Germany","art":"s29","mood":"low","hold":1.2,"say":[
    "John was put with the Army medics and sent overseas in September 1918.",
    "Ten weeks later the war was over, and he was still alive.",
    "He went into Germany with the army, and he died of pneumonia at Coblenz on December 27.",
    "He was twenty-four.",
    "He left a wife, Emma, and a little girl."]},
- {"y":"1919","t":1922,"w":"d","place":"Annisquam","art":"s29","mood":"low","hold":1,"say":[
+ {"y":"1919","t":1922,"w":"d","place":"Annisquam","art":"s30","mood":"low","hold":1,"say":[
    "By then his mother was living in Annisquam.",
    "At the memorial service in Boston, the address was given by a minister who had fought in the Civil War.",
    "John is buried in the village, at Mount Adnah Cemetery.",
    "His name is on a stone in the woods by the cove, not far from the footbridge, with the names of two other men.",
    "In November 2018, a hundred years on, thirty-five people walked out there and laid a wreath of poppies."]},
- {"y":"1927","t":1927,"w":"d","place":"Gloucester","art":"s30","say":[
+ {"y":"1927","t":1927,"w":"d","place":"Gloucester","art":"s31","say":[
    "George, the baby who was born too late to meet his father, married Florence Griffin on February 4, 1927.",
    "That is where the Gossoms and the three Thaddeuses come together.",
    "They had four children.",
    "Then, in July 1933, George died.",
    "He was thirty-three, and his oldest was not yet six."]},
- {"y":"1940","t":1940,"w":"d","place":"Gloucester and Annisquam","art":"s31","say":[
+ {"y":"1940","t":1940,"w":"d","place":"Gloucester and Annisquam","art":"s32","say":[
    "So it had happened twice.",
    "Elizabeth had been left a widow with small children, and now her daughter-in-law had too.",
    "The 1940 census puts Florence down as the head of the house.",
    "She married again in 1945.",
    "Elizabeth lived until 1948.",
    "She had outlived all three of her sons."]},
- {"y":"1950s","t":1955,"w":"d","place":"Cape Ann","art":"s32","ph":[["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/36992881/Social_3.jpg","Gilbert Gossom, from his obituary",1,-0.3],["","",2,-0.4]],"say":[
+ {"y":"1950s","t":1955,"w":"d","place":"Cape Ann","art":"s33","ph":[["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/36992881/Social_3.jpg","Gilbert Gossom, from his obituary",1,-0.3],["","",2,-0.4]],"say":[
    "Florence's son Gilbert was hurt in a car accident as a young man, and he married a nurse from the hospital about three months later.",
    "They had sixty-six years together.",
    "Her son Kenneth married Connie Brown, the one who baked the pies.",
    "They had a son, and they called him Kenneth too."]},
- {"y":"1750","t":1750,"w":"m","place":"Normandy to the Saint Lawrence","art":"s33","say":[
+ {"y":"1750","t":1750,"w":"m","place":"Normandy to the Saint Lawrence","art":"s34","say":[
    "The rest of the story happens in French.",
    "It starts, if the old listings are joined up right, with François Pellerin, who was born in 1718 in Bacilly, a village in Normandy about twenty miles from Mont-Saint-Michel.",
    "He crossed to Canada around 1750.",
    "In the next hundred and seventy years his family moved about fifty miles, all of it along the south shore of the Saint Lawrence."]},
- {"y":"1920","t":1922,"w":"m","place":"Saint-Antonin, Quebec","art":"s34","say":[
-   "In 1920 one of them, Ernest Pellerin, married Marie Thibault at Saint-Antonin.",
+ {"y":"1842","t":1842,"w":"m","place":"Saint-André, Quebec","art":"s35","say":[
+   "Michel Pellerin, one of the family, married Marcelline Paradis at Saint-André in June 1842.",
+   "He died in 1867.",
+   "She married again the next February, and once more in 1878, when she was fifty-nine."]},
+ {"y":"1668","t":1668,"w":"m","place":"Île de Ré to Quebec","art":"s36","say":[
+   "Her mother was a Lagacé, and that line goes back to a woman named Jacquette Michel.",
+   "Jacquette was a widow of about thirty-one, from an island off La Rochelle, when she left for Quebec in 1668.",
+   "She was one of the king's daughters, the women Louis XIV sent to Canada to marry the settlers.",
+   "She arrived with goods worth a hundred livres, and on October 23 she married André Mignier, whose family came from the same island.",
+   "A few years later he was given more land, and the rent was a good hen and a few small coins, due every year on Saint Martin's Day."]},
+ {"y":"1920","t":1922,"w":"m","place":"Saint-Antonin, Quebec","art":"s37","say":[
+   "In 1920 Marcelline's grandson, Ernest Pellerin, married Marie Thibault at Saint-Antonin.",
    "The census a year later finds them on the Old Lake Road, a road begun in 1783 to join the Saint Lawrence to Lake Témiscouata.",
    "They had seven children.",
    "Rita was born in September 1922.",
    "Madeleine, whom everybody called Mado, came in 1934."]},
- {"y":"1911","t":1911,"w":"m","place":"Biscotasing, Ontario","art":"s35","say":[
+ {"y":"1911","t":1911,"w":"m","place":"Biscotasing, Ontario","art":"s38","say":[
    "There was another Ernest Pellerin, and he had gone a long way west.",
    "In 1911 he married Eva Michaud near Sudbury, Ontario, and some of their children were born at a place called Biscotasing.",
    "It was a railway stop in the northern woods, with a sawmill and about three hundred people.",
    "In 1914 a young Englishman turned up there who would one day be famous as Grey Owl.",
    "What Ernest did there, nobody wrote down."]},
- {"y":"1930","t":1930,"w":"m","place":"Algoma, Ontario","art":"s36","mood":"low","hold":0.8,"say":[
+ {"y":"1930","t":1930,"w":"m","place":"Algoma, Ontario","art":"s39","mood":"low","hold":0.8,"say":[
    "His son Henry was born on February 21, 1925.",
    "Eva died on February 20, 1930.",
    "~If those dates are right, it was the day before Henry turned five."]},
- {"y":"1948","t":1948,"w":"m","place":"July 7","art":"s37","say":[
+ {"y":"1948","t":1948,"w":"m","place":"July 7","art":"s40","say":[
    "Henry Pellerin married Rita Pellerin on July 7, 1948.",
    "She had been working as a nanny.",
    "She did not have to change her name.",
    "How the two of them met is not on paper, and neither is whether the two Pellerin families were related."]},
- {"y":"1952","t":1952,"w":"m","place":"Jackman and Mexico, Maine","art":"s38","say":[
+ {"y":"1952","t":1952,"w":"m","place":"Jackman and Mexico, Maine","art":"s41","say":[
    "On September 19, 1952, they crossed into the United States at Jackman, Maine.",
    "They made their home in a town called Mexico, next door to the paper mill at Rumford, and raised seven children.",
    "People called Henry Frenchie."]},
- {"y":"1980","t":1980,"w":"m","place":"Rumford, Maine","art":"s39","say":[
+ {"y":"1980","t":1980,"w":"m","place":"Rumford, Maine","art":"s42","say":[
    "In July 1980 about twelve hundred workers walked out of that mill, and a news photographer took a picture of the picket line.",
    "Henry is in it, holding the sign.",
    "His son Jake ran a garage in Rumford for twenty-two years."]},
- {"y":"2026","t":2026,"w":"m","place":"Saint-Antonin, Quebec","art":"s40","hold":1.4,"ph":[["https://www.domainefuneraire.com/uploads/obituaries/2026/2026-11-11/madeleine-pellerin-6af4c5c917e03.jpg","Mado Pellerin, from her death notice",1,0.3]],"say":[
+ {"y":"2026","t":2026,"w":"m","place":"Saint-Antonin, Quebec","art":"s43","hold":1.4,"ph":[["https://www.domainefuneraire.com/uploads/obituaries/2026/2026-11-11/madeleine-pellerin-6af4c5c917e03.jpg","Mado Pellerin, from her death notice",1,0.3]],"say":[
    "Henry died in 2002, and Rita in December 2016, when she was ninety-four.",
    "In Quebec, her sister Mado outlived all the others.",
    "She died in November 2026, at ninety-two, and she is buried in Saint-Antonin, where she was born."]},
- {"y":"","t":2026,"w":"m","place":"","art":"s41","hold":1,"say":[
+ {"y":"","t":2026,"w":"m","place":"","art":"s44","hold":1,"say":[
    "One of the seven children Henry and Rita raised was Collette."]},
- {"y":"Gloucester","t":1990,"w":"b","place":"Amanda and her parents","art":"s42","mood":"both","hold":1,"say":[
+ {"y":"Gloucester","t":1990,"w":"b","place":"Amanda and her parents","art":"s45","mood":"both","hold":1,"say":[
    "Kenneth Gossom met Collette Pellerin, and Amanda is their daughter.",
    "No record says how the two of them met.",
    "~For that, you'll have to ask them."]},
- {"y":"","t":2000,"w":"b","place":"","art":"s43","mood":"both","hold":0.6,"say":[
+ {"y":"","t":2000,"w":"b","place":"","art":"s46","mood":"both","hold":0.6,"say":[
    "Count the things that had to happen first.",
    "A weaver left England and bought land without permission.",
    "A baby was born on a ship, between one country and the next.",
@@ -213,7 +229,7 @@ var scenes=[
    "A baby was born five weeks too late to meet his father.",
    "A little boy in Canada lost his mother the day before his birthday.",
    "And two people who already shared a last name stood at a border crossing in Maine."]},
- {"y":"Gloucester","t":2026,"w":"b","place":"All the roads, one harbor","art":"s44","mood":"both","hold":2.5,"say":[
+ {"y":"Gloucester","t":2026,"w":"b","place":"All the roads, one harbor","art":"s47","mood":"both","hold":2.5,"say":[
    "All that time, two other families were making their own way to Gloucester, one from a fishing village in Sicily and one from Tripoli.",
    "~Amanda met Mario.",
    "That isn't written down anywhere either.",
@@ -228,43 +244,46 @@ var art={
  s05:{"shots":[["needham",0,0],["c_gideon",1,-0.2]],"who":[[0,"Gideon Nickerson","Amanda's 7x great-grandfather"]]},
  s06:{"shots":[["norwich",0,0],["looms",1,2.4],["fleet",2,0.6],["m_1637",2,5.6]],"who":[[1,"William Nickerson","Amanda's 11x great-grandfather"]]},
  s07:{"shots":[["wellfleet",0,0],["chart02",1,0],["capecod2",2,0]]},
- s08:{"shots":[["tempest",0,0],["m_1774",1,-0.2],["emigrants",2,1.2]],"who":[[1,"Thomas Ross","Amanda's 6x great-grandfather"]],"chap":"Born at sea","kin":"Her father's side"},
- s09:{"shots":[["chartsea",0,0],["becalmed",2,-0.2],["c_gale",4,-0.6]]},
- s10:{"shots":[["ny68",0,0],["ny77",2,-0.2]]},
- s11:{"shots":[["annapolis",0,0],["halifax01",2,0],["m_ross",3,-0.2],["brace",4,0.2]],"who":[[2,"Abigail Nickerson","Amanda's 6x great-grandmother"]]},
- s12:{"shots":[["surf",0,0]]},
- s13:{"shots":[["danger",0,0],["wreck",2,-0.4],["surf2",3,0.2]],"who":[[1,"James Ross","Amanda's 5x great-grandfather"]],"chap":"What the sea kept","kin":"Her father's side"},
- s14:{"shots":[["twharf",0,0],["twharf2",1,2.6],["eastboston",2,-0.2],["glopan",3,-1]],"who":[[0,"Russell Brown","Amanda's great-grandfather"],[1,"Gertrude Perry","Amanda's great-grandmother"]]},
- s15:{"shots":[["gloinner",0,0],["gloinner2",2,0]]},
- s16:{"shots":[["annvillage",0,0],["annbridge",1,1.6],["shipbuild",2,0]],"chap":"Three men named Thaddeus","kin":"Her father's side"},
- s17:{"shots":[["lane55b",0,0],["m_sulawesi",1,0.2],["menado",1,7.2]],"who":[[0,"Tristram Griffin","Amanda's 5x great-grandfather"]]},
- s18:{"shots":[["glo1870",0,0],["c_thad",2,-0.2],["glo1870b",4,0.2]],"who":[[5,"Florence Griffin","Amanda's great-grandmother"]]},
- s19:{"shots":[["oldhouse",0,0],["m_casco",2,-0.2]],"who":[[1,"Sarah Coe","Amanda's 9x great-grandmother"]],"chap":"An older story","kin":"Her father's side"},
- s20:{"shots":[["casco",0,0],["cape",1,1.2],["casco2",2,0]]},
- s21:{"shots":[["chart02b",0,0]]},
- s22:{"shots":[["norman",0,0],["glowinter",1,0.4],["c_susannah",2,-0.2]],"who":[[1,"Susannah Holland","Amanda's 5x great-grandmother"]]},
- s23:{"shots":[["belfast",0,0],["penobscot",1,1.4],["statehouse",2,-0.2],["augusta",3,0.2],["lane55c",4,1.6]],"who":[[1,"John Wagg, later Holland","Amanda's 4x great-grandfather"],[4,"Harriet Holland","Amanda's 3x great-grandmother"]]},
- s24:{"shots":[["dublin",0,0],["battery",1,1.4],["camp61",2,0]],"who":[[0,"David Henry Linnehan","Amanda's 3x great-grandfather"]],"chap":"The captain's house","kin":"Her father's side"},
- s25:{"shots":[["tremont",0,0],["c_boys",1,-0.2],["parkst",4,0.2]],"who":[[0,"Elizabeth Lyman","Amanda's great-great-grandmother"],[3,"George Gossom","Amanda's great-grandfather"]]},
- s26:{"shots":[["charles",0,0],["commons",2,-0.2]]},
- s27:{"shots":[["statebos",0,0],["copley",1,0.2],["station",2,0]],"who":[[0,"John Ernest Gossom","Amanda's great-great-uncle"]],"chap":"Coblenz","kin":"Her father's side"},
- s28:{"shots":[["troops",0,0],["rhinearmy",1,1.2],["coblenz",2,1.4],["coblenz2",3,0]]},
- s29:{"shots":[["annlight",0,0],["beacon",1,0],["annmills",2,0],["annbridge2",3,0.4]]},
- s30:{"shots":[["glopan2",0,0],["stagefort",1,0.2],["surf3",3,-0.2]],"who":[[0,"George Gossom and Florence Griffin","Amanda's great-grandparents"]],"chap":"Florence","kin":"Her father's side"},
- s31:{"shots":[["nets43",0,0],["fisher43",2,0],["yacht",4,-0.2]]},
- s32:{"shots":[["hospital",0,0],["goodharbor",2,-0.2],["lane55d",3,0.6]],"who":[[2,"Kenneth Gossom and Connie Brown","Amanda's grandparents"]]},
- s33:{"shots":[["msm",0,0],["msm2",1,4],["m_pellerin",2,-0.3],["stlaw",3,2.4]],"who":[[1,"François Pellerin","Amanda's 6x great-grandfather"]],"chap":"Two fathers named Ernest","kin":"Her mother's side"},
- s34:{"shots":[["loup",0,0],["caleche",1,1],["loupc",2,0]],"who":[[0,"Ernest Pellerin and Marie Thibault","Amanda's great-grandparents"],[3,"Rita Pellerin","Amanda's grandmother"]]},
- s35:{"shots":[["m_bisco",0,0],["lumbercamp",1,4],["logtrain",2,0],["homerlog",3,0.4]],"who":[[1,"Ernest Pellerin and Eva Michaud","Amanda's other great-grandparents"]]},
- s36:{"shots":[["railyard",0,0],["duskriver",1,1]],"who":[[0,"Henry Pellerin","Amanda's grandfather"]]},
- s37:{"shots":[["levis",0,0],["tadoussac",2,0]],"who":[[0,"Henry and Rita Pellerin","Amanda's grandparents"]],"chap":"The border at Jackman","kin":"Her mother's side"},
- s38:{"shots":[["m_jackman",0,0],["moosehead",1,-0.3],["andros",1,4],["canoe",2,-0.8]]},
- s39:{"shots":[["mill",0,0],["logjam",1,-0.8],["logging",2,-0.2]]},
- s40:{"shots":[["loupc2",0,0]]},
- s41:{"shots":[["farmhouse",0,0]],"who":[[0,"Collette Pellerin","Amanda's mother"]]},
- s42:{"shots":[["glopan3",0,0]],"chap":"Where the roads meet"},
- s43:{"shots":[["fleet2",0,0],["becalmed2",2,-0.3],["menado2",3,-0.3],["tremont2",4,-0.3],["duskriver2",5,-0.3],["moosehead2",6,-0.3]]},
- s44:{"shots":[["m_all",0,0],["harbor05",1,0.8]]},
+ s08:{"shots":[["capecod3",0,0],["frigates",1,-0.2],["chart77b",2,0],["c_austin",3,0]],"who":[[0,"Sarah Bearse","Amanda's 7x great-grandmother"],[1,"Austin Bearse","Amanda's 11x great-grandfather",3]]},
+ s09:{"shots":[["tempest",0,0],["m_1774",1,-0.2],["emigrants",2,1.2]],"who":[[1,"Thomas Ross","Amanda's 6x great-grandfather"]],"chap":"Born at sea","kin":"Her father's side"},
+ s10:{"shots":[["chartsea",0,0],["becalmed",2,-0.2],["c_gale",4,-0.6]]},
+ s11:{"shots":[["ny68",0,0],["ny77",2,-0.2]]},
+ s12:{"shots":[["annapolis",0,0],["halifax01",2,0],["m_ross",3,-0.2],["brace",4,0.2]],"who":[[2,"Abigail Nickerson","Amanda's 6x great-grandmother"]]},
+ s13:{"shots":[["surf",0,0]]},
+ s14:{"shots":[["danger",0,0],["wreck",2,-0.4],["surf2",3,0.2]],"who":[[1,"James Ross","Amanda's 5x great-grandfather"]],"chap":"What the sea kept","kin":"Her father's side"},
+ s15:{"shots":[["twharf",0,0],["twharf2",1,2.6],["eastboston",2,-0.2],["glopan",3,-1]],"who":[[0,"Russell Brown","Amanda's great-grandfather"],[1,"Gertrude Perry","Amanda's great-grandmother"]]},
+ s16:{"shots":[["gloinner",0,0],["gloinner2",2,0]]},
+ s17:{"shots":[["annvillage",0,0],["annbridge",1,1.6],["shipbuild",2,0]],"chap":"Three men named Thaddeus","kin":"Her father's side"},
+ s18:{"shots":[["lane55b",0,0],["m_sulawesi",1,0.2],["menado",1,7.2]],"who":[[0,"Tristram Griffin","Amanda's 5x great-grandfather"]]},
+ s19:{"shots":[["glo1870",0,0],["c_thad",2,-0.2],["glo1870b",4,0.2]],"who":[[5,"Florence Griffin","Amanda's great-grandmother"]]},
+ s20:{"shots":[["oldhouse",0,0],["m_casco",2,-0.2]],"who":[[1,"Sarah Coe","Amanda's 9x great-grandmother"]],"chap":"An older story","kin":"Her father's side"},
+ s21:{"shots":[["casco",0,0],["cape",1,1.2],["casco2",2,0]]},
+ s22:{"shots":[["chart02b",0,0]]},
+ s23:{"shots":[["norman",0,0],["glowinter",1,0.4],["c_susannah",2,-0.2]],"who":[[1,"Susannah Holland","Amanda's 5x great-grandmother"]]},
+ s24:{"shots":[["belfast",0,0],["penobscot",1,1.4],["statehouse",2,-0.2],["augusta",3,0.2],["lane55c",4,1.6]],"who":[[1,"John Wagg, later Holland","Amanda's 4x great-grandfather"],[4,"Harriet Holland","Amanda's 3x great-grandmother"]]},
+ s25:{"shots":[["dublin",0,0],["battery",1,1.4],["camp61",2,0]],"who":[[0,"David Henry Linnehan","Amanda's 3x great-grandfather"]],"chap":"The captain's house","kin":"Her father's side"},
+ s26:{"shots":[["tremont",0,0],["c_boys",1,-0.2],["parkst",4,0.2]],"who":[[0,"Elizabeth Lyman","Amanda's great-great-grandmother"],[3,"George Gossom","Amanda's great-grandfather"]]},
+ s27:{"shots":[["charles",0,0],["commons",2,-0.2]]},
+ s28:{"shots":[["statebos",0,0],["copley",1,0.2],["station",2,0]],"who":[[0,"John Ernest Gossom","Amanda's great-great-uncle"]],"chap":"Coblenz","kin":"Her father's side"},
+ s29:{"shots":[["troops",0,0],["rhinearmy",1,1.2],["coblenz",2,1.4],["coblenz2",3,0]]},
+ s30:{"shots":[["annlight",0,0],["beacon",1,0],["annmills",2,0],["annbridge2",3,0.4]]},
+ s31:{"shots":[["glopan2",0,0],["stagefort",1,0.2],["surf3",3,-0.2]],"who":[[0,"George Gossom and Florence Griffin","Amanda's great-grandparents"]],"chap":"Florence","kin":"Her father's side"},
+ s32:{"shots":[["nets43",0,0],["fisher43",2,0],["yacht",4,-0.2]]},
+ s33:{"shots":[["hospital",0,0],["goodharbor",2,-0.2],["lane55d",3,0.6]],"who":[[2,"Kenneth Gossom and Connie Brown","Amanda's grandparents"]]},
+ s34:{"shots":[["msm",0,0],["msm2",1,4],["m_pellerin",2,-0.3],["stlaw",3,2.4]],"who":[[1,"François Pellerin","Amanda's 6x great-grandfather"]],"chap":"Two fathers named Ernest","kin":"Her mother's side"},
+ s35:{"shots":[["parrish",0,0],["duskriver3",2,-0.2]],"who":[[0,"Marcelline Paradis","Amanda's 3x great-grandmother"]]},
+ s36:{"shots":[["opificis",0,0],["m_king",1,1.6],["nouvelle",2,0.2],["quebec33",3,-0.2],["hens",4,0.4]],"who":[[0,"Jacquette Michel","Amanda's 8x great-grandmother"]]},
+ s37:{"shots":[["loup",0,0],["caleche",1,1],["loupc",2,0]],"who":[[0,"Ernest Pellerin and Marie Thibault","Amanda's great-grandparents"],[3,"Rita Pellerin","Amanda's grandmother"]]},
+ s38:{"shots":[["m_bisco",0,0],["lumbercamp",1,4],["logtrain",2,0],["homerlog",3,0.4]],"who":[[1,"Ernest Pellerin and Eva Michaud","Amanda's other great-grandparents"]]},
+ s39:{"shots":[["railyard",0,0],["duskriver",1,1]],"who":[[0,"Henry Pellerin","Amanda's grandfather"]]},
+ s40:{"shots":[["levis",0,0],["tadoussac",2,0]],"who":[[0,"Henry and Rita Pellerin","Amanda's grandparents"]],"chap":"The border at Jackman","kin":"Her mother's side"},
+ s41:{"shots":[["m_jackman",0,0],["moosehead",1,-0.3],["andros",1,4],["canoe",2,-0.8]]},
+ s42:{"shots":[["mill",0,0],["logjam",1,-0.8],["logging",2,-0.2]]},
+ s43:{"shots":[["loupc2",0,0]]},
+ s44:{"shots":[["farmhouse",0,0]],"who":[[0,"Collette Pellerin","Amanda's mother"]]},
+ s45:{"shots":[["glopan3",0,0]],"chap":"Where the roads meet"},
+ s46:{"shots":[["fleet2",0,0],["becalmed2",2,-0.3],["menado2",3,-0.3],["tremont2",4,-0.3],["duskriver2",5,-0.3],["moosehead2",6,-0.3]]},
+ s47:{"shots":[["m_all",0,0],["harbor05",1,0.8]]},
  s99:{"shots":[["harbor05",0,0]],"end":1}
 };
 var pics={
@@ -363,6 +382,12 @@ var pics={
  logjam:{"src":["https://images.nypl.org/index.php?id=G92F131_020ZF&t=v","https://images.nypl.org/index.php?id=G92F131_020ZF&t=q","https://images.nypl.org/index.php?id=G92F131_020ZF&t=w"],"cut":[0.09,0.12,0.38,0.74],"cap":"A log jam in Maine, 1800s. New York Public Library"},
  logging:{"src":["https://images.nypl.org/index.php?id=G92F131_005F&t=v","https://images.nypl.org/index.php?id=G92F131_005F&t=q","https://images.nypl.org/index.php?id=G92F131_005F&t=w"],"cut":[0.09,0.12,0.38,0.74],"cap":"Logging in Maine, 1800s. New York Public Library"},
  farmhouse:{"src":["https://images.nypl.org/index.php?id=4001309&t=q","https://images.nypl.org/index.php?id=4001309&t=g","https://images.nypl.org/index.php?id=4001309&t=w"],"cut":[0.03,0.03,0.94,0.94],"cap":"A farmhouse in Maine, 1936, by Paul Carter. New York Public Library"},
+ frigates:{"src":["https://api.nga.gov/iiif/1dcffa8c-e131-43ef-9375-f063fec57145/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/1dcffa8c-e131-43ef-9375-f063fec57145/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Two ships of the 1650s, by Reinier Nooms. National Gallery of Art"},
+ parrish:{"src":["https://api.nga.gov/iiif/64004be7-9da3-4bc1-bd5b-e2fcb0c088d0/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/64004be7-9da3-4bc1-bd5b-e2fcb0c088d0/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Quebec, 1887, by Stephen Parrish. National Gallery of Art"},
+ opificis:{"src":["https://api.nga.gov/iiif/bb473785-526e-4c96-a6aa-b21aae563f05/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/bb473785-526e-4c96-a6aa-b21aae563f05/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A tradesman’s wife in Paris, 1643, by Wenceslaus Hollar. National Gallery of Art"},
+ hens:{"src":["https://api.nga.gov/iiif/0c439f54-9ef4-42f7-afb4-a827f6a0353a/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/0c439f54-9ef4-42f7-afb4-a827f6a0353a/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Hens and chicks, by John Linnell. National Gallery of Art"},
+ nouvelle:{"src":["https://images.nypl.org/index.php?id=434927&t=q","https://images.nypl.org/index.php?id=434927&t=g","https://images.nypl.org/index.php?id=434927&t=w"],"cut":[0.06,0.06,0.88,0.88],"cap":"A map of Canada, or New France, 1656. New York Public Library"},
+ quebec33:{"src":["https://images.nypl.org/index.php?id=419939&t=q","https://images.nypl.org/index.php?id=419939&t=g","https://images.nypl.org/index.php?id=419939&t=w"],"cut":[0.08,0.08,0.84,0.74],"cap":"Quebec, 1733. New York Public Library"},
  lane55b:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.15,0.55]},
  lane55c:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.85,0.5]},
  lane55d:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.65,0.45]},
@@ -377,6 +402,9 @@ var pics={
  chart02b:{"src":["https://images.nypl.org/index.php?id=481136&t=q","https://images.nypl.org/index.php?id=481136&t=g","https://images.nypl.org/index.php?id=481136&t=w"],"cut":[0.06,0.06,0.88,0.88],"cap":"A sea chart of New England, 1702. New York Public Library","at":[0.45,0.35]},
  loupc2:{"src":["https://tile.loc.gov/storage-services/service/pnp/det/4a00000/4a08000/4a08200/4a08286v.jpg","https://tile.loc.gov/storage-services/service/pnp/det/4a00000/4a08000/4a08200/4a08286r.jpg"],"cut":[0.03,0.04,0.94,0.9],"cap":"Rivière-du-Loup, Quebec, about 1900. Library of Congress","at":[0.3,0.5]},
  annbridge2:{"src":["https://images.nypl.org/index.php?id=G90F235_041F&t=v","https://images.nypl.org/index.php?id=G90F235_041F&t=q","https://images.nypl.org/index.php?id=G90F235_041F&t=w"],"cut":[0.09,0.12,0.38,0.74],"cap":"Annisquam and its bridge, 1800s. New York Public Library","at":[0.4,0.45]},
+ capecod3:{"src":["https://images.nypl.org/index.php?id=G90F275_017F&t=v","https://images.nypl.org/index.php?id=G90F275_017F&t=q","https://images.nypl.org/index.php?id=G90F275_017F&t=w"],"cut":[0.09,0.12,0.38,0.74],"cap":"Houses on Cape Cod, 1800s. New York Public Library","at":[0.35,0.4]},
+ chart77b:{"src":["https://images.nypl.org/index.php?id=434548&t=q","https://images.nypl.org/index.php?id=434548&t=g","https://images.nypl.org/index.php?id=434548&t=w"],"cut":[0.06,0.06,0.88,0.88],"cap":"A chart of the coast, 1777. New York Public Library","at":[0.4,0.6]},
+ duskriver3:{"src":["https://images.nypl.org/index.php?id=62924&t=q","https://images.nypl.org/index.php?id=62924&t=g","https://images.nypl.org/index.php?id=62924&t=w"],"cut":[0.04,0.05,0.92,0.8],"cap":"Sunset on the Saint Lawrence, 1902. New York Public Library","at":[0.5,0.4]},
  chartsea:{"src":["https://api.nga.gov/iiif/372938c9-5631-4591-a485-fafef0780bb7/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/372938c9-5631-4591-a485-fafef0780bb7/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Moonlight, 1772, by Claude-Joseph Vernet. National Gallery of Art","at":[0.5,0.6]}
 };
 var maps={
@@ -386,6 +414,7 @@ var maps={
  m_ross:{"box":[-66.15,43.3,-64.95,43.95],"land":["cape"],"names":[["Nova Scotia",-65.45,43.97,18],["Barrington",-65.64,43.6,14],["Cape Sable|Island",-65.9,43.5,14]],"ways":[{"way":[[-65.323,43.763],[-65.3,43.62],[-65.36,43.46],[-65.48,43.42],[-65.6,43.45]],"from":[3,0.6],"time":4.6}],"dots":[{"at":[-65.323,43.763],"text":"Shelburne","side":"r"},{"at":[-65.6,43.45],"text":"Stoney Island","side":"b","from":[3,4.4]}]},
  m_sulawesi:{"box":[-92,-38,140,66],"land":["world"],"sheet":1,"names":[["Atlantic|Ocean",-42,24,17],["Indian|Ocean",76,-16,18]],"dots":[{"at":[-70.662,42.616],"text":"Gloucester","side":"t"},{"at":[119,-1.5],"text":"Sulawesi","side":"l","from":[1,3.2]}]},
  m_casco:{"box":[-71.5,42.4,-69,43.95],"land":["near"],"names":[["Casco Bay",-69.75,43.52,16]],"ways":[{"way":[[-70.662,42.616],[-70.35,42.85],[-70.2,43.3],[-70.24,43.62]],"from":[2,0.6],"time":4.4}],"dots":[{"at":[-70.662,42.616],"text":"Gloucester","side":"r"},{"at":[-70.26,43.66],"text":"Near Portland","side":"l","from":[2,4.4]}]},
+ m_king:{"box":[-74,41,4,54],"land":["atlantic"],"names":[["Atlantic Ocean",-34,40,28]],"ways":[{"way":[[-1.4,46.2],[-4,46.4],[-22,47.8],[-46,46.4],[-59.5,47.5],[-63,49.4],[-67.5,49],[-71.21,46.81]],"from":[1,2],"time":5}],"dots":[{"at":[-1.4,46.2],"text":"Île de Ré","side":"b"},{"at":[-71.21,46.81],"text":"Quebec","side":"t","from":[1,6]}]},
  m_pellerin:{"box":[-74,42,4,57],"land":["atlantic"],"names":[["Atlantic Ocean",-34,42,28]],"ways":[{"way":[[-1.43,48.67],[-2,48.9],[-6,49.1],[-25,49.8],[-48,47.2],[-59.5,47.6],[-63,49.4],[-67.5,49],[-69.48,47.95]],"from":[2,0.4],"time":4.6}],"dots":[{"at":[-1.43,48.67],"text":"Bacilly","side":"b"},{"at":[-69.48,47.9],"text":"The Saint|Lawrence","side":"t","from":[2,3.4]}]},
  m_bisco:{"box":[-84.5,43.6,-67,49.8],"land":["east"],"inland":1,"names":[["Ontario",-81.5,49.2,20],["Quebec",-75,49.3,20],["Maine",-69,45.4,15],["Lake Huron",-82.3,44.9,13]],"ways":[{"way":[[-69.48,47.76],[-71.2,46.8],[-73.6,45.6],[-76.4,45.9],[-79.4,46.3],[-80.99,46.49],[-82.1,47.3]],"from":[0,1],"time":5}],"dots":[{"at":[-69.48,47.76],"text":"Saint-Antonin","side":"t"},{"at":[-80.99,46.49],"text":"Sudbury","side":"b","from":[1,1.6]},{"at":[-82.1,47.3],"text":"Biscotasing","side":"t","from":[1,4.4]}]},
  m_jackman:{"box":[-73.2,43.4,-67.2,48.4],"land":["near"],"inland":1,"names":[["Quebec",-72.4,47.6,20],["Maine",-68.6,45,20],["Saint Lawrence",-70.4,47.75,12]],"ways":[{"way":[[-70.75,46.15],[-70.39,45.81],[-70.255,45.624],[-70.05,45.2],[-70.35,44.8],[-70.543,44.559]],"from":[0,1.6],"time":5}],"dots":[{"at":[-70.255,45.624],"text":"Jackman","side":"r","from":[0,3]},{"at":[-70.543,44.559],"text":"Mexico, Maine","side":"l","from":[0,5.8]}]},
@@ -393,6 +422,7 @@ var maps={
 };
 var docs={
  c_gideon:{"back":"needham","title":"Gideon Nickerson, 1745 to 1811","sub":"Amanda comes from three of his daughters","rows":[["Abigail, who married Thomas Ross",[1,1.6]],["Hannah, who married Robert Atkinson",[1,2.4]],["Susanna, who married Absalom Nickerson",[1,3.2]],["Hannah’s daughter Sarah and Susanna’s son Joshua were first cousins. They married.",[2,2.2],1]]},
+ c_austin:{"back":"chart77","title":"Austin Bearse of Barnstable","rows":[["Sailed on the Confidence in April 1638, aged twenty",null],["Wife: Mary",[4,0.6]],["Her family name: not known",[4,1.8],1]]},
  c_gale:{"back":"chartsea","title":"The Gale of Whitehaven","sub":"From her passenger list, Stranraer to New York, May 1774","rows":[["Alexander Ross, 32, carpenter",[4,1.6]],["Jean Ross, 30",[4,4.2]],["Margaret, 8",[4,5]],["Isabella, 4",[4,5.4]],["Jean, 2",[4,5.8]]],"foot":"No baby boy is listed.","footAt":[5,0.2]},
  c_thad:{"back":"glo1870","title":"Three men named Thaddeus Griffin","rows":[["Thaddeus, 1819 to 1872",null],["Thaddeus Fitz, 1845 to 1892",[2,2]],["Thaddeus F., 1881 to 1940",[3,0.3]]]},
  c_susannah:{"back":"glowinter","title":"Susannah Holland, born 1769","sub":"Whom did she marry?","rows":[["Amanda’s tree: John Wagg, from Maine",[2,1.6]],["Another family tree: a different husband",[3,0.4]]],"foot":"Not proved yet.","footAt":[3,4]},
