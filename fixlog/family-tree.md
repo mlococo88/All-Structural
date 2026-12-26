@@ -222,3 +222,12 @@
 - **Maps:** a line on a map shows from where to where, not the exact course. No course is drawn for Tristram Griffin's last voyage, because none is known.
 - **Not checked:** the archives cannot be reached from where this was made, so the framing of the pictures was tested with stand-ins only.
 - **Check case:** the captions of the 45 scenes, in order, are the 169 sentences of Amanda's story.
+
+## 2026-12-26 — PR: claude/family-tree-two-shores-photos — Two Shores with historical pictures   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** "Can we do the historical photo improvements to my parents film, it looks a lot better".
+- **Unchanged:** the words, `film-voice.mp3`, `film-music.mp3` and `film-times.js`.
+- **Where:** `film-scenes.js`: the drawings are replaced by old photographs, prints, paintings, maps and two documents, in the format of `amanda-scenes.js`. `film.html`: loads `film-map.js` and `film-photo.js` in place of `film-kit.js` and `film-draw.js` (which `solanto.html` still uses); new list of sources at the end. `film-photo.css` (new): the styles that were inside `amanda.html`, now shared by both films. `film-photo.js`: `fam` marks a photo of the family, whose name is shown larger and centered; smaller type on documents when the screen is short. `film-map.js`: adds the coasts around Sicily and Libya.
+- **Pictures:** all the family photos from the Ernandes site are kept, now shown large; more of its views of Favignana and Tripoli are added. New from the Library of Congress: the coast by Porticello from Solunto (1906), fishermen and boats near Palermo (1943), immigrants on a liner (1906), Tripoli in the war (1943), Gloucester's fishing fleet (1943). The shrine to the cholera dead near Sant'Elia is from the Bellanti family site. Each picture says what it is and when.
+- **Maps:** a line shows from where to where, not the exact course. The map for Mario Peritore shows Licata and Tripoli with no line between them, because nobody wrote down how he got there.
+- **Not checked:** the picture sites cannot be reached from where this was made; framing was tested with stand-ins.
+- **Check case:** the 74 sentences and all labels are the same as before this change.

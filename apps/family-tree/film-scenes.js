@@ -1,73 +1,200 @@
-/* The family film: script, drawings and photos. Facts come from stories.js and people.js.
-   Scene: {y: year or label, t: timeline year, w: 'd' Gino's side, 'm' Maria's side, 'b' both, place, art, say: [sentences], ph: [[address, caption, sentence it starts on, seconds after that sentence starts]]}, an empty address takes the photo away.
-   A scene without sentences lasts for the seconds in `stay`, and its photos count from the start of the scene.
-   `hold` keeps a scene on screen that many seconds after its last sentence.
-   A sentence starting with ~ waits a moment first. The recording (film-voice.mp3) and film-times.js are made from these sentences: change one and all three must be made again.
-   The pieces the drawings are made of are in film-kit.js. */
+/* Two Shores: the script and the pictures of the film about Gino's and Maria's families. The facts are from people.js, stories.js and records.js.
+   scenes: y (what the label says), t (its place on the timeline), w (d Gino's side, m Maria's side, b both), place, say (sentences; `~` is a pause before one), `hold` (extra time), art (its pictures below).
+   art: what is on screen in each scene. shots are [picture, map or document, sentence it starts on, seconds after that sentence starts]; who are [sentence, name, who that is, sentence it ends on].
+   pics: old pictures on the sites they belong to. src lists addresses to try in turn, cut is the part to show (left, top, width, height), at is where to look, cap says what it is, whole shows all of it on a soft copy of itself, fam is a photo of the family.
+   maps and docs are drawn by film-photo.js. The recording (film-voice.mp3) and film-times.js are made from the sentences: change one and all three must be made again. */
 (function(){
-var K=typeof module!=='undefined'?require('./film-kit.js'):window.FamilyFilmKit,C=K.C,g=K.g,cue=K.cue,R=K.R,O=K.O,D=K.D,land=K.land,sky=K.sky,sun=K.sun,stars=K.stars,moon=K.moon,cloud=K.cloud,gulls=K.gulls,wave=K.wave,sea=K.sea,house=K.house,size=K.size,WALL=K.WALL,village=K.village,hull=K.hull,boat=K.boat,sail=K.sail,ship=K.ship,tuna=K.tuna,castle=K.castle,man=K.man,BABY=K.BABY,church=K.church,palm=K.palm,tripoli=K.tripoli,light=K.light,bunting=K.bunting,statue=K.statue,towers=K.towers,heart=K.heart;
-var KIDS=[C.teal,C.rose,C.lemon,C.cream,C.red];
-var A={
-title:function(){return sky(C.deep,C.rose)+sun(800,500,120,C.lemon)+land('620 Q100 470 420 600 L560 660 H-300',C.ink)+land('700 H1040 Q1240 500 1420 560 Q1600 500 1900 600',C.ink)+sea(640)+'<g class="near1">'+sail(600,790,1,C.lemon,0)+'</g><g class="near2">'+sail(1000,790,1,C.rose,2)+'</g>'},
-port:function(){return sky(C.sky,C.cream)+sun(600,180,60,C.lemon)+cloud(1040,170,1,0)+cloud(200,250,1.2,4)+gulls(690,330,.9)+land('700 H880 L1000 440 H1420 L1900 560',C.olive)+castle(1050,452,.82)+cue(1,village(1240,560,true,5),0)+cue(1,g(880,640,.62,village(0,0,true,3)),.4)+sea(570)+cue(0,tuna(600,850,.8,0)+tuna(860,900,.62,3)+tuna(1040,840,.55,5),.6)+boat(680,660,1.1,C.red,0,4)+boat(980,740,.95,C.blue,2,3)+boat(300,730,.9,C.teal,3,3)},
-eleven:function(){var k='';for(var i=0;i<11;i++)k+=cue(1,man(520+i*56,885,.46+((i*7)%5)*.035,{dress:i%2,f:KIDS[i%5],d:i*.4}),.5+i*.28,undefined,'up');return sky(C.lemon,C.cream)+cloud(1080,190,1,2)+cloud(420,260,.9,5)+land('660 Q300 520 800 610 T1900 560',C.sand)+village(-90,640,true,17)+cue(0,man(800,770,1.2,{f:C.blue,hat:C.ink}),0,1)+cue(1,man(740,775,1.12,{f:C.teal,hat:C.ink})+man(862,775,1.08,{dress:1,f:C.red,d:1}),0)+k},
-twelve:function(){var m='';for(var i=0;i<12;i++){var x=475+i*59;m+=(i<8?'':'<g class="dimlast">')+man(x,885,.74,{dress:i%3===1,f:[C.red,C.teal,C.rose,C.cream][i%4],d:i})+g(x+28,885,1,R(-3,-140,7,100,C.sand))+cue(1,g(x+28,885,.86,'<g class="flame">'+D('M0 -206 Q24 -166 0 -150 Q-24 -166 0 -206Z',C.lemon)+'</g>'+O(0,-172,40,'#ffc93c2e')),.15+i*.16)+(i<8?'':'</g>')}return sky(C.night,C.blue)+stars()+moon(1010,170,'#132454')+land('640 H1900',C.deep)+village(-70,650,true,6)+church(800,655,1.3)+village(1020,650,true,7)+m},
-cholera:function(){var s='',x=250;for(var i=0;i<8;i++){var z=size(i);if(i===4)z=[126,176];s+=house(x,690,z[0],z[1],i===4?C.cream:WALL[i%5],true);if(i!==4){s+=cue(1,R(x-7,690-z[1]-16,z[0]+14,z[1]+18,'#0b1230a8')+R(x+z[0]*.16,690-z[1]+26,z[0]*.2,36,C.ink,4)+R(x+z[0]*.64,690-z[1]+26,z[0]*.2,36,C.ink,4),.2+(i*5%7)*.42)}else s+='<g class="tw">'+cue(4,O(x+63,690-100,190,'#ffc93c30')+O(x+63,690-100,120,'#ffc93c30'),.1)+'</g>'+cue(3,man(x+63,772,.6,{f:C.red}),.3);x+=z[0]+14}
- return sky('#0b1230','#2a3560')+stars()+moon(1000,180,'#111a3e')+land('640 H1900',C.night)+s+sea(790,'#26406e','#1b2f58',C.night)},
-exile:function(){return sky(C.rose,C.lemon)+sun(1040,210,58,C.cream)+land('700 H380 Q560 520 720 330 Q800 250 890 330 Q1040 520 1240 700 H1900',C.olive)+g(805,292,.7,R(-90,-70,180,80,C.sand)+[-90,-40,10,60].map(function(a){return R(a,-92,30,24,C.sand)}).join('')+R(-16,-44,32,54,C.ink,16)+cue(1,O(0,-26,9,C.skin)+[-9,0,9].map(function(a){return D('M'+a+' -40 V6',null,C.sand,3)}).join(''),0,2))+gulls(560,300,.8)+sea(610)+land('860 H700 Q900 760 1130 800 Q1500 740 1900 780',C.sand)+g(1080,790,.7,village(0,0,true,6))+'<g class="away">'+cue(1,ship(620,720,.52,C.red),0)+'</g>'+cue(2,man(890,870,1.05,{f:C.cream}),.2,undefined,'up')+cue(3,g(960,870,1.05,house(0,0,130,130,C.rose,true)),.2,undefined,'up')},
-son:function(){return sky(C.cream,C.sky)+sun(1030,180,56,C.rose)+cloud(560,200,1,1)+land('610 H1900',C.sand)+village(-90,650,true,17)+man(680,885,1.42,{f:C.teal,hat:C.ink})+man(930,885,1.36,{dress:1,f:C.red,d:1})+cue(0,g(806,885,1.3,D('M-62 -60 H62 L46 -8 H-46Z',C.wood)+D('M-60 0 Q0 24 60 0',null,C.wood,10)+O(-22,-68,17,C.skin)+D('M-8 -62 H54 V-54 H-8Z',C.cream),'rock'),.4)+cue(1,heart(806,655,.7),.2)},
-festa:function(){return sky(C.lemon,C.rose)+bunting(90)+land('620 H1900',C.sand)+village(-90,650,true,17)+man(330,850,1.05,{f:C.cream,c:'hop',d:.6})+man(470,860,1.05,{dress:1,f:C.teal,c:'hop',d:.8})+man(1090,860,1.1,{f:C.ink,hat:C.red,c:'hop',d:.2})+g(1090,742,.9,D('M16 0 L104 38 L92 58 L10 18Z',C.lemon)+O(98,48,16,C.lemon))+man(1240,850,1.05,{dress:1,f:C.blue,c:'hop',d:.9})+man(1370,860,1,{f:C.teal,c:'hop',d:.5})+cue(0,man(700,885,1.42,{f:C.blue,apron:1,c:'hop'}),.3)+cue(2,man(880,885,1.36,{dress:1,f:C.red,c:'hop',d:.4}),.1,undefined,'up')+cue(3,heart(790,560,1.4),.6)},
-shop:function(){var shoe=function(x,y,f){return D('M'+x+' '+y+' v-34 h30 q6 18 40 20 q8 2 8 14Z',f)+R(x-2,y-2,82,7,C.ink,2)};return sky(C.cream,C.cream)+R(-300,-60,2200,770,C.lemon)+land('700 H1900',C.red)+R(-300,692,2200,16,C.wood)+R(500,220,210,250,C.wood,12)+R(514,234,182,222,C.sky)+R(514,390,182,66,C.teal)+D('M605 234 V456 M514 345 H696',null,C.wood,9)
- +R(860,300,300,14,C.wood)+R(860,420,300,14,C.wood)+shoe(880,300,C.ink)+shoe(975,300,C.red)+shoe(1070,300,C.blue)+shoe(880,420,C.teal)+shoe(975,420,C.ink)+shoe(1070,420,C.wood)
- +R(520,770,210,20,C.wood)+R(536,790,16,98,C.wood)+R(698,790,16,98,C.wood)+shoe(590,770,C.ink)+man(780,888,1.35,{f:C.blue,apron:1})+man(930,888,1.28,{dress:1,f:C.teal,d:1})+[0,1,2,3].map(function(i){return cue(1,man(1010+i*52,888,[.72,.66,.54,.46][i],{dress:i!==2,f:[C.cream,C.rose,C.blue,C.lemon][i],d:i*.7}),.2+i*.55,undefined,'up')}).join('')},
-newyork:function(){return sky(C.sky,C.cream)+cloud(700,180,1.1,2)+cloud(1300,140,1,5)+towers()+R(690,560,200,90,C.olive,30)+statue(790,575,1.05)+gulls(930,300,.8)+sea(610)+'<g class="arrive">'+cue(0,ship(760,800,1.05,C.red),0,3)+'</g>'+cue(1,land('862 H1900',C.wood)+R(-300,854,2200,14,C.ink)+man(520,885,.9,{f:C.blue,hat:C.ink})+man(596,885,.86,{dress:1,f:C.rose,hold:BABY,d:1}),.3,3)+cue(3,'<g class="leave"><g transform="matrix(-1 0 0 1 1600 0)">'+ship(760,800,1.05,C.red)+'</g></g>',0)},
-home:function(){return sky(C.rose,C.cream)+sun(1040,190,54,C.lemon)+gulls(620,250,.8)+land('580 Q500 470 1900 560',C.olive)+village(420,600,true,7)+sea(630)+land('830 Q700 740 1900 830',C.sand)+man(600,875,1,{f:C.blue,hat:C.ink})+cue(0,man(712,875,.96,{dress:1,f:C.red,d:1}),0,1)+cue(0,man(800,875,.52,{dress:1,f:C.lemon,d:.5}),.3)+cue(2,g(1000,760,.55,house(0,0,120,130,C.cream,true)+house(128,0,100,160,C.sky,true))+man(985,875,.6,{f:C.teal,d:.7}),.2,undefined,'up')+cue(3,D('M826 852 Q892 800 958 852',null,C.red,6)+heart(892,795,.62),.3)},
-letter:function(){return sky(C.teal,'#7fc0b4')+R(-300,120,2200,560,C.cream)+land('680 H1900',C.red)+R(-300,672,2200,16,C.wood)+R(470,250,270,270,C.wood,14)+R(486,266,238,238,C.sky)+R(486,420,238,84,C.teal)+cue(3,'<g class="pass">'+g(560,436,.26,ship(0,0,1,C.red))+'</g>',0)+D('M605 266 V504 M486 385 H724',null,C.wood,10)+R(1110,470,190,20,C.wood)+R(1130,490,14,190,C.wood)+R(1266,490,14,190,C.wood)+g(1200,470,1,D('M-24 0 L-32 -60 H32 L24 0Z',C.blue)+[-20,0,20].map(function(a){return D('M0 -60 Q'+a+' -100 '+a*1.6+' -118',null,C.olive,6)+O(a*1.6,-124,15,C.lemon)}).join(''))+man(800,890,2.1,{dress:1,f:C.blue,d:1})+cue(1,g(985,420,1,D('M-70 -46 H70 Q92 -46 92 -24 V24 Q92 46 70 46 H-20 L-64 84 L-52 46 H-70 Q-92 46 -92 24 V-24 Q-92 -46 -70 -46Z',C.ink)+'<text x="0" y="17" text-anchor="middle" font-size="50" font-family="Georgia,serif" fill="'+C.cream+'">No.</text>'),0,2,'up')+cue(2,g(985,600,1.45,R(-52,-68,104,136,'#fffdf4',5)+R(-42,-58,84,100,C.sand)+O(0,-18,21,C.wood)+D('M-34 42 Q0 -14 34 42Z',C.ink)+D('M-20 -32 Q0 -50 20 -32 Q0 -40 -20 -32Z',C.ink),'sway',1),0,undefined,'up')},
-sailor:function(){return sky(C.sky,C.lemon)+sun(1060,170,54,C.red)+cloud(560,190,1,3)+gulls(600,330,.8)+sea(580)+'<g class="sailout">'+cue(0,ship(880,690,1.35,C.lemon),0)+'</g>'+land('800 H1900',C.wood)+R(-300,790,2200,18,C.ink)+[-200,0,200,400,600,800,1000,1200,1400,1600].map(function(x){return R(x,808,6,500,'#6f4526')}).join('')+cue(1,man(640,888,1,{f:C.blue,collar:1,hat:C.cream,pack:1}),0,undefined,'walk')+[540,1130].map(function(x){return R(x,770,34,48,C.ink,8)+R(x-8,764,50,14,C.ink,7)}).join('')},
-tripoli:function(){return sky(C.lemon,C.cream)+sun(720,170,56,C.red)+gulls(900,260,.8)+tripoli()+palm(490,672,1,0)+palm(1150,672,.95,2)+palm(1430,672,.9,1)+sea(660)+sail(300,820,.9,C.lemon,3)+land('860 H1900',C.sand)+man(700,888,1,{f:C.blue,hat:C.ink})+man(800,888,.96,{dress:1,f:C.red,d:1})+[0,1,2].map(function(i){return man(885+i*52,888,.62-i*.07,{dress:i!==1,f:KIDS[i],d:i})}).join('')+cue(1,g(800,888,.96,BABY),.3)+cue(1,heart(750,685,.5),.5)},
-war:function(){return sky('#0b1230','#26345f')+stars()+'<g class="beam">'+D('M330 700 L120 -60 L330 -60Z','#ffe9a024')+D('M1230 700 L1150 -60 L1380 -60Z','#ffe9a024')+'</g>'+'<g opacity=".55">'+tripoli()+'</g>'+R(-300,0,2200,700,'#0b123066')+cue(2,g(1010,650,.8,D('M-420 20 Q-140 -150 0 -190 Q140 -150 420 20Z',C.ink)+R(-30,-222,60,44,C.ink)),.4)+sea(680,'#26406e','#1b2f58',C.night)+'<g class="arrive slow">'+cue(1,ship(780,810,.95,'#46618f',1),0)+'</g>'},
-wed:function(){return sky(C.sky,C.lemon)+sun(1010,180,56,C.red)+cloud(560,200,1,2)+tripoli()+land('650 H1900',C.sand)+palm(450,730,1.15,0)+palm(1170,730,1.1,2)+cue(0,man(870,888,1.42,{dress:1,f:C.cream}),0)+cue(1,man(730,888,1.48,{f:C.ink,d:1}),0,undefined,'walk')+cue(2,g(870,888,1.42,BABY)+heart(800,610,.7),.2)},
-gino:function(){return sky(C.sky,C.cream)+sun(1050,170,54,C.lemon)+cloud(600,170,1,1)+land('580 Q600 450 1900 540',C.olive)+village(-60,610,true,17)+sea(630)+boat(580,720,1,C.blue,0,1)+boat(1050,750,.95,C.red,2,2)+boat(240,740,.9,C.lemon,1,2)+land('850 H1900',C.sand)+man(730,888,1.15,{f:C.blue,hat:C.ink})+man(860,888,1.1,{dress:1,f:C.red,d:1})+cue(1,g(860,888,1.1,BABY),0)+cue(1,heart(795,670,.6),.4)},
-gloucester:function(){return sky(C.sky,C.cream)+cloud(620,170,1.1,0)+cloud(1320,220,1,4)+gulls(800,300,.9)+land('700 H760 Q1000 530 1900 560',C.olive)+light(1090,600,.95)+village(-60,630,true,8)+R(880,500,150,140,C.red)+[900,945,990].map(function(x){return R(x,530,24,34,C.cream)}).join('')+sea(620)+'<g class="arrive">'+cue(0,ship(740,760,.95,C.teal),0)+'</g>'+land('850 H1900',C.wood)+R(-300,842,2200,14,C.ink)+cue(1,man(960,888,.95,{dress:1,f:C.lemon}),.2,undefined,'walk')+cue(2,man(700,888,1,{f:C.ink,d:1})+man(790,888,.96,{dress:1,f:C.red,d:.5})+man(862,888,.55,{dress:1,f:C.cream,d:.8}),.2,undefined,'walk')},
-last:function(){return sky(C.red,C.lemon)+sun(720,400,110,C.cream)+gulls(560,270,.8)+land('700 H880 L1000 440 H1420 L1900 560',C.ink)+castle(1050,452,.82,'#2a3558','#2a3558')+sea(580,'#b9584a',C.deep,C.ink)+cue(0,boat(680,680,1.1,C.ink,0,3)+boat(960,760,.9,C.ink,2,2),0)+'<g class="arrive slow">'+cue(1,ship(760,860,.75,C.red),0)+'</g>'},
-meet:function(){return sky(C.deep,C.rose)+stars()+sun(780,420,96,C.lemon)+land('700 H940 Q1100 540 1900 560',C.ink)+light(1090,595,1.05)+'<g opacity=".9">'+g(1180,570,.6,village(0,0,true,8))+'</g>'+land('560 Q200 500 520 610 L620 700 H-300',C.ink)+sea(640)+'<g class="inl">'+sail(680,810,1.15,C.lemon,0)+cue(2,O(680,572,44,'#fff3d640')+O(680,572,17,C.cream),0)+'</g><g class="inr">'+sail(930,810,1.15,C.rose,2)+cue(1,O(930,572,44,'#fff3d640')+O(930,572,17,C.cream),0)+'</g>'},
-end:function(){return sky(C.night,C.deep)+stars()+sea(700,'#2c5a8f',C.deep,C.night)+sail(735,830,.95,C.lemon,0)+sail(880,836,.95,C.rose,1)}};
-var E='https://www.ernandes.net/ricordi/rionelido/ferrante/',M='https://www.ernandes.net/papa/clip_image0',W='https://upload.wikimedia.org/wikipedia/commons/',G='https://tile.loc.gov/storage-services/service/pnp/fsa/';
-var F={art:A,side:{d:'Gino\'s side: ',m:'Maria\'s side: ',b:''},line:[[1500,1],[1667,8],[1772,15],[1837,22],[2000,98],[2026,99]],scenes:[
-{y:'',t:1500,w:'b',place:'',art:'title',say:['Two families.','Two small places on the edge of Sicily.','It took them hundreds of years to find each other.']},
-{y:'1500',t:1500,w:'d',place:'Porticello',art:'port',say:['Around the year 1500, on the north coast of Sicily, the fishermen who came every spring for the tuna began to stay.','The place had a small harbor, so people called it Porticello, the little port.','Gino\'s family comes from there.'],
- ph:[[W+'4/43/Solunto_landscape.JPG','The coast by Porticello today. Photo: Dedda71, CC BY 3.0',1,.6]]},
-{y:'1667',t:1667,w:'d',place:'Porticello',art:'eleven',say:['The oldest LoCoco with a date beside his name is Pietro, born in 1667.','His son Gaetano married Angela Tarantino, and the family tree gives them eleven children.']},
-{y:'1772',t:1772,w:'d',place:'Sant\'Elia',art:'twelve',say:['In 1772, the fishing families in the next village, Sant\'Elia, made a promise.','They would keep a priest, and pay for him out of the catch.','A local history lists twelve family names.','Eight of them are in Gino\'s line.'],
- ph:[[W+'3/3d/Zafferano_sant_elia.jpg','Sant\'Elia today. Photo: Carlo Columba, CC BY-SA 2.5',0,0],['','',1,.3]]},
-{y:'1837',t:1837,w:'d',place:'Sant\'Elia',art:'cholera',say:['In July 1837, cholera came.','Seven people in the family tree died that month.','Ignazio Pizzo was one of them.','He left a little boy named Salvatore, three years old.','~The boy lived.','Everything on that side of the family depends on him.']},
-{y:'The 1800s',t:1857,w:'m',place:'Favignana',art:'exile',say:['Far to the west, on an island called Favignana, another story was starting.','A young man from near Naples, Salvatore Arpaia, had opposed the king, and he was sent there to serve his sentence.','When he was free to go, he stayed.','Maria\'s story starts with him.']},
-{y:'1878',t:1878,w:'d',place:'Sant\'Elia',art:'son',say:['Back on the north coast, the little boy who lived had a son of his own.','He named him Gioacchino.','Gino has the same name.']},
-{y:'1893',t:1893,w:'m',place:'Favignana',art:'festa',say:['In June 1893, a young shoemaker named Domenico Ernandes took a trip to Favignana for the tuna festival.','There was dancing in the street.','That is where he met Francesca, a lively girl with dark eyes.','He closed up his shop, moved to the island, and in 1895 they were married.'],
- ph:[[M+'12.jpg','The main square of Favignana, 1895',0,.4],[M+'10.jpg','A family at the tuna festival on Favignana',0,5],[M+'04.jpg','Domenico Ernandes and Francesca Arpaia',2,.4],[M+'08.jpg','The church where they married',3,1]]},
-{y:'1895',t:1899,w:'m',place:'Favignana',art:'shop',say:['They settled on a street called Via Paradiso, in two rooms where he mended shoes.','They had four children: Marietta, Orsolina, Peppino and Concetta.'],
- ph:[[M+'14.jpg','The Ernandes home and workshop, Favignana',0,.3],[M+'21.jpg','Francesca with her daughter Concetta',1,1.2]]},
-{y:'1906',t:1906,w:'d',place:'New York',art:'newyork',say:['On May 30, 1906, Gioacchino Pizzo reached New York.','He and his wife, Agata Angela, had a daughter in Milwaukee.','They could have stayed in America.','~Instead, they went home.'],
- ph:[['https://images.nypl.org/index.php?id=79887&t=w','Another family arriving at Ellis Island, 1905. Photo: Lewis Hine, New York Public Library',0,.8],['','',1,1.2]]},
-{y:'1914',t:1914,w:'d',place:'Santa Flavia',art:'home',say:['That is where their daughter Grazia was born, in 1914.','She was three when she lost her mother.','A few miles away, there was a boy named Francesco LoCoco.','One day, they would marry.']},
-{y:'1918',t:1920,w:'m',place:'Favignana',art:'letter',hold:5,say:['On Favignana, Domenico and Francesca\'s daughter Orsolina had a proposal, from a fisherman who lived in Tripoli.','~She said no.','~Then somebody showed her his photograph.','In 1918 she crossed the sea to Africa, and married him.'],
- ph:[[E+'gabriele1.jpg','Gabriele Ferrante',2,.2],[M+'16.jpg','Orsolina and Gabriele Ferrante',3,.3]]},
-{y:'1920',t:1926,w:'m',place:'Tripoli',art:'sailor',say:['Two years later, she sent for her brother Peppino.','He was eleven years old.','He boarded the ship by himself, in a little sailor suit, with a pack on his back.','He grew up in Tripoli.','And he married there too, in 1937.'],
- ph:[[M+'35.jpg','Peppino at 26',2,3.4],[M+'27.jpg','Peppino and Francesca Salmeri, Tripoli, 1937',4,0]]},
-{y:'1930',t:1932,w:'m',place:'Tripoli',art:'tripoli',say:['Orsolina and Gabriele raised their family in the old city, near the harbor.','In 1930 they had a daughter, Margherita.','Everyone called her Rita.'],
- ph:[[M+'17.jpg','The Tripoli seafront in the 1930s',0,-.6],[E+'orsolina1.jpg','Orsolina',1,.2]]},
-{y:'1944',t:1944,w:'m',place:'Libya and Favignana',art:'war',say:['Then the war came to Libya.','In 1944, the family\'s names are on a list of refugees.','It seems the war sent them back across the sea for a time, to the islands they had come from.']},
-{y:'After the war',t:1950,w:'m',place:'Tripoli',art:'wed',say:['After the war, Rita married Mario Peritore.','He came from Licata, on the south coast of Sicily, and nobody wrote down how he got to Tripoli.','They had a daughter, and they named her Maria.'],
- ph:[[E+'rita1.jpg','Rita Ferrante',0,-.6],[E+'mario1.jpg','Mario Peritore',1,0],['','',2,0]]},
-{y:'Porticello',t:1955,w:'d',place:'The little port',art:'gino',say:['Across the water in Porticello, Grazia and Francesco had a son.','They named him Gioacchino, the same as her father.','Everybody calls him Gino.']},
-{y:'1959',t:1961,w:'m',place:'Gloucester, Massachusetts',art:'gloucester',say:['Then Rita\'s brother-in-law, Johnny, started talking about a fishing town in America, called Gloucester.','Her sister Mimma went first, in 1958.','Rita came in August 1959, with her family.','She and Mario went to work at Mighty Mac, the coat maker.'],
- ph:[[E+'franca1.jpg','Franca, Rita\'s sister and Johnny\'s wife',0,1.2],[E+'mimma1.jpg','Mimma Ferrante, Rita\'s sister',1,0],['','',2,.4]]},
-{y:'1961',t:1967,w:'d',place:'Solanto',art:'last',say:['On July 14, 1961, the old tuna trap beside Porticello fished for the last time.','Families from the village were crossing the ocean now.','So many went to Gloucester that people say there are two Porticellos.','Francesco and Grazia made the crossing too.'],
- ph:[[G+'8d19000/8d19900/8d19977v.jpg','Gloucester fishermen hauling a net, 1943. Photo: Gordon Parks, Library of Congress',1,.4],[G+'8d30000/8d30600/8d30619v.jpg','An Italian fisherman out of Gloucester, 1943. Photo: Gordon Parks, Library of Congress',2,1]]},
-{y:'Gloucester',t:1990,w:'b',place:'The same harbor',art:'meet',say:['And so two families, from two shores, came to the same harbor.','Maria, born in Tripoli.','Gino, born in the little port.','~How did they meet?','No record says.','~For that, you\'ll have to ask them.']},
-{y:'The family album',t:2026,w:'b',place:'From the Ernandes and Ferrante families',art:'end',say:[],quiet:1,stay:36,
- ph:[[M+'25.jpg','Peppino and Francesca Salmeri engaged, 1937',2,0],[M+'29.jpg','Peppino with his baby son Domenico, Tripoli, 1949',6.6,0],[M+'37.jpg','Peppino and Francesca at their window, Tripoli, 1949',11.2,0],[M+'41.jpg','Peppino and Domenico out walking, Tripoli, 1955',15.8,0],
- [E+'domenicoferrante.jpg','Domenico Ferrante, Rita\'s brother',20.4,0],[E+'luciana2.jpg','Luciana, Domenico\'s wife',25,0],[E+'gaetano1.jpg','Gaetano Onorio, Mimma\'s husband',29.6,0],['','',34.6,0]]},
-{y:'',t:2026,w:'b',place:'',art:'end',say:[],quiet:1,stay:10,end:1}]};
-if(typeof module!=='undefined')module.exports=F;else window.FamilyFilm=F;
+var scenes=[
+ {"y":"","t":1500,"w":"b","place":"","art":"title","say":[
+   "Two families.",
+   "Two small places on the edge of Sicily.",
+   "It took them hundreds of years to find each other."]},
+ {"y":"1500","t":1500,"w":"d","place":"Porticello","art":"port","say":[
+   "Around the year 1500, on the north coast of Sicily, the fishermen who came every spring for the tuna began to stay.",
+   "The place had a small harbor, so people called it Porticello, the little port.",
+   "Gino's family comes from there."]},
+ {"y":"1667","t":1667,"w":"d","place":"Porticello","art":"eleven","say":[
+   "The oldest LoCoco with a date beside his name is Pietro, born in 1667.",
+   "His son Gaetano married Angela Tarantino, and the family tree gives them eleven children."]},
+ {"y":"1772","t":1772,"w":"d","place":"Sant'Elia","art":"twelve","say":[
+   "In 1772, the fishing families in the next village, Sant'Elia, made a promise.",
+   "They would keep a priest, and pay for him out of the catch.",
+   "A local history lists twelve family names.",
+   "Eight of them are in Gino's line."]},
+ {"y":"1837","t":1837,"w":"d","place":"Sant'Elia","art":"cholera","say":[
+   "In July 1837, cholera came.",
+   "Seven people in the family tree died that month.",
+   "Ignazio Pizzo was one of them.",
+   "He left a little boy named Salvatore, three years old.",
+   "~The boy lived.",
+   "Everything on that side of the family depends on him."]},
+ {"y":"The 1800s","t":1857,"w":"m","place":"Favignana","art":"exile","say":[
+   "Far to the west, on an island called Favignana, another story was starting.",
+   "A young man from near Naples, Salvatore Arpaia, had opposed the king, and he was sent there to serve his sentence.",
+   "When he was free to go, he stayed.",
+   "Maria's story starts with him."]},
+ {"y":"1878","t":1878,"w":"d","place":"Sant'Elia","art":"son","say":[
+   "Back on the north coast, the little boy who lived had a son of his own.",
+   "He named him Gioacchino.",
+   "Gino has the same name."]},
+ {"y":"1893","t":1893,"w":"m","place":"Favignana","art":"festa","say":[
+   "In June 1893, a young shoemaker named Domenico Ernandes took a trip to Favignana for the tuna festival.",
+   "There was dancing in the street.",
+   "That is where he met Francesca, a lively girl with dark eyes.",
+   "He closed up his shop, moved to the island, and in 1895 they were married."]},
+ {"y":"1895","t":1899,"w":"m","place":"Favignana","art":"shop","say":[
+   "They settled on a street called Via Paradiso, in two rooms where he mended shoes.",
+   "They had four children: Marietta, Orsolina, Peppino and Concetta."]},
+ {"y":"1906","t":1906,"w":"d","place":"New York","art":"newyork","say":[
+   "On May 30, 1906, Gioacchino Pizzo reached New York.",
+   "He and his wife, Agata Angela, had a daughter in Milwaukee.",
+   "They could have stayed in America.",
+   "~Instead, they went home."]},
+ {"y":"1914","t":1914,"w":"d","place":"Santa Flavia","art":"home","say":[
+   "That is where their daughter Grazia was born, in 1914.",
+   "She was three when she lost her mother.",
+   "A few miles away, there was a boy named Francesco LoCoco.",
+   "One day, they would marry."]},
+ {"y":"1918","t":1920,"w":"m","place":"Favignana","art":"letter","hold":5,"say":[
+   "On Favignana, Domenico and Francesca's daughter Orsolina had a proposal, from a fisherman who lived in Tripoli.",
+   "~She said no.",
+   "~Then somebody showed her his photograph.",
+   "In 1918 she crossed the sea to Africa, and married him."]},
+ {"y":"1920","t":1926,"w":"m","place":"Tripoli","art":"sailor","say":[
+   "Two years later, she sent for her brother Peppino.",
+   "He was eleven years old.",
+   "He boarded the ship by himself, in a little sailor suit, with a pack on his back.",
+   "He grew up in Tripoli.",
+   "And he married there too, in 1937."]},
+ {"y":"1930","t":1932,"w":"m","place":"Tripoli","art":"tripoli","say":[
+   "Orsolina and Gabriele raised their family in the old city, near the harbor.",
+   "In 1930 they had a daughter, Margherita.",
+   "Everyone called her Rita."]},
+ {"y":"1944","t":1944,"w":"m","place":"Libya and Favignana","art":"war","say":[
+   "Then the war came to Libya.",
+   "In 1944, the family's names are on a list of refugees.",
+   "It seems the war sent them back across the sea for a time, to the islands they had come from."]},
+ {"y":"After the war","t":1950,"w":"m","place":"Tripoli","art":"wed","say":[
+   "After the war, Rita married Mario Peritore.",
+   "He came from Licata, on the south coast of Sicily, and nobody wrote down how he got to Tripoli.",
+   "They had a daughter, and they named her Maria."]},
+ {"y":"Porticello","t":1955,"w":"d","place":"The little port","art":"gino","say":[
+   "Across the water in Porticello, Grazia and Francesco had a son.",
+   "They named him Gioacchino, the same as her father.",
+   "Everybody calls him Gino."]},
+ {"y":"1959","t":1961,"w":"m","place":"Gloucester, Massachusetts","art":"gloucester","say":[
+   "Then Rita's brother-in-law, Johnny, started talking about a fishing town in America, called Gloucester.",
+   "Her sister Mimma went first, in 1958.",
+   "Rita came in August 1959, with her family.",
+   "She and Mario went to work at Mighty Mac, the coat maker."]},
+ {"y":"1961","t":1967,"w":"d","place":"Solanto","art":"last","say":[
+   "On July 14, 1961, the old tuna trap beside Porticello fished for the last time.",
+   "Families from the village were crossing the ocean now.",
+   "So many went to Gloucester that people say there are two Porticellos.",
+   "Francesco and Grazia made the crossing too."]},
+ {"y":"Gloucester","t":1990,"w":"b","place":"The same harbor","art":"meet","say":[
+   "And so two families, from two shores, came to the same harbor.",
+   "Maria, born in Tripoli.",
+   "Gino, born in the little port.",
+   "~How did they meet?",
+   "No record says.",
+   "~For that, you'll have to ask them."]},
+ {"y":"The family album","t":2026,"w":"b","place":"From the Ernandes and Ferrante families","art":"album","quiet":1,"stay":36,"say":[]},
+ {"y":"","t":2026,"w":"b","place":"","art":"end","quiet":1,"stay":10,"end":1,"say":[]}
+];
+var art={
+ title:{"shots":[["palermo",0,0],["m_two",1,-0.3]]},
+ port:{"shots":[["nets",0,0],["solunto",1,-0.3]]},
+ eleven:{"shots":[["palermo2",0,0],["c_eleven",1,0]],"who":[[0,"Pietro LoCoco","Gino's 5x great-grandfather"]]},
+ twelve:{"shots":[["santelia",0,0],["church",1,-0.3],["c_twelve",2,-0.3]]},
+ cholera:{"shots":[["messina",0,0],["shrine",1,-0.2],["boy",3,0.1]],"who":[[2,"Ignazio Pizzo","Gino's great-great-grandfather",4],[4,"Salvatore Pizzo","Gino's great-grandfather"]]},
+ exile:{"shots":[["m_fav",0,0],["naples",1,3],["trapani",2,0]],"who":[[1,"Salvatore Arpaia","Maria's 3x great-grandfather"]]},
+ son:{"shots":[["village",0,0],["fisherman",1,0]],"who":[[1,"Gioacchino Pizzo","Gino's grandfather"]]},
+ festa:{"shots":[["square",0,0],["festival",0,5],["couple",2,0.3],["fchurch",3,1]]},
+ shop:{"shots":[["house",0,0],["concetta",1,1.2]]},
+ newyork:{"shots":[["liner",0,0],["milwaukee",1,-0.2],["steamer",3,-0.5]],"who":[[0,"Gioacchino Pizzo","Gino's grandfather"]]},
+ home:{"shots":[["lemons",0,0],["harbor10",2,-0.2]],"who":[[0,"Grazia Pizzo","Gino's mother"],[2,"Francesco LoCoco","Gino's father"]]},
+ letter:{"shots":[["square2",0,0],["gabriele",2,0.2],["crossing",3,1.2]]},
+ sailor:{"shots":[["castle",0,0],["m_cross",2,-0.2],["peppino",2,3.7],["wedding",4,0.3]]},
+ tripoli:{"shots":[["seafront",0,0],["orsolina",1,0.2]]},
+ war:{"shots":[["bombs",0,0],["street",1,-0.1],["m_back",2,0]]},
+ wed:{"shots":[["rita",0,0],["mario",1,-0.1],["m_lic",1,3.2],["carriages",2,0]]},
+ gino:{"shots":[["boats",0,0],["porticello",1,-0.2]]},
+ gloucester:{"shots":[["franca",0,0],["glodock",0,3.2],["mimma",1,0],["postcard",2,0.2]]},
+ last:{"shots":[["solanto",0,0],["haul",1,-0.3],["mending",2,0],["dory",3,-0.2]]},
+ meet:{"shots":[["m_home",0,0],["gloucester",3,-0.2]]},
+ album:{"shots":[["seafront",0,0],["a1",0,2],["a2",0,6.6],["a3",0,11.2],["a4",0,15.8],["a5",0,20.4],["a6",0,25],["a7",0,29.6]]},
+ end:{"shots":[["postcard",0,0]],"end":1}
+};
+var pics={
+ palermo:{"src":["https://tile.loc.gov/storage-services/service/pnp/ppmsca/12100/12156v.jpg","https://tile.loc.gov/storage-services/service/pnp/ppmsca/12100/12156r.jpg"],"cut":[0.05,0.05,0.9,0.8],"cap":"The harbor and fish market of Palermo, 1700s. Library of Congress"},
+ nets:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d34000/8d34100/8d34197v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d34000/8d34100/8d34197r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Fishermen near Palermo with their nets, 1943, by Nick Parrino. Library of Congress"},
+ solunto:{"src":["https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29594v.jpg","https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29594r.jpg"],"cut":[0.07,0.1,0.405,0.78],"cap":"The coast by Porticello, from the ruins of Solunto, 1906. Library of Congress","whole":1},
+ boats:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d34000/8d34100/8d34192v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d34000/8d34100/8d34192r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Fishing boats near Palermo, 1943, by Nick Parrino. Library of Congress"},
+ santelia:{"src":["https://upload.wikimedia.org/wikipedia/commons/3/3d/Zafferano_sant_elia.jpg"],"cut":[0,0,1,1],"cap":"Sant’Elia today. Photo: Carlo Columba, CC BY-SA 2.5"},
+ church:{"src":["https://api.nga.gov/iiif/c4640d62-8dea-4661-b7c4-05d98c6e0932/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/c4640d62-8dea-4661-b7c4-05d98c6e0932/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A town and its church, Italian, 1700s. National Gallery of Art"},
+ messina:{"src":["https://api.nga.gov/iiif/edc2237a-36a1-471e-aac0-73465c96cfbe/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/edc2237a-36a1-471e-aac0-73465c96cfbe/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"The coast of Sicily near Messina, 1842, by Charles Rémond. National Gallery of Art"},
+ shrine:{"src":["https://www.bellanti.org/L'Almuzzi%20Santi.JPG"],"cut":[0,0,1,1],"cap":"The shrine to the dead of 1837, near Sant’Elia. Photo: P. M. Bellanti, 2002","whole":1},
+ boy:{"src":["https://api.nga.gov/iiif/4a30a65e-8568-49d4-8fbb-cb6ff033d27e/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/4a30a65e-8568-49d4-8fbb-cb6ff033d27e/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"An Italian peasant boy, 1820s, by Camille Corot. National Gallery of Art","at":[0.5,0.35]},
+ naples:{"src":["https://api.nga.gov/iiif/1e4510c6-8efa-4c33-a6f0-6ca05e4147e2/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/1e4510c6-8efa-4c33-a6f0-6ca05e4147e2/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"The Bay of Naples, about 1790, by Giovanni Battista Lusieri. National Gallery of Art"},
+ trapani:{"src":["https://api.nga.gov/iiif/793cce4a-0b9c-4c18-96e4-8327c6475eee/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/793cce4a-0b9c-4c18-96e4-8327c6475eee/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"The coast near Trapani, facing Favignana, 1820s, by Louise-Joséphine Sarazin de Belmont. National Gallery of Art"},
+ village:{"src":["https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29595v.jpg","https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29595r.jpg"],"cut":[0.07,0.1,0.405,0.78],"cap":"Village life outside Palermo, 1906. Library of Congress","whole":1},
+ fisherman:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d34000/8d34200/8d34224v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d34000/8d34200/8d34224r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"A Palermo fisherman of seventy-four, 1943, by Nick Parrino. Library of Congress"},
+ square:{"src":["https://www.ernandes.net/papa/clip_image012.jpg"],"cut":[0,0,1,1],"cap":"The main square of Favignana, 1895. Ernandes family memoir","whole":1},
+ festival:{"src":["https://www.ernandes.net/papa/clip_image010.jpg"],"cut":[0,0,1,1],"cap":"A family at the tuna festival on Favignana. Ernandes family memoir","whole":1},
+ couple:{"src":["https://www.ernandes.net/papa/clip_image004.jpg"],"cut":[0,0,1,1],"cap":"Domenico Ernandes and Francesca Arpaia, Maria’s great-grandparents","whole":1,"fam":1},
+ fchurch:{"src":["https://www.ernandes.net/papa/clip_image008.jpg"],"cut":[0,0,1,1],"cap":"The church on Favignana where they married. Ernandes family memoir","whole":1},
+ house:{"src":["https://www.ernandes.net/papa/clip_image014.jpg"],"cut":[0,0,1,1],"cap":"The Ernandes home and workshop on Via Paradiso, Favignana. Ernandes family memoir","whole":1},
+ concetta:{"src":["https://www.ernandes.net/papa/clip_image021.jpg"],"cut":[0,0,1,1],"cap":"Francesca with her daughter Concetta","whole":1,"fam":1},
+ liner:{"src":["https://tile.loc.gov/storage-services/service/pnp/ds/11800/11826v.jpg","https://tile.loc.gov/storage-services/service/pnp/ds/11800/11826r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Immigrants on an Atlantic liner, 1906, by Edwin Levick. Library of Congress"},
+ milwaukee:{"src":["https://images.nypl.org/index.php?id=62199&t=q","https://images.nypl.org/index.php?id=62199&t=g","https://images.nypl.org/index.php?id=62199&t=w"],"cut":[0.04,0.05,0.92,0.8],"cap":"The river in Milwaukee, 1901. New York Public Library"},
+ steamer:{"src":["https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29536v.jpg","https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29536r.jpg"],"cut":[0.07,0.1,0.405,0.78],"cap":"Coming in to Palermo by steamer, 1910. Library of Congress","whole":1},
+ lemons:{"src":["https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29523v.jpg","https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29523r.jpg"],"cut":[0.07,0.1,0.405,0.78],"cap":"Picking lemons outside Palermo, 1906. Library of Congress","whole":1},
+ harbor10:{"src":["https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29514v.jpg","https://tile.loc.gov/storage-services/service/pnp/stereo/1s20000/1s29000/1s29500/1s29514r.jpg"],"cut":[0.07,0.1,0.405,0.78],"cap":"The harbor at Palermo, 1910. Library of Congress","whole":1},
+ gabriele:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/gabriele1.jpg"],"cut":[0,0,1,1],"cap":"Gabriele Ferrante","whole":1,"fam":1},
+ crossing:{"src":["https://www.ernandes.net/papa/clip_image016.jpg"],"cut":[0,0,1,1],"cap":"Orsolina and Gabriele Ferrante, Maria’s grandparents","whole":1,"fam":1},
+ peppino:{"src":["https://www.ernandes.net/papa/clip_image035.jpg"],"cut":[0,0,1,1],"cap":"Peppino at 26","whole":1,"fam":1},
+ wedding:{"src":["https://www.ernandes.net/papa/clip_image027.jpg"],"cut":[0,0,1,1],"cap":"Peppino and Francesca Salmeri, Tripoli, 1937","whole":1,"fam":1},
+ seafront:{"src":["https://www.ernandes.net/papa/clip_image017.jpg"],"cut":[0,0,1,1],"cap":"The Tripoli seafront in the 1930s. Ernandes family memoir","whole":1},
+ orsolina:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/orsolina1.jpg"],"cut":[0,0,1,1],"cap":"Orsolina","whole":1,"fam":1},
+ bombs:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8e00000/8e00800/8e00849v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8e00000/8e00800/8e00849r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Allied bombs falling on an airfield outside Tripoli, 1943. Library of Congress"},
+ street:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d31000/8d31100/8d31166v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d31000/8d31100/8d31166r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"An American soldier painting in a street in Tripoli, May 1943, by Nick Parrino. Library of Congress"},
+ rita:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/rita1.jpg"],"cut":[0,0,1,1],"cap":"Rita Ferrante, Maria’s mother","whole":1,"fam":1},
+ mario:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/mario1.jpg"],"cut":[0,0,1,1],"cap":"Mario Peritore, Maria’s father","whole":1,"fam":1},
+ carriages:{"src":["https://www.ernandes.net/papa/clip_image051.jpg"],"cut":[0,0,1,1],"cap":"Carriages in the cathedral square, Tripoli, 1950s. Ernandes family memoir","whole":1},
+ castle:{"src":["https://www.ernandes.net/papa/clip_image049.jpg"],"cut":[0,0,1,1],"cap":"The waterfront in Tripoli, with the castle in the distance. Ernandes family memoir","whole":1},
+ porticello:{"src":["https://upload.wikimedia.org/wikipedia/commons/4/43/Solunto_landscape.JPG"],"cut":[0,0,1,1],"cap":"The coast by Porticello today. Photo: Dedda71, CC BY 3.0"},
+ franca:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/franca1.jpg"],"cut":[0,0,1,1],"cap":"Franca, Rita’s sister and Johnny’s wife","whole":1,"fam":1},
+ mimma:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/mimma1.jpg"],"cut":[0,0,1,1],"cap":"Mimma Ferrante, Rita’s sister","whole":1,"fam":1},
+ glodock:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d19000/8d19400/8d19425v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d19000/8d19400/8d19425r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Fishing boats in Gloucester harbor, 1943, by Gordon Parks. Library of Congress"},
+ postcard:{"src":["https://tile.loc.gov/storage-services/service/pnp/pcrd/1a00000/1a06000/1a06100/1a06129v.jpg","https://tile.loc.gov/storage-services/service/pnp/pcrd/1a00000/1a06000/1a06100/1a06129r.jpg"],"cut":[0.02,0.02,0.96,0.94],"cap":"Gloucester harbor, on an old postcard. Library of Congress"},
+ solanto:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Solanto%2C_Palermo_03.jpg/960px-Solanto%2C_Palermo_03.jpg"],"cut":[0,0,1,1],"cap":"Solanto today. Photo: Wikimedia Commons"},
+ haul:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d19000/8d19900/8d19977v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d19000/8d19900/8d19977r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Gloucester fishermen hauling a net, 1943, by Gordon Parks. Library of Congress"},
+ mending:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d19000/8d19900/8d19976v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d19000/8d19900/8d19976r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"Fishermen repairing a net in Gloucester, 1943, by Gordon Parks. Library of Congress"},
+ dory:{"src":["https://tile.loc.gov/storage-services/service/pnp/fsa/8d30000/8d30600/8d30619v.jpg","https://tile.loc.gov/storage-services/service/pnp/fsa/8d30000/8d30600/8d30619r.jpg"],"cut":[0.03,0.03,0.94,0.94],"cap":"An Italian fisherman out of Gloucester, 1943, by Gordon Parks. Library of Congress"},
+ gloucester:{"src":["https://tile.loc.gov/storage-services/service/pnp/det/4a00000/4a06000/4a06900/4a06957v.jpg","https://tile.loc.gov/storage-services/service/pnp/det/4a00000/4a06000/4a06900/4a06957r.jpg"],"cut":[0.03,0.04,0.94,0.9],"cap":"Gloucester, Detroit Publishing Company. Library of Congress"},
+ a1:{"src":["https://www.ernandes.net/papa/clip_image025.jpg"],"cut":[0,0,1,1],"cap":"Peppino and Francesca Salmeri engaged, 1937","whole":1,"fam":1},
+ a2:{"src":["https://www.ernandes.net/papa/clip_image029.jpg"],"cut":[0,0,1,1],"cap":"Peppino with his baby son Domenico, Tripoli, 1949","whole":1,"fam":1},
+ a3:{"src":["https://www.ernandes.net/papa/clip_image037.jpg"],"cut":[0,0,1,1],"cap":"Peppino and Francesca at their window, Tripoli, 1949","whole":1,"fam":1},
+ a4:{"src":["https://www.ernandes.net/papa/clip_image041.jpg"],"cut":[0,0,1,1],"cap":"Peppino and Domenico out walking, Tripoli, 1955","whole":1,"fam":1},
+ a5:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/domenicoferrante.jpg"],"cut":[0,0,1,1],"cap":"Domenico Ferrante, Rita’s brother","whole":1,"fam":1},
+ a6:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/luciana2.jpg"],"cut":[0,0,1,1],"cap":"Luciana, Domenico’s wife","whole":1,"fam":1},
+ a7:{"src":["https://www.ernandes.net/ricordi/rionelido/ferrante/gaetano1.jpg"],"cut":[0,0,1,1],"cap":"Gaetano Onorio, Mimma’s husband","whole":1,"fam":1},
+ palermo2:{"src":["https://tile.loc.gov/storage-services/service/pnp/ppmsca/12100/12156v.jpg","https://tile.loc.gov/storage-services/service/pnp/ppmsca/12100/12156r.jpg"],"cut":[0.05,0.05,0.9,0.8],"cap":"The harbor and fish market of Palermo, 1700s. Library of Congress","at":[0.75,0.5]},
+ square2:{"src":["https://www.ernandes.net/papa/clip_image012.jpg"],"cut":[0,0,1,1],"cap":"The main square of Favignana, 1895. Ernandes family memoir","whole":1}
+};
+var maps={
+ m_two:{"box":[11.4,36.5,15.9,38.7],"land":["sicily"],"names":[["Sicily",14.2,37.45,26],["Tyrrhenian Sea",13.4,39.15,18]],"dots":[{"at":[13.53,38.08],"text":"Porticello","side":"t","from":[1,0.7]},{"at":[12.33,37.93],"text":"Favignana","side":"l","from":[1,1.6]}]},
+ m_fav:{"box":[11,36.9,16,41.4],"land":["sicily"],"names":[["Sicily",14.2,37.45,22],["Tyrrhenian Sea",12.6,39.7,20]],"ways":[{"way":[[14.25,40.84],[13.7,40.2],[12.6,39],[12.33,37.93]],"from":[1,0.2],"time":2.8,"ink":"blue"}],"dots":[{"at":[13.53,38.08],"text":"Porticello","side":"r"},{"at":[12.33,37.93],"text":"Favignana","side":"b","from":[0,1.8],"ink":"blue"},{"at":[14.25,40.84],"text":"Naples","side":"t","from":[1,0],"ink":"blue"}]},
+ m_cross:{"box":[9.6,32.3,17.4,38.7],"land":["sicily"],"names":[["Sicily",14.2,37.45,18],["Mediterranean|Sea",16.4,35.3,18],["Libya",14.6,31.6,20]],"ways":[{"way":[[12.33,37.93],[12.2,37.2],[12.3,35.4],[12.9,33.9],[13.19,32.89]],"from":[2,0.3],"time":3.4,"ink":"blue"}],"dots":[{"at":[12.33,37.93],"text":"Favignana","side":"l","ink":"blue"},{"at":[13.19,32.89],"text":"Tripoli","side":"b","ink":"blue"}]},
+ m_back:{"box":[9.6,32.3,17.4,38.7],"land":["sicily"],"names":[["Sicily",14.2,37.45,18],["Mediterranean|Sea",16.4,35.3,18],["Libya",14.6,31.6,20]],"ways":[{"way":[[13.19,32.89],[12.9,33.9],[12.3,35.4],[12.2,37.2],[12.33,37.93]],"from":[2,0.5],"time":4.6,"ink":"blue"}],"dots":[{"at":[12.33,37.93],"text":"Favignana","side":"l","ink":"blue"},{"at":[13.19,32.89],"text":"Tripoli","side":"b","ink":"blue"}]},
+ m_lic:{"box":[9.6,32.3,17.4,38.7],"land":["sicily"],"names":[["Sicily",14.2,37.7,18],["Mediterranean|Sea",16.4,35.3,18],["Libya",14.6,31.6,20]],"dots":[{"at":[13.94,37.1],"text":"Licata","side":"b","ink":"blue"},{"at":[13.19,32.89],"text":"Tripoli","side":"b","ink":"blue"}]},
+ m_home:{"box":[-76,28,18,49],"land":["atlantic"],"names":[["Atlantic Ocean",-38,30.5,24]],"ways":[{"way":[[13.53,38.08],[10,38.3],[3,37.3],[-5.6,35.95],[-12,36],[-32,38.5],[-55,41],[-70.662,42.616]],"from":[0,0.2],"time":5},{"way":[[13.19,32.89],[11.8,35.4],[8,37.8],[1,36.7],[-5.6,35.9],[-14,34.8],[-35,36.5],[-57,40.2],[-70.662,42.616]],"from":[0,0.5],"time":5,"ink":"blue"}],"dots":[{"at":[13.53,38.08],"text":"Porticello","side":"t","size":17},{"at":[13.19,32.89],"text":"Tripoli","side":"b","size":17,"ink":"blue"},{"at":[-70.662,42.616],"text":"Gloucester","side":"t","size":19}]}
+};
+var docs={
+ c_eleven:{"back":"palermo","title":"Gaetano LoCoco and Angela Tarantino","sub":"Their children, from Gino’s family tree","rows":[["Giuseppe, Domenica, Caterina,",[1,2]],["Lucrezia, Antonino, Maria,",[1,2.7]],["Giovanni, Anna, Santa,",[1,3.4]],["Gaetano and Concetta",[1,4.1]]]},
+ c_twelve:{"back":"church","title":"The promise of 1772","sub":"Eight of the twelve family names","rows":[["Dentici, Tarantino, Busalacchi,",[2,0.2]],["Balistreri, Scardina, Corona,",[2,0.8]],["Camarda and Machi",[2,1.4]]],"foot":"All eight are in Gino’s line.","footAt":[3,0.3]}
+};
+var film={scenes:scenes,art:art,pics:pics,maps:maps,docs:docs,side:{d:"Gino's side: ",m:"Maria's side: ",b:''},line:[[1500,1],[1667,8],[1772,15],[1837,22],[2000,98],[2026,99]]};
+if(typeof module!=='undefined')module.exports=film;else window.FamilyFilm=film;
 })();

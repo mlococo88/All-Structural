@@ -1,0 +1,30 @@
+/* The look of the films made of old pictures (film.html and amanda.html), over film.css: dark warm paper, no plates, words over the pictures. */
+body,#stage{background:#17120d;color:#f6ecd8}
+#art:after{content:"";position:absolute;inset:0;background:radial-gradient(115% 95% at 50% 45%,#0000 55%,#0a0603a6);pointer-events:none}
+#when{background:none;padding:0 0 0 14px;text-shadow:0 1px 3px #000c,0 0 18px #000a}
+#when b{font-size:clamp(26px,3vw,44px)}#when span{margin-top:4px}
+#when.d,#when.m,#when.b{border-left:3px solid #d8b56a}#when.m{border-color:#9fb8c9}#when.b{border-color:#f6ecd8}
+#art .credit,#art .who,#art .chap{position:absolute;z-index:1;opacity:0;pointer-events:none;text-shadow:0 1px 3px #000d,0 0 16px #000b}
+#art .credit{right:max(24px,env(safe-area-inset-right));bottom:max(196px,25vh);max-width:min(60vw,560px);text-align:right;font-size:15px;line-height:1.35;color:#f1e4c9}
+#art .who{left:max(24px,env(safe-area-inset-left));bottom:max(190px,24.5vh);max-width:46vw}
+#art .who b{display:block;font-weight:normal;font-size:clamp(22px,2.4vw,36px);line-height:1.15}
+#art .who span{display:block;margin-top:4px;font-size:clamp(15px,1.4vw,20px);font-style:italic}
+#art .chap{inset:0;display:grid;place-content:center;text-align:center;padding:0 8% 14vh;background:radial-gradient(75% 50% at 50% 44%,#0d0804b8,#0d080400)}
+#art .chap b{font-weight:normal;font-size:clamp(34px,5vw,72px);line-height:1.12;text-wrap:balance}
+#art .chap span{margin-top:12px;font-size:clamp(17px,1.7vw,24px);font-style:italic}
+#when,#art .who{transition:color .7s,text-shadow .7s}#when{transition:opacity .6s,color .7s,text-shadow .7s}
+#stage.chart #when,#stage.chart #art .who{color:#33261a;text-shadow:0 0 5px #efe5cb,0 0 12px #efe5cb}#stage.chart #when{border-color:#a5341f}
+/* a photo of the family has its name in the middle, larger */
+#art .credit.fam{left:0;right:0;bottom:max(150px,20.5vh);max-width:none;text-align:center;font-size:clamp(18px,1.9vw,26px);color:#f6ecd8;padding:0 24px;text-wrap:balance}
+#low{background:linear-gradient(#17120d00,#17120dd0 42%,#17120df7)}
+#line:before{background:#f6ecd866}#line i{background:#f6ecd8}#line i.d{background:#d8b56a}#line i.m{background:#9fb8c9}#line u{border-color:#f6ecd8}
+#line i{width:9px;height:9px;top:7px;margin-left:-4px}
+.photo{background:#f6ecd8;color:#2b2118;transform:none}.photo.on{transform:none}
+button,.btn{color:#2b2118;background:#f6ecd8}button.q{background:#3a2e22e6;color:#f6ecd8}button:focus-visible,.btn:focus-visible{outline-color:#d8b56a}
+#open,#fin{background:#17120db8}#open h1{font-size:clamp(40px,7.4vw,96px);text-wrap:balance;max-width:11em}#open button{background:#d8b56a}#fin{background:#17120dd9}#fin p{font-size:18px;max-width:640px}#fin p a{color:#e9c983}
+@media (min-aspect-ratio:1/1){#stage:has(.photo.on) .credit{visibility:hidden}}
+@media (max-aspect-ratio:1/1){
+ #low{background:#17120d}#cap.long{font-size:17px;line-height:1.3}#art .credit{bottom:10px;left:14px;right:14px;max-width:none;text-align:left;font-size:14px}#art .who{left:14px;bottom:52px;max-width:90%}#art .who b{font-size:24px}#art .who span{font-size:16px}#when{left:14px;top:16px}#art .chap{padding:0 8%}
+ .photo,.photo.on{transform:translateX(-50%)}.photo{bottom:360px}
+ #art .credit.fam{left:0;right:0;bottom:20px;text-align:center;font-size:19px}}
+@media (max-height:480px) and (min-aspect-ratio:1/1){#art .credit{bottom:96px;font-size:13px;max-width:50vw}#art .credit.fam{bottom:84px;font-size:17px;max-width:none}#art .who{bottom:92px}#art .who b{font-size:21px}#art .who span{font-size:14px;margin-top:1px}#when b{font-size:24px}#open{gap:8px}#open h1{font-size:40px}#open p{font-size:16px}#fin h2{font-size:26px}#fin p{font-size:15px;line-height:1.35}#fin{gap:8px;padding:12px 24px}}
