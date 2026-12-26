@@ -1,4 +1,4 @@
-/* Paints a family film made of old photographs, prints, maps and documents (amanda.html). It has the same calls as film-draw.js, so film-player.js runs either one.
+/* Paints a family film made of old photographs, prints, maps and documents (film.html and amanda.html). It has the same calls as film-draw.js, so film-player.js runs either one.
    A scene is a list of shots: [name, sentence it starts on, seconds after that sentence starts]. A name is a picture in FamilyFilm.pics, a map in FamilyFilm.maps or a document in FamilyFilm.docs.
    Pictures come from the archives' own sites. One that does not load is passed over and the one before it stays. */
 window.FamilyFilmDraw=function(canvas,ART){
@@ -26,7 +26,7 @@ window.FamilyFilmDraw=function(canvas,ART){
  /* the same picture out of focus and darker, behind something smaller */
  function haze(x,k){var m=image(k);if(!m){x.fillStyle='#2a2118';x.fillRect(0,0,W,H);return}var q=part(k),o=sheet(28,28*H/W),s=Math.max(o[0].width/q[3],o[0].height/q[4]);o[1].drawImage(q[0],q[1],q[2],q[3],q[4],(o[0].width-q[3]*s)/2,(o[0].height-q[4]*s)/2,q[3]*s,q[4]*s);
   x.drawImage(o[0],0,0,W,H);x.fillStyle='#17110bb8';x.fillRect(0,0,W,H)}
- function framed(k){return keep('f'+k,function(){var m=image(k);if(!m)return null;var o=sheet(W,H),x=o[1],q=part(k),s=Math.min(W*(TALL?.94:.8)/q[3],H*(TALL?.7:.58)/q[4]),w=q[3]*s,h=q[4]*s,l=(W-w)/2,t=H*(TALL?.5:.43)-h/2;haze(x,k);x.save();x.shadowColor='#000b';x.shadowBlur=26*D;x.shadowOffsetY=8*D;x.fillStyle='#000';x.fillRect(l,t,w,h);x.restore();x.drawImage(q[0],q[1],q[2],q[3],q[4],l,t,w,h);return o[0]})}
+ function framed(k){return keep('f'+k,function(){var m=image(k);if(!m)return null;var o=sheet(W,H),x=o[1],q=part(k),s=Math.min(W*(TALL?.94:.8)/q[3],H*(TALL?.7:.56)/q[4]),w=q[3]*s,h=q[4]*s,l=(W-w)/2,t=H*(TALL?.5:.42)-h/2;haze(x,k);x.save();x.shadowColor='#000b';x.shadowBlur=26*D;x.shadowOffsetY=8*D;x.fillStyle='#000';x.fillRect(l,t,w,h);x.restore();x.drawImage(q[0],q[1],q[2],q[3],q[4],l,t,w,h);return o[0]})}
  function paper(x,l,t,w,h,a,b){var g=x.createRadialGradient(l+w/2,t+h/2,Math.min(w,h)*.2,l+w/2,t+h/2,Math.max(w,h)*.72);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(l,t,w,h);
   var q=11,n=Math.min(2600,w*h/900);for(var i=0;i<n;i++){q=(q*7919+104729)%1000003;var X=l+q/1000003*w;q=(q*7919+104729)%1000003;var Y=t+q/1000003*h;x.fillStyle=i%3?'#6b4a2212':'#fff8e018';x.fillRect(X,Y,(1+i%4)*D,(1+i%3)*D)}}
  /* ---- maps, like an old chart, from real coastlines ---- */
@@ -51,7 +51,7 @@ window.FamilyFilmDraw=function(canvas,ART){
    d.text.split('|').forEach(function(t,i,a){var y=Y+(s==='t'?(i-a.length+1):s==='b'?i:i-(a.length-1)/2)*f*1.2;x.strokeText(t,X,y);x.fillStyle=INK;x.fillText(t,X,y)});x.globalAlpha=1});x.restore()}
  /* ---- documents: a sheet of paper over the picture ---- */
  function wrap(x,t,w){var o=[],l='';t.split(' ').forEach(function(a){if(l&&x.measureText(l+' '+a).width>w){o.push(l);l=a}else l=l?l+' '+a:a});o.push(l);return o}
- function docShot(x,n,M,z){var d=DOC[n],w=Math.min(W*.86,(TALL?370:620)*D),f=(TALL?18:23)*D,pad=f*1.5,L=[],h=pad,o=sheet(1,1)[1];
+ function docShot(x,n,M,z){var d=DOC[n],w=Math.min(W*.86,(TALL?370:620)*D),f=(TALL?18:H/D<480?16:23)*D,pad=f*1.5,L=[],h=pad,o=sheet(1,1)[1];
   function add(t,font,size,cue,gap,alt){o.font=font+size+'px Georgia,serif';wrap(o,t,w-pad*2).forEach(function(q){L.push([q,font+size+'px Georgia,serif',h+size*.7,cue,alt]);h+=size*1.38});h+=gap}
   add(d.title,'',f*1.25,null,d.sub?0:f*.6);if(d.sub)add(d.sub,'italic ',f*.92,null,f*.7);d.rows.forEach(function(r){add(r[0],'',f,r[1],f*.22,r[2])});if(d.foot){h+=f*.35;add(d.foot,'italic ',f*.84,d.footAt||null,0)}h+=pad*.8;
   x.drawImage(keep('d'+n,function(){if(!image(n)&&IM[src(d.back)[0]]!==null)return null;var q=sheet(W,H);haze(q[1],n);return q[0]})||blank(n),0,0);
@@ -84,7 +84,7 @@ window.FamilyFilmDraw=function(canvas,ART){
  /* ---- words over the picture: what it is, who is meant, chapter titles ---- */
  var last={},inked=null;
  function set(e,k,o,f){o=Math.round(o*50)/50;var q=last[k]||(last[k]={});if(o>0&&q.f!==f.id){q.f=f.id;f()}if(q.o!==o){q.o=o;e.style.opacity=o}}
- function words(M,A,T,i,j){var z=ART[M.art],n=A[j]&&A[j][0],c=n&&(PIC[n]||MAP[n]||DOC[n]),end=i+1<A.length?T[i+1]:M.long,o=c&&c.cap&&!z.end?Math.min(smooth((M.s-T[i]-.5)/.8),smooth((end-M.s-.05)/.7)):0,f=function(){credit.textContent=c.cap};f.id=n;set(credit,'c',o,f);var on=!!MAP[n]&&(j===i?M.s>T[i]+BL*.5:true);if(on!==inked){inked=on;canvas.parentNode.parentNode.classList.toggle('chart',on)}
+ function words(M,A,T,i,j){var z=ART[M.art],n=A[j]&&A[j][0],c=n&&(PIC[n]||MAP[n]||DOC[n]),end=i+1<A.length?T[i+1]:M.long,o=c&&c.cap&&!z.end?Math.min(smooth((M.s-T[i]-.5)/.8),smooth((end-M.s-.05)/.7)):0,f=function(){credit.textContent=c.cap;credit.classList.toggle('fam',!!c.fam)};f.id=n;set(credit,'c',o,f);var on=!!MAP[n]&&(j===i?M.s>T[i]+BL*.5:true);if(on!==inked){inked=on;canvas.parentNode.parentNode.classList.toggle('chart',on)}
   var w=null,e=M.long;(z.who||[]).forEach(function(q,k){var t=at(M,[q[0],.1]);if(M.s>=t){w=q;w.t=t;var nx=z.who[k+1];e=Math.min(t+8.5,nx?at(M,[nx[0],0]):M.long,q[3]?at(M,[q[3],0]):M.long)}});
   f=function(){who.firstChild.textContent=w[1];who.lastChild.textContent=w[2]};f.id=w?w[1]+M.art:'';set(who,'w',w?Math.min(smooth((M.s-w.t)/.8),smooth((e-M.s)/.7)):0,f);
   f=function(){chap.firstChild.textContent=z.chap;chap.lastChild.textContent=z.kin||''};f.id=z.chap||'';set(chap,'t',z.chap?Math.min(smooth((M.s-.6)/1),smooth((M.l[0]-.1-M.s)/.8)):0,f)}
