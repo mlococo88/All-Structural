@@ -275,3 +275,13 @@
 - **Added:** 7 brothers and sisters listed in the same sources.
 - **Film:** the note under the list of steps (`amanda-scenes.js`, `c_cath`) now says which are in books made from the registers. The narration is unchanged.
 - **Check case:** 1,026 people in the count; Jean Miville's and Pierre-René Miville's boxes are solid, Marie-Anne Miville's is dashed.
+
+## 2026-12-26 — PR: claude/family-tree-amanda-photos — more photos on Amanda's side, and scans of old papers   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** "Please see what other photos you can find of anyone in amandas tree"; "Or scans of documents".
+- **Photos added (`people.js`, `photos`):** Carol (Brown) Landoni and Mark Gossom, from their obituaries; Germaine Pellerin, from her death notice.
+- **Scans added:** the register page of the 1894 marriage of Alfred D. Brown and Ella Ross (Nova Scotia Archives, book 1836, page 225, number 69); for Jacques Miville and Catherine de Baillon and their parents: his baptism (1639), the land grant (1665), the 1667 and 1681 censuses, the signatures on their marriage contract, the marriage record (1669), the burials (1688), and a de Marle family genealogy, as shown by The French-Canadian Genealogist. A print of Charlemagne, 1516, National Gallery of Art.
+- **`card.js`, `pictures`:** the third value of a `photos` entry says what it is: 1 a scan ("Old papers", shown wider), 2 a drawing or print ("Picture"), none a photo. New group "Old papers from Amanda's side" in the list of photos.
+- **Corrected:** the Nova Scotia link (`oNSm`) opened a page of a long list that no longer holds that record. It now opens the record itself.
+- **Not checked by eye:** the pictures themselves, since the workspace can't open those sites. A picture that doesn't load leaves its caption as a link.
+- **Looked for and not found:** a portrait of Jacques "Jake" Pellerin (the page has a placeholder). Find a Grave, WikiTree and Newspapers.com pages could not be opened from here.
+- **Check case:** Alfred Napoleon Brown's card shows one old paper; Catherine de Baillon's shows five.
