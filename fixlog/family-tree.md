@@ -207,3 +207,9 @@
 - **`stories.js`, `amanda`:** the end of the first chapter and one line in the last chapter.
 - **`tree.js`, `dig()`:** going to a person now tries the way they are drawn when the shortest family link does not lead to them. Without it the Atwoods could not be opened.
 - **Check case:** `index.html#gt439725361` (Joseph Atwood) opens on the tree; 832 people in the count.
+
+## 2026-12-26 — PR: claude/family-tree-side-panel — side panel for the buttons, menu for stories and films   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** "we need a little side panel for all the buttons and filter options, maybe a drop down for the stories, films etc".
+- **Where:** `index.html`: `#panel` (Tree or Map, Find a name, whose family, which relatives, generations, Photos & records, See it all, Go to Mario, Satellite, Full screen, the color key) beside `#map` in `#view`; `#menu`, a popover opened by "Stories & films", with the films, the stories and links to the lists further down. Only the zoom buttons stay on the drawing. `tree.js`: opening and closing the panel.
+- **Behavior:** on a computer the panel is open beside the tree and can be closed. On a phone "Filters" slides it over part of the tree; filters leave it open, and finding a name, See it all, Go to Mario, Photos & records, Full screen, Escape or a tap on the tree close it. The ids and `data-` names of the buttons are unchanged.
+- **Check case:** on a phone, Filters, Amanda's, + Brothers and sisters, then a tap on the tree: 38 of 832 people, panel closed, no card opened.
