@@ -27,13 +27,13 @@ FM.place=place;
 function show(){if(!card.open)card.showModal();card.scrollTop=0}
 function open(k){hush();cur=k;card.classList.remove('wide');var p=P[k],B=$('cb'),u;$('cn').textContent=name(k);$('cr').textContent=FT.rel(k);B.textContent='';$('cs').hidden=k===ROOT||FT.VIA[k]===undefined;
  var st={p559923:'gino',maria:'maria'}[k];if(st){var sb=make('button','Read '+(st==='gino'?'Gino':'Maria')+"'s story",B);sb.type='button';sb.onclick=function(){story(st)}}
- if(!FT.sure(k))B.appendChild(para('Found online. Not confirmed by the family yet.','un'));
+ if(!FT.sure(k))B.appendChild(para(/^gt/.test(k)?"In Amanda's tree, but only copied from other people's online trees. Not checked against any record.":'Found online. Not confirmed by the family yet.','un'));
  var b=[p[3],p[4]].filter(Boolean).join(', '),d=[p[5],p[6]].filter(Boolean).join(', ');
  if(b)B.appendChild(para('Born: '+b));if(d)B.appendChild(para('Died: '+d));if(p[10])B.appendChild(para(p[10],p[9]?'un':''));
  var z=FT.GEN[k]?FT.VIA[k]:null;while(z&&z!==ROOT){if(P[z][9]){B.appendChild(para('Doubtful: the line from here down to Mario has a weak link at '+name(z)+'. Tap that name below to see why.','un'));break}z=FT.VIA[z]}
  pictures(p[14],B);
  if(p[12].length){heads('Life',B);u=make('ul','',B);p[12].forEach(function(t){make('li',t,u)})}
- if(p[13].length)B.appendChild(para('Records on Ancestry (Gino\'s login needed to see them): '+p[13].join(', ')+'.'));
+ if(p[13].length)B.appendChild(para('Records on Ancestry ('+(/^g/.test(k)?'Amanda':'Gino')+'\'s login needed to see them): '+p[13].join(', ')+'.'));
  var old=window.FamilyRecords.list.filter(function(r){return r[0].indexOf(k)>=0});if(old.length){heads(old.length>1?'Old records':'Old record',B);records(old,B);B.appendChild(para('Should open on FamilySearch, which asks for a free account.','from'))}
  lived(k,B);
  group('Parents',FT.parents(k),B);var w=FT.weds(k);group(w.length>1?'Married, or had children with':P[k][2]==='F'?'Husband':P[k][2]==='M'?'Wife':'Husband or wife',w,B);group('Children',FT.kids(k),B);group('Brothers and sisters',FT.sibs(k),B);
@@ -41,7 +41,7 @@ function open(k){hush();cur=k;card.classList.remove('wide');var p=P[k],B=$('cb')
  var L=(p[15]||[]).map(function(i){return SR[i]}).concat(p[11].map(function(x){return [site(x),x]}));
  if(p[1]&&!/^\(/.test(p[0]+p[1])&&!/\(/.test(p[1])&&(p[3]||p[5]||p[11].length)){var fs='https://www.familysearch.org/en/search/record/results?q.givenName='+encodeURIComponent(p[0])+'&q.surname='+encodeURIComponent(p[1]);L.push([site(fs),fs])}
  if(L.length){heads('Links',B);u=make('ul','',B);L.forEach(function(x){away(x[0],x[1],make('li','',u))})}
- if(/^p\d/.test(k))B.appendChild(para(k==='p900001'?"From his brother Stefano's obituary.":"From Gino's own family tree on Ancestry.",'from'));
+ if(/^gt/.test(k))B.appendChild(para("From Amanda's own family tree on Ancestry.",'from'));if(/^p\d/.test(k))B.appendChild(para(k==='p900001'?"From his brother Stefano's obituary.":"From Gino's own family tree on Ancestry.",'from'));
  show()}
 FT.open=open;
 /* Reads a story aloud with the device's own voice, a sentence at a time. Pausing stops the voice and

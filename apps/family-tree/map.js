@@ -28,10 +28,10 @@ function gather(set,z,only){var m=reach(z),G=(only||Object.keys(HERE)).map(funct
  for(;;){var best=null;for(var i=0;i<G.length;i++)for(var j=i+1;j<G.length;j++){var d=G[i].p.distanceTo(G[j].p)-(G[i].r+G[j].r)-6;if(d<0&&(!best||d<best[0]))best=[d,i,j]}
   if(!best)return G;var a=G[best[1]],b=G[best[2]],na=a.who.length,nb=b.who.length,w=a.who.concat(b.who.filter(function(k){return a.who.indexOf(k)<0})).sort(function(x,y){return FAR[x]-FAR[y]});
   G.splice(best[2],1);G.splice(best[1],1,sized({at:na>=nb?a.at.concat(b.at):b.at.concat(a.at),who:w,p:a.p.multiplyBy(na).add(b.p.multiplyBy(nb)).divideBy(na+nb)},m))}}
-var ABROAD={Sicily:1,Italy:1,Libya:1,Spain:1,'Normandy, France':1};
+var ABROAD={Sicily:1,Italy:1,Libya:1,Spain:1,'Normandy, France':1,Scotland:1,England:1,Ireland:1,Germany:1};
 function title(g){if(g.at.length===1)return AT[g.at[0]][0];var n={},r=AT[g.at[0]][1];g.at.forEach(function(a){n[AT[a][1]]=(n[AT[a][1]]||0)+1});var R=Object.keys(n);
  if(R.length===1){var all=Object.keys(HERE).filter(function(a){return AT[a][1]===r}).length;if(g.at.length>2&&g.at.length>all*.55||g.at.length===all)return r}
- else if(n.Sicily>2)return 'Sicily and nearby';else if(R.length>2&&!R.some(function(x){return ABROAD[x]}))return n.Quebec?'U.S. and Quebec':'United States';
+ else if(n.Sicily>2)return 'Sicily and nearby';else if(R.length>1&&R.every(function(x){return /Scotland|England|Ireland|Germany|France/.test(x)}))return 'Britain and nearby';else if(R.length>2&&!R.some(function(x){return ABROAD[x]}))return n.Quebec||n.Ontario||n['Nova Scotia']?'U.S. and Canada':'United States';
  var big=g.at.slice().sort(function(a,b){return HERE[b].length-HERE[a].length});return AT[big[0]][0]+(g.at.length===2?' and '+AT[big[1]][0]:' and nearby')}
 /* flashing rings for the people with photos or records, in one picture over the crowd (tree.js, the Photos button) */
 function halo(o,w,k){var h=FT.lit()?o.filter(function(x){return FT.has[x[0]]}):[];return h.length?'<svg class="glow" width="'+w+'" height="'+w+'" viewBox="'+[-w/2/k,-w/2/k,w/k,w/k].map(function(v){return v.toFixed(1)}).join(' ')+'" aria-hidden="true">'+h.map(function(x){return '<ellipse cx="'+x[1].toFixed(1)+'" cy="'+(x[2]-5).toFixed(1)+'" rx="12" ry="21"/>'}).join('')+'</svg>':''}
