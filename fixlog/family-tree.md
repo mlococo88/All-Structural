@@ -142,3 +142,8 @@
 - **Also:** on a phone the whole tree now fits under the Photos & records button.
 - **Check case:** 482 people; with no filter everyone is shown and no boxes overlap. Tried with 135 invented relatives of hers in a separate copy that was not published: none overlapped and each one joined to her could be found.
 
+## 2026-12-25 — PR: claude/family-tree-pellerin — Collette's maiden name   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he gave his mother-in-law's maiden name, Pellerin.
+- **Where:** `people.js`: `gcol` (Collette) and her father `ghen` (Henry) had "(surname?)". Rita's own maiden name is still not known, so hers stays "(surname?)".
+- **Looked for, not found:** an obituary or record of Henry and Rita Pellerin that names Collette. Other Rita Pellerins turned up with different husbands; none was used.
+- **Check case:** finding "pellerin" lists Collette and Henry, Amanda's mother and grandfather.
