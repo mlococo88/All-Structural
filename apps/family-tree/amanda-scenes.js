@@ -182,46 +182,57 @@ var scenes=[
    "She was one of the king's daughters, the women Louis XIV sent to Canada to marry the settlers.",
    "She arrived with goods worth a hundred livres, and on October 23 she married André Mignier, whose family came from the same island.",
    "A few years later he was given more land, and the rent was a good hen and a few small coins, due every year on Saint Martin's Day."]},
- {"y":"1920","t":1922,"w":"m","place":"Saint-Antonin, Quebec","art":"s37","say":[
+ {"y":"1669","t":1669,"w":"m","place":"Dieppe to Quebec","art":"s37","say":[
+   "Marcelline's mother had another king's daughter behind her, and this one came from a noble family.",
+   "Catherine de Baillon sailed from Dieppe in June 1669, when she was about twenty-four.",
+   "She brought goods worth a thousand livres, and the governor himself was a witness at her marriage contract.",
+   "Why a nobleman's daughter would leave home for Quebec, nobody knows.",
+   "She married Jacques Miville, whose father was Swiss, and they settled at Rivière-Ouelle.",
+   "In January 1688 they were buried two days apart, probably taken by smallpox, and an uncle became the children's guardian."]},
+ {"y":"1223","t":1601,"w":"m","place":"Paris","art":"s38","hold":0.8,"say":[
+   "Genealogists have traced Catherine's family back more than four hundred years, to Philippe II, king of France.",
+   "If the family trees are right about the steps between, he is Amanda's ancestor too, twenty-six generations back.",
+   "Hundreds of thousands of other people come from Catherine, so Amanda would have to share the crown."]},
+ {"y":"1920","t":1922,"w":"m","place":"Saint-Antonin, Quebec","art":"s39","say":[
    "In 1920 Marcelline's grandson, Ernest Pellerin, married Marie Thibault at Saint-Antonin.",
    "The census a year later finds them on the Old Lake Road, a road begun in 1783 to join the Saint Lawrence to Lake Témiscouata.",
    "They had seven children.",
    "Rita was born in September 1922.",
    "Madeleine, whom everybody called Mado, came in 1934."]},
- {"y":"1911","t":1911,"w":"m","place":"Biscotasing, Ontario","art":"s38","say":[
+ {"y":"1911","t":1911,"w":"m","place":"Biscotasing, Ontario","art":"s40","say":[
    "There was another Ernest Pellerin, and he had gone a long way west.",
    "In 1911 he married Eva Michaud near Sudbury, Ontario, and some of their children were born at a place called Biscotasing.",
    "It was a railway stop in the northern woods, with a sawmill and about three hundred people.",
    "In 1914 a young Englishman turned up there who would one day be famous as Grey Owl.",
    "What Ernest did there, nobody wrote down."]},
- {"y":"1930","t":1930,"w":"m","place":"Algoma, Ontario","art":"s39","mood":"low","hold":0.8,"say":[
+ {"y":"1930","t":1930,"w":"m","place":"Algoma, Ontario","art":"s41","mood":"low","hold":0.8,"say":[
    "His son Henry was born on February 21, 1925.",
    "Eva died on February 20, 1930.",
    "~If those dates are right, it was the day before Henry turned five."]},
- {"y":"1948","t":1948,"w":"m","place":"July 7","art":"s40","say":[
+ {"y":"1948","t":1948,"w":"m","place":"July 7","art":"s42","say":[
    "Henry Pellerin married Rita Pellerin on July 7, 1948.",
    "She had been working as a nanny.",
    "She did not have to change her name.",
    "How the two of them met is not on paper, and neither is whether the two Pellerin families were related."]},
- {"y":"1952","t":1952,"w":"m","place":"Jackman and Mexico, Maine","art":"s41","say":[
+ {"y":"1952","t":1952,"w":"m","place":"Jackman and Mexico, Maine","art":"s43","say":[
    "On September 19, 1952, they crossed into the United States at Jackman, Maine.",
    "They made their home in a town called Mexico, next door to the paper mill at Rumford, and raised seven children.",
    "People called Henry Frenchie."]},
- {"y":"1980","t":1980,"w":"m","place":"Rumford, Maine","art":"s42","say":[
+ {"y":"1980","t":1980,"w":"m","place":"Rumford, Maine","art":"s44","say":[
    "In July 1980 about twelve hundred workers walked out of that mill, and a news photographer took a picture of the picket line.",
    "Henry is in it, holding the sign.",
    "His son Jake ran a garage in Rumford for twenty-two years."]},
- {"y":"2026","t":2026,"w":"m","place":"Saint-Antonin, Quebec","art":"s43","hold":1.4,"ph":[["https://www.domainefuneraire.com/uploads/obituaries/2026/2026-11-11/madeleine-pellerin-6af4c5c917e03.jpg","Mado Pellerin, from her death notice",1,0.3]],"say":[
+ {"y":"2026","t":2026,"w":"m","place":"Saint-Antonin, Quebec","art":"s45","hold":1.4,"ph":[["https://www.domainefuneraire.com/uploads/obituaries/2026/2026-11-11/madeleine-pellerin-6af4c5c917e03.jpg","Mado Pellerin, from her death notice",1,0.3]],"say":[
    "Henry died in 2002, and Rita in December 2016, when she was ninety-four.",
    "In Quebec, her sister Mado outlived all the others.",
    "She died in November 2026, at ninety-two, and she is buried in Saint-Antonin, where she was born."]},
- {"y":"","t":2026,"w":"m","place":"","art":"s44","hold":1,"say":[
+ {"y":"","t":2026,"w":"m","place":"","art":"s46","hold":1,"say":[
    "One of the seven children Henry and Rita raised was Collette."]},
- {"y":"Gloucester","t":1990,"w":"b","place":"Amanda and her parents","art":"s45","mood":"both","hold":1,"say":[
+ {"y":"Gloucester","t":1990,"w":"b","place":"Amanda and her parents","art":"s47","mood":"both","hold":1,"say":[
    "Kenneth Gossom met Collette Pellerin, and Amanda is their daughter.",
    "No record says how the two of them met.",
    "~For that, you'll have to ask them."]},
- {"y":"","t":2000,"w":"b","place":"","art":"s46","mood":"both","hold":0.6,"say":[
+ {"y":"","t":2000,"w":"b","place":"","art":"s48","mood":"both","hold":0.6,"say":[
    "Count the things that had to happen first.",
    "A weaver left England and bought land without permission.",
    "A baby was born on a ship, between one country and the next.",
@@ -229,7 +240,7 @@ var scenes=[
    "A baby was born five weeks too late to meet his father.",
    "A little boy in Canada lost his mother the day before his birthday.",
    "And two people who already shared a last name stood at a border crossing in Maine."]},
- {"y":"Gloucester","t":2026,"w":"b","place":"All the roads, one harbor","art":"s47","mood":"both","hold":2.5,"say":[
+ {"y":"Gloucester","t":2026,"w":"b","place":"All the roads, one harbor","art":"s49","mood":"both","hold":2.5,"say":[
    "All that time, two other families were making their own way to Gloucester, one from a fishing village in Sicily and one from Tripoli.",
    "~Amanda met Mario.",
    "That isn't written down anywhere either.",
@@ -273,17 +284,19 @@ var art={
  s34:{"shots":[["msm",0,0],["msm2",1,4],["m_pellerin",2,-0.3],["stlaw",3,2.4]],"who":[[1,"François Pellerin","Amanda's 6x great-grandfather"]],"chap":"Two fathers named Ernest","kin":"Her mother's side"},
  s35:{"shots":[["parrish",0,0],["duskriver3",2,-0.2]],"who":[[0,"Marcelline Paradis","Amanda's 3x great-grandmother"]]},
  s36:{"shots":[["opificis",0,0],["m_king",1,1.6],["nouvelle",2,0.2],["quebec33",3,-0.2],["hens",4,0.4]],"who":[[0,"Jacquette Michel","Amanda's 8x great-grandmother"]]},
- s37:{"shots":[["loup",0,0],["caleche",1,1],["loupc",2,0]],"who":[[0,"Ernest Pellerin and Marie Thibault","Amanda's great-grandparents"],[3,"Rita Pellerin","Amanda's grandmother"]]},
- s38:{"shots":[["m_bisco",0,0],["lumbercamp",1,4],["logtrain",2,0],["homerlog",3,0.4]],"who":[[1,"Ernest Pellerin and Eva Michaud","Amanda's other great-grandparents"]]},
- s39:{"shots":[["railyard",0,0],["duskriver",1,1]],"who":[[0,"Henry Pellerin","Amanda's grandfather"]]},
- s40:{"shots":[["levis",0,0],["tadoussac",2,0]],"who":[[0,"Henry and Rita Pellerin","Amanda's grandparents"]],"chap":"The border at Jackman","kin":"Her mother's side"},
- s41:{"shots":[["m_jackman",0,0],["moosehead",1,-0.3],["andros",1,4],["canoe",2,-0.8]]},
- s42:{"shots":[["mill",0,0],["logjam",1,-0.8],["logging",2,-0.2]]},
- s43:{"shots":[["loupc2",0,0]]},
- s44:{"shots":[["farmhouse",0,0]],"who":[[0,"Collette Pellerin","Amanda's mother"]]},
- s45:{"shots":[["glopan3",0,0]],"chap":"Where the roads meet"},
- s46:{"shots":[["fleet2",0,0],["becalmed2",2,-0.3],["menado2",3,-0.3],["tremont2",4,-0.3],["duskriver2",5,-0.3],["moosehead2",6,-0.3]]},
- s47:{"shots":[["m_all",0,0],["harbor05",1,0.8]]},
+ s37:{"shots":[["noblewoman",0,0],["m_cath",1,0.4],["contract",2,0.4],["grosstour",3,0],["cape60",4,0.4],["oldchurch",5,0]],"who":[[0,"Catherine de Baillon","Amanda's 9x great-grandmother"]]},
+ s38:{"shots":[["notredame",0,0],["c_cath",1,-0.2],["galerie",2,0]],"who":[[0,"Philippe II of France","Amanda's 24x great-grandfather"]]},
+ s39:{"shots":[["loup",0,0],["caleche",1,1],["loupc",2,0]],"who":[[0,"Ernest Pellerin and Marie Thibault","Amanda's great-grandparents"],[3,"Rita Pellerin","Amanda's grandmother"]]},
+ s40:{"shots":[["m_bisco",0,0],["lumbercamp",1,4],["logtrain",2,0],["homerlog",3,0.4]],"who":[[1,"Ernest Pellerin and Eva Michaud","Amanda's other great-grandparents"]]},
+ s41:{"shots":[["railyard",0,0],["duskriver",1,1]],"who":[[0,"Henry Pellerin","Amanda's grandfather"]]},
+ s42:{"shots":[["levis",0,0],["tadoussac",2,0]],"who":[[0,"Henry and Rita Pellerin","Amanda's grandparents"]],"chap":"The border at Jackman","kin":"Her mother's side"},
+ s43:{"shots":[["m_jackman",0,0],["moosehead",1,-0.3],["andros",1,4],["canoe",2,-0.8]]},
+ s44:{"shots":[["mill",0,0],["logjam",1,-0.8],["logging",2,-0.2]]},
+ s45:{"shots":[["loupc2",0,0]]},
+ s46:{"shots":[["farmhouse",0,0]],"who":[[0,"Collette Pellerin","Amanda's mother"]]},
+ s47:{"shots":[["glopan3",0,0]],"chap":"Where the roads meet"},
+ s48:{"shots":[["fleet2",0,0],["becalmed2",2,-0.3],["menado2",3,-0.3],["tremont2",4,-0.3],["duskriver2",5,-0.3],["moosehead2",6,-0.3]]},
+ s49:{"shots":[["m_all",0,0],["harbor05",1,0.8]]},
  s99:{"shots":[["harbor05",0,0]],"end":1}
 };
 var pics={
@@ -388,6 +401,14 @@ var pics={
  hens:{"src":["https://api.nga.gov/iiif/0c439f54-9ef4-42f7-afb4-a827f6a0353a/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/0c439f54-9ef4-42f7-afb4-a827f6a0353a/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Hens and chicks, by John Linnell. National Gallery of Art"},
  nouvelle:{"src":["https://images.nypl.org/index.php?id=434927&t=q","https://images.nypl.org/index.php?id=434927&t=g","https://images.nypl.org/index.php?id=434927&t=w"],"cut":[0.06,0.06,0.88,0.88],"cap":"A map of Canada, or New France, 1656. New York Public Library"},
  quebec33:{"src":["https://images.nypl.org/index.php?id=419939&t=q","https://images.nypl.org/index.php?id=419939&t=g","https://images.nypl.org/index.php?id=419939&t=w"],"cut":[0.08,0.08,0.84,0.74],"cap":"Quebec, 1733. New York Public Library"},
+ missal:{"src":["https://api.nga.gov/iiif/798f1fed-9103-411a-a3e5-1288ce12fa5b/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/798f1fed-9103-411a-a3e5-1288ce12fa5b/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"French stained glass, 1200s. National Gallery of Art"},
+ noblewoman:{"src":["https://api.nga.gov/iiif/8a2054bf-59c8-4fd1-96d0-a0d6c988dd15/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/8a2054bf-59c8-4fd1-96d0-a0d6c988dd15/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A French noblewoman, 1644, by Wenceslaus Hollar. National Gallery of Art"},
+ contract:{"src":["https://api.nga.gov/iiif/5cdc1551-37de-40ca-ba93-47a0f0b01a54/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/5cdc1551-37de-40ca-ba93-47a0f0b01a54/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A royal marriage contract, 1645, by Abraham Bosse. National Gallery of Art"},
+ grosstour:{"src":["https://api.nga.gov/iiif/205b0055-67ee-4045-83db-bf0522a01cea/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/205b0055-67ee-4045-83db-bf0522a01cea/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A harbor, about 1641, by Claude Lorrain. National Gallery of Art"},
+ cape60:{"src":["https://images.nypl.org/index.php?id=420772&t=q","https://images.nypl.org/index.php?id=420772&t=g","https://images.nypl.org/index.php?id=420772&t=w"],"cut":[0.08,0.08,0.84,0.74],"cap":"The Saint Lawrence at Cape Rouge, Quebec, 1760. New York Public Library"},
+ oldchurch:{"src":["https://api.nga.gov/iiif/55a30702-e2aa-45ed-9384-cbbdd475d6f8/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/55a30702-e2aa-45ed-9384-cbbdd475d6f8/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"An old church and its graveyard, 1842, by Caspar Scheuren. National Gallery of Art"},
+ notredame:{"src":["https://api.nga.gov/iiif/6f042542-5954-4f5f-87b2-98654fcacfb1/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/6f042542-5954-4f5f-87b2-98654fcacfb1/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Notre-Dame, Paris, 1854, by Charles Meryon. National Gallery of Art"},
+ galerie:{"src":["https://api.nga.gov/iiif/2a478a30-3956-46e8-8acd-ce41813c7d87/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/2a478a30-3956-46e8-8acd-ce41813c7d87/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"The Galerie du Palais, Paris, about 1638, by Abraham Bosse. National Gallery of Art"},
  lane55b:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.15,0.55]},
  lane55c:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.85,0.5]},
  lane55d:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.65,0.45]},
@@ -416,6 +437,7 @@ var maps={
  m_casco:{"box":[-71.5,42.4,-69,43.95],"land":["near"],"names":[["Casco Bay",-69.75,43.52,16]],"ways":[{"way":[[-70.662,42.616],[-70.35,42.85],[-70.2,43.3],[-70.24,43.62]],"from":[2,0.6],"time":4.4}],"dots":[{"at":[-70.662,42.616],"text":"Gloucester","side":"r"},{"at":[-70.26,43.66],"text":"Near Portland","side":"l","from":[2,4.4]}]},
  m_king:{"box":[-74,41,4,54],"land":["atlantic"],"names":[["Atlantic Ocean",-34,40,28]],"ways":[{"way":[[-1.4,46.2],[-4,46.4],[-22,47.8],[-46,46.4],[-59.5,47.5],[-63,49.4],[-67.5,49],[-71.21,46.81]],"from":[1,2],"time":5}],"dots":[{"at":[-1.4,46.2],"text":"Île de Ré","side":"b"},{"at":[-71.21,46.81],"text":"Quebec","side":"t","from":[1,6]}]},
  m_pellerin:{"box":[-74,42,4,57],"land":["atlantic"],"names":[["Atlantic Ocean",-34,42,28]],"ways":[{"way":[[-1.43,48.67],[-2,48.9],[-6,49.1],[-25,49.8],[-48,47.2],[-59.5,47.6],[-63,49.4],[-67.5,49],[-69.48,47.95]],"from":[2,0.4],"time":4.6}],"dots":[{"at":[-1.43,48.67],"text":"Bacilly","side":"b"},{"at":[-69.48,47.9],"text":"The Saint|Lawrence","side":"t","from":[2,3.4]}]},
+ m_cath:{"box":[-74,41,5,55.5],"land":["atlantic"],"names":[["Atlantic Ocean",-34,40,28]],"ways":[{"way":[[1.08,49.92],[-0.6,50.1],[-5,49.3],[-22,49.4],[-46,46.9],[-59.5,47.5],[-63,49.4],[-67.5,49],[-71.21,46.81]],"from":[1,0.9],"time":4.2}],"dots":[{"at":[1.08,49.92],"text":"Dieppe","side":"b"},{"at":[-71.21,46.81],"text":"Quebec","side":"t","from":[1,4.4]}]},
  m_bisco:{"box":[-84.5,43.6,-67,49.8],"land":["east"],"inland":1,"names":[["Ontario",-81.5,49.2,20],["Quebec",-75,49.3,20],["Maine",-69,45.4,15],["Lake Huron",-82.3,44.9,13]],"ways":[{"way":[[-69.48,47.76],[-71.2,46.8],[-73.6,45.6],[-76.4,45.9],[-79.4,46.3],[-80.99,46.49],[-82.1,47.3]],"from":[0,1],"time":5}],"dots":[{"at":[-69.48,47.76],"text":"Saint-Antonin","side":"t"},{"at":[-80.99,46.49],"text":"Sudbury","side":"b","from":[1,1.6]},{"at":[-82.1,47.3],"text":"Biscotasing","side":"t","from":[1,4.4]}]},
  m_jackman:{"box":[-73.2,43.4,-67.2,48.4],"land":["near"],"inland":1,"names":[["Quebec",-72.4,47.6,20],["Maine",-68.6,45,20],["Saint Lawrence",-70.4,47.75,12]],"ways":[{"way":[[-70.75,46.15],[-70.39,45.81],[-70.255,45.624],[-70.05,45.2],[-70.35,44.8],[-70.543,44.559]],"from":[0,1.6],"time":5}],"dots":[{"at":[-70.255,45.624],"text":"Jackman","side":"r","from":[0,3]},{"at":[-70.543,44.559],"text":"Mexico, Maine","side":"l","from":[0,5.8]}]},
  m_all:{"box":[-77,31,17,58],"land":["atlantic"],"ways":[{"way":[[1.3,52.63],[1.6,51.3],[-6,49.2],[-25,47],[-50,44.2],[-64,42.4],[-70.662,42.616]],"from":[0,0.2],"time":5.5},{"way":[[-5.03,54.9],[-9,55.7],[-28,53],[-50,47],[-63,43.6],[-70.662,42.616]],"from":[0,0.5],"time":5.5},{"way":[[-6.26,53.35],[-6,51.6],[-11,50.8],[-35,49],[-55,45.2],[-70.662,42.616]],"from":[0,0.8],"time":5.5},{"way":[[-1.43,48.67],[-6,49],[-25,49.9],[-48,47.4],[-59.5,47.6],[-63,49.4],[-67.5,49],[-69.48,47.8],[-70.3,45.6],[-70.5,44.5],[-70.662,42.616]],"from":[0,1.1],"time":6},{"way":[[13.53,38.08],[10,38.3],[3,37.3],[-5.6,35.95],[-12,36],[-32,38.5],[-55,41],[-70.662,42.616]],"from":[0,4.4],"time":5,"ink":"blue"},{"way":[[13.19,32.89],[11.8,35.4],[8,37.8],[1,36.7],[-5.6,35.9],[-14,34.8],[-35,36.5],[-57,40.2],[-70.662,42.616]],"from":[0,5.4],"time":5,"ink":"blue"}],"dots":[{"at":[1.3,52.63],"text":"Norwich","side":"r","size":15},{"at":[-5.03,54.9],"text":"Stranraer","side":"t","size":15},{"at":[-6.26,53.35],"text":"Dublin","side":"l","size":15},{"at":[-1.43,48.67],"text":"Bacilly","side":"r","size":15},{"at":[13.53,38.08],"text":"Porticello","side":"t","size":15,"ink":"blue","from":[0,4]},{"at":[13.19,32.89],"text":"Tripoli","side":"b","size":15,"ink":"blue","from":[0,5]},{"at":[-70.662,42.616],"text":"Gloucester","side":"t","size":19}]}
@@ -423,6 +445,7 @@ var maps={
 var docs={
  c_gideon:{"back":"needham","title":"Gideon Nickerson, 1745 to 1811","sub":"Amanda comes from three of his daughters","rows":[["Abigail, who married Thomas Ross",[1,1.6]],["Hannah, who married Robert Atkinson",[1,2.4]],["Susanna, who married Absalom Nickerson",[1,3.2]],["Hannah’s daughter Sarah and Susanna’s son Joshua were first cousins. They married.",[2,2.2],1]]},
  c_austin:{"back":"chart77","title":"Austin Bearse of Barnstable","rows":[["Sailed on the Confidence in April 1638, aged twenty",null],["Wife: Mary",[4,0.6]],["Her family name: not known",[4,1.8],1]]},
+ c_cath:{"back":"missal","title":"From Catherine to Marcelline","rows":[["Catherine de Baillon, buried 1688",[1,0.6]],["Jean Miville, 1672 to 1711",[1,1.2]],["Pierre-René Miville, 1699 to 1787",[1,1.8]],["Marie-Anne Miville, 1733 to 1780",[1,2.4]],["Marie-Anne Grondin, 1761 to 1816",[1,3]],["Marie-Anne Lagacé, 1782 to 1825",[1,3.6]],["Marcelline Paradis, 1819 to 1897",[1,4.2]]],"foot":"These steps come from online family trees, not the church books.","footAt":[1,5.4]},
  c_gale:{"back":"chartsea","title":"The Gale of Whitehaven","sub":"From her passenger list, Stranraer to New York, May 1774","rows":[["Alexander Ross, 32, carpenter",[4,1.6]],["Jean Ross, 30",[4,4.2]],["Margaret, 8",[4,5]],["Isabella, 4",[4,5.4]],["Jean, 2",[4,5.8]]],"foot":"No baby boy is listed.","footAt":[5,0.2]},
  c_thad:{"back":"glo1870","title":"Three men named Thaddeus Griffin","rows":[["Thaddeus, 1819 to 1872",null],["Thaddeus Fitz, 1845 to 1892",[2,2]],["Thaddeus F., 1881 to 1940",[3,0.3]]]},
  c_susannah:{"back":"glowinter","title":"Susannah Holland, born 1769","sub":"Whom did she marry?","rows":[["Amanda’s tree: John Wagg, from Maine",[2,1.6]],["Another family tree: a different husband",[3,0.4]]],"foot":"Not proved yet.","footAt":[3,4]},
