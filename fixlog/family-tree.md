@@ -242,3 +242,12 @@
 - **`tree.js`:** a box for someone whose first name is not known says "(not known)" instead of a cut-off phrase.
 - **Looked for and not found:** Captain Linnehan on a roster of the 11th Massachusetts; the ship Tristram Griffin died on; the parents of Gertrude Perry, Oliver Gossom and Ernest Pellerin (born 1879); more on Reverend John Wagg.
 - **Check case:** 907 people in the count; Jacquette Michel's card says Amanda's 8x great-grandmother.
+
+## 2026-12-26 — PR: claude/family-tree-catherine — Catherine de Baillon's line and the first Pellerin's parents   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** asked whether Amanda's side was at a dead end; told of this line and the Pellerin parents; "Yes add". Then: "Push the tree first then finish the film".
+- **Added (`people.js`, ids `gv`):** 81 people. Marie-Anne Miville-Deschênes (`gqmm`) back to Jacques Miville and Catherine de Baillon, one of the king's daughters (1669); from Catherine up to Philippe II, king of France, as published by the Baillon research group (habitant.org, table 2); the Roy dit Desjardins, Dubé, Campion and Grondin families married into that line; brothers and sisters where a source lists them; Martin Pellerin and Marie Lecharpentier, parents of François Pellerin (`gpf`).
+- **Corrected:** full dates and marriages for `gqmm` and `gqeg`; the note on `gpf`.
+- **Marked to confirm:** everybody added has the dashed outline, because the steps between Catherine and Marie-Anne Grondin come from online family trees that agree with each other, not from the church registers. The king's card says so. François Pellerin's father is marked doubtful: one tree calls him unknown.
+- **Sources disagree on:** the day Catherine died. One local history says she and Jacques died the same day; the record summary used here has them buried on January 28 and 30, 1688.
+- **`places.js`:** Hiers-Brouage, Les Essarts-le-Roi, Rouen, La Chapelle-Thémer, Gonesse, Mantes-la-Jolie.
+- **Check case:** 988 people in the count; Catherine de Baillon's card says Amanda's 9x great-grandmother, Philippe II's says her 24x great-grandfather.
