@@ -1,5 +1,5 @@
 /* The Last Haul: script, drawings and photos. The history is from Nicolò Lo Coco's book L'ultima levata (Falcone, 2006), told in new words, with a few facts from other local histories and from people.js.
-   Scenes work as in film-scenes.js (`hold` too); `mood` picks the music, `names` shows a list. The recording (solanto-voice.mp3) and solanto-times.js are made from these sentences: change one and all three must be made again.
+   Scenes work as in gino-scenes.js (`hold` too); `mood` picks the music, `names` shows a list. The recording (solanto-voice.mp3) and solanto-times.js are made from these sentences: change one and all three must be made again.
    The pieces the drawings are made of are in film-kit.js. */
 (function(){
 var K=typeof module!=='undefined'?require('./film-kit.js'):window.FamilyFilmKit,C=K.C,g=K.g,cue=K.cue,R=K.R,O=K.O,D=K.D,land=K.land,sky=K.sky,sun=K.sun,stars=K.stars,moon=K.moon,cloud=K.cloud,gulls=K.gulls,wave=K.wave,sea=K.sea,village=K.village,boat=K.boat,sail=K.sail,ship=K.ship,tuna=K.tuna,castle=K.castle,man=K.man,church=K.church,palm=K.palm,heart=K.heart,BABY=K.BABY;

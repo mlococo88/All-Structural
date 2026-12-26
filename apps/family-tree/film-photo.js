@@ -1,15 +1,15 @@
-/* Paints a family film made of old photographs, prints, maps and documents (film.html and amanda.html). It has the same calls as film-draw.js, so film-player.js runs either one.
-   A scene is a list of shots: [name, sentence it starts on, seconds after that sentence starts]. A name is a picture in FamilyFilm.pics, a map in FamilyFilm.maps or a document in FamilyFilm.docs.
+/* Paints a family film made of old photographs, prints, maps and documents (gino.html, maria.html and amanda.html). It has the same calls as film-draw.js, so film-player.js runs either one.
+   A scene is a list of shots: [name, sentence it starts on, seconds after that sentence starts]. A name is a picture in FamilyFilm.pics, a map in FamilyFilm.maps, a document in FamilyFilm.docs or a wall of portraits in FamilyFilm.walls.
    Pictures come from the archives' own sites. One that does not load is passed over and the one before it stays. */
 window.FamilyFilmDraw=function(canvas,ART){
- var F=window.FamilyFilm,PIC=F.pics,MAP=F.maps,DOC=F.docs,GEO=window.FamilyFilmMap,cx=canvas.getContext('2d',{alpha:false}),W=0,H=0,D=1,TALL=false,soft=1,BL=1.8,INK='#33261a',RED='#a5341f',BLUE='#174f7a',
+ var F=window.FamilyFilm,PIC=F.pics,MAP=F.maps,DOC=F.docs,WALL=F.walls||{},GEO=window.FamilyFilmMap,cx=canvas.getContext('2d',{alpha:false}),W=0,H=0,D=1,TALL=false,soft=1,BL=1.8,INK='#33261a',RED='#a5341f',BLUE='#174f7a',
  calm=window.matchMedia('(prefers-reduced-motion:reduce)'),names=Object.keys(ART),tmp=[0,1,2].map(function(){return document.createElement('canvas')});
  function clamp(x){return x<0?0:x>1?1:x}function smooth(x){x=clamp(x);return x*x*(3-2*x)}
  function el(c){var e=document.createElement('div');e.className=c;canvas.parentNode.appendChild(e);return e}
  var credit=el('credit'),who=el('who'),chap=el('chap');[who,chap].forEach(function(e){e.appendChild(document.createElement('b'));e.appendChild(document.createElement('span'))});
  /* ---- loading: the next pictures in film order, three at a time, each trying its addresses in turn ---- */
- var LINE=[],IM={},busy=0,now=0;names.forEach(function(n,i){ART[n].shots.forEach(function(s){var k=pic(s[0]);if(k)LINE.push([i,k])})});
- function pic(n){return PIC[n]?n:DOC[n]?DOC[n].back:null}
+ var LINE=[],IM={},busy=0,now=0;names.forEach(function(n,i){ART[n].shots.forEach(function(s){var k=pic(s[0]);if(k)LINE.push([i,k]);if(WALL[s[0]])WALL[s[0]].items.forEach(function(q){LINE.push([i,q[0]])})})});
+ function pic(n){return PIC[n]?n:DOC[n]?DOC[n].back:WALL[n]?WALL[n].back:null}
  function src(k){return PIC[k].src}
  function pump(){for(var j=0;j<LINE.length&&busy<3;j++){var q=LINE[j];if(q[0]<now||q[0]>now+5)continue;var key=src(q[1])[0];if(IM[key]===undefined)fetchOne(key,src(q[1]),0)}}
  function fetchOne(key,list,i){IM[key]=0;busy++;var m=new Image(),done=false;m.referrerPolicy='no-referrer';m.decoding='async';
@@ -18,7 +18,7 @@ window.FamilyFilmDraw=function(canvas,ART){
  function image(n){var k=pic(n);return k&&IM[src(k)[0]]||null}
  /* ---- finished pieces, kept while they are near ---- */
  var made={},kept=[];
- function keep(k,f){var i=kept.indexOf(k);if(i<0){var c=f();if(!c)return null;made[k]=c;kept.push(k);while(kept.length>8)delete made[kept.shift()]}else if(i<kept.length-1){kept.splice(i,1);kept.push(k)}return made[k]}
+ function keep(k,f){var i=kept.indexOf(k);if(i<0){var c=f();if(!c)return null;made[k]=c;kept.push(k);while(kept.length>14)delete made[kept.shift()]}else if(i<kept.length-1){kept.splice(i,1);kept.push(k)}return made[k]}
  function sheet(w,h){var c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));var x=c.getContext('2d');x.imageSmoothingQuality='high';return [c,x]}
  function part(k){var m=image(k),r=PIC[pic(k)].cut;return [m,m.naturalWidth*r[0],m.naturalHeight*r[1],m.naturalWidth*r[2],m.naturalHeight*r[3]]}
  var ZM=1.1;
@@ -26,7 +26,7 @@ window.FamilyFilmDraw=function(canvas,ART){
  /* the same picture out of focus and darker, behind something smaller */
  function haze(x,k){var m=image(k);if(!m){x.fillStyle='#2a2118';x.fillRect(0,0,W,H);return}var q=part(k),o=sheet(28,28*H/W),s=Math.max(o[0].width/q[3],o[0].height/q[4]);o[1].drawImage(q[0],q[1],q[2],q[3],q[4],(o[0].width-q[3]*s)/2,(o[0].height-q[4]*s)/2,q[3]*s,q[4]*s);
   x.drawImage(o[0],0,0,W,H);x.fillStyle='#17110bb8';x.fillRect(0,0,W,H)}
- function framed(k){return keep('f'+k,function(){var m=image(k);if(!m)return null;var o=sheet(W,H),x=o[1],q=part(k),s=Math.min(W*(TALL?.94:.8)/q[3],H*(TALL?.7:.56)/q[4]),w=q[3]*s,h=q[4]*s,l=(W-w)/2,t=H*(TALL?.5:.42)-h/2;haze(x,k);x.save();x.shadowColor='#000b';x.shadowBlur=26*D;x.shadowOffsetY=8*D;x.fillStyle='#000';x.fillRect(l,t,w,h);x.restore();x.drawImage(q[0],q[1],q[2],q[3],q[4],l,t,w,h);return o[0]})}
+ function framed(k){return keep('f'+k,function(){var m=image(k);if(!m)return null;var o=sheet(W,H),x=o[1],q=part(k),s=Math.min(W*(TALL?.94:.8)/q[3],H*(TALL?.7:.54)/q[4]),w=q[3]*s,h=q[4]*s,l=(W-w)/2,t=H*(TALL?.5:.405)-h/2;haze(x,k);x.save();x.shadowColor='#000b';x.shadowBlur=26*D;x.shadowOffsetY=8*D;x.fillStyle='#000';x.fillRect(l,t,w,h);x.restore();x.drawImage(q[0],q[1],q[2],q[3],q[4],l,t,w,h);return o[0]})}
  function paper(x,l,t,w,h,a,b){var g=x.createRadialGradient(l+w/2,t+h/2,Math.min(w,h)*.2,l+w/2,t+h/2,Math.max(w,h)*.72);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(l,t,w,h);
   var q=11,n=Math.min(2600,w*h/900);for(var i=0;i<n;i++){q=(q*7919+104729)%1000003;var X=l+q/1000003*w;q=(q*7919+104729)%1000003;var Y=t+q/1000003*h;x.fillStyle=i%3?'#6b4a2212':'#fff8e018';x.fillRect(X,Y,(1+i%4)*D,(1+i%3)*D)}}
  /* ---- maps, like an old chart, from real coastlines ---- */
@@ -58,12 +58,18 @@ window.FamilyFilmDraw=function(canvas,ART){
   var l=(W-w)/2,t=H*(TALL?.52:.46)-h/2;x.save();x.translate(W/2*(1-z),H/2*(1-z));x.scale(z,z);x.save();x.shadowColor='#000a';x.shadowBlur=30*D;x.shadowOffsetY=10*D;x.fillStyle='#efe4c8';x.fillRect(l,t,w,h);x.restore();
   x.drawImage(keep('s'+n,function(){var q=sheet(w,h);paper(q[1],0,0,w,h,'#f3ead1','#dccb9f');return q[0]}),l,t,w,h);x.textAlign='left';x.textBaseline='middle';
   L.forEach(function(q){var a=q[3]?smooth((M.s-at(M,q[3]))/1):1;if(a<=0)return;x.globalAlpha=a;x.font=q[1];x.fillStyle=q[4]?RED:INK;x.fillText(q[0],l+pad,t+q[2])});x.globalAlpha=1;x.restore()}
+ /* ---- a wall of portraits, each put up as it is named: [picture, name, line under it, [sentence, seconds]]; a wide picture is mounted whole ---- */
+ function wallShot(x,n,M,z){var d=WALL[n],I=d.items,k=I.length,cols=TALL?(k<5?2:3):k<8?k:Math.ceil(k/2),rows=Math.ceil(k/cols),f=(TALL?(cols>2?13:16):H/D<480?13:18)*D,two=I.some(function(q){return q[2]}),under=f*(two?2.7:1.6),cw=W*(TALL?.95:.92)/cols,ch=H*(TALL?.62:.6)/rows,w=Math.min(cw*.86,(ch-under)/1.33),h=w*1.33,top=H*(TALL?.49:.44)-(h+under)*rows/2-(rows-1)*f*.4;
+  x.drawImage(keep('d'+n,function(){if(!image(n)&&IM[src(d.back)[0]]!==null)return null;var q=sheet(W,H);haze(q[1],n);return q[0]})||blank(n),0,0);x.save();x.translate(W/2*(1-z),H/2*(1-z));x.scale(z,z);x.textAlign='center';x.textBaseline='middle';
+  I.forEach(function(q,i){var a=smooth((M.s-at(M,q[3]))/1.3);if(a<=0)return;var r=Math.floor(i/cols),inrow=Math.min(cols,k-r*cols),X=W/2+(i%cols-(inrow-1)/2)*Math.min(cw,w*1.18),Y=top+r*(h+under+f*.8),b=4*D;x.globalAlpha=a;
+   x.drawImage(keep('w'+q[0],function(){var o=sheet(w+2*b,h+2*b),y=o[1];y.fillStyle='#f3ead1';y.fillRect(0,0,o[0].width,o[0].height);if(image(q[0])){var v=part(q[0]),s=Math.max(w/v[3],h/v[4]),sw=w/s,sh=h/s;if(sw<v[3]*.62){s=w/v[3];y.fillStyle='#d9c9a4';y.fillRect(b,b,w,h);y.drawImage(v[0],v[1],v[2],v[3],v[4],b,b+(h-v[4]*s)/2,w,v[4]*s)}else y.drawImage(v[0],v[1]+(v[3]-sw)/2,v[2]+(v[4]-sh)*.25,sw,sh,b,b,w,h)}else{if(IM[src(q[0])[0]]!==null)return null;y.fillStyle='#d3bd8c';y.fillRect(b,b,w,h)}return o[0]})||blank(),X-w/2-b,Y-b,w+2*b,h+2*b);
+   x.fillStyle='#f6ecd8';x.font=f+'px Georgia,serif';x.fillText(q[1],X,Y+h+b+f*.95);if(q[2]){x.font='italic '+f*.88+'px Georgia,serif';x.fillText(q[2],X,Y+h+b+f*2.1)}});x.globalAlpha=1;x.restore()}
  function blank(){var c=tmp[2];if(c.width!==W||c.height!==H){c.width=W;c.height=H;var x=c.getContext('2d');x.fillStyle='#2a2118';x.fillRect(0,0,W,H)}return c}
  /* ---- one shot; u runs from 0 to 1 while it is on screen, dur is how long that is ---- */
  function whole(n){var e=part(n);return PIC[n].whole||e[4]*W/e[3]>H*2.6}
- function canShow(n){return MAP[n]||DOC[n]||!!image(n)}
+ function canShow(n){return MAP[n]||DOC[n]||WALL[n]||!!image(n)}
  function shot(x,n,M,u,dur,i){if(calm.matches)u=.5;
-  if(MAP[n]){mapShot(x,n,M,1+.035*u);return}if(DOC[n]){docShot(x,n,M,1+.02*u);return}
+  if(MAP[n]){mapShot(x,n,M,1+.035*u);return}if(DOC[n]){docShot(x,n,M,1+.02*u);return}if(WALL[n]){wallShot(x,n,M,1+.02*u);return}
   var p=PIC[n];if(whole(n)){var c=framed(n),z=1+.05*u;x.drawImage(c,W/2*(1-z),H/2*(1-z),W*z,H*z);return}
   var q=photo(n),r=p.cut,m=image(n),aw=m.naturalWidth*r[2],ah=m.naturalHeight*r[3],s=Math.max(W/aw,H/ah),back=i%2,k=back?1.085-.07*u:1.015+.07*u,w=aw*s*k,h=ah*s*k,sx=w-W,sy=h-H,fx=p.at?p.at[0]:.5,fy=p.at?p.at[1]:.42,
    go=Math.min(sx*.92,W*.034*dur)/(sx||1),up=Math.min(sy*.9,H*.022*dur)/(sy||1),a=back?.5-u:u-.5;if(sx<W*.16)go=0;if(sy<H*.16)up=0;
@@ -84,7 +90,7 @@ window.FamilyFilmDraw=function(canvas,ART){
  /* ---- words over the picture: what it is, who is meant, chapter titles ---- */
  var last={},inked=null;
  function set(e,k,o,f){o=Math.round(o*50)/50;var q=last[k]||(last[k]={});if(o>0&&q.f!==f.id){q.f=f.id;f()}if(q.o!==o){q.o=o;e.style.opacity=o}}
- function words(M,A,T,i,j){var z=ART[M.art],n=A[j]&&A[j][0],c=n&&(PIC[n]||MAP[n]||DOC[n]),end=i+1<A.length?T[i+1]:M.long,o=c&&c.cap&&!z.end?Math.min(smooth((M.s-T[i]-.5)/.8),smooth((end-M.s-.05)/.7)):0,f=function(){credit.textContent=c.cap;credit.classList.toggle('fam',!!c.fam)};f.id=n;set(credit,'c',o,f);var on=!!MAP[n]&&(j===i?M.s>T[i]+BL*.5:true);if(on!==inked){inked=on;canvas.parentNode.parentNode.classList.toggle('chart',on)}
+ function words(M,A,T,i,j){var z=ART[M.art],n=A[j]&&A[j][0],c=n&&(PIC[n]||MAP[n]||DOC[n]||WALL[n]),end=i+1<A.length?T[i+1]:M.long,o=c&&c.cap&&!z.end?Math.min(smooth((M.s-T[i]-.5)/.8),smooth((end-M.s-.05)/.7)):0,f=function(){credit.textContent=c.cap;credit.classList.toggle('fam',!!c.fam)};f.id=n;set(credit,'c',o,f);var on=!!MAP[n]&&(j===i?M.s>T[i]+BL*.5:true);if(on!==inked){inked=on;canvas.parentNode.parentNode.classList.toggle('chart',on)}
   var w=null,e=M.long;(z.who||[]).forEach(function(q,k){var t=at(M,[q[0],.1]);if(M.s>=t){w=q;w.t=t;var nx=z.who[k+1];e=Math.min(t+8.5,nx?at(M,[nx[0],0]):M.long,q[3]?at(M,[q[3],0]):M.long)}});
   f=function(){who.firstChild.textContent=w[1];who.lastChild.textContent=w[2]};f.id=w?w[1]+M.art:'';set(who,'w',w?Math.min(smooth((M.s-w.t)/.8),smooth((e-M.s)/.7)):0,f);
   f=function(){chap.firstChild.textContent=z.chap;chap.lastChild.textContent=z.kin||''};f.id=z.chap||'';set(chap,'t',z.chap?Math.min(smooth((M.s-.6)/1),smooth((M.l[0]-.1-M.s)/.8)):0,f)}

@@ -1,4 +1,4 @@
-/* Screen layout of the family films (film.html and solanto.html). */
+/* Screen layout of the family films (gino.html, maria.html, amanda.html and solanto.html). */
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;height:100dvh;overflow:hidden;background:#0e1a3d;color:#fff3d6;font-family:Georgia,"Times New Roman",serif}
 #stage{position:relative;height:100dvh;overflow:hidden;background:#0e1a3d}

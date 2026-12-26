@@ -2,7 +2,7 @@
    at: id: [name, region, latitude, longitude]
    called: how people.js writes the place -> id. A place known only as a state or country, or not identified (Santa Oliva, Ospedale), is left out.
    pics: photos (ids in people.js) shown on a place's card.
-   lives: person: [[place, year, words]]: places named in people.js notes and life events, the memoir and the stories, beyond where someone was born, married or died. */
+   lives: person: [[place, year, words]]: places named in people.js notes and life events, the memoir and the films, beyond where someone was born, married or died. */
 window.FamilyPlaces={at:{
 porticello:["Porticello","Sicily",38.08812,13.53759],
 santelia:["Sant'Elia","Sicily",38.0964,13.5376],
@@ -207,7 +207,8 @@ vinf:[["favignana",1927,"married there in 1927"]],
 pmer:[["favignana",1927,"married there in 1927"]],
 girf:[["favignana",1921,"left in 1921"]],
 mari:[["favignana",0,"kept a grocery shop there"]],
-conc:[["tripoli",1922,"moved there in 1922"]],
+conc:[["tripoli",1922,"moved there in 1922"],["marettimo",0,"lived there later"]],
+nsar:[["marettimo",0,"a fisherman there"]],
 pepp:[["tripoli",1920,"came in 1920, at 11"]],
 salm:[["zuara",1937,"engaged there in 1937"],["tripoli",1937,"married there in 1937"]],
 sala:[["favignana",2006,"working his land there in 2006"]]}};

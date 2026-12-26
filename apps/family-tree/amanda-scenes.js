@@ -1,8 +1,8 @@
-/* How Amanda Came to Be: the script and the pictures. The words are her story from stories.js, sentence for sentence.
-   scenes: as in film-scenes.js (`ph` is a framed family photo, `~` is a pause before a sentence, `hold` is extra time at the end).
-   art: what is on screen in each scene. shots are [picture, map or document, sentence it starts on, seconds after that sentence starts]; who are [sentence, name, who that is to Amanda]; chap is a chapter title and kin whose family it is about.
-   pics: old pictures on their archives' own sites. src lists addresses to try in turn, cut is the part to show (left, top, width, height), at is where to look, cap says what it is.
-   maps and docs are drawn by film-photo.js. The recording (amanda-voice.mp3) and amanda-times.js are made from the sentences: change one and all three must be made again. */
+/* How Amanda Came to Be: the script and the pictures. The facts are from people.js and the sources listed at the foot of index.html.
+   scenes: y (what the label says), t (its place on the timeline), w (which music: d Gino's air, m Maria's, b both), place, say (sentences; `~` is a pause before one), `hold` (extra time), art (its pictures below).
+   art: what is on screen in each scene. shots are [picture, map, document or wall of portraits, sentence it starts on, seconds after that sentence starts]; who are [sentence, name, who that is, sentence it ends on]; chap is a chapter title.
+   pics: old pictures on the sites they belong to. src lists addresses to try in turn, cut is the part to show (left, top, width, height), at is where to look, cap says what it is, whole shows all of it on a soft copy of itself, fam is a photo of the family.
+   maps, docs and walls are drawn by film-photo.js. The recording (amanda-voice.mp3) and amanda-times.js are made from the sentences: change one and all three must be made again. */
 (function(){
 var scenes=[
  {"y":"","t":1600,"w":"b","place":"","art":"s01","mood":"open","quiet":1,"stay":6,"say":[]},
@@ -68,14 +68,18 @@ var scenes=[
    "James Ross, Thomas and Abigail's son, was born in 1802.",
    "He was lost at sea on September 4, 1870, when he was sixty-eight.",
    "The tree gives the vessel's name, the Topaz, and nothing more."]},
+ {"y":"1894","t":1894,"w":"d","place":"Bear Point, Nova Scotia","art":"s14b","hold":0.6,"say":[
+   "James's great-granddaughter, Ella Ross, married Alfred Brown at Bear Point, Nova Scotia, in November 1894.",
+   "Their marriage is still there in the register, number sixty-nine on the page."]},
  {"y":"1919","t":1919,"w":"d","place":"Boston and East Boston","art":"s15","say":[
-   "His great-great-grandson, Russell Brown, left for Boston.",
+   "Their son, Russell Brown, left for Boston.",
    "He landed on October 26, 1919, and three months later he married Gertrude Perry, who had come down from Prince Edward Island.",
    "They lived in East Boston, then moved to Gloucester around 1931.",
    "They had nine children."]},
- {"y":"1932","t":1932,"w":"d","place":"Gloucester","art":"s16","hold":1.6,"ph":[["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/22087826/Thumbnail_2.jpg","Connie Brown Gossom, Amanda’s grandmother, from her obituary",1,0.2]],"say":[
+ {"y":"1932","t":1932,"w":"d","place":"Gloucester","art":"s16","hold":1.6,"say":[
    "One of the nine was born in Gloucester a week before Christmas in 1932.",
    "Her name was Constance, and everybody called her Connie.",
+   "Louise, Shirley and Carol were three of her sisters.",
    "Every September she took her family apple picking, and afterwards she baked the pies.",
    "She was Amanda's grandmother."]},
  {"y":"1800s","t":1805,"w":"d","place":"Annisquam, on Cape Ann","art":"s17","say":[
@@ -192,6 +196,22 @@ var scenes=[
  {"y":"1223","t":1601,"w":"m","place":"Paris","art":"s38","hold":0.8,"say":[
    "Genealogists have traced Catherine's family back more than four hundred years, to Philippe II, king of France.",
    "If the family trees are right about the steps between, he is Amanda's ancestor too, twenty-six generations back.",
+   "He won the Battle of Bouvines in 1214, and put a wall around Paris."]},
+ {"y":"987","t":1602,"w":"m","place":"France","art":"s38b","hold":0.6,"say":[
+   "Behind Philippe stand six more kings of France.",
+   "Louis the Young, Louis the Fat, another Philippe, Henri, Robert the Pious, and Hugh Capet, who was crowned in 987.",
+   "In 1051, Henri married a princess from Kiev, named Anne.",
+   "Hugh's direct line held the throne until 1328."]},
+ {"y":"800","t":1603,"w":"m","place":"Aachen and Rome","art":"s38c","hold":0.6,"say":[
+   "The oldest name of all is reached through a queen.",
+   "Philippe the First married Bertha of Holland in 1072.",
+   "Follow her family back ten more steps, through the counts of Holland, and a woman whose husband's name is lost, and you come to Charlemagne.",
+   "He was king of the Franks, and on Christmas Day in the year 800 he was crowned emperor in Rome.",
+   "He stands thirty-nine generations behind Amanda."]},
+ {"y":"1760 and 1781","t":1604,"w":"m","place":"What still has to be proved","art":"s38d","hold":1,"say":[
+   "Two links in the chain still have to be checked, a pair of marriages in Quebec, in 1760 and 1781.",
+   "The family trees agree about them, but nobody has found the church records yet.",
+   "If they hold, a girl from Gloucester comes down from Charlemagne.",
    "Hundreds of thousands of other people come from Catherine, so Amanda would have to share the crown."]},
  {"y":"1920","t":1922,"w":"m","place":"Saint-Antonin, Quebec","art":"s39","say":[
    "In 1920 Marcelline's grandson, Ernest Pellerin, married Marie Thibault at Saint-Antonin.",
@@ -254,7 +274,7 @@ var art={
  s04:{"shots":[["cobbler",0,0],["drying",1,3.4]]},
  s05:{"shots":[["needham",0,0],["c_gideon",1,-0.2]],"who":[[0,"Gideon Nickerson","Amanda's 7x great-grandfather"]]},
  s06:{"shots":[["norwich",0,0],["looms",1,2.4],["fleet",2,0.6],["m_1637",2,5.6]],"who":[[1,"William Nickerson","Amanda's 11x great-grandfather"]]},
- s07:{"shots":[["wellfleet",0,0],["chart02",1,0],["capecod2",2,0]]},
+ s07:{"shots":[["wellfleet",0,0],["chart02",1,-0.3],["capecod2",2,0]]},
  s08:{"shots":[["capecod3",0,0],["frigates",1,-0.2],["chart77b",2,0],["c_austin",3,0]],"who":[[0,"Sarah Bearse","Amanda's 7x great-grandmother"],[1,"Austin Bearse","Amanda's 11x great-grandfather",3]]},
  s09:{"shots":[["tempest",0,0],["m_1774",1,-0.2],["emigrants",2,1.2]],"who":[[1,"Thomas Ross","Amanda's 6x great-grandfather"]],"chap":"Born at sea","kin":"Her father's side"},
  s10:{"shots":[["chartsea",0,0],["becalmed",2,-0.2],["c_gale",4,-0.6]]},
@@ -262,8 +282,9 @@ var art={
  s12:{"shots":[["annapolis",0,0],["halifax01",2,0],["m_ross",3,-0.2],["brace",4,0.2]],"who":[[2,"Abigail Nickerson","Amanda's 6x great-grandmother"]]},
  s13:{"shots":[["surf",0,0]]},
  s14:{"shots":[["danger",0,0],["wreck",2,-0.4],["surf2",3,0.2]],"who":[[1,"James Ross","Amanda's 5x great-grandfather"]],"chap":"What the sea kept","kin":"Her father's side"},
+ s14b:{"shots":[["hal64",0,0],["dNS",1,-0.3]],"who":[[0,"Ella Ross and Alfred Brown","Amanda's great-great-grandparents"]]},
  s15:{"shots":[["twharf",0,0],["twharf2",1,2.6],["eastboston",2,-0.2],["glopan",3,-1]],"who":[[0,"Russell Brown","Amanda's great-grandfather"],[1,"Gertrude Perry","Amanda's great-grandmother"]]},
- s16:{"shots":[["gloinner",0,0],["gloinner2",2,0]]},
+ s16:{"shots":[["gloinner",0,0],["w_sis",1,0.2],["gloinner2",3,0.2]]},
  s17:{"shots":[["annvillage",0,0],["annbridge",1,1.6],["shipbuild",2,0]],"chap":"Three men named Thaddeus","kin":"Her father's side"},
  s18:{"shots":[["lane55b",0,0],["m_sulawesi",1,0.2],["menado",1,7.2]],"who":[[0,"Tristram Griffin","Amanda's 5x great-grandfather"]]},
  s19:{"shots":[["glo1870",0,0],["c_thad",2,-0.2],["glo1870b",4,0.2]],"who":[[5,"Florence Griffin","Amanda's great-grandmother"]]},
@@ -284,14 +305,17 @@ var art={
  s34:{"shots":[["msm",0,0],["msm2",1,4],["m_pellerin",2,-0.3],["stlaw",3,2.4]],"who":[[1,"François Pellerin","Amanda's 6x great-grandfather"]],"chap":"Two fathers named Ernest","kin":"Her mother's side"},
  s35:{"shots":[["parrish",0,0],["duskriver3",2,-0.2]],"who":[[0,"Marcelline Paradis","Amanda's 3x great-grandmother"]]},
  s36:{"shots":[["opificis",0,0],["m_king",1,1.6],["nouvelle",2,0.2],["quebec33",3,-0.2],["hens",4,0.4]],"who":[[0,"Jacquette Michel","Amanda's 8x great-grandmother"]]},
- s37:{"shots":[["noblewoman",0,0],["m_cath",1,0.4],["contract",2,0.4],["grosstour",3,0],["cape60",4,0.4],["oldchurch",5,0]],"who":[[0,"Catherine de Baillon","Amanda's 9x great-grandmother"]]},
- s38:{"shots":[["notredame",0,0],["c_cath",1,-0.2],["galerie",2,0]],"who":[[0,"Philippe II of France","Amanda's 24x great-grandfather"]]},
- s39:{"shots":[["loup",0,0],["caleche",1,1],["loupc",2,0]],"who":[[0,"Ernest Pellerin and Marie Thibault","Amanda's great-grandparents"],[3,"Rita Pellerin","Amanda's grandmother"]]},
+ s37:{"shots":[["noblewoman",0,0],["m_cath",1,0.4],["dSig",2,0.6],["grosstour",3,0],["dMar",4,-0.2],["dBur",5,0]],"who":[[0,"Catherine de Baillon","Amanda's 9x great-grandmother"]]},
+ s38:{"shots":[["notredame",0,0],["amielP2",0,3.8],["c_cath",1,-0.2],["galerie",2,0]],"who":[[0,"Philippe II of France","Amanda's 24x great-grandfather"]]},
+ s38b:{"shots":[["w_kings",0,0],["missal",2,-0.2],["kHC",3,-0.2]]},
+ s38c:{"shots":[["kP1",0,0],["c_char",2,-0.6],["amielCh",3,-0.2],["worthies",4,-0.2]],"who":[[3,"Charlemagne","Amanda's 37x great-grandfather"]]},
+ s38d:{"shots":[["quebec33b",0,0],["parrish",1,0],["lane55e",2,-0.2],["duskriver4",3,-0.2]]},
+ s39:{"shots":[["loup",0,0],["caleche",1,1],["w_pel",2,0]],"who":[[0,"Ernest Pellerin and Marie Thibault","Amanda's great-grandparents"],[3,"Rita Pellerin","Amanda's grandmother"]]},
  s40:{"shots":[["m_bisco",0,0],["lumbercamp",1,4],["logtrain",2,0],["homerlog",3,0.4]],"who":[[1,"Ernest Pellerin and Eva Michaud","Amanda's other great-grandparents"]]},
  s41:{"shots":[["railyard",0,0],["duskriver",1,1]],"who":[[0,"Henry Pellerin","Amanda's grandfather"]]},
  s42:{"shots":[["levis",0,0],["tadoussac",2,0]],"who":[[0,"Henry and Rita Pellerin","Amanda's grandparents"]],"chap":"The border at Jackman","kin":"Her mother's side"},
- s43:{"shots":[["m_jackman",0,0],["moosehead",1,-0.3],["andros",1,4],["canoe",2,-0.8]]},
- s44:{"shots":[["mill",0,0],["logjam",1,-0.8],["logging",2,-0.2]]},
+ s43:{"shots":[["m_jackman",0,0],["moosehead",1,-0.3],["andros",1,3],["canoe",2,-0.8]]},
+ s44:{"shots":[["mill",0,0],["logjam",1,-1.2],["logging",2,-0.2]]},
  s45:{"shots":[["loupc2",0,0]]},
  s46:{"shots":[["farmhouse",0,0]],"who":[[0,"Collette Pellerin","Amanda's mother"]]},
  s47:{"shots":[["glopan3",0,0]],"chap":"Where the roads meet"},
@@ -403,10 +427,7 @@ var pics={
  quebec33:{"src":["https://images.nypl.org/index.php?id=419939&t=q","https://images.nypl.org/index.php?id=419939&t=g","https://images.nypl.org/index.php?id=419939&t=w"],"cut":[0.08,0.08,0.84,0.74],"cap":"Quebec, 1733. New York Public Library"},
  missal:{"src":["https://api.nga.gov/iiif/798f1fed-9103-411a-a3e5-1288ce12fa5b/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/798f1fed-9103-411a-a3e5-1288ce12fa5b/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"French stained glass, 1200s. National Gallery of Art"},
  noblewoman:{"src":["https://api.nga.gov/iiif/8a2054bf-59c8-4fd1-96d0-a0d6c988dd15/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/8a2054bf-59c8-4fd1-96d0-a0d6c988dd15/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A French noblewoman, 1644, by Wenceslaus Hollar. National Gallery of Art"},
- contract:{"src":["https://api.nga.gov/iiif/5cdc1551-37de-40ca-ba93-47a0f0b01a54/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/5cdc1551-37de-40ca-ba93-47a0f0b01a54/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A royal marriage contract, 1645, by Abraham Bosse. National Gallery of Art"},
  grosstour:{"src":["https://api.nga.gov/iiif/205b0055-67ee-4045-83db-bf0522a01cea/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/205b0055-67ee-4045-83db-bf0522a01cea/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"A harbor, about 1641, by Claude Lorrain. National Gallery of Art"},
- cape60:{"src":["https://images.nypl.org/index.php?id=420772&t=q","https://images.nypl.org/index.php?id=420772&t=g","https://images.nypl.org/index.php?id=420772&t=w"],"cut":[0.08,0.08,0.84,0.74],"cap":"The Saint Lawrence at Cape Rouge, Quebec, 1760. New York Public Library"},
- oldchurch:{"src":["https://api.nga.gov/iiif/55a30702-e2aa-45ed-9384-cbbdd475d6f8/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/55a30702-e2aa-45ed-9384-cbbdd475d6f8/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"An old church and its graveyard, 1842, by Caspar Scheuren. National Gallery of Art"},
  notredame:{"src":["https://api.nga.gov/iiif/6f042542-5954-4f5f-87b2-98654fcacfb1/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/6f042542-5954-4f5f-87b2-98654fcacfb1/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Notre-Dame, Paris, 1854, by Charles Meryon. National Gallery of Art"},
  galerie:{"src":["https://api.nga.gov/iiif/2a478a30-3956-46e8-8acd-ce41813c7d87/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/2a478a30-3956-46e8-8acd-ce41813c7d87/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"The Galerie du Palais, Paris, about 1638, by Abraham Bosse. National Gallery of Art"},
  lane55b:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.15,0.55]},
@@ -426,7 +447,30 @@ var pics={
  capecod3:{"src":["https://images.nypl.org/index.php?id=G90F275_017F&t=v","https://images.nypl.org/index.php?id=G90F275_017F&t=q","https://images.nypl.org/index.php?id=G90F275_017F&t=w"],"cut":[0.09,0.12,0.38,0.74],"cap":"Houses on Cape Cod, 1800s. New York Public Library","at":[0.35,0.4]},
  chart77b:{"src":["https://images.nypl.org/index.php?id=434548&t=q","https://images.nypl.org/index.php?id=434548&t=g","https://images.nypl.org/index.php?id=434548&t=w"],"cut":[0.06,0.06,0.88,0.88],"cap":"A chart of the coast, 1777. New York Public Library","at":[0.4,0.6]},
  duskriver3:{"src":["https://images.nypl.org/index.php?id=62924&t=q","https://images.nypl.org/index.php?id=62924&t=g","https://images.nypl.org/index.php?id=62924&t=w"],"cut":[0.04,0.05,0.92,0.8],"cap":"Sunset on the Saint Lawrence, 1902. New York Public Library","at":[0.5,0.4]},
- chartsea:{"src":["https://api.nga.gov/iiif/372938c9-5631-4591-a485-fafef0780bb7/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/372938c9-5631-4591-a485-fafef0780bb7/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Moonlight, 1772, by Claude-Joseph Vernet. National Gallery of Art","at":[0.5,0.6]}
+ chartsea:{"src":["https://api.nga.gov/iiif/372938c9-5631-4591-a485-fafef0780bb7/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/372938c9-5631-4591-a485-fafef0780bb7/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Moonlight, 1772, by Claude-Joseph Vernet. National Gallery of Art","at":[0.5,0.6]},
+ kL7:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Estampes_par_Nicolas_de_Larmessin.f049.Louis_VII,_roi_de_France.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f049.Louis_VII,_roi_de_France.jpg"],"cut":[0,0,1,1],"cap":"Louis VII, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ kL6:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Estampes_par_Nicolas_de_Larmessin.f048.Louis_VI,_roi_de_France.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f048.Louis_VI,_roi_de_France.jpg"],"cut":[0,0,1,1],"cap":"Louis VI, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ kP1:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Estampes_par_Nicolas_de_Larmessin.f047.Philippe_I,_roi_de_France.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f047.Philippe_I,_roi_de_France.jpg"],"cut":[0,0,1,1],"cap":"Philippe I, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ kH1:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/Estampes_par_Nicolas_de_Larmessin.f046.Henri_I,_roi_de_France.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f046.Henri_I,_roi_de_France.jpg"],"cut":[0,0,1,1],"cap":"Henri I, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ kR2:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Estampes_par_Nicolas_de_Larmessin.f045.Robert_II,_roi_de_France.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f045.Robert_II,_roi_de_France.jpg"],"cut":[0,0,1,1],"cap":"Robert II, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ kHC:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Estampes_par_Nicolas_de_Larmessin.f044.Hugues_Capet,_roi_de_France.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f044.Hugues_Capet,_roi_de_France.jpg"],"cut":[0,0,1,1],"cap":"Hugh Capet, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ amielP2:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Louis-F%C3%A9lix_Amiel-Philippe_II_dit_Philippe-Auguste_Roi_de_France_(1165-1223).jpg/960px-Louis-F%C3%A9lix_Amiel-Philippe_II_dit_Philippe-Auguste_Roi_de_France_(1165-1223).jpg"],"cut":[0,0,1,1],"cap":"Philippe II, painted by Louis-Félix Amiel in the 1800s. Wikimedia Commons","whole":1},
+ amielCh:{"src":["https://upload.wikimedia.org/wikipedia/commons/9/98/Louis-F%C3%A9lix_Amiel_-_Charlemagne_empereur_d%27Occident_(742-814).jpg"],"cut":[0,0,1,1],"cap":"Charlemagne, painted by Louis-Félix Amiel in the 1800s. Wikimedia Commons","whole":1},
+ bald:{"src":["https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Estampes_par_Nicolas_de_Larmessin.f034.Charles_II,_dit_le_Chauve,_roi_des_Francs.jpg/960px-Estampes_par_Nicolas_de_Larmessin.f034.Charles_II,_dit_le_Chauve,_roi_des_Francs.jpg"],"cut":[0,0,1,1],"cap":"Charles the Bald, engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","whole":1},
+ worthies:{"src":["https://api.nga.gov/iiif/b33c676a-92a8-4ce4-8e9d-0d77b9c6655e/full/!1024,1024/0/default.jpg"],"cut":[0,0,1,1],"cap":"Charlemagne with Godfrey of Bouillon and King Arthur, 1516, by Hans Burgkmair. National Gallery of Art","whole":1},
+ dSig:{"src":["https://images.squarespace-cdn.com/content/v1/5bb6661d8dfc8c1836526d3a/3e8c6259-a500-4d29-9257-08e906de084f/Jacques+Miville+dit+Desch%C3%AAnes+%26+Catherine+de+Baillon?format=1000w"],"cut":[0,0,1,1],"cap":"Their marriage contract, 1669. FamilySearch, from The French-Canadian Genealogist","whole":1},
+ dMar:{"src":["https://images.squarespace-cdn.com/content/v1/5bb6661d8dfc8c1836526d3a/e1c97e03-52a0-4957-b279-9e1548903e77/Jacques+Miville+dit+Desch%C3%AAnes+%26+Catherine+de+Baillon?format=1000w"],"cut":[0,0,1,1],"cap":"Their marriage, 1669. Généalogie Québec, from The French-Canadian Genealogist","whole":1},
+ dBur:{"src":["https://images.squarespace-cdn.com/content/v1/5bb6661d8dfc8c1836526d3a/05269612-9166-4914-bd17-b0d931685ac4/Jacques+Miville+dit+Desch%C3%AAnes+%26+Catherine+de+Baillon?format=1000w"],"cut":[0,0,1,1],"cap":"Their burials, 1688. Généalogie Québec, from The French-Canadian Genealogist","whole":1},
+ dNS:{"src":["https://archives.novascotia.ca/images/vital-statistics/marriages/1836/1836-00225.jpg"],"cut":[0,0,1,1],"cap":"The register page with their marriage, number 69. Nova Scotia Archives","whole":1},
+ quebec33b:{"src":["https://images.nypl.org/index.php?id=419939&t=q","https://images.nypl.org/index.php?id=419939&t=g","https://images.nypl.org/index.php?id=419939&t=w"],"cut":[0.08,0.08,0.84,0.74],"cap":"Quebec, 1733. New York Public Library","at":[0.3,0.5]},
+ lane55e:{"src":["https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1800,1800/0/default.jpg","https://api.nga.gov/iiif/523fa363-d471-4023-80f4-01579e8cdc5d/full/!1024,1024/0/default.jpg"],"cut":[0.01,0.01,0.98,0.98],"cap":"Gloucester in 1855, painted by Fitz Henry Lane. National Gallery of Art","at":[0.8,0.5]},
+ duskriver4:{"src":["https://images.nypl.org/index.php?id=62924&t=q","https://images.nypl.org/index.php?id=62924&t=g","https://images.nypl.org/index.php?id=62924&t=w"],"cut":[0.04,0.05,0.92,0.8],"cap":"Sunset on the Saint Lawrence, 1902. New York Public Library","at":[0.3,0.5]},
+ fConnie:{"src":["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/22087826/Thumbnail_2.jpg"],"cut":[0,0,1,1],"cap":"Constance (Brown) Gossom, from her obituary","whole":1,"fam":1},
+ fLouise:{"src":["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/36978660/Social_3.jpg"],"cut":[0,0,1,1],"cap":"Louise (Brown) Bedard, from her obituary","whole":1,"fam":1},
+ fShirley:{"src":["https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/37185821/Social_3.jpg"],"cut":[0,0,1,1],"cap":"Shirley (Brown) Landergren, from her obituary","whole":1,"fam":1},
+ fCarol:{"src":["https://cache.legacy.net/legacy/images/cobrands/legacyadn/photos/4ae52f61-b0a2-4194-a377-6b4431bed984.jpegx?w=500&h=262&option=3"],"cut":[0,0,1,1],"cap":"Carol (Brown) Landoni, from her obituary","whole":1,"fam":1},
+ fGermaine:{"src":["https://www.domainefuneraire.com/uploads/obituaries/2010/2010-06-16/738aceba25ea9a6e5ffd9d82918e4601.jpg"],"cut":[0,0,1,1],"cap":"Germaine Pellerin, from her death notice","whole":1,"fam":1},
+ fMado:{"src":["https://www.domainefuneraire.com/uploads/obituaries/2026/2026-11-11/madeleine-pellerin-6af4c5c917e03.jpg"],"cut":[0,0,1,1],"cap":"Madeleine (Mado) Pellerin, from her death notice","whole":1,"fam":1}
 };
 var maps={
  m_barr:{"box":[-71.4,41.2,-64.4,44.6],"land":["near"],"names":[["Gulf of|Maine",-69.1,43.25,20],["Nova Scotia",-64.9,44.55,17]],"ways":[{"way":[[-69.96,41.682],[-69.3,42.1],[-67.5,42.9],[-66.2,43.3],[-65.565,43.565]],"from":[1,0.2],"time":6}],"dots":[{"at":[-69.96,41.682],"text":"Chatham","side":"r"},{"at":[-65.565,43.565],"text":"Barrington","side":"t","from":[1,4.6]}]},
@@ -449,8 +493,14 @@ var docs={
  c_gale:{"back":"chartsea","title":"The Gale of Whitehaven","sub":"From her passenger list, Stranraer to New York, May 1774","rows":[["Alexander Ross, 32, carpenter",[4,1.6]],["Jean Ross, 30",[4,4.2]],["Margaret, 8",[4,5]],["Isabella, 4",[4,5.4]],["Jean, 2",[4,5.8]]],"foot":"No baby boy is listed.","footAt":[5,0.2]},
  c_thad:{"back":"glo1870","title":"Three men named Thaddeus Griffin","rows":[["Thaddeus, 1819 to 1872",null],["Thaddeus Fitz, 1845 to 1892",[2,2]],["Thaddeus F., 1881 to 1940",[3,0.3]]]},
  c_susannah:{"back":"glowinter","title":"Susannah Holland, born 1769","sub":"Whom did she marry?","rows":[["Amanda’s tree: John Wagg, from Maine",[2,1.6]],["Another family tree: a different husband",[3,0.4]]],"foot":"Not proved yet.","footAt":[3,4]},
- c_boys:{"back":"tremont","title":"The sons of John and Elizabeth Gossom","rows":[["John Ernest, born November 1894",[1,1]],["Paul, born February 1897",[1,1.6]],["George, born November 1899",[2,0.2]]]}
+ c_boys:{"back":"tremont","title":"The sons of John and Elizabeth Gossom","rows":[["John Ernest, born November 1894",[1,1]],["Paul, born February 1897",[1,1.6]],["George, born November 1899",[2,0.2]]]},
+ c_char:{"back":"bald","title":"From Bertha to Charlemagne","rows":[["Bertha of Holland",[2,-0.4]],["Floris and Dirk, counts of Holland",[2,1.6]],["Liutgard, Siegfried and Cunégonde",[2,2.8]],["Ermentrude, whose husband’s name is lost",[2,4.2]],["Louis the Stammerer",[2,6]],["Charles the Bald",[2,6.7]],["Louis the Pious",[2,7.4]],["Charlemagne",[2,8.2],1]],"foot":"Published by the Catherine de Baillon research group.","footAt":[2,1]}
 };
-var film={scenes:scenes,art:art,pics:pics,maps:maps,docs:docs,side:{d:'',m:'',b:''},line:[[1600,2],[1700,16],[1800,34],[1860,48],[1900,62],[1950,80],[2026,98]]};
+var walls={
+ w_sis:{"back":"gloinner","cap":"From their obituaries","items":[["fConnie","Connie","",[1,0.6]],["fLouise","Louise","",[2,0.1]],["fShirley","Shirley","",[2,0.8]],["fCarol","Carol","",[2,1.6]]]},
+ w_pel:{"back":"loupc","cap":"From their death notices","items":[["fGermaine","Germaine","",[2,0.5]],["fMado","Mado","",[4,0.5]]]},
+ w_kings:{"back":"missal","cap":"Engraved by Nicolas de Larmessin, late 1600s. Wikimedia Commons","items":[["kL7","Louis VII","1137 to 1180",[1,0.1]],["kL6","Louis VI","1108 to 1137",[1,1.3]],["kP1","Philippe I","1060 to 1108",[1,2.6]],["kH1","Henri I","1031 to 1060",[1,3.9]],["kR2","Robert II","996 to 1031",[1,4.9]],["kHC","Hugh Capet","987 to 996",[1,6.4]]]}
+};
+var film={scenes:scenes,art:art,pics:pics,maps:maps,docs:docs,walls:walls,side:{"d":"","m":"","b":""},line:[[1600,2],[1700,16],[1800,34],[1860,48],[1900,62],[1950,80],[2026,98]]};
 if(typeof module!=='undefined')module.exports=film;else window.FamilyFilm=film;
 })();
