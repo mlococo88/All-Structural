@@ -121,7 +121,7 @@ function draw(){layout();var s=7;function rnd(){s=(s*16807)%2147483647;return s/
   H.push('<g class="p'+(n.q?' q':'')+(n.dup?' dup':'')+(k===ROOT?' me':'')+(k===mark?' hit':'')+'" data-k="'+k+'" tabindex="0" role="button" aria-label="'+esc(name(k)+', '+rel(k)+(n.q?', to confirm':'')+(n.dup?', shown a second time':''))+'"><rect x="'+f(x-CW/2)+'" y="'+f(n.y-CH/2)+'" width="'+CW+'" height="'+CH+'" rx="16"/>'
    +(p[1]?'<text x="'+f(x)+'" y="'+f(n.y-(y?17:5))+'" style="font-size:'+z+'px">'+esc(a)+'</text>':'')+'<text class="l" x="'+f(x)+'" y="'+f(n.y+(y?13:24))+'" style="font-size:'+v+'px">'+esc(b)+'</text>'+(y?'<text class="y" x="'+f(x)+'" y="'+f(n.y+37)+'">'+y+'</text>':'')
    +(p[14]&&p[14].length?'<g fill="#5b4128"><circle cx="'+f(x+CW/2-8)+'" cy="'+f(n.y-CH/2+6)+'" r="16"/><rect x="'+f(x+CW/2-17)+'" y="'+f(n.y-CH/2+1)+'" width="18" height="12" rx="3" style="fill:#fff;stroke:none"/><circle cx="'+f(x+CW/2-8)+'" cy="'+f(n.y-CH/2+7)+'" r="3.6"/></g>':'')+'</g>');
-  if(n.has&&n.d)H.push(knob('up',k,x,n.y+(n.down?CH/2+2:-CH/2-2),n.upOpen?'\u2212':'+',(n.upOpen?'Hide':'Show')+' the parents of '+name(k),n.upOpen));
+  if(n.has&&n.d)H.push(knob('up',k,x,n.y+(n.down?CH/2+13:-CH/2-2),n.upOpen?'\u2212':'+',(n.upOpen?'Hide':'Show')+' the parents of '+name(k),n.upOpen));
   if(n.side)H.push(knob('out',k,x+(n.left?-1:1)*(CW/2),n.y+CH/2-10,n.outOpen?'\u2212':'+'+n.side,(n.outOpen?'Hide':'Show')+' the brothers and sisters of '+name(k),n.outOpen))});
  world.innerHTML=H.join('');
  var set={};N.forEach(function(n){set[n.k]=1;n.rows.forEach(function(r){set[r.k]=1})});var c=Object.keys(set).length,all=Object.keys(VIA).length;
