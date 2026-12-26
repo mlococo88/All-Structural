@@ -126,3 +126,19 @@
 - **The notice of 1826** is told from the English translation saved with the scan. June 11, 1826 was a Sunday, as it says.
 - **The ship:** "probably the Lazio" is an inference, and his card says so: he sailed from Palermo and landed on May 30, 1906; the Siragusa family's list of arrivals has the Lazio that day; the ship worked Genoa, Naples, Palermo and New York from March 1906. Another ship may have come from Palermo on the same day.
 - **Check case:** Giuseppa Sanfilippo's card shows one old record, film 007803520, picture 183; Giuseppe Francesco Domenico Crisci's shows three.
+
+## 2026-12-25 — PR: claude/family-tree-flash — a button that flashes everyone with photos or records   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he wants to press a button and see everyone who has photos or attachments.
+- **Where:** `index.html`: the "Photos & records" button and the frames' styles; `tree.js`: `HAS` (who has a photo in `people.js` or a record in `records.js`), `glow()`, `unfold()` (taken out of `reveal()` unchanged) and the button; `map.js`: `halo()`. `records.js` now loads before `tree.js`.
+- **What it does:** on the tree it opens only the branches that hide such people, shows the whole tree and flashes them; pressed again, the tree goes back as it was. On the map it rings their figures. It follows the "Dad's side" and "Mom's side" filters. Records that can only be seen with Gino's Ancestry login do not count.
+- **Flashing:** about once every two seconds, 12 fades, then the frames stay lit until the button is pressed again; with reduced motion set on the device they are lit without flashing. The frames are one layer over the tree, so the tree itself is not repainted.
+- **Check case:** 43 people flash on the tree: 22 on dad's side, 17 on mom's and 4 on Amanda's. On the map 39 of them have a recorded place.
+
+## 2026-12-25 — PR: claude/family-tree-flash — Amanda, with her family's tree upside down below the ground   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he wants his wife, Amanda Gossom, and her ancestry on the page as an opposing tree that goes downward. Until now she was left off by choice; his brothers and children still are.
+- **Where:** `people.js`: `partner:"amanda"`, her entry (name only) and the couple; `tree.js`: `HERS` (her line, like `GEN` for his), `line()`, `stack()` in `layout()` (his rows go up, hers go down) and the mirrored trunk; `map.js`: a third color; `index.html`: the side filter is now All sides, Dad's, Mom's, Amanda's.
+- **Her relatives** are named from her ("Amanda's grandmother") and follow the same filters, search, cards and flashing as everyone else. Living people have names only.
+- **Her family (22 people, ids `g..`):** Mario gave her parents, Kenneth and Collette, and her grandparents Connie, Rita and Henry. Constance (Brown) Gossom's 2021 obituary names Amanda and Mario, so it is the right Connie. Her grandfather, Kenneth J. Gossom, comes from a 2017 obituary that names his son Kenneth Jr. and Amanda; his parents George Gossom and Florence Griffin from his brother Gilbert's. The Browns come from three sisters' obituaries. Those found online are marked to confirm. Living aunts, uncles and cousins are left off. Collette's, Rita's and Henry's last names are not known yet.
+- **Also:** on a phone the whole tree now fits under the Photos & records button.
+- **Check case:** 482 people; with no filter everyone is shown and no boxes overlap. Tried with 135 invented relatives of hers in a separate copy that was not published: none overlapped and each one joined to her could be found.
+

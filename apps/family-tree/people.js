@@ -3,9 +3,33 @@
    Maria Peritore's side: the Ernandes memoir, obituaries, local histories and the family's own memory.
    id:[first, last, sex, born, birthplace, died, place of death, father, mother, parents doubtful?, note, links, life events, records held on Ancestry, photos, sources, confirmed? (0: found online, to confirm)]
    The last three may be missing. Dates are left out for anyone born since 1926 with no death found, because they may be living.
-   Left off by the family's choice: Mario's brothers, wife and children. */
-window.FamilyPeople={root:"me",people:{
+   Amanda Gossom's side: Mario gave her parents and grandparents; the rest comes from Gloucester obituaries (ids start with g). Her living aunts, uncles, cousins and any brothers or sisters are left off.
+   Left off by the family's choice: Mario's brothers and children. His wife Amanda was added at his request on December 25, 2026. */
+window.FamilyPeople={root:"me",partner:"amanda",people:{
 me:["Mario","LoCoco","M","","","","","p559923","maria",0,"Where this tree starts.",[],[],[],[],[],1],
+amanda:["Amanda","Gossom","F","","","","","gken","gcol",0,"",[],[],[],[],[],1],
+gken:["Kenneth","Gossom","M","","","","","gks","gcon",0,"",[],[],[],[],[],1],
+gcol:["Collette","(surname?)","F","","","","","ghen","grit",0,"",[],[],[],[],[],1],
+ghen:["Henry","(surname?)","M","","","","",0,0,0,"",[],[],[],[],[],1],
+grit:["Rita","(surname?)","F","","","","",0,0,0,"",[],[],[],[],[],1],
+gks:["Kenneth J.","Gossom","M","","","","","gge","gfl",0,"",[],[],[],[],["oCher","oGil"],0],
+gcon:["Constance","Brown","F","December 17, 1932","Gloucester, Massachusetts","August 15, 2021","Danvers, Massachusetts","grus","gger",0,"Constance Marilyn, known as Connie.",[],["Went apple picking with her family every September, and baked the pies afterwards."],[],["gcon"],["oCon","oCon2"],1],
+gge:["George","Gossom","M","","","before March 2020","",0,0,0,"George Gossom Sr.",[],[],[],[],["oGil"],0],
+gfl:["Florence","Griffin","F","","","before March 2020","",0,0,0,"",[],["Later married Anthony T. Moses."],[],[],["oGil","oNor"],0],
+ggj:["George Henry","Gossom","M","about 1927","","December 29, 2012","Annisquam, Massachusetts","gge","gfl",0,"George Henry Gossom Jr.",[],["Died at 85 in the family's old home in Annisquam."],[],[],["oGeo","oGil"],0],
+ggi:["Gilbert C.","Gossom","M","January 10, 1929","Gloucester, Massachusetts","March 20, 2020","Gloucester, Massachusetts","gge","gfl",0,"",[],["Grew up in Annisquam. A self-employed landscaper in his early years.","Met Nancy Little after a car accident: he was a patient at Addison Gilbert Hospital and she was a nurse there. They married about three months later and had 66 years together."],[],["ggi"],["oGil"],0],
+gba:["Barbara L.","Gossom","F","","","1988","","gge","gfl",0,"",[],["Married Norman M. Murphy on March 20, 1955. They settled in Annisquam and had six children."],[],[],["oNor","oGil"],0],
+gma:["Mark A.","Gossom","M","1958","","April 2018","","ggi",0,0,"",[],[],[],[],["oMar","oGil"],0],
+grus:["Russell N.","Brown","M","","Nova Scotia, Canada","","",0,0,0,"The family lived in East Boston in 1929 and moved to Gloucester about 1931.",[],[],[],[],["oCar","oShi","oCyn"],0],
+gger:["Gertrude M.","Perry","F","","Prince Edward Island, Canada","","",0,0,0,"",[],[],[],[],["oCar","oShi"],0],
+gcy:["Cynthia Louise","Brown","F","September 21, 1929","East Boston, Massachusetts","December 3, 2019","Danvers, Massachusetts","grus","gger",0,"Known as Louise.",[],["Moved to Gloucester with her family at two.","Married Laurence F. Bedard."],[],["gcy"],["oCyn"],0],
+gsh:["Shirley A.","Brown","F","July 19, 1934","Gloucester, Massachusetts","October 1, 2022","Danvers, Massachusetts","grus","gger",0,"",[],["Grew up in Bay View, Gloucester. Finished Gloucester High School in 1952.","Married John M. Landergren Jr."],[],["gsh"],["oShi"],0],
+gca:["Carol J.","Brown","F","March 10, 1938","Gloucester, Massachusetts","October 31, 2023","Gloucester, Massachusetts","grus","gger",0,"",[],["Married Robert A. Landoni."],[],[],["oCar"],0],
+gar:["Arthur R.","Brown","M","","","before December 2019","","grus","gger",0,"",[],[],[],[],["oShi","oCyn"],0],
+gle:["Leroy C.","Brown","M","","","before December 2019","","grus","gger",0,"",[],[],[],[],["oShi","oCyn"],0],
+gja:["James R.","Brown","M","","","before December 2019","","grus","gger",0,"",[],[],[],[],["oShi","oCyn"],0],
+geu:["Eugene","Brown","M","","","before December 2019","","grus","gger",0,"",[],[],[],[],["oShi","oCyn"],0],
+gli:["Lillian A.","Brown","F","","","before December 2019","","grus","gger",0,"Married name Barratt.",[],[],[],[],["oShi","oCyn"],0],
 maria:["Maria","Peritore","F","","Tripoli, Libya","","","marp","marg",0,"Known as Chi Chi. The memoir site names her as Rita and Mario's daughter \"Cicci\".",[],[],[],[],["libya"],1],
 p559923:["Gino (Gioacchino)","LoCoco","M","","Porticello","","","p656853","p650483",0,"",[],[],[],[],["port"]],
 p656853:["Francesco","LoCoco","M","November 24, 1909","Porticello","September 15, 1995","Gloucester, Massachusetts","p672485","p672486",0,"",[],["Got his US Social Security number in Wisconsin in 1953 or 1954."],["US Social Security death index","Massachusetts death index","US Social Security application index"],[],["aAng","port"]],
@@ -465,9 +489,13 @@ busga:["Gaetano (Tom)","Busalacchi","M","April 27, 1887","Sant'Elia","1967","Rom
 busfr:["Francesco","Busalacchi","M","1848","","1905","","busgi","busag",0,"",[],["Married Pietra Tarantino in 1876."],[],[],["belFra"],0],
 buspi:["Pietra","Tarantino","F","1857","","1935","",0,0,0,"",[],[],[],["buspier"],["belFra","belSto"],0],
 busto:["Tony (Antonio)","Busalacchi","M","1883","","1947","","busfr","buspi",0,"Known as Captain Tony, a fishing captain.",[],["Married his first cousin Giuseppa Busalacchi, a daughter of Andrea, in 1908.","Fished with nets fixed offshore on Cape Cod, off Harwich.","He and Jack Busalacchi retired in 1943. They gave land to the town of Dennis, Massachusetts, and a stone at West Dennis Beach remembers them."],[],["busboat","buspier","busrock"],["belSto"],0]},
-couples:[["p389167","p957791"],["p300025","p300078"],["p965230","p965231"],["p480985","p999123"],["p999870","p231479"],["p298547","p231479"],["p299573","p299574"],["p298834","p299575"],["p980592","p987221"],["p669404","p392460"],["p868010","p620174"],["p987228","p987221"],["p724429","p724545"],["p723071","p723165"],["p885828","p297785"],["p885828","p886489"],["p960743","p252170"],["p987210","p987212"],["p016583","p391680"],["p890261","p885835"],["p876179","p911556"],["p426811","p412233"],["p231392","p452762"],["p885164","p884826"],["p525451","p526571"],["p669286","p669309"],["p231396","p637426"],["p667259","p667292"],["p391651","p391668"],["p202355","p202452"],["p860151","p857164"],["p468127","p468539"],["p601272","p722495"],["p468536","p468537"],["p668761","p668831"],["p880283","p880139"],["p656853","p650483"],["p390277","p390253"],["p673725","p673866"],["p675066","p955575"],["p666055","p666184"],["p524253","p524322"],["p894228","p894017"],["p666831","p667205"],["p202121","p202191"],["p864108","p253382"],["p253383","p781230"],["p666277","p666338"],["p390616","p852234"],["p299745","p299904"],["p300266","p299904"],["p391043","p391016"],["p856536","p248317"],["p300426","p300427"],["p977868","p977870"],["p668305","p669026"],["p783848","p783849"],["p667387","p297784"],["p885157","p885160"],["p230704","p317301"],["p672485","p672486"],["p299902","p299903"],["p390312","p390299"],["p231750","p231751"],["p978314","p978319"],["p427870","p427871"],["p466602","p466855"],["p665401","p665576"],["p391968","p391969"],["p666901","p666924"],["p642368","p469265"],["p391246","p391247"],["p390914","p390915"],["p894228","p817041"],["p300263","p300264"],["p880441","p114137"],["p245589","p181441"],["p392902","p392904"],["p851786","p392917"],["p297780","p297782"],["p429238","p429239"],["p886485","p886486"],["p300660","p300661"],["p878780","p878781"],["p559923","maria"],["marp","marg"],["gae","mpe"],["gab","ors"],["mic","tor"],["anf","gai"],["dom","fra"],["nie","man"],["nia","urs"],["mim","onor"],["domf","luci"],["fran","john"],["mari","gian"],["pepp","salm"],["vinf","pmer"]],
+couples:[["me","amanda"],["p389167","p957791"],["p300025","p300078"],["p965230","p965231"],["p480985","p999123"],["p999870","p231479"],["p298547","p231479"],["p299573","p299574"],["p298834","p299575"],["p980592","p987221"],["p669404","p392460"],["p868010","p620174"],["p987228","p987221"],["p724429","p724545"],["p723071","p723165"],["p885828","p297785"],["p885828","p886489"],["p960743","p252170"],["p987210","p987212"],["p016583","p391680"],["p890261","p885835"],["p876179","p911556"],["p426811","p412233"],["p231392","p452762"],["p885164","p884826"],["p525451","p526571"],["p669286","p669309"],["p231396","p637426"],["p667259","p667292"],["p391651","p391668"],["p202355","p202452"],["p860151","p857164"],["p468127","p468539"],["p601272","p722495"],["p468536","p468537"],["p668761","p668831"],["p880283","p880139"],["p656853","p650483"],["p390277","p390253"],["p673725","p673866"],["p675066","p955575"],["p666055","p666184"],["p524253","p524322"],["p894228","p894017"],["p666831","p667205"],["p202121","p202191"],["p864108","p253382"],["p253383","p781230"],["p666277","p666338"],["p390616","p852234"],["p299745","p299904"],["p300266","p299904"],["p391043","p391016"],["p856536","p248317"],["p300426","p300427"],["p977868","p977870"],["p668305","p669026"],["p783848","p783849"],["p667387","p297784"],["p885157","p885160"],["p230704","p317301"],["p672485","p672486"],["p299902","p299903"],["p390312","p390299"],["p231750","p231751"],["p978314","p978319"],["p427870","p427871"],["p466602","p466855"],["p665401","p665576"],["p391968","p391969"],["p666901","p666924"],["p642368","p469265"],["p391246","p391247"],["p390914","p390915"],["p894228","p817041"],["p300263","p300264"],["p880441","p114137"],["p245589","p181441"],["p392902","p392904"],["p851786","p392917"],["p297780","p297782"],["p429238","p429239"],["p886485","p886486"],["p300660","p300661"],["p878780","p878781"],["p559923","maria"],["marp","marg"],["gae","mpe"],["gab","ors"],["mic","tor"],["anf","gai"],["dom","fra"],["nie","man"],["nia","urs"],["mim","onor"],["domf","luci"],["fran","john"],["mari","gian"],["pepp","salm"],["vinf","pmer"]],
 /* id: caption, address */
 photos:{
+gcon:["Constance (Brown) Gossom, from her obituary","https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/22087826/Thumbnail_2.jpg"],
+ggi:["Gilbert Gossom, from his obituary","https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/36992881/Social_3.jpg"],
+gcy:["Louise (Brown) Bedard, from her obituary","https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/36978660/Social_3.jpg"],
+gsh:["Shirley (Brown) Landergren, from her obituary","https://d1q40j6jx1d8h6.cloudfront.net/Obituaries/37185821/Social_3.jpg"],
 rita:["Rita (Margherita) Ferrante","https://www.ernandes.net/ricordi/rionelido/ferrante/rita1.jpg"],
 mario:["Mario Peritore","https://www.ernandes.net/ricordi/rionelido/ferrante/mario1.jpg"],
 both:["Orsolina and Gabriele together","https://www.ernandes.net/papa/clip_image016.jpg"],
@@ -507,6 +535,16 @@ elia2:["Sant'Elia. Photo: Carlo Columba, CC BY-SA 2.5","https://upload.wikimedia
 coast:["The coast by Porticello, from ancient Solunto. Photo: Dedda71, CC BY 3.0","https://upload.wikimedia.org/wikipedia/commons/4/43/Solunto_landscape.JPG"],
 solan:["Solanto. Photo: Wikimedia Commons","https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Solanto%2C_Palermo_03.jpg/960px-Solanto%2C_Palermo_03.jpg"]},
 sources:{
+oCon:["Obituary of Constance Gossom, 2021","https://www.echovita.com/us/obituaries/ma/gloucester/constance-m-gossom-13209705"],
+oCon2:["Her obituary at the funeral home","https://www.campbellfuneral.com/obituaries/Constance-M-Gossom?obId=22087826"],
+oCher:["A 2017 obituary that names Kenneth J. Gossom and his son","http://obituaries.gloucestertimes.com/obituary/cheryl-a-flygare-gossom-1948-2017-982888991"],
+oGil:["Obituary of Gilbert Gossom, 2020","https://obituaries.gloucestertimes.com/obituary/gilbert-gossom-1078896588"],
+oNor:["Obituary of Norman Murphy, Barbara's husband","https://www.currentobituary.com/obit/76469"],
+oGeo:["Death notice of George Henry Gossom Jr., 2012","https://gloucester251.rssing.com/chan-4116818/all_p27.html"],
+oMar:["Obituary of Mark Gossom, 2018","https://www.legacy.com/us/obituaries/name/mark-gossom-obituary?id=25574290"],
+oCyn:["Obituary of Louise Bedard, 2019","https://obituaries.gloucestertimes.com/obituary/cynthia-brown-bedard-1077941599"],
+oShi:["Obituary of Shirley Landergren, 2022","https://obituaries.gloucestertimes.com/obituary/shirley-landergren-1086361417"],
+oCar:["Obituary of Carol Landoni, 2023","https://www.legacy.com/us/obituaries/name/carol-landoni-obituary?id=53512900"],
 shipA:["The Siragusa family of Collesano, who landed from the Lazio on May 30, 1906","https://www.siragusafamily.com/ellis-island"],
 shipB:["The steamship Lazio, with a postcard picture from 1908 (Italian)","http://www.agenziabozzo.it/vecchie_navi/B-Vapore/Navi_1850-1950_B148_piroscafo_PALERMO_1913_Palmers_BRITISH_PRINCESS_1899_LAZIO_1906_NGI.htm"],
 belGiu:["Bellanti family site: Giuseppa Busalacchi, wife of Ignazio Pizzo","https://www.bellanti.org/Bellanti%20html/d0011/g0000035.html"],

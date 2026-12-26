@@ -14,11 +14,11 @@ Object.keys(P).forEach(function(k){var p=P[k],L=[],b=yr(p[3]),d=yr(p[5]);
  L.sort(function(a,b){return a.o-b.o});if(L.length)LIVES[k]=L;L.forEach(function(e){(HERE[e.at]=HERE[e.at]||[]).push(k)})});
 /* nearest relatives stand in the middle of a crowd */
 function far(k){var n=0;while(FT.VIA[k]){n++;k=FT.VIA[k]}return n}
-var FAR={};Object.keys(P).forEach(function(k){FAR[k]=(FT.GEN[k]===undefined?100:0)+(FT.VIA[k]===undefined?99:far(k))});
+var FAR={};Object.keys(P).forEach(function(k){FAR[k]=(FT.line(k)?0:100)+(FT.VIA[k]===undefined?99:far(k))});
 Object.keys(HERE).forEach(function(a){HERE[a].sort(function(x,y){return FAR[x]-FAR[y]})});
 /* ---- drawing ---- */
 var MAN='M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z',WOMAN='M-5 -9Q0 -13 5 -9L8.5 6H4V13H.9V6H-.9V13H-4V6H-8.5Z';
-function figure(k,x,y,on){var s=FT.side(k)==='m'?'m':'d',c='f '+s+(FT.GEN[k]!==undefined?' line':'')+(FT.doubt(k)?' q':'')+(on?' on':'');
+function figure(k,x,y,on){var s=FT.side(k)||'d',c='f '+s+(FT.line(k)?' line':'')+(FT.doubt(k)?' q':'')+(on?' on':'');
  return '<g class="'+c+'" data-k="'+k+'" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+')"><path d="'+(P[k][2]==='F'?WOMAN:MAN)+'"/><circle cy="-17" r="5"/>'+(P[k][2]==='F'?'<path class="h" d="M-5 -16Q-5.6 -23 0 -23Q5.6 -23 5 -16Q3 -20 0 -20Q-3 -20 -5 -16Z"/>':'<path class="h" d="M-5 -18Q-4.6 -23 0 -23Q4.6 -23 5 -18Q0 -20.5 -5 -18Z"/>')+'</g>'}
 var map=null,crowds,lines,street,photo,groups=[],who=null,small=window.innerWidth<700,SP=12.4;
 function reach(z){var a=[[2,46],[5,58],[9,72],[12,84],[15,102],[16,150]],i=1;while(i<a.length-1&&z>a[i][0])i++;var u=Math.max(0,Math.min(1,(z-a[i-1][0])/(a[i][0]-a[i-1][0])));return (a[i-1][1]+(a[i][1]-a[i-1][1])*u)*(small?1:1.25)}
@@ -33,24 +33,27 @@ function title(g){if(g.at.length===1)return AT[g.at[0]][0];var n={},r=AT[g.at[0]
  if(R.length===1){var all=Object.keys(HERE).filter(function(a){return AT[a][1]===r}).length;if(g.at.length>2&&g.at.length>all*.55||g.at.length===all)return r}
  else if(n.Sicily>2)return 'Sicily and nearby';else if(R.length>2&&!R.some(function(x){return ABROAD[x]}))return 'United States';
  var big=g.at.slice().sort(function(a,b){return HERE[b].length-HERE[a].length});return AT[big[0]][0]+(g.at.length===2?' and '+AT[big[1]][0]:' and nearby')}
+/* flashing rings for the people with photos or records, in one picture over the crowd (tree.js, the Photos button) */
+function halo(o,w,k){var h=FT.lit()?o.filter(function(x){return FT.has[x[0]]}):[];return h.length?'<svg class="glow" width="'+w+'" height="'+w+'" viewBox="'+[-w/2/k,-w/2/k,w/k,w/k].map(function(v){return v.toFixed(1)}).join(' ')+'" aria-hidden="true">'+h.map(function(x){return '<ellipse cx="'+x[1].toFixed(1)+'" cy="'+(x[2]-5).toFixed(1)+'" rx="12" ry="21"/>'}).join('')+'</svg>':''}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 function arc(a,b,bend){var p=map.project(map.unproject(a.p),4),q=map.project(map.unproject(b.p),4),d=q.subtract(p),c=p.add(q).divideBy(2).add(L.point(d.y,-d.x).multiplyBy((d.x<0?.2:-.2)*(bend||1))),o=[];for(var i=0;i<=24;i++){var t=i/24,u=1-t;o.push(map.unproject(p.multiplyBy(u*u).add(c.multiplyBy(2*u*t)).add(q.multiplyBy(t*t)),4))}return o}
 function draw(){if(!map||$('map').getAttribute('data-view')!=='map')return;crowds.clearLayers();lines.clearLayers();var set=FT.pick(),near={};
  groups=gather(set,map.getZoom());groups.forEach(function(g,i){g.at.forEach(function(a){near[a]=i})});
  /* moves from town to town, as many people as made them */
- var M={};Object.keys(LIVES).forEach(function(k){if(!set[k]||who&&k!==who)return;LIVES[k].forEach(function(e,i,all){if(!i)return;var f=near[all[i-1].at],t=near[e.at],m=FT.side(k)==='m';if(f===t)return;var id=f+' '+t+m;(M[id]=M[id]||{f:groups[f],t:groups[t],n:0,m:m}).n++})});
- Object.keys(M).forEach(function(id){var x=M[id];L.polyline(arc(x.f,x.t,x.m?1.5:1),{interactive:false,color:x.m?'#a03a26':'#1d5680',weight:who?4:1.6+Math.log(x.n),opacity:who?.95:.5,dashArray:who?null:'5 7'}).addTo(lines)});
+ var M={};Object.keys(LIVES).forEach(function(k){if(!set[k]||who&&k!==who)return;LIVES[k].forEach(function(e,i,all){if(!i)return;var f=near[all[i-1].at],t=near[e.at],m=FT.side(k);if(f===t)return;var id=f+' '+t+m;(M[id]=M[id]||{f:groups[f],t:groups[t],n:0,m:m}).n++})});
+ Object.keys(M).forEach(function(id){var x=M[id];L.polyline(arc(x.f,x.t,{m:1.5,a:2}[x.m]||1),{interactive:false,color:{m:'#a03a26',a:'#54408a'}[x.m]||'#1d5680',weight:who?4:1.6+Math.log(x.n),opacity:who?.95:.5,dashArray:who?null:'5 7'}).addTo(lines)});
  /* a label that would cover another one moves down */
  var put=[];groups.slice().sort(function(a,b){return a.p.y+a.r-b.p.y-b.r}).forEach(function(g){var w=(title(g).length+4)*7.4+18,y=g.p.y+g.r+6;g.low=0;while(put.some(function(q){return Math.abs(q[0]-g.p.x)<(q[2]+w)/2&&Math.abs(q[1]-y-g.low)<25}))g.low+=6;put.push([g.p.x,y+g.low,w])});
  groups.forEach(function(g){var n=g.who.length,o=[],i,a,r,w=Math.ceil(g.r*2+16),lit=!who||g.who.indexOf(who)>=0;for(i=0;i<n;i++){a=i*2.39996;r=n>1?SP*Math.sqrt(i+.35):0;o.push([g.who[i],r*Math.cos(a),r*Math.sin(a)+(n>1?3:4)])}
   o.sort(function(x,y){return x[2]-y[2]});g.tap=g.k>=.62;
   var label=title(g),words=label+', '+n+(n===1?' person':' people'),stop=who&&lit?LIVES[who].map(function(e,i){return [e,i+1]}).filter(function(x){return g.at.indexOf(x[0].at)>=0}):[];
-  var s='<div class="crowd'+(g.tap?' tap':'')+(lit?'':' dim')+(who&&lit?' path':'')+'" style="width:'+w+'px"><svg width="'+w+'" height="'+w+'" viewBox="'+[-w/2/g.k,-w/2/g.k,w/g.k,w/g.k].map(function(v){return v.toFixed(1)}).join(' ')+'" aria-hidden="true">'+o.map(function(x){return figure(x[0],x[1],x[2],x[0]===who)}).join('')+'</svg><b'+(g.low?' style="margin-top:'+(g.low-6)+'px"':'')+'>'+esc(label)+(n>1?' <i>'+n+'</i>':'')+'</b>'+stop.map(function(x){return '<span>'+x[1]+'. '+(g.at.length>1?esc(AT[x[0].at][0])+': ':'')+esc(x[0].t.join(', '))+'</span>'}).join('')+'</div>';
+  var s='<div class="crowd'+(g.tap?' tap':'')+(lit?'':' dim')+(who&&lit?' path':'')+'" style="width:'+w+'px"><svg width="'+w+'" height="'+w+'" viewBox="'+[-w/2/g.k,-w/2/g.k,w/g.k,w/g.k].map(function(v){return v.toFixed(1)}).join(' ')+'" aria-hidden="true">'+o.map(function(x){return figure(x[0],x[1],x[2],x[0]===who)}).join('')+'</svg>'+halo(o,w,g.k)+'<b'+(g.low?' style="margin-top:'+(g.low-6)+'px"':'')+'>'+esc(label)+(n>1?' <i>'+n+'</i>':'')+'</b>'+stop.map(function(x){return '<span>'+x[1]+'. '+(g.at.length>1?esc(AT[x[0].at][0])+': ':'')+esc(x[0].t.join(', '))+'</span>'}).join('')+'</div>';
   var m=L.marker(map.unproject(g.p),{icon:L.divIcon({className:'spot',html:s,iconSize:[w,w],iconAnchor:[w/2,w/2]}),alt:words,title:'',riseOnHover:true,zIndexOffset:who&&lit?9000:0}).addTo(crowds);
   m.getElement().setAttribute('aria-label',words);
   m.on('click',function(e){var f=e.originalEvent.target.closest('.f'),lab=e.originalEvent.target.closest('b,span');if(f&&g.tap&&!lab)FT.open(f.getAttribute('data-k'));else go(g,!!lab)});m.on('keypress',function(e){if(e.originalEvent.key==='Enter')go(g,true)})});
  var on=Object.keys(set).filter(function(k){return LIVES[k]}).length,off=Object.keys(set).length-on;
- $('count').textContent=on+(on===1?' person':' people')+' on the map'+(off?', '+off+' with no place recorded':'')}
+ $('count').textContent=on+(on===1?' person':' people')+' on the map'+(off?', '+off+' with no place recorded':'');
+ if(FT.lit()){on=Object.keys(set).filter(function(k){return LIVES[k]&&FT.has[k]}).length;$('count').textContent=FT.lit(on)}}
 /* a tap on a crowd: zoom until its towns come apart, or list the people of one town */
 function go(g,list){if(g.at.length>1){var s=map.getSize(),W=s.x/2-30,H=s.y/2-84,set={},z,Q,big,I,part,best=null;g.who.forEach(function(k){set[k]=1});
   /* the first zoom that really divides it: two crowds with neither holding most of the people, or three with the largest under 85% */

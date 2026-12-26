@@ -48,7 +48,7 @@ button.t{background:none;color:#7a3d10;padding:2px 0;margin:0;text-decoration:un
 .crowd b,.crowd span{position:relative;left:50%;display:table;transform:translateX(-50%);margin-top:-6px;padding:2px 9px;white-space:nowrap;font-weight:normal;font-size:15px;background:var(--paper);color:var(--ink);border-radius:6px;box-shadow:0 1px 4px #0005}.crowd b i{font-style:normal;font-weight:bold}
 .crowd span{display:block;width:max-content;max-width:260px;margin-top:3px;background:#ffe48a;white-space:normal}
 .f path,.f circle{stroke:#fffdf4;stroke-width:1.6;paint-order:stroke;stroke-linejoin:round}.f circle{fill:#e2b48c}.f .h{fill:#33241a;stroke:none}
-.f.d path{fill:#6fa3c4}.f.d.line path{fill:#174f7a}.f.m path{fill:#e29a83}.f.m.line path{fill:#a5341f}.f .h,.f.d .h,.f.m .h,.f.line .h{fill:#33241a}
+.f.d path{fill:#6fa3c4}.f.d.line path{fill:#174f7a}.f.m path{fill:#e29a83}.f.m.line path{fill:#a5341f}.f.a path{fill:#a595cf}.f.a.line path{fill:#54408a}.f .h,.f.d .h,.f.m .h,.f.a .h,.f.line .h{fill:#33241a}
 .f.q path:not(.h){fill:#fdf8ea}.f.q path:not(.h),.f.q circle{stroke:#5b4128;stroke-width:1.4}.f.on path:not(.h){fill:#ffc93c}.f.on path:not(.h),.f.on circle{stroke:#1f4aa8;stroke-width:2.6}
 .crowd.tap .f:hover path:not(.h){fill:#ffc93c}
 #map .leaflet-control-attribution{font-size:11px;background:#fdf8eacc}
@@ -58,6 +58,15 @@ button.t{background:none;color:#7a3d10;padding:2px 0;margin:0;text-decoration:un
 .tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 20px)}
 .tools button{margin:0;min-width:44px;min-height:44px;padding:6px 12px;font-size:16px;box-shadow:0 2px 8px #0004}
 #count,#tip{position:absolute;left:10px;top:8px;margin:0;padding:2px 10px;font-size:15px;background:#fdf8eae0;border-radius:6px;pointer-events:none}#tip{top:40px;background:#ffe48ae0}
+/* the people with photos or records */
+#flash{position:absolute;right:10px;top:8px;z-index:2;margin:0;min-height:44px;padding:6px 14px;font-size:16px;display:flex;align-items:center;gap:8px;background:var(--paper);color:var(--ink);border:2px solid var(--bark);box-shadow:0 2px 8px #0003}
+#flash[aria-pressed=true]{background:#ffc93c}#flash svg{fill:var(--bark)}#flash circle{fill:var(--paper)}#flash[aria-pressed=true] circle{fill:#ffc93c}
+#glow{position:absolute;inset:0;width:100%;height:100%;z-index:1}[data-view=map] #glow{display:none}
+.glow{pointer-events:none;overflow:hidden;animation:glow 1.1s ease-in-out 12 alternate;will-change:opacity}#map:not(.lit) .glow{display:none}
+.glow rect{fill:#ffc93c55;stroke:#e8590c;stroke-width:4;vector-effect:non-scaling-stroke}
+.crowd .glow{position:absolute;left:0;top:0}.glow ellipse{fill:#ffc93c66;stroke:#e8590c;stroke-width:2.5}
+@keyframes glow{from{opacity:1}to{opacity:.08}}
+@media (prefers-reduced-motion:reduce){.glow{animation:none}}
 .p,.knob{cursor:pointer}.p:focus,.knob:focus{outline:none}
 .p>rect{fill:var(--paper);stroke:var(--line);stroke-width:3}
 .p.k>rect{fill:#dcebc6;stroke:#5f8a48;stroke-width:2.5}.p.k.w>rect{fill:#f6faee}
@@ -86,7 +95,7 @@ dialog h2{margin:0 0 2px}dialog .rel{font-style:italic;margin-bottom:8px}.un{col
 details{border-top:1px solid #cbbf9f;padding:6px 0}summary{cursor:pointer;padding:4px 0}
 footer{margin:30px auto;font-size:15px}
 @media (max-width:899px){.bar{grid-template-columns:minmax(0,460px);gap:6px;margin-top:4px;padding:0 10px}.pick button{flex:1 1 auto;padding:6px;font-size:15px}.look input{padding:6px 12px}.row{order:-1;gap:8px}.two button{min-width:62px;flex:none}}
-@media (max-width:599px){header{padding-top:10px}h1{font-size:21px;margin:0}.sub{display:none}.more{gap:0 14px;font-size:15px}#map{height:62vh;height:62dvh;margin-top:6px}.tools button{padding:4px 10px;font-size:15px}.tools{gap:5px}.crowd span{max-width:150px}}
+@media (max-width:599px){.glow rect{stroke-width:2.5}#flash{padding:4px 10px;font-size:15px}#count{max-width:calc(100% - 184px)}[data-view=map] #trip{top:60px}header{padding-top:10px}h1{font-size:21px;margin:0}.sub{display:none}.more{gap:0 14px;font-size:15px}#map{height:62vh;height:62dvh;margin-top:6px}.tools button{padding:4px 10px;font-size:15px}.tools{gap:5px}.crowd span{max-width:150px}}
 </style>
 </head>
 <body>
@@ -97,16 +106,18 @@ footer{margin:30px auto;font-size:15px}
 </header>
 <main>
 <div class="bar">
-<div class="pick" role="group" aria-label="Which side"><button type="button" data-f="side" data-v="">Both sides</button><button type="button" data-f="side" data-v="d">Dad's side</button><button type="button" data-f="side" data-v="m">Mom's side</button></div>
+<div class="pick" role="group" aria-label="Which side"><button type="button" data-f="side" data-v="">All sides</button><button type="button" data-f="side" data-v="d">Dad's</button><button type="button" data-f="side" data-v="m">Mom's</button><button type="button" data-f="side" data-v="a">Amanda's</button></div>
 <div class="pick" role="group" aria-label="Who to show"><button type="button" data-f="who" data-v="0">Straight line</button><button type="button" data-f="who" data-v="1">+ Siblings</button><button type="button" data-f="who" data-v="2">Everyone</button></div>
 <div class="pick" role="group" aria-label="How many generations back"><button type="button" data-f="gens" data-v="2">2 generations</button><button type="button" data-f="gens" data-v="4">4</button><button type="button" data-f="gens" data-v="6">6</button><button type="button" data-f="gens" data-v="99">All</button></div>
 <div class="row"><div class="pick two" role="group" aria-label="Tree or map"><button type="button" data-look="tree">Tree</button><button type="button" data-look="map">Map</button></div><div class="look"><input id="find" type="search" placeholder="Find a name" aria-label="Find a name" autocomplete="off"><ul id="hits"></ul></div></div>
 </div>
-<div id="map" data-view="tree"><div id="world-map"></div><svg id="tree" role="group" aria-label="Family tree: Mario LoCoco at the trunk, his ancestors in the branches above, their brothers, sisters and families beside them"><g id="world"></g></svg>
+<div id="map" data-view="tree"><div id="world-map"></div><svg id="tree" role="group" aria-label="Family tree: Mario LoCoco at the trunk, his ancestors in the branches above, their brothers, sisters and families beside them; his wife Amanda's family below the ground, upside down"><g id="world"></g></svg>
+<svg id="glow" class="glow" aria-hidden="true"><g></g></svg>
+<button type="button" id="flash" aria-pressed="false"><svg width="20" height="17" viewBox="0 0 20 17" aria-hidden="true"><path d="M2 3.5h3.6L7 1h6l1.4 2.5H18a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 18 16H2a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 2 3.5Z"/><circle cx="10" cy="9.3" r="3.6"/></svg>Photos &amp; records</button>
 <p id="count" role="status"></p><p id="tip" hidden>Tap a spot, or pinch, to zoom in</p><p id="trip" hidden><b></b><button type="button" class="t">Show everyone</button></p>
 <div class="tools"><button type="button" id="out" aria-label="Zoom out">&minus;</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="mario">Mario</button><button type="button" id="whole">See it all</button><button type="button" id="sat" aria-pressed="false" hidden>Satellite</button><button type="button" id="full" aria-pressed="false">Full screen</button></div></div>
 <div class="key" data-for="tree"><span><b>+</b>Opens that branch</span><span><i></i>Parents and grandparents</span><span><i class="g"></i>Brothers, sisters and their families</span><span><i class="q"></i>To confirm, or doubtful</span></div>
-<div class="key" data-for="map" hidden><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f d line"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f d"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>Dad's side</span><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f m line"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f m"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>Mom's side</span><span>Darker: the straight line</span><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f d q"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>To confirm, or doubtful</span><span>Dashed lines: where people moved</span></div>
+<div class="key" data-for="map" hidden><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f d line"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f d"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>Dad's side</span><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f m line"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f m"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>Mom's side</span><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f a line"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f a"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>Amanda's side</span><span>Darker: the straight line</span><span><svg width="17" height="26" viewBox="-9 -24 18 38" aria-hidden="true"><g class="f d q"><path d="M-7 -9Q0 -13 7 -9L6 3H4V13H.7V4H-.7V13H-4V3H-6Z"/><circle cy="-17" r="5"/></g></svg>To confirm, or doubtful</span><span>Dashed lines: where people moved</span></div>
 <section>
 <h2>How the family got here</h2>
 <ul>
@@ -116,7 +127,7 @@ footer{margin:30px auto;font-size:15px}
 <li><b>August 1959:</b> Rita arrives in the United States with her family.</li>
 </ul>
 <h2>Family photos</h2>
-<p>Those on Maria's side come mostly from Domenico Ernandes's website. He is Orsolina's nephew, and the names are his captions and links. Those on Gino's side come mostly from the Bellanti family site, kept by another Sant'Elia family. Anthony's and Joseph's come from their obituaries.</p>
+<p>Those on Maria's side come mostly from Domenico Ernandes's website. He is Orsolina's nephew, and the names are his captions and links. Those on Gino's side come mostly from the Bellanti family site, kept by another Sant'Elia family. Anthony's and Joseph's come from their obituaries, and so do those on Amanda's side.</p>
 <div id="photos"></div>
 <h2>Old records</h2>
 <p>Baptisms, marriages and deaths from Solanto and Santa Flavia, written by hand between 1757 and 1835. Gino's tree gives the exact page of each one. The links should open that page on FamilySearch, which asks for a free account; if one doesn't, its film and picture numbers will find it there. The registers after 1820 are also on <a href="https://antenati.cultura.gov.it/archive/?archivio=227">Antenati</a>, the Italian state archives' own site, under "Solanto (oggi Santa Flavia)".</p>
@@ -134,6 +145,7 @@ footer{margin:30px auto;font-size:15px}
 <li><a href="https://www.favignana.com/michelegallitto/egadiierieoggi/Altri_patrioti_esiliati_a_favignana.html">Gallitto on the exiles of Favignana</a> (in Italian): Salvatore Arpaia and his son Nicola.</li>
 <li><a href="https://www.italiangenealogy.com/forum/topic/38106">A researcher's notes on the Ferrante and Mercurio families</a>: Gabriele's probable parents and grandparents.</li>
 <li>Gino LoCoco's own family tree on Ancestry, 404 people: the LoCoco, Crivello, Pizzo and D'Acquisto side, exported December 25, 2026. One of them, Salvatore LoCoco, comes from his brother's obituary. Many of the older names were copied there from other people's online trees. The same person was often entered more than once; those copies are joined into one here.</li>
+<li>Amanda's side: her parents and grandparents from the family, and before them the obituaries of her grandmother Constance Gossom and of Constance's and Kenneth's brothers and sisters.</li>
 <li>Gloucester Daily Times obituaries, online family trees, and the family's own memory.</li>
 <li>Dates are left out for anyone who may still be living.</li>
 </ul>
@@ -143,8 +155,9 @@ footer{margin:30px auto;font-size:15px}
 <dialog id="card" aria-labelledby="cn"><h2 id="cn"></h2><p class="rel" id="cr"></p><div id="cb"></div><button id="cs" type="button">Show in the tree</button><button id="cx" type="button">Close</button></dialog>
 <script src="people.js"></script>
 <script src="stories.js"></script>
+<script src="records.js"></script>
 <script src="tree.js"></script>
-<script src="places.js"></script><script src="records.js"></script>
+<script src="places.js"></script>
 <script src="map.js"></script>
 <script src="card.js"></script>
 </body>
