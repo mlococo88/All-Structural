@@ -176,3 +176,11 @@
 - **Found online, marked to confirm:** the 1842 marriage of Michel II and Marcelline names both sets of parents. A local history then takes his father Michel back through François (1753 to 1825) to François Pellerin of Bacilly, Normandy (1718 to 1798).
 - **Not known:** whether the two Ernest Pellerins were related; whether Démrise was born a Pellerin. People past the left edge of the photo are not added.
 - **Check case:** 512 people; Rita's line ends at François Pellerin, Amanda's 6x great-grandfather.
+
+## 2026-12-25 — PR: claude/family-tree-amanda-export — Amanda's whole Ancestry tree   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he sent the export of Amanda's family tree (638 entries).
+- **Where:** `people.js`: 311 new people (ids start with gt) and fuller cards for those already there; `places.js`: 56 new towns; `map.js`: crowd names "U.S. and Canada" and "Britain and nearby"; `card.js`: says when a person comes from Amanda's tree, which records it lists, and when only other people's trees are behind it.
+- **How the file was read:** entries for the same person are joined into one. Everyone who may be living has a name only. Before 1650, on the Scottish line and in England, only the direct line is taken, without brothers and sisters.
+- **Left off, because the dates rule it out:** parents for John Linnehan (born after him), Edward Brown (mother aged nine), Hellin Huchison (mother aged eleven), Janet Whyte (parents married in infancy), Thomas Hamilton's father (dead three years), Patience Hamilton's mother (aged 54), and Benjamin Bearse (his own father). Also the children of Alexander Ross of Glasgow and of the Boston widow Elizabeth Griffin, which mix several families, the Wharff family of Gloucester (a father of 69 to 77), and everyone in the file who is not joined to her line.
+- **Marked doubtful:** the parents of Marie Thibault, Gertrude Perry, Ernest Pellerin (born 1879), Joshua Nickerson and Oliver C. Gossom. Each card says why.
+- **Check case:** 823 people in the tree, 365 of them on Amanda's side; Archelaus Smith (1734 to 1821) is Amanda's 8x great-grandfather.
