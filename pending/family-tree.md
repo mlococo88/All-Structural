@@ -8,9 +8,9 @@ When the tree changes, do **not** update the films, the written stories or the p
 
 ## Out of date with the tree
 
-- **Amanda's story and film** (last updated in #2266): they tell of Catherine de Baillon but not of the kings behind her or the line to Charlemagne (#2267), and the film doesn't use the portraits and old papers added in #2269.
+- **Amanda's story and film** (last updated in #2266): they tell of Catherine de Baillon but not of the kings behind her or the line to Charlemagne (#2267), and the film doesn't use the portraits and old papers added in #2269, or the kings' portraits added with the posters.
 - **Gino's and Maria's stories, Two Shores, The Last Haul:** nothing waiting.
-- **Posters:** `poster.html` reads the tree each time it opens, so the page keeps up by itself. A saved PDF or a print does not. After a large addition, check that the names still fit (last checked at 118, 17 and 155 ancestors).
+- **Posters:** `poster.html` reads the tree each time it opens, so the page keeps up by itself. A saved PDF or a print does not. After a large addition, check that the names still fit (last checked at 118, 17 and 155 ancestors, and 30 smaller names on Maria's).
 
 ## Notes from other chats
 
