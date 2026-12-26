@@ -160,3 +160,10 @@
 - **Why (engineer, 2026-12-25):** he confirmed that the Henry "Frenchie" Pellerin in the 1980 strike photo is Amanda's grandfather, and asked for Collette's siblings.
 - **Where:** `people.js`: Louise, Suzanne, Gerard, Norman and Francine Pellerin, from their brother Jake's 2022 obituary, with names only because they may be living, and marked to confirm; Henry's card now says he is the man in the photo, which is still linked and not shown (UPI, Getty Images).
 - **Check case:** 490 people; Collette's card lists six brothers and sisters, Jake included.
+
+## 2026-12-25 — PR: claude/family-tree-saint-antonin — Rita's family in Saint-Antonin, Quebec   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he told us of Collette's aunt Madeleine (Mado) Pellerin, who died in Rivière-du-Loup, and that the families came from towns around there.
+- **Where:** `people.js`: Madeleine, Germaine, Marguerite, Yvonne, Arthur and Antonin Pellerin, Rita's brothers and sisters; notes for Rita, Henry, Ernest and Marie; `places.js`: Saint-Antonin and Rivière-du-Loup; `card.js`: Madeleine's photo in the group for Amanda's side.
+- **Source:** Madeleine's death notice (November 10, 2026) names her parents, Ernest Pellerin and Marie Thibault, and six brothers and sisters, among them Rita, wife of Henri P. Pellerin. That settles Rita's maiden name, which was marked as uncertain.
+- **Left off:** Germaine's eleven children, who may be living.
+- **Check case:** 496 people; Rita's card lists six brothers and sisters.
