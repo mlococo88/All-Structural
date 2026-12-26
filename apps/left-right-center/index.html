@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Left Right Center</title>
-<meta name="claude:search" content="A pass-and-play Left Right Center dice game for 3 to 12 people sharing one phone. Players type names in seating order, then swipe across the table to throw 3D dice, harder for a faster swipe the table, a recorded narrator with a thick Boston accent calls each roll with changing jokes and calls anyone who hits center a losah, and chips fly left, right or to the pot. Bright cobalt, red and yellow with a different color for each player. A Just dice switch turns off names, chips and scores and only rolls and calls out the dice. Also known as LCR, a party dice game with chips.">
+<meta name="claude:search" content="A pass-and-play Left Right Center dice game for 3 to 12 people sharing one phone. Players type names in seating order, then swipe across the table to throw 3D dice, harder for a faster swipe the table, a narrator calls each roll, in a normal voice or, from the settings, with a thick Boston accent and changing jokes, and calls anyone who hits center a losah, and chips fly left, right or to the pot. Bright cobalt, red and yellow with a different color for each player. A Just dice switch turns off names, chips and scores and only rolls and calls out the dice. Also known as LCR, a party dice game with chips.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <style>
@@ -30,6 +30,7 @@ button:disabled{opacity:.45;cursor:default}
 .hero .die:nth-child(1){transform:rotate(-11deg) translateY(8px)}.hero .die:nth-child(3){transform:rotate(12deg) translateY(8px)}
 #setup h1{font-size:clamp(38px,11vw,52px);text-align:center}
 #setup p{margin:10px 0 18px;text-align:center}
+.modes{display:flex;gap:8px;margin-top:18px;align-items:center}.modes .seg{flex:1}
 #rows{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;gap:8px}
 .row input{font:900 20px Nunito,sans-serif;height:54px;border:0;border-radius:14px;padding:0 14px;color:var(--ink);width:100%}
@@ -41,7 +42,7 @@ button:disabled{opacity:.45;cursor:default}
 <main id="setup">
  <div class="hero" id="hero" aria-hidden="true"></div>
  <h1>Left Right Center</h1>
- <div class="seg" style="margin-top:18px" role="group" aria-label="Mode"><button data-solo="0">Full game</button><button data-solo="1">Just dice</button></div>
+ <div class="modes"><div class="seg" role="group" aria-label="Mode"><button data-solo="0">Full game</button><button data-solo="1">Just dice</button></div><button data-settings>Settings</button></div>
  <p>Type everyone's name in seating order, each person followed by whoever is on their left. Then pass one phone around.</p>
  <div id="rows"></div>
  <button id="add">Add a player</button>
@@ -84,17 +85,21 @@ button:disabled{opacity:.45;cursor:default}
 #msg{min-height:54px;margin:4px 0 8px;text-align:center;display:grid;place-items:center;line-height:1.25;font-size:19px}
 dialog{border:0;border-radius:28px;background:var(--chip);color:var(--ink);padding:28px 22px;width:min(420px,calc(100% - 32px));text-align:center}
 dialog::backdrop{background:#0a1f8fd8}dialog h2{font-size:clamp(40px,12vw,56px);overflow-wrap:anywhere}dialog p{margin:12px 0 20px}dialog button+button{margin-top:18px;width:100%}
+dialog h3{font-size:20px;margin:20px 0 8px;text-align:left}dialog .seg button+button{margin:0;width:auto}#set #vs{margin:8px 0 0;min-height:25px;font-size:16px}#set .go{margin-top:20px}
 dialog .go{background:var(--red);color:#fff;box-shadow:0 7px 0 #9c0522}
 </style>
 <main id="game" hidden>
- <div class="top"><div class="seg" role="group" aria-label="Mode"><button data-solo="0">Full game</button><button data-solo="1">Just dice</button></div><button id="snd"></button><button id="quit">New game</button></div>
+ <div class="top"><div class="seg" role="group" aria-label="Mode"><button data-solo="0">Full game</button><button data-solo="1">Just dice</button></div><button data-settings>Settings</button><button id="quit">New game</button></div>
  <div id="stage"><div id="table"></div><div id="dice"></div><canvas id="cv" hidden></canvas><button id="roll" aria-labelledby="hint turn"><span id="hint">Swipe to roll</span></button><div id="yell" hidden></div></div>
  <div><div id="msg" aria-live="polite"></div><div class="seg" id="cnt" role="group" aria-label="How many dice"><button data-n="1">1 die</button><button data-n="2">2 dice</button><button data-n="3">3 dice</button></div><div id="turn"></div></div>
 </main>
 <dialog id="win"><h2 id="wh"></h2><p id="wp"></p><button id="again" class="go">Play again</button><button id="edit">Change players</button></dialog>
 <dialog id="ask"><h2>End this game?</h2><p>The chips go back and you return to the player list.</p><button id="yes" class="go">End game</button><button id="no">Keep playing</button></dialog>
+<dialog id="set" aria-labelledby="sth"><h2 id="sth">Settings</h2>
+ <h3 id="nah">Narrator</h3><div class="seg" role="group" aria-labelledby="nah"><button data-voice="normal">Normal</button><button data-voice="boston">Boston</button></div><p id="vs" aria-live="polite"></p>
+ <h3 id="soh">Sound</h3><div class="seg" role="group" aria-labelledby="soh"><button data-mute="0">On</button><button data-mute="1">Off</button></div>
+ <button id="done" class="go">Done</button></dialog>
 
-<script src="voice.js" async></script>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='lrc-game-v1',calm=matchMedia('(prefers-reduced-motion:reduce)');
@@ -104,7 +109,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const die=f=>`<div class="die" style="--f:${DIE[f]}" role="img" aria-label="${{L:'Left',R:'Right',C:'Center'}[f]||'Keep'}">${f==='.'?'<i></i>':f}</div>`;
 const rand=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const rnd=(a,b)=>a+Math.random()*(b-a);
-let S={names:['Player 1','Player 2','Player 3','Player 4'],wins:{},g:null,mute:false,solo:false,n:3},busy=false,free={last:null},settled=null,D3=null;
+let S={names:['Player 1','Player 2','Player 3','Player 4'],wins:{},g:null,mute:false,solo:false,n:3,voice:'normal'},busy=false,free={last:null},settled=null,D3=null;
 
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const valid=s=>s&&Array.isArray(s.names)&&s.names.length>=3;
@@ -118,8 +123,15 @@ function play(g,faces){
 }
 const xy=i=>{const a=Math.PI/2+i*2*Math.PI/S.names.length;return[50+Math.cos(a)*38,50+Math.sin(a)*41]};
 
-/* ---- the narrator: recorded with a Boston accent in voice.js, which holds each line and common first names as a clip.
-   say() takes a list of clips and plays them back to back. Without voice.js the browser's own voice reads the same words. ---- */
+/* ---- the narrator: S.voice is 'normal' or 'boston'.
+   Normal is a live voice: Claude's where the page is offered it, otherwise the device's own.
+   Boston is recorded: voice.js (3 MB, loaded only when picked) holds each line and common first names as a clip,
+   and say() plays a list of clips back to back. If a clip is missing the normal voice reads the same words. ---- */
+let tts=null,boston=null;
+Promise.resolve(window.claude?.use?.('tts')).then(t=>{tts=t||null}).catch(()=>{});
+function loadBoston(){
+  return boston=boston||new Promise((ok,no)=>{const e=document.createElement('script');e.src='voice.js';e.onload=()=>window.LRCVoice?ok():no();e.onerror=()=>{boston=null;e.remove();no()};document.head.append(e)});
+}
 let ac=null,turn=0,live=[];
 const cache=new Map();
 const clip=k=>{
@@ -127,23 +139,31 @@ const clip=k=>{
     cache.set(k,new Promise((ok,no)=>ac.decodeAudioData(u.buffer,ok,no)));if(cache.size>60)cache.delete(cache.keys().next().value)}
   return cache.get(k);
 };
-const words=list=>list.map(k=>k.replace(/^@/,'')).join(' ');
+// "@Mario" is a name: read with a comma, a full stop, or nothing, as the words around it need.
+const words=list=>list.map((k,i)=>k[0]!=='@'?k:k.slice(1)+(/over to$/.test(list[i-1]||'')||!list[i+1]?'.':/^[a-z]/.test(list[i+1])?'':',')).join(' ');
 function browserSay(text){
   try{const v=window.speechSynthesis;if(!v)return;v.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=1.1;v.speak(u)}catch{}
 }
-const ready=list=>window.LRCVoice&&ac&&list.every(k=>LRCVoice[k]);
+function liveSay(text){
+  if(tts)tts.speak(text,{rate:1.12}).catch(e=>{
+    if(e?.code==='not_granted')tts=null;
+    else if(e?.code==='rate_limited'||e?.code==='unavailable')browserSay(text);
+  });
+  else browserSay(text);
+}
+const ready=list=>S.voice==='boston'&&window.LRCVoice&&ac&&list.every(k=>LRCVoice[k]);
 function prep(list){if(!S.mute&&ready(list))list.forEach(k=>clip(k).catch(()=>{}))}
 async function say(list){
-  if(S.mute)return;hush();const me=turn;
-  if(!ready(list))return browserSay(words(list));
+  if(S.mute)return;const rec=ready(list);hush(!rec);const me=turn; // a new live line replaces the old one by itself
+  if(!rec)return liveSay(words(list));
   try{
     const bufs=await Promise.all(list.map(clip));if(me!==turn||S.mute)return;
     let t=ac.currentTime+.03;
     bufs.forEach((b,i)=>{const n=ac.createBufferSource();n.buffer=b;n.connect(ac.destination);n.start(t);live.push(n);
       t+=b.duration+(list[i][0]==='@'||list[i+1]?.[0]==='@'?.02:.12)});
-  }catch{if(me===turn)browserSay(words(list))}
+  }catch{if(me===turn)liveSay(words(list))}
 }
-function hush(){turn++;live.forEach(n=>{try{n.stop()}catch{}});live=[];try{window.speechSynthesis?.cancel()}catch{}}
+function hush(keepLive){turn++;live.forEach(n=>{try{n.stop()}catch{}});live=[];if(keepLive)return;try{Promise.resolve(tts?.stop()).catch(()=>{})}catch{}try{window.speechSynthesis?.cancel()}catch{}}
 function wake(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}}
 function knock(at,vol){
   if(S.mute||!ac)return;
@@ -269,173 +289,88 @@ function table(g,on){
   document.querySelectorAll('.seat span').forEach((e,i)=>e.textContent=S.names[i]);
 }
 const count=(a,f)=>a.filter(x=>x===f).length;
-const LOSE=['','Losah!','Double losah!','Triple losah!'];
-const YELL=[['Wicked smaht!','Safe, kid!','Wicked good!'],['Losah!','Ya losah!','Wicked losah!'],['Double losah!'],['Triple losah!']];
-// What he can say for each kind of roll: a/b is before/after the name, c1 to c3 centers, d all dots, l/r lefts and rights, lr and lcr mixed.
-const LINES={
-  "c1a": [
-   "Center!",
-   "No suh! Center!",
-   "Oh no! Center!",
-   "Right in the center!",
-   "Center! Oh, brother!"
-  ],
-  "c1b": [
-   "You're a loser, kid!",
-   "Ya wicked loser!",
-   "How d'ya like them apples? Loser!",
-   "What are ya, from New York? Loser!",
-   "Nice throw, loser!",
-   "Ya couldn't park a car in an empty lot! Loser!",
-   "Loser! My grandmother rolls harder than that!",
-   "Loser! That's worse than the traffic on Storrow Drive!",
-   "Loser! Somebody get this kid a chowder!",
-   "What a loser! Go sit in the car!"
-  ],
-  "c2a": [
-   "Two centers!",
-   "Two in the center!",
-   "Center, and another center!"
-  ],
-  "c2b": [
-   "You're a wicked double loser!",
-   "Are ya kidding me? Double loser!",
-   "Double loser! That's a wicked bad roll, guy!",
-   "Double loser! Go cry in your chowder!",
-   "Double loser! That's a parking ticket and a tow!",
-   "Double loser! Worse than a snow storm in April!"
-  ],
-  "c3a": [
-   "Three centers! Holy chowder!",
-   "Three centers! No way!",
-   "All center! Oh man, kid!"
-  ],
-  "c3b": [
-   "You're a triple loser, kid!",
-   "Triple loser! You're the loser of the whole harbor!",
-   "Triple loser! That was a wicked disaster!",
-   "Triple loser! They're gonna put your picture up at Fenway Park!"
-  ],
-  "da": [
-   "All dots!",
-   "Nothing but dots!",
-   "Dots, all of them!"
-  ],
-  "db": [
-   "Wicked smart!",
-   "Wicked good roll, kid!",
-   "Safe at home, just like at Fenway Park!",
-   "That's like finding a parking spot in the North End!",
-   "Nothing but green lights, all the way to Dorchester!",
-   "You're hotter than a bowl of chowder!",
-   "Wicked awesome! Hold on to those chips!"
-  ],
-  "l1": [
-   "Hang a left, kid!",
-   "Left! Down by the harbor!",
-   "Lefty! Just like Big Papi!",
-   "A left turn, and no blinker!"
-  ],
-  "r1": [
-   "Hang a right, at the Dunkies!",
-   "Right! Straight to Charlestown!",
-   "A right turn! Mind the parked cars!",
-   "Right it is, guy!"
-  ],
-  "l2": [
-   "Two lefts! Bang a U-ey!",
-   "Two lefts! You lost, kid?",
-   "Two lefts! Around the block for parking!"
-  ],
-  "r2": [
-   "Two rights! You missed the exit, guy!",
-   "Two rights! Bang a U-ey!",
-   "Two rights! That's the long way to Worcester!"
-  ],
-  "l3": [
-   "Three lefts! You're stuck in the rotary, kid!",
-   "Three lefts! Get out of the rotary!",
-   "Three lefts! There goes your whole order!"
-  ],
-  "r3": [
-   "Three rights! That makes a left, kid!",
-   "Three rights! You're driving in circles, guy!",
-   "Three rights! Wicked wrong!"
-  ],
-  "lr": [
-   "One each way! It splits, like the Red Line!",
-   "Left and right! Make up your mind, kid!",
-   "Both ways! Everybody gets a chowder!",
-   "Left and right! You're all over the road, guy!"
-  ],
-  "lcr": [
-   "One of each! You hit for the cycle, kid!",
-   "Left, right and center! The whole tour of Boston!"
-  ],
-  "n": [
-   "You're up, kid!",
-   "Get over here!",
-   "Let's go!",
-   "Your turn. Don't choke!",
-   "Step up to the plate!",
-   "Show them how we do it in Southie!",
-   "You're next, guy!",
-   "Roll it hard, kid!"
-  ],
-  "again": [
-   "Go again, kid!",
-   "Still your turn, guy!",
-   "One more time!",
-   "Nobody else has any chips. Go again!"
-  ],
-  "win1": [
-   "Game over!",
-   "That's it, game over!",
-   "Stop the car! Game over!"
-  ],
-  "win2": [
-   "takes the whole pot! Wicked awesome, kid!",
-   "wins the pot! Drinks are on you, at Dunkies!",
-   "wins it all! Get the duck boats, we got a parade!",
-   "is the champ! Better than the Sox in oh four!",
-   "wins the pot! Lobster for everybody!"
-  ],
-  "hi": [
-   "How are ya! Welcome to Left, Right, Center!",
-   "Park the car and pull up a chair! It's Left, Right, Center!",
-   "Hey, how's it going, guys! Left, Right, Center, wicked good game!"
-  ],
-  "go": [
-   "goes first. Swipe the table and let 'er rip!",
-   "goes first. Swipe it hard, kid!",
-   "is up first. Fire it across the table!"
-  ]
-};
+const LOSE={normal:['','Loser!','Double loser!','Triple loser!'],boston:['','Losah!','Double losah!','Triple losah!']};
+const YELL={normal:[['Safe!','All safe!','Nice roll!'],['Loser!','Big loser!','What a loser!'],['Double loser!'],['Triple loser!']],
+  boston:[['Wicked smaht!','Safe, kid!','Wicked good!'],['Losah!','Ya losah!','Wicked losah!'],['Double losah!'],['Triple losah!']]};
+// What the narrator can say for each kind of roll: a/b is before/after the name, c1 to c3 centers, d all dots, l/r lefts and rights, lr and lcr mixed.
+const LINES={normal:{
+  "c1a": [ "Center!", "Right in the center!", "Oh no, center!", "One in the center!" ],
+  "c1b": [ "You're a loser!", "What a loser!", "That makes you a loser!", "Loser! Better luck next time!", "Loser! Say goodbye to that chip!", "Sorry, but you're a loser!", "Big loser!", "Loser! The pot says thank you!" ],
+  "c2a": [ "Two centers!", "Two in the center!", "Center, and center again!" ],
+  "c2b": [ "You're a double loser!", "Double loser! That one hurts!", "Double loser! The pot says thank you twice!", "That makes you a double loser!", "Double loser! What happened there?" ],
+  "c3a": [ "Three centers!", "All three in the center!", "Center, center, center!" ],
+  "c3b": [ "You're a triple loser!", "Triple loser! It doesn't get worse than that!", "Triple loser! That has to be a record!", "Triple loser! Ouch!" ],
+  "da": [ "All dots!", "Nothing but dots!", "Dots all around!" ],
+  "db": [ "Nice roll!", "Lucky you!", "Totally safe!", "Perfect roll!", "What a roll!", "Couldn't ask for better!" ],
+  "l1": [ "Left it is!", "Pass it left!", "Slide one over to the left!", "Off to the left!" ],
+  "r1": [ "Right it is!", "Pass it right!", "Slide one over to the right!", "Off to the right!" ],
+  "l2": [ "Two lefts!", "Double left!", "Somebody on the left is happy!" ],
+  "r2": [ "Two rights!", "Double right!", "Somebody on the right is happy!" ],
+  "l3": [ "Three lefts! There they go!", "Triple left!", "Everything goes left!" ],
+  "r3": [ "Three rights! There they go!", "Triple right!", "Everything goes right!" ],
+  "lr": [ "Both ways!", "Left and right!", "Something for both sides!", "One each way!" ],
+  "lcr": [ "One of each!", "Left, right and center! The full set!", "A little bit of everything!" ],
+  "n": [ "You're up!", "Your turn!", "You're next!", "Go ahead!", "Let's see it!", "Your roll!", "Give it a throw!" ],
+  "again": [ "Go again!", "Still your turn!", "Roll again!", "One more time!" ],
+  "win1": [ "Game over!", "That's the game!", "And that's it!" ],
+  "win2": [ "wins the pot!", "takes the whole pot! Congratulations!", "is the winner!", "wins it all! Well done!" ],
+  "hi": [ "Welcome to Left, Right, Center!", "Let's play Left, Right, Center!", "Here we go! Left, Right, Center!" ],
+  "go": [ "goes first. Swipe across the table to throw the dice!", "is up first. Give the dice a swipe!", "starts us off. Swipe to roll!" ]
+},
+// every Boston line needs a clip in voice.js under exactly this text
+boston:{
+  "c1a": [ "Center!", "No suh! Center!", "Oh no! Center!", "Right in the center!", "Center! Oh, brother!" ],
+  "c1b": [ "You're a loser, kid!", "Ya wicked loser!", "How d'ya like them apples? Loser!", "What are ya, from New York? Loser!", "Nice throw, loser!", "Ya couldn't park a car in an empty lot! Loser!", "Loser! My grandmother rolls harder than that!", "Loser! That's worse than the traffic on Storrow Drive!", "Loser! Somebody get this kid a chowder!", "What a loser! Go sit in the car!" ],
+  "c2a": [ "Two centers!", "Two in the center!", "Center, and another center!" ],
+  "c2b": [ "You're a wicked double loser!", "Are ya kidding me? Double loser!", "Double loser! That's a wicked bad roll, guy!", "Double loser! Go cry in your chowder!", "Double loser! That's a parking ticket and a tow!", "Double loser! Worse than a snow storm in April!" ],
+  "c3a": [ "Three centers! Holy chowder!", "Three centers! No way!", "All center! Oh man, kid!" ],
+  "c3b": [ "You're a triple loser, kid!", "Triple loser! You're the loser of the whole harbor!", "Triple loser! That was a wicked disaster!", "Triple loser! They're gonna put your picture up at Fenway Park!" ],
+  "da": [ "All dots!", "Nothing but dots!", "Dots, all of them!" ],
+  "db": [ "Wicked smart!", "Wicked good roll, kid!", "Safe at home, just like at Fenway Park!", "That's like finding a parking spot in the North End!", "Nothing but green lights, all the way to Dorchester!", "You're hotter than a bowl of chowder!", "Wicked awesome! Hold on to those chips!" ],
+  "l1": [ "Hang a left, kid!", "Left! Down by the harbor!", "Lefty! Just like Big Papi!", "A left turn, and no blinker!" ],
+  "r1": [ "Hang a right, at the Dunkies!", "Right! Straight to Charlestown!", "A right turn! Mind the parked cars!", "Right it is, guy!" ],
+  "l2": [ "Two lefts! Bang a U-ey!", "Two lefts! You lost, kid?", "Two lefts! Around the block for parking!" ],
+  "r2": [ "Two rights! You missed the exit, guy!", "Two rights! Bang a U-ey!", "Two rights! That's the long way to Worcester!" ],
+  "l3": [ "Three lefts! You're stuck in the rotary, kid!", "Three lefts! Get out of the rotary!", "Three lefts! There goes your whole order!" ],
+  "r3": [ "Three rights! That makes a left, kid!", "Three rights! You're driving in circles, guy!", "Three rights! Wicked wrong!" ],
+  "lr": [ "One each way! It splits, like the Red Line!", "Left and right! Make up your mind, kid!", "Both ways! Everybody gets a chowder!", "Left and right! You're all over the road, guy!" ],
+  "lcr": [ "One of each! You hit for the cycle, kid!", "Left, right and center! The whole tour of Boston!" ],
+  "n": [ "You're up, kid!", "Get over here!", "Let's go!", "Your turn. Don't choke!", "Step up to the plate!", "Show them how we do it in Southie!", "You're next, guy!", "Roll it hard, kid!" ],
+  "again": [ "Go again, kid!", "Still your turn, guy!", "One more time!", "Nobody else has any chips. Go again!" ],
+  "win1": [ "Game over!", "That's it, game over!", "Stop the car! Game over!" ],
+  "win2": [ "takes the whole pot! Wicked awesome, kid!", "wins the pot! Drinks are on you, at Dunkies!", "wins it all! Get the duck boats, we got a parade!", "is the champ! Better than the Sox in oh four!", "wins the pot! Lobster for everybody!" ],
+  "hi": [ "How are ya! Welcome to Left, Right, Center!", "Park the car and pull up a chair! It's Left, Right, Center!", "Hey, how's it going, guys! Left, Right, Center, wicked good game!" ],
+  "go": [ "goes first. Swipe the table and let 'er rip!", "goes first. Swipe it hard, kid!", "is up first. Fire it across the table!" ]
+}};
 // Goes through all the lines of a kind in a random order before any comes back.
 const bags={};
-function pick(k,from=LINES[k]){
-  let b=bags[k];if(!b?.length){b=bags[k]=from.map((_,i)=>i).sort(()=>Math.random()-.5);if(b.length>1&&b[b.length-1]===bags[k+'!'])b.unshift(b.pop())}
+function pick(k,from=LINES[S.voice][k]){
+  k=S.voice+k;  let b=bags[k];if(!b?.length){b=bags[k]=from.map((_,i)=>i).sort(()=>Math.random()-.5);if(b.length>1&&b[b.length-1]===bags[k+'!'])b.unshift(b.pop())}
   return from[bags[k+'!']=b.pop()];
 }
-// A name has a clip if it is a common one ("Mario 2" uses "Mario"); if not, he says the line without it.
+// The normal voice can say any name. In Boston a name has a clip if it is a common one ("Mario 2" uses "Mario"); if not, he says the line without it.
 function nameClip(i){
+  if(S.voice!=='boston')return'@'+S.names[i];
   const n=S.names[i].normalize('NFD').replace(/[^\p{L}\d ]/gu,'').toLowerCase().trim();
   if(!window.LRCVoice)return'@'+S.names[i];
   return[n,n.replace(/ \d+$/,''),n.split(' ')[0]].map(x=>'@'+x).find(x=>LRCVoice[x]);
 }
-const quip=(l,r)=>l+r===0?null:l&&r?'lr':(l?'l':'r')+(l+r);
+const quip=(l,r)=>{
+  if(!l||!r)return pick((l?'l':'r')+(l+r));
+  let q;do q=pick('lr');while(l!==r&&/^One each/.test(q));return q;
+};
 function told({t,faces}){
   const n=S.names.length,k=f=>count(faces,f),p=[];
   if(k('L'))p.push(`${k('L')} to ${S.names[(t+1)%n]}`);
   if(k('R'))p.push(`${k('R')} to ${S.names[(t+n-1)%n]}`);
   if(k('C'))p.push(`${k('C')} to the pot`);
-  return S.names[t]+(p.length?' passed '+p.join(', ')+'.':' kept every chip.')+(k('C')?' '+LOSE[k('C')]:'');
+  return S.names[t]+(p.length?' passed '+p.join(', ')+'.':' kept every chip.')+(k('C')?' '+LOSE[S.voice][k('C')]:'');
 }
 function spoken(g){
   const{t,faces}=g.last,n=S.names.length,me=nameClip(t),c=count(faces,'C'),l=count(faces,'L'),r=count(faces,'R'),p=[];
   if(c){p.push(pick(`c${c}a`),me,pick(`c${c}b`))}
-  else if(!l&&!r){p.push(pick('da'),me,pick('db'),'Ya keep everything.')}
-  else p.push(pick(quip(l,r)));
+  else if(!l&&!r){p.push(pick('da'),me,pick('db'),S.voice==='boston'?'Ya keep everything.':'You keep everything.')}
+  else p.push(quip(l,r));
   const pass=(k,dir,to)=>{if(!k)return;const w=`${['','One chip','Two chips','Three chips'][k]} ${dir}`,who=nameClip(to);if(who)p.push(w+', over to',who);else p.push(w.replace(' '+dir,', to the '+dir+'.'))};
   pass(l,'left',(t+1)%n);pass(r,'right',(t+n-1)%n);
   if(g.won!=null){const w=nameClip(g.won);p.push(pick('win1'),w||'We got a winner!');if(w)p.push(pick('win2'))}
@@ -445,11 +380,12 @@ function spoken(g){
 }
 function spokenFree(faces){
   const w=faces.map(f=>({L:'left',R:'right',C:'center','.':'dot'})[f]).join(', '),c=count(faces,'C'),l=count(faces,'L'),r=count(faces,'R');
-  return[w[0].toUpperCase()+w.slice(1)+'.',...(c&&l&&r?[pick('lcr')]:[]),c?pick(`c${c}b`):l||r?pick(quip(l,r)):pick('db')];
+  return[w[0].toUpperCase()+w.slice(1)+'.',...(c&&l&&r?[pick('lcr')]:[]),c?pick(`c${c}b`):l||r?quip(l,r):pick('db')];
 }
-const sndLabel=()=>{$('snd').textContent=S.mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!S.mute)};
+const press=(a,on)=>document.querySelectorAll(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[a]===on));
+const settings=()=>{press('voice',S.voice);press('mute',S.mute?'1':'0')};
 function show(){
-  const g=S.g,solo=S.solo;$('setup').hidden=solo||!!g;$('game').hidden=!solo&&!g;sndLabel();
+  const g=S.g,solo=S.solo;$('setup').hidden=solo||!!g;$('game').hidden=!solo&&!g;settings();
   $('game').className=solo?'solo':'';$('quit').hidden=solo;$('cnt').hidden=!solo;
   document.querySelectorAll('[data-solo]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.solo==='1')===solo));
   document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===S.n));
@@ -479,7 +415,7 @@ function begin(){
   S.names=S.names.map((n,i)=>{n=n.trim()||'Player '+(i+1);seen[n]=(seen[n]||0)+1;return seen[n]>1?n+' '+seen[n]:n});
   S.g={c:S.names.map(()=>3),pot:0,t:rand(S.names.length),last:null,won:null};
   wake();save();show();scrollTo(0,0);
-const w=nameClip(S.g.t);
+  const w=nameClip(S.g.t);
   say(w?[pick('hi'),w,pick('go')]:[pick('hi'),"Swipe the table and let 'er rip!"]);
 }
 async function yell(text,safe){
@@ -490,7 +426,7 @@ async function yell(text,safe){
 // Just dice: say what each die shows, nothing else to keep track of.
 function called(faces){
   const t=faces.map(f=>({L:'left',R:'right',C:'center','.':'dot'})[f]).join(', '),c=count(faces,'C');
-  return t[0].toUpperCase()+t.slice(1)+'.'+(c?' '+LOSE[c]:'');
+  return t[0].toUpperCase()+t.slice(1)+'.'+(c?' '+LOSE[S.voice][c]:'');
 }
 async function tumble(faces,toss,g){
   if(calm.matches)lay(g);
@@ -504,7 +440,7 @@ async function tumble(faces,toss,g){
 }
 async function react(faces){
   const c=count(faces,'C');
-  if(c){womp();await yell(pick('y'+c,YELL[c]))}else if(!faces.some(f=>f!=='.'))await yell(pick('y0',YELL[0]),true);
+  if(c){womp();await yell(pick('y'+c,YELL[S.voice][c]))}else if(!faces.some(f=>f!=='.'))await yell(pick('y0',YELL[S.voice][0]),true);
 }
 // A plain tap (or the keyboard) is a gentle throw from the player's side of the table.
 const gentle=([x,y])=>({x,y,dx:50-x,dy:50-y,p:.12});
@@ -574,7 +510,19 @@ addEventListener('pointerup',e=>{
 $('roll').onclick=()=>{if(swiped){swiped=false;return}roll()};
 document.querySelectorAll('[data-solo]').forEach(b=>b.onclick=()=>{const on=b.dataset.solo==='1';if(busy||on===S.solo)return;hush();S.solo=on;settled=null;save();show();scrollTo(0,0)});
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{if(busy||+b.dataset.n===S.n)return;S.n=+b.dataset.n;free={last:null};save();show()});
-$('snd').onclick=()=>{S.mute=!S.mute;if(S.mute)hush();else wake();save();sndLabel()};
+document.querySelectorAll('[data-settings]').forEach(b=>b.onclick=()=>{$('vs').textContent='';settings();$('set').showModal()});
+$('done').onclick=()=>$('set').close();
+$('set').addEventListener('close',()=>{if(!busy)show()});
+document.querySelectorAll('[data-mute]').forEach(b=>b.onclick=()=>{S.mute=b.dataset.mute==='1';if(S.mute)hush();else wake();save();settings()});
+document.querySelectorAll('[data-voice]').forEach(b=>b.onclick=async()=>{
+  const v=b.dataset.voice;S.voice=v;wake();hush();save();settings();
+  if(v==='boston'&&!window.LRCVoice){
+    $('vs').textContent='Loading his voice…';
+    try{await loadBoston();$('vs').textContent=''}catch{$('vs').textContent="His voice didn't load. Check your connection and try again.";S.voice='normal';save();settings();return}
+    if(S.voice!==v)return;
+  }
+  say([pick('hi')]);
+});
 $('again').onclick=()=>{$('win').close();begin()};
 const leave=()=>{hush();$('win').close();$('ask').close();S.g=null;save();show()};
 $('edit').onclick=leave;$('yes').onclick=leave;$('no').onclick=()=>$('ask').close();
@@ -583,7 +531,9 @@ $('win').addEventListener('cancel',e=>e.preventDefault());
 const boot=d=>{
   let s=d&&d.S;
   if(!valid(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
-  if(valid(s))S={wins:{},g:null,mute:false,solo:false,n:3,...s};
+  if(valid(s))S={wins:{},g:null,mute:false,solo:false,n:3,voice:'normal',...s};
+  if(!LINES[S.voice])S.voice='normal';
+  if(S.voice==='boston')loadBoston();
   show();
 };
 const hot=window.claude?.hot;

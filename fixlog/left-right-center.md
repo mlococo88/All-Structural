@@ -44,3 +44,12 @@
 - **Adding a line:** it needs a clip in voice.js under exactly the same text.
 - **Not changed:** rules, odds, storage. No new library.
 - **Check case:** every text in `LINES` is a key of `LRCVoice`; a full game and 60 Just dice rolls play with no fallback to the browser voice.
+
+## 2026-12-26 — PR: claude/lrc-narrator-setting — narrator setting, Normal by default   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** make the Boston accent a setting; the default is the normal voice from before.
+- **Where:** new Settings dialog (`#set`), opened by the Settings buttons on the player list and in the game's top bar; `loadBoston()`, `liveSay()`, `words()`, `ready()`, `LINES`, `LOSE`, `YELL`, `pick()`, `nameClip()`.
+- **Before:** Boston only; a Sound on / off button in the top bar. **After:** Narrator Normal / Boston and Sound On / Off, both in Settings. Normal is the live voice used before the recordings (the device's own voice on the site), with its own plain lines, several for each kind of roll, and "Loser!" banners. Boston keeps its recorded clips, lines and "Losah!" banners.
+- **Loading:** `voice.js` (3 MB) is loaded only when Boston is picked. If it does not load, the setting goes back to Normal with a message.
+- **Also fixed:** "One each way!" is now said only when as many chips go left as right.
+- **Storage:** `lrc-game-v1` gains one optional field, `voice` ('normal' or 'boston', default 'normal'); older saves load unchanged.
+- **Check case:** open with an older save: names kept, narrator Normal, voice.js not requested. Pick Boston: it greets you; reload: still Boston.
