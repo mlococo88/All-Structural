@@ -1,11 +1,11 @@
-/* The look of the films made of old pictures (film.html and amanda.html), over film.css: dark warm paper, no plates, words over the pictures. */
+/* The look of the films made of old pictures (gino.html, maria.html and amanda.html), over film.css: dark warm paper, no plates, words over the pictures. */
 body,#stage{background:#17120d;color:#f6ecd8}
 #art:after{content:"";position:absolute;inset:0;background:radial-gradient(115% 95% at 50% 45%,#0000 55%,#0a0603a6);pointer-events:none}
 #when{background:none;padding:0 0 0 14px;text-shadow:0 1px 3px #000c,0 0 18px #000a}
 #when b{font-size:clamp(26px,3vw,44px)}#when span{margin-top:4px}
 #when.d,#when.m,#when.b{border-left:3px solid #d8b56a}#when.m{border-color:#9fb8c9}#when.b{border-color:#f6ecd8}
 #art .credit,#art .who,#art .chap{position:absolute;z-index:1;opacity:0;pointer-events:none;text-shadow:0 1px 3px #000d,0 0 16px #000b}
-#art .credit{right:max(24px,env(safe-area-inset-right));bottom:max(196px,25vh);max-width:min(60vw,560px);text-align:right;font-size:15px;line-height:1.35;color:#f1e4c9}
+#art .credit{right:max(24px,env(safe-area-inset-right));bottom:max(196px,25vh);max-width:min(60vw,620px);text-align:right;font-size:15px;line-height:1.35;color:#f1e4c9}
 #art .who{left:max(24px,env(safe-area-inset-left));bottom:max(190px,24.5vh);max-width:46vw}
 #art .who b{display:block;font-weight:normal;font-size:clamp(22px,2.4vw,36px);line-height:1.15}
 #art .who span{display:block;margin-top:4px;font-size:clamp(15px,1.4vw,20px);font-style:italic}

@@ -1,4 +1,4 @@
-/* The drawing kit of the family films: every scene in film-scenes.js and solanto-scenes.js is made of these pieces.
+/* The drawing kit of the family films: every scene in solanto-scenes.js is made of these pieces.
    Drawings fill x -300 to 1900, y 0 to 1250. Phones show only the middle, so the subject stays between x 500 and 1100, and above y 890. */
 (function(){
 var C={ink:'#15203b',blue:'#1f4aa8',deep:'#12306f',teal:'#2a8f9c',sky:'#8fc7dd',lemon:'#ffc93c',red:'#d8402f',cream:'#fff3d6',sand:'#e9c27a',olive:'#6b7f3a',rose:'#f08a6b',night:'#0e1a3d',skin:'#c98a5e',wood:'#8a5a33'};
