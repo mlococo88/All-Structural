@@ -141,7 +141,7 @@ var art={
  r13:{"shots":[["forge",0,0],["peppino",0,3.4],["a1",1,0.6],["gabriele2",1,4.4],["wedding",3,0.2]]},
  r14:{"shots":[["castle2",0,0],["bombs",1,0],["moon",2,0.2],["street",3,-0.2]]},
  r15:{"shots":[["craftsman",0,0],["m_back",1,-0.2]]},
- r16:{"shots":[["messina",0,0],["m_lic",1,-0.2],["mario",2,0.2],["malta",3,2.2],["rita2",4,-0.2]],"who":[[0,"Mario Peritore","Maria's father"]],"chap":"The man from Licata"},
+ r16:{"shots":[["messina",0,0],["m_lic",1,-0.2],["mario",2,0.2],["malta",3,1.8],["rita2",4,-0.2]],"who":[[0,"Mario Peritore","Maria's father"]],"chap":"The man from Licata"},
  r17:{"shots":[["carriages",0,0],["castle",2,-0.2]]},
  r18:{"shots":[["franca",0,0],["glodock",2,-0.4],["m_glo",3,-0.2]],"chap":"The last crossing"},
  r19:{"shots":[["mimma",0,0],["rita3",1,0.2],["postcard",2,0],["banks",3,-0.2]]},
