@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Family tree posters</title>
+<link rel="stylesheet" href="poster-fonts.css">
+<style>
+:root{--ink:#1f2e38;--rose:#a3195b}
+*{box-sizing:border-box}
+body{margin:0;background:#cfe0e6;color:var(--ink);font:18px/1.5 "Poster Sans",sans-serif}
+header{max-width:1100px;margin:0 auto;padding:18px 16px 6px}
+h1{font:400 34px/1.15 "Poster Fell",serif;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+a{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font:700 17px "Poster Sans",sans-serif;min-height:46px;padding:8px 16px;border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+#save{background:var(--rose);border-color:var(--rose);color:#fff}#save:disabled{opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid #1f6fa8;outline-offset:2px}
+#sheet{margin:10px auto 30px;width:min(100%,1700px);overflow:auto;background:#fff;box-shadow:0 2px 14px #1f2e3855}
+#sheet svg{display:block;width:100%;height:auto}
+#sheet.big svg{width:3400px;max-width:none}
+#state{font-style:italic}
+svg text{font-family:"Poster Sans",sans-serif;fill:#1f2e38}
+.nm{font-weight:700;paint-order:stroke;stroke:#fffef9;stroke-width:4.5px;stroke-linejoin:round;stroke-opacity:.9}
+.nm.q{font-style:italic;font-weight:400}.nm.dt,.nm .dt{font-weight:400}.nm.in{fill:#fdf3d8;stroke:none}
+.water{font-family:"Poster Fell",serif;font-style:italic;fill:#4b8aa3}.landn{font-family:"Poster Fell",serif;fill:#8a7238}
+.town{font-size:21px;font-style:italic;fill:#a3195b;paint-order:stroke;stroke:#fffef9;stroke-width:4px;stroke-opacity:.85}
+.deg{font-size:13px;fill:#1f2e38}
+.gen{font-style:italic;fill:#a3195b}
+.title{font-family:"Poster Fell",serif;paint-order:stroke;stroke:#fffef9;stroke-width:9px;stroke-opacity:.75;stroke-linejoin:round}
+.sub{font-size:28px;paint-order:stroke;stroke:#fffef9;stroke-width:5px;stroke-opacity:.8}
+.credit{font-size:17px;font-style:italic;paint-order:stroke;stroke:#fffef9;stroke-width:4px;stroke-opacity:.8}
+.key{font-size:20px;paint-order:stroke;stroke:#fffef9;stroke-width:4px;stroke-opacity:.8}
+.root{font-family:"Poster Fell",serif;font-size:62px;paint-order:stroke;stroke:#fffef9;stroke-width:7px;stroke-opacity:.85;stroke-linejoin:round}
+.port{font-size:23px;font-style:italic;fill:#a3195b;paint-order:stroke;stroke:#fffef9;stroke-width:4px;stroke-opacity:.85}
+.cap{font-size:15px;font-style:italic;paint-order:stroke;stroke:#fffef9;stroke-width:4px;stroke-opacity:.92}
+@page{size:34in 22in;margin:0}
+@media print{html,body{background:#fff;width:34in;height:22in;overflow:hidden}header{display:none}#sheet,#sheet.big{width:34in;height:22in;margin:0;box-shadow:none;overflow:hidden}#sheet svg,#sheet.big svg{width:34in;height:22in}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header>
+<h1>Family tree posters</h1>
+<p>Each one is 34 by 22 inches. To get a file for the printer, open this page on a computer, pick a poster, wait for the photos, then press the button and choose Save as PDF. The paper size is already set.</p>
+<div class="row" id="pick"><button type="button" data-id="dad">Gino's side</button><button type="button" data-id="mom">Maria's side</button><button type="button" data-id="amanda">Amanda's side</button></div>
+<div class="row"><button type="button" id="save" disabled>Print or save as PDF</button><button type="button" id="zoom" aria-pressed="false">Actual size</button></div>
+<p id="state" role="status">Drawing the poster.</p>
+<p><a href="index.html">Back to the family tree</a></p>
+</header>
+<div id="sheet" tabindex="0" aria-label="The poster"></div>
+<script src="people.js"></script>
+<script src="places.js"></script>
+<script src="film-scenes.js"></script>
+<script>window.PosterFilms={g:window.FamilyFilm}</script>
+<script src="amanda-scenes.js"></script>
+<script>window.PosterFilms.a=window.FamilyFilm</script>
+<script src="poster-map.js"></script>
+<script src="poster.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},B=[].slice.call(document.querySelectorAll('#pick button')),ids=B.map(function(b){return b.dataset.id});
+function pick(id){B.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.id===id)});$('save').disabled=true;document.title=window.FamilyPoster.SETS[id].title+', poster';
+ window.FamilyPoster.draw(id,$('sheet'),function(n,of,done,got){$('state').textContent=done?(got<of?got+' of '+of+' photos loaded. The others did not answer, so the poster leaves them out.':'The photos are in.')+' Ready to print.':'Loading photos: '+n+' of '+of+'.';$('save').disabled=!done})}
+B.forEach(function(b){b.onclick=function(){history.replaceState(null,'','#'+b.dataset.id);pick(b.dataset.id)}});
+$('save').onclick=function(){window.print()};
+$('zoom').onclick=function(){var on=$('sheet').classList.toggle('big');this.setAttribute('aria-pressed',on)};
+var first=location.hash.slice(1);if(ids.indexOf(first)<0)first=ids[0];
+Promise.all(['400 20px "Poster Sans"','700 20px "Poster Sans"','italic 400 20px "Poster Sans"','400 20px "Poster Fell"','italic 400 20px "Poster Fell"'].map(function(f){return document.fonts.load(f)})).then(function(){pick(first)},function(){pick(first)});
+})();
+</script>
+</body>
+</html>
