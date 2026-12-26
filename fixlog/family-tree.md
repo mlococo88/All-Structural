@@ -285,3 +285,13 @@
 - **Not checked by eye:** the pictures themselves, since the workspace can't open those sites. A picture that doesn't load leaves its caption as a link.
 - **Looked for and not found:** a portrait of Jacques "Jake" Pellerin (the page has a placeholder). Find a Grave, WikiTree and Newspapers.com pages could not be opened from here.
 - **Check case:** Alfred Napoleon Brown's card shows one old paper; Catherine de Baillon's shows five.
+
+## 2026-12-26 — PR: claude/family-tree-posters — three posters to print, 34 by 22 inches   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** "Can we make posters of these trees, something that I could printer on a 34x22 sheet? I want them to look cool, maybe some photos to fill some blank space?"
+- **New files:** `poster.html` (the page: pick a poster, wait for the photos, print or save as PDF), `poster.js` (the drawing), `poster-map.js` (coastlines, lakes and rivers cut from Natural Earth 10m, public domain), `poster-fonts.css` (Alegreya Sans and IM Fell Great Primer, both under the SIL Open Font License, embedded). `index.html`: a "To print" link in the "Stories & films" menu.
+- **What is drawn:** one poster each for Gino (`#dad`), Maria (`#mom`) and Amanda (`#amanda`). Each is a sea chart with the tree growing out of the home port: Porticello, Tripoli, Gloucester. Parents only, no brothers or sisters. One ring per generation. Amanda's also has the 28 steps from Catherine de Baillon to Charlemagne as knots on a rope along the bottom.
+- **Taken from the tree:** names, dates, counts and dashed lines are read from `people.js` when the page opens, so the page follows the tree by itself. A PDF or a print does not.
+- **Rules used:** a line stops where the next parent link is marked doubtful (`doubt` = 1), because a poster hangs on a wall without its notes. Someone still to be confirmed has a dashed twig. A person reached by two lines is drawn in full once and named again as "also drawn elsewhere".
+- **Photos:** loaded from the sites that hold them, as on the cards, and placed in the largest open spaces at their own shape. One that does not load, or does not fit, is left out. Captions say who each person is on the poster. Not checked by eye: the photos themselves, since the workspace can't open those sites.
+- **Storage:** none.
+- **Check case:** the saved PDF is one page of 2448 by 1584 points, which is 34 by 22 inches. The posters count 118, 17 and 155 ancestors. The smallest lettering is about 8 points (Gino's and Amanda's).
