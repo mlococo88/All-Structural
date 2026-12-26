@@ -251,3 +251,10 @@
 - **Sources disagree on:** the day Catherine died. One local history says she and Jacques died the same day; the record summary used here has them buried on January 28 and 30, 1688.
 - **`places.js`:** Hiers-Brouage, Les Essarts-le-Roi, Rouen, La Chapelle-Thémer, Gonesse, Mantes-la-Jolie.
 - **Check case:** 988 people in the count; Catherine de Baillon's card says Amanda's 9x great-grandmother, Philippe II's says her 24x great-grandfather.
+
+## 2026-12-26 — PR: claude/family-tree-catherine-film — Catherine de Baillon in Amanda's story and film   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** "Yes add", to working Catherine into Amanda's story and film.
+- **Story (`stories.js`, `amanda`, "Two fathers named Ernest"):** two paragraphs after the one on Jacquette Michel: Catherine's crossing in 1669, her marriage to Jacques Miville and the two burials in January 1688; then the line to Philippe II, worded as "If the family trees are right about the steps between". Two sources added.
+- **Film (`amanda-scenes.js`, `amanda-times.js`, `amanda-voice.mp3`, `amanda-music.mp3`):** two new scenes to match, with a map from Dieppe to Quebec, a card listing the steps from Catherine to Marcelline Paradis, and seven old prints from the National Gallery of Art. 50 scenes, 191 sentences. `amanda.html` says about nineteen minutes.
+- **Not checked by eye:** the archive pictures themselves, since the workspace can't open that site. Chosen from the museum's own titles and descriptions.
+- **Check case:** the captions, in order, are the story word for word; the film ends at 18 minutes 43 seconds.
