@@ -258,3 +258,11 @@
 - **Film (`amanda-scenes.js`, `amanda-times.js`, `amanda-voice.mp3`, `amanda-music.mp3`):** two new scenes to match, with a map from Dieppe to Quebec, a card listing the steps from Catherine to Marcelline Paradis, and seven old prints from the National Gallery of Art. 50 scenes, 191 sentences. `amanda.html` says about nineteen minutes.
 - **Not checked by eye:** the archive pictures themselves, since the workspace can't open that site. Chosen from the museum's own titles and descriptions.
 - **Check case:** the captions, in order, are the story word for word; the film ends at 18 minutes 43 seconds.
+
+## 2026-12-26 — PR: claude/family-tree-kings — the kings of France back to Hugh Capet, and the line on to Charlemagne   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** asked why the tree ended at Philippe II; "let's do that. Just the straight lines."
+- **Added (`people.js`, ids `gvk17` to `gvk29`, `gvj17` to `gvj29`, `gvh`, `gvi`):** 31 people, parents only, no brothers or sisters. Louis VII, Louis VI, Philippe I, Henri I, Robert II and Hugh Capet with the queens the line comes through; and from Bertha of Holland, wife of Philippe I, through the counts of Holland to Charlemagne, as the Baillon research group published it (habitant.org, table 2, generations 17 to 29). Dates of the kings from Wikipedia.
+- **Doubtful:** the mother of Ermentrude, daughter of Louis the Stammerer: the published line says Ansgarde, Wikipedia says Adélaïde. The father is the same, so the line isn't affected. Hugh Capet's own descent from Charlemagne through Béatrice de Vermandois is argued over, so it is only mentioned on his card.
+- **`tree.js`, `yr`:** years before 1000 are read now. Before `/\d{4}/`, after `/\b\d{3,4}\b/`. No other date on the site changes (compared for every person).
+- **`places.js`:** Paris, Béthisy-Saint-Pierre, Melun, Reims, Orléans, Compiègne, Ingelheim, Aachen.
+- **Check case:** 1,019 people in the count; Charlemagne's card says 748 to 814, Amanda's 37x great-grandfather; Hugh Capet's says 30x.

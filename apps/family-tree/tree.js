@@ -9,7 +9,7 @@ var KID={},WED={};
 function add(o,k,v){(o[k]=o[k]||[]);if(o[k].indexOf(v)<0)o[k].push(v)}
 Object.keys(P).forEach(function(k){var p=P[k];if(p[7])add(KID,p[7],k);if(p[8])add(KID,p[8],k);if(p[7]&&p[8]){add(WED,p[7],p[8]);add(WED,p[8],p[7])}});
 D.couples.forEach(function(c){add(WED,c[0],c[1]);add(WED,c[1],c[0])});
-function yr(t){var m=/\d{4}/.exec(t);return m?+m[0]:0}
+function yr(t){var m=/\b\d{3,4}\b/.exec(t);return m?+m[0]:0}
 Object.keys(KID).forEach(function(k){KID[k].sort(function(a,b){return (yr(P[a][3])||9999)-(yr(P[b][3])||9999)})});
 function parents(k){return [P[k][7],P[k][8]].filter(Boolean)}
 function kids(k){return KID[k]||[]}
