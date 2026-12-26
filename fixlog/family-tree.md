@@ -266,3 +266,12 @@
 - **`tree.js`, `yr`:** years before 1000 are read now. Before `/\d{4}/`, after `/\b\d{3,4}\b/`. No other date on the site changes (compared for every person).
 - **`places.js`:** Paris, Béthisy-Saint-Pierre, Melun, Reims, Orléans, Compiègne, Ingelheim, Aachen.
 - **Check case:** 1,019 people in the count; Charlemagne's card says 748 to 814, Amanda's 37x great-grandfather; Hugh Capet's says 30x.
+
+## 2026-12-26 — PR: claude/family-tree-catherine-check — checking the steps between Catherine de Baillon and Amanda   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** asked whether the tie to Catherine de Baillon was confirmed, and to check it: "You can take a crack at it yourself."
+- **Confirmed, now with a solid outline (`people.js`):** Jean Miville as the son of Jacques Miville and Catherine de Baillon (Abbé Michaud's families of Rivière-Ouelle, made from the church registers; Tanguay's dictionary; the 1681 census), and Pierre-René Miville as the son of Jean (Tanguay, with his baptism and his 1726 marriage). `gvjm`, `gvmd`, `gvpr`, `gvjq`, `gvcb`, `gqeg`.
+- **Still to confirm:** the parents of Marie-Anne Miville (`gqmm`) and of Marie-Anne Grondin (`gqmg`). Family trees and a copied marriage list agree, but the two marriage records have not been seen: October 6, 1760, Saint-Roch-des-Aulnaies, and November 12, 1781, Sainte-Anne-de-la-Pocatière. Both cards say so.
+- **Corrected:** Marie-Madeleine Dubé was Charles Bouchard's widow when she married Jean on May 13, 1691; the card had that marriage after Jean's death. Jean was born September 5, 1672, in Quebec City.
+- **Added:** 7 brothers and sisters listed in the same sources.
+- **Film:** the note under the list of steps (`amanda-scenes.js`, `c_cath`) now says which are in books made from the registers. The narration is unchanged.
+- **Check case:** 1,026 people in the count; Jean Miville's and Pierre-René Miville's boxes are solid, Marie-Anne Miville's is dashed.
