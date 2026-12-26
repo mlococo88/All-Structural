@@ -231,3 +231,14 @@
 - **Maps:** a line shows from where to where, not the exact course. The map for Mario Peritore shows Licata and Tripoli with no line between them, because nobody wrote down how he got there.
 - **Not checked:** the picture sites cannot be reached from where this was made; framing was tested with stand-ins.
 - **Check case:** the 74 sentences and all labels are the same as before this change.
+
+## 2026-12-26 — PR: claude/family-tree-amanda-research — more of Amanda's family, from Quebec and Cape Cod records   [no engineering calculation]
+- **Why (engineer, 2026-12-26):** "Is there any more research or detail you can do for amandas family, look deep in the archives".
+- **Corrected (`people.js`):** `gpd`, Rita's grandmother, is Démerise Laferrière; Amanda's tree had only her married name. `gpo` is Onésime, born May 10, 1852. Dates and parents added for Antoine Paradis, Marie-Anne Lagacé, Benjamin Bearse and Jane Collins.
+- **Added:** 75 people. Quebec (ids `gq`): the Lagacés back to André Mignier and Jacquette Michel, one of the king's daughters (1668), and the Paradis family back to Pierre Paradis of Mortagne (1604 to 1675). Cape Cod (ids `gc`): the Bearses back to Austin Bearse (the Confidence, 1638), and the Collinses and Doanes back to Deacon John Doane of Plymouth. `places.js`: Kamouraska, Rivière-Ouelle, Saint-Vallier, Île d'Orléans, Plymouth, Île de Ré, Mortagne-au-Perche. `map.js`: France counts as abroad.
+- **Marked doubtful or to confirm:** the father of the younger Gabriel Paradis (assumed); the mother of Hannah Doane; two Lagacé ancestors whose first names were not found. Most Quebec people before 1777 come from other people's trees and have the dashed outline.
+- **Left out:** the story that Austin Bearse married a Native princess, Mary Hyanno. His wife's card says why.
+- **Story and film:** `stories.js`, `amanda`: one paragraph at the end of the first chapter, two in "Two fathers named Ernest", and one sentence there reworded. `amanda-scenes.js`, `amanda-times.js`, `amanda-voice.mp3`, `amanda-music.mp3` made again to match: 48 scenes, 182 sentences, about eighteen minutes.
+- **`tree.js`:** a box for someone whose first name is not known says "(not known)" instead of a cut-off phrase.
+- **Looked for and not found:** Captain Linnehan on a roster of the 11th Massachusetts; the ship Tristram Griffin died on; the parents of Gertrude Perry, Oliver Gossom and Ernest Pellerin (born 1879); more on Reverend John Wagg.
+- **Check case:** 907 people in the count; Jacquette Michel's card says Amanda's 8x great-grandmother.
