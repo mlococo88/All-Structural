@@ -155,3 +155,8 @@
 - **Marked as uncertain on the cards:** Rita's maiden name (her parents are printed as Pellerin too), and whether the Henry "Frenchie" Pellerin in the 1980 strike photo is her husband. That photo is in copyright (UPI, Getty Images), so the card links to the Maine Memory Network page and does not show it.
 - **Left off:** Jake's living brothers and sisters.
 - **Check case:** 485 people; Rita's card shows 1922 to 2016 and her parents.
+
+## 2026-12-25 — PR: claude/family-tree-pellerin-kids — Collette's brothers and sisters, and Henry in the 1980 photo   [no engineering calculation]
+- **Why (engineer, 2026-12-25):** he confirmed that the Henry "Frenchie" Pellerin in the 1980 strike photo is Amanda's grandfather, and asked for Collette's siblings.
+- **Where:** `people.js`: Louise, Suzanne, Gerard, Norman and Francine Pellerin, from their brother Jake's 2022 obituary, with names only because they may be living, and marked to confirm; Henry's card now says he is the man in the photo, which is still linked and not shown (UPI, Getty Images).
+- **Check case:** 490 people; Collette's card lists six brothers and sisters, Jake included.
