@@ -55,7 +55,7 @@ const gh = makeGitHubMock({ token: TOKEN }), other = [];
 await p.route('https://api.github.com/**', async r => { const x = r.request(); const res = gh.handle(x.method(), x.url(), await x.allHeaders(), x.postData()); return r.fulfill({ status: res.status, headers: res.headers, body: res.body }); });
 p.on('request', r => { const u = r.url(); if (!/^(file|data|blob|about):/.test(u) && !u.startsWith('https://api.github.com/') && !/cdnjs|jsdelivr/.test(u)) other.push(u); });
 const ls = k => p.evaluate(k => localStorage.getItem(k), k);
-const keys = () => p.evaluate(() => Object.keys(localStorage).sort());
+const keys = () => p.evaluate(() => Object.keys(localStorage).filter(k => k !== 'bridgeSuite.v1.projectsUI.ps-bridge-app.start').sort());   // RCNT (2026-12-28): not the shared note of the last save / open
 const proj = async () => JSON.parse(await ls('psb2.project.current'));
 const projTab = () => p.evaluate(() => { const t = document.querySelector('#inTabs [data-itab="proj"]'); t && t.click(); });
 const setIn = async (pth, v) => { await projTab(); const sel = `#i_${pth.replace(/\./g, '\\.')}`; await p.fill(sel, String(v)); await p.dispatchEvent(sel, 'change'); };

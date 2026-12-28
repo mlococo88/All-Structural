@@ -197,3 +197,14 @@ Loaded by: see `shared/README.md` (one row per file). Tests: `node tests/engine/
   - B closes (pagehide) → keepalive DELETE of its file, and A's banner goes.
   - Engine: `github-sync-live.test.mjs` (stale after 150 s, two tabs, two browsers with one device name).
 - **Formulas, factors, units, code references:** none.
+
+## 2026-12-28 — PR: claude/recent-all-apps (RCNT) — every tool notes when a project was last saved or opened, for the home page's Recent projects   [storage note and display only; no calculation]
+- **Why (engineer, 2026-12-28):** "I like the recent projects list" (home page, SPLA). Seven lists store no saved time (Base Plate & Anchor, Light Pole & Sign Post, Shallow Foundation, Bridge Substructure Loading, ASCE 7-16, Gusset, the rebar tab), so their projects could not appear there; and no list says when a project was last opened.
+- **Where:** `shared/projects-ui.js`. New function `recentLog(S, tool)` before `startChooser`; `projectBar`: new `rlog` and `noteRecent` after `let st = null;`; `startChooser`: `opened` / `renamed` / `deleted` use `recentLog`.
+- **Before:** `if (st) st.opened(n);`, `if (st) st.renamed(a, b);`, `if (st) st.deleted(n);`, `if (st && !auto) st.opened(name);`: written only for a tool with `ctx.start` (Shallow Foundation Design).
+- **After:** `noteRecent('opened', n)`, `noteRecent('renamed', a, b)`, `noteRecent('deleted', n)`, `if (!auto) noteRecent('opened', name)`: the start chooser when the tool has one, else `recentLog`. An auto-save is not noted (as before).
+- **Saved data (CLAUDE.md §5):** the existing key and format of the start chooser, `bridgeSuite.v1.projectsUI.<tool>.start` = `{ v: 1, recent: [{ n, t }] }` (at most 30), now written for every tool that saves through `projectBar`. No tool's own key or stored project changes. A refused write is ignored.
+- **Tools that load the file:** ASCE7-16 Load Generator, BasePlateAnchorDesigner, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Gusset Plate Rating, Light Pole and Sign Post, Moving Load Generator, Pile Designer, Retaining Wall Designer, Section Property Calculator, Shear and Moment Diagrams, Spread Footing, Steel Beam Design - AISC 15th, Stone Masonry Arch Load Rating, Suspension Bridge Deflection Theory, Timber Beam Check, abutment_calculator, elastomeric_design_module, index, lldf, apps/crane-pick, apps/ps-bridge, apps/steel-bridge.
+- **Governing provision:** none.
+- **Check case:** save a project in Base Plate & Anchor Designer, open the home page: it is the first of Recent projects, "Base Plate & Anchor Designer, today".
+- **Tests:** `home-projects.mjs` (new: every tool noted its two saves; Recent projects shows the last four, "today"); `standard-save.mjs`, `sbd-standard-save.mjs`, `crane-shell.mjs`, `ps-bridge-undo.mjs` and `ps-bridge-library.mjs` list every stored key and now allow this one.

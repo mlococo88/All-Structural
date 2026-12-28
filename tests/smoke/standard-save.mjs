@@ -54,8 +54,8 @@ await p.fill('dialog.spSave .spName', 'Job A'); await p.click('dialog.spSave [da
 assert.deepEqual(await list(), { 'Job A': { span: 40, title: 'Bridge 1' } });
 assert.match(await chip(), /Project: Job A · saved/);
 assert.match(await p.evaluate(() => document.querySelector('.spStat').innerText), /Job A — saved \(\d+:\d\d [AP]M\)\. In this browser ✓/);
-assert.equal(gh.log.length, 0); assert.deepEqual((await keys()).filter(k => !k.startsWith('fixt_')), []);
-ok('Ctrl+S with no open name opens Save as (GitHub disabled while sync is off); saved: chip "saved"; no request, no other key');
+assert.equal(gh.log.length, 0); assert.deepEqual((await keys()).filter(k => !k.startsWith('fixt_')), ['bridgeSuite.v1.projectsUI.fixture-tool.start']);   // RCNT (2026-12-28): the time of the save, for the home page's Recent projects
+ok('Ctrl+S with no open name opens Save as (GitHub disabled while sync is off); saved: chip "saved"; no request, no other key but the note of the save time');
 // 3
 await setSpan(50); assert.match(await chip(), /Job A · unsaved changes/);
 const a0 = asked.length; await p.keyboard.press('Control+s'); await p.waitForTimeout(300);
@@ -142,7 +142,7 @@ await p.click('[data-sp=hlib]'); await p.waitForSelector('#fixtLib[open]'); awai
 assert.ok(await p.evaluate(() => { const d = document.querySelector('#fixtLib'); return d.scrollWidth <= d.clientWidth + 1; }), 'dialog 390');
 await shot(p, 'std-dialog-390');
 assert.equal(errs.length, 0, errs.join(' | '));
-const k8 = await keys(); assert.deepEqual(k8.filter(k => !k.startsWith('fixt_') && !/^bridgeSuite\.v1\.githubSync\.(deviceId|live|presence\.)/.test(k)), ['bridgeSuite.v1.githubSync', 'bridgeSuite.v1.githubSync.tool.fixture-tool']);   // LIVE (2026-11-08): presence keys aside
+const k8 = await keys(); assert.deepEqual(k8.filter(k => !k.startsWith('fixt_') && !/^bridgeSuite\.v1\.githubSync\.(deviceId|live|presence\.)/.test(k)), ['bridgeSuite.v1.githubSync', 'bridgeSuite.v1.githubSync.tool.fixture-tool', 'bridgeSuite.v1.projectsUI.fixture-tool.start']);   // LIVE (2026-11-08): presence keys aside
 ok('reload: the open project found again by content; 390 px: page and dialog do not scroll sideways; no console errors; sync keys only');
 await b.close();
 console.log(`\nALL PASS (${n} steps)`);

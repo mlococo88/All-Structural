@@ -133,7 +133,7 @@ await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
 const after = await p.evaluate(() => [localStorage.getItem('girderdetail_projects_v1'), localStorage.getItem('plateline_projects_v1')]);
 ok(JSON.stringify(after) === JSON.stringify(before) && B.dialogs.some(m => /storage is full/i.test(m)), 'refused write: message shown, both lists as they were');
 const keys = await p.evaluate(() => Object.keys(localStorage).sort().join(', '));
-ok(!/projectsUI|githubSync/.test(keys), 'no new storage key with sync off (' + keys + ')');
+ok(!/githubSync/.test(keys) && !/projectsUI\.(?!steel-bridge-design\.start)/.test(keys), 'no new storage key with sync off but the note of the last save / open (RCNT 2026-12-28) (' + keys + ')');
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await lib(); await p.screenshot({ path: path.join(SHOTS, 'sbd-dialog.png') }); await p.evaluate(() => document.getElementById('gdLibDlg').close()); }
 // HDRS (2026-11-06): the chip opens the modules' Project tab with the card, from Preliminary sizing too (it does not show that tab)
 await p.evaluate(() => gdModGo('pl')); await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('[data-sp=chip]').click()); await p.waitForTimeout(1200);
