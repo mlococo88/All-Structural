@@ -78,6 +78,11 @@ await home.evaluate(() => { location.hash = '#projects'; location.reload(); });
 await home.waitForTimeout(800);
 const before = await snap(home);
 ok(await home.evaluate(() => document.getElementById('projects').open), '#projects opens the panel');
+// RCNT (2026-12-28): every tool's project bar noted the time of the save (bridgeSuite.v1.projectsUI.<tool>.start); the home page's Recent projects = the last saves
+const noted = await home.evaluate(ts => ts.filter(t => { try { return JSON.parse(localStorage.getItem('bridgeSuite.v1.projectsUI.' + t + '.start')).recent.length < 2; } catch (e) { return true; } }), list.map(k => FOLDER[k]));
+ok(!noted.length, 'every tool noted when its projects were saved' + (noted.length ? ' (not: ' + noted.join(', ') + ')' : ''));
+const recent = await home.evaluate(() => [...document.querySelectorAll('#recent a')].map(a => a.querySelector('b').textContent + ' / ' + a.querySelector('span').textContent));
+ok(recent.length === Math.min(4, 2 * list.length) && recent.every(r => /, today$/.test(r)), 'Recent projects: ' + recent.join(' | '));
 const got = await homeRows(home);
 for (const key of list) {
   const t = FOLDER[key], e = expect[t] || [], g0 = got[t] || [];
