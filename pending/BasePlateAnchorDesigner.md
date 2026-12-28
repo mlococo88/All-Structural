@@ -14,6 +14,17 @@ Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log fo
 
 - 2026-12-22: Two inputs could read as a pass and are blocked or fail now: an anchor hole past the plate edge (Bolt Bearing / Tearout −1.00), and a negative grout f'c, grout thickness or air gap. Reopen projects with very tight plate edges.
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **A1, check:** Type `5.5` into f'c (and a couple of other fields) in your own Edge/Chrome; it should stay 5.5. The decimal fix was tested only in headless Chromium. (`fixlog/BasePlateAnchorDesigner.md` D1)
+- **A10, check:** Export to Hilti PROFIS (.pe): open an exported file in PROFIS Engineering. Check it opens (custom f'c; if not, export with "Template grade"), the load signs (compare PROFIS anchor forces with the Anchor Bolts tab), the plate orientation of a non-square plate, and the items listed "select in PROFIS". Example .pe files that would fill the catalog gaps are listed in the fix log. (`fixlog/BasePlateAnchorDesigner.md` X1, BP-X1–X3)
+- ASCE 7-22 snow factors
+- −W combos and rain slot
+- Plate b_eff rule (rec 2l_x)
+- §17.6.2.1.2 interpretation.
+
 ## Open
 
 - 2026-12-22 **[CALC] Column stiffeners in the plate FEA (BPFEA):** the tool has no stiffener inputs, so the plate finite element analysis (and the DG1 thickness check) model a bare column. Stiffeners would need inputs (position, size), a DG1 basis for the thickness check, and stiffener shells in `shared/plate-fea.js`. Not started; no decision needed until a design has them.

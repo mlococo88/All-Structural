@@ -8,6 +8,15 @@ Asked 2026-12-22. Engineer, 2026-12-22: "add the questions to the pending log fo
 
 1. **[CALC] Lane-type legal loads: keep the two trucks exactly 30 ft apart in new projects?** Built 2026-12-22 (fix log MLHX) to match your Steel Bridge rule and AASHTO MBE 4th Ed. 6A.4.4.2.1a, Fig. D6A-5. It lowers the pier moment by up to 10 % (150 + 150 ft: −2701.7 → −2430.2 kip-ft per lane) against trying every spacing of 30 ft and more. Saved projects keep the old rule with a note. Recommended: keep.
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **B7, result changed in the 2026-10-12 sweep, please review** (#151): HS20/H20 lane loading now enveloped with the truck (pier −M 2×100 ft −1516 → −2608 kip-ft). Old HS20 saves keep it off with a warning.
+- Std. Spec. impact loaded length on continuous spans
+- Old HS20 saves lane check (rec leave off).
+- Confirm it should apply CIP slab strip DFs (with warnings) rather than refuse them.
+
 ## Open
 
 ## Notes from other chats

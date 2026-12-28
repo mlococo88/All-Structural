@@ -2,6 +2,16 @@
 
 Open items, decisions for the engineer and notes from other chats for `Stone Masonry Arch Load Rating.html`. Rules and format: [README.md](README.md).
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **B16, result changed in the 2026-10-12 sweep, please review** (#163): Trucks now side by side on barrels ≥ 20 ft (Auto lanes, Art. 3.6.3): default HS20 RF 0.77 → 0.63, old projects too. "1 lane" restores the old numbers.
+- Confirm side-by-side trucks and the Auto lane rule for arches (MassDOT §7.2.7)
+- AREMA impact 0.60 basis
+- Type 3-3 for posting
+- re-run the K-01-001 file.
+
 ## Open
 
 ## Notes from other chats

@@ -8,6 +8,14 @@ Open items, decisions for the engineer and notes from other chats for `Concrete 
 
 - 2026-12-24 (CBOL to DSB, see the fixlog entry): results that change when a saved project is opened again: shear with torsion and stirrups of more than two legs (D/C up to twice as large with 4 legs); compatibility torsion of T-beams (φT_cr larger); more than one layer of bars (spacing of every layer); a T-beam flange wider than 6.3.2.1; compression bars needed for strength without enough ties; AASHTO with f_y above 60 ksi; ASD ratings saved without a live load moment; Development & Splice with coating factor 1.2 and c_b < 3.5d_b, and lengths read from the Bar Schedule for other sizes than the selected one. Reopen designs that relied on these.
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **B13, result changed in the 2026-10-12 sweep, please review** (#140): ACI ε_t ≥ ε_ty + 0.003; #14/#18 hooks lose ψr/ψo = 1.0 (l_dh ×1.6–2.0).
+- Sign off A_ℓ,min (9.6.4.3) and A_v,min trigger (9.6.3.1), both less conservative per 318-19
+- Headed Bar tab (rec yes).
+
 ## Open
 
 ## Notes from other chats

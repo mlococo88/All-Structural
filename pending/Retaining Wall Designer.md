@@ -2,6 +2,14 @@
 
 Open items, decisions for the engineer and notes from other chats for `Retaining Wall Designer.html`. Rules and format: [README.md](README.md).
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **B12, result changed in the 2026-10-12 sweep, please review** (#128): Rock bearing uses linear pressure; ACI base friction default tan(⅔φ).
+- φb 0.45 on rock (rec)
+- w_c in E_c.
+
 ## Open
 
 **RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1 to 10 and γ3 are done (fix log RVWA, RVWB, RVWC), items 11, 12, 14, 17, 28, 30 (RVIR, RVKC, RVK0, RVD4, RVAX, RVPB), and the graphics items 20 to 24 and 29 (RVWG) and 26 (shared-dxf FTIN0). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.

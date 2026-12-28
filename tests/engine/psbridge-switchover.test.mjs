@@ -99,9 +99,9 @@ test('no page links to the old file any more; the app carries no "in development
     assert.ok(!/href=["'][^"']*Prestressed(%20| )Bridge(%20| )Design\.html|psbeam:\s*'Prestressed Bridge Design\.html'|['"`](\.\.\/)*psbeam\.html['"`]/.test(c), `${f}: links to the old file`);
   }
   const app = execFileSync('git', ['ls-files', 'apps/ps-bridge'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(f => f && !/engine\/pbd-/.test(f));
-  const tools = fs.readFileSync(path.join(ROOT, 'tools.html'), 'utf8'), card = tools.slice(tools.indexOf('<section><h2>Bridge suite'), tools.indexOf('<section><h2>Steel Bridge Design'));
-  assert.ok(card.length > 100 && card.includes('apps/ps-bridge/index.html'));
-  for (const [f, c] of app.map(f => [f, code(fs.readFileSync(path.join(ROOT, f), 'utf8'))]).concat([['tools.html (Bridge suite cards)', card]]))
+  const tools = fs.readFileSync(path.join(ROOT, 'tools.html'), 'utf8'), at = tools.indexOf('<a class="card" href="apps/ps-bridge/index.html"'), card = tools.slice(at, tools.indexOf('</a>', at));   // SPLA (2026-12-28): its row on the home page
+  assert.ok(at > 0 && card.length > 100);
+  for (const [f, c] of app.map(f => [f, code(fs.readFileSync(path.join(ROOT, f), 'utf8'))]).concat([['tools.html (its row)', card]]))
     assert.ok(!/in development|not for design use|use the old (app|<a)|v3\.0-dev/i.test(c), `${f}: a pre-switch-over note`);
   assert.match(fs.readFileSync(path.join(ROOT, 'tools.html'), 'utf8'), /<a class="card" href="apps\/ps-bridge\/index.html" target="_blank"><div class="name">Prestressed Bridge Design<\/div>/);   // PSLINK (2026-12-01): no "(PS-Girder)", the old app's name
 });
