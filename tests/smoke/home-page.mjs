@@ -22,6 +22,7 @@ const seed = {
   'sbd_projects_v1': JSON.stringify({ 'Beam <b>one</b>': { t: now - 1000, d: {} }, 'Beam old': { t: old, d: {} } }),
   'crane.projects.v1': JSON.stringify({ 'Pick 1': { savedAt: iso(y), name: 'Pick 1' } }),
   'tbc_projects_v1': JSON.stringify({ 'Joist': { t: now - 40 * day, d: {} }, 'Rafter': { t: now - 41 * day, d: {} } }),
+  'susbridge.v1.projects': JSON.stringify({ 'Foot bridge': { savedAt: iso(now - 1500), model: {} } }),
   'sfd_projects': JSON.stringify({ 'No date': {}, 'Opened': {} }),
   'bridgeSuite.v1.projectsUI.spread-footing.start': JSON.stringify({ v: 1, recent: [{ n: 'Opened', t: now - 2000 }, { n: 'Deleted', t: now }] })
 };
@@ -49,12 +50,14 @@ await p.fill('#q', ''); ok((await shown()).length === cards.length && !await p.i
 
 // 3. recent projects
 const rec = await p.evaluate(() => [...document.querySelectorAll('#recent a')].map(a => [a.querySelector('b').textContent, a.querySelector('span').textContent, a.getAttribute('href'), a.target]));
+const older = await (async () => { const k = ['sbd_projects_v1', 'susbridge.v1.projects', 'sfd_projects', 'crane.projects.v1']; await p.evaluate(k => k.forEach(x => localStorage.removeItem(x)), k); await p.reload(); await p.waitForTimeout(300);
+  const t = await p.textContent('#recent a span'); await p.evaluate(s => { for (const x in s) localStorage.setItem(x, s[x]); }, seed); await p.reload(); await p.waitForTimeout(300); return t; })();   // the oldest: a date, the app's name as on its row
 const wd = new Date(now - 40 * day), md = wd.toLocaleDateString('en-US', wd.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
-ok(JSON.stringify(rec.map(r => r[0])) === JSON.stringify(['Beam <b>one</b>', 'Opened', 'Pick 1', 'Joist']), 'recent: the last four saved or opened, newest first; a name holding HTML is text: ' + rec.map(r => r[0]).join(' | '));
-ok(rec[0][1] === 'Steel Beam Design, today' && rec[1][1] === 'Shallow Foundation Design, today' && rec[2][1] === 'Crane Pick Analyzer, yesterday' && rec[3][1] === 'Timber Beam Check, ' + md, 'recent: app and day: ' + rec.map(r => r[1]).join(' | '));
-ok(rec[2][2] === 'apps/crane-pick/index.html' && rec.every(r => r[3] === '_blank'), 'recent: a click opens the app in a new tab');
+ok(JSON.stringify(rec.map(r => r[0])) === JSON.stringify(['Beam <b>one</b>', 'Foot bridge', 'Opened', 'Pick 1']), 'recent: the last four saved or opened, newest first; a name holding HTML is text: ' + rec.map(r => r[0]).join(' | '));
+ok(rec[0][1] === 'Steel Beam Design, today' && rec[1][1] === 'Suspension Bridge, today' && rec[2][1] === 'Shallow Foundation Design, today' && rec[3][1] === 'Crane Pick Analyzer, yesterday' && older === 'Timber Beam Check, ' + md, 'recent: app and day: ' + rec.map(r => r[1]).join(' | '));
+ok(rec[3][2] === 'apps/crane-pick/index.html' && rec.every(r => r[3] === '_blank'), 'recent: a click opens the app in a new tab');
 ok(!await p.isVisible('#spOut'), 'the saved-projects panel is closed');
-await p.click('#spAll'); ok(await p.isVisible('#spOut') && await p.getAttribute('#spAll', 'aria-expanded') === 'true', '"All saved projects" opens the panel');
+await p.click('#spAll'); await p.waitForTimeout(150); ok(await p.isVisible('#spOut') && await p.getAttribute('#spAll', 'aria-expanded') === 'true', '"All saved projects" opens the panel');
 await p.click('#spAll'); ok(!await p.isVisible('#spOut'), 'and closes it');
 if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'home-1280.png'), fullPage: true });
 ok(!reqs.length && before === await snap(), 'nothing asked from the network, nothing written to storage');

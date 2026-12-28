@@ -312,11 +312,14 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     var m={};try{(JSON.parse(ST.getItem('bridgeSuite.v1.projectsUI.'+tool+'.start')).recent||[]).forEach(function(x){if(x&&typeof x.n==='string')m['$'+x.n]=+x.t||0;});}catch(e){}
     return m;
   }
+  /* the app's name as on its row of this page (the longest one the list's name starts with), else the list's name without its "(…)" */
+  var rows_=[].map.call(document.querySelectorAll('.row .name'),function(x){return x.textContent;}).sort(function(a,b){return b.length-a.length;});
+  function appName(n){return rows_.filter(function(x){return n.indexOf(x)===0;})[0]||n.replace(/ \(.*\)$/,'');}
   function recent(){
     var a=[],n=0;data.forEach(function(d){var m=d.items.length?noted(d.e.tool):{};d.items.forEach(function(i){n++;
       var t=Math.max((i.saved==null?0:new Date(i.saved).getTime())||0,m['$'+i.name]||0);if(t>0)a.push({t:t,n:i.name,e:d.e});});});
     a.sort(function(x,y){return y.t-x.t;});
-    rec.innerHTML=a.slice(0,4).map(function(r){return'<a href="'+r.e.href+'" target="_blank" title="Opens '+esc(r.e.name)+'; open the project there with Saved projects…"><b>'+esc(r.n)+'</b><span>'+esc(r.e.name.replace(/ \(.*\)$/,''))+', '+esc(when(r.t))+'</span></a>';}).join('')
+    rec.innerHTML=a.slice(0,4).map(function(r){return'<a href="'+r.e.href+'" target="_blank" title="Opens '+esc(r.e.name)+'; open the project there with Saved projects…"><b>'+esc(r.n)+'</b><span>'+esc(appName(r.e.name))+', '+esc(when(r.t))+'</span></a>';}).join('')
       ||'<p class="spNote">'+(n?'Your saved projects are under All saved projects.':'No projects are saved in this browser yet.')+'</p>';
   }
   function summary(){

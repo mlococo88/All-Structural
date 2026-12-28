@@ -220,3 +220,9 @@
 - **How verified:** `tests/smoke/home-page.mjs` (new), `home-projects.mjs`, `home-sync.mjs`; `node tests/engine/run.mjs psbridge-switchover project-registry github-sync projects`; `node tests/check-syntax.mjs tools.html`; screenshots at 1280 and 390 px, light and dark, looked at.
 - **Test changed:** `tests/engine/psbridge-switchover.test.mjs` looked for the card between two section headings that are gone; it now looks at the tool's own row (same check).
 - **Other copies:** none.
+
+## 2026-12-28 — PR: claude/home-recent-names — Recent projects: the app's short name   [display only]
+- **Where:** `tools.html`, the saved-projects script, before `function recent(){`: new `rows_` and `appName(n)`; the card uses `esc(appName(r.e.name))`.
+- **Before:** `esc(r.e.name.replace(/ \(.*\)$/,''))`: "Suspension Bridge Deflection Theory, Dec 22" wrapped to a second line. **After:** the name as on the app's row of the page ("Suspension Bridge, Dec 22").
+- **Check case:** a saved suspension bridge project shows "Suspension Bridge" under its name.
+- **How verified:** `tests/smoke/home-page.mjs` (extended; it also waits for the panel to open before reading the button's state).
