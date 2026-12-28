@@ -1,8 +1,8 @@
 # PENDING.md — open items, decisions to verify, parked work
 
-Since 2026-12-03 each tool has its own pending log in `pending/` (one file per tool, named like its fix log). Rules and format: [pending/README.md](pending/README.md). This file keeps only what belongs to no single tool. Details and check cases are in `ENGINEER_CHECKS.md` (item IDs) and the fix logs.
+Since 2026-12-03 each tool has its own pending log in `pending/` (one file per tool, named like its fix log). Rules and format: [pending/README.md](pending/README.md). This file keeps only what belongs to no single tool. The items of `ENGINEER_CHECKS.md` moved to the logs on 2026-12-28 (it keeps what was settled). Details and check cases are in the fix logs. The home page (`tools.html`) opens each log.
 
-Last updated: 2026-12-22 (pop-out windows: status; notes that had come back into the per-tool logs removed again).
+Last updated: 2026-12-28 (the open items of `ENGINEER_CHECKS.md` moved here and to the per-tool logs).
 
 ## Per-tool pending logs
 
@@ -24,6 +24,15 @@ Last updated: 2026-12-22 (pop-out windows: status; notes that had come back into
 ## Cross-tool: output pop-out windows (engineer, 2026-12-10)
 
 - Built. Steel Bridge was the trial (`fixlog/steel-bridge.md` OPOP); PS Bridge has its own copy; the other tools load `shared/popout.js` since 2026-12-13 (`fixlog/shared-popout.md`; #2050, #2061, #2062, #2065, #2066): Spread Footing, Timber, Steel Beam AISC, Section Property, Shear and Moment, Gusset, Retaining Wall, Stone Arch, ASCE 7-16, Moving Load, Elastomeric, Abutment, Bridge Substructure Loading, Light Pole, LL & DL Distribution, Crane Pick, Base Plate, Bridge Geometry. Not applicable to garage-asset, MIDAS continuous beam and MIDAS model inspector (their pending logs). **Still to build, each needs its own design:** Concrete Beam Capacity, Pile Designer and the MIDAS MCT generator (`index.html`); the note is in each one's pending log.
+
+## Suite-wide checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+- **A11, check:** Follow `docs/github-sync-setup.md` (private repository, fine-grained token), then in Spread Footing on the work laptop (file://, Edge/Chrome): Saved projects… → Cloud sync (GitHub)… → Test connection; save a project and see it on github.com under projects/spread-footing/; open it on a second device. Tested only against a stand-in GitHub (headless); the real api.github.com from a file:// page (CORS) and the company network are untested. Also review the design decisions (keys, conflict copies, first-connect upload, delete only on request). (`fixlog/shared-github-sync.md` GHS)
+- ASCE 7 edition per tool (7-16 vs 7-22)
+- Converge KaTeX/Plotly versions (needs your OK, CLAUDE.md §2)
+- SRI hashes
+- Which CDN hosts the work laptop reaches (inline Tailwind?)
+- One verified vehicle table across tools.
 
 ## AASHTO LRFD 10th Ed. gaps (inventory 2026-10-19)
 

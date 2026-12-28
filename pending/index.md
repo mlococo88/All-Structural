@@ -6,6 +6,22 @@ Open items, decisions for the engineer and notes from other chats for `index.htm
 
 - 2026-12-22: composite sections in continuous spans keep the old moment capacity until their staged moments are entered; then M_n is limited to 1.3·R_h·M_y (#2126). FHWA example: 7,535 → 6,080 kip-ft. The zone shows a warning until then.
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **B11, result changed in the 2026-10-12 sweep, please review** (#135): Rolled-shape capacity from AASHTO App. A6/6.10.8 when plates and L_b are entered (old zones keep Fy·Zx with a red warning); composite D_p/D_t reduction; Service II/III LL scaled by g(1+IM); MBE permit γLL table.
+- **B17, result changed in the 2026-10-12 sweep, please review** (#166): CIP slab DFs (per 1-ft strip) are now refused by index, PS-Beam, ST-Girder and Steel Bridge (they were applied as girder DFs).
+- Staged section moduli for Service II/III (rec yes)
+- HL-93 variable axle / 90 % two-truck case (rec yes)
+- MBE permit table values and special permits
+- GFS lane-load placement
+- Bolted two-girder φs 0.85
+- AREMA printed checks
+- φs on shear
+- Service III 0.6/0.3 ksi caps (rec yes)
+- Drop index from HANDOFF §4.4 superReactions (rec).
+
 ## Open
 
 ## Notes from other chats

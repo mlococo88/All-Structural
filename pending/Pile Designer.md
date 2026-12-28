@@ -2,6 +2,19 @@
 
 Open items, decisions for the engineer and notes from other chats for `Pile Designer.html`. Rules and format: [README.md](README.md).
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- **B1, result changed in the 2026-10-12 sweep, please review** (#144): Micropile casing tension through threaded joints now **0 %** by default (FHWA: neglect unless joint capacity is documented); old projects too. Default tension capacity 626 → 53 kip. Enter the supplier's joint efficiency if documented.
+- Confirm micropile group widths (f_m on casing OD, η/block on d_h)
+- O50: should toggle-off Group rows follow the web direction
+- GEC 12 section for the corrosion allowance (GEC 12 is not in the references)
+- Typed M_max with no LPILE profile now fails the uncased check — import the profile
+- Small: CFST M_r φ, Extreme φ on CFST/block factors
+- Map Client/Date to shared project info?
+- 2026-11-07 decisions (PDA-H2, M1, M3, M4/M5, M6, L6; see the fix log): Module 10 automatic with stickup/scour; uncased P–M as a linear interim with the bar-only φM_n; plunge bond τ 0.15 ksi on the inner casing surface at φ_CC and bar development λ_er = force/f_yA_b with other λ = 1.0; Davisson E_s = smaller S_u, 25 % below 3B, group reduction always on; group-uplift block with buoyant γ, soil only; self-weight γ_DC 1.25, not credited in uplift
+
 ## Open
 
 - **Pile Designer — open items (review 2026-10-20, see scratchpad pdrev/review.md):** Nordlund/β/CPT/rock-socket static methods; t-z / q-z neutral plane analysis (C3.11.8 recommends it over the simplified one built 2026-12-22, PDNP; its reference, FHWA GEC 12 / Hannigan et al. 2016, is not in the local library), downdrag settlement (10.7.2.5) and group settlement (10.7.2.3); battered piles; pipe, concrete-filled and prestressed piles; liquefaction/seismic; pier pile-cap design (no tool covers it); §6 work for H-pile modules 01/03–09; interactive figures like the abutment's (the interaction figure was rebuilt 2026-12-24, PDPM).

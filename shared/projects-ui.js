@@ -300,15 +300,17 @@
     const guard = what => !dirty() || (!inList() && !touched && ctx.askUnsaved !== 'always') ? true
       : confirm(`The project on screen has unsaved changes${getCur() && store.has(getCur()) ? ` (since "${getCur()}" was last saved)` : ' and is not in the saved list'}. ${what} anyway? (Cancel, then Save, keeps them.)`);
     let st = null;   // START: the start-of-session chooser (ctx.start), else null
+    const rlog = ctx.start ? null : recentLog(ctx.storage, ctx.cloud && ctx.cloud.tool);   // RCNT: without the chooser, the note of the last Save / Open only
+    const noteRecent = (what, a, c) => { const o = st || rlog; if (o) o[what](a, c); };
     /* the dialog's Open (and the strip's): asks first on unsaved changes, then the tool's own open path */
-    const openNow = n => { if (!guard(`Open "${n}"`)) return false; const r = ctx.open(n); if (r === false) return false; setCur(n); if (ctx.afterOpen) ctx.afterOpen(n); if (st) st.opened(n); later(); return true; };
+    const openNow = n => { if (!guard(`Open "${n}"`)) return false; const r = ctx.open(n); if (r === false) return false; setCur(n); if (ctx.afterOpen) ctx.afterOpen(n); noteRecent('opened', n); later(); return true; };
     /* LIVE PR 3 (presence): another device has the project open -> "Open on <device> since <time>" first (Open anyway / Cancel) */
     const openNamed = n => live && live.openCheck ? live.openCheck(n, openNow) : openNow(n);
     const dialog = libraryDialog({ store, storage: ctx.storage, standard: true, label: ctx.label, id: ctx.id, cloud: ctx.cloud, note: ctx.note, exportOne: ctx.exportOne, ghNote: ctx.ghNote,
       current: () => { const n = getCur(); return n && store.has(n) ? n : null; },
       open: openNamed,
-      renamed: (a, b) => { if (getCur() === a) setCur(b); if (savedAt[a]) { savedAt[b] = savedAt[a]; delete savedAt[a]; } if (st) st.renamed(a, b); if (ctx.renamed) ctx.renamed(a, b); later(); },
-      deleted: n => { if (st) st.deleted(n); if (ctx.deleted) ctx.deleted(n); later(); },
+      renamed: (a, b) => { if (getCur() === a) setCur(b); if (savedAt[a]) { savedAt[b] = savedAt[a]; delete savedAt[a]; } noteRecent('renamed', a, b); if (ctx.renamed) ctx.renamed(a, b); later(); },
+      deleted: n => { noteRecent('deleted', n); if (ctx.deleted) ctx.deleted(n); later(); },
       startPref: ctx.start ? { get: () => !!(st && st.pref()), set: v => { if (st) st.setPref(v); } } : null,
       changed: () => { if (ctx.changed) ctx.changed(); later(); },
       save: () => { saveAs(); return null; }, saveLabel: 'Save the open project…',
@@ -370,7 +372,7 @@
       if (r && r.ok && typeof r.name === 'string' && r.name) name = r.name;   // STDS-B: the name the tool's save stored it under (the list name follows the project's own name field)
       const ok = r !== false && !(r && r.ok === false) && store.has(name);   // the tool's save may return nothing
       if (!ok) { if (!quiet) alert((r && r.message) || 'The project was not saved.'); later(); return false; }
-      setCur(name); savedAt[name] = Date.now(); if (st && !auto) st.opened(name); if (ctx.changed) ctx.changed(); dialog.refresh();
+      setCur(name); savedAt[name] = Date.now(); if (!auto) noteRecent('opened', name); if (ctx.changed) ctx.changed(); dialog.refresh();
       if (!auto && dialog.cloud && dialog.cloud.tick) dialog.cloud.tick(true).catch(() => {});   // true (BSS): sent now even with a settle time
       if (ctx.afterSave) ctx.afterSave(name); refresh(); return true;
     }
@@ -420,7 +422,7 @@
     });
     st = ctx.start ? startChooser(ctx, { store, dialog, eng, openNamed, getCur, setCur, snapshot, snapOf, refresh, clean, dirty }) : null;
     /* LIVE: after a Load it / Undo the tool has opened the name: the same bookkeeping as the dialog's Open */
-    const opened = n => { setCur(n); if (ctx.afterOpen) ctx.afterOpen(n); if (st) st.opened(n); if (ctx.changed) ctx.changed(); dialog.refresh(); refresh(); };
+    const opened = n => { setCur(n); if (ctx.afterOpen) ctx.afterOpen(n); noteRecent('opened', n); if (ctx.changed) ctx.changed(); dialog.refresh(); refresh(); };
     live = liveBar(ctx, { store, dialog, eng, getCur, snapshot, dirty, refresh, opened, autoSave: n => { let r; try { r = ctx.save ? ctx.save(n) : store.save(n, ctx.getState()); } catch (x) { r = { ok: false, message: x && x.message }; } return done(r, n, true, true); } });
     refresh();
     const api = { dialog, save, saveAs, newProject, importJSON, mount, refresh, dirty, current: getCur, setCurrent: n => { setCur(n); refresh(); }, el: { chip, save: hSave, lib: hLib, card }, start: st, live };
@@ -604,8 +606,23 @@
     return { reset, tick, chipHtml, draw, state: () => lv, extra, acts, hidden, loadIt, undo, keepMine, openCheck, presence: true };
   }
 
+  /* recentLog(storage, tool) (RCNT, 2026-12-28): the time of the last Save / Open of each saved project, for the home page's Recent projects
+     (tools.html) and the start chooser's strip. Key bridgeSuite.v1.projectsUI.<tool>.start, field recent:[{ n (name), t (ms) }] (newest
+     first, at most 30): the START key and format, until now written only by the one tool with ctx.start (Spread Footing). An auto-save is not
+     noted. A refused write is ignored: the note is a convenience, the project itself is saved by the tool. null without a tool id. */
+  function recentLog(S, tool) {
+    tool = String(tool || ''); if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(tool)) return null;
+    const K = 'bridgeSuite.v1.projectsUI.' + tool + '.start';
+    const read = () => { try { const v = JSON.parse((S && S.getItem(K)) || 'null'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
+    const list = v => Array.isArray(v.recent) ? v.recent : [], has = (v, n) => list(v).some(x => x && x.n === n);
+    const put = (v, r) => { v.recent = r.slice(0, 30); v.v = 1; try { if (S) S.setItem(K, JSON.stringify(v)); } catch (e) { /* see above */ } return true; };
+    return { opened: n => { if (!n) return false; const v = read(); return put(v, [{ n, t: Date.now() }].concat(list(v).filter(x => x && x.n !== n))); },
+      renamed: (a, c) => { const v = read(); return has(v, a) && put(v, list(v).filter(x => x && x.n !== c).map(x => x.n === a ? { n: c, t: x.t } : x)); },
+      deleted: n => { const v = read(); return has(v, n) && put(v, list(v).filter(x => x && x.n !== n)); } };
+  }
+
   /* startChooser(ctx, bar) (START, 2026-11-06: TRIAL in Spread Footing only, pending engineer review). Called by projectBar when
-     ctx.start is given (true or an object); without ctx.start nothing below runs, so every other tool is unchanged.
+     ctx.start is given (true or an object); without ctx.start nothing below runs.
      When the app opens (DOMContentLoaded, after the tool's own start-up scripts):
        - autosave in this browser and at least one saved project: a "Recent projects" strip right after ctx.start.after (normal page
          flow, never over the page): "Continue: <name> (autosaved <time, US Eastern>)", up to 5 saved projects as Open buttons (most
@@ -619,7 +636,8 @@
          inside a frame, or while printing.
      ctx.start = { tool (default ctx.cloud.tool), autosaveKey (the tool's autosave key, read only), hasAutosave() (optional, instead of
        autosaveKey), incoming() (optional), after / before (where the strip goes; default first in <body>), url (default true) }
-     Storage (CLAUDE.md §5: new keys only, per tool; no existing key or format is touched; nothing is written while ctx.start is off):
+     Storage (CLAUDE.md §5: new keys only, per tool; no existing key or format is touched; while ctx.start is off
+     only `recent` below is written, by recentLog, RCNT 2026-12-28):
        bridgeSuite.v1.projectsUI.<tool>.startDialog  '1' = "Show this when the app opens" (absent = off)
        bridgeSuite.v1.projectsUI.<tool>.start        { v:1, auto:{ at (ISO), h (hash of the autosave text it belongs to) },
                                                        recent:[{ n (name), t (ms) }] (Save / Open order, newest first, at most 30) } */
@@ -646,9 +664,10 @@
     }
     const pref = () => get(KD) === '1';
     const setPref = v => put(KD, v ? '1' : null);
-    function opened(n) { if (n) writeS(v => { const r = Array.isArray(v.recent) ? v.recent.filter(x => x && x.n !== n) : []; r.unshift({ n, t: Date.now() }); v.recent = r.slice(0, 30); }); close(); }
-    function renamed(a, c) { const v0 = readS(); if (!Array.isArray(v0.recent) || !v0.recent.some(x => x && x.n === a)) return; writeS(v => { v.recent = v.recent.filter(x => x && x.n !== c).map(x => x.n === a ? { n: c, t: x.t } : x); }); if (strip) drawStrip(); }
-    function deleted(n) { const v0 = readS(); if (Array.isArray(v0.recent) && v0.recent.some(x => x && x.n === n)) writeS(v => { v.recent = v.recent.filter(x => x && x.n !== n); }); if (strip) drawStrip(); }
+    const rl = recentLog(S, tool);
+    function opened(n) { rl.opened(n); close(); }
+    function renamed(a, c) { if (rl.renamed(a, c) && strip) drawStrip(); }
+    function deleted(n) { rl.deleted(n); if (strip) drawStrip(); }
     const ghOnly = () => { const e = b.eng(), cl = e ? e.cloud() : null; return cl ? [...cl.keys()].filter(n => !b.store.has(n)) : []; };
     /* up to max projects, most recently saved / opened first (the list's own saved time, else this file's note of Save / Open, else
        the list's order, last added first); then the GitHub-only ones (no time known) */

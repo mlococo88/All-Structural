@@ -200,3 +200,29 @@
 
 ## 2026-12-25 — PR: claude/family-tree-kin — Family Tree card: description names brothers, sisters and cousins   [display only]
 - **Before:** "seven generations: tap a name for its story" **After:** "seven generations with brothers, sisters and cousins: tap a name for its story".
+
+## 2026-12-28 — PR: claude/tools-compact-index (SPLA) — new layout: compact index, recent projects, a pending log for each tool   [display and navigation only; no calculation, key or saved format]
+- **Why (engineer, 2026-12-28):** "I want to rethink this splash page layout. I don't really like the way it looks." Of three mockups: "I like option a, I like the recent projects list. The open items list should just be hidden by default. Also is it really needed with pending logs being maintained, maybe we can add an option to view the pending log for each app."
+- **Where:** `tools.html`, the whole page body and its styles; anchors `<header class="sign">`, `<div class="rec" id="recent">`, `<main>`, `<dialog id="plog">`, and in the scripts `SPLA (2026-12-28)`.
+- **Before:** title, filter, Saved projects panel, the "Open engineer checks" list (always open, two screens), 13 groups of cards with a description and tags each (page 6,465 px high at 1400 px wide; 10,570 px at phone width).
+- **After:**
+  - **Header** like a highway sign: title, filter (`#q`), button **Pending logs**.
+  - **Recent projects** (`#recent`): the four projects saved or opened last, over all apps of `shared/project-registry.js`. Time = the later of the list's own saved time and the last Save / Open noted by the project bar (`bridgeSuite.v1.projectsUI.<tool>.start`, read only). A click opens the app, as in the panel. An app that records neither has its projects only in the panel; today only Shallow Foundation Design has the second one.
+  - **All saved projects** (`#spAll`) opens the Saved projects panel (`#projects`, its script and `tools.html#projects` unchanged).
+  - **28 tools in 6 groups** as rows: name, one short line, and a log button. The filter also looks in the group name and in search words kept from the old descriptions and tags (`data-k`).
+  - **Pending log window** (`#plog`): from the row's button, or the header button for the list of all tools and "Items for all tools" (`PENDING.md`). The text is read when asked for: from the website, the file beside the page; from a double-clicked copy (`file://`), the current file on GitHub's main branch, which needs internet (without it, a message and a link). Shown by a small Markdown reader (`md()`), which escapes everything first.
+  - **Footer:** Family Tree, Left Right Center, the archived Steel Bridge app.
+- **Removed:** the "Open engineer checks" list. Its items were a copy of `ENGINEER_CHECKS.md`; every open item of that file (A, B, C) is moved in full to the pending log of its tool, section "Engineer checks and decisions", with its number (A1, B4, GPR-H1, …), and the suite-wide ones to `PENDING.md`. `ENGINEER_CHECKS.md` keeps the background and the "Settled" table. Also removed: the card Rebar Development & Splices (it only opened a tab of the Concrete Beam Design Suite; "rebar" in the filter finds the suite; `Concrete Beam Capacity.html#dev` still opens the tab), and the long card descriptions.
+- **Typeface:** Overpass, `fonts/overpass-latin.woff2` (package @fontsource-variable/overpass 5.3.1, SIL Open Font License, `fonts/overpass-OFL.txt`). A file of the repository, so no request to another site and the same look without internet; if it is missing the page falls back to Segoe UI.
+- **Saved data (CLAUDE.md §5):** read only, no new key.
+- **Governing provision:** none.
+- **Check case:** open tools.html, press the log button beside Base Plate & Anchor Designer: its log opens at "Questions for the engineer". Type "rebar" in the filter: only Concrete Beam Design Suite is left.
+- **How verified:** `tests/smoke/home-page.mjs` (new), `home-projects.mjs`, `home-sync.mjs`; `node tests/engine/run.mjs psbridge-switchover project-registry github-sync projects`; `node tests/check-syntax.mjs tools.html`; screenshots at 1280 and 390 px, light and dark, looked at.
+- **Test changed:** `tests/engine/psbridge-switchover.test.mjs` looked for the card between two section headings that are gone; it now looks at the tool's own row (same check).
+- **Other copies:** none.
+
+## 2026-12-28 — PR: claude/home-recent-names — Recent projects: the app's short name   [display only]
+- **Where:** `tools.html`, the saved-projects script, before `function recent(){`: new `rows_` and `appName(n)`; the card uses `esc(appName(r.e.name))`.
+- **Before:** `esc(r.e.name.replace(/ \(.*\)$/,''))`: "Suspension Bridge Deflection Theory, Dec 22" wrapped to a second line. **After:** the name as on the app's row of the page ("Suspension Bridge, Dec 22").
+- **Check case:** a saved suspension bridge project shows "Suspension Bridge" under its name.
+- **How verified:** `tests/smoke/home-page.mjs` (extended; it also waits for the panel to open before reading the button's state).

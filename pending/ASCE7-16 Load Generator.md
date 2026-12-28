@@ -2,6 +2,14 @@
 
 Open items, decisions for the engineer and notes from other chats for `ASCE7-16 Load Generator.html`. Rules and format: [README.md](README.md).
 
+## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
+
+The tool runs as described until answered; "rec" is the recommendation it follows. Some may have been settled since by a later fix: check the fix log first.
+
+- Printed 7.6.1 / Fig. 7.6-1 minimum l_u for unbalanced snow (rec 25 ft)
+- 780 CMR amendments to hurricane-prone / debris rules
+- 7.7.2 windward drift reading.
+
 ## Open
 
 ## Notes from other chats

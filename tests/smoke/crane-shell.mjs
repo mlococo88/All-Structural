@@ -177,7 +177,7 @@ try {
   ok('Cloud sync: off = no request; set up; uploads projects/crane-pick/<name>.json = the tool\'s file; the token only in the Authorization header');
 
   // 8. keys
-  const ks = await keys(), mine = ks.filter(k => !(k in OTHER));
+  const ks = await keys(), mine = ks.filter(k => !(k in OTHER) && k !== 'bridgeSuite.v1.projectsUI.crane-pick.start');   // RCNT (2026-12-28): shared/projects-ui.js's note of the last save / open
   mine.forEach(k => assert.ok(k.startsWith('crane.') || k === 'bridgeSuite.v1.githubSync' || /^bridgeSuite\.v1\.githubSync\.(deviceId|live|tool\.crane-pick|presence\.crane-pick)$/.test(k), 'key ' + k));
   for (const [k, v] of Object.entries(OTHER)) assert.equal(await ls(k), v, k);
   ok('keys written: ' + mine.join(', ') + '; other tools\' keys unchanged');

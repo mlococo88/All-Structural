@@ -19,7 +19,7 @@ let n = 0; const ok = m => { n++; console.log('  ok  ', m); };
 const { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000 });
 const ls = k => p.evaluate(k => localStorage.getItem(k), k);
 const proj = async () => JSON.parse(await ls('psb2.project.current'));
-const keys = () => p.evaluate(() => Object.keys(localStorage).sort());
+const keys = () => p.evaluate(() => Object.keys(localStorage).filter(k => k !== 'bridgeSuite.v1.projectsUI.ps-bridge-app.start').sort());   // RCNT (2026-12-28): not the shared note of the last save / open
 const itab = t => p.evaluate(t => document.querySelector(`#inTabs [data-itab="${t}"]`).click(), t);
 const otab = t => p.evaluate(t => document.querySelector(`#tabBar [data-otab="${t}"]`).click(), t);
 const setIn = async (tab, pth, v) => { await itab(tab); const sel = `#i_${pth.replace(/\./g, '\\.')}`; await p.fill(sel, String(v)); await p.dispatchEvent(sel, 'change'); await p.waitForTimeout(60); };
