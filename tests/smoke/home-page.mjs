@@ -58,7 +58,7 @@ ok(rec[0][1] === 'Steel Beam Design, today' && rec[1][1] === 'Suspension Bridge,
 ok(rec[3][2] === 'apps/crane-pick/index.html' && rec.every(r => r[3] === '_blank'), 'recent: a click opens the app in a new tab');
 ok(!await p.isVisible('#spOut'), 'the saved-projects panel is closed');
 await p.click('#spAll'); await p.waitForTimeout(150); ok(await p.isVisible('#spOut') && await p.getAttribute('#spAll', 'aria-expanded') === 'true', '"All saved projects" opens the panel');
-await p.click('#spAll'); ok(!await p.isVisible('#spOut'), 'and closes it');
+await p.click('#spAll'); await p.waitForTimeout(150); ok(!await p.isVisible('#spOut'), 'and closes it');
 if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'home-1280.png'), fullPage: true });
 ok(!reqs.length && before === await snap(), 'nothing asked from the network, nothing written to storage');
 
