@@ -16315,3 +16315,173 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 +      const list = all === 'sel' ? PB.sheets.filter(s => S.sel.has(sid(s.id))) : all ? PB.sheets : PB.sheets.filter(s => s.id === cur.id);
 
 ```
+
+## SBTYP (2026-12-29): the plan set's typical section fills the sheet; the typical girder sections back in the plans   [drawings only; no computed value, check or saved data changes]
+
+**Request (engineer):** "The typical section is most important to me, on the smaller 11x17, that should be fill page with the callous fully expanded no (#). On the full size sheet it should be larger also the girder typical section showing the plate sizes, rebar, etc has been removed. I dont like the way this sheet is laid out."
+
+**Where:** `apps/steel-bridge/engine/drawings.js` (`section0`, `appDraw`: `opt.plan`, `placeP`), `engine/sheets.js` (`section`, `gsecView` with `V.pl`, `gtypData`, `gtyp`, `WIDE`, `under`, `secPack`, `CAPS`, `FAM`, `sheet`, `build`), `ui/drawings.js` (`SRC.tgir`, `setNote`).
+
+| Plan set | Before | After |
+|---|---|---|
+| Typical section, 34 x 22 | shares a sheet with the overhang and stud details, drawn smaller to make room; dimension columns left of the deck; callouts past the deck | alone across the top of its sheet, at the largest scale of the list at which it fits the width inside the border (0.125 in clear each side); callouts within the deck's width, each written towards the side where the fewest rows result |
+| Typical section, 11 x 17 | with 8 callouts "(1)" to "(8)" and a list of keyed notes on the next sheet; at most 14.75 in wide with the dimension columns | alone on its sheet, as wide as the page, every callout written out; keyed numbers only if the section fits no scale of the list with its callouts |
+| Girder section with plate sizes and bars | design sheets only | also in the plans: TYPICAL GIRDER SECTION, one per girder type and distinct plate set, with plates and grades, web and girder depth, haunch, deck, longitudinal and transverse bars with clear covers, studs, the flange-to-web weld, girders and stations. 34 x 22: under the typical section; 11 x 17: on the sheets after it. No effective width, A_r, neutral axes or property tables: those stay on the design sheet's section, unchanged |
+| Overhang, stud detail (34 x 22) | with the typical section | with the stiffener and standard details |
+| General notes and quantities (11 x 17) | after the typical section on its sheets | on their own sheets after the girder sections |
+
+**Stated on the sheets and in the note under the preview:** the section is at the first plate segment; a thickened overhang's total thickness is in the section's note; the top clear cover is from the top of the structural thickness (as `SBDModel.rebarAt` takes it: "BELOW THE WEARING SURFACE" where the deck has one); the slab is cut at 5 ft wide (1 ft past wider flanges, not more than b_eff); studs at a schematic spacing across the flange; without results, the stud rows and pitch read "RESULTS NOT CALCULATED".
+
+**Governing provision:** none (arrangement of the drawings). The values shown are the model's: no value is worked here.
+
+**Check case (built-in project with 18 girders at 4'-6", overhangs 1'-9", 6 ft sidewalks each side):** deck 17 x 4.5 + 2 x 1.75 = 80 ft. 34 x 22: width inside the border 34 - 0.75 - 0.5 = 32.75 in, 32.5 in available; at 3/8" = 1'-0" 80 x 3/8 = 30.0 in fits, at 1/2" 40 in does not (before: 1/4" = 1'-0", 20.0 in). 11 x 17: 15.5 in available; at 3/16" 80 x 3/16 = 15.0 in fits, at 1/4" 20 in does not (before: 1/8" = 1'-0", 10.0 in). Built-in project (5 girders, plate sets 16 x 3/4, 60 x 9/16, 16 x 1 1/8 and 18 x 1 1/2, 60 x 9/16, 18 x 2): two typical girder sections, stations 0 to 88, 128 to 232, 272 to 360 ft and 88 to 128, 232 to 272 ft: together 0 to 360 ft.
+
+**How verified:** `tests/engine/sb-typ-section.test.mjs` (new): the scales of the check case, no numbered callouts or keyed notes, every callout of the raw drawing word for word, no text overlaps, the girder sections' plates, grades, bars, covers, haunch, deck, studs and welds against the project for one and two girder types, no design values on them, the design set keeps its section; thickened overhang; noncomposite deck. `sb-sets` updated: the section's plate, haunch, deck and weld texts are now looked for on the girder sections. The drawings one a sheet (no `set`) are byte for byte as before (`dxf-sheets`, `dxf-paper-b`).
+
+**Changed lines (- before, + after):**
+
+```
+-    const s0 = sec[0], yt0 = yT - (tTop - s0.topT), yb0 = yt0 - s0.topT - s0.D - s0.botT, fl = [-s0.botB / 2, s0.botB / 2];
+-    const x0 = Math.min(xL, -Math.max(s0.topB, s0.botB) / 2), col = j => x0 - (3 + 3 * j) * h, cols = [[col(dk.tX > 0 ? 4 : 3) - 0.2 * D.k, col(0) + 0.05 * D.k]];   // DKOH: a fifth column for the overhang   // the left columns (their texts below the girder)
++    const s0 = sec[0], yt0 = yT - (tTop - s0.topT), yb0 = yt0 - s0.topT - s0.D - s0.botT, fl = opt.plan ? [] : [-s0.botB / 2, s0.botB / 2];
++    const x0 = Math.min(xL, -Math.max(s0.topB, s0.botB) / 2), col = j => x0 - (3 + 3 * j) * h, pl = !!opt.plan, cols = pl ? [] : [[col(dk.tX > 0 ? 4 : 3) - 0.2 * D.k, col(0) + 0.05 * D.k]];   /* SBTYP (2026-12-29): opt.plan { ref: the sheet of the typical girder section }, the plan set's section: as wide as the sheet; the girder, web, haunch, deck and flange sizes on the typical girder section */   // DKOH: a fifth column for the overhang   // the left columns (their texts below the girder)
+-    const yO = C1.edge - 1.9 * h, C2 = chainFit(D, ly.d, [[xL, yT + hh], [xR, yT + hh]], yO, -1, { obst: [...fl, ...cols], txt: () => `${D.fmt(xR - xL)} OUT-TO-OUT OF DECK` });
+-    const yF = C2.edge - 1.9 * h, bt = `BOT. FL. ${dIn(s0.botB)} x ${dIn(s0.botT)}`, bw = tW(bt, h);
++    const yO = Math.min(C1.edge, pl ? D.bbox(i0)[1] : Infinity) - 1.9 * h, C2 = chainFit(D, ly.d, [[xL, yT + hh], [xR, yT + hh]], yO, -1, { obst: [...fl, ...cols], txt: () => `${D.fmt(xR - xL)} OUT-TO-OUT OF DECK` });
++    const yF = C2.edge - 1.9 * h; if (!pl) { const bt = `BOT. FL. ${dIn(s0.botB)} x ${dIn(s0.botT)}`, bw = tW(bt, h);
+-    else vdim(D, ly.d, [xL, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT);
+-    { const st = 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.', SL = D.pB ? wrapW(st, D.th(h * 0.8), Math.max(xR - xL, 6 * D.k)) : [st];   // CAD-5: paper B, in lines no wider than the deck (at least 6 in), upwards
++    else vdim(D, ly.d, [xL, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT); }
++    if (!pl) { const st = 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.', SL = D.pB ? wrapW(st, D.th(h * 0.8), Math.max(xR - xL, 6 * D.k)) : [st];   // CAD-5: paper B, in lines no wider than the deck (at least 6 in), upwards
+-    const yTi = vtitle(D, ly.t, (xL + xR) / 2, D.bbox(i0)[1], 'TYPICAL CROSS-SECTION');
++    const yTi = vtitle(D, ly.t, (xL + xR) / 2, D.bbox(i0)[1], pl ? 'TYPICAL SECTION' : 'TYPICAL CROSS-SECTION');
++    if (pl) wrapW(`SECTION AT CL BRG. ABUT. 1. PLATE SIZES, HAUNCH, DECK AND REINFORCEMENT: SEE THE TYPICAL GIRDER SECTION${opt.plan.ref ? `, ${opt.plan.ref}` : ''}.${dk.tX > 0 ? ` DECK OVERHANGS ${frac(dk.tOH)} IN. TOTAL, FROM THE DECK EDGE TO THE EXTERIOR GIRDER TOP FLANGE TIP.` : ''}`, D.th ? D.th(0.8 * h) : 0.8 * h, Math.max(xR - xL, 14 * D.k)).forEach((q, i) => D.text(ly.t, (xL + xR) / 2, yTi - (1 + 1.4 * i) * h, 0.8 * h, q, 1));
+-    const wB = t => X_().str(t).length * 0.9 * D.th(th);   // CAD-5: paper B, widths as the sheet's extents measure them (0.9 x height a character)
+-    const wrapCo = (t, f) => { if (!D.pB) return [t]; const ww = Math.max((f || 0.4) * (xR - xL), 2.5 * D.k), out = []; let cur = ''; X_().str(t).split(' ').forEach(w => { if (cur && wB(cur + ' ' + w) > ww) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) out.push(cur); return out; };
++    const pl = !!(opt && opt.plan), wB = t => X_().str(t).length * 0.9 * (D.th ? D.th(th) : th);   // CAD-5: paper B, widths as the sheet's extents measure them (0.9 x height a character)
++    const wrapCo = (t, f) => { if (!D.pB && !(pl && f)) return [t]; const ww = Math.max((f || 0.4) * (xR - xL), 2.5 * D.k), out = []; let cur = ''; (pl ? X_().str(t).match(/\([^)]*\)\S*|\S+/g) || [] : X_().str(t).split(' ')).forEach(w => { if (cur && wB(cur + ' ' + w) > ww) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) out.push(cur); return out; };
++    /* SBTYP (2026-12-29): the plan set's section (opt.plan): every callout within the deck's width (m: that much past its edges), so that the deck fills the sheet. Every choice of
++       sides (text right or left of its leader) is tried: a callout whose text another's leader passes through goes above that one, those that
++       overlap on different rows; kept: the fewest rows, then the most texts written towards the middle. null: none fits. Paper B: as far past the deck as the sheet allows;
++       paper D: only where they do not fit within the deck */
++    const placeP = m0 => { const n = labs.length; if (n > 10) return null; let best = null;
++      const O = labs.map(q => [true, false].map(l => { const x0 = l ? q.xf + 0.8 * th : q.xf - 0.8 * th - q.w; return x0 >= xL - m0 - 1e-6 && x0 + q.w <= xR + m0 + 1e-6 ? { q, xf: q.xf, left: l, x0, x1: x0 + q.w, n: q.L.length, r: -1, in: l === (q.xf <= mid) } : null; }));
++      const thru = (i, j) => i !== j && i.xf > j.x0 - 0.3 * h && i.xf < j.x1 + 0.3 * h, meet = (i, j) => i.x1 + 0.6 * h >= j.x0 && i.x0 - 0.6 * h <= j.x1;   // i's leader through j's text; the texts side by side with less than 0.6 h
++      for (let m = 0; m < 1 << n; m++) { const T = O.map((o, i) => o[(m >> i) & 1]); if (T.some(o => !o)) continue; T.sort((u, v) => Math.abs(u.xf - mid) - Math.abs(v.xf - mid)); T.forEach(o => { o.r = -1; }); const put = [];
++        while (put.length < n) { const o = T.find(j => j.r < 0 && T.every(i => i.r >= 0 || !thru(i, j))); if (!o) break; let r = Math.max(0, ...put.filter(i => thru(i, o)).map(i => i.r + i.n));
++          for (let c; (c = put.find(p => p.r < r + o.n && r < p.r + p.n && meet(o, p))); ) r = c.r + c.n; o.r = r; put.push(o); }
++        if (put.length < n) continue; const nr = Math.max(...put.map(p => p.r + p.n)), c = nr * 100 - put.filter(p => p.in).length; if (!best || c < best.c) best = { c, put: put.map(p => ({ ...p })) }; }
++      return best && best.put; };
+-    if (D.pB) { let best = null; for (const f of [0.9, 0.75, 0.6, 0.5, 0.4]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = place2(); if (!pt) continue;
++    let inP = null; if (pl) { const mS = Math.max(0, ((D.pB ? 15.2 : 32.2) * D.k - (xR - xL)) / 2); for (const m0 of D.pB ? [mS] : [0, mS]) if (!inP) for (const f of [1, 0.75, 0.6, 0.5, 0.4, 0.3]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = placeP(m0); if (!pt) continue;   // SBTYP: in lines of 100 to 30 % of the deck (at least 2.5 in): the fewest rows
++        const nr = Math.max(0, ...pt.map(p => p.r + p.n)); if (!inP || nr < inP.nr) inP = { nr, pt, L: labs.map(q => [q.L, q.w]) }; }
++      if (inP) labs.forEach((q, i) => { [q.L, q.w] = inP.L[i]; }); else labs.forEach(q => { q.L = wrapCo(q.s); q.w = Math.max(...q.L.map(t => D.pB ? wB(t) : tW(t, th))); }); }
++    if (D.pB && !inP) { let best = null; for (const f of [0.9, 0.75, 0.6, 0.5, 0.4]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = place2(); if (!pt) continue;
+-        if (W <= 11.5 * D.k && (!best || nr < best.nr)) best = { f, nr }; }
++        if (W <= (pl ? 15.4 : 11.5) * D.k && (!best || nr < best.nr)) best = { f, nr }; }
+-    const put = place2();
++    const put = inP ? inP.pt : place2();
+-      D.line(ly.t, q.xf, yl + 0.4 * th, q.xf + (p.left ? 0.6 : -0.6) * th, yl + 0.4 * th); q.L.forEach((t, i) => D.text(ly.t, p.left ? p.x0 : p.x1, yl + (q.L.length - 1 - i) * gap, th, t, p.left ? 0 : 2)); });
++      if (pl && q.L.length > 1) D.line(ly.t, q.xf, yl + 0.4 * th, q.xf, yl + (q.L.length - 1) * gap + 0.4 * th);   // SBTYP: the leader along its callout's lines, to the first
++      { const ys = yl + (pl ? q.L.length - 1 : 0) * gap + 0.4 * th; D.line(ly.t, q.xf, ys, q.xf + (p.left ? 0.6 : -0.6) * th, ys); } q.L.forEach((t, i) => D.text(ly.t, p.left ? p.x0 : p.x1, yl + (q.L.length - 1 - i) * gap, th, t, p.left ? 0 : 2)); });
+-    const G = C.G, h = D.h, i0 = D.mark(); DW().section(G, D, { k: D.k, noNotes: !!C.split || !!C.below || !!C.bare, keyed: !!C.keyed, keyedOut: C.keyedOut });   // SBTXT: paper B, the notes on the next sheet
++    const G = C.G, h = D.h, i0 = D.mark(); DW().section(G, D, { k: D.k, noNotes: !!C.split || !!C.below || !!C.bare, keyed: !!C.keyed, keyedOut: C.keyedOut, plan: C.bare ? { ref: isB(C) ? sheetNo(C, 'TYPICAL GIRDER SECTION') : '' } : null }); if (C.bare) return null;   // SBTYP: the plan set's section, as wide as the sheet (the weld symbols on the typical girder section, the notes and tables on the set's first sheet)
++      // SBTXT: paper B, the notes on the next sheet
+-    if (C.bare) return null;   // SBSET: the notes and tables on the plan set's first sheet   // SBTXT: paper B, the tables on the next sheet (secBlocks)   // SBTXT: paper B, the tables on the next sheet (secBlocks)
+-  /* one section, its girder centreline at x = 0, y up from the bottom of the steel; returns its extents [x0, y0, x1, y1] (text widths in) */
+-  function gsecView(D, V, q) {
++  /* one section, its girder centreline at x = 0, y up from the bottom of the steel; returns its extents [x0, y0, x1, y1] (text widths in).
++     SBTYP (2026-12-29, engineer: "the girder typical section showing the plate sizes, rebar, etc has been removed" from the plans): V.pl =
++     { gs (labels), n (the type's sections), nr [studs a row], d, hs (stud diameter, height), ref (the stud pitch sheet) }: the plan set's TYPICAL
++     GIRDER SECTION, the same drawing with the studs and the flange-to-web welds, the slab cut at 5 ft (or 1 ft past the flanges; not more than b_eff), without the design values (b_eff, A_r, neutral axes, properties) */
++  function gsecView(D, V, q) { const pl = V.pl, wf = pl && !q.rolled ? fwSize(V.P, q.p) : 0;
+-    const cl = D.ltype('CENTER'), hid = D.ltype('HIDDEN'), dk = V.d, hh = +dk.haunch || 0, ts = +dk.ts || 0, tdk = Math.max(ts, +dk.tdeck || ts), be = V.beff, d = p.botT + p.D + p.topT, yS0 = d + hh, yS1 = yS0 + ts, half = Math.max(p.topB, p.botB) / 2;
++    const cl = D.ltype('CENTER'), hid = D.ltype('HIDDEN'), dk = V.d, hh = +dk.haunch || 0, ts = +dk.ts || 0, tdk = Math.max(ts, +dk.tdeck || ts), be = pl ? Math.min(V.beff, Math.max(60, Math.max(p.topB, p.botB) + 24)) : V.beff, d = p.botT + p.D + p.topT, yS0 = d + hh, yS1 = yS0 + ts, half = Math.max(p.topB, p.botB) / 2;
+-    D.rect(ly.dk, -be / 2, yS0, be / 2, yS1); if (tdk > ts + 1e-9) D.rect(ly.dk, -be / 2, yS1, be / 2, yS0 + tdk, hid);
++    if (pl) { const yt = yS0 + tdk, ym = yS0 + 0.74 * tdk, a = 0.35 * h; [yS0, yt].forEach(y => D.line(ly.dk, -be / 2, y, be / 2, y)); if (tdk > ts + 1e-9) D.line(ly.dk, -be / 2, yS1, be / 2, yS1, hid); DW().fills.poly(D, ly.dk, [[-be / 2, yS0], [be / 2, yS0], [be / 2, yt], [-be / 2, yt]]);   // SBTYP: the slab goes on past the cut: break lines at its ends
++      [-be / 2, be / 2].forEach(x => D.pline(ly.c, [[x, yS0 - 0.6 * h], [x, ym - a], [x - a, ym - a / 3], [x + a, ym + a / 3], [x, ym + a], [x, yt + 0.6 * h]], false)); }
++    else { D.rect(ly.dk, -be / 2, yS0, be / 2, yS1); if (tdk > ts + 1e-9) D.rect(ly.dk, -be / 2, yS1, be / 2, yS0 + tdk, hid); }
++    const clr = (r, k) => `CLR. ${frac(r.cov, 16)}"${k === 'top' && tdk > ts + 1e-9 ? ' BELOW THE WEARING SURFACE' : ''}`;   // SBTYP: the top cover is from the top of the structural thickness (SBDModel.rebarAt)
+-        lab.push({ ax: xb(n - 1) + r.dbL / 2, ay: yc, s: [`${K} LONGIT. ${barNm(r.Ab)} @ ${frac(r.s, 16)}" (${n} SHOWN): A_r = A_b b_eff / s = ${uf(r.Ab, 3)}(${uf(be, 2)}) / ${uf(r.s, 2)} = ${uf(r.A, 3)} IN2`,
++        lab.push({ ax: xb(n - 1) + r.dbL / 2, ay: yc, s: pl ? [`${K} LONGIT. ${barNm(r.Ab)} @ ${frac(r.s, 16)}"`, r.dbT > 0 ? `${K} TRANSV. ${barNm(tA)}${tS ? ` @ ${frac(tS, 16)}"` : ''}, ${clr(r, k)}` : clr(r, k)] : [`${K} LONGIT. ${barNm(r.Ab)} @ ${frac(r.s, 16)}" (${n} SHOWN): A_r = A_b b_eff / s = ${uf(r.Ab, 3)}(${uf(be, 2)}) / ${uf(r.s, 2)} = ${uf(r.A, 3)} IN2`,
+-    lab.push({ ax: be / 2, ay: (yS0 + yS1) / 2, s: [`SLAB t_s = ${pIn(ts)} STRUCTURAL${tdk > ts + 1e-9 ? `, ${pIn(tdk)} TOTAL (${pIn(tdk - ts)} INTEGRAL WEARING SURFACE: DEAD LOAD ONLY)` : ''}`,
++    if (pl) lab.push({ ax: be / 2, ay: (yS0 + yS1) / 2, s: [tdk > ts + 1e-9 ? `DECK ${pIn(tdk)} TOTAL: ${pIn(ts)} STRUCTURAL + ${pIn(tdk - ts)} INTEGRAL WEARING SURFACE` : `DECK ${pIn(ts)}`, `f'c = ${uf(+V.mat.fc, 2)} KSI`] });
++    else lab.push({ ax: be / 2, ay: (yS0 + yS1) / 2, s: [`SLAB t_s = ${pIn(ts)} STRUCTURAL${tdk > ts + 1e-9 ? `, ${pIn(tdk)} TOTAL (${pIn(tdk - ts)} INTEGRAL WEARING SURFACE: DEAD LOAD ONLY)` : ''}`,
+-    if (hh > 0) lab.push({ ax: p.topB / 2, ay: d + hh / 2, s: [`HAUNCH ${pIn(hh)}${V.lf.h0 ? ' (TAKEN AS 0 IN THE SECTION PROPERTIES: OWNER RULE)' : ''}`] });
++    if (hh > 0) lab.push({ ax: p.topB / 2, ay: d + hh / 2, s: [`HAUNCH ${pIn(hh)}${V.lf.h0 && !pl ? ' (TAKEN AS 0 IN THE SECTION PROPERTIES: OWNER RULE)' : ''}`] });
+-    lab.push({ ax: p.tw / 2, ay: p.botT + p.D * 0.3, s: q.rolled ? [`ROLLED SHAPE ${rn}${gr('web')}`, `WEB ${pIn(p.D)} x ${pIn(p.tw)}${eq}`] : [`WEB ${pIn(p.D)} x ${pIn(p.tw)}${gr('web')}`] });
++    lab.push({ ax: p.tw / 2, ay: p.botT + p.D * (pl ? 0.6 : 0.3), s: q.rolled ? [`ROLLED SHAPE ${rn}${gr('web')}`, `WEB ${pIn(p.D)} x ${pIn(p.tw)}${eq}`] : [`WEB ${pIn(p.D)} x ${pIn(p.tw)}${gr('web')}`] });
++    if (pl && pl.nr.length) { const n = pl.nr[0], sp = n > 1 ? Math.min(6 * pl.d, (p.topB - 3) / (n - 1)) : 0;   // the studs, spaced as the shear connector detail
++      for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * sp; D.rect(D.layer('STUD', 2), x - pl.d / 2, d, x + pl.d / 2, d + pl.hs - 0.375); D.rect(D.layer('STUD', 2), x - pl.d * 0.8, d + pl.hs - 0.375, x + pl.d * 0.8, d + pl.hs); }
++      lab.push({ ax: (n - 1) / 2 * sp + pl.d / 2, ay: d + 0.3 * Math.max(hh, 1), s: [`${dIn(pl.d)} DIA. x ${dIn(pl.hs)} HEADED STUDS, ${pl.nr.join(' OR ')} PER ROW`, `PITCH: SEE THE GIRDER ELEVATION${pl.ref ? `, ${pl.ref}` : ''}`] }); }
++    else if (pl && V.comp) lab.push({ ax: 0.3 * p.topB, ay: d + 0.3 * Math.max(hh, 1), s: [`${dIn(pl.d)} DIA. x ${dIn(pl.hs)} HEADED STUDS`, 'ROWS AND PITCH: RESULTS NOT CALCULATED'] });
+-    const na = [[V.comp ? (q.kind === 'pos' ? c.cn : c.cr) : c.s, V.comp ? (q.kind === 'pos' ? 'ELASTIC N.A., SHORT-TERM COMPOSITE (n)' : 'ELASTIC N.A., STEEL + LONGIT. DECK BARS') : 'ELASTIC N.A., STEEL'], [{ yb: c.yp }, `PLASTIC N.A. (${q.kind === 'pos' ? 'POSITIVE' : 'NEGATIVE'} M_p)`]];
++    const na = pl ? [] : [[V.comp ? (q.kind === 'pos' ? c.cn : c.cr) : c.s, V.comp ? (q.kind === 'pos' ? 'ELASTIC N.A., SHORT-TERM COMPOSITE (n)' : 'ELASTIC N.A., STEEL + LONGIT. DECK BARS') : 'ELASTIC N.A., STEEL'], [{ yb: c.yp }, `PLASTIC N.A. (${q.kind === 'pos' ? 'POSITIVE' : 'NEGATIVE'} M_p)`]];
+-    lab.sort((a, b) => b.ay - a.ay).forEach(L => { const H = L.s.length * gap, top = Math.min(L.ay + H / 2, prev - 0.35 * h), mid = top - H / 2;
++    lab.sort((a, b) => b.ay - a.ay); let lift = 0; if (pl) { let q0 = Infinity; lab.forEach(L => { const H = L.s.length * gap, top = Math.min(L.ay + H / 2, q0 - 0.35 * h); if (L.ay >= d - p.topT) lift = Math.max(lift, L.ay + H / 2 - top); q0 = top - H; }); }   // SBTYP: the block of callouts at the deck and top flange centered on their anchors
++    lab.forEach(L => { const H = L.s.length * gap, top = Math.min(L.ay + H / 2 + (L.ay >= d - p.topT ? lift / 2 : 0), prev - 0.35 * h), mid = top - H / 2;
+-    const yT = yS0 + tdk, yB = yT + 2.2 * h; D.dimH(ly.d, -be / 2, be / 2, yB, yT, `b_eff = ${uf(be, 2)}" (${dFI(be)}), LINE G${V.j + 1}`); grow(-be / 2, 0, be / 2, yB + h);
++    const yT = yS0 + tdk, yB = yT + 2.2 * h; if (!pl) { D.dimH(ly.d, -be / 2, be / 2, yB, yT, `b_eff = ${uf(be, 2)}" (${dFI(be)}), LINE G${V.j + 1}`); grow(-be / 2, 0, be / 2, yB + h); }
+-    const x1 = -half - 2.5 * h, x2 = -half - 5 * h; vd(p.botT, p.botT + p.D, x2, `D = ${pIn(p.D)}`); vd(0, d, x1, `d = ${pIn(d)}`); grow(x2 - h, 0, x1, d);
++    if (wf > 0) { const iW = D.mark(); weld(D, ly.t, p.tw / 2, p.botT, dIn(wf), true, 'fillet', 'TYP. TOP AND BOT.', 1); const b = D.bbox(iW); grow(b[0], b[1], b[2], b[3]); }   // SBTYP: the flange-to-web weld symbol
++    const x1 = -half - 2.5 * h, x2 = -half - 5 * h;
++    if (pl) { D.dimV(ly.d, p.botT, p.botT + p.D, x1, -half, 'WEB <>'); D.dimV(ly.d, 0, d, x2, -half, 'GIRDER <>'); grow(x2 - 1.5 * h, 0, x1, d); } else { vd(p.botT, p.botT + p.D, x2, `D = ${pIn(p.D)}`); vd(0, d, x1, `d = ${pIn(d)}`); grow(x2 - h, 0, x1, d); }
++    if (pl) { const ttl = `TYPICAL GIRDER SECTION${pl.n < 2 ? '' : q.other ? '' : q.kind === 'pos' ? ', POSITIVE MOMENT REGION' : ', PIER REGION'}`, yT0 = DW().vtitle(D, ly.t, 0, Math.min(box[1], 0), ttl, { hh: 1.3 }) - 1.1 * h,
++        T0 = [pl.gs, ...(pl.n < 2 ? ['FULL LENGTH'] : wrapLines(`STATIONS FROM CL BRG. ABUT. 1: ${q.ranges.map(([a, b]) => `${stFI(a)} TO ${stFI(b)}`).join(', ')}`, 0.8 * h, 60 * 0.9 * 0.8 * h))];
++      T0.forEach((s, i) => D.text(ly.t, 0, yT0 - i * 1.4 * h, 0.8 * h, s, 1)); const w0 = Math.max(F.txW(ttl, 1.3 * h), ...T0.map(s => F.txW(s, 0.8 * h))); grow(-w0 / 2, yT0 - (T0.length - 1) * 1.4 * h - 0.1 * h, w0 / 2, 0); return box; }
++  /* SBTYP: the plan set's typical girder section of the type pg (gtypData: gsecData with V.pl, see gsecView); gtyp draws its section C.q */
++  function gtypData(C, pg) { const G = C.G, P = C.P, V = gsecData(P, pg, C.RS), gs = G.girders.filter(g => g.pg === pg), n = new Map(), st = P.studs || {};
++    if (V.comp) gs.forEach(g => g.studs.forEach(z => n.set(+z.nr, (n.get(+z.nr) || 0) + 1))); const e = elevGroups(G).find(q => q.includes(gs[0]));
++    V.pl = { gs: `GIRDER${gs.length > 1 ? 'S' : ''} ${labsOf(gs)}`, n: V.secs.length, nr: [...n].sort((a, b) => b[1] - a[1]).map(q => q[0]), d: +st.d || 0.875, hs: +st.h || 6, elev: elevTitle(e) }; return V; }
++  function gtyp(D, C) { const V = C.V; gsecView(D, { ...V, pl: { ...V.pl, ref: sheetNo(C, V.pl.elev) } }, C.q); }
++  const WIDE = 0.75;   // SBTYP: the typical section of the plan set: that much more width than the drawing area (0.125 in inside the border each side)
+-  const CAPS = { oh: 12, bs: 6, ts: 8, sc: 8, std: 8, wt: 12, gsec: 12 };
+-  const FAM = [/^plan/, /^(erect|reac)/, /^elev/, /^(sec|oh|sc$)/, /^spl/, /^(bs|cf|ts|wt|std)/, /^gsec/, /^diag/];
++  const CAPS = { tgir: 16, oh: 12, bs: 6, ts: 8, sc: 8, std: 8, wt: 12, gsec: 12 };
++  const FAM = [/^plan/, /^(erect|reac)/, /^elev/, /^(sec|tgir)/, /^spl/, /^(oh|bs|cf|ts|wt|sc$|std)/, /^gsec/, /^diag/];
+-    const scales = (p, kmin, cap) => { const L = SC.filter(k => k >= kmin); let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (alone(size(p, L[m]))) b = m; else a = m + 1; } return L.filter((k, i) => i === a || (i > a && k <= cap)); };
++    const scales = (p, kmin, cap, aw) => { const L = SC.filter(k => k >= kmin); let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1, z = size(p, L[m]); if (alone(z) || (aw && z[0] <= aw && z[1] <= A.ah1)) b = m; else a = m + 1; } return L.filter((k, i) => i === a || (i > a && k <= cap)); };
+-    const pt = (fn, c, kmin, cap) => { const p = P1(fn, c); p.ks = scales(p, kmin, cap || 0); return p; };
++    const pt = (fn, c, kmin, cap, aw) => { const p = P1(fn, c); p.ks = scales(p, kmin, cap || 0, aw); return p; };
+-      if (id === 'sec') return U([pt(section, { bare: true }, 12)], { title: 'TYPICAL SECTION' });
++      if (id === 'sec') return U([pt(section, { bare: true }, 12, 0, A.aw + WIDE)], { title: 'TYPICAL SECTION' });
++      if (/^tgir/.test(id)) return S.V.secs.flatMap(q => U([pt(S.fn, { V: S.V, q }, 6, cap)]));   // each section by itself: as many as fit go under the typical section
++    /* SBTYP (2026-12-29, engineer: the typical section "is most important to me ... on the full size sheet it should be larger"): the typical section at
++       the largest scale at which it fits the sheet's width inside the border (WIDE), centered at the top; under it, centered left of or over the title
++       block, the typical girder sections side by side at one scale (the largest of the list down to the cap that fits); those that do not fit on the next sheets */
++    const under = (p0, ps) => { const k0 = p0.ks[0], [w0, h0] = size(p0, k0); for (const k of SC.filter(q => ps.every(p => p.ks.includes(q)))) { const sz = ps.map(p => size(p, k)), w = sz.reduce((a, q) => a + q[0] + 1.2, -1.2), hm = Math.max(...sz.map(q => q[1]));
++        const y1 = h0 + 0.7, lim = y1 + hm <= A.ah1 ? [A.aw, A.ah1] : [A.aw2, A.ah]; if (w > lim[0] || y1 + hm > lim[1]) continue;
++        const sp = lim[1] - y1 - hm, y0 = Math.min(0.5, sp / 4), y2 = y0 + y1 + Math.min(1, sp / 3); let x = (lim[0] - w) / 2; const pos = [[(A.aw - w0) / 2, y0]]; sz.forEach(q => { pos.push([x, y2]); x += q[0] + 1.2; }); return { parts: [p0, ...ps], ks: [k0, ...ps.map(() => k)], pos }; } return null; };
++    const secPack = us => { const s = us.find(u => u.id === 'sec'), g = us.filter(u => u !== s); if (!s || !s.parts[0].ks.length) return pack(us); const p0 = s.parts[0], w0 = size(p0, p0.ks[0])[0];
++      for (let n = g.length; n > 0; n--) { const R = under(p0, g.slice(0, n).flatMap(u => u.parts)); if (R) return [{ us: [s, ...g.slice(0, n)], R }, ...pack(g.slice(n))]; }
++      return [{ us: [s], R: { parts: [p0], ks: [p0.ks[0]], pos: [[(A.aw - w0) / 2, Math.max(0, Math.min(1.5, (A.ah1 - size(p0, p0.ks[0])[1]) / 3))]] } }, ...pack(g)]; };
+-    const body = FAM.flatMap((_, i) => { const l = mine.filter(S => !txt(S) && fam(S) === i), dg = l.find(S => S.c.A && S.c.A.pl) || l.find(S => S.c.A); return pack(l.flatMap(unitsOf), dg && [P1(diagNotes, dg.c)]); }).map(sheetOf);   // the line types and notes on every sheet of diagrams
++    const body = FAM.flatMap((_, i) => { const l = mine.filter(S => !txt(S) && fam(S) === i), dg = l.find(S => S.c.A && S.c.A.pl) || l.find(S => S.c.A); return i === 3 ? secPack(l.flatMap(unitsOf)) : pack(l.flatMap(unitsOf), dg && [P1(diagNotes, dg.c)]); }).map(sheetOf);   // the line types and notes on every sheet of diagrams
+-    const [pw, ph] = PAPER[S.paper] || PAPER.D, A = AREA(S.paper), i0 = D.mark(), SC = DW().SCALES; let k = null, b = null, wide = true;
++    const [pw, ph] = PAPER[S.paper] || PAPER.D, A0 = AREA(S.paper), A = S.wide ? { ...A0, aw: A0.aw + WIDE, ah1: A0.ah1 + 0.15, ah: A0.ah + 0.15 } : A0, mL = S.wide ? 1.25 - WIDE / 2 : 1.25, i0 = D.mark(), SC = DW().SCALES; let k = null, b = null, wide = true;
+-    D.move(i0, ox + 1.25 * k + dx - b[0], H - 1.0 * k - b[3]); const iC = D.mark();
++    D.move(i0, ox + mL * k + dx - b[0], H - (S.wide ? 0.85 * k + (over || !wide ? 0 : Math.max(0, 0.6 * (A.ah1 * k - (b[3] - b[1])))) : k) - b[3]); const iC = D.mark();
+-    if (B) { const keyed = !fitK(section, { split: true }, 12), kn = [];
++    /* SBTYP (2026-12-29, engineer: "the typical section is most important to me, on the smaller 11x17, that should be fill page with the callouts fully
++       expanded no (#)"): the plan set: the typical section alone, as wide as the page (WIDE), every callout written out (keyed only where it fits no
++       scale of the list so); then each typical girder section on a sheet of its own; then the general notes and quantities. Paper D: see fillSheets (under) */
++    if (opt.set === 'P') { const keyed = B && !fitK(section, { bare: true }, 12, [awB + WIDE, ahB + 0.3]), types = [...new Set(G.girders.map(g => g.pg))], VT = types.map(pg => { try { return gtypData(C, pg); } catch (e) { skip('TYPICAL GIRDER SECTION', str(e.message).toUpperCase().slice(0, 80)); return null; } });
++      if (keyed) addSec(); else { add('sec', 'TYPICAL SECTION', section, { bare: true }, 12); list[list.length - 1].wide = B; }
++      VT.forEach((V, i) => { if (!V) return; const id = `tgir${types[i]}`, t = `TYPICAL GIRDER SECTION${types.length > 1 ? (B ? `, ${V.pl.gs}` : 'S') : ''}`;
++        if (B) { const n0 = list.length; addParts(id, t, V.secs.map(q => ({ fn: FS(gtyp), c: { V, q } })), 4); list.slice(n0).forEach(S => { S.wide = true; }); } else { add(id, t, FS(gtyp), { V, q: V.secs[0] }, 4); list[list.length - 1].V = V; } });
++      if (B && !keyed) addParts('notes', 'GENERAL NOTES AND QUANTITIES', blockPages(secBlocks(G, RS), awB, ahB).map(q => ({ fn: pageFn(q), c: {} })), 1); }
++    else if (B) addSec(); else add('sec', 'TYPICAL SECTION AND NOTES', section, { below: true }, 12);
++    function addSec() { const keyed = !fitK(section, { split: true }, 12), kn = [];
+-      addSplit('sec', 'TYPICAL SECTION AND NOTES', keyed ? (D_, C_) => section(D_, { ...C_, keyed: true }) : section, 12, blockPages([...kb, ...secBlocks(G, RS)], awB, ahB)); } else add('sec', 'TYPICAL SECTION AND NOTES', section, { below: true }, 12);
++      addSplit('sec', 'TYPICAL SECTION AND NOTES', keyed ? (D_, C_) => section(D_, { ...C_, keyed: true }) : section, 12, blockPages([...kb, ...secBlocks(G, RS)], awB, ahB)); }
+-  const SRC = { plan: ['cf', 'Cross-frames'], erect: ['an', 'Analysis (detail allowance)'], elev: ['an', 'Analysis (camber)'], sec: ['loads', 'Cross-section & loads'], spl: ['spl', 'Field splices'], diag: ['an', 'Analysis'],
++  const SRC = { plan: ['cf', 'Cross-frames'], erect: ['an', 'Analysis (detail allowance)'], elev: ['an', 'Analysis (camber)'], sec: ['loads', 'Cross-section & loads'], tgir: ['sec', 'Section properties'], spl: ['spl', 'Field splices'], diag: ['an', 'Analysis'],
+-  const setNote = paper => ` <b>Two sets</b>, each with its own cover, sheet index and numbers. <b>Plans</b>: the framing plan, erection diagram and bearing reactions, girder elevations and camber, typical section, overhang, splices and details, and the general notes and quantities. <b>Design sheets</b>: the girder sections with the loads and distribution factors, the analysis diagrams, the design summary and the fatigue tables (DESIGN SHEET n OF N). Print, download and the ticked sheets act on the set shown.
+-        <b>Typical elevation:</b> girders of one type with the same plates, bearings and field splices (positions within 0.01 ft) share one elevation. What differs is tabulated by girder: connection plate and intermediate stiffener locations (girders within 1/16 in together), stud rows and pitch in each zone, and camber (girders together where every value is within 0.01 in). The elevation shows the plates of the girder its note names, and the camber diagram the girders in its title.`
+-    + (paper === 'D' ? ` <b>Sheet arrangement (34 × 22):</b> drawings of one kind share a sheet where they fit, each at its own scale (its SCALE note; the title block says AS NOTED). To fit, a detail may be drawn smaller, down to 1" = 1'-0" for the overhang, flange transition details and girder sections, 1 1/2" = 1'-0" for the stiffener, stud and standard details, 2" = 1'-0" for the bearing stiffener sections and 3/4" = 1'-0" for the diaphragm elevations; texts stay 0.125 in. In the DXF a detail drawn at a scale other than the sheet's plot scale (GENERATED BY line) is enlarged or reduced in model space by the ratio of the scales, so it plots at its SCALE note: its dimension texts give the true values; measure it in CAD only through those texts.` : '');
++  const setNote = paper => ` <b>Two sets</b>, each with its own cover, sheet index and numbers. <b>Plans</b>: the framing plan, erection diagram and bearing reactions, girder elevations and camber, typical section, typical girder sections (plate sizes, haunch, deck and its reinforcement, studs, flange-to-web welds), overhang, splices and details, and the general notes and quantities. <b>Design sheets</b>: the girder sections with the loads and distribution factors, the analysis diagrams, the design summary and the fatigue tables (DESIGN SHEET n OF N). Print, download and the ticked sheets act on the set shown.
++        <b>Typical elevation:</b> girders of one type with the same plates, bearings and field splices (positions within 0.01 ft) share one elevation. What differs is tabulated by girder: connection plate and intermediate stiffener locations (girders within 1/16 in together), stud rows and pitch in each zone, and camber (girders together where every value is within 0.01 in). The elevation shows the plates of the girder its note names, and the camber diagram the girders in its title.
++        <b>Typical section:</b> drawn at the largest scale of the list at which the deck fits the width of the sheet, every callout written out. The <b>typical girder sections</b> are one per girder type and distinct plate set along it, with the stations where it occurs (positive moment or pier region by the plate segments, as on the design sheets). The slab is cut at 5 ft wide (1 ft past wider flanges, not more than b_eff), with the bars of the Cross-section tab at their spacing about the girder centerline; the top clear cover is from the top of the structural thickness, below any integral wearing surface; the studs are at a schematic spacing across the flange, their pitch is on the girder elevations.`
++    + (paper === 'D' ? ` <b>Sheet arrangement (34 × 22):</b> drawings of one kind share a sheet where they fit, each at its own scale (its SCALE note; the title block says AS NOTED). To fit, a detail may be drawn smaller, down to 1" = 1'-0" for the overhang, flange transition details and design girder sections, 3/4" = 1'-0" for the typical girder sections under the typical section, 1 1/2" = 1'-0" for the stiffener, stud and standard details, 2" = 1'-0" for the bearing stiffener sections and 3/4" = 1'-0" for the diaphragm elevations; texts stay 0.125 in. In the DXF a detail drawn at a scale other than the sheet's plot scale (GENERATED BY line) is enlarged or reduced in model space by the ratio of the scales, so it plots at its SCALE note: its dimension texts give the true values; measure it in CAD only through those texts.` : '');
+
+```

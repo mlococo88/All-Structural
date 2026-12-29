@@ -729,12 +729,12 @@
       if (yT + hh > yt + 1e-9) fills.poly(D, ly.dk, [[x - s.topB / 2, yt], [x + s.topB / 2, yt], [x + s.topB / 2, yT + hh], [x - s.topB / 2, yT + hh]]); });   // SFIL: the haunch (top of the flange to the deck's bottom)
     // girder centerlines and labels; under them the girder spacing (from the deck edges), the out-to-out width and the bottom flange
     xg.forEach((x, i) => { D.line(ly.c, x, yDT + 2 * h, x, yBot - h, cl); D.text(ly.t, x, yBot - 2.3 * h, h, G.girders[i].label, 1); });
-    const s0 = sec[0], yt0 = yT - (tTop - s0.topT), yb0 = yt0 - s0.topT - s0.D - s0.botT, fl = [-s0.botB / 2, s0.botB / 2];
-    const x0 = Math.min(xL, -Math.max(s0.topB, s0.botB) / 2), col = j => x0 - (3 + 3 * j) * h, cols = [[col(dk.tX > 0 ? 4 : 3) - 0.2 * D.k, col(0) + 0.05 * D.k]];   // DKOH: a fifth column for the overhang   // the left columns (their texts below the girder)
+    const s0 = sec[0], yt0 = yT - (tTop - s0.topT), yb0 = yt0 - s0.topT - s0.D - s0.botT, fl = opt.plan ? [] : [-s0.botB / 2, s0.botB / 2];
+    const x0 = Math.min(xL, -Math.max(s0.topB, s0.botB) / 2), col = j => x0 - (3 + 3 * j) * h, pl = !!opt.plan, cols = pl ? [] : [[col(dk.tX > 0 ? 4 : 3) - 0.2 * D.k, col(0) + 0.05 * D.k]];   /* SBTYP (2026-12-29): opt.plan { ref: the sheet of the typical girder section }, the plan set's section: as wide as the sheet; the girder, web, haunch, deck and flange sizes on the typical girder section */   // DKOH: a fifth column for the overhang   // the left columns (their texts below the girder)
     const yS = yBot - 4.6 * h, C1 = chainFit(D, ly.d, [[xL, yT + hh], ...xg.map(x => [x, yBot - 2.8 * h]), [xR, yT + hh]], yS, -1, { obst: [...fl, xL, xR, ...cols],   // the out-to-out extension lines (xL, xR) and the bottom flange's (fl) pass through its rows
       name: (a, b) => Math.abs(a - xg[0]) < 1e-3 && Math.abs(b - W) < 1e-3 ? 'CL-CL EXT. GIRDERS' : '' });   // DIM16: the note's name of the spacing run from G1 to G_nb (SBDLBL 2026-12-03: plain wording, was 'W_cc', the input's symbol)
-    const yO = C1.edge - 1.9 * h, C2 = chainFit(D, ly.d, [[xL, yT + hh], [xR, yT + hh]], yO, -1, { obst: [...fl, ...cols], txt: () => `${D.fmt(xR - xL)} OUT-TO-OUT OF DECK` });
-    const yF = C2.edge - 1.9 * h, bt = `BOT. FL. ${dIn(s0.botB)} x ${dIn(s0.botT)}`, bw = tW(bt, h);
+    const yO = Math.min(C1.edge, pl ? D.bbox(i0)[1] : Infinity) - 1.9 * h, C2 = chainFit(D, ly.d, [[xL, yT + hh], [xR, yT + hh]], yO, -1, { obst: [...fl, ...cols], txt: () => `${D.fmt(xR - xL)} OUT-TO-OUT OF DECK` });
+    const yF = C2.edge - 1.9 * h; if (!pl) { const bt = `BOT. FL. ${dIn(s0.botB)} x ${dIn(s0.botT)}`, bw = tW(bt, h);
     if (bw + 0.8 * h <= s0.botB) D.dimH(ly.d, fl[0], fl[1], yF, yb0, bt);
     else { D.dimH(ly.d, fl[0], fl[1], yF, yb0, ' '); D.line(ly.d, fl[1], yF, fl[1] + 1.2 * h + bw, yF); D.text(ly.t, fl[1] + 1.2 * h, yF + 0.07 * D.k, h, bt); }
     // left of the deck edge: web, girder, haunch and deck in four columns
@@ -742,11 +742,12 @@
     vdim(D, ly.d, [-s0.botB / 2, yb0], [-s0.topB / 2, yt0], col(1), 'GIRDER <>', 'lo', yb0);
     if (hh > 0) vdim(D, ly.d, [-s0.topB / 2, yT], [xL, yT + hh], col(2), 'HAUNCH <>', 'hi', yDT);
     if (dk.tX > 0) { vdim(D, ly.d, [-s0.topB / 2, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT); vdim(D, ly.d, [xL, yT + hh - dk.tX], [xL, yDT], col(4), 'OVERHANG <>', 'hi', yDT); }   // DKOH: the slab at the flange tip; the overhang at the edge
-    else vdim(D, ly.d, [xL, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT);
-    { const st = 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.', SL = D.pB ? wrapW(st, D.th(h * 0.8), Math.max(xR - xL, 6 * D.k)) : [st];   // CAD-5: paper B, in lines no wider than the deck (at least 6 in), upwards
+    else vdim(D, ly.d, [xL, yT + hh], [xL, yDT], col(3), 'DECK <>', 'hi', yDT); }
+    if (!pl) { const st = 'SECTION AT CL BRG. ABUT. 1 (FIRST PLATE SEGMENT OF EACH GIRDER); SEE THE PLATE SCHEDULE FOR OTHER PLATES.', SL = D.pB ? wrapW(st, D.th(h * 0.8), Math.max(xR - xL, 6 * D.k)) : [st];   // CAD-5: paper B, in lines no wider than the deck (at least 6 in), upwards
       SL.forEach((q, i) => D.text(ly.t, xL, yDk + 2.3 * h + (SL.length - 1 - i) * 1.3 * (D.th ? D.th(h * 0.8) : h * 0.8), h * 0.8, q)); }
     // MDSTY phase 5: the title and its scale under the section, centered on the deck (before: the title above the note); the general notes under them
-    const yTi = vtitle(D, ly.t, (xL + xR) / 2, D.bbox(i0)[1], 'TYPICAL CROSS-SECTION');
+    const yTi = vtitle(D, ly.t, (xL + xR) / 2, D.bbox(i0)[1], pl ? 'TYPICAL SECTION' : 'TYPICAL CROSS-SECTION');
+    if (pl) wrapW(`SECTION AT CL BRG. ABUT. 1. PLATE SIZES, HAUNCH, DECK AND REINFORCEMENT: SEE THE TYPICAL GIRDER SECTION${opt.plan.ref ? `, ${opt.plan.ref}` : ''}.${dk.tX > 0 ? ` DECK OVERHANGS ${frac(dk.tOH)} IN. TOTAL, FROM THE DECK EDGE TO THE EXTERIOR GIRDER TOP FLANGE TIP.` : ''}`, D.th ? D.th(0.8 * h) : 0.8 * h, Math.max(xR - xL, 14 * D.k)).forEach((q, i) => D.text(ly.t, (xL + xR) / 2, yTi - (1 + 1.4 * i) * h, 0.8 * h, q, 1));
     // general notes (GirderDetail dxfSection; the data of this project). SBTXT: secNotes(G); opt.noNotes (the paper-B sheet: SBDSheets puts them on the next sheet)
     if (!opt.noNotes) notes(D, ly.t, xL, Math.min(yF - 4.5 * h, yTi - 2 * h), 'GENERAL NOTES', secNotes(G), 90);
     return { id: 'sec', title: 'Typical cross-section', i0, i1: D.mark(), k: D.k, h: D.h };
@@ -794,8 +795,8 @@
     /* CAD-5 (2026-12-13): opt.keyed (paper B, where the section with its callouts does not fit the sheet): each callout a number "(n)", in
        order of x, its text pushed to opt.keyedOut (the sheets put them on the section's second sheet as keyed notes) */
     if (opt && opt.keyed) labs.slice().sort((p, q) => (p.a0 + p.a1) - (q.a0 + q.a1)).forEach((q, i) => { if (opt.keyedOut) opt.keyedOut.push(q.s); q.s = `(${i + 1})`; });
-    const wB = t => X_().str(t).length * 0.9 * D.th(th);   // CAD-5: paper B, widths as the sheet's extents measure them (0.9 x height a character)
-    const wrapCo = (t, f) => { if (!D.pB) return [t]; const ww = Math.max((f || 0.4) * (xR - xL), 2.5 * D.k), out = []; let cur = ''; X_().str(t).split(' ').forEach(w => { if (cur && wB(cur + ' ' + w) > ww) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) out.push(cur); return out; };
+    const pl = !!(opt && opt.plan), wB = t => X_().str(t).length * 0.9 * (D.th ? D.th(th) : th);   // CAD-5: paper B, widths as the sheet's extents measure them (0.9 x height a character)
+    const wrapCo = (t, f) => { if (!D.pB && !(pl && f)) return [t]; const ww = Math.max((f || 0.4) * (xR - xL), 2.5 * D.k), out = []; let cur = ''; (pl ? X_().str(t).match(/\([^)]*\)\S*|\S+/g) || [] : X_().str(t).split(' ')).forEach(w => { if (cur && wB(cur + ' ' + w) > ww) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }); if (cur) out.push(cur); return out; };
     const th = h * 0.7, mid = (xL + xR) / 2, yK = yC - 0.6 * h, yR = C.edge + 1.6 * h, gap = (D.pB ? 1.6 : 1.9) * h;   // CAD-5: paper B, rows 1.6 h apart (0.125 in text)
     const clr = x => !C.boxes.some(b => x > b[0] - 0.3 * h && x < b[2] + 0.3 * h) && !C.lines.some(v => Math.abs(x - v) < 0.6 * h) && x > xL + 0.6 * h && x < xR - 0.6 * h;
     const own = A.filter(a => a.k !== 'ws' && a.k !== 'ovl' && a.x0 != null).map(a => [X(a.x0), X(a.x1)]), taken = [];
@@ -825,20 +826,36 @@
           : (p.r < r ? !(o.xf > p.x0 - 0.3 * h && o.xf < p.x1 + 0.3 * h) : true) && (r < p.r ? !(p.xf > o.x0 - 0.3 * h && p.xf < o.x1 + 0.3 * h) : true))) break;
         if (r === 60) return null; put.push({ q, ...o, r }); }
       return put; };
+    /* SBTYP (2026-12-29): the plan set's section (opt.plan): every callout within the deck's width (m: that much past its edges), so that the deck fills the sheet. Every choice of
+       sides (text right or left of its leader) is tried: a callout whose text another's leader passes through goes above that one, those that
+       overlap on different rows; kept: the fewest rows, then the most texts written towards the middle. null: none fits. Paper B: as far past the deck as the sheet allows;
+       paper D: only where they do not fit within the deck */
+    const placeP = m0 => { const n = labs.length; if (n > 10) return null; let best = null;
+      const O = labs.map(q => [true, false].map(l => { const x0 = l ? q.xf + 0.8 * th : q.xf - 0.8 * th - q.w; return x0 >= xL - m0 - 1e-6 && x0 + q.w <= xR + m0 + 1e-6 ? { q, xf: q.xf, left: l, x0, x1: x0 + q.w, n: q.L.length, r: -1, in: l === (q.xf <= mid) } : null; }));
+      const thru = (i, j) => i !== j && i.xf > j.x0 - 0.3 * h && i.xf < j.x1 + 0.3 * h, meet = (i, j) => i.x1 + 0.6 * h >= j.x0 && i.x0 - 0.6 * h <= j.x1;   // i's leader through j's text; the texts side by side with less than 0.6 h
+      for (let m = 0; m < 1 << n; m++) { const T = O.map((o, i) => o[(m >> i) & 1]); if (T.some(o => !o)) continue; T.sort((u, v) => Math.abs(u.xf - mid) - Math.abs(v.xf - mid)); T.forEach(o => { o.r = -1; }); const put = [];
+        while (put.length < n) { const o = T.find(j => j.r < 0 && T.every(i => i.r >= 0 || !thru(i, j))); if (!o) break; let r = Math.max(0, ...put.filter(i => thru(i, o)).map(i => i.r + i.n));
+          for (let c; (c = put.find(p => p.r < r + o.n && r < p.r + p.n && meet(o, p))); ) r = c.r + c.n; o.r = r; put.push(o); }
+        if (put.length < n) continue; const nr = Math.max(...put.map(p => p.r + p.n)), c = nr * 100 - put.filter(p => p.in).length; if (!best || c < best.c) best = { c, put: put.map(p => ({ ...p })) }; }
+      return best && best.put; };
     const place2 = () => place(labs.slice().sort((p, q) => Math.abs(p.xf - mid) - Math.abs(q.xf - mid)), q => q.xf <= mid ? q.xf + 0.8 * th + q.w <= xR || q.xf - 0.8 * th - q.w < xL : q.xf - 0.8 * th - q.w < xL && q.xf + 0.8 * th + q.w <= xR)
       || place(labs.slice().sort((p, q) => q.xf - p.xf), () => true);
     /* CAD-5: paper B, the callouts wrapped at 90, 75, 60, 50, else 40 % of the deck width: the fewest rows among those whose callouts and
        deck together are no wider than 11.5 in (the drawing area's 14.75 in less the dimensions left of the deck), else 40 % */
-    if (D.pB) { let best = null; for (const f of [0.9, 0.75, 0.6, 0.5, 0.4]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = place2(); if (!pt) continue;
+    let inP = null; if (pl) { const mS = Math.max(0, ((D.pB ? 15.2 : 32.2) * D.k - (xR - xL)) / 2); for (const m0 of D.pB ? [mS] : [0, mS]) if (!inP) for (const f of [1, 0.75, 0.6, 0.5, 0.4, 0.3]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = placeP(m0); if (!pt) continue;   // SBTYP: in lines of 100 to 30 % of the deck (at least 2.5 in): the fewest rows
+        const nr = Math.max(0, ...pt.map(p => p.r + p.n)); if (!inP || nr < inP.nr) inP = { nr, pt, L: labs.map(q => [q.L, q.w]) }; }
+      if (inP) labs.forEach((q, i) => { [q.L, q.w] = inP.L[i]; }); else labs.forEach(q => { q.L = wrapCo(q.s); q.w = Math.max(...q.L.map(t => D.pB ? wB(t) : tW(t, th))); }); }
+    if (D.pB && !inP) { let best = null; for (const f of [0.9, 0.75, 0.6, 0.5, 0.4]) { labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); const pt = place2(); if (!pt) continue;
         const W = Math.max(xR, ...pt.map(p => p.x1)) - Math.min(xL, ...pt.map(p => p.x0)), nr = Math.max(0, ...pt.map(p => p.r + p.n));
-        if (W <= 11.5 * D.k && (!best || nr < best.nr)) best = { f, nr }; }
+        if (W <= (pl ? 15.4 : 11.5) * D.k && (!best || nr < best.nr)) best = { f, nr }; }
       const f = best ? best.f : 0.4; labs.forEach(q => { q.L = wrapCo(q.s, f); q.w = Math.max(...q.L.map(wB)); }); }
-    const put = place2();
+    const put = inP ? inP.pt : place2();
     put.forEach(p => { const q = p.q, yl = yR + p.r * gap;
       if (Math.abs(q.ax - q.xf) < 1e-6) { D.line(ly.t, q.xf, q.y, q.xf, yl + 0.4 * th); arrow(D, ly.t, [q.xf, q.y], [q.xf, yl + 0.4 * th]); }
       else if (q.dog) { const yd = yK - 0.5 * h; D.line(ly.t, q.ax, q.ty, q.ax, yd); arrow(D, ly.t, [q.ax, q.ty], [q.ax, yd]); D.line(ly.t, q.ax, yd, q.xf, yd); D.line(ly.t, q.xf, yd, q.xf, yl + 0.4 * th); }   // SBFNC
       else { const ty = q.ty == null ? q.y : q.ty; D.line(ly.t, q.ax, ty, q.xf, yK); arrow(D, ly.t, [q.ax, ty], [q.xf, yK]); D.line(ly.t, q.xf, yK, q.xf, yl + 0.4 * th); }   // LDRA: the arrowhead on the item (SBFNC: q.ty)
-      D.line(ly.t, q.xf, yl + 0.4 * th, q.xf + (p.left ? 0.6 : -0.6) * th, yl + 0.4 * th); q.L.forEach((t, i) => D.text(ly.t, p.left ? p.x0 : p.x1, yl + (q.L.length - 1 - i) * gap, th, t, p.left ? 0 : 2)); });
+      if (pl && q.L.length > 1) D.line(ly.t, q.xf, yl + 0.4 * th, q.xf, yl + (q.L.length - 1) * gap + 0.4 * th);   // SBTYP: the leader along its callout's lines, to the first
+      { const ys = yl + (pl ? q.L.length - 1 : 0) * gap + 0.4 * th; D.line(ly.t, q.xf, ys, q.xf + (p.left ? 0.6 : -0.6) * th, ys); } q.L.forEach((t, i) => D.text(ly.t, p.left ? p.x0 : p.x1, yl + (q.L.length - 1 - i) * gap, th, t, p.left ? 0 : 2)); });
     const nr = put.length ? Math.max(...put.map(q => q.r + q.n)) : 0;
     return (yR - yTop) + nr * gap + h;
   }

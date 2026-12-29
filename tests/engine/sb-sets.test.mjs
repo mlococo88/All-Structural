@@ -45,6 +45,7 @@ test('SBSET: paper D, every drawing in exactly one set with its texts; every she
       // every word of the drawing's texts (but its scale notes and sheet numbers) on its sheets; the section's notes and quantities on the first sheet, the stud pitch table with the elevations
       const S = new Set([...at.map(a => a[1]), ...(q.id === 'sec' ? D.P.sheets.filter(s => s.ids.includes('notes')) : [])]), words = E => txts(E).filter(t => !/^(HORIZONTAL )?SCALE: /.test(t)).join(' ').replace(/,? SHEETS? \d+/g, '').replace(/[,;:.](?=\s|$)/g, '').split(/\s+/);
       const have = new Set([...S].flatMap(s => words(ents(D.P.sheets.includes(s) ? D.P : D.D, s)))); let E = ents(raw, q); if (q.id === 'sc') { const i = E.findIndex(e => e.t === 'TEXT' && /^STUD PITCH ZONES/.test(e.s)); assert.ok(i > 0); E = E.slice(0, i).filter(e => !/TABL$/.test(e.l)); }
+      if (q.id === 'sec') E = E.filter(e => !/^(SECTION AT CL BRG|TYPICAL CROSS-SECTION|FLANGE-TO-WEB|\(FIRST|(BOT\. FL\.|WEB|GIRDER|HAUNCH|DECK|OVERHANG) )/.test(X.str(String(e.s == null ? '' : e.s))) && !(/ANNO-TEXT$/.test(e.l) && X.str(String(e.s || '')) === '5/16"'));   // SBTYP: the sizes and welds on the typical girder section (sb-typ-section.test.mjs)
       const miss = [...new Set(words(E))].filter(w => w && !have.has(w)); assert.deepEqual(miss, [], `${name} ${q.id}: words not on its sheet`); }
     for (const k of ['P', 'D']) { const B = D[k]; B.sheets.forEach((s, i) => { assert.equal(s.n, i + 1); assert.ok(!s.over, `${name} ${k} ${s.id}: fits`);
       const K = s.k, o = over(B, s), n0 = s.ids.reduce((a, id) => a + raw.sheets.filter(q => q.id === id).reduce((m, q) => m + over(raw, q).length, 0), 0); assert.ok(o.length <= n0, `${name} ${k} ${s.id}: ${o.length} text overlaps, the drawings alone ${n0}: ${o.slice(0, 3).map(describe).join('; ')}`);
@@ -102,7 +103,7 @@ test('SBSET: the diagram rows: every girder in one group, the values printed are
 });
 
 test('SBSET: paper B (11 x 17): each drawing in one set, every sheet fits, no new text overlaps', () => {
-  for (const { name, B: { raw, P, D } } of all()) { const base = id => id.replace(/p\d+$/, '').replace(/^gelev\d+$/, 'elev').replace(/^(plan|sec|cover)\d+$/, '$1').replace(/^gsec.*/, 'gsec'), ids = B => new Set(B.sheets.map(s => base(s.id))), a = ids(P), b = ids(D), r = ids(raw);
+  for (const { name, B: { raw, P, D } } of all()) { const base = id => id.replace(/p\d+$/, '').replace(/^gelev\d+$/, 'elev').replace(/^(plan|sec|cover)\d+$/, '$1').replace(/^gsec.*/, 'gsec').replace(/^(tgir|notes).*/, 'sec'), ids = B => new Set(B.sheets.map(s => base(s.id))), a = ids(P), b = ids(D), r = ids(raw);
     assert.deepEqual([...r].filter(i => i !== 'cover').sort(), [...a, ...b].filter(i => i !== 'cover').sort(), name); [...a].forEach(i => assert.ok(i === 'cover' || !b.has(i), i));
     for (const B of [P, D]) B.sheets.forEach(s => { assert.ok(!s.over, `${name} ${s.id}: fits`); const q = raw.sheets.find(t => t.id === s.id), o = over(B, s); assert.ok(o.length <= (q ? over(raw, q).length : 0), `${name} ${s.id}: ${o.slice(0, 3).map(describe).join('; ')}`); });
     console.log(`       ${name}: paper B ${raw.sheets.length} sheets -> ${P.sheets.length} plans + ${D.sheets.length} design`); }
