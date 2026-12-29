@@ -316,3 +316,10 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   (the project has separate Interior and Exterior types, so the calculation change of SBPOS does not reach it).
 - **Change (`TOOLS.sbridge.base`):** `'8f29f1126a'` (was `'c586e3ed07'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
+
+## 2026-12-29 — SBGXS (Steel Bridge, plates and dimensions on the Section properties tab) — RLI27: sbridge part re-baselined on its own (tests only)
+- **Why:** SBGXS added a card to the Section properties tab on purpose; the part reads the text of the output tabs.
+- **Checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` before the merge, the readouts of A (8f29f1126a) and B compared field by field: the only difference is the
+  new card's text on the Section properties tab, in the default and the custom case. Every result, every input and the saved data identical.
+- **Change (`TOOLS.sbridge.base`):** `'71cf1b4284'` (was `'8f29f1126a'`). `shared/list-input.js` is not changed.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
