@@ -10,6 +10,15 @@ The tool runs as described until answered; "rec" is the recommendation it follow
 
 ## Open
 
+Improvements proposed in the review of 2026-12-29 (SPRV), not started, most useful first:
+
+- **[CALC] J, C_w and the shear centre by finite elements**, for any section: today they are thin-wall values (J up to about 11 % high for stocky plates, none for polygons, holes ignored).
+- **[CALC] A single rolled shape set to "AISC tabulated": also the tabulated Z, S, J and C_w.** Today only A and I are tabulated; the others are from the plate model, shown beside the table.
+- **[CALC] F_y for each part**, for the plastic moment M_p (hybrid girders, composite sections with concrete in compression only).
+- **[CALC] AASHTO basis for the weld check** (LRFD 10th Ed. 6.13.3.2.4b, φ_e2 = 0.80); today AISC 360-16 only (φ = 0.75).
+- **Composite sections: n and 3n side by side.** Today n is changed by hand and the results are read twice.
+- **Copy or export the results table** (Excel).
+
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->

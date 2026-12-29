@@ -304,6 +304,8 @@ node tests/smoke/standard-save.mjs [--shots <dir>]
 # opens"; suppressed with a fresh unpulled hand-off, a URL #hash and print; GitHub-only projects (mock GitHub); 390 px; 0 console errors. ~2 min
 node tests/smoke/start-chooser.mjs [--shots <dir>]
 
+# Section Property Calculator: typed fractions in every kind of number field, overlapping holes, crossing polygon, Report sections with loads. ~10 s
+node tests/smoke/spc-entry.mjs
 # Home page (tools.html, SPLA): every tool link and pending log named on the page exists; filter; recent projects (order, days, links); the
 # pending-log window from file:// (GitHub's main branch, answered from the working tree), from a website and without internet; HTML in a log is
 # text; every log drawn; nothing written, nothing asked from the network before a log is opened; 390 px. ~10 s
