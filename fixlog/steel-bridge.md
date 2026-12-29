@@ -15605,3 +15605,106 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 - **Where:** `apps/steel-bridge/ui/drawings.js` `render`.
 - **Before:** the DWNAV block after `S.viewer = VW;` (2026-12-14) added ▲ and ▼ to the viewer's buttons. **After:** the block is removed; the viewer's options gain `nav: { list: sh, cur, go: id => set('sheet', id) }` (`fixlog/shared-dxf.md`, SHNAV: the same buttons, titles and states).
 - **How verified:** `tests/smoke/steel-bridge-drawings-nav.mjs`, unchanged, passes.
+
+## 2026-12-29 — PR: ccr-1f996397-a4f582 (SBLINE) — Drawings, 3D view and Revit export: every girder with its own loads and results; the girder type sets the plates only   [sheet values corrected; no check, formula or saved data changes]
+- **Request:** engineer 2026-12-29: "The typical girder should really only be for the plate geometry, it doesnt mean all the loads are the same".
+- **Problem:** the drawing sheets worked one analysis per girder type, on the type's design line, and printed it for every girder of that type. With one type on every line (the usual new project) the reactions, dead load deflections and camber, moment envelopes, diagrams, design summary and the automatic stud pitch of the design line (the exterior girder) appeared on every girder. The Summary, Deflection and report tabs were already worked per line.
+  Not conservative everywhere: the exterior girder's stud pitch can be too wide for an interior girder, whose fatigue shear range is larger.
+- **Where:** `engine/sheets.js`: new `lineResults`, `lineGroups`, `labsOf`; `results` / `resultsAsync` (`RS.ln[i]`, girder line i's results: `SBDModel.atLine(P, type, i)`, the type's field splices and flange transitions kept), `resOf`, `summTab`, `reacTab`, `studZones`, `scTab`, `sc`, the diagrams loop of `build`. `engine/drawings.js` `model`: option `studZonesBy[i]`. `ui/drawings.js` `model`. `ui/view3d.js`: the moment and shear diagrams.
+- **After:** reactions, camber, moment envelopes and stud pitch: each girder's own. Diagrams: one sheet per group of girders with the same results (to 0.1 %). Design summary: each check at the line where it governs, named in a new GOV. LINE column. Reactions: a PL column, and SERVICE includes PL (AASHTO LRFD 10th Ed. Table 3.4.1-1, Service I: PL with LL, factor 1.00; before, PL was left out and the title did not say so). `resultsAsync` reads the type's design line with its line overrides, as `results` did.
+- **Governing provision:** AASHTO LRFD 10th Ed. Eq. 6.10.10.1.2-1 (stud pitch, fatigue), Table 3.4.1-1; RIDOT BDM 3.3.1 (60/40 in the check case). None is changed.
+- **Check case** (`tests/engine/sb-line-results.test.mjs`): 100 ft simple span, 7 girders at 8 ft, one type, a 0.400 kip/ft barrier and a 6 ft x 8 in sidewalk (0.600 kip/ft) each side, w = 1.000 kip/ft per side, 60/40. DC2 reaction, exterior: 0.60 x 1.000 x 100/2 = 30.00 kip; interior: 0.40 x 2 x 1.000/5 x 100/2 = 8.00 kip; sum 2(30.00) + 5(8.00) = 100.0 = 2 x 1.000 x 50. Before: 30.00 kip printed for all seven (sum 210).
+- **Tests changed:** the sheet counts of the built-in project (diagrams of G1 and G5, G2 and G4, G3; its elevations likewise): `sheets`, `sb-cad3-fill`, `sb-cad4-text`, smoke `steel-bridge-drawings`.
+- **Code (- before, + after):**
+```
+-    const zones0 = opt.studZones || ((P.studs || {}).zones) || [];
++    const zonesAll = opt.studZones || ((P.studs || {}).zones) || [], zonesOf = i => (opt.studZonesBy && opt.studZonesBy[i]) || zonesAll;   // SBLINE: opt.studZonesBy[i], girder line i's own zones
+-      const studs = zones0.filter(z => nm(z.x2) > nm(z.x1)).map(z => ({ s0: toG(+z.x1), s1: toG(+z.x2), nr: +z.nr, p: +z.p }));
++      const studs = zonesOf(i).filter(z => nm(z.x2) > nm(z.x1)).map(z => ({ s0: toG(+z.x1), s1: toG(+z.x2), nr: +z.nr, p: +z.p }));
++    out.ln = G.girders.map((g, i) => lineResults(P, G, out, i));   // SBLINE
++  /* lineResults(P, G, RS, i) (SBLINE, 2026-12-29, engineer: "the typical girder should really only be for the plate geometry"): the results of girder
++     line i: its plate girder worked on that line (SBDModel.atLine: the line's own dead-load shares, distribution factors, b_eff and
++     cross-frame loads, as the Summary tab checks it): { line, pg, B, an, fat, gov, err }; the field splices (spl) and the flange transitions (wt)
++     stay the type's (RS.pg). The type's design line: RS.pg's own results. */
++  function lineResults(P, G, RS, i) {
++    const g = G.girders[i], pg = g.pg, q = RS.pg[pg], MD = window.SBDModel, dl = MD && MD.designLine && P.girders[pg] ? MD.designLine(P, P.girders[pg]) : i;
++    if (!MD || !MD.atLine || !P.girders[pg] || i === dl) return { ...q, line: i };
++    const r = { pg, line: i, err: { ...(q.err.spl ? { spl: q.err.spl } : {}), ...(q.err.wt ? { wt: q.err.wt } : {}) }, spl: q.spl, wt: q.wt };
++    try { const B = window.SBDReportData.compute(MD.atLine(P, pg, i), pg); r.B = B; Object.assign(r.err, B.err); r.an = B.an || null; r.fat = B.fat || null;
++      try { r.gov = window.SBDReportBuild.model(B).gov; } catch (e) { r.err.sum = e.message; } } catch (e) { r.err.all = e.message; }
++    return r;
++  }
+-      try { const B = window.SBDReportData.compute(P, pg); r.B = B; Object.assign(r.err, B.err); r.an = B.an || null; r.spl = B.spl || null; r.fat = B.fat || null;
++      try { const B = window.SBDReportData.compute(window.SBDModel && window.SBDModel.atLine && P.girders[pg] ? window.SBDModel.atLine(P, pg, window.SBDModel.designLine(P, P.girders[pg])) : P, pg); r.B = B; Object.assign(r.err, B.err); r.an = B.an || null; r.spl = B.spl || null; r.fat = B.fat || null;
+-      const next = () => { if (i >= pgs.length) { res(out); return; } if (onStep) onStep(i, pgs.length);
+-        setTimeout(() => { if (AN) AN.analyzeGirder = wrap; try { one(pgs[i]); } finally { if (AN) AN.analyzeGirder = orig; } i++; next(); }, 0); };
++      const np = pgs.length, nt = np + G.girders.length; out.ln = [];   // SBLINE: the types, then every girder line
++      const next = () => { if (i >= nt) { res(out); return; } if (onStep) onStep(i, nt);
++        setTimeout(() => { if (i >= np) out.ln.push(lineResults(P, G, out, i - np)); else { if (AN) AN.analyzeGirder = wrap; try { one(pgs[i]); } finally { if (AN) AN.analyzeGirder = orig; } } i++; next(); }, 0); };
+-  const resOf = (C, g) => (C.RS && C.RS.pg && C.RS.pg[g.pg]) || null;
++  const resOf = (C, g) => (C.RS && ((C.RS.ln && C.RS.ln[g.i]) || (C.RS.pg && C.RS.pg[g.pg]))) || null;   // SBLINE: the girder line's own results
++  /* lineGroups(C) (SBLINE): the girders whose results are the same to 0.1 % (Strength I moments and shears, dead-load deflections, reactions), of
++     one type and both exterior or both interior: [[girder, ...], ...], so that a diagram sheet serves the girders it is true of */
++  const GTOL = 1e-3;
++  function lineGroups(C) {
++    const sig = g => { const r = resOf(C, g), A = r && r.an; if (!A) return null; const E = env(A, C.P), xs = tenths(A.sup).map(t => t.x), s = A.st, c = A.camber;
++      return [xs.map(x => at(A.x, E.Mp, x)), xs.map(x => at(A.x, E.Mn, x)), xs.map(x => at(A.x, E.MDC1, x)), xs.map(x => at(A.x, E.MSD, x)), xs.map(x => at(c.x, c.total, x)), xs.map(x => at(c.x, c.wet, x)),
++        A.sup.flatMap((_, k) => [s.DC1.R[k], s.DC2.R[k], s.DW.R[k], A.llR ? A.llR[k].max : 0, A.llR ? A.llR[k].min : 0, A.pl && A.pl.R ? A.pl.R[k].max : 0]), [Math.max(...E.V.Sx), Math.min(...E.V.Sn)]]; };
++    const like = (a, b) => a.every((v, i) => { const w = b[i]; if (v.length !== w.length) return false; const m = Math.max(1e-9, ...v.map(Math.abs), ...w.map(Math.abs)); return v.every((q, j) => Math.abs(q - w[j]) <= GTOL * m); });
++    const out = []; C.G.girders.forEach(g => { const s = sig(g), q = out.find(o => o.pg === g.pg && o.ext === g.ext && (s && o.s ? like(o.s, s) : !s && !o.s)); if (q) q.g.push(g); else out.push({ pg: g.pg, ext: g.ext, s, g: [g] }); });
++    return out.map(q => q.g);
++  }
++  const labsOf = gs => { const o = []; gs.forEach(g => { const b = o[o.length - 1]; if (b && g.i === b[b.length - 1].i + 1) b.push(g); else o.push([g]); });   // three or more in a row as a range: G1, G3-G9
++    return o.map(b => b.length > 2 ? `${b[0].label}-${b[b.length - 1].label}` : b.map(g => g.label).join(', ')).join(', '); };
+-    const G = C.G, rows = [];
+-    C.RS.pgs.forEach(pg => { const r = C.RS.pg[pg]; (r.gov || []).forEach(q => rows.push([linesOf(G, pg).join(', '), str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(plain(q.loc)).toUpperCase().slice(0, 40),
++    const G = C.G, rows = [], W = q => q.rf != null ? (isFinite(q.rf) ? -q.rf : Infinity) : (isFinite(q.r) ? q.r : Infinity);
++    // SBLINE: each check group of a type at the line of the type where it governs (largest ratio, smallest RF; a tie to 1e-6: the first line)
++    C.RS.pgs.forEach(pg => { const gs = G.girders.filter(g => g.pg === pg), by = new Map();
++      gs.forEach(g => ((resOf(C, g) || {}).gov || []).forEach(q => { const k = `${q.mod}|${q.grp}`, b = by.get(k); if (!b) by.set(k, { q, g }); else if (W(q) > W(b.q) + 1e-6) by.set(k, { q, g }); }));
++      [...by.values()].forEach(({ q, g }) => rows.push([linesOf(G, pg).join(', '), g.label, str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(plain(q.loc)).toUpperCase().slice(0, 40),
+-    return { cols: ['GIRDERS', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, title: `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})` };
++    return { cols: ['GIRDERS', 'GOV. LINE', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, title: `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP, EVERY GIRDER CHECKED WITH ITS OWN LOADS (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})` };
+-    const G = C.G, rows = [];
++    const G = C.G, rows = [], PL = G.girders.some(g => { const r = resOf(C, g); return !!(r && r.an && r.an.pl && r.an.pl.R); });   // SBLINE: the pedestrian load's own column, and in SERVICE (Table 3.4.1-1: PL with LL, 1.00 in Service I)
+-      A.sup.forEach((_, k) => { const lp = A.llR ? A.llR[k].max : 0, ln = A.llR ? A.llR[k].min : 0, p = st.DC1.R[k] + st.DC2.R[k] + st.DW.R[k], mx = p + lp, mn = p + ln;
+-        rows.push([g.label, supName(k, n), f2(st.DC1.R[k]), f2(st.DC2.R[k]), f2(st.DW.R[k]), f2(lp), f2(ln), f2(mx), f2(mn) + (mn < 0 ? ' UPLIFT' : '')]); }); });
+-    return { cols: ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', 'SERVICE MAX', 'SERVICE MIN'], rows,
+-      title: 'UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB). LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; SERVICE = DC1 + DC2 + DW + LL+IM.' };
++      A.sup.forEach((_, k) => { const lp = A.llR ? A.llR[k].max : 0, ln = A.llR ? A.llR[k].min : 0, p = st.DC1.R[k] + st.DC2.R[k] + st.DW.R[k], pl = A.pl && A.pl.R ? A.pl.R[k] : null, mx = p + lp + (pl ? pl.max : 0), mn = p + ln + (pl ? pl.min : 0);
++        rows.push([g.label, supName(k, n), f2(st.DC1.R[k]), f2(st.DC2.R[k]), f2(st.DW.R[k]), f2(lp), f2(ln), ...(PL ? [f2(pl ? pl.max : 0)] : []), f2(mx), f2(mn) + (mn < 0 ? ' UPLIFT' : '')]); }); });
++    return { cols: ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', ...(PL ? ['PL'] : []), 'SERVICE MAX', 'SERVICE MIN'], rows,
++      title: `UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB), WITH ITS OWN LOAD SHARES AND FACTORS. LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; ${PL ? 'PL: PEDESTRIAN LOAD, MAX., NO IMPACT; ' : ''}SERVICE = DC1 + DC2 + DW + LL+IM${PL ? ' + PL' : ''}.` };
+-    for (const pg of (C.RS ? C.RS.pgs : [])) { const F = C.RS.pg[pg].fat; if (F && F.SR && F.SR.zones && F.SR.zones.length) return { z: F.SR.zones, src: `FATIGUE & STUDS TAB, ${linesOf(C.G, pg).join(', ')}` }; } return null; }
++    // SBLINE: no pitch entered: each girder line's own design pitch (its own fatigue shear); lines of the same zones together: grp [{ z, gs }]
++    const grp = []; (C.RS ? C.G.girders : []).forEach(g => { const F = (resOf(C, g) || {}).fat, z = F && F.SR && F.SR.zones; if (!z || !z.length) return;
++      const key = z.map(q => [q.x1, q.x2, q.nr, q.p].join()).join('|'), b = grp.find(q => q.key === key); if (b) b.gs.push(g); else grp.push({ key, z, gs: [g] }); });
++    return grp.length ? { z: grp[0].z, grp, src: grp.length > 1 ? 'FATIGUE & STUDS TAB, EACH GIRDER WITH ITS OWN FATIGUE SHEAR' : `FATIGUE & STUDS TAB, ${labsOf(grp[0].gs)}` } : null; }
+-  function scTab(C) { const Z = studZones(C);
+-    return { cols: ['ZONE', 'FROM (FT)', 'TO (FT)', 'STUDS/ROW', 'PITCH', 'STUDS'], rows: Z.z.map((z, i) => [str(z.name || `ZONE ${i + 1}`).toUpperCase(), f2(+z.x1), f2(+z.x2), String(z.nr), dIn(+z.p), String(Math.floor((+z.x2 - +z.x1) * 12 / +z.p + 1) * +z.nr)]),
++  function scTab(C) { const Z = studZones(C), many = !!(Z.grp && Z.grp.length > 1);
++    return { cols: [...(many ? ['GIRDERS'] : []), 'ZONE', 'FROM (FT)', 'TO (FT)', 'STUDS/ROW', 'PITCH', 'STUDS'], rows: (many ? Z.grp : [{ z: Z.z, gs: [] }]).flatMap(q => q.z.map((z, i) => [...(many ? [labsOf(q.gs)] : []), str(z.name || `ZONE ${i + 1}`).toUpperCase(), f2(+z.x1), f2(+z.x2), String(z.nr), dIn(+z.p), String(Math.floor((+z.x2 - +z.x1) * 12 / +z.p + 1) * +z.nr)])),
+-    const elevB = (id, title, c) => { const g = G.girders[c.gi], r = RS && RS.pg[g.pg], A = r && r.an, noSched = !fitK(elev, { ...c, part: 'el' }, 48);
++    const elevB = (id, title, c) => { const g = G.girders[c.gi], r = resOf(C, g), A = r && r.an, noSched = !fitK(elev, { ...c, part: 'el' }, 48);
+-    else RS.pgs.forEach(pg => { const ln = linesOf(G, pg), ext = G.girders.some(g => g.pg === pg && g.ext);
+-      if (anOk(pg) && B) addParts(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, ['ms', 'df'].map(part => ({ fn: diag, c: { A: RS.pg[pg].an, name: ln.join(', '), part } })), 48);   // SBELB: paper B, two sheets
+-      else if (anOk(pg)) add(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, diag, { A: RS.pg[pg].an, name: ln.join(', ') }, 48); else skip(`ANALYSIS DIAGRAMS ${ln.join(', ')}`, str(RS.pg[pg].err.an || RS.pg[pg].err.all || 'NO ANALYSIS').toUpperCase().slice(0, 80)); });
++    else { const seen = {}; lineGroups(C).forEach(gs => { const pg = gs[0].pg, ln = [labsOf(gs)], ext = gs[0].ext, A = (resOf(C, gs[0]) || {}).an, id = `diag${pg}${seen[pg] ? `g${gs[0].i + 1}` : ''}`; seen[pg] = 1;   // SBLINE: a sheet per group of girders with the same results (was: per type, its design line's)
++      if (A && B) addParts(id, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, ['ms', 'df'].map(part => ({ fn: diag, c: { A, name: ln.join(', '), part } })), 48);   // SBELB: paper B, two sheets
++      else if (A) add(id, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, diag, { A, name: ln.join(', ') }, 48); else skip(`ANALYSIS DIAGRAMS ${ln.join(', ')}`, str(resOf(C, gs[0]).err.an || resOf(C, gs[0]).err.all || 'NO ANALYSIS').toUpperCase().slice(0, 80)); }); }
+-    let zones = null; if (!ent.length && RS) for (const pg of RS.pgs) { const F = RS.pg[pg].fat; if (F && F.SR && F.SR.zones && F.SR.zones.length) { zones = F.SR.zones.map(q => ({ x1: q.x1, x2: q.x2, nr: q.nr, p: q.p })); break; } }
+-    return window.SBDDrawings.model(P, zones ? { studZones: zones } : {});
++    // SBLINE: no pitch entered: each girder line's own design pitch
++    const by = !ent.length && RS && RS.ln ? RS.ln.map(r => { const z = r.fat && r.fat.SR && r.fat.SR.zones; return z && z.length ? z.map(q => ({ x1: q.x1, x2: q.x2, nr: q.nr, p: q.p })) : null; }) : null;
++    return window.SBDDrawings.model(P, by ? { studZonesBy: by } : {});
+-      <div class="dwg-bar">${RS ? `<span>Results: calculated (${pgs.length} plate girder${pgs.length > 1 ? 's' : ''})</span><button type="button" id="dwg_calc">Recalculate</button>`
+-        : `<button type="button" class="primary" id="dwg_calc">Calculate results</button><span class="note" style="margin:0">${stale ? 'The project changed: results out of date. ' : ''}One analysis per plate girder (${pgs.length}), about 15 s each; needed for the splice, analysis, summary, reactions, fatigue, camber, stud and flange transition sheets.</span>`}
++      <div class="dwg-bar">${RS ? `<span>Results: calculated for each of the ${G.nb} girder lines (${pgs.length} plate girder type${pgs.length > 1 ? 's' : ''})</span><button type="button" id="dwg_calc">Recalculate</button>`
++        : `<button type="button" class="primary" id="dwg_calc">Calculate results</button><span class="note" style="margin:0">${stale ? 'The project changed: results out of date. ' : ''}One analysis per girder line (${G.nb}): each girder with its own loads and distribution factors on the plates of its type; needed for the splice, analysis, summary, reactions, fatigue, camber, stud and flange transition sheets.</span>`}
+-    cb.addEventListener('click', () => { cb.disabled = true; cb.textContent = 'Calculating…'; calcAsync(P, (i, n) => { cb.textContent = `Calculating… girder ${i + 1} of ${n}`; }).then(() => { if (host.isConnected) render(host, ctx); }); });
++    cb.addEventListener('click', () => { cb.disabled = true; cb.textContent = 'Calculating…'; calcAsync(P, (i, n) => { cb.textContent = `Calculating… analysis ${i + 1} of ${n}`; }).then(() => { if (host.isConnected) render(host, ctx); }); });
+-    V.fences = []; V.dgLbl = ''; const dg = o.dg || 'off', haveA = gl.some(g => o.RS && o.RS.pg[g.pg] && o.RS.pg[g.pg].an);
++    V.fences = []; V.dgLbl = ''; const dg = o.dg || 'off', resA = g => { const r = o.RS && ((o.RS.ln && o.RS.ln[g.i]) || o.RS.pg[g.pg]); return (r && r.an) || null; }, haveA = gl.some(g => resA(g));   // SBLINE: each girder line's own results
+-      gl.forEach(g => { const A = o.RS.pg[g.pg] && o.RS.pg[g.pg].an; if (A) all.push([g, series(A, dg)]); });
++      gl.forEach(g => { const A = resA(g); if (A) all.push([g, series(A, dg)]); });
+```

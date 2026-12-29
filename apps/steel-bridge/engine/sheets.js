@@ -73,7 +73,20 @@
         try { const w = window.SBDWeldsUI.build({ P, g: pg }); if (w.err) r.err.wt = w.err; else r.wt = w; } catch (e) { r.err.wt = e.message; }
         out.pg[pg] = r; });
     } finally { if (AN) AN.analyzeGirder = orig; }
+    out.ln = G.girders.map((g, i) => lineResults(P, G, out, i));   // SBLINE
     return out;
+  }
+  /* lineResults(P, G, RS, i) (SBLINE, 2026-12-29, engineer: "the typical girder should really only be for the plate geometry"): the results of girder
+     line i: its plate girder worked on that line (SBDModel.atLine: the line's own dead-load shares, distribution factors, b_eff and
+     cross-frame loads, as the Summary tab checks it): { line, pg, B, an, fat, gov, err }; the field splices (spl) and the flange transitions (wt)
+     stay the type's (RS.pg). The type's design line: RS.pg's own results. */
+  function lineResults(P, G, RS, i) {
+    const g = G.girders[i], pg = g.pg, q = RS.pg[pg], MD = window.SBDModel, dl = MD && MD.designLine && P.girders[pg] ? MD.designLine(P, P.girders[pg]) : i;
+    if (!MD || !MD.atLine || !P.girders[pg] || i === dl) return { ...q, line: i };
+    const r = { pg, line: i, err: { ...(q.err.spl ? { spl: q.err.spl } : {}), ...(q.err.wt ? { wt: q.err.wt } : {}) }, spl: q.spl, wt: q.wt };
+    try { const B = window.SBDReportData.compute(MD.atLine(P, pg, i), pg); r.B = B; Object.assign(r.err, B.err); r.an = B.an || null; r.fat = B.fat || null;
+      try { r.gov = window.SBDReportBuild.model(B).gov; } catch (e) { r.err.sum = e.message; } } catch (e) { r.err.all = e.message; }
+    return r;
   }
   /* resultsAsync(P, G, onStep) (AUTO, 2026-11-09): results() one plate girder at a time, yielding to the page between them (a timer), so that
      the page stays responsive and shows the progress; onStep(done, total) before each girder. The same calls in the same order with the same
@@ -84,16 +97,30 @@
     const orig = AN && AN.analyzeGirder, memo = new Map();
     const wrap = (P_, gi, o) => { if (P_ !== P) return orig(P_, gi, o); const k = gi + '|' + JSON.stringify(o || {}); if (!memo.has(k)) memo.set(k, orig(P_, gi, o)); return memo.get(k); };
     const one = pg => { const r = { pg, err: {} };
-      try { const B = window.SBDReportData.compute(P, pg); r.B = B; Object.assign(r.err, B.err); r.an = B.an || null; r.spl = B.spl || null; r.fat = B.fat || null;
+      try { const B = window.SBDReportData.compute(window.SBDModel && window.SBDModel.atLine && P.girders[pg] ? window.SBDModel.atLine(P, pg, window.SBDModel.designLine(P, P.girders[pg])) : P, pg); r.B = B; Object.assign(r.err, B.err); r.an = B.an || null; r.spl = B.spl || null; r.fat = B.fat || null;
         try { r.gov = window.SBDReportBuild.model(B).gov; } catch (e) { r.err.sum = e.message; } } catch (e) { r.err.all = e.message; }
       try { const w = window.SBDWeldsUI.build({ P, g: pg }); if (w.err) r.err.wt = w.err; else r.wt = w; } catch (e) { r.err.wt = e.message; }
       out.pg[pg] = r; };
     return new Promise(res => { let i = 0;
-      const next = () => { if (i >= pgs.length) { res(out); return; } if (onStep) onStep(i, pgs.length);
-        setTimeout(() => { if (AN) AN.analyzeGirder = wrap; try { one(pgs[i]); } finally { if (AN) AN.analyzeGirder = orig; } i++; next(); }, 0); };
+      const np = pgs.length, nt = np + G.girders.length; out.ln = [];   // SBLINE: the types, then every girder line
+      const next = () => { if (i >= nt) { res(out); return; } if (onStep) onStep(i, nt);
+        setTimeout(() => { if (i >= np) out.ln.push(lineResults(P, G, out, i - np)); else { if (AN) AN.analyzeGirder = wrap; try { one(pgs[i]); } finally { if (AN) AN.analyzeGirder = orig; } } i++; next(); }, 0); };
       next(); });
   }
-  const resOf = (C, g) => (C.RS && C.RS.pg && C.RS.pg[g.pg]) || null;
+  const resOf = (C, g) => (C.RS && ((C.RS.ln && C.RS.ln[g.i]) || (C.RS.pg && C.RS.pg[g.pg]))) || null;   // SBLINE: the girder line's own results
+  /* lineGroups(C) (SBLINE): the girders whose results are the same to 0.1 % (Strength I moments and shears, dead-load deflections, reactions), of
+     one type and both exterior or both interior: [[girder, ...], ...], so that a diagram sheet serves the girders it is true of */
+  const GTOL = 1e-3;
+  function lineGroups(C) {
+    const sig = g => { const r = resOf(C, g), A = r && r.an; if (!A) return null; const E = env(A, C.P), xs = tenths(A.sup).map(t => t.x), s = A.st, c = A.camber;
+      return [xs.map(x => at(A.x, E.Mp, x)), xs.map(x => at(A.x, E.Mn, x)), xs.map(x => at(A.x, E.MDC1, x)), xs.map(x => at(A.x, E.MSD, x)), xs.map(x => at(c.x, c.total, x)), xs.map(x => at(c.x, c.wet, x)),
+        A.sup.flatMap((_, k) => [s.DC1.R[k], s.DC2.R[k], s.DW.R[k], A.llR ? A.llR[k].max : 0, A.llR ? A.llR[k].min : 0, A.pl && A.pl.R ? A.pl.R[k].max : 0]), [Math.max(...E.V.Sx), Math.min(...E.V.Sn)]]; };
+    const like = (a, b) => a.every((v, i) => { const w = b[i]; if (v.length !== w.length) return false; const m = Math.max(1e-9, ...v.map(Math.abs), ...w.map(Math.abs)); return v.every((q, j) => Math.abs(q - w[j]) <= GTOL * m); });
+    const out = []; C.G.girders.forEach(g => { const s = sig(g), q = out.find(o => o.pg === g.pg && o.ext === g.ext && (s && o.s ? like(o.s, s) : !s && !o.s)); if (q) q.g.push(g); else out.push({ pg: g.pg, ext: g.ext, s, g: [g] }); });
+    return out.map(q => q.g);
+  }
+  const labsOf = gs => { const o = []; gs.forEach(g => { const b = o[o.length - 1]; if (b && g.i === b[b.length - 1].i + 1) b.push(g); else o.push([g]); });   // three or more in a row as a range: G1, G3-G9
+    return o.map(b => b.length > 2 ? `${b[0].label}-${b[b.length - 1].label}` : b.map(g => g.label).join(', ')).join(', '); };
   const toOwn = (G, i, x) => window.SBDFraming.toG(G.FR, i, G.sup, x);
   const linesOf = (G, pg) => G.girders.filter(g => g.pg === pg).map(g => g.label);
   /* linear interpolation of arr at x on the stations xs */
@@ -537,10 +564,13 @@
   }
   /* the design summary's table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from summary; paper B, its rows over more sheets where they do not fit one) */
   function summTab(C) {
-    const G = C.G, rows = [];
-    C.RS.pgs.forEach(pg => { const r = C.RS.pg[pg]; (r.gov || []).forEach(q => rows.push([linesOf(G, pg).join(', '), str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(plain(q.loc)).toUpperCase().slice(0, 40),
+    const G = C.G, rows = [], W = q => q.rf != null ? (isFinite(q.rf) ? -q.rf : Infinity) : (isFinite(q.r) ? q.r : Infinity);
+    // SBLINE: each check group of a type at the line of the type where it governs (largest ratio, smallest RF; a tie to 1e-6: the first line)
+    C.RS.pgs.forEach(pg => { const gs = G.girders.filter(g => g.pg === pg), by = new Map();
+      gs.forEach(g => ((resOf(C, g) || {}).gov || []).forEach(q => { const k = `${q.mod}|${q.grp}`, b = by.get(k); if (!b) by.set(k, { q, g }); else if (W(q) > W(b.q) + 1e-6) by.set(k, { q, g }); }));
+      [...by.values()].forEach(({ q, g }) => rows.push([linesOf(G, pg).join(', '), g.label, str(q.mod).toUpperCase(), str(plain(q.check)).toUpperCase().slice(0, 70), str(plain(q.loc)).toUpperCase().slice(0, 40),
       q.rf != null ? `RF ${isFinite(q.rf) ? f2(q.rf) : '-'}` : isFinite(q.r) ? f2(q.r) : '-', q.rf != null ? (isFinite(q.rf) && q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : q.status === 'warn' ? 'WARNING' : isFinite(q.r) && q.r <= 1 + 1e-9 ? 'OK' : 'NG'])); });
-    return { cols: ['GIRDERS', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, title: `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})` };
+    return { cols: ['GIRDERS', 'GOV. LINE', 'MODULE', 'CHECK', 'GOVERNING LOCATION', 'RATIO / RF', 'STATUS'], rows, title: `GOVERNING DEMAND / CAPACITY OF EACH CHECK GROUP, EVERY GIRDER CHECKED WITH ITS OWN LOADS (REPORT TAB SUMMARY; RATIO OK <= 1.0, RF OK >= 1.0; ${ED})` };
   }
 
   /* ---------- bearing reactions (dxfReac) ---------- */
@@ -551,12 +581,12 @@
   }
   /* the bearing reactions table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from reac; paper B, over more sheets where it does not fit one) */
   function reacTab(C) {
-    const G = C.G, rows = [];
+    const G = C.G, rows = [], PL = G.girders.some(g => { const r = resOf(C, g); return !!(r && r.an && r.an.pl && r.an.pl.R); });   // SBLINE: the pedestrian load's own column, and in SERVICE (Table 3.4.1-1: PL with LL, 1.00 in Service I)
     G.girders.forEach(g => { const r = resOf(C, g), A = r && r.an; if (!A) return; const st = A.st, n = A.sup.length;
-      A.sup.forEach((_, k) => { const lp = A.llR ? A.llR[k].max : 0, ln = A.llR ? A.llR[k].min : 0, p = st.DC1.R[k] + st.DC2.R[k] + st.DW.R[k], mx = p + lp, mn = p + ln;
-        rows.push([g.label, supName(k, n), f2(st.DC1.R[k]), f2(st.DC2.R[k]), f2(st.DW.R[k]), f2(lp), f2(ln), f2(mx), f2(mn) + (mn < 0 ? ' UPLIFT' : '')]); }); });
-    return { cols: ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', 'SERVICE MAX', 'SERVICE MIN'], rows,
-      title: 'UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB). LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; SERVICE = DC1 + DC2 + DW + LL+IM.' };
+      A.sup.forEach((_, k) => { const lp = A.llR ? A.llR[k].max : 0, ln = A.llR ? A.llR[k].min : 0, p = st.DC1.R[k] + st.DC2.R[k] + st.DW.R[k], pl = A.pl && A.pl.R ? A.pl.R[k] : null, mx = p + lp + (pl ? pl.max : 0), mn = p + ln + (pl ? pl.min : 0);
+        rows.push([g.label, supName(k, n), f2(st.DC1.R[k]), f2(st.DC2.R[k]), f2(st.DW.R[k]), f2(lp), f2(ln), ...(PL ? [f2(pl ? pl.max : 0)] : []), f2(mx), f2(mn) + (mn < 0 ? ' UPLIFT' : '')]); }); });
+    return { cols: ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', ...(PL ? ['PL'] : []), 'SERVICE MAX', 'SERVICE MIN'], rows,
+      title: `UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB), WITH ITS OWN LOAD SHARES AND FACTORS. LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; ${PL ? 'PL: PEDESTRIAN LOAD, MAX., NO IMPACT; ' : ''}SERVICE = DC1 + DC2 + DW + LL+IM${PL ? ' + PL' : ''}.` };
   }
 
   /* ---------- fatigue and fracture (dxfFat) ---------- */
@@ -941,7 +971,10 @@
 
   /* ---------- shear studs (dxfSC) ---------- */
   function studZones(C) { const P = C.P; if (P.studs && P.studs.zones && P.studs.zones.length) return { z: P.studs.zones, src: 'FATIGUE & STUDS INPUT TAB' };
-    for (const pg of (C.RS ? C.RS.pgs : [])) { const F = C.RS.pg[pg].fat; if (F && F.SR && F.SR.zones && F.SR.zones.length) return { z: F.SR.zones, src: `FATIGUE & STUDS TAB, ${linesOf(C.G, pg).join(', ')}` }; } return null; }
+    // SBLINE: no pitch entered: each girder line's own design pitch (its own fatigue shear); lines of the same zones together: grp [{ z, gs }]
+    const grp = []; (C.RS ? C.G.girders : []).forEach(g => { const F = (resOf(C, g) || {}).fat, z = F && F.SR && F.SR.zones; if (!z || !z.length) return;
+      const key = z.map(q => [q.x1, q.x2, q.nr, q.p].join()).join('|'), b = grp.find(q => q.key === key); if (b) b.gs.push(g); else grp.push({ key, z, gs: [g] }); });
+    return grp.length ? { z: grp[0].z, grp, src: grp.length > 1 ? 'FATIGUE & STUDS TAB, EACH GIRDER WITH ITS OWN FATIGUE SHEAR' : `FATIGUE & STUDS TAB, ${labsOf(grp[0].gs)}` } : null; }
   function sc(D, C) {
     const G = C.G, h = D.h, ly = { g: D.layer('GRDR', 5), s: D.layer('STUD', 2), dk: D.layer('DECK', 7), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), tb: D.layer('TABL', 7) }, Z = studZones(C), s0 = G.girders[Math.min(1, G.nb - 1)].segs[0];
     const z0 = Z.z[0] || { nr: 3, p: 12 }, bt = s0.topB, tt = s0.topT, d = +((C.P.studs || {}).d) || 0.875, hs = +((C.P.studs || {}).h) || 6, n = +z0.nr || 3, dk = { ts: G.deck.ts, hh: G.deck.haunch };
@@ -954,8 +987,8 @@
     const q = scTab(C); if (!C.noTable) DW().table(D, ly.tb, bt / 2 + 12 + 10 * h, dk.hh + dk.ts + 5 * h, q.cols, q.rows, q.title);   // SBELB: C.noTable (paper B), the table on the sheets after
   }
   /* the stud pitch table { cols, rows, title } (SBELB, 2026-12-04: moved here unchanged from sc) */
-  function scTab(C) { const Z = studZones(C);
-    return { cols: ['ZONE', 'FROM (FT)', 'TO (FT)', 'STUDS/ROW', 'PITCH', 'STUDS'], rows: Z.z.map((z, i) => [str(z.name || `ZONE ${i + 1}`).toUpperCase(), f2(+z.x1), f2(+z.x2), String(z.nr), dIn(+z.p), String(Math.floor((+z.x2 - +z.x1) * 12 / +z.p + 1) * +z.nr)]),
+  function scTab(C) { const Z = studZones(C), many = !!(Z.grp && Z.grp.length > 1);
+    return { cols: [...(many ? ['GIRDERS'] : []), 'ZONE', 'FROM (FT)', 'TO (FT)', 'STUDS/ROW', 'PITCH', 'STUDS'], rows: (many ? Z.grp : [{ z: Z.z, gs: [] }]).flatMap(q => q.z.map((z, i) => [...(many ? [labsOf(q.gs)] : []), str(z.name || `ZONE ${i + 1}`).toUpperCase(), f2(+z.x1), f2(+z.x2), String(z.nr), dIn(+z.p), String(Math.floor((+z.x2 - +z.x1) * 12 / +z.p + 1) * +z.nr)])),
       title: `STUD PITCH ZONES (PER GIRDER; STATIONS ALONG THE CENTERLINE SPANS; ${Z.src})` }; }
 
   /* ---------- standard details (dxfStd) ---------- */
@@ -1441,7 +1474,7 @@
       addParts('erect', 'ERECTION DIAGRAM AND GIRDER LAYOUT', [{ fn: erect, c: { noTables: true } }, ...tabFn(erect(D2, C).tabs)], 48); }
     else add('erect', 'ERECTION DIAGRAM AND GIRDER LAYOUT', erect, {}, 48);
     // paper B: the elevation with its plate schedule where they fit together (else the schedule after it), the moment envelope and camber diagram, the tables
-    const elevB = (id, title, c) => { const g = G.girders[c.gi], r = RS && RS.pg[g.pg], A = r && r.an, noSched = !fitK(elev, { ...c, part: 'el' }, 48);
+    const elevB = (id, title, c) => { const g = G.girders[c.gi], r = resOf(C, g), A = r && r.an, noSched = !fitK(elev, { ...c, part: 'el' }, 48);
       addParts(id, title, [{ fn: elev, c: { ...c, part: 'el', noSched } }, ...(A ? [{ fn: elev, c: { ...c, part: 'gr' } }] : []), ...tabFn([...(noSched ? [DW().schedOf(G, g)] : []), ...(A ? camTabs({ ...C, ...c }, A) : [])])], 48); };
     /* MDSTY phase 3 (2026-12-10): paper D, the girder elevations at 1/2" = 1'-0" or the next smaller scale of the list that fits (before:
        not larger than 1/4" = 1'-0", a span of 60 ft drawn 15 in long on a 34 in sheet). The same text size on paper at every scale. Paper B as before */
@@ -1479,9 +1512,9 @@
           else skip(`FIELD SPLICE FS${k + 1} (${ln.join(', ')})`, str((s.R && s.R.errors || []).join(' ') || 'NOT DESIGNED').toUpperCase().slice(0, 80)); }); });
     } else skip('FIELD SPLICE', 'NO FIELD SPLICES IN THE FRAMING');
     if (!RS) skip('ANALYSIS DIAGRAMS', NOR);
-    else RS.pgs.forEach(pg => { const ln = linesOf(G, pg), ext = G.girders.some(g => g.pg === pg && g.ext);
-      if (anOk(pg) && B) addParts(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, ['ms', 'df'].map(part => ({ fn: diag, c: { A: RS.pg[pg].an, name: ln.join(', '), part } })), 48);   // SBELB: paper B, two sheets
-      else if (anOk(pg)) add(`diag${pg}`, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, diag, { A: RS.pg[pg].an, name: ln.join(', ') }, 48); else skip(`ANALYSIS DIAGRAMS ${ln.join(', ')}`, str(RS.pg[pg].err.an || RS.pg[pg].err.all || 'NO ANALYSIS').toUpperCase().slice(0, 80)); });
+    else { const seen = {}; lineGroups(C).forEach(gs => { const pg = gs[0].pg, ln = [labsOf(gs)], ext = gs[0].ext, A = (resOf(C, gs[0]) || {}).an, id = `diag${pg}${seen[pg] ? `g${gs[0].i + 1}` : ''}`; seen[pg] = 1;   // SBLINE: a sheet per group of girders with the same results (was: per type, its design line's)
+      if (A && B) addParts(id, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, ['ms', 'df'].map(part => ({ fn: diag, c: { A, name: ln.join(', '), part } })), 48);   // SBELB: paper B, two sheets
+      else if (A) add(id, `ANALYSIS DIAGRAMS ${ln.join(', ')} (${ext ? 'EXTERIOR' : 'INTERIOR'})`, diag, { A, name: ln.join(', ') }, 48); else skip(`ANALYSIS DIAGRAMS ${ln.join(', ')}`, str(resOf(C, gs[0]).err.an || resOf(C, gs[0]).err.all || 'NO ANALYSIS').toUpperCase().slice(0, 80)); }); }
     /* SBELB: paper B, a sheet of text (summary, reactions) whose table does not fit at full size: the table over numbered sheets; the stud detail
        where the detail and its pitch table fit only above 1" = 2'-0": the detail alone, the table on the sheets after it */
     /* CAD-5 (2026-12-13): paper B, the diaphragm sheets (0.125 in text): with bay depth groups, each group's sheets in turn (cfg; they were
