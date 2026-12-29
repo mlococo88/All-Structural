@@ -311,6 +311,22 @@
     return { vals: { wOH, tOH, wc }, sd, oh, bf, why, steps: w.steps };
   }
 
+  /* hbUse(P, g, oh) (SBHB, 2026-12-29, engineer: "limit the bracket height and add the note"): the bracket's vertical projection h_b used by the
+     overhang checks = min(entered, the depth from the deck soffit to the bottom of the web = haunch + t_tf + D, the smallest along the girder, the
+     plates as entered). The bracket bears on the girder no lower than the intersection of the bottom flange and the web (AASHTO LRFD 10th Ed.
+     C6.10.3.4.1); a taller h_b would make F_ℓ and P_ℓ (× a/h_b) too small. { hb (used), ent (entered), lim, h, t, D, on (the limit applies) };
+     lim null without plates (hb as entered). hbText(q): the note of the tab card and the Report section. */
+  function hbUse(P, g, oh) {
+    const o = { ...OH_DEF, ...(oh || {}) }, ent = +o.hb, h = Math.max(+((P.deck || {}).haunch) || 0, 0); let m = null;
+    ((g || {}).segments || []).forEach(s => { const t = +s.topT || 0, D = +s.D || 0, v = h + t + D; if (D > 0 && (!m || v < m.lim)) m = { lim: v, t, D }; });
+    const on = !!m && ent > m.lim + 1e-9; return { hb: on ? m.lim : ent, ent, lim: m ? m.lim : null, h, t: m ? m.t : 0, D: m ? m.D : 0, on };
+  }
+  function hbText(q) {
+    if (!q || q.lim == null || !(q.ent > 0)) return '';
+    const L = `the depth from the deck soffit to the bottom of the web (haunch ${n2(q.h)} + top flange ${n2(q.t)} + web ${n2(q.D)} = ${n2(q.lim)} in, the smallest along the girder)`;
+    return q.on ? `Bracket height h_b: ${n2(q.hb)} in is used, not the ${n2(q.ent)} in entered. It is limited to ${L}, because a bracket bears on the girder no lower than where the web meets the bottom flange (AASHTO LRFD 10th Ed. C6.10.3.4.1). F_ℓ and P_ℓ are ${n2(q.ent / q.hb)} times what the entered height would give.`
+      : `Bracket height h_b: ${n2(q.ent)} in as entered; a value over ${L} would be limited to it (AASHTO LRFD 10th Ed. C6.10.3.4.1).`;
+  }
   /* ohLoads(p): the factored bracket load w_u (klf), its horizontal flange force F_ℓ = w_u a/h_b (klf) and the finishing machine
      P_ℓ = γ P_fm a/h_b (kip) (GM.oh.compute). p.loads = { wu, Fl, Pl } gives them directly (a hand-off's stored values). */
   function ohLoads(p) {
@@ -373,6 +389,8 @@
       w.add({ id: 'wu', label: 'Factored load on the overhang brackets (deck × γ_DC; forms, screed rail, railing, walkway and construction LL × γ construction)', sym: 'w_{u}', eq: '\\gamma_{DC}w_{deck} + \\gamma_{CL}(w_{form} + w_{screed} + w_{rail} + w_{walk} + w_{CLL})',
         sub: `${nf(R.gd)}(${n4(L.deck)}) + ${nf(R.gc)}(${n4(L.form)} + ${n4(L.screed)} + ${n4(L.rail)} + ${n4(L.walk)} + ${n4(L.cll)})`, value: R.wu, unit: 'kip/ft', d: 4, ref: `${ED} Art. 3.4.2.1`,
         note: `γ_DC, γ_CL: the deck placement factors of the Constructibility tab (with the owner's η; one source since 2026-11-01). w_deck = w_c t_OH b_OH = ${n3(R.p.wc)}(${n2(R.p.tOH)}/12)(${n2(R.p.wOH)}/12); w_form = q_form b_OH; w_CLL = q_CL b_CL = ${n3(R.p.qCL)}(${n2(R.p.bCL)}/12).` });
+      if (R.p.hbQ && R.p.hbQ.on) { const q = R.p.hbQ; w.add({ id: 'hb', label: `Bracket vertical projection used: limited to the depth from the deck soffit to the bottom of the web (${n2(q.ent)} in entered)`, sym: 'h_{b}', eq: '\\min(h_{b,ent},\\; t_{h} + t_{tf} + D)',
+        sub: `\\min(${n2(q.ent)},\\; ${n2(q.h)} + ${n2(q.t)} + ${n2(q.D)})`, value: q.hb, unit: 'in', d: 2, ref: `${ED} Art. C6.10.3.4.1`, note: 't_h the haunch, t_tf the top flange, D the web, where their sum is smallest along the girder: a bracket bears on the girder no lower than where the web meets the bottom flange.' }); }   // SBHB
       w.add({ id: 'Fl', label: 'Horizontal flange force from the brackets, distributed', sym: 'F_{\\ell}', eq: 'w_{u}\\frac{a}{h_{b}}', sub: `${n4(R.wu)}\\frac{${n2(R.p.a)}}{${n2(R.p.hb)}}`, value: R.Fl, unit: 'kip/ft', d: 4, ref });
       w.add({ id: 'Pl', label: 'Horizontal flange force from the finishing machine', sym: 'P_{\\ell}', eq: '\\gamma_{CL}P_{fm}\\frac{a}{h_{b}}', sub: `${nf(R.gc)}(${n2(R.p.Pfm)})\\frac{${n2(R.p.a)}}{${n2(R.p.hb)}}`, value: R.Pl, unit: 'kip', d: 4, ref });
     } else {
@@ -516,9 +534,10 @@
       return { name: `x = ${x.toFixed(2)} ft`, x, plates: zAt(x), M: { DC1: MD, DCc: sd ? (sd > 0 ? vP : vN) : MDCc ? at(MDCc)(x) : 0, CL: at(env.MCL)(x) }, V: { DC1: vAt(st.DC1, x), CL: vAt(st.CL, x) },
         Cb: 1, ...brF(br), ...(sd ? { side: sd } : {}), ...(alt ? { alt } : {}), flC: opt.flC || 0, do: pn ? pn.d : 0, end: pn ? pn.end : false }; });
     const ext = window.SBDModel && window.SBDModel.isExtGirder ? window.SBDModel.isExtGirder(P, g) : g.position === 'exterior';   // SBPOS (2026-12-29): the girder's line (G1 or G_n), not the type's stored position
-    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
+    const oh0 = opt.oh || (P.constr && P.constr.oh) || {}, hbQ = hbUse(P, g, oh0);   // SBHB (2026-12-29): p.hb = the height used, p.hbQ how it was found (before: the entered h_b)
+    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...oh0, hb: hbQ.hb, hbQ, gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
     return { prj, locs, env, supports: sup, braces, oh, ext, Lb, D, seq: !!MDCc, sides };
   }
 
-  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, ohLoads, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
+  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, hbUse, hbText, ohLoads, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
 })();

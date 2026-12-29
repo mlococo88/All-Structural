@@ -100,10 +100,11 @@
     const yb = -sg.topT - m.Dw, z = Math.max(1.2, sg.tw * 1.5); S.pline([[-sg.tw / 2 - z, yb + 0.6], [-sg.tw / 4, yb - 0.6], [sg.tw / 4, yb + 0.6], [sg.tw / 2 + z, yb - 0.6]], 'dt-ol');   // the web, broken
     S.line(0, -sg.topT - m.Dw - 4, 0, ys + m.tOH + 4, 'dt-cl');
     S.rect(0, ys, m.wOH, ys + m.tOH, 'dt-cc');
-    S.line(0, -m.hb, m.a, ys, 'dt-mem'); S.line(m.a, ys - 0.06 * m.hb, m.a, ys, 'dt-mem'); S.line(0, ys, m.a, ys, 'dt-mem'); S.line(0, -m.hb, 0, 0, 'dt-mem');
-    S.dot(0, -m.hb, 3, 'dt-wh', { fill: '#334155' }); S.dot(m.a, ys, 3, 'dt-wh', { fill: '#334155' });
-    S.dimH(0, m.a, -m.hb, -26, `a = ${nf(m.a, 1)} in`, { yr: -m.hb });
-    S.dimV(-m.hb, ys, -sg.topB / 2, -30, `h_b = ${nf(m.hb + ys, 1)} in`, { xr: 0 });
+    const yf = ys - m.hb;   // SBHB (2026-12-29): the foot of the bracket, h_b below the deck soffit as the check and the sheet take it (before: h_b below the top of the flange, and the label h_b + haunch)
+    S.line(0, yf, m.a, ys, 'dt-mem'); S.line(m.a, ys - 0.06 * m.hb, m.a, ys, 'dt-mem'); S.line(0, ys, m.a, ys, 'dt-mem'); S.line(0, yf, 0, 0, 'dt-mem');
+    S.dot(0, yf, 3, 'dt-wh', { fill: '#334155' }); S.dot(m.a, ys, 3, 'dt-wh', { fill: '#334155' });
+    S.dimH(0, m.a, yf, -26, `a = ${nf(m.a, 1)} in`, { yr: yf });
+    S.dimV(yf, ys, -sg.topB / 2, -30, `h_b = ${nf(m.hb, 1)} in`, { xr: 0 });
     S.dimH(0, m.wOH, ys + m.tOH, 18, `w_OH = ${nf(m.wOH, 1)} in`);
     S.dimV(ys, ys + m.tOH, m.wOH, 22, `t_OH = ${nf(m.tOH, 1)} in`);
     const yt = ys + m.tOH, q = m.wOH * 0.28; S.arrow(q, yt, 58); S.arrow(m.wOH - 0.02 * m.wOH, yt, 96);
@@ -111,17 +112,17 @@
     const f1 = `Finishing machine ${nf(m.Pfm, 1)} kip;`, f2 = 'screed, rail, walkway, constr. LL';
     if (nar) { S.text(m.wOH, yt, f1, { dx: -6, dy: -100, a: 'end', sz: 11 }); S.text(m.wOH, yt, f2, { dx: -6, dy: -86, a: 'end', sz: 11 }); }
     else S.text(m.wOH, yt, `${f1} ${f2}`, { dx: 6, dy: -88, sz: 11 });
-    S.callout(m.a * 0.5, -m.hb * 0.5 + ys * 0.5, nar ? 34 : 60, 18, ['Bracket (schematic,', 'contractor-designed)'], { sz: 10.5, cls: 'dt-m' });
-    S.region(0, -m.hb, m.a, ys, 'Bracket: horizontal projection a, vertical projection h_b (the tab\'s inputs)'.replace(/_/g, ''));
+    S.callout(m.a * 0.5, yf * 0.5 + ys * 0.5, nar ? 34 : 60, 18, ['Bracket (schematic,', 'contractor-designed)'], { sz: 10.5, cls: 'dt-m' });
+    S.region(0, yf, m.a, ys, 'Bracket: horizontal projection a, vertical projection h_b (the values used)'.replace(/_/g, ''));
     const R = S.render({ W, maxH: nar ? 360 : 340, label: 'Overhang bracket sketch, exterior girder' });
     return { svg: R.svg, nar };
   }
   function bracket(slot, o) {
     const K = VK(); let m = null; try { m = bracketModel(o.P, o.gi, o.oh); } catch (e) { m = null; }
     if (!m) { slot.innerHTML = '<p class="note">Overhang brackets: exterior girder, project source only (inputs above).</p>'; return null; }
-    return K.detCard(slot, { id: 'dt-oh', title: 'Overhang bracket (exterior girder), schematic', sub: 'Dimensions are the overhang bracket inputs of the tab; bracket members schematic (contractor-designed)', dxf: o.dxf,
+    return K.detCard(slot, { id: 'dt-oh', title: 'Overhang bracket (exterior girder), schematic', sub: 'Dimensions are the overhang bracket inputs of the tab, the height as used by the checks; bracket members schematic (contractor-designed)', dxf: o.dxf,
       draw: W => { const q = bracketSvg(m, W); return { html: q.svg, nar: q.nar }; },
-      notes: [sb('Dimensions from the overhang-bracket inputs (a, h_b, w_OH, t_OH); loads are the tab\'s OH1–OH5 inputs. Schematic. The slab is drawn from the girder centre line; the web is shown broken.')] });
+      notes: [sb('Dimensions from the overhang-bracket inputs (a, h_b, w_OH, t_OH); h_b is the height the checks use, from the deck soffit, at most to the bottom of the web. Loads are the tab\'s OH1–OH5 inputs. Schematic. The slab is drawn from the girder centre line; the web is shown broken.')] });
   }
 
   /* ---------- shared pieces of the detail drawings of engine/tabgraphics-b.js (the same formats: sizes to 1/16 in, toFixed digits) ---------- */
