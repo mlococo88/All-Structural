@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Section Property Calculator</title>
 <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+<script src="shared/section-fea.js"></script>   <!-- SPFEA (2026-12-29): finite element torsion and shear of the section (window.SharedSectionFea; no DOM) -->
 <script src="shared/fraction-input.js"></script>   <!-- FRAC (2026-12-29): number fields take 3/4 and 1 3/4 (before: the browser dropped the "/", 34); before the tool's scripts -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -2544,7 +2545,42 @@ const SPC = (function () {
       q.n = host.n;
     });
   }
-  function analyze(model) {
+  /* SPTAB (2026-12-29): one rolled shape on its own, set to "Use AISC tabulated": Z, J and C_w are the tabulated ones too (A and I were already). The values worked by
+     the tool stay in R.tab1 and R.tors.tab. Z only where the shape is not turned, or by 90 degrees. */
+  function tabSingle(R) {
+    const q = R.single, rec = shapeRec(q.pt.p.fam, q.pt.p.name), a = (((q.pt.rot || 0) % 180) + 180) % 180, up = Math.min(a, 180 - a) < 1e-9, side = Math.abs(a - 90) < 1e-9, T = R.tors, o = R.tab1 = { rec };
+    if (!rec) return;
+    if ((up || side) && pos(rec.Zx) && pos(rec.Zy)) { Object.assign(o, { Zx: R.Zx, Zy: R.Zy, Z1: R.Z1, Z2: R.Z2 }); R.Zx = up ? rec.Zx : rec.Zy; R.Zy = up ? rec.Zy : rec.Zx; const x1 = Math.abs(Math.sin(R.thp)) < 0.5; R.Z1 = x1 ? R.Zx : R.Zy; R.Z2 = x1 ? R.Zy : R.Zx; R.SFx = R.Zx / Math.min(R.Sxt, R.Sxb); R.SFy = R.Zy / Math.min(R.Syl, R.Syr); }
+    if (T && (pos(rec.J) || pos(rec.Cw))) { T.tab = { J: T.J, Cw: T.Cw }; if (pos(rec.J)) { T.J = rec.J * q.n; T.why = ''; } if (pos(rec.Cw)) { T.Cw = rec.Cw * (T.fe && T.fe.ok ? q.n : 1); T.cwWhy = ''; } if (T.jHigh || T.cwHigh) { T.jHigh = T.cwHigh = false; T.warn = (T.warn || []).filter(w => !/thin-wall (J|C_w)/.test(w)); } }
+  }
+  /* SPMP (2026-12-29): plastic moment with a yield stress for each part. Steel: F_y in tension and compression; concrete: 0.85 f'c in compression, nothing in tension
+     (AASHTO LRFD 10th Ed. Art. D6.1; AISC 360-16 I1.2a). The neutral axis is where the plastic forces add up to zero. dir 'x': bending about the x axis, comp = +1: the
+     + side (top, or right for 'y') in compression. A hole takes the material of the part it lies in. */
+  function plasticMoment(R, Fy0, dir, comp) {
+    const nv = dir === 'x' ? [0, 1] : [1, 0], L = [], bad = [], nm = q => q.pt.lbl || q.pt.id, mat = q => pos(q.pt.fc) ? { c: 0.85 * q.pt.fc, t: 0, fc: q.pt.fc } : pos(q.pt.Fy) ? { c: q.pt.Fy, t: q.pt.Fy, Fy: q.pt.Fy } : Math.abs(q.n - 1) < 1e-9 && pos(Fy0) ? { c: Fy0, t: Fy0, Fy: Fy0 } : null;
+    const sol = R.parts.filter(q => !q.pt.hole); sol.forEach(q => { const m = mat(q); if (!m) bad.push(nm(q)); else L.push({ q, m, W: q.G.prims.map(pr => ({ pr, w: pr.s })) }); });
+    if (bad.length) return { ok: false, need: bad, why: 'enter F_y or f\u2032c of ' + bad.join(', ') };
+    for (const h of R.parts.filter(q => q.pt.hole)) { const H = novShape(h.pt), on = L.filter(l => { const S = novShape(l.q.pt); return bbHit(H.bbox, S.bbox) && novInter(H, S) > novTol(H, S); }); if (!on.length) continue;
+      if (on.some(l => l.m.c !== on[0].m.c || l.m.t !== on[0].m.t)) return { ok: false, why: `hole ${nm(h)} cuts through parts of different strength: draw one hole in each part` }; h.G.prims.forEach(pr => on[0].W.push({ pr, w: -Math.abs(pr.s) })); }
+    const tot = L.map(l => { const o = { A: 0, M: 0 }; l.W.forEach(({ pr, w }) => { const m = primM(pr), sg = pr.k === 'poly' && m.A < 0 ? -1 : 1; o.A += sg * w * m.A; o.M += sg * w * (nv[0] * m.Sy + nv[1] * m.Sx); }); return o; });
+    const cut = c => L.map((l, i) => { const u = sideSum(l.W, nv, c), Mu = nv[0] * u.Sy + nv[1] * u.Sx, a = { A: u.A, M: Mu }, b = { A: tot[i].A - u.A, M: tot[i].M - Mu }; return comp > 0 ? { C: a, T: b } : { C: b, T: a }; });
+    const force = c => cut(c).reduce((s, v, i) => s + L[i].m.c * v.C.A - L[i].m.t * v.T.A, 0);   // compression minus tension
+    const all = L.flatMap(l => l.W), [lo0, hi0] = projRange(all, nv), root = d => { let lo = lo0, hi = hi0; for (let k = 0; k < 120; k++) { const m = (lo + hi) / 2, f = force(m) * comp; if (f > d) lo = m; else hi = m; } return (lo + hi) / 2; };
+    const sc = L.reduce((s, l, i) => s + Math.max(l.m.c, l.m.t) * tot[i].A, 0), c = (root(1e-10 * sc) + root(-1e-10 * sc)) / 2, V = cut(c), rows = []; let Mp = 0, C = 0, Tn = 0;
+    V.forEach((v, i) => { for (const k of ['C', 'T']) { const a = v[k], f = k === 'C' ? L[i].m.c : L[i].m.t; if (!(a.A > 1e-9 * tot[i].A)) continue; const F = f * a.A, y = a.M / a.A, arm = Math.abs(y - c); rows.push({ lbl: nm(L[i].q), id: L[i].q.pt.id, side: k, A: a.A, f, F, y, arm, M: F * arm, m: L[i].m }); Mp += F * arm; if (k === 'C') C += F; else Tn += F; } });
+    const o = { ok: true, c, Mp, C, T: Tn, rows, dir, comp }; if (R.tab1 && pos(R.tab1.Zx) && L.length === 1 && L[0].m.Fy) { o.Mpg = Mp; o.Z = dir === 'x' ? R.Zx : R.Zy; o.Mp = L[0].m.Fy * o.Z; }   // a tabulated shape: F_y times the tabulated Z
+    return o;
+  }
+  /* SPN3 (2026-12-29): a composite section with the concrete at n (short-term), at k*n (long-term, k = 3 by default) and left out (steel alone). The concrete parts are those
+     whose n (E_part/E_ref) is not 1. */
+  function compositeNs(model, k) {
+    const P = model.parts || [], con = q => !q.hole && Math.abs((q.n == null ? 1 : q.n) - 1) > 1e-9, cs = P.filter(con); if (!cs.length || !P.some(q => !q.hole && !con(q))) return null;
+    const S = cs.map(q => novShape(q)), inC = h => { const H = novShape(h); return S.some(s => bbHit(H.bbox, s.bbox) && novInter(H, s) > 0.5 * Math.abs(H.A)); }, set = Object.assign({}, model.settings, { fea: false }), run = parts => { const q = analyze(Object.assign({}, model, { parts, settings: set })); return q.ok ? q : null; };
+    const steel = P.filter(q => !con(q) && !(q.hole && inC(q))), o = { con: cs.map(q => q.lbl || q.id), steel: run(steel), lt: run(P.map(q => con(q) ? Object.assign({}, q, { n: q.n / k }) : q)), st: run(P), k };
+    if (!o.steel || !o.lt || !o.st) return null;
+    o.yt = o.steel.bbox[3]; o.yb = o.steel.bbox[1]; let hi = -Infinity, lo = Infinity; S.forEach(s => { hi = Math.max(hi, s.bbox[3]); lo = Math.min(lo, s.bbox[1]); }); o.ct = hi; o.cb = lo; return o;
+  }
+  function analyze(model, opts) {   // opts.live: a part is being dragged (no new finite element run)
     const parts = model.parts || [], settings = model.settings || {}, tol = pos(settings.tol) ? settings.tol : 0.001;
     const R = { ok: false, errors: [], warnings: [], notes: [], rows: [], parts: [] };
     if (!parts.length) { R.errors.push('No parts: add a part or a template.'); return R; }
@@ -2604,8 +2640,10 @@ const SPC = (function () {
     overlapChecks(R);
     // torsion
     try { R.tors = torsion(R, model, tol); } catch (e) { R.tors = { ok: false, J: null, why: 'internal error: ' + e.message, comps: [], contacts: [] }; }
+    if (settings.fea) { try { feaApply(R, model, tol, opts && opts.live); } catch (e) { R.tors.fe = { on: true, ok: false, why: 'internal error: ' + e.message, tw: R.tors }; (R.tors.warn = R.tors.warn || []).unshift('Finite element analysis is on but did not run (' + e.message + '): the simplified (thin-wall) values are shown.'); } }
     // AISC comparison (single rolled shape)
     R.single = (R.parts.length === 1 && R.parts[0].tab && !R.parts[0].pt.hole) ? R.parts[0] : null;
+    if (R.single && R.single.use) tabSingle(R);
     R.ok = true;
     return R;
   }
@@ -2921,6 +2959,64 @@ const SPC = (function () {
     }
     if (T.sc) { T.xo = T.sc[0] - R.cx; T.yo = T.sc[1] - R.cy; T.ro2 = T.xo * T.xo + T.yo * T.yo + (R.Ix + R.Iy) / R.A; }
     return T;
+  }
+  /* ---------------- finite element torsion and shear (SPFEA, 2026-12-29; shared/section-fea.js) ----------------
+     With settings.fea on, J, C_w and the shear centre are those of the actual outline (6-node triangles); the thin-wall values stay in T.fe.tw for comparison.
+     A project saved before has no settings.fea: thin-wall, as before. */
+  const FEA_TOL = 0.005;   // in; a wider gap is not closed in the mesh
+  /* root fillets of W, M, HP, WT, MT and L shapes, which the plate model leaves out: r = k_des - t_f (angles: k_des - t); where that gives more area than the AISC A
+     (by over 1 %: M, MT and light angles), r from the AISC A. S, C, MC, ST and HSS have their fillets in the outline already. */
+  function feaFillets(q, solids) {
+    const pt = q.pt; if (pt.type !== 'shape' || !pt.p || !{ W: 1, M: 1, HP: 1, WT: 1, MT: 1, L: 1 }[pt.p.fam] || q.G.prims.length !== 1) return [];
+    const rec = shapeRec(pt.p.fam, pt.p.name), d = q.G.g.dims, t = pt.p.fam === 'L' ? d.t : d.tf, P = q.G.prims[0].pts, n = P.length, A0 = Math.abs(polyM(P).A), sg = polyM(P).A > 0 ? 1 : -1, at = [];
+    if (!rec || !pos(rec.kdes) || !(rec.kdes > t)) return [];
+    for (let i = 0; i < n; i++) if (crs(sub(P[i], P[(i + n - 1) % n]), sub(P[(i + 1) % n], P[i])) * sg < 0) at.push(i);
+    let r = rec.kdes - t; const c0 = (1 - PI / 4) * at.length; if (pos(rec.A) && A0 + c0 * r * r > 1.01 * rec.A) r = Math.min(r, Math.sqrt(Math.max(0, rec.A - A0) / c0));
+    const out = [], inside = (S, p) => { let v = 0; S.G.prims.forEach(pr => { if (pr.k === 'poly' ? ptInPoly(p, pr.pts) : len(sub(p, pr.c)) < pr.r) v += pr.s; }); return v > 0; };
+    if (!(r > 0.02 * t)) return out;
+    for (const i of at) { const b = P[i], a = P[(i + n - 1) % n], c = P[(i + 1) % n], u = sub(a, b), v = sub(c, b), lu = len(u), lv = len(v), q1 = Math.min(r, 0.9 * lu, 0.9 * lv), e = mul(u, 1 / lu), f = mul(v, 1 / lv), cc = add(b, mul(add(e, f), q1)), pts = [b.slice()];
+      for (let k = 0; k <= 6; k++) { const w = PI / 2 * k / 6; pts.push([cc[0] - q1 * (f[0] * Math.cos(w) + e[0] * Math.sin(w)), cc[1] - q1 * (f[1] * Math.cos(w) + e[1] * Math.sin(w))]); }
+      if (polyM(pts).A < 0) pts.reverse();
+      const test = [0.05, 0.2].map(k => add(b, mul(add(e, f), k * q1))).concat([0.3, 0.7].flatMap(k => [add(add(b, mul(e, k * q1)), mul(f, 0.02 * q1)), add(add(b, mul(f, k * q1)), mul(e, 0.02 * q1))]));
+      if (solids.some(S => S !== q && test.some(p => inside(S, p)))) continue;   // another part sits in the corner
+      out.push({ k: 'poly', s: 1, pts }); }
+    return out;
+  }
+  const partT = q => { const d = q.G.g.dims || {}; return Math.min(...[d.t, d.tf, d.tw, d.d && q.pt.type === 'round' ? d.d : null, d.b].filter(pos), Infinity); };
+  /* width of the joined strip at each edge of an 'edges only' joint: the value entered, else 0.707 x the fillet weld entered on the Q & shear flow tab, else 0.707 x the
+     minimum fillet weld of AISC 360-16 Table J2.4 for the thinner part */
+  function feaThroat(model, key, qa, qb) {
+    const v = ((model.contacts || {}).edge || {})[key], c = ((model.sf || {}).conn || {})[key];
+    if (pos(v)) return { a: v, how: 'entered' };
+    if (c && c.type === 'weld' && pos(c.w)) return { a: Math.SQRT1_2 * c.w, how: 'weld', w: c.w };
+    if ((model.sf || {}).basis === 'AASHTO') { const T = Math.max(partT(qa), partT(qb)), w = Math.min(T <= 0.75 ? 0.25 : 0.3125, partT(qa), partT(qb)); return { a: Math.SQRT1_2 * w, how: 'min', w, code: 'AASHTO LRFD 10th Ed. Table 6.13.3.4-1' }; }
+    const t = Math.min(partT(qa), partT(qb)), w = t <= 0.25 ? 0.125 : t <= 0.5 ? 0.1875 : t <= 0.75 ? 0.25 : 0.3125; return { a: Math.SQRT1_2 * w, how: 'min', w };
+  }
+  const FEAC = new Map();   // the last results, by geometry and joints
+  function feaApply(R, model, tol, live) {
+    const F = typeof SharedSectionFea !== 'undefined' ? SharedSectionFea : null, T = R.tors, set = model.settings || {}, sol = R.parts.filter(q => !q.pt.hole), by = {}; sol.forEach(q => { by[q.pt.id] = q; });
+    const tw = { J: T.J, Jgeo: T.Jgeo, Cw: T.Cw, sc: T.sc, xo: T.xo, yo: T.yo, why: T.why, cwWhy: T.cwWhy, warn: T.warn, warnNL: T.warnNL, notes: T.notes, jHigh: T.jHigh, cwHigh: T.cwHigh, sect: T.sect, cwMethod: T.cwMethod, ro2: T.ro2 }, fe = T.fe = { tw, on: true };
+    if (!F) { fe.ok = false; fe.why = 'shared/section-fea.js is not loaded'; T.warn = [`Finite element analysis is on but did not run (${fe.why}): the simplified (thin-wall) values are shown.`].concat(T.warn || []); return; }
+    const edge = (model.contacts || {}).edge || {}, off = new Set((model.contacts || {}).off || []), net = R.anyHole && !!set.feaHoles; fe.joints = {};
+    (T.contacts || []).forEach(c => { const m = off.has(c.key) ? 'off' : c.key in edge ? 'edge' : 'bond'; fe.joints[c.key] = { mode: m, ...(m === 'edge' ? feaThroat(model, c.key, by[c.a], by[c.b]) : {}) }; });
+    fe.fil = {}; const parts = sol.map(q => { const f = feaFillets(q, sol); if (f.length) fe.fil[q.pt.id] = f.length; return { id: q.pt.id, n: q.n, prims: q.G.prims.map(p => p.k === 'poly' ? { k: 'poly', s: p.s, pts: p.pts } : { k: 'circ', s: p.s, c: p.c, r: p.r }).concat(f) }; });
+    const holes = net ? R.parts.filter(q => q.pt.hole).flatMap(q => q.G.prims) : [], area = net ? null : parts.reduce((s, q) => s + q.prims.reduce((a, p) => a + p.s * Math.abs(primM(p).A), 0), 0);
+    const key = JSON.stringify([parts, holes, fe.joints, tol], (k, v) => typeof v === 'number' ? +v.toPrecision(10) : v); let X = FEAC.get(key);
+    if (!X) { if (live) { fe.pending = true; T.J = T.Cw = T.sc = null; T.why = T.cwWhy = 'finite element values are worked when the part is released'; return; }
+      const inp = { parts, holes, area, tol: Math.min(tol, FEA_TOL), joint: (a, b) => fe.joints[pairKey(a, b)] || { mode: 'bond' } }; X = { f: F.analyze(inp) }; X.c = X.f.ok ? F.analyze({ ...inp, scale: 0.7 }) : null; FEAC.set(key, X); if (FEAC.size > 24) FEAC.delete(FEAC.keys().next().value); }
+    if (!net) { let A = 0, Sx = 0, Sy = 0, a = 0, b = 0; parts.forEach(q => q.prims.forEach(pr => { const m = primM(pr), w = q.n * pr.s * (m.A < 0 ? -1 : 1); A += w * m.A; Sx += w * m.Sx; Sy += w * m.Sy; a += w * m.Ixx; b += w * m.Iyy; })); fe.exact = { A, Ix: a - Sx * Sx / A, Iy: b - Sy * Sy / A }; }
+    const f = fe.res = X.f; fe.coarse = X.c && X.c.ok ? X.c : null; fe.ok = f.ok; fe.why = f.why; fe.net = net;
+    if (!f.ok) { T.warn = [`Finite element analysis is on but did not run: ${f.why}. The simplified (thin-wall) values are shown.`].concat(T.warn || []); return; }
+    const lab = id => (by[id] && by[id].pt.lbl) || id, met = new Set(f.joints.map(j => pairKey(j.a, j.b))), pt = T.contacts.filter(c => fe.joints[c.key].mode !== 'off' && !met.has(c.key));
+    T.J = f.J; T.why = ''; T.Jn = !!R.anyN; T.jHigh = T.cwHigh = false; T.warnNL = {}; T.warn = []; T.notes = [];
+    if (R.anyHole) T.warn.push(net ? 'Holes are cut out of the finite element model over the whole length of the member (net section).' : 'Holes and cut-outs are ignored in the torsion model (gross section).');
+    if (R.anyN) T.notes.push('J, C_w and the shear centre are transformed to the reference material: each part is weighted by its n (taken as G_i/G_ref in torsion and E_i/E_ref in warping; equal for the same Poisson ratio).');
+    if (pt.length) T.warn.push(`${pt.map(c => c.la + ' \u2014 ' + c.lb).join('; ')}: these parts touch along a line or at a point only, or have a gap over ${FEA_TOL} in: no shear passes between them in the finite element model (a weld there is not modelled).`);
+    f.joints.filter(j => j.closed).forEach(j => T.notes.push(`${lab(j.a)} \u2014 ${lab(j.b)}: the contact has no open edge to weld; it is taken as joined along the whole contact.`));
+    if (f.one) { T.Cw = f.Cw; T.sc = f.sc.slice(); T.cwWhy = ''; T.cwMethod = 'finite elements'; if (Math.abs(T.sc[0] - R.cx) < 5e-5 * f.mesh.size) T.sc[0] = R.cx; if (Math.abs(T.sc[1] - R.cy) < 5e-5 * f.mesh.size) T.sc[1] = R.cy; /* on the centroid but for the mesh's rounding */ T.xo = T.sc[0] - R.cx; T.yo = T.sc[1] - R.cy; T.ro2 = T.xo * T.xo + T.yo * T.yo + (R.Ix + R.Iy) / R.A;
+      if (f.bondedForCw.length) T.notes.push(`C_w and the shear centre need one connected member: for them (not for J) ${f.bondedForCw.map(j => lab(j[0]) + ' \u2014 ' + lab(j[1])).join('; ')} ${f.bondedForCw.length > 1 ? 'are' : 'is'} taken as joined.`); }
+    else { T.Cw = null; T.sc = null; T.xo = T.yo = T.ro2 = undefined; T.cwWhy = 'the section has separate pieces that do not touch'; }
+    T.sect = null;
   }
   // build the centre-line graph of a group of parts, then cells (Bredt, multi-cell) and open branches
   function thinWall(C, gp, tol, off) {
@@ -3805,7 +3901,7 @@ const SPC = (function () {
   };
   function P(type, p, x, y, o) { o = o || {}; return { type, p, x, y, rot: o.rot || 0, mir: !!o.mir, n: 1, hole: false, useTab: false }; }
 
-  return { FAMS, FAM_ORDER, TYPES, shapeRec, shapeNames, dblAngle, partGeom, partGlobal, xfMat, apply, polyM, circM, primM, primsMoments, analyze, qcut, principal, Jrect, labelPrefix, fmtDim, TEMPLATES, rotTensor, plastic, sideSum, chordLen, pairKey, sectorial, partProps, triangulate, overlapArea, polyDist, primPoly, selfIntersects, ptInPoly, NOV, RHO_STEEL, partRho, weight, coating, buckling, shearFlow, contactGeom, mirrorMap, wagner, kern, hull, stress, symAbout, polyCubic };
+  return { FAMS, FAM_ORDER, TYPES, shapeRec, shapeNames, dblAngle, partGeom, partGlobal, xfMat, apply, polyM, circM, primM, primsMoments, analyze, qcut, principal, Jrect, labelPrefix, fmtDim, TEMPLATES, rotTensor, plastic, sideSum, chordLen, pairKey, sectorial, partProps, triangulate, overlapArea, polyDist, primPoly, selfIntersects, ptInPoly, NOV, RHO_STEEL, partRho, weight, coating, buckling, shearFlow, contactGeom, mirrorMap, wagner, kern, hull, stress, symAbout, polyCubic, feaThroat, plasticMoment, compositeNs };
 })();
 /* SPC-ENGINE-END */
 </script>
@@ -4053,12 +4149,13 @@ function btn(label, cls, fn, title) { const b = el('button', 'btn ' + (cls || ''
    ===================================================================== */
 const SCHEMA = 'section-property-calculator', SCHEMA_VER = 1;
 const LS_AUTO = 'spc_autosave_v1', LS_PROJ = 'spc_projects_v1', LS_INTAB = 'spc_inputTab_v1';
-function defSettings() { return { units: 'in', prec: 5, grid: 0.5, showGrid: true, snap: true, snapGrid: true, snapParts: true, snapPx: 10, nudge: 0.125, labels: true, showPrincipal: true, showSC: true, showDims: true, tol: 0.001, tabDefault: false, boxMode: false }; }
+function defSettings() { return { units: 'in', prec: 5, grid: 0.5, showGrid: true, snap: true, snapGrid: true, snapParts: true, snapPx: 10, nudge: 0.125, labels: true, showPrincipal: true, showSC: true, showDims: true, tol: 0.001, tabDefault: false, boxMode: false, fea: false, feaHoles: false }; }   // SPFEA: fea = finite element torsion (a project saved without it opens with the simplified method, as before; a new one starts with it on)
 let __idc = 0;
 const newId = () => 'p' + Date.now().toString(36) + (++__idc).toString(36);
 function defaultModel() {
   // crane-runway style example: W21X62 with a C15X33.9 cap channel (web flat on the top flange, flanges down)
   const m = { _schema: SCHEMA, version: SCHEMA_VER, app: 'Section Property Calculator', project: { name: '', member: '', client: '', job: '', designer: '', checker: '', date: '', notes: '' }, parts: [], contacts: { off: [] }, settings: defSettings(), q: { on: false, dir: 'h', pos: null, V: null }, ui: { outTab: 'sec', print: {} } };
+  m.settings.fea = true;
   const W = SPC.shapeRec('W', 'W21X62'), C = SPC.shapeRec('C', 'C15X33.9');
   const g = SPC.partGeom({ type: 'shape', p: { fam: 'C', name: 'C15X33.9' } }), xb = g.refPts.back[0];
   // rotate −90° (web on top, toes down): the back of web goes to y = −xb above the part origin; inner face at −xb − tw
@@ -4076,19 +4173,24 @@ function migrate(d) {
   m.q = Object.assign(m.q, d.q || {});
   m.ui = Object.assign(m.ui, d.ui || {});
   m.contacts = { off: Array.isArray(d.contacts && d.contacts.off) ? d.contacts.off.filter(s => typeof s === 'string') : [] };
+  const eg = d.contacts && d.contacts.edge; if (eg && typeof eg === 'object' && !Array.isArray(eg) && Object.keys(eg).length) m.contacts.edge = Object.fromEntries(Object.keys(eg).map(k => [k, isNum(eg[k]) && eg[k] > 0 ? eg[k] : null]));   // SPFEA: joints welded along the edges { contact key: throat in, null = from the weld }
   (Array.isArray(d.parts) ? d.parts : []).forEach(p => {
     if (!p || typeof p !== 'object' || !SPC.TYPES[p.type]) return;
     m.parts.push({ id: typeof p.id === 'string' && p.id ? p.id : newId(), lbl: String(p.lbl || ''), type: p.type, p: (p.p && typeof p.p === 'object') ? JSON.parse(JSON.stringify(p.p)) : {}, x: +p.x || 0, y: +p.y || 0, rot: +p.rot || 0, mir: !!p.mir, n: isNum(p.n) ? p.n : 1, hole: !!p.hole, useTab: !!p.useTab });
     if (isNum(p.rho) && p.rho > 0) m.parts[m.parts.length - 1].rho = p.rho;   // optional density, lb/ft³ (Phase 2a; absent = steel 490)
+    ['Fy', 'fc'].forEach(k => { if (isNum(p[k]) && p[k] > 0) m.parts[m.parts.length - 1][k] = p[k]; });   // SPMP: yield stress or f'c of the part, ksi (optional)
   });
   // optional stress loads (Phase 2a): P kip (tension +), Mx, My kip-in; absent = all 0
   if (d.stress && typeof d.stress === 'object') m.stress = { P: isNum(d.stress.P) ? d.stress.P : 0, Mx: isNum(d.stress.Mx) ? d.stress.Mx : 0, My: isNum(d.stress.My) ? d.stress.My : 0 };
+  if (m.stress && isNum(d.stress.T) && d.stress.T !== 0) m.stress.T = d.stress.T;   // SPFEA: torque, kip-in
   // optional shear flow at the connections (Phase 2b): V_x, V_y kip; basis; connector inputs per contact key (in, kip, ksi)
   if (d.sf && typeof d.sf === 'object' && !Array.isArray(d.sf)) {
-    const n0 = v => isNum(v) ? v : null, sf = { Vx: isNum(d.sf.Vx) ? d.sf.Vx : 0, Vy: isNum(d.sf.Vy) ? d.sf.Vy : 0, basis: d.sf.basis === 'ASD' ? 'ASD' : 'LRFD', conn: {} };
+    const n0 = v => isNum(v) ? v : null, sf = { Vx: isNum(d.sf.Vx) ? d.sf.Vx : 0, Vy: isNum(d.sf.Vy) ? d.sf.Vy : 0, basis: ['ASD', 'AASHTO'].includes(d.sf.basis) ? d.sf.basis : 'LRFD', conn: {} };
     if (d.sf.conn && typeof d.sf.conn === 'object') Object.keys(d.sf.conn).forEach(k => { const c = d.sf.conn[k]; if (!c || typeof c !== 'object') return; sf.conn[k] = { type: ['bolt', 'weld'].includes(c.type) ? c.type : 'none', nl: isNum(c.nl) ? c.nl : 2, Rn: n0(c.Rn), s: n0(c.s), nw: c.nw === 1 ? 1 : 2, Fexx: isNum(c.Fexx) && c.Fexx > 0 ? c.Fexx : 70, w: n0(c.w), int: !!c.int, Lw: n0(c.Lw), p: n0(c.p) }; });
     m.sf = sf;
   }
+  if (d.mp && isNum(d.mp.Fy) && d.mp.Fy > 0) m.mp = { Fy: d.mp.Fy };   // SPMP: F_y of the steel parts left blank, ksi
+  if (isNum(d.ltk) && d.ltk >= 1 && d.ltk !== 3) m.ltk = d.ltk;   // SPN3: long-term multiplier of n (absent = 3)
   // unique ids
   const ids = new Set(); m.parts.forEach(p => { if (ids.has(p.id)) p.id = newId(); ids.add(p.id); });
   if (m.view) delete m.view;
@@ -4116,8 +4218,8 @@ function setProjects(p) { return lsSet(LS_PROJ, JSON.stringify(p)); }
 const LS_NOOV = 'spc_preventOverlap_v1';
 let NOOV = lsGet(LS_NOOV) !== '0';
 function setNoOverlap(v) { NOOV = !!v; lsSet(LS_NOOV, NOOV ? '1' : '0'); OVEDIT = null; updateToolState(); updateStatus(); }
-function compute() {
-  try { R = SPC.analyze(M); }
+function compute(live) {
+  try { R = SPC.analyze(M, { live }); }
   catch (e) { console.error(e); R = { ok: false, errors: ['Internal error in the calculation: ' + e.message], warnings: [] }; }
   try { Q = (R.ok && M.q.on) ? SPC.qcut(R, M.q.dir, qPos(), M.q.V) : null; } catch (e) { Q = null; }
 }
@@ -4453,7 +4555,7 @@ function buildPartPane(P) {
       nm.classList.add('shapeSel'); fRow(body, 'Shape', nm, '');
       const d = g.dims, rows = Object.keys(d).map(k => `${k} = ${nf(d[k], 'L', 4)} ${un('L')}`).join(', ');
       body.appendChild(el('div', 'hint', g.slope ? 'Model: ' + esc(rows) + '; inner flange slope ' + (+(12 * g.slope.s).toFixed(2)) + ' : 12, root fillet r = ' + esc(nf(g.slope.r, 'L', 3)) + ', toe radius r<sub>1</sub> = ' + esc(nf(g.slope.r1, 'L', 3)) + ' ' + un('L') + ' (' + (g.slope.r1 > 0 || g.slope.s >= 1 / 6 - 1e-12 ? 'slope 2 : 12; r and r<sub>1</sub> found so that A and I<sub>y</sub> equal the AISC table' : 'r and the slope found so that A and I<sub>y</sub> equal the AISC table') + '; see the Method tab).' : 'Plate model: ' + esc(rows) + '. Fillets / corner radii neglected.'));
-      if (g.tab) body.appendChild(chkRow(body, 'Use AISC tabulated A, I about its own axes (parallel-axis)', chkIn(() => pt.useTab, v => { pt.useTab = v; }, 'pp_tab', true, true), 'Elastic properties of this part then use the tabulated A, Ix, Iy (and Ixy for angles) at the tabulated centroid. Plastic modulus, Q and torsion still use the plate model.'));
+      if (g.tab) body.appendChild(chkRow(body, 'Use AISC tabulated A, I about its own axes (parallel-axis)', chkIn(() => pt.useTab, v => { pt.useTab = v; }, 'pp_tab', true, true), 'Elastic properties of this part then use the tabulated A, Ix, Iy (and Ixy for angles) at the tabulated centroid. A single shape on its own also uses the tabulated Z, J and Cw. Plastic modulus, Q and torsion still use the plate model.'));
     } else if (pt.type === 'poly') polyTable(body, pt);
   });
   mkSec(P, 'ppPos', 'Position and orientation', body => {
@@ -5368,7 +5470,7 @@ function wireCanvas() {
     if (DRAG.mode === 'box') { BOX.b = sp; requestDraw(); return; }
     if (DRAG.mode === 'resize') {
       if (!DRAG.pushed) { pushUndo(); DRAG.pushed = true; } DRAG.moved = true;
-      resizeTo(DRAG, wp, e.altKey); SNAPMARK = DRAG.snapPt ? { p: DRAG.snapPt } : null; compute(); requestDraw(); throttleOut(); refreshInputs(); return;
+      resizeTo(DRAG, wp, e.altKey); SNAPMARK = DRAG.snapPt ? { p: DRAG.snapPt } : null; compute(true); requestDraw(); throttleOut(); refreshInputs(); return;
     }
     if (DRAG.mode === 'qcut') { let v = M.q.dir === 'v' ? wp[0] : wp[1]; const g = M.settings.grid; if (M.settings.snap && !e.altKey && g > 0 && Math.abs(Math.round(v / g) * g - v) * VIEW.s < 6) v = Math.round(v / g) * g; if (R && R.ok && M.settings.snap && !e.altKey) { const c = M.q.dir === 'v' ? R.cx : R.cy; if (Math.abs(c - v) * VIEW.s < 8) v = c; } M.q.pos = v; compute(); requestDraw(); throttleOut(); return; }
     if (DRAG.mode === 'move') {
@@ -5378,7 +5480,7 @@ function wireCanvas() {
       DRAG.moved = true; showTip(null);
       d = dragTarget(DRAG, d, e.altKey); DRAG.cur = d;
       DRAG.ids.forEach((id, i) => { const p = partById(id); if (p) { p.x = DRAG.base[i][0] + d[0]; p.y = DRAG.base[i][1] + d[1]; } });
-      DRAG.d = d; compute(); requestDraw(); throttleOut(); refreshInputs();
+      DRAG.d = d; compute(true); requestDraw(); throttleOut(); refreshInputs();
     }
   });
   const up = e => {
@@ -5810,14 +5912,16 @@ function errPanel() { return el('div', 'errBox', '<b>No results: input required<
    calculation report the same link reads "see §n.k" (buildPrintReport rewrites it; SPRX 2026-11-03: retired, the Report has its own § links). Display only. ---- */
 const SPC_CARDS = { cTab: ['calc', 'Parallel-axis table'], cCen: ['calc', 'Centroid'], cI: ['calc', 'Moments of inertia'], cP: ['calc', 'Principal axes'],
   cBk: ['calc', 'Buckling parameters r̄<sub>o</sub>, H, r<sub>ts</sub>'], cWag: ['calc', 'Wagner β<sub>x</sub>'], cKern: ['calc', 'Kern'], cWt: ['calc', 'Weight and coating area'],
-  plZx: ['plas', 'Z<sub>x</sub>'], plZy: ['plas', 'Z<sub>y</sub>'], plZ1: ['plas', 'Z<sub>1</sub>'], plZ2: ['plas', 'Z<sub>2</sub>'],
-  tJ: ['tors', 'J'], tCw: ['tors', 'Shear centre and C<sub>w</sub>'], qRes: ['q', 'Q and shear flow'],
+  plZx: ['plas', 'Z<sub>x</sub>'], plZy: ['plas', 'Z<sub>y</sub>'], plZ1: ['plas', 'Z<sub>1</sub>'], plZ2: ['plas', 'Z<sub>2</sub>'], plMp: ['plas', 'Plastic moment M<sub>p</sub>'], pN3: ['props', 'Composite section at n and 3n'],
+  tJ: ['tors', 'J'], tCw: ['tors', 'Shear centre and C<sub>w</sub>'], tFea: ['tors', 'J, C<sub>w</sub>, shear centre by finite elements'], qRes: ['q', 'Q and shear flow'],
   inParts: ['props', 'Parts'], inDims: ['calc', 'Part geometry (plate model)'] };   // inParts, inDims: report-only targets (Inputs section)
 const spcTabName = id => (OUT_TABS.find(t => t[0] === id) || [id, id])[1];
 const spcCardTxt = card => SPC_CARDS[card] ? spcTabName(SPC_CARDS[card][0]) + ' · ' + SPC_CARDS[card][1] : card;
-function spcLink(card, txt) { return `<a class="wkA" href="#" data-card="${card}" title="Worked in: ${esc(spcCardTxt(card).replace(/<[^>]+>/g, ''))}">${txt}</a>`; }
-function spcWorkedIn(items) { return el('div', 'wkLink', 'Worked in: ' + items.map(([card, lab]) => lab + ': ' + spcLink(card, '→ ' + spcCardTxt(card))).join('; ')); }
+const spcCard = card => (card === 'tJ' || card === 'tCw') && feRes() ? 'tFea' : card;   // SPFEA
+function spcLink(card, txt) { card = spcCard(card); return `<a class="wkA" href="#" data-card="${card}" title="Worked in: ${esc(spcCardTxt(card).replace(/<[^>]+>/g, ''))}">${txt}</a>`; }
+function spcWorkedIn(items) { return el('div', 'wkLink', 'Worked in: ' + items.map(([card, lab]) => lab + ': ' + spcLink(card, '→ ' + spcCardTxt(spcCard(card)))).join('; ')); }
 function spcGoto(card) {
+  card = spcCard(card);
   const c = SPC_CARDS[card]; if (!c) return;
   COLL[card] = false; M.ui.outTab = c[0]; autosave(); buildTabBar(); renderTab();
   const op = $('outputPanel'); op.scrollTop = 0;
@@ -5845,8 +5949,8 @@ function spcDashItems() {
   P('S<sub>x</sub> top', vu(R.Sxt, 'S'), 'cI'); P('S<sub>x</sub> bottom', vu(R.Sxb, 'S'), 'cI'); P(syLab(), vu(Math.min(R.Syl, R.Syr), 'S'), 'cI', { d: 'left ' + vu(R.Syl, 'S') + ', right ' + vu(R.Syr, 'S') });
   P('Z<sub>x</sub>', vu(R.Zx, 'S'), 'plZx'); P('Z<sub>y</sub>', vu(R.Zy, 'S'), 'plZy');
   P('r<sub>x</sub>', vu(R.rx, 'L'), 'cI'); P('r<sub>y</sub>', vu(R.ry, 'L'), 'cI'); P('r<sub>min</sub> (principal)', vu(R.r2, 'L'), 'cP');
-  P('J', vu(T.J, 'I'), 'tJ', { d: (T.J !== null ? (T.Jn ? 'transformed Σ n·J, thin-wall' : 'thin-wall') + (T.jHigh ? '; may be high, see Torsion' : '') : '') + (isNum(T.J) ? '' : esc(T.why || '')), st: T.jHigh ? 'warn' : 'na', s: T.jHigh ? 'check' : '' });
-  P('C<sub>w</sub>', vu(T.Cw, 'W'), 'tCw', { d: isNum(T.Cw) ? (T.cwHigh ? 'thin-wall; high for S shapes, see Torsion' : '') : esc(T.cwWhy || ''), st: T.cwHigh && isNum(T.Cw) ? 'warn' : 'na', s: T.cwHigh && isNum(T.Cw) ? 'check' : '' });
+  P('J', vu(T.J, 'I'), 'tJ', { d: (T.J !== null ? (T.Jn ? 'transformed Σ n·J, ' + torHow() : torHow()) + (T.jHigh ? '; may be high, see Torsion' : '') : '') + (isNum(T.J) ? '' : esc(T.why || '')), st: T.jHigh ? 'warn' : 'na', s: T.jHigh ? 'check' : '' });
+  P('C<sub>w</sub>', vu(T.Cw, 'W'), 'tCw', { d: isNum(T.Cw) ? (T.cwHigh ? 'thin-wall; high for S shapes, see Torsion' : tabT() || feRes() ? torHow() : '') : esc(T.cwWhy || ''), st: T.cwHigh && isNum(T.Cw) ? 'warn' : 'na', s: T.cwHigh && isNum(T.Cw) ? 'check' : '' });
   P('x<sub>o</sub>, y<sub>o</sub> (shear centre)', T.sc ? esc(nf(T.xo, 'L')) + ', ' + esc(nf(T.yo, 'L')) + ' ' + esc(un('L')) : 'n/a', 'tCw', { d: 'from the centroid' });
   if ((T.warn || []).length) P('Torsion warnings', T.warn.length + '', 'tJ', { st: 'warn', s: '', d: T.warn.map(esc).join('<br>') });
   let S = null;   /* connector D/C: the Q & shear flow table's value and OK / NG rule (cs.dc <= 1); computed only when a connector is entered, not cached on R */
@@ -5874,7 +5978,7 @@ function spcDashRender() {
   sub.textContent = M.parts.length + ' part' + (M.parts.length === 1 ? '' : 's') + ' · ' + (unitSys() === 'mm' ? 'units: mm, kN' : 'units: in, kip');
   items.forEach(it => {
     if (n[it.st] != null) n[it.st]++;
-    const to = it.to || (it.c ? spcCardTxt(it.c).replace(/<[^>]+>/g, '') : '');
+    const to = it.to || (it.c ? spcCardTxt(spcCard(it.c)).replace(/<[^>]+>/g, '') : '');
     const c = document.createElement('div'); c.className = 'spcCh ' + it.st; c.tabIndex = 0; c.setAttribute('role', 'button');
     const key = plain(it.n);
     c.innerHTML = `<button type="button" class="spcChX" title="Show the details and where the value is worked"></button><span class="spcChN">${it.n}</span><span class="spcChR">${it.v}</span><span class="spcChS">${it.s != null ? it.s : ST[it.st]}</span>`
@@ -5949,24 +6053,27 @@ function buildSecSummary(s) {
     tile('I<sub>1</sub> (major)', R.I1, 'I'), tile('I<sub>2</sub> (minor)', R.I2, 'I'), `<div class="t"><div class="k">θ<sub>p</sub> (x → axis 1, CCW)</div><div class="v">${ang(R.thp)}</div></div>`,
     tile('S<sub>x</sub> top', R.Sxt, 'S'), tile('S<sub>x</sub> bottom', R.Sxb, 'S'), tile(syLab(), Math.min(R.Syl, R.Syr), 'S', { title: 'left ' + nu(R.Syl, 'S') + ', right ' + nu(R.Syr, 'S') }),
     tile('Z<sub>x</sub>', R.Zx, 'S'), tile('Z<sub>y</sub>', R.Zy, 'S'), tile('r<sub>x</sub>', R.rx, 'L'),
-    tile('r<sub>y</sub>', R.ry, 'L'), tile('r<sub>min</sub> (principal)', R.r2, 'L'), tile('J ' + (T.J !== null ? (T.Jn ? '(transformed Σ n·J, thin-wall' + (T.jHigh ? '; may be high, see Torsion)' : ')') : T.jHigh ? '(thin-wall; may be high, see Torsion)' : '(thin-wall)') : ''), T.J, 'I', { na: 'n/a', title: T.why || '' }),
+    tile('r<sub>y</sub>', R.ry, 'L'), tile('r<sub>min</sub> (principal)', R.r2, 'L'), tile('J ' + (T.J !== null ? (T.Jn ? '(transformed Σ n·J, ' + torHow() + (T.jHigh ? '; may be high, see Torsion)' : ')') : T.jHigh ? '(thin-wall; may be high, see Torsion)' : '(' + torHow() + ')') : ''), T.J, 'I', { na: 'n/a', title: T.why || '' }),
     tile('C<sub>w</sub>' + (T.cwHigh && isNum(T.Cw) ? ' (high for S shapes, see Torsion)' : ''), T.Cw, 'W', { na: 'n/a', title: T.cwWhy || '' }), tile('Shear centre x<sub>o</sub> (from centroid)', T.sc ? T.xo : null, 'L', { na: 'n/a' }), tile('Shear centre y<sub>o</sub> (from centroid)', T.sc ? T.yo : null, 'L', { na: 'n/a' })
   ].join('')));
   s.appendChild(spcWorkedIn([['cTab', 'A'], ['cCen', 'x̄, ȳ'], ['cI', 'I<sub>x</sub>, I<sub>y</sub>, I<sub>xy</sub>, S, r<sub>x</sub>, r<sub>y</sub>'], ['cP', 'I<sub>1</sub>, I<sub>2</sub>, θ<sub>p</sub>, r<sub>min</sub>'], ['plZx', 'Z<sub>x</sub>'], ['plZy', 'Z<sub>y</sub>'], ['tJ', 'J'], ['tCw', 'C<sub>w</sub>, x<sub>o</sub>, y<sub>o</sub>']].concat(Q && M.q.on ? [['qRes', 'Q cut']] : [])));   // D11 links
   if (Q && M.q.on) s.appendChild(el('div', 'note', `<b>Q cut</b> (${M.q.dir === 'v' ? 'vertical, x' : 'horizontal, y'} = ${esc(nu(Q.pos, 'L'))}): Q = ${esc(nu(Q.Q, 'S'))}, material width on the cut b = ${esc(nu(Q.b, 'L'))}` + (isNum(Q.q) ? `, q = ${esc(nu(Q.q, 'q'))}, τ<sub>avg</sub> = ${esc(nu(Q.tau, 'tau'))}` : ' (enter V on the Q tab for the shear flow)')));
   if (R.single) s.appendChild(aisCompare(R.single));
   const notes = [];
-  if (T.J !== null && T.J !== undefined) notes.push('J, C<sub>w</sub> and the shear centre are thin-wall approximations ' + VFY + ' — see the Torsion tab.');
+  if (tabT()) notes.push('Z, J and C<sub>w</sub> are the AISC tabulated values (the part is set to "Use AISC tabulated").');
+  else if (feRes()) notes.push('J, C<sub>w</sub> and the shear centre are by finite elements — see the Torsion tab.');
+  else if (T.J !== null && T.J !== undefined) notes.push('J, C<sub>w</sub> and the shear centre are thin-wall approximations ' + VFY + ' — see the Torsion tab.');
   if (R.anyN) notes.push('Transformed section: A, I, S, Z are in units of the reference material (n = 1).');
   if (notes.length) s.appendChild(el('div', 'hint', notes.join(' ')));
+  if (!PRMODE) { feaChk(s, 'sec'); const br = el('div', 'btnRow'); br.appendChild(btn('Copy table for Excel', 'sm', xlCopy, 'Copies these values (property, value, unit) to paste in Excel')); br.appendChild(btn('Save CSV', 'sm', xlCsv, 'Saves the same table as a file that Excel opens')); s.appendChild(br); }   // SPXL
 }
 function aisCompare(q) {
   const t = q.tab, g = q.G.g, name = g.desc, k = g.kind;
-  const T = R.tors || {};
-  const rows = [['A', R.Ageo, t.A, 'A'], ['I<sub>x</sub>', q.geo.Ixo, t.Ix !== undefined ? rotT(q, 'Ixo') : null, 'I'], ['I<sub>y</sub>', q.geo.Iyo, rotT(q, 'Iyo'), 'I']];
+  const T0 = R.tors || {}, T = T0.tab ? Object.assign({}, T0, T0.tab) : T0, Z0 = R.tab1 && isNum(R.tab1.Zx) ? R.tab1 : R;   // SPTAB: this tool's own values
+  const rows = [['A', R.Ageo, t.A, 'A'], ['I<sub>x</sub>', q.geo.Ixo, rotT(q, 'Ixo'), 'I'], ['I<sub>y</sub>', q.geo.Iyo, rotT(q, 'Iyo'), 'I']];
   if (k === 'L') rows.push(['I<sub>z</sub> (minor principal)', R.I2, SPC.shapeRec('L', q.pt.p.name).Iz, 'I']);
   const r = SPC.shapeRec(q.pt.p.fam, q.pt.p.name);
-  if (q.pt.rot % 180 === 0 && r.Zx) rows.push(['Z<sub>x</sub>', R.Zx, q.pt.rot % 180 === 0 ? r.Zx : null, 'S'], ['Z<sub>y</sub>', R.Zy, r.Zy, 'S']);
+  if (q.pt.rot % 180 === 0 && r.Zx) rows.push(['Z<sub>x</sub>', Z0.Zx, q.pt.rot % 180 === 0 ? r.Zx : null, 'S'], ['Z<sub>y</sub>', Z0.Zy, r.Zy, 'S']);
   rows.push(['J', T.J, r.J, 'I']);
   if (r.Cw !== undefined && r.Cw !== null) rows.push(['C<sub>w</sub>', T.Cw, r.Cw, 'W']);
   if (k === 'C' && T.sc) { const back = q.G.refPts.back; const eo = Math.abs(dot2(sub2(back, T.sc), webNormal(q))); rows.push(['e<sub>o</sub> (back of web to shear centre)', eo, r.eo, 'L'], ['x̄ (back of web to centroid)', Math.abs(dot2(sub2(back, [R.cx, R.cy]), webNormal(q))), r.xbar, 'L']); }
@@ -5977,11 +6084,11 @@ function aisCompare(q) {
   box.innerHTML = `<div class="secHead" style="cursor:default"><h2 class="secTitle">Single rolled shape ${esc(name)}: plate model vs AISC Shapes Database v16.0</h2></div><div class="secBody"><div class="tscroll"><table class="tbl"><tr><th class="lft">Property</th><th>This tool (plate model)</th><th>AISC tabulated</th><th>Diff.</th><th class="lft">Unit</th></tr>${h}</table></div>
   <div class="hint spNL">${spNL('Plate model and AISC tabulated values:', [['Fillets:', 'the plate model of W, M, HP, L, WT and MT shapes neglects the root fillets and toe radii, so A and I differ from the table by a few percent (HSS: rounded corners are modelled).'],
     ['Sloped flanges:', 'S, C, MC and ST shapes are modelled with the sloped inner flange faces, root fillets and toe radii, found so that A and I<sub>y</sub> equal the table (Method tab); their other values (I<sub>x</sub>, S, Z, x̄) agree with the table within about 1–3 %.'],
-    ['Torsion', '(J, C<sub>w</sub>, shear centre) uses the thin-wall centre-line model with the average t<sub>f</sub> for every shape; for S shapes this C<sub>w</sub> is 14 to 23 % above the table (tapered flanges): use the tabulated one.'],
+    feRes() ? ['Torsion', '(J, C<sub>w</sub>, shear centre) is by finite elements, with the root fillets of the table added to W, M, HP, WT, MT and L shapes.'] : ['Torsion', '(J, C<sub>w</sub>, shear centre) uses the thin-wall centre-line model with the average t<sub>f</sub> for every shape; for S shapes this C<sub>w</sub> is 14 to 23 % above the table (tapered flanges): use the tabulated one.'],
     ['AISC J and C<sub>w</sub>', 'include fillet effects (C<sub>w</sub> of angles and tees includes the plate-thickness term that thin-wall theory drops).'],
-    ['Thick flanges:', 'the thin-wall J is usually below the AISC J (fillets neglected), but for heavy W, M, HP, WT and MT shapes with thick flanges (b<sub>f</sub>/2t<sub>f</sub> ≤ 5.5) it can be above it (W14X730 +9 %, WT7X436.5 +11 %): Σbt³/3 overestimates J of stocky plates. Such J values are flagged.'],
-    ['Elastic results:', q.use ? '<b>This part uses the AISC tabulated A and I</b> (elastic results).' : 'tick "Use AISC tabulated" on the Part properties tab to use the tabulated A, I instead.'],
-    ['Z and the torsion constants', 'are from the plate model in either case.'], ['L, WT, MT, ST data:', 'see the Method tab.'],
+    feRes() ? null : ['Thick flanges:', 'the thin-wall J is usually below the AISC J (fillets neglected), but for heavy W, M, HP, WT and MT shapes with thick flanges (b<sub>f</sub>/2t<sub>f</sub> ≤ 5.5) it can be above it (W14X730 +9 %, WT7X436.5 +11 %): Σbt³/3 overestimates J of stocky plates. Such J values are flagged.'],
+    ['Elastic results:', q.use ? '<b>This section uses the AISC tabulated A, I, Z, J and C<sub>w</sub>.</b>' : 'tick "Use AISC tabulated" on the Part properties tab to use the tabulated A, I, Z, J and C<sub>w</sub> instead.'],
+    ['L, WT, MT, ST data:', 'see the Method tab.'],
     q.pt.p.fam === 'PIPE' ? ['Pipe:', 'the annulus (OD, t<sub>des</sub>) differs from the tabulated A, I, S, Z and J by up to about ±3.4 % over the v16.0 Pipe table (Pipe20XS +3.4 %, Pipe10STD −3.3 %), in both directions; for design, use the tabulated values (tick "Use AISC tabulated" for A, I) or check against the Manual.'] : null])}</div></div>`;
   return box;
 }
@@ -6032,16 +6139,17 @@ function buildProps(pg) {
     ].map(r => r.map((c, i) => i === 0 || i === 3 ? { h: c } : c)), { left: [0, 3] }));
     body.appendChild(spcWorkedIn([['plZx', 'Z<sub>x</sub>'], ['plZy', 'Z<sub>y</sub>']]));   // D11 links
   });
-  mkSec(pg, 'pTo', 'Torsion and warping (thin-wall approximation)', body => {
+  mkSec(pg, 'pTo', feRes() ? 'Torsion and warping (finite element analysis)' : 'Torsion and warping (thin-wall approximation)', body => {
     body.appendChild(tblEl(['Property', 'Value', 'Unit', 'Note'], [
-      [T.Jn ? 'J (transformed, Σ n·J)' : 'J', isNum(T.J) ? nf(T.J, 'I') : 'n/a', un('I'), { h: isNum(T.J) ? VFY + (T.Jn ? ' geometric Σ J = ' + esc(nf(T.Jgeo, 'I')) : '') : esc(T.why || '') }],
-      ['C<sub>w</sub>', isNum(T.Cw) ? nf(T.Cw, 'W') : 'n/a', un('W'), { h: isNum(T.Cw) ? VFY : esc(T.cwWhy || '') }],
+      [T.Jn ? 'J (transformed, Σ n·J)' : 'J', isNum(T.J) ? nf(T.J, 'I') : 'n/a', un('I'), { h: isNum(T.J) ? (tabT() ? 'AISC tabulated; ' + (feRes() ? 'finite element: ' : 'thin-wall: ') + (isNum(T.tab.J) ? esc(nf(T.tab.J, 'I')) : 'n/a') : feRes() ? 'simplified (thin-wall): ' + (isNum(T.fe.tw.J) ? esc(nf(T.fe.tw.J, 'I')) : 'n/a') : VFY + (T.Jn ? ' geometric Σ J = ' + esc(nf(T.Jgeo, 'I')) : '')) : esc(T.why || '') }],
+      ['C<sub>w</sub>', isNum(T.Cw) ? nf(T.Cw, 'W') : 'n/a', un('W'), { h: isNum(T.Cw) ? (tabT() ? 'AISC tabulated; ' + (feRes() ? 'finite element: ' : 'thin-wall: ') + (isNum(T.tab.Cw) ? esc(nf(T.tab.Cw, 'W')) : 'n/a') : feRes() ? 'simplified (thin-wall): ' + (isNum(T.fe.tw.Cw) ? esc(nf(T.fe.tw.Cw, 'W')) : 'n/a') : VFY) : esc(T.cwWhy || '') }],
       ['Shear centre (x, y) from the origin', T.sc ? nf(T.sc[0], 'L') + ', ' + nf(T.sc[1], 'L') : 'n/a', un('L'), ''],
       ['x<sub>o</sub>, y<sub>o</sub> (shear centre from the centroid)', T.sc ? nf(T.xo, 'L') + ', ' + nf(T.yo, 'L') : 'n/a', un('L'), ''],
       ['r̄<sub>o</sub> = √(x<sub>o</sub>² + y<sub>o</sub>² + (I<sub>x</sub>+I<sub>y</sub>)/A)', T.sc ? nf(Math.sqrt(T.ro2), 'L') : 'n/a', un('L'), 'AISC 360-16 Eq. E4-9 form']
     ].map(r => r.map((c, i) => i === 0 ? { h: c } : c)), { left: [0, 3] }));
     body.appendChild(spcWorkedIn([['tJ', 'J'], ['tCw', 'C<sub>w</sub>, shear centre'], ['cBk', 'r̄<sub>o</sub>']]));   // D11 links
   });
+  if (R.anyN) mkSec(pg, 'pN3', 'Composite section at n and 3n', buildN3);   // SPN3
   if (R.single) pg.appendChild(aisCompare(R.single));
   mkSec(pg, 'pParts', 'Parts', body => body.appendChild(PRMODE && PRMODE.parts ? el('div', 'hint', 'Listed in the Inputs section of this report (parts: ' + spcLink('inParts', '→ Inputs') + ').') : partsTable()));   // print: the table once
   buildPropsP2a(pg);
@@ -6110,6 +6218,63 @@ function partGeomTable() {
   return tblEl(['Part', 'Model', 'Dimensions'], M.parts.map(p => { const g = SPC.partGeom(p); return [p.lbl, (p.hole ? 'hole: ' : '') + (p.type === 'shape' ? g.desc + shapeModel(g) : SPC.TYPES[p.type].name), Object.keys(g.dims).map(k => k + ' = ' + nf(g.dims[k], 'L', 4)).join(', ') + slopeTxt(g) + (p.type === 'poly' ? (g.prims[0] ? g.prims[0].pts.length + ' vertices' : '') : '')]; }), { left: [0, 1, 2] });
 }
 
+/* ---- Plastic moment M_p with a yield stress for each part (SPMP, 2026-12-29) ---- */
+const mpFy = () => (M.mp && isNum(M.mp.Fy) ? M.mp.Fy : null);
+function mpAll() { const o = {}; [['x', 1], ['x', -1], ['y', 1], ['y', -1]].forEach(([d, c]) => { o[d + c] = SPC.plasticMoment(R, mpFy(), d, c); }); return o; }
+const mpOn = () => !!(R && R.ok && (mpFy() || M.parts.some(p => isNum(p.Fy) || isNum(p.fc))));
+const MP_CASES = [['x1', 'M<sub>px</sub>, top in compression', 'M_{px}'], ['x-1', 'M<sub>px</sub>, bottom in compression', 'M_{px}'], ['y1', 'M<sub>py</sub>, right side in compression', 'M_{py}'], ['y-1', 'M<sub>py</sub>, left side in compression', 'M_{py}']];
+function buildMp(body) {
+  if (!PRMODE) {
+    fRow(body, 'F<sub>y</sub> of the steel parts left blank', numIn(() => mpFy(), v => { if (isNum(v) && v > 0) M.mp = { Fy: v }; else delete M.mp; }, 'mp_Fy', { k: 'sig', blank: true, min: 0, ph: 'e.g. ' + nf(50, 'sig', 3) }), un('sig'));
+    const t = el('table', 'tbl mpT'); t.appendChild(el('tr', null, `<th class="lft">Part</th><th>n</th><th class="lft">Material</th><th>F<sub>y</sub> or f′<sub>c</sub> (${esc(un('sig'))})</th>`));
+    M.parts.filter(p => !p.hole).forEach(p => {
+      const tr = el('tr'), con = isNum(p.fc); tr.appendChild(el('td', 'lft', esc(p.lbl))); tr.appendChild(el('td', null, esc(String(+(isNum(p.n) ? p.n : 1).toPrecision(4)))));
+      const td = el('td', 'lft'), sl = selIn([['s', 'steel'], ['c', 'concrete (compression only)']], () => (isNum(p.fc) ? 'c' : 's'), v => { if (v === 'c') { p.fc = isNum(p.fc) ? p.fc : 4; delete p.Fy; } else delete p.fc; }, 'mp_m_' + p.id, false, true); td.appendChild(sl); tr.appendChild(td);
+      const ti = el('td'), i = numIn(() => (con ? p.fc : p.Fy), v => { const k = isNum(p.fc) ? 'fc' : 'Fy'; if (isNum(v) && v > 0) p[k] = v; else if (k === 'Fy') delete p.Fy; }, 'mp_v_' + p.id, { k: 'sig', blank: !con, min: 0, geo: true, ph: mpFy() ? nf(mpFy(), 'sig', 3) : '' }); i.style.width = '6em'; ti.appendChild(i); tr.appendChild(ti); t.appendChild(tr); });
+    const w = el('div', 'tscroll'); w.appendChild(t); body.appendChild(w);
+  }
+  if (!mpOn()) { body.appendChild(el('div', 'hint', 'Enter F<sub>y</sub> to get M<sub>p</sub>.')); return; }
+  const o = mpAll(), bad = o.x1.ok ? null : o.x1; if (bad) { body.appendChild(el('div', 'note', 'M<sub>p</sub>: n/a — ' + uSub(esc(bad.why)) + '.')); return; }
+  body.appendChild(tblEl(['Plastic moment', 'M<sub>p</sub> (' + esc(un('Mo')) + ')', 'Neutral axis (' + esc(un('L')) + ' from the origin)', 'Compression = tension (' + esc(un('F')) + ')'], MP_CASES.map(c => { const q = o[c[0]]; return [{ h: c[1] }, { h: '<b>' + esc(nf(q.Mp, 'Mo')) + '</b>' }, (c[0][0] === 'x' ? 'y = ' : 'x = ') + nf(q.c, 'L'), nf(q.C, 'F')]; }), { left: [0] }));
+  const q = o.x1, rows = q.rows.map(z => [z.lbl + (z.side === 'C' ? ', compression' : ', tension'), nf(z.A, 'A'), { h: esc(nf(z.f, 'sig')) + (z.side === 'C' && z.m.fc ? ' (0.85f′<sub>c</sub>)' : '') }, nf(z.F, 'F'), nf(z.arm, 'L'), nf(z.M, 'Mo')]); rows.push({ cls: 'gov', cells: [{ h: '<b>Σ</b>' }, '', '', '', '', { h: '<b>' + nf(isNum(q.Mpg) ? q.Mpg : q.Mp, 'Mo') + '</b>' }] });
+  body.appendChild(el('div', 'subh', 'M<sub>px</sub> with the top in compression, part by part'));
+  body.appendChild(tblEl(['Part', 'Area (' + un('A') + ')', 'Stress (' + un('sig') + ')', 'Force (' + un('F') + ')', 'Arm to the neutral axis (' + un('L') + ')', 'Moment (' + un('Mo') + ')'], rows, { left: [0] }));
+  calc(body, { title: 'Plastic moment', ref: 'AASHTO LRFD 10th Ed. Art. D6.1; AISC 360-16 Section I1.2a', lines: [TX`\Sigma C=\Sigma T=${nt(q.C, 'F')}\ \text{${un('F')}}\quad\Rightarrow\quad\text{neutral axis at }y=${nt(q.c, 'L')}\ \text{${un('L')}}`, TX`M_p=\Sigma\,F_i\,d_i=${nt(isNum(q.Mpg) ? q.Mpg : q.Mp, 'Mo')}\ \text{${un('Mo')}}`, ...(isNum(q.Mpg) ? [TX`\text{used, with the AISC tabulated }Z_x:\quad M_p=F_yZ_x=${nt(q.rows[0].m.Fy, 'sig')}\times${nt(q.Z, 'S')}=${nt(q.Mp, 'Mo')}\ \text{${un('Mo')}}`] : [])], result: 'M_p = ' + nu(q.Mp, 'Mo') });
+  body.appendChild(el('div', 'hint spNL', spNL('Plastic stresses on the full section:', [['Steel:', 'F<sub>y</sub> in tension and compression.'], ['Concrete:', '0.85f′<sub>c</sub> in compression, nothing in tension; the slab\'s full drawn width counts, whatever its n.'], ['Not included:', 'φ, local or lateral buckling, the ductility limits of a composite girder and partial composite action.'], ['Rolled shapes:', 'the plate model, without fillets: a few percent low.']])));
+}
+/* ---- Composite section at n and 3n (SPN3, 2026-12-29) ---- */
+const ltK = () => (isNum(M.ltk) && M.ltk >= 1 ? M.ltk : 3);
+function n3Data() { return R._n3 !== undefined ? R._n3 : (R._n3 = R.anyN ? SPC.compositeNs(M, ltK()) : null); }
+function n3Rows() {
+  const c = n3Data(), k = ltK(), Q3 = [c.steel, c.lt, c.st], row = (lab, f, u) => [lab, ...Q3.map(f), u], S = (q, y) => { const d = y - q.cy; return Math.abs(d) < 1e-9 ? null : q.Ix / Math.abs(d); }, v = (x, kd) => (isNum(x) ? nf(x, kd) : '—'); void k;
+  return [row('A (transformed)', q => v(q.A, 'A'), un('A')), row('ȳ from the origin', q => v(q.cy, 'L'), un('L')), row('I<sub>x</sub>', q => v(q.Ix, 'I'), un('I')), row('I<sub>y</sub>', q => v(q.Iy, 'I'), un('I')),
+    row('S<sub>x</sub>, top of steel', q => v(S(q, c.yt), 'S'), un('S')), row('S<sub>x</sub>, bottom of steel', q => v(S(q, c.yb), 'S'), un('S')), ['S<sub>x</sub>, top of concrete (transformed)', '—', v(S(c.lt, c.ct), 'S'), v(S(c.st, c.ct), 'S'), un('S')], ['Neutral axis below the top of steel', ...Q3.map(q => v(c.yt - q.cy, 'L')), un('L')]];
+}
+const n3Head = () => ['Property', 'Steel only', `Long-term, ${+ltK().toPrecision(4)}n`, 'Short-term, n', 'Unit'];
+function buildN3(body) {
+  const c = n3Data(); if (!PRMODE) fRow(body, 'Long-term multiplier of n', numIn(() => ltK(), v => { if (isNum(v) && v >= 1 && v !== 3) M.ltk = v; else delete M.ltk; }, 'n3_k', { k: 'n', min: 0 }), '', '3 for the long-term loads of AASHTO LRFD 10th Ed. Art. 6.10.1.1.1b (modular ratio 3n).');
+  if (!c) { body.appendChild(el('div', 'note', 'n/a: needs at least one part with n = 1 (steel) and one with another n (concrete).')); return; }
+  body.appendChild(tblEl(n3Head(), n3Rows().map(r => [{ h: r[0] }, ...r.slice(1)]), { left: [0] }));
+  body.appendChild(el('div', 'hint spNL', spNL('Concrete parts (n ≠ 1): ' + esc(c.con.join(', ')) + '. Here n is E<sub>part</sub>/E<sub>steel</sub>, so "3n" divides it by 3.', [['Steel stress', '= M/S.'], ['Concrete stress', '= n<sub>part</sub>·M/S, with n<sub>part</sub> divided by the multiplier for long-term loads.'], ['Everything else in the tool', 'uses n as entered (short-term).']])));
+}
+/* ---- Results table to Excel (SPXL, 2026-12-29): the values of the Section tab, in the display units, 8 figures ---- */
+function xlRows() {
+  const T = R.tors || {}, o = [], b0 = R.bbox, sz = Math.max(b0[2] - b0[0], b0[3] - b0[1]), add = (n, v, k) => { if (k === 'L' && Math.abs(v) < 1e-9 * sz) v = 0; if (isNum(v)) o.push([n, String(+(v * uf(k)).toPrecision(8)), un(k)]); }; const h = torHow();
+  add(R.anyN ? 'A (transformed)' : 'A', R.A, 'A'); add('x-bar (from origin)', R.cx, 'L'); add('y-bar (from origin)', R.cy, 'L'); add('Ix', R.Ix, 'I'); add('Iy', R.Iy, 'I'); add('Ixy', R.Ixy, 'I'); add('I1 (major)', R.I1, 'I'); add('I2 (minor)', R.I2, 'I'); o.push(['theta_p (x to axis 1, CCW)', String(+(R.thp * 180 / Math.PI).toPrecision(8)), 'deg']);
+  add('Sx top', R.Sxt, 'S'); add('Sx bottom', R.Sxb, 'S'); add('Sy left', R.Syl, 'S'); add('Sy right', R.Syr, 'S'); add('Zx', R.Zx, 'S'); add('Zy', R.Zy, 'S'); add('rx', R.rx, 'L'); add('ry', R.ry, 'L'); add('r min', R.r2, 'L'); add(`J (${h})`, T.J, 'I'); add(`Cw (${h})`, T.Cw, 'W'); if (T.sc) { add('Shear centre xo (from centroid)', T.xo, 'L'); add('Shear centre yo (from centroid)', T.yo, 'L'); }
+  if (mpOn()) { const q = mpAll(); if (q.x1.ok) { add('Mpx, top in compression', q.x1.Mp, 'Mo'); add('Mpx, bottom in compression', q['x-1'].Mp, 'Mo'); add('Mpy, right in compression', q.y1.Mp, 'Mo'); add('Mpy, left in compression', q['y-1'].Mp, 'Mo'); } }
+  return o;
+}
+const xlHead = () => ['Property', 'Value', 'Unit'];
+function xlCopy() {
+  const t = [xlHead(), ...xlRows()].map(r => r.join('\t')).join('\r\n'), done = () => toast('Results copied: paste in Excel'), old = () => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } a.remove(); if (ok) done(); else alert('The browser did not allow copying. Use "Save CSV".'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
+}
+function xlCsv() {
+  const q = v => (/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v), p = M.project || {}, t = '\uFEFF' + [['Section Property Calculator', p.name || '', p.member || ''], xlHead(), ...xlRows()].map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = ((p.member || p.name || 'section').replace(/[^\w.-]+/g, '_') || 'section') + '_properties.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
 /* ---- Plastic tab ---- */
 function buildPlas(pg) {
   const S = un('S'), L = un('L'), A = un('A');
@@ -6117,29 +6282,171 @@ function buildPlas(pg) {
     ['Geometry', 'of the plate model (fillets neglected), also for parts set to "AISC tabulated".'],
     R.anyN ? ['Transformed (n-weighted) areas:', 'the PNA balances n·A, which is meaningful only when n is the ratio of yield strengths.'] : null,
     R.anyN ? ['Concrete', 'is not treated as a no-tension material: parts below (or beside) the PNA count in tension at n times the reference yield stress, so with a concrete slab Z is not the composite plastic modulus.'] : null,
-    R.anyN ? ['Composite girder:', 'for the plastic moment of a composite girder use AASHTO LRFD 10th Ed. (2024) Appendix D6.1 or AISC 360-16 Sections I3.2a and I1.2a (plastic stress distribution; concrete at 0.85f′<sub>c</sub> in compression only, concrete in tension neglected).'] : null])));
+    R.anyN ? ['Composite girder:', 'the plastic moment, with the concrete at 0.85f′<sub>c</sub> in compression only, is worked in the last card of this tab (AASHTO LRFD 10th Ed. (2024) Appendix D6.1; AISC 360-16 Sections I3.2a and I1.2a).'] : null])));
   const blk = (title, p, axis, ref) => calc(pg, { title, ref: 'plastic section modulus', lines: [
     TX`\Sigma A_{above}=\Sigma A_{below}=\tfrac{A}{2}=${nt(R.Ageo / 2, 'A')}\ \text{${A}}\quad\Rightarrow\quad \text{PNA at } ${axis}=${nt(p.c, 'L')}\ \text{${L}}`,
     TX`Z=A_{1}d_{1}+A_{2}d_{2}=${nt(p.Aup, 'A')}\times${nt(p.dUp, 'L')}+${nt(p.Adn, 'A')}\times${nt(p.dDn, 'L')}=${nt(p.Z, 'S')}\ \text{${S}}`],
     result: `Z = ${nu(p.Z, 'S')}` + (p.flat ? ` (the PNA lies in a gap with no material, anywhere from ${p === R.pl1 ? 's₂' : p === R.pl2 ? 's₁' : axis} = ${nu(p.cLo, 'L')} to ${nu(p.cHi, 'L')}; the middle of the gap is shown, and any position in the gap gives the same Z)` : '') });
+  if (R.tab1 && isNum(R.tab1.Zx)) pg.appendChild(el('div', 'note', `<b>Used: the AISC tabulated values</b> Z<sub>x</sub> = ${esc(nu(R.Zx, 'S'))}, Z<sub>y</sub> = ${esc(nu(R.Zy, 'S'))} (AISC Shapes Database v16.0; the part is set to "Use AISC tabulated"). The plate model below gives ${esc(nf(R.tab1.Zx, 'S'))} and ${esc(nu(R.tab1.Zy, 'S'))}.`));   // SPTAB
   blk('Z<sub>x</sub> — bending about the x axis (PNA horizontal)', R.plX, 'y').setAttribute('data-secid', 'plZx');   // data-secid: D11 link targets
   blk('Z<sub>y</sub> — bending about the y axis (PNA vertical)', R.plY, 'x').setAttribute('data-secid', 'plZy');
   blk('Z<sub>1</sub> — about the major principal axis', R.pl1, TX`s_2`).setAttribute('data-secid', 'plZ1');
   blk('Z<sub>2</sub> — about the minor principal axis', R.pl2, TX`s_1`).setAttribute('data-secid', 'plZ2');
   pg.appendChild(el('div', 'hint', 's<sub>1</sub>, s<sub>2</sub>: coordinates along the principal directions u<sub>1</sub> = (cos θp, sin θp), u<sub>2</sub> = (−sin θp, cos θp), measured from the origin.'));
   pg.appendChild(tblEl(['Shape factor', 'Value'], [['Z<sub>x</sub> / S<sub>x,min</sub>', nf(R.SFx, 'n', 4)], ['Z<sub>y</sub> / S<sub>y,min</sub>', nf(R.SFy, 'n', 4)], ['Z<sub>1</sub> / S<sub>1</sub>', nf(R.Z1 / R.S1, 'n', 4)], ['Z<sub>2</sub> / S<sub>2</sub>', nf(R.Z2 / R.S2, 'n', 4)]].map(r => [{ h: r[0] }, r[1]]), { left: [0] }));
+  if (!PRMODE || mpOn()) mkSec(pg, 'plMp', 'Plastic moment M<sub>p</sub> (a yield stress for each part)', buildMp);   // SPMP
+}
+
+/* ---- Finite element torsion and shear (SPFEA, 2026-12-29): the checkbox, the joints, the worked values, the pictures ---- */
+const feOn = () => !!(M.settings && M.settings.fea), feRes = () => { const f = R && R.ok && R.tors && R.tors.fe; return f && f.ok ? f : null; };
+const tabT = () => !!(R && R.ok && R.tors && R.tors.tab);   // SPTAB: J, C_w from the AISC table
+const torHow = () => tabT() ? 'AISC tabulated' : feRes() ? 'finite element' : 'thin-wall', vfyT = () => feRes() || tabT() ? '' : VFY;
+function feaChk(parent, tab) {
+  chkRow(parent, 'Finite element analysis for J, C<sub>w</sub>, the shear centre and shear stress', chkIn(() => feOn(), v => { M.settings.fea = !!v; }, 'fea_' + tab, true), 'Unticked: the simplified thin-wall method (Σbt³/3, Bredt, sectorial coordinates). Area, I, S and Z are exact in either case.');
+}
+let FEAPIC = 'tau', FEASTR = 'vm';   // which picture (screen only, not saved)
+const FEAM = new WeakMap();   // pictures and nodal values of a result
+const feaMemo = (res, k, f) => { let m = FEAM.get(res); if (!m) FEAM.set(res, m = {}); return k in m ? m[k] : (m[k] = f()); };
+/* the largest value over the nodes, and where; nodes close to an inside corner are left out (the elastic stress of a sharp corner has no limit) */
+function feaMax(res, val, only) {
+  const X = res.mesh, near = feaMemo(res, 'near', () => X.xy.map(p => res.corners.some(c => Math.hypot(p[0] - c[0], p[1] - c[1]) < c[2]))); let b = { v: -Infinity, p: null, e: -1 };
+  X.el.forEach((el, e) => { if (only != null && X.of[e] !== only) return; el.forEach((i, k) => { if (near[i]) return; const v = Math.abs(val[e][k]); if (v > b.v) b = { v, p: X.xy[i], e }; }); }); return b.p ? b : { v: 0, p: null, e: -1 };
+}
+const FEASEQ = [[0, [238, 244, 251]], [0.25, [176, 206, 234]], [0.5, [94, 154, 206]], [0.75, [33, 99, 163]], [1, [8, 40, 84]]];
+function seqCol(t) { t = Math.max(0, Math.min(1, t)); let i = 0; while (i < FEASEQ.length - 2 && t > FEASEQ[i + 1][0]) i++; const [a, A] = FEASEQ[i], [b, B] = FEASEQ[i + 1], f = (t - a) / (b - a); return A.map((c, k) => Math.round(c + f * (B[k] - c))); }
+const rgbOf = s => s.match(/\d+/g).slice(0, 3).map(Number);
+/* o: { val: per element 6 nodal values (absent: the mesh), max, div: colours for signed values, unit, title, mark: { p, txt } } */
+function feaSVG(res, o, W, H) {
+  const X = res.mesh, b = X.box, pad = 30, leg = o.val ? 48 : 40, s = Math.min((W - 2 * pad) / Math.max(b[2] - b[0], 1e-9), (H - 2 * pad - leg) / Math.max(b[3] - b[1], 1e-9)), ox = W / 2 - s * (b[0] + b[2]) / 2, oy = (H - leg) / 2 + s * (b[1] + b[3]) / 2, tr = p => [ox + s * p[0], oy - s * p[1]];
+  const out = [`<svg class="stressSvg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block;background:#FCFDFE;border:1px solid var(--line);border-radius:4px" role="img" aria-label="${esc(o.title)}">`];
+  if (o.val) {
+    const K = 2, cw = W * K, ch = (H - leg) * K, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d'), im = g.createImageData(cw, ch), D = im.data, N = 10, mx = o.max || 1e-300;
+    const pal = []; for (let i = 0; i < (o.div ? 2 * N : N); i++) pal.push(o.div ? rgbOf(divCol((i + 0.5) / N - 1)) : seqCol((i + 0.5) / N));
+    X.el.forEach((el, e) => { const p = tr(X.xy[el[0]]), q = tr(X.xy[el[1]]), r = tr(X.xy[el[2]]), P = [p, q, r].map(v => [v[0] * K, v[1] * K]), V = o.val[e], det = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]); if (!det) return;
+      const x0 = Math.max(0, Math.floor(Math.min(P[0][0], P[1][0], P[2][0]))), x1 = Math.min(cw - 1, Math.ceil(Math.max(P[0][0], P[1][0], P[2][0]))), y0 = Math.max(0, Math.floor(Math.min(P[0][1], P[1][1], P[2][1]))), y1 = Math.min(ch - 1, Math.ceil(Math.max(P[0][1], P[1][1], P[2][1])));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c1 = ((x + 0.5 - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (y + 0.5 - P[0][1])) / det, c2 = ((P[1][0] - P[0][0]) * (y + 0.5 - P[0][1]) - (x + 0.5 - P[0][0]) * (P[1][1] - P[0][1])) / det, c0 = 1 - c1 - c2, t = 0.5 / Math.sqrt(Math.abs(det)); if (c0 < -t || c1 < -t || c2 < -t) continue;
+        const v = V[0] * c0 * (2 * c0 - 1) + V[1] * c1 * (2 * c1 - 1) + V[2] * c2 * (2 * c2 - 1) + 4 * (V[3] * c0 * c1 + V[4] * c1 * c2 + V[5] * c2 * c0), i = o.div ? Math.max(0, Math.min(2 * N - 1, Math.floor((v / mx + 1) * N))) : Math.max(0, Math.min(N - 1, Math.floor(v / mx * N))), k = 4 * (y * cw + x), C = pal[i]; D[k] = C[0]; D[k + 1] = C[1]; D[k + 2] = C[2]; D[k + 3] = 255; } });
+    g.putImageData(im, 0, 0); out.push(`<image href="${cv.toDataURL('image/png')}" x="0" y="0" width="${W}" height="${H - leg}"/>`);
+    const lw = Math.min(360, W - 60), lx = (W - lw) / 2, ly = H - 30, n = pal.length; pal.forEach((c, i) => out.push(`<rect x="${fx(lx + i * lw / n)}" y="${ly}" width="${fx(lw / n + 0.3)}" height="10" fill="rgb(${c.join(',')})"/>`));
+    const tk = o.div ? [-1, -0.5, 0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]; tk.forEach(t => out.push(`<text x="${fx(lx + (o.div ? (t + 1) / 2 : t) * lw)}" y="${ly + 21}" font-size="10" text-anchor="middle" fill="#334155">${esc(o.fmt(t * mx))}</text>`));
+    out.push(`<text x="${W / 2}" y="${ly - 5}" font-size="10.5" text-anchor="middle" fill="#334155">${esc(o.title)}</text>`);
+  } else {
+    const seen = new Set(), d = []; X.el.forEach(el => { for (let k = 0; k < 3; k++) { const a = el[k], c = el[(k + 1) % 3], q = a < c ? a + ',' + c : c + ',' + a; if (seen.has(q)) continue; seen.add(q); const p = tr(X.xy[a]), r = tr(X.xy[c]); d.push(`M${fx(p[0])} ${fx(p[1])}L${fx(r[0])} ${fx(r[1])}`); } });
+    out.push(`<path d="${d.join('')}" fill="none" stroke="#7C93AD" stroke-width=".6"/>`);
+  }
+  R.parts.forEach(q => { if (!q.pt.hole || !o.val) out.push(`<path d="${q.G.prims.map(pr => primPath(pr, tr)).join('')}" fill="none" stroke="#33475E" stroke-width="1"${q.pt.hole ? ' stroke-dasharray="5 3"' : ''}/>`); });
+  const J = { on: [], off: [] }; X.segs.forEach(g => { if (!g.s.con) return; const p = tr(X.P[g.a]), r = tr(X.P[g.b]); J[g.s.join ? 'on' : 'off'].push(`M${fx(p[0])} ${fx(p[1])}L${fx(r[0])} ${fx(r[1])}`); });
+  if (!o.val) { if (J.on.length) out.push(`<path d="${J.on.join('')}" fill="none" stroke="#15803D" stroke-width="2.6"/>`); if (J.off.length) out.push(`<path d="${J.off.join('')}" fill="none" stroke="#C0392B" stroke-width="2.2" stroke-dasharray="5 4"/>`);
+    out.push(`<g font-size="10.5" fill="#334155"><path d="M${W / 2 - 150} ${H - 18}h22" stroke="#15803D" stroke-width="2.6"/><text x="${W / 2 - 122}" y="${H - 14}">joined</text><path d="M${W / 2 - 60} ${H - 18}h22" stroke="#C0392B" stroke-width="2.2" stroke-dasharray="5 4"/><text x="${W / 2 - 32}" y="${H - 14}">touching, not joined</text><text x="${W / 2}" y="${H - 28}" text-anchor="middle">${esc(o.title)}</text></g>`); }
+  else if (J.off.length) out.push(`<path d="${J.off.join('')}" fill="none" stroke="#FFFFFF" stroke-width="1.4"/>`);
+  if (o.mark && o.mark.p) { const p = tr(o.mark.p), rt = p[0] < W / 2; out.push(`<circle cx="${fx(p[0])}" cy="${fx(p[1])}" r="4" fill="none" stroke="#B91C1C" stroke-width="1.8"/><text x="${fx(p[0] + (rt ? -8 : 8))}" y="${fx(p[1] - 7)}" font-size="11" font-weight="600" text-anchor="${rt ? 'end' : 'start'}" fill="#B91C1C" stroke="#FCFDFE" stroke-width="3" paint-order="stroke">${esc(o.mark.txt)}</text>`); }
+  out.push('</svg>'); return out.join('');
+}
+const feaSize = () => (window.innerWidth < 600 && !PRMODE) ? [380, 380] : [720, 420];
+const feaMag = t => t.map(e => e.map(v => Math.hypot(v[0], v[1])));
+function feaTauT(res) { return feaMemo(res, 'tT', () => res.tauT()); }
+function feaTauV(res, d) { return feaMemo(res, 'tV' + d, () => res.tauV(d)); }
+/* torsion pictures: the mesh, the shear stress of the torque T (or of a unit torque), the warping */
+function feaTorPic(mode) {
+  const f = feRes(), res = f.res, [W, H] = feaSize(), T0 = stressIn().T, unit = !(isNum(T0) && T0 !== 0), T = unit ? 1 / uf('Mo') : Math.abs(T0);
+  if (mode === 'mesh') { const g = res.elements > 3500 && f.coarse ? f.coarse : res; return feaSVG(g, { title: `Finite element mesh, ${g.elements.toLocaleString('en-US')} elements` + (g === res ? '' : ' (the coarser check mesh)') }, W, H); }
+  if (mode === 'warp') { const c = (res.W ? res.W.Qw / res.An : 0), xo = res.xo || 0, yo = res.yo || 0, w = res.wC, v = res.mesh.el.map(el => el.map(i => { const p = res.mesh.xy[i]; return (w[i] - c + xo * (p[1] - res.c[1]) - yo * (p[0] - res.c[0])) * uf('A'); })), m = Math.max(...v.flat().map(Math.abs)); return feaSVG(res, { val: v, max: m, div: true, fmt: x => nf(x / uf('n'), 'n', 3), title: `Warping function ω about the shear centre (${un('A')}): the lengthwise movement of the section as it twists` }, W, H); }
+  const m = feaMag(feaTauT(res)).map(e => e.map(v => v * T)), b = feaMax(res, m); return feaSVG(res, { val: m, max: b.v, fmt: x => nf(x, 'sig', 3), title: `Shear stress τ (${un('sig')}) from ${unit ? 'a unit torque T = 1 ' + un('Mo') : 'T = ' + nu(T, 'Mo')}`, mark: { p: b.p, txt: nu(b.v, 'sig', 4) } }, W, H);
+}
+function feaPicSel(body, opts, get, set, draw) {
+  const row = el('div', 'fRow'); row.appendChild(el('label', null, 'Picture')); const s = document.createElement('select'); opts.forEach(o => { const p = document.createElement('option'); p.value = o[0]; p.textContent = o[1]; s.appendChild(p); }); s.value = get(); s.setAttribute('aria-label', 'Picture'); row.appendChild(s); row.appendChild(el('span', 'unit', '')); if (!PRMODE) body.appendChild(row);
+  const d = el('div', 'feaPic'); d.innerHTML = draw(get()); body.appendChild(d); s.addEventListener('change', () => { set(s.value); d.innerHTML = draw(s.value); });
+}
+/* J with every joint joined, and with every joint open: the bracket around the joints as they are set */
+function feaBracket() {
+  const f = feRes(); if (!f || !R.tors.contacts.length) return null;
+  return feaMemo(f.res, 'brk', () => { const run = c => { const m = Object.assign({}, M, { contacts: c }), r = SPC.analyze(m); return r.ok && r.tors.fe && r.tors.fe.ok ? r.tors.J : null; }, all = R.tors.contacts.map(c => c.key); return { bond: run({ off: [] }), edge: run({ off: [], edge: Object.fromEntries(all.map(k => [k, ((M.contacts || {}).edge || {})[k] || null])) }), off: run({ off: all }) }; });
+}
+function feaJoints(body) {
+  const T = R.tors, f = T.fe, set = (k, m) => { pushUndo(); const off = new Set(M.contacts.off), edge = Object.assign({}, M.contacts.edge); off.delete(k); const a = edge[k]; delete edge[k]; if (m === 'off') off.add(k); if (m === 'edge') edge[k] = isNum(a) ? a : null; M.contacts.off = [...off]; if (Object.keys(edge).length) M.contacts.edge = edge; else delete M.contacts.edge; afterGeo(false); };
+  body.appendChild(el('div', 'hint spNL', spNL('How each pair of touching parts is joined, for torsion and shear:', [['Along the whole contact:', 'the parts act as one solid piece there.'], ['Welded along the edges:', 'shear passes only through a strip as wide as the weld throat at each open edge of the contact (continuous welds on both edges).'], ['Not joined:', 'no shear passes; each part twists on its own. A lower bound for stitch bolts and intermittent welds, which lie between this and the choices above.'], ['Area, I, S and Z', 'are not affected: they assume the parts bend as one. The connectors must carry the shear flow (Q &amp; shear flow tab).']])));
+  const t = el('table', 'tbl feaJ'); t.appendChild(el('tr', null, `<th class="lft">Parts</th><th class="lft">Joint</th><th>Throat a (${esc(un('L'))})</th><th class="lft">Throat from</th>`));
+  T.contacts.forEach(c => {
+    const j = (f && f.joints && f.joints[c.key]) || { mode: c.on ? 'bond' : 'off' }, tr = el('tr'); tr.appendChild(el('td', 'lft', esc(c.la + ' — ' + c.lb)));
+    const s = document.createElement('select'); [['bond', 'joined along the whole contact'], ['edge', 'welded along the edges'], ['off', 'not joined']].forEach(o => { const p = document.createElement('option'); p.value = o[0]; p.textContent = o[1]; s.appendChild(p); }); s.value = j.mode; tagField(s, 'jt_' + c.key); s.setAttribute('aria-label', 'Joint ' + c.la + ' — ' + c.lb); s.addEventListener('change', () => set(c.key, s.value));
+    const td = el('td', 'lft'); td.appendChild(s); tr.appendChild(td); const ta = el('td');
+    if (j.mode === 'edge') { const i = numIn(() => ((M.contacts.edge || {})[c.key]), v => { M.contacts.edge = Object.assign({}, M.contacts.edge, { [c.key]: isNum(v) ? v : null }); }, 'ja_' + c.key, { k: 'L', min: 0, blank: true, geo: true, ph: nf(j.a, 'L', 3) }); i.style.width = '6em'; ta.appendChild(i); }
+    tr.appendChild(ta); tr.appendChild(el('td', 'lft', j.mode !== 'edge' ? '' : j.how === 'entered' ? 'entered' : j.how === 'weld' ? '0.707 × the ' + esc(nu(j.w, 'L', 4)) + ' weld of the Q &amp; shear flow tab' : '0.707 × ' + esc(nu(j.w, 'L', 4)) + (j.code ? ', the minimum fillet weld for the thicker part (' + j.code + ')' : ', the minimum fillet weld for the thinner part (AISC 360-16 Table J2.4)'))); t.appendChild(tr);
+  });
+  const w = el('div', 'tscroll'); w.appendChild(t); body.appendChild(w);
+  const b = feaBracket(); if (b && isNum(b.bond) && isNum(b.off)) body.appendChild(el('div', 'note', `J of the section with every contact joined: <b>${esc(nu(b.bond, 'I'))}</b>; every contact welded along its edges: <b>${esc(nu(b.edge, 'I'))}</b>; none joined: <b>${esc(nu(b.off, 'I'))}</b>. As set above: <b>${esc(nu(T.J, 'I'))}</b>.`));
+}
+function feaRows() {   // the comparison: finite element, simplified, AISC (single shape)
+  const T = tabT() ? Object.assign({}, R.tors, R.tors.tab) : R.tors, w = T.fe.tw, rec = R.single ? SPC.shapeRec(R.single.pt.p.fam, R.single.pt.p.name) || {} : {}, sc = T.sc;
+  return [['J', T.J, w.J, rec.J, 'I'], ['C<sub>w</sub>', T.Cw, w.Cw, rec.Cw, 'W'], ['x<sub>o</sub> (from the centroid)', sc ? T.xo : null, w.sc ? w.xo : null, null, 'L'], ['y<sub>o</sub> (from the centroid)', sc ? T.yo : null, w.sc ? w.yo : null, null, 'L']];
+}
+const feaZero = v => isNum(v) && Math.abs(v) < 1e-4 * Math.max(R.bbox[2] - R.bbox[0], R.bbox[3] - R.bbox[1]) ? 0 : v;   // a shear centre on the centroid: 0, not the mesh's rounding
+function feaChecks() {
+  const f = feRes(), r = f.res, x = f.exact, c = f.coarse, p = (a, b) => b ? 100 * (a / b - 1) : 0, L = [];
+  if (x) L.push(['Area of the mesh', r.An, x.A, 'A', 'the outline'], ['I<sub>x</sub> of the mesh', r.Ix, x.Ix, 'I', 'the outline'], ['I<sub>y</sub> of the mesh', r.Iy, x.Iy, 'I', 'the outline']);
+  if (c) { L.push(['J', r.J, c.J, 'I', 'a mesh of ' + c.elements.toLocaleString('en-US') + ' elements']); if (isNum(r.Cw) && isNum(c.Cw) && Math.abs(r.Cw) > 1e-6 * r.Ix) L.push(['C<sub>w</sub>', r.Cw, c.Cw, 'W', 'the same coarser mesh']); }
+  return L.map(q => ({ lab: q[0], a: q[1], b: q[2], k: q[3], to: q[4], d: p(q[1], q[2]) }));
+}
+function feaCard(body) {
+  const T = R.tors, f = feRes(), r = f.res, I = un('I'), L = un('L'), W = r.W, u5 = uf('L') ** 5, u4 = uf('I'), z = (v, m) => Math.abs(v) < 1e-4 * m ? 0 : v, mw = W ? Math.max(Math.abs(W.Ixw), Math.abs(W.Iyw)) : 1, n5 = v => nt(z(v, mw) * u5, 'n'), sg = v => (v < 0 ? '-' : '+');
+  if (!PRMODE) body.appendChild(tblEl(['Property', 'Finite element' + (tabT() ? '' : ' (used)'), 'Simplified (thin-wall)', 'Diff.', ...(R.single ? ['AISC v16.0' + (tabT() ? ' (J, C<sub>w</sub> used)' : '')] : []), 'Unit'], feaRows().map(q => [{ h: q[0] }, { h: '<b>' + (isNum(q[1]) ? esc(nf(feaZero(q[1]), q[4])) : 'n/a') + '</b>' }, isNum(q[2]) ? nf(feaZero(q[2]), q[4]) : 'n/a', q[4] !== 'L' && isNum(q[1]) && isNum(q[2]) && q[2] ? pctS(pctd(q[1], q[2])) : '', ...(R.single ? [isNum(q[3]) ? nf(q[3], q[4]) : '—'] : []), un(q[4])]), { left: [0] }));
+  if (!isNum(T.Cw)) body.appendChild(el('div', 'note', 'C<sub>w</sub> and the shear centre: n/a — ' + esc(T.cwWhy || 'not computed') + '.'));
+  if (!PRMODE) feaPicSel(body, [['tau', 'shear stress from torsion'], ['warp', 'warping'], ['mesh', 'mesh and joints']], () => FEAPIC, v => { FEAPIC = v; }, feaTorPic);
+  calc(body, { title: 'St. Venant torsion constant J', ref: 'St. Venant torsion by finite elements (Pilkey, Analysis and Design of Elastic Beams, Ch. 5)', lines: [
+    TX`\frac{\partial^2\omega}{\partial x^2}+\frac{\partial^2\omega}{\partial y^2}=0\ \text{in each part},\qquad n\,\frac{\partial\omega}{\partial\nu}=n\,(y\,\nu_x-x\,\nu_y)\ \text{on the edges}`,
+    TX`J=\int_A n\,(x^2+y^2)\,dA-\int_A n\left(y\frac{\partial\omega}{\partial x}-x\frac{\partial\omega}{\partial y}\right)dA=${nt(r.Ip, 'I', 7)}-${nt(r.wF, 'I', 7)}=${nt(r.J, 'I')}\ \text{${I}}`], result: 'J = ' + nu(r.J, 'I') + ` (ω: warping function, from ${r.elements.toLocaleString('en-US')} six-node triangles, ${r.dof.toLocaleString('en-US')} unknowns)` });
+  if (W && T.sc) calc(body, { title: 'Shear centre and warping constant C<sub>w</sub>', ref: 'Trefftz shear centre (Pilkey Ch. 6)', lines: [
+    TX`I_{x\omega}=\int_A n\,x\,\omega\,dA=${n5(W.Ixw)},\quad I_{y\omega}=\int_A n\,y\,\omega\,dA=${n5(W.Iyw)}\ \text{${L}}^5,\quad D=I_xI_y-I_{xy}^2=${nt((r.Ix * r.Iy - r.Ixy ** 2) * u4 * u4, 'n')}\ \text{${L}}^8`,
+    TX`x_o=\frac{I_{xy}I_{x\omega}-I_yI_{y\omega}}{D}=${nt(feaZero(r.xo), 'L')}\ \text{${L}},\qquad y_o=\frac{I_xI_{x\omega}-I_{xy}I_{y\omega}}{D}=${nt(feaZero(r.yo), 'L')}\ \text{${L}}`,
+    TX`C_w=\int_A n\,\omega^2dA-\frac{(\int_A n\,\omega\,dA)^2}{A}-y_oI_{x\omega}+x_oI_{y\omega}`,
+    TX`C_w=${nt(W.Iw, 'W')}-${nt(W.Qw ** 2 / r.An, 'W')}${sg(-r.yo * W.Ixw)}${nt(z(Math.abs(r.yo * W.Ixw), W.Iw), 'W')}${sg(z(r.xo * W.Iyw, W.Iw))}${nt(z(Math.abs(r.xo * W.Iyw), W.Iw), 'W')}=${nt(r.Cw, 'W')}\ \text{${un('W')}}`],
+    result: `Shear centre at (${nf(feaZero(T.sc[0]), 'L')}, ${nf(feaZero(T.sc[1]), 'L')}) ${L}; from the centroid x_o = ${nf(feaZero(T.xo), 'L')}, y_o = ${nf(feaZero(T.yo), 'L')} ${L}; C_w = ${nu(r.Cw, 'W')}` });
+  if (W && T.sc && Math.hypot(r.c[0] - R.cx, r.c[1] - R.cy) > 1e-4 * Math.max(r.mesh.size, 1e-9)) body.appendChild(el('div', 'note', `In the equations x<sub>o</sub>, y<sub>o</sub> are measured from the centroid of the mesh, (${esc(nf(feaZero(r.c[0]), 'L'))}, ${esc(nf(feaZero(r.c[1]), 'L'))}) ${esc(L)}, which counts the root fillets; the results give them from the centroid of the section, (${esc(nf(feaZero(R.cx), 'L'))}, ${esc(nf(feaZero(R.cy), 'L'))}) ${esc(L)}.`));
+  body.appendChild(el('div', 'subh', 'Checks of the mesh'));
+  body.appendChild(tblEl(['Value', 'This mesh', 'Compared with', '', 'Diff.'], feaChecks().map(c => [{ h: c.lab }, nu(c.a, c.k), nu(c.b, c.k), { h: esc(c.to) }, c.d.toFixed(2) + ' %']), { left: [0, 3] }));
+  const fil = Object.keys(f.fil || {}).map(id => (partById(id) || {}).lbl).filter(Boolean);
+  body.appendChild(el('div', 'hint spNL', spNL('What the analysis takes in and leaves out:', [['Outline:', 'the real thickness, corners and curves of every part' + (fil.length ? '; the root fillets of ' + esc(fil.join(', ')) + ' are added (r = k<sub>des</sub> − t<sub>f</sub> of the AISC table), so its area here is the AISC one, a little above the plate model' : '') + '.'], ['Torsion:', 'uniform (St. Venant) torsion of an elastic section. Stresses from restrained warping are not included; they depend on the span and the supports (AISC Design Guide 9).'], ['Inside corners:', 'the elastic stress at a sharp inside corner has no limit; the largest value marked is taken away from such corners (a quarter of the thickness or more).']])));
+}
+/* Stresses tab: shear and combined stress from P, M, V and T */
+const FEAS = [['vm', 'von Mises √(σ² + 3τ²)'], ['tau', 'shear stress τ, V and T together'], ['tV', 'shear stress from V'], ['tT', 'shear stress from T'], ['sig', 'normal stress σ']];
+const feaLoads = () => { const s = stressIn(), v = sfIn(); return { T: isNum(s.T) ? s.T : 0, Vx: isNum(v.Vx) ? v.Vx : 0, Vy: isNum(v.Vy) ? v.Vy : 0 }; };
+const feaLoadOn = () => { const q = feaLoads(); return !!feRes() && (q.T !== 0 || q.Vx !== 0 || q.Vy !== 0); };
+function feaStress() {
+  const f = feRes(), r = f.res, q = feaLoads(), s = stressIn(), key = 'st' + [q.T, q.Vx, q.Vy, s.P, s.Mx, s.My].join(',');
+  return feaMemo(r, key, () => { const S = SPC.stress(R, s.P || 0, s.Mx || 0, s.My || 0), X = r.mesh, tT = q.T ? feaTauT(r) : null, vx = q.Vx && r.one ? feaTauV(r, 'x') : null, vy = q.Vy && r.one ? feaTauV(r, 'y') : null, o = { sig: [], tT: [], tV: [], tau: [], vm: [], S };
+    X.el.forEach((el, e) => { const n = X.parts[X.of[e]].n, a = [[], [], [], [], []]; el.forEach((i, k) => { const sg = n * S.sig(X.xy[i]), t = tT ? [tT[e][k][0] * q.T, tT[e][k][1] * q.T] : [0, 0], v = [(vx ? vx[e][k][0] * q.Vx : 0) + (vy ? vy[e][k][0] * q.Vy : 0), (vx ? vx[e][k][1] * q.Vx : 0) + (vy ? vy[e][k][1] * q.Vy : 0)], tt = Math.hypot(t[0] + v[0], t[1] + v[1]); a[0].push(sg); a[1].push(Math.hypot(t[0], t[1])); a[2].push(Math.hypot(v[0], v[1])); a[3].push(tt); a[4].push(Math.sqrt(sg * sg + 3 * tt * tt)); }); ['sig', 'tT', 'tV', 'tau', 'vm'].forEach((k, i) => o[k].push(a[i])); });
+    o.max = {}; ['sig', 'tT', 'tV', 'tau', 'vm'].forEach(k => { o.max[k] = feaMax(r, o[k]); }); o.parts = X.parts.map((p, i) => ({ lbl: (partById(p.id) || {}).lbl || p.id, ...Object.fromEntries(['sig', 'tT', 'tV', 'tau', 'vm'].map(k => [k, feaMax(r, o[k], i)])) })); return o; });
+}
+function feaStrPic(mode) { const o = feaStress(), b = o.max[mode], [W, H] = feaSize(), name = FEAS.find(x => x[0] === mode)[1]; return feaSVG(feRes().res, { val: o[mode], max: b.v, div: mode === 'sig', fmt: x => nf(x, 'sig', 3), title: name[0].toUpperCase() + name.slice(1) + ` (${un('sig')})`, mark: { p: b.p, txt: nu(b.v, 'sig', 4) } }, W, H); }
+function feaStressCard(body) {
+  const o = feaStress(), q = feaLoads(), s = stressIn(), pt = b => b.p ? `(${nf(b.p[0], 'L', 4)}, ${nf(b.p[1], 'L', 4)})` : '', r = feRes().res;
+  if (!r.one && (q.Vx || q.Vy)) body.appendChild(el('div', 'warnBox', 'V is left out: the section has separate pieces that do not touch, so the way V is shared between them is not known.'));
+  feaPicSel(body, FEAS, () => FEASTR, v => { FEASTR = v; }, feaStrPic);
+  const rows = o.parts.map(p => [p.lbl, nf(p.sig.v, 'sig'), nf(p.tV.v, 'sig'), nf(p.tT.v, 'sig'), nf(p.tau.v, 'sig'), nf(p.vm.v, 'sig'), pt(p.vm)]);
+  rows.push({ cls: 'gov', cells: [{ h: '<b>Section</b>' }, ...['sig', 'tV', 'tT', 'tau', 'vm'].map(k => ({ h: '<b>' + nf(o.max[k].v, 'sig') + '</b>' })), pt(o.max.vm)] });
+  body.appendChild(tblEl([{ h: 'Largest in part' }, { h: '|σ|' }, { h: 'τ from V' }, { h: 'τ from T' }, { h: 'τ' }, { h: 'von Mises' }, { h: 'at (x, y) ' + esc(un('L')) }].map(h => h.h), rows, { left: [0, 6] }));
+  const b = o.max.vm, i = b.e; if (b.p) { const k = r.mesh.el[i].reduce((m, n, j) => Math.abs(o.vm[i][j] - b.v) < Math.abs(o.vm[i][m] - b.v) ? j : m, 0), sg = o.sig[i][k], t = o.tau[i][k]; calc(body, { title: 'Largest von Mises stress', ref: 'elastic; σ from the flexure formula above, τ from the finite element solution', lines: [TX`\sigma_{vM}=\sqrt{\sigma^2+3\tau^2}=\sqrt{${ntp(sg, 'sig')}^2+3\times${nt(t, 'sig')}^2}=${nt(b.v, 'sig')}\ \text{${un('sig')}}`], result: `σ_vM = ${nu(b.v, 'sig')} at ${pt(b)} ${un('L')}` }); }
+  body.appendChild(el('div', 'hint spNL', spNL('Shear from the finite element solution of the section:', [['V<sub>x</sub>, V<sub>y</sub>', 'act through the shear centre (Poisson\'s ratio 0.30); shared with the Q &amp; shear flow tab.'], ['T', 'is the torque about the shear centre, uniform torsion. Stresses from restrained warping are not included (AISC Design Guide 9).'], ['Inside corners:', 'the largest values are taken a quarter of the thickness or more away from sharp inside corners.'], R.anyN ? ['Transformed section:', 'stresses are those of each part\'s own material (n<sub>i</sub> times the transformed-section stress).'] : null])));
 }
 
 /* ---- Torsion tab ---- */
 /* SPASM (2026-11-10, CLAUDE.md §6): a solid S, C, MC or ST part present: the Torsion tab and Report §8 state that torsion keeps the average-t_f centre-line model (D-SPH2-4). Display only. */
 function spcSlopedTors() { return !!(R && R.parts && R.parts.some(q => !q.pt.hole && q.pt.type === 'shape' && q.pt.p && /^(S|C|MC|ST)$/.test(q.pt.p.fam))); }
 function buildTors(pg) {
-  const T = R.tors, I = un('I'), L = un('L');
-  pg.appendChild(el('div', 'warnBox spNL', spNL('<b>Thin-wall approximation — verify.</b>', [['Model:', 'St. Venant J and the warping constant C<sub>w</sub> are computed on the centre-line model of the plates (thin-walled beam theory, e.g. AISC Design Guide 9, Seaburg &amp; Carter 1997; Vlasov).'],
+  const TF = R.tors, FE = feRes(), T = FE ? Object.assign({}, TF, FE.tw) : TF.tab ? Object.assign({}, TF, TF.tab) : TF, I = un('I'), L = un('L');   // SPFEA: with finite elements on, T holds the simplified values, shown below for comparison
+  if (!PRMODE) feaChk(pg, 'tors');
+  if (tabT()) pg.appendChild(el('div', 'note', `<b>Used: the AISC tabulated values</b> J = ${esc(nu(TF.J, 'I'))}${isNum(TF.Cw) ? ', C<sub>w</sub> = ' + esc(nu(TF.Cw, 'W')) : ''} (AISC Shapes Database v16.0; the part is set to "Use AISC tabulated"). The values worked below are for comparison.`));   // SPTAB
+  if (!PRMODE && FE && R.anyHole) chkRow(pg, 'Cut the holes out of the finite element model', chkIn(() => !!M.settings.feaHoles, v => { M.settings.feaHoles = v; }, 'fea_holes', true), 'Tick only for openings that run along the member. Bolt holes stay unticked (gross section), as in the simplified method.');
+  if (FE) {
+    (TF.warn || []).forEach(w => pg.appendChild(el('div', 'warnBox', uSub(esc(w))))); (TF.notes || []).forEach(w => pg.appendChild(el('div', 'note', uSub(esc(w)))));
+    if (!PRMODE) mkSec(pg, 'tCon', 'Joints between touching parts', body => { if (!TF.contacts.length) body.appendChild(el('div', 'hint', 'No parts touch each other.')); else feaJoints(body); });
+    mkSec(pg, 'tFea', 'J, C<sub>w</sub> and shear centre by finite elements', feaCard);
+    pg.appendChild(el('div', 'subh', 'Simplified method, for comparison (not used)'));
+  } else pg.appendChild(el('div', 'warnBox spNL', spNL('<b>Thin-wall approximation — verify.</b>', [['Model:', 'St. Venant J and the warping constant C<sub>w</sub> are computed on the centre-line model of the plates (thin-walled beam theory, e.g. AISC Design Guide 9, Seaburg &amp; Carter 1997; Vlasov).'],
     ['Fillets', 'are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C<sub>w</sub> and the shear centre use the centre-line model with the average flange thickness t<sub>f</sub>; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J, and C<sub>w</sub> of S shapes is 14 to 23 % above it (tapered flanges); C<sub>w</sub> of C and MC shapes is within 3 %.'] : null, ['Results', 'are approximate; for thick or stocky parts, check by another method.']])));
-  (T.warn || []).forEach(w => { const nl = (T.warnNL || {})[w]; pg.appendChild(nl ? el('div', 'warnBox spNL', spNL(esc(nl[0]), nl[1].map(x => [esc(x[0]), esc(x[1])]), { act: nl[2].map(esc) })) : el('div', 'warnBox', uSub(esc(w)))); });   /* SPNL: T.warnNL = display only */
-  (T.notes || []).forEach(w => pg.appendChild(el('div', 'note', uSub(esc(w)))));
-  mkSec(pg, 'tCon', 'Contacts (parts that touch are connected for torsion)', body => {
+  if (!FE) (T.warn || []).forEach(w => { const nl = (T.warnNL || {})[w]; pg.appendChild(nl ? el('div', 'warnBox spNL', spNL(esc(nl[0]), nl[1].map(x => [esc(x[0]), esc(x[1])]), { act: nl[2].map(esc) })) : el('div', 'warnBox', uSub(esc(w)))); });   /* SPNL: T.warnNL = display only */
+  if (!FE) (T.notes || []).forEach(w => pg.appendChild(el('div', 'note', uSub(esc(w)))));
+  if (!FE) mkSec(pg, 'tCon', 'Contacts (parts that touch are connected for torsion)', body => {
     if (!T.contacts.length) { body.appendChild(el('div', 'hint', 'No parts touch each other.')); return; }
     body.appendChild(el('div', 'hint spNL', spNL('Touching parts are assumed connected continuously (welded or continuously bolted) along the contact.', [['Untick a contact', 'to treat the two parts as separate for torsion (e.g. stitch-bolted or intermittently welded).'], ['Area properties', 'are not affected.']])));
     const t = el('table', 'tbl'); t.appendChild(el('tr', null, '<th>Connected</th><th class="lft">Parts</th>'));
@@ -6150,7 +6457,7 @@ function buildTors(pg) {
     });
     body.appendChild(t);
   });
-  mkSec(pg, 'tJ', 'St. Venant torsion constant J', body => {
+  mkSec(pg, 'tJ', FE ? 'Simplified: J (thin-wall)' : 'St. Venant torsion constant J', body => {
     T.comps.forEach((C, ci) => {
       const head = `<b>${T.comps.length > 1 ? 'Piece ' + (ci + 1) + ': ' : ''}${esc(C.parts.join(', '))}</b> — ${C.J === null ? 'n/a: ' + esc(C.why) : esc(C.method)}`;
       body.appendChild(el('div', 'subh', head));
@@ -6183,7 +6490,7 @@ function buildTors(pg) {
     if (T.Jn && T.J !== null) calc(body, { title: 'Transformed J (modulus ratios n)', ref: 'transformed section: G_i J_i = n_i G_ref J_i', lines: [TX`J=\Sigma\,n_i\,J_i=${T.comps.map(C => nt(C.n, 'n') + '\times' + nt(C.J, 'I')).join('+')}=${nt(T.J, 'I')}\ \text{${un('I')}}`], result: 'J = ' + nu(T.J, 'I') + ' (geometric Σ J_i = ' + nu(T.Jgeo, 'I') + ')', badge: VFY });
     else if (T.comps.length > 1) body.appendChild(el('div', T.J === null ? 'errBox' : 'okBox', T.J === null ? 'J = n/a (see above)' : 'J = Σ of the separate pieces = ' + esc(nu(T.J, 'I')) + ' (pieces not connected twist independently)'));
   });
-  mkSec(pg, 'tCw', 'Shear centre and warping constant C<sub>w</sub>', body => {
+  mkSec(pg, 'tCw', FE ? 'Simplified: shear centre and C<sub>w</sub> (thin-wall)' : 'Shear centre and warping constant C<sub>w</sub>', body => {
     if (!isNum(T.Cw)) { body.appendChild(el('div', 'note', 'C<sub>w</sub> and the shear centre: n/a — ' + esc(T.cwWhy || 'not computed'))); return; }
     const S = T.sect;
     if (S) {
@@ -6260,7 +6567,7 @@ function ext(k) {
   }
   return X[k];
 }
-const stressIn = () => M.stress || { P: 0, Mx: 0, My: 0 };
+const stressIn = () => M.stress || { P: 0, Mx: 0, My: 0 };   // T (SPFEA): torque, kip-in, only when entered
 function setStress(k, v) { M.stress = Object.assign({ P: 0, Mx: 0, My: 0 }, M.stress || {}); M.stress[k] = isNum(v) ? v : 0; }
 const stressOn = () => { const s = stressIn(); return !!(s.P || s.Mx || s.My); };
 
@@ -6324,7 +6631,7 @@ function buildPropsP2a(pg) {
       ['β<sub>x</sub>, top (+v side) in compression', wg.ok ? nf(-wg.b1, 'L') : 'n/a', un('L'), { h: (wg.ok ? 'Wagner monosymmetry constant about the major principal axis 1; positive when the larger flange is in compression. Bottom (−v side) in compression: β<sub>x</sub> = ' + esc(nf(wg.b1, 'L')) + '. ' : esc(wg.why || '') + '. ') + 'Not used by AISC 360 (F4 uses I<sub>yc</sub>/I<sub>y</sub>); for AS 4100 / EN 1993 / SSRC methods ' + VFY2('Sign convention and use in the design standard to be confirmed') }]
     ];
     body.appendChild(tblEl(['Parameter', 'Value', 'Unit', 'Note'], rows.map(r => r.map((c, i) => i === 0 ? { h: c } : c)), { left: [0, 3] }));
-    body.appendChild(el('div', 'hint spNL', spNL('x<sub>o</sub>, y<sub>o</sub>: shear centre from the centroid (thin-wall model, Torsion tab).', [['r̄<sub>o</sub> and H', 'do not depend on the axis directions (AISC uses the principal axes).'],
+    body.appendChild(el('div', 'hint spNL', spNL('x<sub>o</sub>, y<sub>o</sub>: shear centre from the centroid (' + (feRes() ? 'finite elements' : 'thin-wall model') + ', Torsion tab).', [['r̄<sub>o</sub> and H', 'do not depend on the axis directions (AISC uses the principal axes).'],
       ['n/a', 'when the shear centre is n/a (closed cells, separate pieces, custom polygons).'], ['v', '= axis 2 direction (for an unrotated section with x as the major axis, v = y, upward).']])));
     body.appendChild(spcWorkedIn([['cBk', 'r̄<sub>o</sub>, H, r<sub>ts</sub>'], ['cWag', 'β<sub>x</sub>']]));   // D11 links
   });
@@ -6392,9 +6699,9 @@ function buildCalcP2a(pg) {
       TX`\bar{r}_o=${nt(bk.ro, 'L')}\ \text{${L}}`,
       TX`H=1-\frac{x_o^2+y_o^2}{\bar{r}_o^2}=1-\frac{${nt(bk.xo * bk.xo + bk.yo * bk.yo, 'A')}}{${nt(bk.ro2, 'A')}}=${nf(bk.H, 'n', 5)}`],
       result: `r̄o = ${nu(bk.ro, 'L')}, H = ${nf(bk.H, 'n', 4)} (x_o, y_o = shear centre from the centroid; invariant under rotation of the axes)` });
-    if (isNum(bk.rts)) calc(body, { title: 'Effective radius of gyration for LTB (doubly symmetric I-shapes)', ref: 'AISC 360-16 Eq. F2-7', badge: VFY, lines: [
+    if (isNum(bk.rts)) calc(body, { title: 'Effective radius of gyration for LTB (doubly symmetric I-shapes)', ref: 'AISC 360-16 Eq. F2-7', badge: vfyT(), lines: [
       TX`r_{ts}=\sqrt{\frac{\sqrt{I_yC_w}}{S_x}}=\sqrt{\frac{\sqrt{${nt(bk.Imin, 'I')}\times${nt(T.Cw, 'W')}}}{${nt(bk.Smaj, 'S')}}}=${nt(bk.rts, 'L')}\ \text{${L}}`],
-      result: `r_ts = ${nu(bk.rts, 'L')} (x = major principal axis, y = minor; C_w thin-wall)` + (isNum(bk.h0) ? `; h_o = ${nu(bk.h0, 'L')} (${bk.h0how})` : '') });
+      result: `r_ts = ${nu(bk.rts, 'L')} (x = major principal axis, y = minor; C_w ${torHow()})` + (isNum(bk.h0) ? `; h_o = ${nu(bk.h0, 'L')} (${bk.h0how})` : '') });
     else body.appendChild(el('div', 'note', 'r<sub>ts</sub>: shown only for a doubly symmetric section with C<sub>w</sub> (AISC 360-16 F2 applies to doubly symmetric compact I-shapes and channels; the channel case is not covered here).'));
   });
   mkSec(pg, 'cWag', 'Wagner monosymmetry constant β<sub>x</sub>', body => {
@@ -6407,7 +6714,7 @@ function buildCalcP2a(pg) {
       result: `β_x = ${nf(-wg.b1, 'L')} ${L} with the +v (top) side in compression; ${nf(wg.b1, 'L')} ${L} with the −v (bottom) side in compression` });
     if (isNum(wg.b2)) calc(body, { title: 'About the minor principal axis 2 (for reference)', ref: 'same definition', lines: [TX`\beta_y=\frac{1}{I_2}\int_A u\,(u^2+v^2)\,dA-2u_o=\frac{${nt(wg.int2 * uf('I') * uf('L'), 'n')}}{${nt(wg.I2, 'I')}}-2\times${nt(wg.uo, 'L')}=${nt(wg.b2, 'L')}\ \text{${L}}\ (+u\ \text{in tension})`], result: '' });
     body.appendChild(el('div', 'hint spNL', spNL('Sign convention: v is measured positive toward the <b>tension</b> side (as y in Trahair &amp; Bradford, where y points down for a top flange in compression).', [['So:', 'β<sub>x</sub> &gt; 0 when the larger flange is in compression and β<sub>x</sub> = 0 for doubly symmetric sections.'],
-      ['Area integral:', 'the area integral is exact (polygons and circles, n-weighted, plate model, about the centroid and principal axes of that geometry); v<sub>o</sub> is the thin-wall shear centre.'],
+      ['Area integral:', 'the area integral is exact (polygons and circles, n-weighted, plate model, about the centroid and principal axes of that geometry); v<sub>o</sub> is the ' + torHow() + ' shear centre.'],
       ['Approximation for monosymmetric I-sections:', 'β<sub>x</sub> ≈ 0.9h(2ρ − 1)(1 − (I<sub>y</sub>/I<sub>x</sub>)²), ρ = I<sub>yc</sub>/I<sub>y</sub> (Kitipornchai &amp; Trahair).'],
       ['AISC 360', 'does not use β<sub>x</sub> (F4 uses I<sub>yc</sub>/I<sub>y</sub>).'], ['EN 1993 (z<sub>j</sub>) and AS 4100', 'use related quantities with their own sign conventions — verify before use.']])));
   });
@@ -6501,10 +6808,16 @@ function buildStress(pg) {
     fRow(f, 'Axial force P (tension +)', numIn(() => stressIn().P, v => setStress('P', v), 'st_P', { k: 'F' }), un('F'));
     fRow(f, 'Moment M<sub>x</sub> (+ compresses the +y side)', numIn(() => stressIn().Mx, v => setStress('Mx', v), 'st_Mx', { k: 'Mo' }), un('Mo'));
     fRow(f, 'Moment M<sub>y</sub> (+ compresses the +x side)', numIn(() => stressIn().My, v => setStress('My', v), 'st_My', { k: 'Mo' }), un('Mo'));
+    if (feRes()) {   // SPFEA
+      fRow(f, 'Shear V<sub>x</sub> (in +x)', numIn(() => sfIn().Vx, v => setSF('Vx', v), 'st_Vx', { k: 'F' }), un('F')); fRow(f, 'Shear V<sub>y</sub> (in +y)', numIn(() => sfIn().Vy, v => setSF('Vy', v), 'st_Vy', { k: 'F' }), un('F'));
+      fRow(f, 'Torque T (+ counter-clockwise)', numIn(() => stressIn().T || 0, v => { setStress('T', v); if (!M.stress.T) delete M.stress.T; }, 'st_T', { k: 'Mo' }), un('Mo'));
+    }
     f.appendChild(el('div', 'hint', 'Service or factored loads as you choose — no design check is made. Saved with the project.'));
     wrap.appendChild(f); const sk = el('div'); sk.innerHTML = signSketch(); wrap.appendChild(sk); body.appendChild(wrap);
   });
-  if (!stressOn()) { pg.appendChild(el('div', 'note', 'Enter P, M<sub>x</sub> or M<sub>y</sub> to plot the normal stress over the section.')); return; }
+  if (!PRMODE) feaChk(pg, 'stress');
+  const feS = () => mkSec(pg, 'sFea', 'Shear and combined stress by finite elements', feaStressCard);   // SPFEA
+  if (!stressOn()) { if (feaLoadOn()) { feS(); return; } pg.appendChild(el('div', 'note', 'Enter P, M<sub>x</sub> or M<sub>y</sub> to plot the normal stress over the section' + (feRes() ? '; V<sub>x</sub>, V<sub>y</sub> or T for the shear stress.' : '. Tick the finite element analysis to enter a shear force and a torque too.'))); return; }
   const S = SPC.stress(R, s.P, s.Mx, s.My);
   mkSec(pg, 'sPlot', 'Normal stress σ over the section', body => {
     const d = el('div'); const nar = window.innerWidth < 600 && !PRMODE; d.innerHTML = stressSVG(S, nar ? 380 : 720, nar ? 400 : 440); body.appendChild(d);   // narrow screens: smaller drawing box, so the text stays legible
@@ -6522,6 +6835,7 @@ function buildStress(pg) {
       ['With I<sub>xy</sub> ≠ 0', '(e.g. an angle) the neutral axis is not parallel to the moment axis.'], R.anyN ? ['Transformed section:', 'σ in part i = n<sub>i</sub> × the transformed-section stress above.'] : null,
       R.anyTab ? ['AISC tabulated:', 'A, I include the AISC tabulated values where selected; the extreme points are on the plate model.'] : null, ['Model:', 'elastic, plane sections; no local effects, shear lag or residual stresses.']])));
   });
+  if (feRes() && (feaLoadOn() || stressOn())) feS();
   mkSec(pg, 'sTab', 'Stress at each part\'s extreme points', body => {
     const pt = e => e ? `(${nf(e.p[0], 'L', 4)}, ${nf(e.p[1], 'L', 4)})` : '';
     const rows = S.parts.map(r => [r.lbl, String(+r.n.toPrecision(4)), nf(r.hi.s, 'sig'), pt(r.hi), nf(r.lo.s, 'sig'), pt(r.lo)]);
@@ -6537,12 +6851,13 @@ function buildStress(pg) {
 // optional model data (written only once used): M.sf = { Vx, Vy (kip), basis 'LRFD' | 'ASD', conn: { <contact key>: {...} } }
 const SF_DEF = () => ({ Vx: 0, Vy: 0, basis: 'LRFD', conn: {} });
 const sfIn = () => Object.assign(SF_DEF(), M.sf || {});
-function setSF(k, v) { M.sf = Object.assign(SF_DEF(), M.sf || {}); M.sf[k] = k === 'basis' ? (v === 'ASD' ? 'ASD' : 'LRFD') : (isNum(v) ? v : 0); }
+function setSF(k, v) { M.sf = Object.assign(SF_DEF(), M.sf || {}); M.sf[k] = k === 'basis' ? (['ASD', 'AASHTO'].includes(v) ? v : 'LRFD') : (isNum(v) ? v : 0); }
 const CONN_DEF = () => ({ type: 'none', nl: 2, Rn: null, s: null, nw: 2, Fexx: 70, w: null, int: false, Lw: null, p: null });
 const connIn = key => Object.assign(CONN_DEF(), ((M.sf && M.sf.conn) || {})[key] || {});
 function setConn(key, k, v) { M.sf = Object.assign(SF_DEF(), M.sf || {}); M.sf.conn = Object.assign({}, M.sf.conn); M.sf.conn[key] = Object.assign(connIn(key), { [k]: v }); }
 let SFSEL = null;   // selected contact (screen only, not saved)
-const WELD_PHI = 0.75, WELD_OMEGA = 2.00;   // AISC 360-16 J2.4, Table J2.5 (fillet welds, shear on the effective throat; checked against the printed Specification, SPL6)
+const WELD_PHI = 0.75, WELD_OMEGA = 2.00, WELD_PHI_E2 = 0.80;   // φ_e2: AASHTO LRFD 10th Ed. Art. 6.5.4.2, R_r = 0.6 φ_e2 F_exx (Eq. 6.13.3.2.4-1) (SPAW)
+//   // AISC 360-16 J2.4, Table J2.5 (fillet welds, shear on the effective throat; checked against the printed Specification, SPL6)
 // value of one contact for the current loads
 function sfVal(c) {
   const L = sfIn(), need = { x: isNum(L.Vx) && L.Vx !== 0, y: isNum(L.Vy) && L.Vy !== 0 };
@@ -6566,13 +6881,13 @@ function sfMethodTxt(c, v) {
 }
 // connector check of one contact (q in kip/in, internal units)
 function connCheck(key, q) {
-  const C = connIn(key), L = sfIn(), asd = L.basis === 'ASD', o = { C, asd };
+  const C = connIn(key), L = sfIn(), asd = L.basis === 'ASD', aa = L.basis === 'AASHTO', o = { C, asd, aa };
   if (C.type === 'bolt') {
     o.ok = isNum(C.Rn) && C.Rn > 0 && isNum(C.nl) && C.nl > 0;
     if (o.ok && isNum(q) && q > 0) { o.sreq = C.nl * C.Rn / q; if (isNum(C.s) && C.s > 0) o.dc = C.s / o.sreq; }
   } else if (C.type === 'weld') {
     const F = isNum(C.Fexx) && C.Fexx > 0 ? C.Fexx : 70, nw = C.nw === 1 ? 1 : 2;
-    o.F = F; o.nw = nw; o.unit = (asd ? 1 / WELD_OMEGA : WELD_PHI) * 0.60 * F * 0.707;   // strength per inch of weld per inch of leg size
+    o.F = F; o.nw = nw; o.unit = (asd ? 1 / WELD_OMEGA : aa ? WELD_PHI_E2 : WELD_PHI) * 0.60 * F * 0.707;   // strength per inch of weld per inch of leg size
     o.frac = C.int && isNum(C.Lw) && C.Lw > 0 && isNum(C.p) && C.p > 0 ? Math.min(1, C.Lw / C.p) : 1;
     if (isNum(q)) { o.wreq = q / (nw * o.unit * o.frac); if (isNum(C.w) && C.w > 0) o.dc = o.wreq / C.w; }
   }
@@ -6643,8 +6958,8 @@ function buildSF(pg) {
   mkSec(pg, 'sfIn', 'Shear flow at the connections: shear force', body => {
     fRow(body, 'Shear V<sub>y</sub> (force along +y)', numIn(() => sfIn().Vy, v => setSF('Vy', v), 'sf_Vy', { k: 'F' }), un('F'));
     fRow(body, 'Shear V<sub>x</sub> (force along +x)', numIn(() => sfIn().Vx, v => setSF('Vx', v), 'sf_Vx', { k: 'F' }), un('F'));
-    fRow(body, 'Load basis', selIn([['LRFD', 'LRFD — factored V; design strength φRn'], ['ASD', 'ASD — service V; allowable strength Rn/Ω']], () => sfIn().basis, v => setSF('basis', v), 'sf_basis', false), '');
-    body.appendChild(el('div', 'hint spNL', spNL('V<sub>x</sub>, V<sub>y</sub> act through the shear centre (no torsion).', [['Load basis:', 'state whether they are factored (LRFD) or service (ASD) loads with the load basis; it sets φ or Ω of the weld check and the label of the fastener strength.'], ['Saved', 'with the project.']])));
+    fRow(body, 'Load basis', selIn([['LRFD', 'AISC LRFD — factored V; design strength φRn'], ['ASD', 'AISC ASD — service V; allowable strength Rn/Ω'], ['AASHTO', 'AASHTO LRFD — factored V; factored resistance Rr']], () => sfIn().basis, v => setSF('basis', v), 'sf_basis', false), '');
+    body.appendChild(el('div', 'hint spNL', spNL('V<sub>x</sub>, V<sub>y</sub> act through the shear centre (no torsion).', [['Load basis:', 'state whether they are factored (LRFD) or service (ASD) loads with the load basis; it sets φ or Ω of the weld check (AISC 360-16: φ = 0.75, Ω = 2.00; AASHTO LRFD 10th Ed.: φ<sub>e2</sub> = 0.80) and the label of the fastener strength.'], ['Saved', 'with the project.']])));
   });
   if (!S.contacts.length) { pg.appendChild(el('div', 'note', 'No parts touch each other: there are no connections to check.')); return; }
   if (!S.ok) { pg.appendChild(el('div', 'errBox', 'Shear flow not computed: ' + esc(S.why))); return; }
@@ -6676,7 +6991,7 @@ function buildSF(pg) {
         [['Required spacing', 's<sub>req</sub> = n<sub>l</sub>·' + (asd ? 'R<sub>n</sub>/Ω' : 'φR<sub>n</sub>') + '/q along the member.'], ['D/C', '= s/s<sub>req</sub>.']]) },
       { nl: spNL('Fillet welds: ' + (asd ? 'R<sub>n</sub>/Ω' : 'φR<sub>n</sub>') + ' per unit length = ' + (asd ? '0.60F<sub>EXX</sub>·0.707w/Ω, Ω = 2.00' : 'φ·0.60F<sub>EXX</sub>·0.707w, φ = 0.75') + ' (AISC 360-16 J2.4 and Table J2.5, load parallel to the weld axis, no directional increase) ' + VFY2('Weld metal strength per AISC 360-16 J2.4 / Table J2.5. Not checked: minimum and maximum weld size (Table J2.4, J2.2b) and base metal (J4.2)') + '.',
         [['Intermittent welds:', 'length L<sub>w</sub> at pitch p (L<sub>w</sub>/p of the length is welded).']]) },
-      { nl: spNL('<b>Not checked</b> (verify separately):', [['Welds:', 'minimum fillet weld size (AISC 360-16 Table J2.4) and maximum size along edges (J2.2b); minimum length of intermittent welds (J2.2b); base metal shear at the fusion face (J2.4, J4.2).'],
+      { nl: spNL('<b>Not checked</b> (verify separately):', [['Welds:', 'minimum fillet weld size (AISC 360-16 Table J2.4) and maximum size along edges (J2.2b); minimum length of intermittent welds (J2.2b); base metal shear at the fusion face (J2.4, J4.2).' + (sfIn().basis === 'AASHTO' ? ' AASHTO LRFD 10th Ed.: minimum size, Table 6.13.3.4-1 (1/4 in to 3/4 in thick, else 5/16 in, by the thicker part); shear rupture of the connected parts, Art. 6.13.5.3, which governs over E70 weld metal only where F<sub>u</sub> is below about 51 ksi; fatigue, Art. 6.6.' : '')],
         ['Fasteners:', 'minimum and maximum fastener spacing and edge distance (J3.3, J3.4, J3.5).'],
         ['Built-up members:', 'connector spacing of built-up compression members (E6) and AASHTO LRFD 6.13.2.6 (maximum pitch of stitch and sealing fasteners).'],
         ['Fatigue:', 'fatigue (AISC Appendix 3, AASHTO 6.6.1).'], ['Other:', 'combined shear and tension, prying, and local effects of concentrated loads.']]) },
@@ -6769,14 +7084,14 @@ function sfDetail(body, S, c, v) {
     if (isNum(k.dc)) lines.push(TX`D/C=\frac{s}{s_{req}}=\frac{${nt(C.s, 'L')}}{${nt(k.sreq, 'L')}}=${nt(k.dc, 'n', 3)}`);
     calc(body, { title: 'Fasteners: required spacing along the member', ref: 'strength per fastener supplied by the user (AISC 360-16 J3 / AASHTO LRFD 6.13.2) — verify', lines, result: isNum(k.dc) ? 'D/C = ' + nf(k.dc, 'n', 3) + (k.dc <= 1 ? ' — OK' : ' — NG') : 's_req = ' + nu(k.sreq, 'L'), status: isNum(k.dc) && k.dc > 1 ? 'ng' : '', badge: VFY2('Strength per fastener is your input; spacing limits not checked') });
   } else {
-    const F = asd ? `\\frac{0.60F_{EXX}\\times0.707}{\\Omega}=\\frac{0.60\\times${nt(k.F, 'tau')}\\times0.707}{2.00}` : `\\phi\\,0.60F_{EXX}\\times0.707=0.75\\times0.60\\times${nt(k.F, 'tau')}\\times0.707`;
+    const F = asd ? `\\frac{0.60F_{EXX}\\times0.707}{\\Omega}=\\frac{0.60\\times${nt(k.F, 'tau')}\\times0.707}{2.00}` : `${k.aa ? '\\phi_{e2}' : '\\phi'}\\,0.60F_{EXX}\\times0.707=${k.aa ? '0.80' : '0.75'}\\times0.60\\times${nt(k.F, 'tau')}\\times0.707`;
     const lines = [TX`${asd ? 'r_a' : 'r_n'}=${F}=${nt(k.unit, 'tau')}\ \text{${un('tau')}}\quad(\text{per unit length per unit leg size})`];
     const iOK = C.int && isNum(C.Lw) && isNum(C.p) && C.Lw > 0 && C.p > 0;   // intermittent with both inputs (else taken as continuous)
     if (iOK) lines.push(TX`\text{intermittent: } L_w/p=${nt(C.Lw, 'L')}/${nt(C.p, 'L')}=${nt(k.frac, 'n', 4)}`);
     lines.push(TX`w_{req}=\frac{q}{n_w\,${asd ? 'r_a' : 'r_n'}${iOK ? '\\,(L_w/p)' : ''}}=\frac{${nt(v.q, 'q')}}{${k.nw}\times${nt(k.unit, 'tau')}${iOK ? '\\times' + nt(k.frac, 'n', 4) : ''}}=${nt(k.wreq, 'L')}\ \text{${un('L')}}${unitSys() === 'mm' ? '\\ \\ (\\text{N/mm}\\div\\text{MPa}=\\text{mm})' : ''}`);
     if (isNum(k.dc)) lines.push(TX`D/C=\frac{w_{req}}{w}=\frac{${nt(k.wreq, 'L')}}{${nt(C.w, 'L')}}=${nt(k.dc, 'n', 3)}`);
     const n16 = Math.max(1, Math.ceil(k.wreq * 16 - 1e-9)), g16 = [16, 8, 4, 2, 1].find(d => n16 % d === 0), sx = unitSys() === 'mm' ? '' : ' (' + (n16 / g16) + '/' + (16 / g16) + ' in rounded up to 1/16)';
-    calc(body, { title: 'Fillet welds' + (C.int ? ' (intermittent)' : ' (continuous)') + ': required leg size', ref: 'AISC 360-16 J2.4, Table J2.5: ' + (asd ? 'Ω = 2.00' : 'φ = 0.75') + ', R_n = 0.60F_EXX·A_we, throat 0.707w', lines, result: (isNum(k.dc) ? 'D/C = ' + nf(k.dc, 'n', 3) + (k.dc <= 1 ? ' — OK' : ' — NG') + '; ' : '') + 'w_req = ' + nu(k.wreq, 'L') + sx, status: isNum(k.dc) && k.dc > 1 ? 'ng' : '', badge: VFY2('Weld metal strength per AISC 360-16 J2.4 / Table J2.5. Not checked: minimum and maximum weld size (Table J2.4, J2.2b) and base metal (J4.2)') });
+    calc(body, { title: 'Fillet welds' + (C.int ? ' (intermittent)' : ' (continuous)') + ': required leg size', ref: k.aa ? 'AASHTO LRFD 10th Ed. Eq. 6.13.3.2.4-1: R_r = 0.6φ_e2·F_exx, φ_e2 = 0.80 (Art. 6.5.4.2), throat 0.707w' : 'AISC 360-16 J2.4, Table J2.5: ' + (asd ? 'Ω = 2.00' : 'φ = 0.75') + ', R_n = 0.60F_EXX·A_we, throat 0.707w', lines, result: (isNum(k.dc) ? 'D/C = ' + nf(k.dc, 'n', 3) + (k.dc <= 1 ? ' — OK' : ' — NG') + '; ' : '') + 'w_req = ' + nu(k.wreq, 'L') + sx, status: isNum(k.dc) && k.dc > 1 ? 'ng' : '', badge: VFY2(k.aa ? 'Weld metal resistance per AASHTO LRFD 10th Ed. Eq. 6.13.3.2.4-1. Not checked: minimum weld size (Table 6.13.3.4-1), shear rupture of the connected parts (Art. 6.13.5.3) and fatigue (Art. 6.6)' : 'Weld metal strength per AISC 360-16 J2.4 / Table J2.5. Not checked: minimum and maximum weld size (Table J2.4, J2.2b) and base metal (J4.2)') });
     if (C.int && (!isNum(C.Lw) || !isNum(C.p) || !(C.Lw > 0) || !(C.p > 0))) body.appendChild(el('div', 'note', 'Intermittent: enter L<sub>w</sub> and p (until then the weld is taken as continuous).'));
     else if (C.int && C.Lw > C.p) body.appendChild(el('div', 'note', 'L<sub>w</sub> &gt; p: taken as continuous (L<sub>w</sub>/p = 1).'));
   }
@@ -7011,6 +7326,15 @@ function runValidation() {
       // 2C15X33.9 back to back, 3/8 in gap: I_y = 2[I_y,C + A (x̄ + 3/16)²] with the tabulated A, I_y, x̄
       const off = c.G.refPts.back[0], R2 = SPC.analyze(vModel([{ type: 'shape', p: { fam: 'C', name: 'C15X33.9' }, x: 0.1875 - off, y: 0 }, { type: 'shape', p: { fam: 'C', name: 'C15X33.9' }, x: -(0.1875 - off), y: 0, mir: true }]));
       add(g, '2C15X33.9, 3/8 in gap: I_y vs 2[I_y + A(x̄ + 3/16)²] with AISC A, I_y, x̄', R2.Iy, 2 * (c.r.Iy + c.r.A * (c.r.xbar + 0.1875) ** 2), t3, 'AISC v16.0 + parallel axis', 'in⁴'); }
+    { const g = '21. Finite element torsion and shear (shared/section-fea.js)', fm = (parts, c) => { const m = vModel(parts); m.settings.fea = true; if (c) m.contacts = c; const q = SPC.analyze(m); return { R: q, T: q.tors, f: q.tors.fe }; }, pl = (b, t, x, y, rot) => ({ type: 'plate', p: { b, t }, x: x || 0, y: y || 0, rot: rot || 0 });
+      const q1 = fm([pl(1, 1)]); if (!q1.f || !q1.f.ok) add(g, 'finite element analysis runs: ' + ((q1.f || {}).why || ''), 0, 1, 0, '', ''); else {
+        add(g, 'square 1 × 1: J = 0.140577', q1.T.J, 0.140577, 0.002, 'closed form (Timoshenko & Goodier, Theory of Elasticity, Art. 109)', 'in⁴');
+        add(g, 'plate 12 × 1: J = bt³/3·(1 − 0.630t/b)', fm([pl(12, 1)]).T.J, 4 * (1 - 0.63 / 12), 0.003, 'closed form (Timoshenko & Goodier)', 'in⁴');
+        const c = fm([{ type: 'tube', p: { D: 10, t: 0.5 }, x: 0, y: 0 }]); add(g, 'tube 10 × 1/2: J = π(D⁴ − d⁴)/32', c.T.J, Math.PI * (1e4 - 9 ** 4) / 32, 0.002, 'exact', 'in⁴');
+        const w = SPC.shapeRec('W', 'W14X90'), W = fm([{ type: 'shape', p: { fam: 'W', name: 'W14X90' }, x: 0, y: 0 }]); add(g, 'W14X90: J vs AISC 4.06', W.T.J, w.J, 0.02, 'AISC v16.0', 'in⁴'); add(g, 'W14X90: Cw vs AISC 16,000', W.T.Cw, w.Cw, 0.02, 'AISC v16.0', 'in⁶');
+        const two = [pl(12, 1, 0, 0.5), pl(12, 1, 0, -0.5)], bd = fm(two), kk = Object.keys(bd.f.joints)[0], of = fm(two, { off: [kk] });
+        add(g, 'two plates 12 × 1 joined: J of one plate 12 × 2', bd.T.J, 12 * 8 / 3 * (1 - 0.63 / 6), 0.003, 'closed form', 'in⁴'); add(g, 'the same, not joined: 2 × J of a plate 12 × 1', of.T.J, 2 * 4 * (1 - 0.63 / 12), 0.003, 'closed form', 'in⁴');
+        const ch = fm([pl(5.75, 0.5, 2.875, 5.75), pl(5.75, 0.5, 2.875, -5.75), pl(12, 0.5, -0.25, 0, 90)]), bb = 6, hh = 11.5; add(g, 'thin channel (h = 11.5, b = 6 centre line, t = 0.5): shear centre 3b²/(6b + h) from the web line', -0.25 - ch.T.sc[0], 3 * bb * bb / (6 * bb + hh), 0.02, 'thin-wall closed form', 'in'); } }
   } catch (e) { out.push({ grp: 'error', what: 'Validation failed to run: ' + e.message, tool: NaN, ref: NaN, tol: 0, d: NaN, ok: false, src: '' }); }
   return out;
 }
@@ -7078,6 +7402,15 @@ function buildManual(pg) {
   H('Plastic properties');
   UL([NL('The plastic neutral axis divides the (n-weighted) area in half.', [['Found', 'by bisection, using the exact area of each polygon (clipped by the line) and circle (circular segment) on one side.'], ['Z', '= Σ|first moment| about the PNA.'],
     ['Computed', 'for x, y and the principal axes.'], ['PNA in a gap:', 'where the PNA falls in a gap without material, Z is the same anywhere in the gap.']])]);
+  H('Plastic moment, composite sections, tabulated shapes');
+  UL([NL('<b>Plastic moment M<sub>p</sub></b> (Plastic tab): F<sub>y</sub> for each steel part; concrete at 0.85f′<sub>c</sub> in compression only.', [['Neutral axis:', 'where the plastic forces add up to zero (AASHTO LRFD 10th Ed. Art. D6.1; AISC 360-16 Section I1.2a).'], ['Not included:', 'φ, buckling, ductility limits, partial composite action.']]),
+    NL('<b>n and 3n</b> (Properties tab, when a part has n ≠ 1): the steel alone, the concrete at 3n for long-term loads, and at n.', [['Reference:', 'AASHTO LRFD 10th Ed. Art. 6.10.1.1.1b; the 3 can be changed.']]),
+    NL('<b>One rolled shape set to "Use AISC tabulated":</b> A, I, Z, J and C<sub>w</sub> are the tabulated ones.', [['Z:', 'only where the shape is upright or turned by 90°.'], ['With other parts:', 'only A and I of the shape are the tabulated ones.']])]);
+  H('Torsion and shear by finite elements (the checkbox on the Section, Torsion and Stresses tabs)');
+  UL([NL('<b>On:</b> J, C<sub>w</sub>, the shear centre and everything that uses them (r̄<sub>o</sub>, H, r<sub>ts</sub>, β<sub>x</sub>) are those of the real outline.', [['Off:', 'the simplified thin-wall method below.'], ['Projects', 'saved before 2026-12-29 open with it off, so their results do not change; a new project starts with it on.'], ['Not affected:', 'A, I, S, Z, stresses from P and M, and the shear flow at the connections.']]),
+    NL('<b>Method:</b> the outline is filled with six-node triangles, about one plate thickness divided by three in size, and the warping function is solved for (Pilkey, Analysis and Design of Elastic Beams, 2002, Ch. 5 and 6).', [['Rolled shapes:', 'W, M, HP, WT, MT and L get the root fillets the plate model leaves out: r = k<sub>des</sub> − t<sub>f</sub>, or the radius that gives the AISC area where that is smaller. J of the W and WT shapes is then within 2 % of the AISC table.'], ['Shear centre:', 'Trefftz; it does not depend on Poisson\'s ratio.'], ['Different n:', 'each part is weighted by its n.'], ['Check:', 'every run is repeated on a coarser mesh, and the area and I of the mesh are compared with the outline (Torsion tab).']]),
+    NL('<b>Joints:</b> joined along the whole contact, welded along the edges (a strip as wide as the weld throat at each open edge), or not joined.', [['Continuous welds on both edges', 'make two plates nearly as stiff in torsion as one solid plate: the shear flows round the loop through the welds. With one edge open, or not joined, J is close to the sum of the plates.'], ['Stitch bolts and intermittent welds', 'lie between "welded along the edges" and "not joined"; the cross-section alone cannot tell where.'], ['A round bar on a plate', 'touches along a line only: no shear passes there in the model.']]),
+    NL('<b>Stresses:</b> shear from V<sub>x</sub>, V<sub>y</sub> (through the shear centre, Poisson\'s ratio 0.30) and from a torque T, and the von Mises stress with P, M<sub>x</sub> and M<sub>y</sub>.', [['Not included:', 'stresses from restrained warping, shear lag, residual stresses.'], ['Sharp inside corners:', 'the elastic stress has no limit there; the largest values are taken a quarter of the thickness or more away.']])]);
   H('Torsion (thin-wall approximation)');
   UL([NL('<b>Model:</b> every plate becomes a centre-line element (length along its long side, thickness = short side).', [['Rolled shapes:', 'their standard centre-line model (W web length h<sub>o</sub> = d − t<sub>f</sub>, flanges b<sub>f</sub>; C flanges b<sub>f</sub> − t<sub>w</sub>/2).'],
       ['Tubes:', 'the mid-thickness line (rectangular tubes with the corner radius r − t/2, as 6 chords per corner; round tubes as 48 chords when connected to other parts).']]),
@@ -7633,6 +7966,7 @@ function spcRefs(sel) {
   const shapes = M.parts.some(p => p.type === 'shape'), tors = ok && sel.tors, man = !!sel.man;
   if (shapes || man) rows.push(['AISC Shapes Database v16.0', 'Rolled-shape dimensions and tabulated properties (L, WT, MT, ST and 2L data: source as stated in Method and assumptions). Verify tabulated values against the printed Manual.']);
   if (tors || man) rows.push(['AISC Design Guide 9', 'Torsional Analysis of Structural Steel Members (Seaburg &amp; Carter, 1997): thin-walled J, sectorial coordinates, C<sub>w</sub>, shear centre (App. C).']);
+  if (feRes() && (tors || man || ok && sel.stress)) rows.push(['Pilkey', 'Analysis and Design of Elastic Beams: Computational Methods, Wiley, 2002: torsion, warping, shear centre and shear stress of a cross-section by finite elements.']);
   if (tors || man) rows.push(['Vlasov', 'Thin-walled beam theory, sectorial coordinates (shear centre, C<sub>w</sub>); edition: verify.']);
   if ((tors && (T.comps || []).some(C => C.rect)) || man) rows.push(['Roark, 7th Ed.', 'Roark’s Formulas for Stress and Strain (Young &amp; Budynas, 7th Ed.), Table 10.7 case 4 (J of a solid rectangle).']);
   const a360 = [];
@@ -7793,10 +8127,12 @@ function spxResults(keys) {
     ['I_1 (major)', R.I1, 'I', 'pa.I1'], ['I_2 (minor)', R.I2, 'I', 'pa.I2'], ['θ_p (x → axis 1, CCW)', null, 'ang', 'pa.th'],
     ['S_x top', R.Sxt, 'S', 'sm.Sxt'], ['S_x bottom', R.Sxb, 'S', 'sm.Sxb'], ['S_y left / right (smaller of the two)', Math.min(R.Syl, R.Syr), 'S', R.Syl <= R.Syr ? 'sm.Syl' : 'sm.Syr'],
     ['Z_x', R.Zx, 'S', 'pl.Zx'], ['Z_y', R.Zy, 'S', 'pl.Zy'], ['r_x', R.rx, 'L', 'sm.rx'], ['r_y', R.ry, 'L', 'sm.ry'], ['r_min (principal)', R.r2, 'L', 'pa.r2'],
-    ['J' + (T.J !== null ? (T.Jn ? ' (transformed Σ n·J, thin-wall)' : ' (thin-wall)') : ''), T.J, 'I', 'to.J'], ['C_w', T.Cw, 'W', 'to.Cw'],
+    ['J' + (T.J !== null ? (T.Jn ? ' (transformed Σ n·J, ' + torHow() + ')' : ' (' + torHow() + ')') : ''), T.J, 'I', 'to.J'], ['C_w', T.Cw, 'W', 'to.Cw'],
     ['Shear centre x_o (from centroid)', T.sc ? T.xo : null, 'L', 'to.xo'], ['Shear centre y_o (from centroid)', T.sc ? T.yo : null, 'L', 'to.yo']];
   const notes = [];
-  if (T.J !== null && T.J !== undefined) notes.push('J, $C_{w}$ and the shear centre are thin-wall approximations (verify).');
+  if (tabT()) notes.push('Z, J and $C_{w}$ are the AISC tabulated values.');
+  else if (feRes()) notes.push('J, $C_{w}$ and the shear centre are by finite element analysis.');
+  else if (T.J !== null && T.J !== undefined) notes.push('J, $C_{w}$ and the shear centre are thin-wall approximations (verify).');
   if (R.anyN) notes.push('Transformed section: A, I, S, Z are in units of the reference material (n = 1).');
   notes.push('Section properties only: this report makes no design check.');
   return [{ type: 'table', head: ['Property', 'Value', 'Unit', 'Worked in'], rows: rows.map(([lab, v, kk, id]) => [lab.replace(/([A-Za-zθ])_([A-Za-z0-9]+)/g, (m, a, b) => '$' + a + '_{' + b + '}$'), { t: kk === 'ang' ? ang(R.thp) : isNum(v) ? nf(v, kk) : 'n/a', n: true }, kk === 'ang' || !isNum(v) ? '' : un(kk), keys.has('sp/' + id) ? '[[sp/' + id + ']]' : spcTabName({ pl: 'plas', to: 'tors' }[id.split('.')[0]] || 'calc') + ' tab (not in this report)']) },
@@ -7915,20 +8251,25 @@ function sprModel() {
     sprS('pa.r2', 'Least radius of gyration', 'r_{min}', '\\sqrt{\\frac{I_{2}}{A}}', '\\sqrt{\\frac{' + nt(R.I2, 'I') + '}{' + nt(R.A, 'A') + '}}', R.r2, 'L')] }];
   /* ---------- 5. Plastic ---------- */
   const zs = (id, lab, sym, pl, axis) => sprS(id, lab + ' (PNA at ' + axis + ' = ' + nf(pl.c, 'L') + ' ' + un('L') + (pl.flat ? '; middle of a gap with no material, which spans ' + axis + ' = ' + nf(pl.cLo, 'L') + ' to ' + nf(pl.cHi, 'L') + ' ' + un('L') + '; any line in the gap gives the same Z' : '') + ')', sym, 'A_{1} d_{1} + A_{2} d_{2}', nt(pl.Aup, 'A') + ' \\times ' + nt(pl.dUp, 'L') + ' + ' + nt(pl.Adn, 'A') + ' \\times ' + nt(pl.dDn, 'L'), pl.Z, 'S', '', 'A₁ = A₂ = A/2 = ' + nf(R.Ageo / 2, 'A') + ' ' + un('A') + '.');
-  const T5 = [{ title: 'Plastic section moduli', ref: 'equal-area plastic neutral axis', res: /\.Zx$/, steps: [zs('pl.Zx', 'Plastic modulus about x', 'Z_{x}', R.plX, 'y'), zs('pl.Zy', 'Plastic modulus about y', 'Z_{y}', R.plY, 'x'), zs('pl.Z1', 'Plastic modulus about the major principal axis', 'Z_{1}', R.pl1, 's₂'), zs('pl.Z2', 'Plastic modulus about the minor principal axis', 'Z_{2}', R.pl2, 's₁')] },
+  const T5 = [{ title: 'Plastic section moduli', ref: 'equal-area plastic neutral axis', res: /\.Zx$/, steps: [...(R.tab1 && isNum(R.tab1.Zx) ? [sprS('pl.Zx', 'Plastic modulus about x (AISC tabulated, used)', 'Z_{x}', '', '', R.Zx, 'S', 'AISC Shapes Database v16.0'), sprS('pl.Zy', 'Plastic modulus about y (AISC tabulated, used)', 'Z_{y}', '', '', R.Zy, 'S', 'AISC Shapes Database v16.0')] : []), zs(R.tab1 && isNum(R.tab1.Zx) ? 'pl.Zxg' : 'pl.Zx', 'Plastic modulus about x' + (R.tab1 && isNum(R.tab1.Zx) ? ', plate model (for comparison)' : ''), 'Z_{x}', R.plX, 'y'), zs(R.tab1 && isNum(R.tab1.Zx) ? 'pl.Zyg' : 'pl.Zy', 'Plastic modulus about y' + (R.tab1 && isNum(R.tab1.Zx) ? ', plate model (for comparison)' : ''), 'Z_{y}', R.plY, 'x'), zs('pl.Z1', 'Plastic modulus about the major principal axis', 'Z_{1}', R.pl1, 's₂'), zs('pl.Z2', 'Plastic modulus about the minor principal axis', 'Z_{2}', R.pl2, 's₁')] },
     { title: 'Shape factors', ref: '', res: /\.SFx$/, steps: [
       SharedSteps.step({ id: 'pl.SFx', label: 'Shape factor about x', sym: '\\frac{Z_{x}}{S_{x,min}}', eq: '', sub: '\\frac{' + nt(R.Zx, 'S') + '}{' + nt(Math.min(R.Sxt, R.Sxb), 'S') + '}', value: R.SFx, unit: '', d: 4 }),
       SharedSteps.step({ id: 'pl.SFy', label: 'Shape factor about y', sym: '\\frac{Z_{y}}{S_{y,min}}', eq: '', sub: '\\frac{' + nt(R.Zy, 'S') + '}{' + nt(Math.min(R.Syl, R.Syr), 'S') + '}', value: R.SFy, unit: '', d: 4 })] }];
   /* ---------- 6. Torsion, buckling parameters, weight ---------- */
   const tor = [];
-  if (isNum(T.J) && T.Jn) tor.push(sprS('to.J', 'St. Venant torsion constant, transformed (Σ n·J over ' + T.comps.length + ' piece' + (T.comps.length > 1 ? 's' : '') + '; thin-wall approximation)', 'J', '\\Sigma\\, n_{i} J_{i}', T.comps.map(C => nt(C.n, 'n') + ' \\times ' + nt(C.J, 'I')).join(' + '), T.J, 'I', 'AISC Design Guide 9; transformed section', 'Geometric Σ J = ' + nf(T.Jgeo, 'I') + ' ' + un('I') + '.'));
+  const FE = feRes();   // SPFEA
+  if (T.tab && isNum(T.J)) tor.push(sprS('to.J', 'St. Venant torsion constant (AISC tabulated)', 'J', '', '', T.J, 'I', 'AISC Shapes Database v16.0', isNum(T.tab.J) ? 'Worked by this tool: ' + nf(T.tab.J, 'I') + ' ' + un('I') + ' (' + (FE ? 'finite elements' : 'thin-wall') + ').' : ''));   // SPTAB
+  else if (FE && isNum(T.J)) tor.push(sprS('to.J', 'St. Venant torsion constant' + (T.Jn ? ', transformed (n)' : '') + ' (finite element analysis, ' + FE.res.elements.toLocaleString('en-US') + ' six-node triangles)', 'J', '\\int_{A} n\\,(x^{2}+y^{2})\\,dA - \\int_{A} n\\left(y\\frac{\\partial\\omega}{\\partial x}-x\\frac{\\partial\\omega}{\\partial y}\\right)dA', nt(FE.res.Ip, 'I', 7) + ' - ' + nt(FE.res.wF, 'I', 7), T.J, 'I', 'St. Venant torsion (Pilkey 2002, Ch. 5)', 'ω: warping function of the outline.' + (isNum(FE.tw.J) ? ' Simplified (thin-wall) method: J = ' + nf(FE.tw.J, 'I') + ' ' + un('I') + ', not used.' : '')));
+  else if (isNum(T.J) && T.Jn) tor.push(sprS('to.J', 'St. Venant torsion constant, transformed (Σ n·J over ' + T.comps.length + ' piece' + (T.comps.length > 1 ? 's' : '') + '; thin-wall approximation)', 'J', '\\Sigma\\, n_{i} J_{i}', T.comps.map(C => nt(C.n, 'n') + ' \\times ' + nt(C.J, 'I')).join(' + '), T.J, 'I', 'AISC Design Guide 9; transformed section', 'Geometric Σ J = ' + nf(T.Jgeo, 'I') + ' ' + un('I') + '.'));
   else if (isNum(T.J)) tor.push(sprS('to.J', 'St. Venant torsion constant (thin-wall approximation' + (T.comps && T.comps.length > 1 ? ', Σ of ' + T.comps.length + ' separate pieces' : '') + ')', 'J', T.comps && T.comps.length === 1 && T.comps[0].Jc != null && T.comps[0].Jo != null ? 'J_{closed} + J_{open}' : '', T.comps && T.comps.length === 1 && T.comps[0].Jc != null && T.comps[0].Jo != null ? nt(T.comps[0].Jc || 0, 'I') + ' + ' + nt(T.comps[0].Jo || 0, 'I') : '', T.J, 'I', 'AISC Design Guide 9', (T.comps || []).map(C => C.method).filter(Boolean).join('; ')));
-  if (isNum(T.Cw)) tor.push(sprS('to.Cw', 'Warping constant (thin-wall approximation)', 'C_{w}', '\\int \\omega_{n}^{2}\\,t\\,ds', '', T.Cw, 'W', 'AISC Design Guide 9 App. C; Vlasov', T.cwMethod || ''));
+  if (T.tab && isNum(T.Cw)) tor.push(sprS('to.Cw', 'Warping constant (AISC tabulated)', 'C_{w}', '', '', T.Cw, 'W', 'AISC Shapes Database v16.0', isNum(T.tab.Cw) ? 'Worked by this tool: ' + nf(T.tab.Cw, 'W') + ' ' + un('W') + '.' : ''));
+  else if (FE && isNum(T.Cw)) tor.push(sprS('to.Cw', 'Warping constant (finite element analysis)', 'C_{w}', '\\int_{A} n\\,\\omega_{n}^{2}\\,dA', '', T.Cw, 'W', 'Pilkey 2002, Ch. 6', 'ω_n: warping function about the shear centre, with a mean of zero.' + (isNum(FE.tw.Cw) ? ' Simplified (thin-wall) method: C_w = ' + nf(FE.tw.Cw, 'W') + ' ' + un('W') + ', not used.' : '')));
+  else if (isNum(T.Cw)) tor.push(sprS('to.Cw', 'Warping constant (thin-wall approximation)', 'C_{w}', '\\int \\omega_{n}^{2}\\,t\\,ds', '', T.Cw, 'W', 'AISC Design Guide 9 App. C; Vlasov', T.cwMethod || ''));
   if (T.sc) tor.push(sprS('to.xo', 'Shear centre from the centroid, x (shear centre at x = ' + nf(T.sc[0], 'L') + ' ' + un('L') + ' from the origin)', 'x_{o}', '', '', T.xo, 'L'), sprS('to.yo', 'Shear centre from the centroid, y (at y = ' + nf(T.sc[1], 'L') + ' ' + un('L') + ' from the origin)', 'y_{o}', '', '', T.yo, 'L'));
   if (bk.sc) tor.push(sprS('bk.ro', 'Polar radius of gyration about the shear centre', '\\bar{r}_{o}', '\\sqrt{x_{o}^{2} + y_{o}^{2} + \\frac{I_{x} + I_{y}}{A}}', '\\sqrt{' + ntp(T.xo, 'L') + '^{2} + ' + ntp(T.yo, 'L') + '^{2} + \\frac{' + nt(R.Ix + R.Iy, 'I') + '}{' + nt(R.A, 'A') + '}}', bk.ro, 'L', 'AISC 360-16 Eq. E4-9'),
     SharedSteps.step({ id: 'bk.H', label: 'Flexural constant', sym: 'H', eq: '1 - \\frac{x_{o}^{2} + y_{o}^{2}}{\\bar{r}_{o}^{2}}', sub: '', value: bk.H, unit: '', d: 4, ref: 'AISC 360-16 Eq. E4-8' }));
   if (isNum(bk.rts)) tor.push(sprS('bk.rts', 'Effective radius of gyration (doubly symmetric I-shape)', 'r_{ts}', '\\sqrt{\\frac{\\sqrt{I_{y} C_{w}}}{S_{x}}}', '', bk.rts, 'L', 'AISC 360-16 Eq. F2-7'));
-  const T6 = [{ title: 'Torsion and buckling parameters (thin-wall approximation)', ref: 'AISC Design Guide 9; AISC 360-16 Ch. E4, F2', res: /\.J$/, steps: tor }];
+  const T6 = [{ title: 'Torsion and buckling parameters (' + (FE ? 'finite element analysis' : 'thin-wall approximation') + ')', ref: (FE ? 'Pilkey 2002' : 'AISC Design Guide 9') + '; AISC 360-16 Ch. E4, F2', res: /\.J$/, steps: tor }];
   if (Wt && isNum(Wt.w)) T6.push({ title: 'Weight per length', ref: 'Σ A ρ', steps: [sprS('wt.w', 'Weight per length (net of holes; n does not change the weight)', 'w', '\\sum A_{i}\\,\\rho_{i}', '', Wt.w, 'wt')] });
   /* ---------- 1. Summary ---------- */
   const krow = (lab, v, k, key) => [lab, { t: isNum(v) ? nf(v, k) : 'n/a', n: true, key: isNum(v) ? key : undefined }, un(k)];
@@ -7938,7 +8279,7 @@ function sprModel() {
       ['θ_p (x → axis 1, CCW)', { t: ang(R.thp), n: true, key: 'sp/pa.th' }, ''],
       krow('S_x,top', R.Sxt, 'S', 'sp/sm.Sxt'), krow('S_x,bottom', R.Sxb, 'S', 'sp/sm.Sxb'), krow('S_y,left', R.Syl, 'S', 'sp/sm.Syl'), krow('S_y,right', R.Syr, 'S', 'sp/sm.Syr'),
       krow('Z_x', R.Zx, 'S', 'sp/pl.Zx'), krow('Z_y', R.Zy, 'S', 'sp/pl.Zy'), krow('r_x', R.rx, 'L', 'sp/sm.rx'), krow('r_y', R.ry, 'L', 'sp/sm.ry'), krow('r_min', R.r2, 'L', 'sp/pa.r2'),
-      krow(T.Jn ? 'J (transformed Σ n·J, thin-wall)' : 'J (thin-wall)', T.J, 'I', 'sp/to.J'), krow('C_w (thin-wall)', T.Cw, 'W', 'sp/to.Cw'), ...(Wt && isNum(Wt.w) ? [krow('Weight per length', Wt.w, 'wt', 'sp/wt.w')] : [])] },
+      krow(T.Jn ? 'J (transformed Σ n·J, ' + torHow() + ')' : 'J (' + torHow() + ')', T.J, 'I', 'sp/to.J'), krow('C_w (' + torHow() + ')', T.Cw, 'W', 'sp/to.Cw'), ...(Wt && isNum(Wt.w) ? [krow('Weight per length', Wt.w, 'wt', 'sp/wt.w')] : [])] },
     { type: 'note', text: 'Each value links to the step where it is worked; the same values are on the Properties tab[[tab:props| ↗]].' + (R.anyN ? ' Transformed section: A, I, S, Z are in units of the reference material (n = 1).' : '') }].concat(R.warnings.length ? sprNL('Check the model:', R.warnings, { warn: true }) : []) }] });
   /* ---------- 2. Inputs ---------- */
   const partsRows = R.rows.map(r => { const q = partById(r.id); return [r.lbl, partDesc(q), sprC(r.x, 'L'), sprC(r.y, 'L'), (+(+q.rot || 0).toFixed(3)) + '°', q.mir ? 'yes' : '', String(+(r.n).toPrecision(4)), sprC(r.A, 'A'), r.tab ? 'AISC tab.' : (q.type === 'shape' ? 'plate model' : 'geometry')]; });
@@ -7963,7 +8304,15 @@ function sprModel() {
     R.anyN ? ['Composite girder:', 'for the plastic moment of a composite girder use AASHTO LRFD 10th Ed. (2024) Appendix D6.1 or AISC 360-16 Sections I3.2a and I1.2a (plastic stress distribution; concrete at 0.85f′_c in compression only, concrete in tension neglected).'] : null,
     ['Steps:', 'the same steps are on the Plastic tab[[tab:plas| ↗]].']])] }] });
   const t6 = T6.filter(t => t.steps.length);
-  secs.push({ title: 'Torsion, buckling parameters and weight', subs: [{ title: 'Torsion, buckling parameters and weight', items: (t6.length ? [sprTopics(t6)] : []).concat(sprNL('Thin-wall approximation — verify: J and C_w are computed on the centre-line model of the plates (thin-walled beam theory, AISC Design Guide 9; Vlasov).', [['Fillets:', 'fillets are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C_w and the shear centre use the centre-line model with the average flange thickness t_f; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J, and C_w of S shapes is 14 to 23 % above it (tapered flanges); C_w of C and MC shapes is within 3 %.'] : null, R.anyHole ? ['Holes:', 'ignored in the torsion model (gross section).'] : null,
+  if (FE) {   // SPFEA: joints, comparison, checks, pictures
+    const jt = T.contacts.map(c => { const q = FE.joints[c.key]; return [c.la + ' — ' + c.lb, q.mode === 'bond' ? 'joined along the whole contact' : q.mode === 'off' ? 'not joined' : 'welded along the edges', q.mode === 'edge' ? { t: nf(q.a, 'L', 3) + ' ' + un('L') + (q.how === 'entered' ? ' (entered)' : q.how === 'weld' ? ' (0.707 × the weld entered)' : ' (0.707 × minimum fillet weld, ' + (q.code || 'AISC 360-16 Table J2.4') + ')') } : '—']; }), brk = feaBracket(), P0 = PRMODE; let pics = [];
+    try { PRMODE = PRMODE || {}; pics = [['tau', 'Shear stress from torsion'], ['mesh', 'Finite element mesh and joints']].map(q => ({ type: 'figure', svg: feaTorPic(q[0]), caption: q[1] })); } finally { PRMODE = P0; }
+    secs.push({ title: 'Torsion, buckling parameters and weight', subs: [{ title: 'Torsion, buckling parameters and weight', items: (t6.length ? [sprTopics(t6)] : []).concat([
+      { type: 'table', head: ['Property', 'Finite element' + (T.tab ? '' : ' (used)'), 'Simplified (thin-wall)', 'Unit'], rows: feaRows().map(q => [q[0].replace(/<sub>(\w+)<\/sub>/g, '_$1'), { t: isNum(q[1]) ? nf(feaZero(q[1]), q[4]) : 'n/a', n: true }, { t: isNum(q[2]) ? nf(feaZero(q[2]), q[4]) : 'n/a', n: true }, un(q[4])]) }],
+      jt.length ? [{ type: 'table', head: ['Touching parts', 'Joint', 'Weld throat a'], rows: jt }] : [], brk && isNum(brk.bond) && isNum(brk.off) ? [{ type: 'note', text: 'J with every contact joined: ' + nu(brk.bond, 'I') + '; every contact welded along its edges: ' + nu(brk.edge, 'I') + '; none joined: ' + nu(brk.off, 'I') + '.' }] : [],
+      pics,
+      sprNL('Finite element analysis of the outline (six-node triangles; shared/section-fea.js):', [['Torsion:', 'uniform (St. Venant); stresses from restrained warping are not included (AISC Design Guide 9).'], ['Joints:', 'as listed above; the connectors must carry the shear flow (Q and shear flow).'], ...(T.warn || []).map(w => ['Note:', w]), ...(T.notes || []).map(w => ['Note:', w]), isNum(T.Cw) ? null : ['C_w:', 'n/a — ' + (T.cwWhy || '') + '.'], ['Worked', 'on the Torsion tab[[tab:tors| ↗]].']], {})) }] });
+  } else secs.push({ title: 'Torsion, buckling parameters and weight', subs: [{ title: 'Torsion, buckling parameters and weight', items: (t6.length ? [sprTopics(t6)] : []).concat(sprNL('Thin-wall approximation — verify: J and C_w are computed on the centre-line model of the plates (thin-walled beam theory, AISC Design Guide 9; Vlasov).', [['Fillets:', 'fillets are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C_w and the shear centre use the centre-line model with the average flange thickness t_f; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J, and C_w of S shapes is 14 to 23 % above it (tapered flanges); C_w of C and MC shapes is within 3 %.'] : null, R.anyHole ? ['Holes:', 'ignored in the torsion model (gross section).'] : null,
     isNum(T.J) ? null : ['J:', 'n/a — ' + (T.why || '') + '.'], isNum(T.Cw) ? null : ['C_w:', 'n/a — ' + (T.cwWhy || '') + '.'], ['Worked', 'on the Torsion tab[[tab:tors| ↗]].']], { warn: true })) }] });
   /* ---------- 7. Notes and references ---------- */
   const notes = [];
@@ -7980,7 +8329,7 @@ function sprModel() {
     else if (it.type === 'kv') it.rows = it.rows.map(r => [not(r[0]), not(r[1])]);
     else if (it.type === 'table') { it.head = it.head.map(cell); it.rows = it.rows.map(r => Array.isArray(r) ? r.map(cell) : Object.assign({}, r, { cells: r.cells.map(cell) })); }
     else if (it.type === 'steps') it.steps.forEach(st => { st.label = st.label.replace(/_/g, ''); st.note = String(st.note || '').replace(/_/g, ''); }); }); }));
-  return { model: spxApply({ title: 'Section Properties — Calculation Report', subtitle: (p.name || 'Untitled') + (p.member ? ' — ' + p.member : ''), code: 'Section properties by the parallel-axis theorem; plastic moduli; thin-wall torsion (AISC Design Guide 9)',
+  return { model: spxApply({ title: 'Section Properties — Calculation Report', subtitle: (p.name || 'Untitled') + (p.member ? ' — ' + p.member : ''), code: 'Section properties by the parallel-axis theorem; plastic moduli; ' + (feRes() ? 'finite element torsion (Pilkey 2002); thin-wall' : 'thin-wall') + ' torsion (AISC Design Guide 9)',
     info: [['Project', p.name], ['Project No.', p.job], ['Calculated by', p.designer], ['Date', p.date || today], ['Checked by', p.checker], ['Checked date', '']],
     head: { left: 'Project No. ' + (p.job || '—') + ' — ' + String(p.member || p.name || 'Section').slice(0, 40), right: 'Computed: ' + (p.designer || '—') + ' ' + (p.date || today) + ' · Checked: ' + (p.checker || '—'), foot: (p.name || 'Untitled') + ' (Section Property Calculator)' },
     sections: secs }) };   /* SPRX: what the retired print report printed */
