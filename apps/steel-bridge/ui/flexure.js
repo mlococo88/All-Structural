@@ -93,7 +93,7 @@
       .fx-list{max-height:340px;overflow:auto;} .fx-list tr{cursor:pointer;} .fx-na{color:#64748b;font-style:italic;}`;
     document.head.appendChild(st);
   }
-  const tt = t => esc(t).replace(/_\{?([A-Za-z0-9ℓ]+)\}?/g, '<sub>$1</sub>');   // check titles: f_bu -> f<sub>bu</sub>
+  const tt = t => esc(t).replace(/_\{?([A-Za-z0-9ℓ]+)(?!_)\}?/g, '<sub>$1</sub>');   // check titles: f_bu -> f<sub>bu</sub>
   const cls = r => Number.isNaN(r) || r === Infinity ? 'fx-ng' : !isFinite(r) ? '' : r > 1 + 1e-9 ? 'fx-ng' : r >= 0.9 ? 'fx-hi' : 'fx-ok';
   /* SB2-R2: the ratio of a check as shown; a non-finite ratio that is not "not applicable" carries its reason (c.ng: NG or error) */
   const rtx = c => !c ? '—' : isFinite(c.ratio) ? fmt(c.ratio, 3) : c.ng ? (Number.isNaN(c.ratio) ? esc(c.ng) : `∞ (${esc(c.ng)})`) : '—';
