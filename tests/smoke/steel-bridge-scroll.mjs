@@ -46,6 +46,9 @@ async function open(vw, vh) {
 const state = p => p.evaluate(() => { const se = document.scrollingElement, h = document.getElementById('hdr').getBoundingClientRect();
   return { katex: !!window.katex, doc: se.scrollTop, docX: se.scrollLeft, over: se.scrollHeight - se.clientHeight, overX: se.scrollWidth - se.clientWidth,
     inp: document.getElementById('inputPanel').scrollTop, out: document.getElementById('outputPanel').scrollTop, hdrTop: Math.round(h.top) }; });
+// the output panel's scroll range as painted, px. Read between frames it can be a redraw's: the cards of every sub-tab, before the other sub-tabs'
+// are hidden in the frame's own callbacks (Summary at 1920x1080: 2307 px read, 0 to 18 px painted). A ResizeObserver runs after those, before the paint.
+const paintedRange = p => p.$eval('#outputPanel', e => new Promise(r => { const o = new ResizeObserver(() => { o.disconnect(); r(e.scrollHeight - e.clientHeight); }); o.observe(e); }));
 async function wheelBack(p) {   // both panels back to the top, the wheel at a point beside any drawing / canvas (left edge of the panel)
   for (const sel of ['#inputPanel', '#outputPanel']) {
     const r = await p.$eval(sel, e => { const b = e.getBoundingClientRect(); return { x: b.left + 4, y: b.top + b.height / 2 }; });
@@ -90,12 +93,13 @@ for (const [vw, vh] of SIZES) {
       const s = await state(p);
       check(s.katex, `${t}: KaTeX not loaded`);
       check(s.over <= 0 && s.overX <= 0 && s.doc === 0, `${t}: document larger than the window by ${s.over} / ${s.overX} px, scroll ${s.doc}`);
-      const r = await p.$eval('#outputPanel', e => { const q = e.getBoundingClientRect(); return { x: q.left + 4, y: q.top + q.height / 2, max: e.scrollHeight - e.clientHeight }; });
+      const r = await p.$eval('#outputPanel', e => { const q = e.getBoundingClientRect(); return { x: q.left + 4, y: q.top + q.height / 2 }; });
       await p.mouse.move(r.x, r.y); for (let k = 0; k < 10; k++) await p.mouse.wheel(0, 1500); await p.waitForTimeout(250);
-      let d = await state(p);
-      // the Summary is redrawn while the checks run, for a moment with nothing to scroll (1920x1080: 0 px): wheeled again until it scrolls, 20 s at most
-      for (let k = 0; k < 80 && r.max > 0 && d.out <= 0; k++) { await p.mouse.wheel(0, 1500); await p.waitForTimeout(250); d = await state(p); }
-      check(r.max <= 0 || d.out > 0, `${t}: the wheel did not scroll the output panel down`);
+      let d = await state(p), max = await paintedRange(p);
+      // the Summary is redrawn while the checks run, for a moment with nothing to scroll (1920x1080: 0 px): wheeled again until it scrolls, 20 s at
+      // most, or until what is painted fits the panel (nothing to scroll)
+      for (let k = 0; k < 80 && max > 0 && d.out <= 0; k++) { await p.mouse.wheel(0, 1500); await p.waitForTimeout(250); d = await state(p); max = await paintedRange(p); }
+      check(max <= 0 || d.out > 0, `${t}: the wheel did not scroll the output panel down (${max} px to scroll)`);
       check(d.doc === 0, `${t}: wheel down scrolled the document ${d.doc}`);
       await wheelBack(p);
       const u = await state(p);

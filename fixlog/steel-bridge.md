@@ -17105,6 +17105,111 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 
 **How verified:** `tests/engine/sb-ext-cap.test.mjs` (the hand check; the exterior overhang and factors do not enter; the same steel; plate changes at different places; a continuous girder, both signs; the Summary and Report rows and their links; per-bay stiffeners) and `tests/smoke/steel-bridge-ext-cap.mjs` (the card, its links, the Summary card, the chip, 0 console errors). `tests/engine/sb-ext-own.test.mjs`: the corrected note.
 
+## 2026-12-29 — PR: ccr-1f996397-a4f582 (SMK-WHEEL2) — `steel-bridge-scroll.mjs` reads the output panel's scroll range as painted   [TEST ONLY; no app file, result or saved data changes]
+- **Problem:** the run on main after SBEXC (#2286) failed with "1920x1080 sum: the wheel did not scroll the output panel down". The app is not at fault: the Summary's painted height is steady while its checks run (`#out` 827 → 828 → 847 px, read by a ResizeObserver). The test read the scroll range between frames, where a redraw's content still counts the cards of every sub-tab (2307 px); they are hidden in the frame's own callback (SUBT), before the paint. At 1920×1080 the first sub-tab is as tall as the panel (18 px to scroll here, none with the build machine's fonts), so the test then waited 20 s for a panel with nothing to scroll.
+- **Where:** `tests/smoke/steel-bridge-scroll.mjs`: new `paintedRange` (a ResizeObserver, which runs after the frame's callbacks and before the paint), part 1 (anchor `the wheel did not scroll the output panel down`).
+- **Before:** `max: e.scrollHeight - e.clientHeight` read once with the wheel's position; `for (let k = 0; k < 80 && r.max > 0 && d.out <= 0; k++) { … }`; `check(r.max <= 0 || d.out > 0, …)`.
+- **After:** `let d = await state(p), max = await paintedRange(p);`; the loop also reads `max = await paintedRange(p)` after each turn of the wheel and stops when it is 0; `check(max <= 0 || d.out > 0, …)`. A painted panel that has something to scroll and does not still fails, after 20 s.
+- **Check case:** 1920×1105 (the Summary's first sub-tab just fits), a redraw forced between frames every 4 ms, 40 readings: before, 0 px 9 times and 2319 to 2417 px 31 times; after, 0 px 40 times.
+- **Governing provision:** none.
+
+## SBHB (2026-12-29): the overhang bracket's height h_b limited to the girder's depth   [CALC: OH1–OH5 change where the entered h_b is more than the depth available]
+
+**Request (engineer):** asked "Should I limit the bracket height to the girder depth, with a note when it applies?": "Yes, limit the bracket height and add the note". (Pending item of SBSHT, 2026-12-29.)
+
+**Provision (paraphrased):** AASHTO LRFD 10th Ed. C6.10.3.4.1 (p. 6-188): where practical the forming brackets are carried to the intersection of the bottom flange and the web; otherwise they may bear on the web if it is protected from damage. The bracket's horizontal reaction is the overhang moment over its vertical projection, so F_ℓ = w_u a/h_b and P_ℓ = γ P_fm a/h_b; M_ℓ = F_ℓ L_b²/12 + P_ℓ L_b/8 (Eqs. C6.10.3.4.1-1, -2). The limit itself is geometry, not an AASHTO equation.
+
+**Before:** h_b = the value entered (default 54 in), also on a girder that is less deep: F_ℓ and P_ℓ too small (unconservative).
+
+**After:** h_b = min(entered, haunch + t_tf + D), the smallest along the girder with the plates as entered. One value for the girder. The entered value stays in the project and in the input (§5). A hand-off file's stored w_u, F_ℓ and P_ℓ are used as given, as before. Auto design uses the same function, so a trial section is checked with its own limit.
+
+**Shown:** a note on the bracket card (highlighted when the limit applies) and in the Report's overhang section; a worked step h_b (`oh.hb`) when the limit applies; the bracket sketch and its DXF with the h_b used, now drawn and dimensioned from the deck soffit (it was drawn from the top of the flange and labelled h_b + haunch, 2 in more than the value in the check for a 2 in haunch); the Deck overhang sheet's red CHECK note is now a plain note that the check takes the same limit.
+
+**Check case (by hand; `tests/engine/sb-bracket-height.test.mjs`):** 60 ft simple span, 5 girders at 8 ft, haunch 2 in, flanges PL 1×14, web 21×1/2, F_y 50 ksi, L_b 20 ft at mid-span; default bracket inputs (a 36 in, h_b 54 in, P_fm 3 kip).
+- Depth: 2 + 1 + 21 = 24 in < 54 in: h_b = 24 in.
+- w_u = 1.25(0.28125) + 1.50(0.310) = 0.8166 kip/ft (unchanged).
+- F_ℓ = 0.8166(36/54) = 0.5444 → 0.8166(36/24) = 1.2248 kip/ft. P_ℓ = 1.50(3)(36/54) = 3.00 → 1.50(3)(36/24) = 6.75 kip.
+- M_ℓ = [0.5444(20²)/12 + 3.00(20)/8](12) = 307.7 → [1.2248(20²)/12 + 6.75(20)/8](12) = 692.4 kip-in.
+- S = 1(14²)/6 = 32.667 in³, AF = 1.2762 (unchanged): f_ℓ = 12.02 → 27.05 ksi.
+- OH1 (Eq. 6.10.3.2.1-1), f_bu = 24.09 ksi: (24.09 + 12.02)/50 = 0.722 → (24.09 + 27.05)/50 = 1.023, N.G.
+- A 54 in web (57 in available): 54 in as entered, nothing changes.
+
+**Changes:**
+
+```
+== apps/steel-bridge/engine/constructibility.js
++  /* hbUse(P, g, oh) (SBHB, 2026-12-29, engineer: "limit the bracket height and add the note"): the bracket's vertical projection h_b used by the
++     overhang checks = min(entered, the depth from the deck soffit to the bottom of the web = haunch + t_tf + D, the smallest along the girder, the
++     plates as entered). The bracket bears on the girder no lower than the intersection of the bottom flange and the web (AASHTO LRFD 10th Ed.
++     C6.10.3.4.1); a taller h_b would make F_ℓ and P_ℓ (× a/h_b) too small. { hb (used), ent (entered), lim, h, t, D, on (the limit applies) };
++     lim null without plates (hb as entered). hbText(q): the note of the tab card and the Report section. */
++  function hbUse(P, g, oh) {
++    const o = { ...OH_DEF, ...(oh || {}) }, ent = +o.hb, h = Math.max(+((P.deck || {}).haunch) || 0, 0); let m = null;
++    ((g || {}).segments || []).forEach(s => { const t = +s.topT || 0, D = +s.D || 0, v = h + t + D; if (D > 0 && (!m || v < m.lim)) m = { lim: v, t, D }; });
++    const on = !!m && ent > m.lim + 1e-9; return { hb: on ? m.lim : ent, ent, lim: m ? m.lim : null, h, t: m ? m.t : 0, D: m ? m.D : 0, on };
++  }
++  function hbText(q) {
++    if (!q || q.lim == null || !(q.ent > 0)) return '';
++    const L = `the depth from the deck soffit to the bottom of the web (haunch ${n2(q.h)} + top flange ${n2(q.t)} + web ${n2(q.D)} = ${n2(q.lim)} in, the smallest along the girder)`;
++    return q.on ? `Bracket height h_b: ${n2(q.hb)} in is used, not the ${n2(q.ent)} in entered. It is limited to ${L}, because a bracket bears on the girder no lower than where the web meets the bottom flange (AASHTO LRFD 10th Ed. C6.10.3.4.1). F_ℓ and P_ℓ are ${n2(q.ent / q.hb)} times what the entered height would give.`
++      : `Bracket height h_b: ${n2(q.ent)} in as entered; a value over ${L} would be limited to it (AASHTO LRFD 10th Ed. C6.10.3.4.1).`;
++  }
++      if (R.p.hbQ && R.p.hbQ.on) { const q = R.p.hbQ; w.add({ id: 'hb', label: `Bracket vertical projection used: limited to the depth from the deck soffit to the bottom of the web (${n2(q.ent)} in entered)`, sym: 'h_{b}', eq: '\\min(h_{b,ent},\\; t_{h} + t_{tf} + D)',
++        sub: `\\min(${n2(q.ent)},\\; ${n2(q.h)} + ${n2(q.t)} + ${n2(q.D)})`, value: q.hb, unit: 'in', d: 2, ref: `${ED} Art. C6.10.3.4.1`, note: 't_h the haunch, t_tf the top flange, D the web, where their sum is smallest along the girder: a bracket bears on the girder no lower than where the web meets the bottom flange.' }); }   // SBHB
+-    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
++    const oh0 = opt.oh || (P.constr && P.constr.oh) || {}, hbQ = hbUse(P, g, oh0);   // SBHB (2026-12-29): p.hb = the height used, p.hbQ how it was found (before: the entered h_b)
++    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...oh0, hb: hbQ.hb, hbQ, gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
+-  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, ohLoads, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
++  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, hbUse, hbText, ohLoads, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
+== apps/steel-bridge/engine/sheets.js
+-    const tf = { b: s.topB, t: s.topT }, bf = { b: s.botB, t: s.botT }, tw = s.tw, Dm = s.D, ts = Math.max(dk.tdeck || 0, dk.ts), hh = dk.haunch, oh = dk.ohL * 12, a = +o.a || 36, hb0 = +o.hb || 54, hbM = hh + tf.t + Dm, hb = Math.min(hb0, hbM), tX = dk.tX > 0 ? dk.tX : 0;
++    const tf = { b: s.topB, t: s.topT }, bf = { b: s.botB, t: s.botT }, tw = s.tw, Dm = s.D, ts = Math.max(dk.tdeck || 0, dk.ts), hh = dk.haunch, oh = dk.ohL * 12, a = +o.a || 36, HB = window.SBDConstr && window.SBDConstr.hbUse ? window.SBDConstr.hbUse({ deck: { haunch: hh } }, { segments: G.girders[0].segs }, { hb: +o.hb || 54 }) : { ent: +o.hb || 54, lim: hh + tf.t + Dm }, hb0 = HB.ent, hbM = HB.lim, hb = Math.min(hb0, hbM), tX = dk.tX > 0 ? dk.tX : 0;
+-    if (hb0 > hbM + 1e-6) { const fl = D.layer('ANNO-FLAG', 1), t = `CHECK: THE BRACKET VERTICAL PROJECTION ON THE CONSTRUCTIBILITY TAB (hb = ${dFI(hb0)}) EXCEEDS THE DEPTH FROM THE DECK SOFFIT TO THE BOTTOM OF THE WEB (${dFI(hbM)}); BRACKET SHOWN AT THE BOTTOM OF THE WEB. UPDATE hb AND RECHECK.`;
++    if (hb0 > hbM + 1e-6) { const fl = ly.t, t = `BRACKET VERTICAL PROJECTION hb LIMITED TO THE DEPTH FROM THE DECK SOFFIT TO THE BOTTOM OF THE WEB (${dFI(hbM)}), AS IN THE CONSTRUCTIBILITY CHECK; ${dFI(hb0)} ENTERED.`;   // SBHB (2026-12-29): the check takes the same limit (was a red CHECK note: the check used the entered hb)
+== apps/steel-bridge/report/builders.js
+-      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
++      const hbT = O.p.hbQ && window.SBDConstr.hbText(O.p.hbQ);   // SBHB (2026-12-29): the bracket height used
++      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [...(hbT ? [note(hbT)] : []), kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
+== apps/steel-bridge/ui/constructibility.js
++      ${(() => { const q = window.SBDConstr.hbUse(P, g, oh), t = window.SBDConstr.hbText(q), H = s => window.SBDSub ? window.SBDSub.html(s) : esc(s); return !t ? '' : q.on ? `<div class="alert" id="cn-hb">${H(t)}</div>` : `<p class="note" id="cn-hb">${H(t)}</p>`; })()}
+== apps/steel-bridge/ui/gfxa.js
+-      D.line(ly.br, x0, -hb, a, ys, D.ltype('CONTINUOUS')); D.line(ly.br, a, ys - 0.8 * h, a, ys); D.line(ly.br, x0, ys, a, ys); D.line(ly.br, x0, -hb, x0, 0);
+-      D.dimH(ly.dm, x0, a, -hb - 3 * h, -hb, `a = ${nf(a, 1)} IN`); D.dimV(ly.dm, -hb, ys, -sg.topB / 2 - 4 * h, x0, `h_b = ${nf(hb + ys, 1)} IN`); D.dimH(ly.dm, x0, x0 + wOH, ys + tOH + 3 * h, ys + tOH, `w_OH = ${nf(wOH, 1)} IN`); D.dimV(ly.dm, ys, ys + tOH, x0 + wOH + 3 * h, x0 + wOH, `t_OH = ${nf(tOH, 1)} IN`);
++      const yf = ys - hb;   // SBHB (2026-12-29): h_b below the deck soffit, as the check and the sheet (before: below the top of the flange, labelled h_b + haunch)
++      D.line(ly.br, x0, yf, a, ys, D.ltype('CONTINUOUS')); D.line(ly.br, a, ys - 0.8 * h, a, ys); D.line(ly.br, x0, ys, a, ys); D.line(ly.br, x0, yf, x0, 0);
++      D.dimH(ly.dm, x0, a, yf - 3 * h, yf, `a = ${nf(a, 1)} IN`); D.dimV(ly.dm, yf, ys, -sg.topB / 2 - 4 * h, x0, `h_b = ${nf(hb, 1)} IN`); D.dimH(ly.dm, x0, x0 + wOH, ys + tOH + 3 * h, ys + tOH, `w_OH = ${nf(wOH, 1)} IN`); D.dimV(ly.dm, ys, ys + tOH, x0 + wOH + 3 * h, x0 + wOH, `t_OH = ${nf(tOH, 1)} IN`);
+-      D.text(t, -sg.topB / 2, ys + tOH + 11 * h, 1.2 * h, 'OVERHANG BRACKET (EXTERIOR GIRDER), SCHEMATIC'); D.text(t, -sg.topB / 2, ys + tOH + 9.2 * h, 0.7 * h, 'DIMENSIONS ARE THE OVERHANG BRACKET INPUTS OF THE TAB; BRACKET MEMBERS SCHEMATIC (CONTRACTOR-DESIGNED)');
++      D.text(t, -sg.topB / 2, ys + tOH + 11 * h, 1.2 * h, 'OVERHANG BRACKET (EXTERIOR GIRDER), SCHEMATIC'); D.text(t, -sg.topB / 2, ys + tOH + 9.2 * h, 0.7 * h, 'DIMENSIONS ARE THE OVERHANG BRACKET INPUTS OF THE TAB, h_b AS USED BY THE CHECKS; BRACKET MEMBERS SCHEMATIC (CONTRACTOR-DESIGNED)');
+== apps/steel-bridge/ui/gfxdet.js
+-    S.line(0, -m.hb, m.a, ys, 'dt-mem'); S.line(m.a, ys - 0.06 * m.hb, m.a, ys, 'dt-mem'); S.line(0, ys, m.a, ys, 'dt-mem'); S.line(0, -m.hb, 0, 0, 'dt-mem');
+-    S.dot(0, -m.hb, 3, 'dt-wh', { fill: '#334155' }); S.dot(m.a, ys, 3, 'dt-wh', { fill: '#334155' });
+-    S.dimH(0, m.a, -m.hb, -26, `a = ${nf(m.a, 1)} in`, { yr: -m.hb });
+-    S.dimV(-m.hb, ys, -sg.topB / 2, -30, `h_b = ${nf(m.hb + ys, 1)} in`, { xr: 0 });
++    const yf = ys - m.hb;   // SBHB (2026-12-29): the foot of the bracket, h_b below the deck soffit as the check and the sheet take it (before: h_b below the top of the flange, and the label h_b + haunch)
++    S.line(0, yf, m.a, ys, 'dt-mem'); S.line(m.a, ys - 0.06 * m.hb, m.a, ys, 'dt-mem'); S.line(0, ys, m.a, ys, 'dt-mem'); S.line(0, yf, 0, 0, 'dt-mem');
++    S.dot(0, yf, 3, 'dt-wh', { fill: '#334155' }); S.dot(m.a, ys, 3, 'dt-wh', { fill: '#334155' });
++    S.dimH(0, m.a, yf, -26, `a = ${nf(m.a, 1)} in`, { yr: yf });
++    S.dimV(yf, ys, -sg.topB / 2, -30, `h_b = ${nf(m.hb, 1)} in`, { xr: 0 });
+-    S.callout(m.a * 0.5, -m.hb * 0.5 + ys * 0.5, nar ? 34 : 60, 18, ['Bracket (schematic,', 'contractor-designed)'], { sz: 10.5, cls: 'dt-m' });
+-    S.region(0, -m.hb, m.a, ys, 'Bracket: horizontal projection a, vertical projection h_b (the tab\'s inputs)'.replace(/_/g, ''));
++    S.callout(m.a * 0.5, yf * 0.5 + ys * 0.5, nar ? 34 : 60, 18, ['Bracket (schematic,', 'contractor-designed)'], { sz: 10.5, cls: 'dt-m' });
++    S.region(0, yf, m.a, ys, 'Bracket: horizontal projection a, vertical projection h_b (the values used)'.replace(/_/g, ''));
+-    return K.detCard(slot, { id: 'dt-oh', title: 'Overhang bracket (exterior girder), schematic', sub: 'Dimensions are the overhang bracket inputs of the tab; bracket members schematic (contractor-designed)', dxf: o.dxf,
++    return K.detCard(slot, { id: 'dt-oh', title: 'Overhang bracket (exterior girder), schematic', sub: 'Dimensions are the overhang bracket inputs of the tab, the height as used by the checks; bracket members schematic (contractor-designed)', dxf: o.dxf,
+-      notes: [sb('Dimensions from the overhang-bracket inputs (a, h_b, w_OH, t_OH); loads are the tab\'s OH1–OH5 inputs. Schematic. The slab is drawn from the girder centre line; the web is shown broken.')] });
++      notes: [sb('Dimensions from the overhang-bracket inputs (a, h_b, w_OH, t_OH); h_b is the height the checks use, from the deck soffit, at most to the bottom of the web. Loads are the tab\'s OH1–OH5 inputs. Schematic. The slab is drawn from the girder centre line; the web is shown broken.')] });
+== tests/engine/dxf-detc.test.mjs
++// SBHB (2026-12-29): re-recorded; 3 entries change, the "|oh" overhang bracket drawings: h_b is drawn and dimensioned from the deck soffit, the value the
++// check uses (was: from the top of the flange, labelled h_b + haunch); every other drawing identical.
+-    [`a = ${(+p.a).toFixed(1)} IN`, `h_b = ${(+p.hb + ys).toFixed(1)} IN`, `w_OH = ${(+p.wOH).toFixed(1)} IN`, `t_OH = ${(+p.tOH).toFixed(1)} IN`, `GAMMA_DC ${(+p.gam.dc).toFixed(2)}`, `FINISHING MACHINE ${(+p.Pfm).toFixed(1)} KIP`]
++    [`a = ${(+p.a).toFixed(1)} IN`, `h_b = ${(+p.hb).toFixed(1)} IN`, `w_OH = ${(+p.wOH).toFixed(1)} IN`, `t_OH = ${(+p.tOH).toFixed(1)} IN`, `GAMMA_DC ${(+p.gam.dc).toFixed(2)}`, `FINISHING MACHINE ${(+p.Pfm).toFixed(1)} KIP`]
+== tests/engine/gfxdet.test.mjs
+-      if (card) { const p = CN.F.oh.p, q = card.draw(900).html; [p.a, p.wOH, p.tOH].forEach(v => assert.ok(q.includes(`${(+v).toFixed(1)} in`), `${name}: bracket ${v}`)); assert.ok(q.includes(`h<tspan baseline-shift="sub" font-size="0.75em">b</tspan> = ${(+p.hb + (+P.deck.haunch || 0)).toFixed(1)} in`), `${name}: h_b`); st.cards++; } }
++      if (card) { const p = CN.F.oh.p, q = card.draw(900).html; [p.a, p.wOH, p.tOH].forEach(v => assert.ok(q.includes(`${(+v).toFixed(1)} in`), `${name}: bracket ${v}`)); assert.ok(q.includes(`h<tspan baseline-shift="sub" font-size="0.75em">b</tspan> = ${(+p.hb).toFixed(1)} in`), `${name}: h_b`); st.cards++; } }
+```
+
+**How verified:** the new engine test (hand check; the same results with 24 in entered; a deep girder unchanged; the smallest depth along the girder; the saved input; the note, the Report) and `tests/smoke/steel-bridge-bracket-height.mjs` (the note, the step, the sketch, a height that fits, the saved value). `tests/baselines/dxf-detc.json` re-recorded: 3 of 1,362 entries change, the overhang bracket drawings.
+
 ## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
 - **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
 - **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.

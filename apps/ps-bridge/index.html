@@ -144,6 +144,7 @@
     'ui/losses.js',      // PR 2c-1: Losses tab
     'ui/stresses.js',    // PR 2c-1: Stresses tab
     'ui/flexure.js',     // PR 2c-2: Flexure tab (with the pier section and the positive moment connection)
+    'ui/extcap.js',      // XCAP-PS (2026-12-29): the exterior girder's capacity against the interior girder's (Art. 2.5.2.7.1; as the Steel Bridge app)
     'ui/shear.js',       // PR 2c-2: Shear tab
     'ui/endzone.js',     // PR 2d-1: End zone & hold-down tab
     'ui/camber.js',      // PR 2d-1: Camber & deflection tab
@@ -428,7 +429,7 @@
   #inPanes table.tbl td input{width:70px;}
   button:disabled{opacity:.45;cursor:default;}
   /* this app (PR 2c-1): check status in the tables of the result tabs */
-  table.tbl tr.ng td{background:#FEF2F2;} table.tbl td.ok{color:var(--pass);font-weight:600;} table.tbl td.ngt{color:var(--fail);font-weight:700;} b.drp{color:#B45309;font-weight:600;font-size:8.5pt;}
+  table.tbl tr.ng td{background:#FEF2F2;} table.tbl td.ok{color:var(--pass);font-weight:600;} table.tbl td.ngt{color:var(--fail);font-weight:700;} table.tbl td.fx-xcr{color:#92400E;background:#FFFBEB;font-weight:700;} b.drp{color:#B45309;font-weight:600;font-size:8.5pt;}
   /* this app (PR 2e): the Report tab. COPY of apps/steel-bridge/index.html at e02c618 (QA2, display only): the report sizes to the output panel
      (the contents list above the report where the panel is narrower than 1000 px); Ctrl+P on the Report tab prints the report only (here
      also without the output panel's notes above it). shared/report.js unchanged. */
@@ -817,6 +818,7 @@
     if (!R) { try { R = window.PSBHoldDown.compute(JSON.parse(key)); } catch (e) { R = { error: e.message }; } CELLS.set(key, R); if (CELLS.size > 300) CELLS.delete(CELLS.keys().next().value); }
     return R;
   }
+  if (window.PSBExtCap) window.PSBExtCap.resOf = cellR;   // XCAP-PS (2026-12-29): its engine results from the same cache
   /* PR 3a-2: every girder type on every line (engine/bridge.js results over cellR), kept while the project text is the same.
      PR 3b (docs/ps-bridge-plan.md §5 row 3b, "run all (chunked, Stop)"; the steel Summary's run, apps/steel-bridge/ui/summary.js start()):
      when more than SYNC_N cells are not yet in the cell cache, the cells are computed one per timer tick (the page stays responsive; the
@@ -1196,14 +1198,14 @@
   { const WS = ['Worked steps', [/^Worked steps/]];
     SUBT = window.SharedSubtabs.init({ out: $('out'), tab: () => ui.otab, key: 'psb2.subTab', store, open: s => C_OPEN(s), fail: '.ngt, tr.ng, b[style*="--fail"], details.sg-ng, tr.og-red, .sum-badge.fail',
       SUB: {
-        sum: [['Verdict', ['#sum-verdict', '#sum-table', '#sum-checks']], ['Bridge', ['#sum-gfx', '#sum-project', '#sum-grid']], ['Girders', ['#sum-elev', /^Design girder/]], ['Open items', ['#sum-waive', '#sum-notes']]],
+        sum: [['Verdict', ['#sum-verdict', '#sum-xcap', '#sum-table', '#sum-checks']], ['Bridge', ['#sum-gfx', '#sum-project', '#sum-grid']], ['Girders', ['#sum-elev', /^Design girder/]], ['Open items', ['#sum-waive', '#sum-notes']]],
         sec: [['Section', [/^Section graphic/, '#card-gross', '#card-comp']], ['Strands', ['#card-str', /^Eccentricity/]], WS],
         lds: [['Loads', [/^Owner load rules/, /^Dead loads on the design/, /^DC2 and DW distributed/, /^HL-93 per lane/, /^PCI Northeast closure joints/, '#card-ut', '#card-pl']],
           ['Distribution factors', ['#card-ap', /^Loads graphic/, /^Live load distribution factors/, /^Shear skew correction along/, /^Negative moment near the piers/, '#card-sw', /^Live load from the imported/]], ['Every girder line', [/^Dead loads and distribution factors of every/]], WS],
         an: [['Diagrams', [/^Analysis graphic/]], ['Stations', [/^Force effects/, /^At the selected station/, /^Imported demands/]], ['Loads and reactions', [/^Loads and factors/, /^Continuity/, /^Reactions/]], WS],
         loss: [['Losses', [/^Losses graphic/, '#card-loss', '#card-gain']], ['Strand rows', ['#card-rows', /^Strand pattern/]], ['Estimates', ['#card-ref', '#card-apx']], WS],
         str: [['Governing', ['#card-stgov', '#card-stlim']], ['Along the girder', [/^Stresses graphic/, '#card-stsel', '#card-sttab']], ['Pier, fatigue and cracking', ['#card-stpier', '#card-stfat', '#card-stcrk']], WS],
-        flex: [['Results', ['#card-fxmid', '#card-fxmin', '#card-fxtab']], ['Graphics', [/^Flexure graphic/]], ['At the pier', ['#card-fxpier', '#card-fxmd', '#card-fxpcr', '#card-fxconn']], WS],
+        flex: [['Results', ['#card-fxmid', '#card-fxmin', '#card-fxtab', '#fx-xc']], ['Graphics', [/^Flexure graphic/]], ['At the pier', ['#card-fxpier', '#card-fxmd', '#card-fxpcr', '#card-fxconn']], WS],
         shear: [['Results', ['#card-shgov', '#card-shtab']], ['Graphics', [/^Shear graphic/]], ['Tie and development', ['#card-shtie', '#card-shdev']], ['Interface shear', ['#card-shif']], WS],
         end: [['Splitting and confinement', [/^End zone graphic/, '#card-ezsplit', '#card-ezconf', '#card-ezrel']], ['Draped and debonded strands', ['#card-ezhd', '#card-ezdb']], WS],
         camb: [['Midspan', [/^Camber graphic: at midspan/, '#card-cbnet', '#card-cbcomp']], ['Live-load deflection', ['#card-cbll', /^Live-load deflection/]], ['Along the girder', [/^Camber graphic: along/, '#card-cbhaunch', '#card-cbtol']], WS],

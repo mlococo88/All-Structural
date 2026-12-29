@@ -40,6 +40,8 @@
   const plain = s => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/\$/g, 'S');
 
   /* ---------- 1. summary of checks ---------- */
+  /* xcOf(B): XCAP-PS (2026-12-29): the exterior girder capacity entries of the project (ui/extcap.js list; AASHTO LRFD 10th Ed. Art. 2.5.2.7.1) */
+  const xcOf = B => { const X = window.PSBExtCap; try { return X ? X.list(B.P) : []; } catch (e) { return []; } };
   function summary(B, X) {
     const { R } = B, V = X.V, GR = (window.PSBDashUI && window.PSBDashUI.GROUPS) || [], RT = window.PSBDashUI && window.PSBDashUI.RATING;
     // each check's group of the check-summary column; a group on an input tab (input: the owner's limits, "Owner limits": the material limits and
@@ -55,6 +57,8 @@
     const rows = order.map(({ c, i, w }) => { const p = `checks.${i}.`;
       return { cells: [w ? w.gp.name : '—', plain(c.n), { t: V(p + 'loc', 2), n: true }, { t: V(p + 'v', 3), n: true }, { t: V(p + 'lim', 3), n: true }, plain(c.u), { t: V(p + 'r', 3), n: true, cls: !c.pass ? 'ng' : c.r >= 0.9 ? 'hi' : 'ok' },
         { t: c.pass ? 'PASS' : 'FAIL', cls: c.pass ? 'ok' : 'ng' }, w && w.st ? `see [[${w.st}]]` : '—'], cls: c.pass ? '' : 'gov' }; });
+    const xq = B.cell ? xcOf(B).find(q => q.k === B.cell.k) : null;   // XCAP-PS (2026-12-29): Art. 2.5.2.7.1 of the type shown, not one of the engine's checks
+    if (xq) { const w = xq.w, z = w && w.p[w.q], un = w ? window.PSBExtCap.unit(w.q, w.p.per) : ''; rows.push({ cells: ['Exterior girder', `${plain(xq.check)} (exterior / interior)`, { t: z ? OK().fx(z.x, 2) : '—', n: true }, z ? { t: OK().fx(z.i, 1) + ' (interior)', n: true } : '—', z ? { t: OK().fx(z.e, 1) + ' (exterior)', n: true } : '—', un, { t: `${xq.value} (OK ≥ 1.0)`, n: true, cls: xq.ok ? 'ok' : 'ng' }, { t: xq.ok ? 'PASS' : 'REVIEW', cls: xq.ok ? 'ok' : 'ng' }, xq.step ? `see [[${xq.step}]]` : '—'], cls: '' }); }
     const nF = R.checks.filter(c => !c.pass).length, top = R.checks.reduce((b, c, i) => (!b || c.r > b.c.r ? { c, i } : b), null);
     const tw = top && where.get(top.c.n), outCol = R.checks.filter(c => { const w = where.get(c.n); return !w || w.gp === OWNG; });   // checks the column does not count
     const items = [
@@ -62,6 +66,7 @@
       note(`Each check at its governing station, as the engine reports it (the design girder only; every girder × span comes with the bridge level). Ratio = demand / limit, OK ≤ 1.0 (PASS when the ratio ≤ 1.0001, the engine\'s rule); stresses + compression, − tension. Each row links to the step that works it; the owner\'s limits (group Owner limits: the material limits and, RIDOT with continuity, the girder age at continuity) link to the Owner rules table of §2. The groups are those of the check summary column of the app, whose PASS / FAIL totals count the same checks${outCol.length ? ' except those named below' : ''}.`),
       // SH-SP (2026-11-25): a failing check that says why (the stirrup spacing check: the spacing, not the strength ratio)
       ...R.checks.map((c, i) => (!c.pass && c.why ? note(`${plain(c.n)}: ${plain(c.why)}${where.get(c.n) && where.get(c.n).st ? `, see [[${where.get(c.n).st}]]` : ''}.`, true) : null)).filter(Boolean),
+      ...(xq ? [note(`Exterior girder capacity (Art. 2.5.2.7.1): ${xq.ok ? 'OK' : 'REVIEW'}. ${plain(xq.loc)}. The last row of the table: a comparison of resistances, not a demand / limit ratio and not one of the ${R.checks.length} checks above; counted once for the girder type, PASS or REVIEW.`, !xq.ok)] : []),
       ...(outCol.length ? [note(`Not in the check summary column and not counted in its totals: ${outCol.map(c => plain(c.n)).join('; ')} (listed here, with a link to the Owner rules table).`, true)] : []),
       tbl(['Group', 'Check', 'x (ft)', 'Demand', 'Limit', 'Unit', 'Ratio', 'Status', 'Worked'], rows, { wide: true })];
     if (RT && R.rating && RT.rf === RT.ENG) {
@@ -115,7 +120,7 @@
       const wrs = SM.types.map(T => [plain(T.label), String(T.span), T.lines.map(z => `G${z.c.g} ${fx(z.c.W, 1)}`).join(', '), { t: fx(T.W, 1), n: true }]);
       wrs.push({ cells: ['Bridge total', '', `${SM.n} lines`, { t: fx(SM.W, 1), n: true }], cls: '' });
       return { ...sub('all', 'Every girder type and line', [
-        note(`${B.all.types.length} girder types on ${B.all.n} girder lines (every span): ${SM.nF ? `FAIL: ${SM.nF} check${SM.nF > 1 ? 's' : ''} of the girder types do not pass` : 'PASS: every check of every girder type passes'} (counted once per girder type and check, its worst line, SB-5; ${SM.nP} PASS). Each type is checked on every line assigned to it with that line's span, spacing, position, overhang and skew; the worst line governs. ${M ? M.works : `This report works ${shown} (the summary above and every section below); the other types and lines are worked the same way on the result tabs (choose the type and line above them) and listed on the [[tab:sum|Summary tab]].`}`, SM.nF > 0),
+        note(`${B.all.types.length} girder types on ${B.all.n} girder lines (every span): ${SM.nF ? `FAIL: ${SM.nF} check${SM.nF > 1 ? 's' : ''} of the girder types do not pass` : 'PASS: every check of every girder type passes'} (counted once per girder type and check, its worst line, SB-5; ${SM.nR ? `${SM.nR} REVIEW, ` : ''}${SM.nP} PASS${(SM.xcap || []).length ? ', the exterior girder capacity of Art. 2.5.2.7.1 included' : ''}). Each type is checked on every line assigned to it with that line's span, spacing, position, overhang and skew; the worst line governs. ${M ? M.works : `This report works ${shown} (the summary above and every section below); the other types and lines are worked the same way on the result tabs (choose the type and line above them) and listed on the [[tab:sum|Summary tab]].`}`, SM.nF > 0),
         tbl(['Line', ...B.P.spans.lengths.map((L, j) => `Span ${j + 1} (L = ${fx(+L, 2)} ft)`)], gRows, { wide: true }),
         note('Girder × span grid: each cell the girder type on that line, its governing ratio (the largest of its checks, demand / limit, the engine\'s), PASS or FAIL (the number of its checks over 1.0) and the check group, with the section that works it.'),
         tbl(['Girder type', 'Span', 'Check group', 'Governing check', 'Line', 'Ratio', 'Status', 'Worked'], trs, { wide: true }),
@@ -370,7 +375,7 @@
     const o = LO.ofProject(P), T = LO.TXT; if (!o.skewExt && !o.extMin && !o.taper) return [];
     const t = [];
     if (o.skewExt) t.push(`${T.skewV}: ${T.ext} (AASHTO LRFD 10th Ed. 4.6.2.2.3c: an interior I-girder, bulb tee or NEXT beam takes no shear skew correction; adjacent box beams and deck slabs keep it on every beam)`);
-    if (o.extMin) t.push(`${T.extMin} (owner / engineer policy: an exterior girder's moment and shear distribution factors are not taken less than the interior girder's by the equations of 4.6.2.2.2b and 4.6.2.2.3a; the fatigue factor is not raised)`);
+    if (o.extMin) t.push(`${T.extMin} (owner / engineer policy: Art. 2.5.2.7.1 is a requirement on the exterior girder's load-carrying capacity, compared in the Flexure section, not on its distribution factors; with the option an exterior girder's moment and shear distribution factors are not taken less than the interior girder's by the equations of 4.6.2.2.2b and 4.6.2.2.3a; the fatigue factor is not raised)`);
     if (o.taper) t.push(`${T.skewVx}: tapered (AASHTO LRFD 10th Ed. 4.6.2.2.3c: the skew correction in the live-load shear is full at both supports of every span, because the obtuse corner is at one end for one exterior girder and at the other end for the other, and decreases linearly to 1.0 at mid-span; the reactions keep the support value)`);
     return [note(`• Live-load distribution options (Cross-section tab), applied to the factors this app computes (not to entered factors or imported live load): ${t.join('; ')}. Worked in the Loads & LLDF steps "Distribution factors used" (see [[rs.lds]]).`)];
   }
@@ -584,7 +589,7 @@
         if (b) { const c = cellOf(b.k, b.g); rows.push({ gp, q: b.q, st: b.st, k: b.k, g: b.g, s: c.s, label: c.label, R: c.R }); } });
       const top = SM.top ? { gp: SM.top.gp, q: SM.top.c, st: SM.top.st, k: SM.top.cell.k, g: SM.top.cell.g, s: SM.top.cell.s, label: SM.top.cell.label, R: SM.top.cell.R } : null;
       const lc = SM.low && cellOf(SM.low.k, SM.low.g), low = lc ? { gp: RT, n: SM.low.n, v: SM.low.v, st: SM.low.st, path: SM.low.path, k: lc.k, g: lc.g, s: lc.s, label: lc.label, R: lc.R } : null;
-      return { rows, nF: SM.nF, nR: SM.nR, nP: SM.nP, top, low, off: SM.off, errs: SM.cells.filter(z => z.err).map(z => z.c),
+      return { rows, xcap: SM.xcap || [], nF: SM.nF, nR: SM.nR, nP: SM.nP, top, low, off: SM.off, errs: SM.cells.filter(z => z.err).map(z => z.c),
         what: `${B.all.types.length} girder type${B.all.types.length > 1 ? 's' : ''} on ${B.all.n} girder line${B.all.n > 1 ? 's' : ''}`, per: 'one count per girder type and check, its worst line' };
     }
     const R = B.R, rows = [], me = { k: null, g: null, s: B.sel.s, label: null, R }; let nF = 0, nR = 0, nP = 0, top = null;
@@ -599,6 +604,8 @@
     const verdict = E.nF ? 'FAIL' : E.nR ? 'REVIEW' : 'PASS';
     const loc = z => (z.gp.input ? 'Owner rules (no station)' : z.gp.id === 'deck' ? 'deck design strip' : `x = ${rec.chk(z, z.q.n, 'loc', 2)} ft`);
     const rows = E.rows.map(z => ({ cells: [z.gp.name, plain(z.q.n), who(z), loc(z), { t: rec.chk(z, z.q.n, 'r', 3), n: true, cls: !z.q.pass ? 'ng' : z.q.r >= 0.9 ? 'hi' : 'ok' }, { t: stQ(z.q), cls: z.q.pass ? 'ok' : 'ng' }, see(z)], cls: z.q.pass ? '' : 'gov' }));
+    // XCAP-PS (2026-12-29): the exterior girder's capacity (Art. 2.5.2.7.1), in the verdict as PASS or REVIEW
+    (E.xcap || []).forEach(q => rows.push({ cells: ['Exterior girder capacity (Art. 2.5.2.7.1)', plain(q.check), `${plain(q.label)} (${q.R.ext.map(g => 'G' + g).join(', ')}), span ${q.R.span}`, plain(q.loc), { t: `${q.value} (exterior / interior, OK ≥ 1.0)`, n: true, cls: q.ok ? 'ok' : 'ng' }, { t: q.ok ? 'PASS' : 'REVIEW', cls: q.ok ? 'ok' : 'ng' }, q.step ? see({ gp: { tab: 'flex', name: 'Flexure' }, st: q.step, k: q.k, g: q.g, label: q.label }) : '—'], cls: '' }));
     // not included in the verdict
     const out = [], worked = B.multi ? B.units.map(u => ({ k: u.k, g: u.g, s: u.s, label: u.label, R: u.R })) : [B.cell && B.all ? { k: B.cell.k, g: B.cell.g, s: B.cell.s, label: B.P.types[B.cell.k].label, R: B.R } : { k: null, g: null, s: B.sel.s, label: null, R: B.R }];
     if (E.low) { const z = E.low; out.push([`Load rating: lowest HL-93 inventory rating factor (${plain(z.n)})`, z.v >= 1 ? 'RF ≥ 1' : 'RF < 1', `RF ${z.path ? rec(z, z.path, 3) : fx(z.v, 3)}, ${who(z)}; a rating factor is not a design check`, see(z)]); }
@@ -618,7 +625,7 @@
       (R.warns || []).forEach(w => out.push([`Design warning of the engine (${who(z)})`, 'Warning', plain(w), '—']));
     });
     const top = E.top, items = [
-      { type: 'figure', svg: banner(verdict, `${E.what}: ${E.nF} FAIL, ${E.nR} REVIEW, ${E.nP} PASS (${E.per})`), caption: 'Verdict, by the rule of the Summary tab: FAIL where a check does not pass (ratio = demand / limit over 1.0; PASS when ≤ 1.0001, the engine\'s rule); REVIEW where every check passes but a ratio is not a finite number; else PASS.' },
+      { type: 'figure', svg: banner(verdict, `${E.what}: ${E.nF} FAIL, ${E.nR} REVIEW, ${E.nP} PASS (${E.per})`), caption: 'Verdict, by the rule of the Summary tab: FAIL where a check does not pass (ratio = demand / limit over 1.0; PASS when ≤ 1.0001, the engine\'s rule); REVIEW where every check passes but a ratio is not a finite number' + ((E.xcap || []).length ? ', or an exterior girder has less capacity than the interior one (Art. 2.5.2.7.1; one count per exterior girder type)' : '') + '; else PASS.' },
       top ? note(`Governing D/C: ${rec.chk(top, top.q.n, 'r', 3)} (${top.gp.name}: ${plain(top.q.n)}; ${who(top)}${top.gp.input || top.gp.id === 'deck' ? '' : `, x = ${rec.chk(top, top.q.n, 'loc', 2)} ft`}), ${see(top)}.`, E.nF > 0) : note('No check was made.', true),
       tbl(['Limit state / check group', 'Governing check', 'Girder type, line', 'Location', 'D/C', 'Status', 'Worked'], rows, { wide: true, caption: 'One row per check group: its governing check over every girder type and line checked (the largest ratio), where it governs, and the step of this report that works it' }),
       out.length ? tbl(['Not included in the verdict', 'Status', 'Value', 'Worked'], out, { wide: true }) : note('Not included in the verdict: none.'),

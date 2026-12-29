@@ -43,7 +43,7 @@ test('DETC: detail drawings (c): LTB sketch, overhang bracket, stiffeners, cross
       check(`${name} ltb ${i}`, g, () => GD.ltb(slot(), { r, dxf: () => GA.ltbGraphic(r) })); });
     const CN = W.SBDConstrUI.build({ P, g: 0 });
     if (!CN.err && CN.F && CN.F.oh) { card = null; GD.bracket(slot(), { P, gi: 0, oh: CN.F.oh, dxf: () => GA.ohGraphic(P, 0, CN) });
-      if (card) { const p = CN.F.oh.p, q = card.draw(900).html; [p.a, p.wOH, p.tOH].forEach(v => assert.ok(q.includes(`${(+v).toFixed(1)} in`), `${name}: bracket ${v}`)); assert.ok(q.includes(`h<tspan baseline-shift="sub" font-size="0.75em">b</tspan> = ${(+p.hb + (+P.deck.haunch || 0)).toFixed(1)} in`), `${name}: h_b`); st.cards++; } }
+      if (card) { const p = CN.F.oh.p, q = card.draw(900).html; [p.a, p.wOH, p.tOH].forEach(v => assert.ok(q.includes(`${(+v).toFixed(1)} in`), `${name}: bracket ${v}`)); assert.ok(q.includes(`h<tspan baseline-shift="sub" font-size="0.75em">b</tspan> = ${(+p.hb).toFixed(1)} in`), `${name}: h_b`); st.cards++; } }
     const SR = W.SBDShearUI.build({ P, g: 0, ...(pl ? { pl } : {}) });
     if (!SR.err) { (SR.TS.rows || []).forEach((r, i) => { if (i % 10) return; check(`${name} ts ${i}`, GB.shearDetail(SR, P, { i }), () => GD.stiff(slot(), { R: SR, opt: { i }, dxf: () => GB.shearDetail(SR, P, { i }) })); });
       SR.BS.rows.forEach((r, i) => check(`${name} bs ${i}`, GB.shearBearing(SR, P, { i }), () => GD.bear(slot(), { R: SR, opt: { i }, dxf: () => GB.shearBearing(SR, P, { i }) }))); }

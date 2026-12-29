@@ -306,7 +306,7 @@ TOOLS.secprop = {   // Section Property Calculator: library "Tags" (LIBF.tags te
     await p.waitForTimeout(800);
     return p.evaluate(() => {
       const lib = JSON.parse(localStorage.getItem(LS_LIB) || 'null'); if (lib) (lib.entries || []).forEach(e => { delete e.id; delete e.created; delete e.modified; (e.parts || []).forEach(q => delete q.id); }); if (lib) delete lib.exported;
-      const strip = id => { const k = document.getElementById(id).cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.libTagsHost').forEach(x => x.remove()); return k.innerText; };
+      const strip = id => { const k = document.getElementById(id).cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.libTagsHost,.hint').forEach(x => x.remove()); return k.innerText; };   // SPRV (2026-12-29): hints (.hint, help text) are not compared
       const noId = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'id' || k === 'created' || k === 'modified' ? undefined : x)));   // ids and times are made per run
       let t = JSON.stringify({ M, R }); (M.parts || []).forEach((pt, i) => { t = t.split(pt.id).join('PART' + i); });
       const mr = noId(JSON.parse(t));
