@@ -148,7 +148,7 @@ body{font-family:var(--font-doc);font-size:10pt;color:var(--ink);background:#efe
 .fRow label{font-size:10pt}
 .fRow .unit{font-family:var(--font-ui);font-size:8pt;color:#64748B}
 input[type=text],input[type=number],select,textarea{font-family:var(--font-ui);font-size:9.5pt;padding:3px 5px;border:1px solid #C6CFDA;border-radius:3px;background:#fff;color:var(--ink);width:100%}
-input[type=number]{text-align:right}
+input[type=number],input.numF{text-align:right}
 input:focus,select:focus,textarea:focus{outline:2px solid #BFD3F2;border-color:var(--blue-600)}
 input.bad,select.bad{border-color:var(--fail)!important;background:#FDECEC!important}
 input[type=checkbox]{width:14px;height:14px;accent-color:var(--accent)}
@@ -2531,9 +2531,13 @@ const SPC = (function () {
     const sol = R.parts.filter(q => !q.pt.hole).map(q => ({ q, S: novShape(q.pt) }));
     R.parts.forEach(q => {
       if (!q.pt.hole) return;
-      const h = novShape(q.pt); let best = 0, host = null;
-      sol.forEach(s => { const a = bbHit(h.bbox, s.S.bbox) ? novInter(h, s.S) : 0; if (a > best) { best = a; host = s.q; } });
+      const h = novShape(q.pt), thr = []; let best = 0, host = null;
+      sol.forEach(s => { const a = bbHit(h.bbox, s.S.bbox) ? novInter(h, s.S) : 0; if (a > novTol(h, s.S)) thr.push(s.q); if (a > best) { best = a; host = s.q; } });
       if (!host) return;
+      /* SPRV-2 (2026-12-29): a hole through parts of different n removes n_i times its area in each; one n for the whole hole would be wrong */
+      const ns = thr.map(t => t.n), nm = t => t.pt.lbl || t.pt.id;
+      if (thr.length && Math.max(...ns) - Math.min(...ns) > 1e-12 * Math.max(1, ...ns)) { R.errors.push(`Hole ${q.pt.lbl || q.pt.id} cuts through parts with different modulus ratios (${thr.map(t => `${nm(t)}: n = ${+t.n.toPrecision(4)}`).join(', ')}). Draw one hole in each part, so that each removes the material of its own part.`); return; }
+      if (thr.length > 1) q.through = thr.map(nm);
       q.host = host.pt.lbl || host.pt.id;
       if (Math.abs(q.n - host.n) > 1e-12 * Math.max(1, Math.abs(host.n))) R.warnings.push(`Hole ${q.pt.lbl || q.pt.id} has n = ${+q.n.toPrecision(6)} but lies in ${q.host} (n = ${+host.n.toPrecision(6)}): it uses n = ${+host.n.toPrecision(6)}, the n of the material it removes.`);
       q.n = host.n;
@@ -2549,7 +2553,7 @@ const SPC = (function () {
       if (seen[lab]) R.warnings.push(`Two parts have the label "${lab}".`); seen[lab] = 1;
       const g = partGeom(pt);
       if (g.err && !g.prims.length) { R.errors.push(`${lab}: ${g.err}.`); return; }
-      if (g.err) R.warnings.push(`${lab}: ${g.err}.`);
+      if (g.err) { R.errors.push(`${lab}: ${g.err}: its area and moments of inertia would be wrong. Move the vertices, or redraw it, so that no edge crosses another.`); return; }   // SPRV-1 (2026-12-29): was a warning, with results
       if (!(fin(pt.x) && fin(pt.y) && fin(pt.rot || 0))) { R.errors.push(`${lab}: position or rotation is not a number.`); return; }
       const n = pt.n === undefined || pt.n === null ? 1 : pt.n;
       if (!pos(n)) { R.errors.push(`${lab}: modulus ratio n must be > 0.`); return; }
@@ -2558,7 +2562,7 @@ const SPC = (function () {
     });
     if (R.errors.length) return R;
     holeCoverCheck(R); if (R.errors.length) return R;
-    holeHostN(R);
+    holeHostN(R); if (R.errors.length) return R;
     const W = []; // weighted primitives (geometry) for plastic, Q, extreme fibres
     let A = 0, Sx = 0, Sy = 0;
     R.parts.forEach(q => { const P = q.P; A += q.n * P.A; Sx += q.n * P.A * P.c[1]; Sy += q.n * P.A * P.c[0]; q.G.prims.forEach(pr => W.push({ pr, w: q.n * pr.s, part: q })); });
@@ -2614,14 +2618,14 @@ const SPC = (function () {
       const ov = novInter(a, b);
       if (ov > novTol(a, b)) { R.overlaps.push({ a: a.id, b: b.id, la: P[i].pt.lbl, lb: P[j].pt.lbl, area: ov }); R.warnings.push(`${P[i].pt.lbl} and ${P[j].pt.lbl} overlap (about ${(+ov.toPrecision(3))} in² counted twice). Move them apart or use a hole.`); }
     }
-    P.forEach(h => {
-      if (!h.pt.hole) return;
-      const c = h.G.prims[0]; const PH = primPoly(c);
-      const inside = P.some(q => !q.pt.hole && q.G.prims.some(pr => pr.s > 0 && PH.every(v => ptInPoly(v, primPoly(pr)) || ptSegDistPoly(v, primPoly(pr)) < 1e-9)));
-      if (!inside) R.warnings.push(`Hole ${h.pt.lbl} is not entirely inside one material part: the area it removes may not exist.`);
+    /* SPRV-2, SPRV-3 (2026-12-29): a hole partly outside the material is an error (SPM2), so a hole through two touching parts is complete:
+       say how the shear flow tab takes it. Two holes that overlap remove their common area twice: say so, as for two solid parts. */
+    const HS = P.filter(q => q.pt.hole).map(q => ({ q, S: novShape(q.pt) })), nm = q => q.pt.lbl || q.pt.id;
+    HS.forEach((a, i) => {
+      if (a.q.through) R.warnings.push(`Hole ${nm(a.q)} passes through ${a.q.through.join(' and ')}. The section properties are correct; the shear flow at the connections takes its whole area from ${a.q.host}. For the shear flow between these parts, draw one hole in each.`);
+      HS.slice(i + 1).forEach(b => { if (!bbHit(a.S.bbox, b.S.bbox)) return; const ov = Math.abs(novInter(a.S, b.S)); if (ov > novTol(a.S, b.S)) R.warnings.push(`Holes ${nm(a.q)} and ${nm(b.q)} overlap (about ${+ov.toPrecision(3)} in² removed twice). Move them apart or draw them as one hole.`); });
     });
   }
-  function ptSegDistPoly(p, P) { let m = Infinity; for (let i = 0; i < P.length; i++) m = Math.min(m, ptSegDist(p, P[i], P[(i + 1) % P.length])); return m; }
 
   /* ---------------- no-overlap geometry (drawing: collision, magnetic snap, overlap checks) ----------------
      A part's material = its outer boundary minus its own void (tube interior). Polygons exact; circles exact
@@ -2867,6 +2871,10 @@ const SPC = (function () {
         b = 'the thin-wall J (Σ b t³/3) can be higher than the true J for such stocky flanges (up to +11 % over the AISC tables for the heaviest W and WT shapes), which is unconservative where J resists torsion.', c = 'Use the AISC tabulated J of the shape, or check J by another method.';
       T.warn.push(a + ': ' + b + ' ' + c); (T.warnNL = T.warnNL || {})[a + ': ' + b + ' ' + c] = [a + ':', [['Thin-wall J:', b]], [c]];
     }
+    /* SPRV-4 (2026-12-29): the flanges of an S shape taper toward the toe; with the average t_f to the toe the thin-wall C_w is 14 to 23 % above the
+       AISC C_w over the 28 S shapes of v16.0 (S24X121 +13.9 %, S10X25.4 +23.2 %). C and MC: within -2.8 to +0.2 %. */
+    const taper = parts.filter(q => q.pt.type === 'shape' && q.pt.p && q.pt.p.fam === 'S');
+    if (taper.length) { T.cwHigh = true; T.warn.push(`${taper.map(q => (q.pt.lbl || q.pt.id) + ' ' + q.G.g.desc).join(', ')}: the thin-wall C_w is high for S shapes, 14 to 23 % above the AISC value (their flanges taper; the model uses the average thickness). That is unconservative for lateral-torsional buckling: use the AISC tabulated C_w for a single S shape.`); }
     if (R.anyTab) T.notes.push('Parts set to "use AISC tabulated" still use their plate model here (except a single shape on its own, see the comparison).');
     T.contacts = contactPairs(R, tol, off);
     // part-level groups (allowed contacts)
@@ -3915,9 +3923,11 @@ const pctd = (a, b) => (isNum(a) && isNum(b) && b !== 0) ? ((a - b) / Math.abs(b
 const pctS = v => isNum(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) + ' %' : '—';
 
 /* ---------------- calc-sheet building blocks (pattern from Timber Beam Check) ---------------- */
+/* SPRV-5: x_o, V_y, I_xy, φR_n … in a card's reference and result shown with real subscripts (text without markup only) */
+const uSub = t => typeof t !== 'string' || /[<$\\]/.test(t) ? t : t.replace(/([A-Za-z\u0370-\u03ff]\u0304?|[a-z]\u0305?)_([A-Za-z0-9]+)/g, '$1<sub>$2</sub>');
 function calc(parent, o) {
   const b = el('div', 'eqb' + (o.status === 'ng' ? ' ng' : ''));
-  const t = el('div', 'eqbT'); t.appendChild(el('span', null, o.title)); if (o.ref) t.appendChild(el('span', 'ref', o.ref)); b.appendChild(t);
+  const t = el('div', 'eqbT'); t.appendChild(el('span', null, o.title)); if (o.ref) t.appendChild(el('span', 'ref', uSub(o.ref))); b.appendChild(t);
   if (o.lines && o.lines.length) {
     const mm = el('div', 'eqbM');
     o.lines.forEach(src => { const l = el('div'); tex(l, src, true); mm.appendChild(l); });
@@ -3938,7 +3948,7 @@ function calc(parent, o) {
   }
   if (o.result) {
     const r = el('div', 'eqbR');
-    r.appendChild(el('span', 'res', o.result));
+    r.appendChild(el('span', 'res', uSub(o.result)));
     if (o.badge) r.appendChild(el('span', null, o.badge));
     b.appendChild(r);
   }
@@ -3984,11 +3994,19 @@ function restoreUI(st) {
   if (!st) return; const e = document.querySelector('[data-fkey="' + st.key + '"]'); if (!e) return;
   e.focus(); try { if (st.selS != null) e.setSelectionRange(st.selS, st.selE); } catch (err) { }
 }
+/* SPFR (2026-12-29): a number typed as a decimal or as a fraction: 0.75, .75, 3/4, 1 3/4, 1-3/4, -1/2, with an optional inch mark; null when it is
+   not a number. The fields are text fields: a browser number field drops the "/" as it is typed, so 3/4 was read as 34 and n = 1/8 as 18. */
+function numParse(t) {
+  const x = String(t == null ? '' : t).trim().replace(/[\u2212\u2013]/g, '-').replace(/\s*(?:"|\u2033|\u201d|in\.?)$/i, '');
+  if (/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(x)) return parseFloat(x);
+  const m = /^([-+])?\s*(?:(\d+)(?:\s+|\s*-\s*))?(\d+)\s*\/\s*(\d+)$/.exec(x);
+  return m && +m[4] > 0 ? (m[1] === '-' ? -1 : 1) * ((m[2] ? +m[2] : 0) + m[3] / m[4]) : null;
+}
 /* number input in display units (k = quantity kind); geometry inputs push an undo step on the first change */
 function numIn(get, set, key, opts) {
   opts = opts || {};
   const k = opts.k || 'n';
-  const i = document.createElement('input'); i.type = 'number'; i.step = opts.step || 'any';
+  const i = document.createElement('input'); i.type = 'text'; i.className = 'numF'; i.autocomplete = 'off'; i.spellcheck = false; if (k !== 'L' && k !== 'n') i.inputMode = 'decimal';
   const v = get(); i.value = (v === null || v === undefined || !isNum(v)) ? '' : (opts.disp ? opts.disp(toD(v, k)) : +toD(v, k).toPrecision(12));
   if (opts.ph) i.placeholder = opts.ph;
   if (opts.min !== undefined) i.setAttribute('data-min', opts.min);
@@ -3996,8 +4014,8 @@ function numIn(get, set, key, opts) {
   i._get = get; i._k = k;   // refreshInputs() re-reads the value (live update when the model changes elsewhere)
   let undone = false;
   i.addEventListener('input', () => {
-    const x = i.value === '' ? null : parseFloat(i.value);
-    const ok = (i.value === '' && opts.blank) || (isNum(x) && (opts.min === undefined || x > opts.min || (opts.minIncl && x >= opts.min)));
+    const x = i.value.trim() === '' ? null : numParse(i.value);
+    const ok = (i.value.trim() === '' && opts.blank) || (isNum(x) && (opts.min === undefined || x > opts.min || (opts.minIncl && x >= opts.min)));
     i.classList.toggle('bad', !ok);
     if (!ok) return;
     if (opts.geo && !undone) { pushUndo(); undone = true; }
@@ -4005,7 +4023,7 @@ function numIn(get, set, key, opts) {
     if (opts.guard) { if (!guardEdit(opts.guard, doSet, i)) return; } else doSet();
     schedule(!!opts.structural);
   });
-  i.addEventListener('blur', () => { undone = false; });
+  i.addEventListener('blur', () => { undone = false; if (/\//.test(i.value) && !i.classList.contains('bad') && isNum(numParse(i.value))) i.value = +numParse(i.value).toPrecision(12); });   // a fraction shows its decimal once the field is left
   return i;
 }
 function txtIn(get, set, key, ph) {
@@ -4298,7 +4316,7 @@ function refreshInputs() {
   // live read-outs in the part pane
   document.querySelectorAll('#inputPanel [data-live]').forEach(s => { const f = LIVE[s.getAttribute('data-live')]; if (f) s.innerHTML = f(); });
   // number fields follow the model (sizes, centroid, edges, inline list fields), except the one being typed in
-  document.querySelectorAll('#inputPanel input[type="number"]').forEach(i => {
+  document.querySelectorAll('#inputPanel input.numF').forEach(i => {
     if (!i._get || i === document.activeElement) return;
     let v; try { v = i._get(); } catch (e) { return; }
     const s = (v === null || v === undefined || !isNum(v)) ? '' : String(+toD(v, i._k).toPrecision(12));
@@ -4371,7 +4389,7 @@ function buildPartsPane(P) {
     fill(); body.appendChild(list);
     const r = el('div', 'btnRow'); r.appendChild(btn('Add shape', 'primary sm', () => { if (list.value) addShape(SHAPE_UI.fam, list.value); else alert('Pick a shape from the list.'); }));
     body.appendChild(r);
-    body.appendChild(el('div', 'hint spNL', spNL('Shapes are drawn and computed as their plates (flanges, web, legs) with fillets and corner radii neglected.', [['For comparison:', 'the AISC tabulated A, I, J, Cw are shown for comparison.'], ['L, WT, MT, ST and 2L data:', 'see Method.'], ['Add:', 'double-click a name to add it.']])));
+    body.appendChild(el('div', 'hint spNL', spNL('W, M, HP, L, WT and MT shapes are drawn and computed as their plates, without fillets.', [['S, C, MC and ST:', 'with the flange slope, fillets and toe radii.'], ['HSS:', 'with rounded corners.'], ['For comparison:', 'the AISC tabulated A, I, J, Cw are shown for comparison.'], ['L, WT, MT, ST and 2L data:', 'see Method.'], ['Add:', 'double-click a name to add it.']])));
   });
   mkSec(P, 'inList', 'Parts in the section (' + M.parts.length + ')', body => {
     ovEditBox(body);
@@ -4487,8 +4505,8 @@ function polyTable(body, pt) {
   pts.forEach((q, i) => {
     const tr = el('tr'); tr.appendChild(el('td', null, String(i + 1)));
     ['x', 'y'].forEach((ax, j) => {
-      const td = el('td'); const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.value = +toD(q[j], 'L').toPrecision(10); tagField(inp, 'vx' + i + ax);
-      inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (!isNum(v)) { inp.classList.add('bad'); return; } const arr = pts.map(p => p.slice()); arr[i][j] = fromD(v, 'L'); commit(arr); });
+      const td = el('td'); const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'numF'; inp.autocomplete = 'off'; inp.value = +toD(q[j], 'L').toPrecision(10); tagField(inp, 'vx' + i + ax);
+      inp.addEventListener('change', () => { const v = numParse(inp.value); if (!isNum(v)) { inp.classList.add('bad'); return; } const arr = pts.map(p => p.slice()); arr[i][j] = fromD(v, 'L'); commit(arr); });
       td.appendChild(inp); tr.appendChild(td);
     });
     const td = el('td'); const d = el('button', 'btn sm', '✕'); d.type = 'button'; d.title = 'Delete vertex'; d.disabled = pts.length <= 3;
@@ -5212,7 +5230,7 @@ function openDimEditor(pid, key, sp) {
     inp = document.createElement('select'); SPC.shapeNames(pt.p.fam).forEach(n => { const op = document.createElement('option'); op.value = n; op.textContent = n; inp.appendChild(op); }); inp.value = pt.p.name;
     inp.addEventListener('change', () => { applyDim(pid, key, inp.value, inp); });
   } else {
-    inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.value = +toD(pt.p[key], 'L').toPrecision(10);
+    inp = document.createElement('input'); inp.type = 'text'; inp.className = 'numF'; inp.autocomplete = 'off'; inp.value = +toD(pt.p[key], 'L').toPrecision(10);
     ed.appendChild(el('span', null, esc(key === 'd' || key === 'D' ? 'Ø' : key) + ' ='));
   }
   inp.setAttribute('data-fkey', 'dimEd'); ed.insertBefore(inp, null);
@@ -5225,7 +5243,7 @@ function openDimEditor(pid, key, sp) {
 function applyDim(pid, key, raw, inp) {
   const pt = partById(pid); if (!pt) return false;
   let v;
-  if (key === 'name') v = raw; else { const x = parseFloat(raw); if (!isNum(x) || !(x > 0)) { inp.classList.add('bad'); toast('Enter a positive number'); return false; } v = fromD(x, 'L'); }
+  if (key === 'name') v = raw; else { const x = numParse(raw); if (!isNum(x) || !(x > 0)) { inp.classList.add('bad'); toast('Enter a positive number'); return false; } v = fromD(x, 'L'); }
   pushUndo();
   if (!guardEdit([pid], () => { pt.p[key] = v; }, inp)) { UNDO.pop(); updateToolState(); toast('Not applied: ' + (OVEDIT ? OVEDIT.why : 'overlap') + ' (Prevent overlap is on)'); return false; }
   afterGeo(true); toast(`${pt.lbl}: ${key === 'name' ? v : key + ' = ' + nf(v, 'L', 4) + ' ' + un('L')}`); return true;
@@ -5588,7 +5606,7 @@ function actRotate(a, about) {
 function actRotatePrompt() {
   if (!SEL.size) return;
   const v = prompt('Rotate the selection counter-clockwise by (degrees; negative = clockwise). A single part turns about its centroid, several parts about the centre of their bounding box:', '45');
-  if (v === null) return; const a = parseFloat(v); if (!isNum(a)) { alert('Not a number.'); return; } actRotate(a);
+  if (v === null) return; const a = numParse(v); if (!isNum(a)) { alert('Not a number.'); return; } actRotate(a);
 }
 function clonePart(p) { const q = JSON.parse(JSON.stringify(p)); q.id = newId(); q.lbl = ''; return q; }
 function actDuplicate() {
@@ -5826,11 +5844,11 @@ function spcDashItems() {
   P('A' + (R.anyN ? ' (transformed)' : ''), vu(R.A, 'A'), 'cTab'); P('x̄ (from origin)', vu(R.cx, 'L'), 'cCen'); P('ȳ (from origin)', vu(R.cy, 'L'), 'cCen');
   P('I<sub>x</sub>', vu(R.Ix, 'I'), 'cI'); P('I<sub>y</sub>', vu(R.Iy, 'I'), 'cI'); P('I<sub>xy</sub>', vu(R.Ixy, 'I'), 'cI');
   P('I<sub>1</sub> (major)', vu(R.I1, 'I'), 'cP'); P('I<sub>2</sub> (minor)', vu(R.I2, 'I'), 'cP'); P('θ<sub>p</sub> (x → axis 1, CCW)', ang(R.thp), 'cP');
-  P('S<sub>x</sub> top', vu(R.Sxt, 'S'), 'cI'); P('S<sub>x</sub> bottom', vu(R.Sxb, 'S'), 'cI'); P('S<sub>y</sub> left / right', vu(Math.min(R.Syl, R.Syr), 'S'), 'cI', { d: 'smaller of the two' });
+  P('S<sub>x</sub> top', vu(R.Sxt, 'S'), 'cI'); P('S<sub>x</sub> bottom', vu(R.Sxb, 'S'), 'cI'); P(syLab(), vu(Math.min(R.Syl, R.Syr), 'S'), 'cI', { d: 'left ' + vu(R.Syl, 'S') + ', right ' + vu(R.Syr, 'S') });
   P('Z<sub>x</sub>', vu(R.Zx, 'S'), 'plZx'); P('Z<sub>y</sub>', vu(R.Zy, 'S'), 'plZy');
   P('r<sub>x</sub>', vu(R.rx, 'L'), 'cI'); P('r<sub>y</sub>', vu(R.ry, 'L'), 'cI'); P('r<sub>min</sub> (principal)', vu(R.r2, 'L'), 'cP');
   P('J', vu(T.J, 'I'), 'tJ', { d: (T.J !== null ? (T.Jn ? 'transformed Σ n·J, thin-wall' : 'thin-wall') + (T.jHigh ? '; may be high, see Torsion' : '') : '') + (isNum(T.J) ? '' : esc(T.why || '')), st: T.jHigh ? 'warn' : 'na', s: T.jHigh ? 'check' : '' });
-  P('C<sub>w</sub>', vu(T.Cw, 'W'), 'tCw', { d: isNum(T.Cw) ? '' : esc(T.cwWhy || '') });
+  P('C<sub>w</sub>', vu(T.Cw, 'W'), 'tCw', { d: isNum(T.Cw) ? (T.cwHigh ? 'thin-wall; high for S shapes, see Torsion' : '') : esc(T.cwWhy || ''), st: T.cwHigh && isNum(T.Cw) ? 'warn' : 'na', s: T.cwHigh && isNum(T.Cw) ? 'check' : '' });
   P('x<sub>o</sub>, y<sub>o</sub> (shear centre)', T.sc ? esc(nf(T.xo, 'L')) + ', ' + esc(nf(T.yo, 'L')) + ' ' + esc(un('L')) : 'n/a', 'tCw', { d: 'from the centroid' });
   if ((T.warn || []).length) P('Torsion warnings', T.warn.length + '', 'tJ', { st: 'warn', s: '', d: T.warn.map(esc).join('<br>') });
   let S = null;   /* connector D/C: the Q & shear flow table's value and OK / NG rule (cs.dc <= 1); computed only when a connector is entered, not cached on R */
@@ -5922,6 +5940,7 @@ function buildSec(pg) {
   requestAnimationFrame(() => { if (!VIEW.init) fitView(); else drawCanvas(); polyHint(); });
 }
 function tile(k, v, kind, opt) { opt = opt || {}; const na = !isNum(v); return `<div class="t${na ? ' na' : ''}" title="${esc(opt.title || '')}"><div class="k">${k}</div><div class="v">${na ? (opt.na || 'n/a') : esc(nf(v, kind))}<span class="u">${na ? '' : esc(un(kind))}</span></div></div>`; }
+const syLab = () => 'S<sub>y</sub> ' + (Math.abs(R.Syl - R.Syr) <= 1e-9 * Math.max(R.Syl, R.Syr) ? 'left / right' : (R.Syl < R.Syr ? 'left' : 'right') + ' (smaller side)');   // SPRV-5
 function buildSecSummary(s) {
   if (!R || !R.ok) { s.appendChild(errPanel()); return; }
   warnPanel(s);
@@ -5930,10 +5949,10 @@ function buildSecSummary(s) {
     tile('A' + (R.anyN ? ' (transformed)' : ''), R.A, 'A'), tile('x̄ (from origin)', R.cx, 'L'), tile('ȳ (from origin)', R.cy, 'L'),
     tile('I<sub>x</sub>', R.Ix, 'I'), tile('I<sub>y</sub>', R.Iy, 'I'), tile('I<sub>xy</sub>', R.Ixy, 'I'),
     tile('I<sub>1</sub> (major)', R.I1, 'I'), tile('I<sub>2</sub> (minor)', R.I2, 'I'), `<div class="t"><div class="k">θ<sub>p</sub> (x → axis 1, CCW)</div><div class="v">${ang(R.thp)}</div></div>`,
-    tile('S<sub>x</sub> top', R.Sxt, 'S'), tile('S<sub>x</sub> bottom', R.Sxb, 'S'), tile('S<sub>y</sub> left / right', Math.min(R.Syl, R.Syr), 'S', { title: 'smaller of the two' }),
+    tile('S<sub>x</sub> top', R.Sxt, 'S'), tile('S<sub>x</sub> bottom', R.Sxb, 'S'), tile(syLab(), Math.min(R.Syl, R.Syr), 'S', { title: 'left ' + nu(R.Syl, 'S') + ', right ' + nu(R.Syr, 'S') }),
     tile('Z<sub>x</sub>', R.Zx, 'S'), tile('Z<sub>y</sub>', R.Zy, 'S'), tile('r<sub>x</sub>', R.rx, 'L'),
     tile('r<sub>y</sub>', R.ry, 'L'), tile('r<sub>min</sub> (principal)', R.r2, 'L'), tile('J ' + (T.J !== null ? (T.Jn ? '(transformed Σ n·J, thin-wall' + (T.jHigh ? '; may be high, see Torsion)' : ')') : T.jHigh ? '(thin-wall; may be high, see Torsion)' : '(thin-wall)') : ''), T.J, 'I', { na: 'n/a', title: T.why || '' }),
-    tile('C<sub>w</sub>', T.Cw, 'W', { na: 'n/a', title: T.cwWhy || '' }), tile('Shear centre x<sub>o</sub> (from centroid)', T.sc ? T.xo : null, 'L', { na: 'n/a' }), tile('Shear centre y<sub>o</sub> (from centroid)', T.sc ? T.yo : null, 'L', { na: 'n/a' })
+    tile('C<sub>w</sub>' + (T.cwHigh && isNum(T.Cw) ? ' (high for S shapes, see Torsion)' : ''), T.Cw, 'W', { na: 'n/a', title: T.cwWhy || '' }), tile('Shear centre x<sub>o</sub> (from centroid)', T.sc ? T.xo : null, 'L', { na: 'n/a' }), tile('Shear centre y<sub>o</sub> (from centroid)', T.sc ? T.yo : null, 'L', { na: 'n/a' })
   ].join('')));
   s.appendChild(spcWorkedIn([['cTab', 'A'], ['cCen', 'x̄, ȳ'], ['cI', 'I<sub>x</sub>, I<sub>y</sub>, I<sub>xy</sub>, S, r<sub>x</sub>, r<sub>y</sub>'], ['cP', 'I<sub>1</sub>, I<sub>2</sub>, θ<sub>p</sub>, r<sub>min</sub>'], ['plZx', 'Z<sub>x</sub>'], ['plZy', 'Z<sub>y</sub>'], ['tJ', 'J'], ['tCw', 'C<sub>w</sub>, x<sub>o</sub>, y<sub>o</sub>']].concat(Q && M.q.on ? [['qRes', 'Q cut']] : [])));   // D11 links
   if (Q && M.q.on) s.appendChild(el('div', 'note', `<b>Q cut</b> (${M.q.dir === 'v' ? 'vertical, x' : 'horizontal, y'} = ${esc(nu(Q.pos, 'L'))}): Q = ${esc(nu(Q.Q, 'S'))}, material width on the cut b = ${esc(nu(Q.b, 'L'))}` + (isNum(Q.q) ? `, q = ${esc(nu(Q.q, 'q'))}, τ<sub>avg</sub> = ${esc(nu(Q.tau, 'tau'))}` : ' (enter V on the Q tab for the shear flow)')));
@@ -5960,7 +5979,7 @@ function aisCompare(q) {
   box.innerHTML = `<div class="secHead" style="cursor:default"><h2 class="secTitle">Single rolled shape ${esc(name)}: plate model vs AISC Shapes Database v16.0</h2></div><div class="secBody"><div class="tscroll"><table class="tbl"><tr><th class="lft">Property</th><th>This tool (plate model)</th><th>AISC tabulated</th><th>Diff.</th><th class="lft">Unit</th></tr>${h}</table></div>
   <div class="hint spNL">${spNL('Plate model and AISC tabulated values:', [['Fillets:', 'the plate model of W, M, HP, L, WT and MT shapes neglects the root fillets and toe radii, so A and I differ from the table by a few percent (HSS: rounded corners are modelled).'],
     ['Sloped flanges:', 'S, C, MC and ST shapes are modelled with the sloped inner flange faces, root fillets and toe radii, found so that A and I<sub>y</sub> equal the table (Method tab); their other values (I<sub>x</sub>, S, Z, x̄) agree with the table within about 1–3 %.'],
-    ['Torsion', '(J, C<sub>w</sub>, shear centre) uses the thin-wall centre-line model with the average t<sub>f</sub> for every shape.'],
+    ['Torsion', '(J, C<sub>w</sub>, shear centre) uses the thin-wall centre-line model with the average t<sub>f</sub> for every shape; for S shapes this C<sub>w</sub> is 14 to 23 % above the table (tapered flanges): use the tabulated one.'],
     ['AISC J and C<sub>w</sub>', 'include fillet effects (C<sub>w</sub> of angles and tees includes the plate-thickness term that thin-wall theory drops).'],
     ['Thick flanges:', 'the thin-wall J is usually below the AISC J (fillets neglected), but for heavy W, M, HP, WT and MT shapes with thick flanges (b<sub>f</sub>/2t<sub>f</sub> ≤ 5.5) it can be above it (W14X730 +9 %, WT7X436.5 +11 %): Σbt³/3 overestimates J of stocky plates. Such J values are flagged.'],
     ['Elastic results:', q.use ? '<b>This part uses the AISC tabulated A and I</b> (elastic results).' : 'tick "Use AISC tabulated" on the Part properties tab to use the tabulated A, I instead.'],
@@ -6067,8 +6086,8 @@ function buildCalc(pg) {
       TX`I_y=\Sigma n_i\left(I_{yo,i}+A_i d_{x,i}^2\right)=${nt(s('Iyo'), 'I')}+${nt(s('Adx2'), 'I')}=${nt(R.Iy, 'I')}\ \text{${I}}`,
       TX`I_{xy}=\Sigma n_i\left(I_{xyo,i}+A_i d_{x,i} d_{y,i}\right)=${nt(s('Ixyo'), 'I')}+${nt(s('Adxdy'), 'I')}=${nt(R.Ixy, 'I')}\ \text{${I}}`], result: '' });
     calc(body, { title: 'Section moduli and radii of gyration', ref: 'S = I/c, r = √(I/A)', lines: [
-      TX`S_{x,top}=\frac{I_x}{c_{top}}=\frac{${nt(R.Ix, 'I')}}{${nt(R.ct, 'L')}}=${nt(R.Sxt, 'S')},\quad S_{x,bot}=\frac{${nt(R.Ix, 'I')}}{${nt(R.cb, 'L')}}=${nt(R.Sxb, 'S')}`,
-      TX`S_{y,left}=\frac{I_y}{c_{left}}=\frac{${nt(R.Iy, 'I')}}{${nt(R.cl, 'L')}}=${nt(R.Syl, 'S')},\quad S_{y,right}=\frac{${nt(R.Iy, 'I')}}{${nt(R.cr, 'L')}}=${nt(R.Syr, 'S')}`,
+      TX`S_{x,top}=\frac{I_x}{c_{top}}=\frac{${nt(R.Ix, 'I')}}{${nt(R.ct, 'L')}}=${nt(R.Sxt, 'S')},\quad S_{x,bot}=\frac{${nt(R.Ix, 'I')}}{${nt(R.cb, 'L')}}=${nt(R.Sxb, 'S')}\ \text{${un('S')}}`,
+      TX`S_{y,left}=\frac{I_y}{c_{left}}=\frac{${nt(R.Iy, 'I')}}{${nt(R.cl, 'L')}}=${nt(R.Syl, 'S')},\quad S_{y,right}=\frac{${nt(R.Iy, 'I')}}{${nt(R.cr, 'L')}}=${nt(R.Syr, 'S')}\ \text{${un('S')}}`,
       TX`r_x=\sqrt{I_x/A}=${nt(R.rx, 'L')},\quad r_y=\sqrt{I_y/A}=${nt(R.ry, 'L')}\ \text{${L}}`], result: '' });
   });
   mkSec(pg, 'cP', 'Principal axes', body => {
@@ -6088,7 +6107,7 @@ function buildCalc(pg) {
 
 // SPH2: model description and fitted slope / radii of a sloped-flange shape (S, C, MC, ST)
 const shapeModel = g => g.slope ? ' with flange slope and fillets' : ' as plates';
-const slopeTxt = g => g.slope ? '; flange slope ' + (+(12 * g.slope.s).toFixed(2)) + ' : 12, fillet r = ' + nf(g.slope.r, 'L', 4) + ', toe radius r1 = ' + nf(g.slope.r1, 'L', 4) + ' (fitted to the AISC A and I_y)' : '';
+const slopeTxt = g => g.slope ? '; flange slope ' + (+(12 * g.slope.s).toFixed(2)) + ' : 12, fillet r = ' + nf(g.slope.r, 'L', 4) + ', toe radius r1 = ' + nf(g.slope.r1, 'L', 4) + ' (fitted to the AISC A and Iy)' : '';
 function partGeomTable() {
   return tblEl(['Part', 'Model', 'Dimensions'], M.parts.map(p => { const g = SPC.partGeom(p); return [p.lbl, (p.hole ? 'hole: ' : '') + (p.type === 'shape' ? g.desc + shapeModel(g) : SPC.TYPES[p.type].name), Object.keys(g.dims).map(k => k + ' = ' + nf(g.dims[k], 'L', 4)).join(', ') + slopeTxt(g) + (p.type === 'poly' ? (g.prims[0] ? g.prims[0].pts.length + ' vertices' : '') : '')]; }), { left: [0, 1, 2] });
 }
@@ -6119,9 +6138,9 @@ function spcSlopedTors() { return !!(R && R.parts && R.parts.some(q => !q.pt.hol
 function buildTors(pg) {
   const T = R.tors, I = un('I'), L = un('L');
   pg.appendChild(el('div', 'warnBox spNL', spNL('<b>Thin-wall approximation — verify.</b>', [['Model:', 'St. Venant J and the warping constant C<sub>w</sub> are computed on the centre-line model of the plates (thin-walled beam theory, e.g. AISC Design Guide 9, Seaburg &amp; Carter 1997; Vlasov).'],
-    ['Fillets', 'are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C<sub>w</sub> and the shear centre use the centre-line model with the average flange thickness t<sub>f</sub>; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J.'] : null, ['Results', 'are approximate; for thick or stocky parts, check by another method.']])));
-  (T.warn || []).forEach(w => { const nl = (T.warnNL || {})[w]; pg.appendChild(nl ? el('div', 'warnBox spNL', spNL(esc(nl[0]), nl[1].map(x => [esc(x[0]), esc(x[1])]), { act: nl[2].map(esc) })) : el('div', 'warnBox', esc(w))); });   /* SPNL: T.warnNL = display only */
-  (T.notes || []).forEach(w => pg.appendChild(el('div', 'note', esc(w))));
+    ['Fillets', 'are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C<sub>w</sub> and the shear centre use the centre-line model with the average flange thickness t<sub>f</sub>; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J, and C<sub>w</sub> of S shapes is 14 to 23 % above it (tapered flanges); C<sub>w</sub> of C and MC shapes is within 3 %.'] : null, ['Results', 'are approximate; for thick or stocky parts, check by another method.']])));
+  (T.warn || []).forEach(w => { const nl = (T.warnNL || {})[w]; pg.appendChild(nl ? el('div', 'warnBox spNL', spNL(esc(nl[0]), nl[1].map(x => [esc(x[0]), esc(x[1])]), { act: nl[2].map(esc) })) : el('div', 'warnBox', uSub(esc(w)))); });   /* SPNL: T.warnNL = display only */
+  (T.notes || []).forEach(w => pg.appendChild(el('div', 'note', uSub(esc(w)))));
   mkSec(pg, 'tCon', 'Contacts (parts that touch are connected for torsion)', body => {
     if (!T.contacts.length) { body.appendChild(el('div', 'hint', 'No parts touch each other.')); return; }
     body.appendChild(el('div', 'hint spNL', spNL('Touching parts are assumed connected continuously (welded or continuously bolted) along the contact.', [['Untick a contact', 'to treat the two parts as separate for torsion (e.g. stitch-bolted or intermittently welded).'], ['Area properties', 'are not affected.']])));
@@ -6199,7 +6218,7 @@ function buildQ(pg) {
     fRow(body, 'Direction', selIn([['h', 'horizontal cut (Q about the x axis; shear V parallel to y)'], ['v', 'vertical cut (Q about the y axis; shear V parallel to x)']], () => q.dir, v => { q.dir = v; q.pos = v === 'v' ? R.cx : R.cy; }, 'q_dir', false), '');
     fRow(body, q.dir === 'v' ? 'Cut at x' : 'Cut at y', numIn(() => qPos(), v => { q.pos = v; }, 'q_pos', { k: 'L', disp: qPosDisp }), un('L'));
     const r = el('div', 'btnRow'); r.appendChild(btn('At the centroid', 'sm', () => { q.pos = q.dir === 'v' ? R.cx : R.cy; compute(); renderOutput(); drawCanvas(); autosave(); })); body.appendChild(r);
-    fRow(body, 'Shear force V (optional)', numIn(() => q.V, v => { q.V = v; }, 'q_V', { k: 'F', blank: true, ph: 'none' }), un('F'), 'Phase 1: Q is the property; enter V to see q = V·Q/I and the average shear stress on the cut.');
+    fRow(body, 'Shear force V (optional)', numIn(() => q.V, v => { q.V = v; }, 'q_V', { k: 'F', blank: true, ph: 'none' }), un('F'), 'Enter V to see q = V·Q/I and the average shear stress on the cut.');
   });
   if (!q.on) { pg.appendChild(el('div', 'note', 'Tick "Show the cut line" (or use the Q cut button on the drawing toolbar) to compute Q.')); buildSF(pg); return; }
   const Qr = SPC.qcut(R, q.dir, qPos(), q.V); if (!Qr) { buildSF(pg); return; }
@@ -6273,8 +6292,9 @@ function mohrSVG(Ix, Iy, Ixy) {
   const dot = (p, col, lab, dx, dy, anc) => `<circle cx="${fx(p[0])}" cy="${fx(p[1])}" r="4.5" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${fx(p[0] + dx)}" y="${fx(p[1] + dy)}" font-size="10" fill="#0F172A" text-anchor="${anc || 'start'}">${lab}</text>`;
   o.push(dot(px, '#C0392B', 'X (I<tspan font-size="8" dy="2">x</tspan><tspan dy="-2">, I</tspan><tspan font-size="8" dy="2">xy</tspan><tspan dy="-2">)</tspan>', 7, Ixy >= 0 ? -8 : 16));
   o.push(dot(py, '#1E8449', 'Y (I<tspan font-size="8" dy="2">y</tspan><tspan dy="-2">, −I</tspan><tspan font-size="8" dy="2">xy</tspan><tspan dy="-2">)</tspan>', 7, Ixy <= 0 ? -8 : 16));
-  o.push(dot([X(I1), cy], '#1E3A5F', 'I<tspan font-size="8" dy="2">1</tspan>', 0, 18, 'middle'));
-  o.push(dot([X(I2), cy], '#1E3A5F', 'I<tspan font-size="8" dy="2">2</tspan>', 0, 18, 'middle'));
+  const nr = Math.abs(px[1] - cy) < 14 && r > 40;   // SPRV-5: I_xy near 0: X and Y sit on I1 and I2, so the I1 and I2 labels go inside the circle, I2 on the other side of the axis from the X or Y label there
+  o.push(dot([X(I1), cy], '#1E3A5F', 'I<tspan font-size="8" dy="2">1</tspan>', nr ? -9 : 0, nr ? -7 : 18, nr ? 'end' : 'middle'));
+  o.push(dot([X(I2), cy], '#1E3A5F', 'I<tspan font-size="8" dy="2">2</tspan>', nr ? 9 : 0, nr && (Ix < Iy ? Ixy < 0 : Ixy > 0) ? -7 : 18, nr ? 'start' : 'middle'));
   o.push(`<circle cx="${fx(cx)}" cy="${fx(cy)}" r="2.5" fill="#1E3A5F"/>`);
   o.push('</svg>');
   return o.join('');
@@ -6625,7 +6645,7 @@ function buildSF(pg) {
   mkSec(pg, 'sfIn', 'Shear flow at the connections: shear force', body => {
     fRow(body, 'Shear V<sub>y</sub> (force along +y)', numIn(() => sfIn().Vy, v => setSF('Vy', v), 'sf_Vy', { k: 'F' }), un('F'));
     fRow(body, 'Shear V<sub>x</sub> (force along +x)', numIn(() => sfIn().Vx, v => setSF('Vx', v), 'sf_Vx', { k: 'F' }), un('F'));
-    fRow(body, 'Load basis', selIn([['LRFD', 'LRFD — factored V; design strength φR_n'], ['ASD', 'ASD — service V; allowable strength R_n/Ω']], () => sfIn().basis, v => setSF('basis', v), 'sf_basis', false), '');
+    fRow(body, 'Load basis', selIn([['LRFD', 'LRFD — factored V; design strength φRn'], ['ASD', 'ASD — service V; allowable strength Rn/Ω']], () => sfIn().basis, v => setSF('basis', v), 'sf_basis', false), '');
     body.appendChild(el('div', 'hint spNL', spNL('V<sub>x</sub>, V<sub>y</sub> act through the shear centre (no torsion).', [['Load basis:', 'state whether they are factored (LRFD) or service (ASD) loads with the load basis; it sets φ or Ω of the weld check and the label of the fastener strength.'], ['Saved', 'with the project.']])));
   });
   if (!S.contacts.length) { pg.appendChild(el('div', 'note', 'No parts touch each other: there are no connections to check.')); return; }
@@ -7014,8 +7034,8 @@ function buildManual(pg) {
   const H = (t) => pg.appendChild(el('h2', 'manH', t)), P = (t) => pg.appendChild(t && t.nl ? el('div', 'manP spNL', t.nl) : el('p', 'manP', t)), UL = (a) => pg.appendChild(el('ul', 'manList', a.map(x => x && x.nl ? '<li class="spNL">' + x.nl + '</li>' : '<li>' + x + '</li>').join('')));
   const NL = (lead, items, o) => ({ nl: spNL(lead, items, o) });   /* SPNL (2026-11-08): a long item as a bold lead and a list */
   H('Scope');
-  P(NL('Section properties of built-up sections made of plates, bars, tubes, polygons, holes and AISC rolled shapes, drawn to scale.', [['Phase 1:', 'elastic and plastic properties, thin-wall torsion, and Q / shear flow at a cut.'],
-    ['Not included:', 'no design checks and no hand-offs to other tools yet.']]));
+  P(NL('Section properties of built-up sections made of plates, bars, tubes, polygons, holes and AISC rolled shapes, drawn to scale.', [['Included:', 'elastic and plastic properties, thin-wall torsion, buckling parameters, kern, weight and paint area, normal stresses, Q at a cut, and the shear flow at the connections with a weld or fastener check.'],
+    ['Not included:', 'local buckling, slenderness or member design checks.']]));
   H('Drawing');
   UL(['<b>Select:</b> click a part; Shift/Ctrl+click adds or removes; drag on the background with Shift (or with "Box select" on) for a box. Esc clears the selection.',
     NL('<b>Move:</b> drag a selected part.', [['Snapping:', 'it snaps (within the snap radius) to the corners, edge midpoints and centroids of the other parts, to the origin and to the grid; hold Alt to suspend snapping.'],
@@ -7055,7 +7075,8 @@ function buildManual(pg) {
   H('Elastic properties');
   UL(['Polygon integrals (Green\'s theorem): A = ½Σ(x<sub>i</sub>y<sub>i+1</sub> − x<sub>i+1</sub>y<sub>i</sub>), ∫x² dA, ∫y² dA, ∫xy dA by the standard vertex formulas; circles exact. Each part about its own centroid, then the parallel-axis theorem (Calc detail tab).',
     'Section moduli S = I/c with c to the extreme material fibre; principal axes from Mohr\'s circle, θ<sub>p</sub> = ½·atan2(−2I<sub>xy</sub>, I<sub>x</sub> − I<sub>y</sub>) from +x to the major axis; S<sub>1</sub>, S<sub>2</sub> and Z<sub>1</sub>, Z<sub>2</sub> about the principal axes.',
-    'Overlapping parts are counted twice (a warning names them). Use holes for cut-outs: a hole takes the n of the part it lies in and must lie wholly inside the material (one partly outside it, or in the void of a tube, is an error and no results are shown; holes are not clipped).']);
+    'Overlapping parts are counted twice (a warning names them). Use holes for cut-outs: a hole takes the n of the part it lies in and must lie wholly inside the material (one partly outside it, or in the void of a tube, is an error and no results are shown; holes are not clipped). A hole through parts with different n is an error too: draw one in each part. Two holes that overlap remove their common area twice (a warning names them).',
+    'A polygon whose edges cross gives no results until it is corrected.', 'Sizes, positions and n can be typed as decimals or fractions: 0.75, 3/4, 1 3/4, 1-3/4.']);
   H('Plastic properties');
   UL([NL('The plastic neutral axis divides the (n-weighted) area in half.', [['Found', 'by bisection, using the exact area of each polygon (clipped by the line) and circle (circular segment) on one side.'], ['Z', '= Σ|first moment| about the PNA.'],
     ['Computed', 'for x, y and the principal axes.'], ['PNA in a gap:', 'where the PNA falls in a gap without material, Z is the same anywhere in the gap.']])]);
@@ -7078,7 +7099,7 @@ function buildManual(pg) {
   H('Q and shear flow');
   UL([NL('Q = first moment, about the centroidal axis, of the area on one side of a straight cut right across the section (above a horizontal cut, right of a vertical cut).', [['Symmetric sections:', 'q = V·Q/I.'],
     ['With I<sub>xy</sub> ≠ 0:', 'the general formula q = V<sub>y</sub>(I<sub>y</sub>Q<sub>x</sub> − I<sub>xy</sub>Q<sub>y</sub>)/(I<sub>x</sub>I<sub>y</sub> − I<sub>xy</sub>²).'], ['Shear stress:', 'τ<sub>avg</sub> = q/b with b = material length on the cut.']])]);
-  H('Shear flow at the connections (Phase 2b)');
+  H('Shear flow at the connections');
   UL([NL('<b>Connections</b> = the contacts of the Torsion tab (parts touching within the contact tolerance); a contact switched off there is not connected.', [['For each:', 'the parts, the contact length (the boundary pieces where the two parts touch; several lines are added up), and its location (middle of the longest piece).'],
       ['Loads:', 'shear V<sub>x</sub>, V<sub>y</sub> (force components along +x, +y, through the shear centre) on the Q tab; LRFD (factored) or ASD (service).']]),
     NL('<b>Sign and formula.</b> Plane sections, elastic.', [['Group of parts:', 'a group of parts G cut free along its contacts carries F<sub>G</sub> = ∫σ dA; with dM<sub>x</sub>/dz = V<sub>y</sub> and dM<sub>y</sub>/dz = −V<sub>x</sub> (moment vectors, z out of the page), dF<sub>G</sub>/dz = −Φ(G), Φ = [(V<sub>y</sub>I<sub>y</sub> − V<sub>x</sub>I<sub>xy</sub>)Q<sub>x</sub> + (V<sub>x</sub>I<sub>x</sub> − V<sub>y</sub>I<sub>xy</sub>)Q<sub>y</sub>]/(I<sub>x</sub>I<sub>y</sub> − I<sub>xy</sub>²), Q<sub>x</sub> = Σn·A(ȳ<sub>i</sub> − ȳ), Q<sub>y</sub> = Σn·A(x̄<sub>i</sub> − x̄) of the group (transformed areas; holes in the part they lie in).'],
@@ -7093,7 +7114,7 @@ function buildManual(pg) {
     NL('<b>Connector check</b> (optional, per contact):', [['Fasteners:', 'n<sub>l</sub> lines and the strength per fastener (φR<sub>n</sub> or R<sub>n</sub>/Ω) supplied by the user (AISC 360-16 J3 / AASHTO LRFD 6.13.2), s<sub>req</sub> = n<sub>l</sub>·φR<sub>n</sub>/q, D/C = s/s<sub>req</sub>.'],
       ['Fillet welds:', 'n<sub>w</sub> = 1 or 2, F<sub>EXX</sub> (default 70 ksi), φ = 0.75 (LRFD) or Ω = 2.00 (ASD), strength per unit length 0.60F<sub>EXX</sub>·0.707w (AISC 360-16 J2.4, Table J2.5), w<sub>req</sub> = q/(n<sub>w</sub>·φ·0.60F<sub>EXX</sub>·0.707), intermittent ×p/L<sub>w</sub>, D/C = w<sub>req</sub>/w.'],
       ['Not checked:', 'minimum and maximum weld size, intermittent weld length, base metal, fastener spacing and edge limits (J3.3–J3.5), built-up member connector spacing (E6, AASHTO 6.13.2.6), fatigue.']])]);
-  H('Weight, coating area, buckling parameters, kern (Phase 2a)');
+  H('Weight, coating area, buckling parameters, kern');
   UL([NL('<b>Weight</b> per length = Σ A<sub>i</sub>·ρ<sub>i</sub> (Properties tab).', [['Density per part', '(Part properties → Material; default steel 490 lb/ft³; presets aluminum 169, concrete 150, timber 35 lb/ft³ — typical values, editable).'],
       ['Modulus ratio n:', 'does not change the weight.'], ['Holes', 'remove weight at the density of the solid part they lie in.'], ['AISC tabulated:', 'parts with "AISC tabulated" use the tabulated A.']]),
     NL('<b>Coating (paint) area</b>: area per length = perimeter × length.', [['Exposed perimeter', '= all boundary of the union of the material (closed cells and holes included; faces where parts touch within the contact tolerance excluded).'],
@@ -7107,7 +7128,7 @@ function buildManual(pg) {
     NL('<b>Kern, Mohr\'s circle and the central ellipse of inertia:</b>', [['Kern:', 'one vertex per convex-hull edge, e = −J·n/(A·d) (no stress reversal for an axial force inside it).'],
       ['Mohr\'s circle', '(Properties tab) with I<sub>xy</sub> plotted upward.'], ['Central ellipse of inertia', 'with semi-axes r<sub>1</sub> (along axis 2) and r<sub>2</sub> (along axis 1).'],
       ['Overlays:', 'kern and ellipse are drawing overlays (Settings → Drawing).']])]);
-  H('Stresses (Phase 2a)');
+  H('Stresses');
   UL([NL('Stresses tab: P (tension +) at the centroid, M<sub>x</sub> (+ compresses the +y side) and M<sub>y</sub> (+ compresses the +x side) about the centroidal axes.', [['Stress:', 'σ = P/A − [(M<sub>x</sub>I<sub>y</sub> − M<sub>y</sub>I<sub>xy</sub>)y + (M<sub>y</sub>I<sub>x</sub> − M<sub>x</sub>I<sub>xy</sub>)x]/(I<sub>x</sub>I<sub>y</sub> − I<sub>xy</sub>²), x, y from the centroid.'],
     ['Transformed sections:', 'σ in part i = n<sub>i</sub> × the transformed-section stress.'], ['Shown:', 'colour plot, neutral axis, maximum tension and compression (polygon vertices; circles at the tangent points of the stress gradient) and a table per part.'],
     ['No design check.', '']])]);
@@ -7128,10 +7149,10 @@ function buildManual(pg) {
   H('Saved data');
   UL([NL('<b>Files:</b> Export JSON and Import JSON.', [['Export JSON', `writes JSON with <code>_schema: "${SCHEMA}"</code>, <code>version: ${SCHEMA_VER}</code>; dimensions are always stored in inches.`],
       ['Import JSON', 'refuses another schema or a newer version.'],
-      ['Optional fields (Phase 2a, written only once used):', `a part's density <code>rho</code> (lb/ft³; absent = steel 490), the stress loads <code>stress: {P, Mx, My}</code> (kip, kip-in; absent = 0), and the overlay switches <code>settings.showKern</code>, <code>settings.showEllipse</code>.`],
-      ['Phase 2b:', `the shear flow inputs <code>sf: {Vx, Vy, basis, conn}</code> (kip; <code>conn</code> = connector inputs per contact, keyed like <code>contacts.off</code>; absent = no loads, no connectors).`]]),
+      ['Optional fields (written only once used):', `a part's density <code>rho</code> (lb/ft³; absent = steel 490), the stress loads <code>stress: {P, Mx, My}</code> (kip, kip-in; absent = 0), and the overlay switches <code>settings.showKern</code>, <code>settings.showEllipse</code>.`],
+      ['Shear flow:', `the shear flow inputs <code>sf: {Vx, Vy, basis, conn}</code> (kip; <code>conn</code> = connector inputs per contact, keyed like <code>contacts.off</code>; absent = no loads, no connectors).`]]),
     `<b>This browser:</b> autosave <code>${LS_AUTO}</code>, named projects <code>${LS_PROJ}</code>, selected input tab <code>${LS_INTAB}</code>, DXF export options <code>${LS_DXF}</code>, Drawings tab sheet <code>spc_dwgSheet_v1</code> and section fills <code>spc_dwgFill_v1</code> (written only for Off). All keys start with <code>spc_</code>.`,
-    '<b>Shared project info</b> (bridgeSuite.v1.projectMeta): Project, Job #, Client, Prepared by, Checked by and Date are shared and received. No other hand-offs in Phase 1.']);
+    '<b>Shared project info</b> (bridgeSuite.v1.projectMeta): Project, Job #, Client, Prepared by, Checked by and Date are shared and received. There are no other hand-offs.']);
   H('Limitations');
   UL([NL('Thin-wall torsion is approximate: verify J and C<sub>w</sub> for thick or unusual sections.', [['Stocky elements', '(b/t &lt; 10) are flagged.'],
     ['Thick flanges:', 'the thin-wall J is not always lower than the true J: for W, M, HP, WT and MT shapes with b<sub>f</sub>/2t<sub>f</sub> ≤ 5.5 it can be up to about 11 % higher than the AISC J (the stocky flanges outweigh the neglected fillets), and J is then flagged.']]),
@@ -7600,7 +7621,7 @@ function printStatic(pr) {
     let t;
     if (i.tagName === 'SELECT') t = i.selectedIndex >= 0 ? i.options[i.selectedIndex].textContent : '—';
     else if (i.type === 'checkbox' || i.type === 'radio') t = i.checked ? 'yes' : 'no';
-    else if (i.type === 'number' && i._get) { const v = i._get(); t = isNum(v) ? nf(v, i._k) : (i.placeholder || '—'); }
+    else if (i._get) { const v = i._get(); t = isNum(v) ? nf(v, i._k) : (i.placeholder || '—'); }
     else t = i.value || i.placeholder || '—';
     const v = el('span', 'prVal' + (i.tagName === 'SELECT' || i.type === 'text' ? ' txt' : ''), esc(t)), row = i.closest('.chkRow');
     if (row && i.type === 'checkbox') { i.remove(); const lab = row.lastElementChild; if (lab) lab.insertAdjacentHTML('beforeend', ':'); row.appendChild(v); }
@@ -7626,8 +7647,9 @@ function spcRefs(sel) {
   if (ok && (sel.q || sel.stress)) rows.push(['Boresi &amp; Schmidt', 'Advanced Mechanics of Materials: general flexure formula and shear flow for unsymmetric bending; edition: verify.']);
   return rows;
 }
-/* the dialog's choice (saved in M.ui.print; missing entries take PR_DEFAULT, as the dialog did) and an Include box writing it */
-const spxSel = () => Object.assign({}, PR_DEFAULT, M.ui && M.ui.print && typeof M.ui.print === 'object' ? M.ui.print : {});
+/* the dialog's choice (saved in M.ui.print; missing entries take PR_DEFAULT, as the dialog did) and an Include box writing it.
+   SPRV-5 (2026-12-29): with loads entered, Q & shear flow and Stresses are in the Report unless their box was unticked */
+const spxSel = () => Object.assign({}, PR_DEFAULT, { q: PR_DEFAULT.q || !!(sfIn().Vx || sfIn().Vy), stress: PR_DEFAULT.stress || stressOn() }, M.ui && M.ui.print && typeof M.ui.print === 'object' ? M.ui.print : {});
 function spxSet(id, v) { if (!M.ui.print || typeof M.ui.print !== 'object') M.ui.print = {}; M.ui.print[id] = v; autosave(); }
 /* each chosen tab built by its own builder, as buildPrintReport built it (every card open, inputs as static text) */
 function spxHarvest(sel) {
@@ -7667,8 +7689,8 @@ function spxHarvest(sel) {
 /* TeX of a tab's KaTeX formula, in the subset of the built-in renderer used for $…$ in report text (display only: same symbols and numbers) */
 const spxLite = t => String(t == null ? '' : t).replace(/\\[dt]frac/g, '\\frac').replace(/\\(mathbf|mathrm|boldsymbol|textbf|mathit|operatorname)\{/g, '{').replace(/\\color\{[^}]*\}/g, '')
   .replace(/\\left\s*\\?([()\[\]|.])/g, (m, c) => c === '.' ? '' : c).replace(/\\right\s*\\?([()\[\]|.])/g, (m, c) => c === '.' ? '' : c)
-  .replace(/\\q?quad/g, ' ').replace(/\\[;:!,]/g, ' ').replace(/\\(displaystyle|scriptstyle|textstyle|limits)/g, '').replace(/\\Rightarrow/g, '\u21D2').replace(/\\rightarrow|\\to\b/g, '\u2192')
-  .replace(/\\approx/g, '\u2248').replace(/\\big[lr]?|\\Big[lr]?/g, '').replace(/\\ /g, ' ').replace(/\$/g, '');
+  .replace(/\\q?quad/g, '\\,\\, ').replace(/\\[;:]/g, '\\, ').replace(/\\!/g, '').replace(/\\(displaystyle|scriptstyle|textstyle|limits)/g, '').replace(/\\Rightarrow/g, '\u21D2').replace(/\\rightarrow|\\to\b/g, '\u2192')
+  .replace(/\\approx/g, '\u2248').replace(/\\big[lr]?|\\Big[lr]?/g, '').replace(/\\ /g, '\\,\\, ').replace(/\$/g, '');
 /* one built tab → report items, in document order; a card title (.secTitle) or a heading becomes the topic of its first item */
 function spxWalk(root, scope, T) {
   const out = []; let topic = null, card = '', nfig = 0, k = 0, ntp = 0;
@@ -7846,9 +7868,10 @@ function spxApply(model) {
    ===================================================================== */
 const SPRP = { closed: new Set(), api: null, doc: null };
 const sprU = k => String(un(k) || '').replace(/²/g, '^{2}').replace(/³/g, '^{3}').replace(/⁴/g, '^{4}').replace(/⁶/g, '^{6}').replace(/·/g, '-');   // display unit as step notation
-const sprD = (v, k) => { const x = toD(v, k), p = (M.settings && M.settings.prec) || 5; if (!isNum(x) || x === 0) return 3; return Math.min(10, Math.max(0, p - 1 - Math.floor(Math.log10(Math.abs(+x.toPrecision(p)))))); };
+const sprZ = (v, k) => isNum(v) && Math.abs(toD(v, k)) < 1e-10 * Math.max(1, uf(k)) ? 0 : v;   // SPRV-5: a rounding remainder (1e-16) is 0, as nf() shows it: "0.000", not "0.0000000000"
+const sprD = (v, k) => { const x = toD(sprZ(v, k), k), p = (M.settings && M.settings.prec) || 5; if (!isNum(x) || x === 0) return 3; return Math.min(10, Math.max(0, p - 1 - Math.floor(Math.log10(Math.abs(+x.toPrecision(p)))))); };
 /* one step: value = the tool's value in display units (toD), decimals = the settings' significant figures (as nf) */
-const sprS = (id, label, sym, eq, sub, v, k, ref, note) => SharedSteps.step({ id, label, sym, eq, sub, value: toD(v, k), unit: sprU(k), d: sprD(v, k), ref: ref || '', note: note || '' });
+const sprS = (id, label, sym, eq, sub, v, k, ref, note) => SharedSteps.step({ id, label, sym, eq, sub, value: toD(sprZ(v, k), k), unit: sprU(k), d: sprD(v, k), ref: ref || '', note: note || '' });
 const sprC = (v, k) => ({ t: nf(v, k), n: true });
 const sprNot = s => String(s == null ? '' : s).replace(/<sub>(.*?)<\/sub>/g, (m, a) => '$_{' + a + '}$').replace(/<sup>(.*?)<\/sup>/g, (m, a) => '$^{' + a + '}$').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s*verify\s*$/, '');
 function sprTopics(list, opt) {
@@ -7872,10 +7895,10 @@ function sprModel() {
     sprS('in.Ip', 'Polar moment of inertia', 'I_{p}', 'I_{x} + I_{y}', nt(R.Ix, 'I') + ' + ' + nt(R.Iy, 'I'), R.Ip, 'I')] }];
   /* ---------- 4. Section moduli, radii, principal axes ---------- */
   const T4 = [{ title: 'Extreme fibres, elastic section moduli and radii of gyration', ref: 'S = I/c, r = √(I/A)', res: /\.rx$/, steps: [
-    sprS('sm.ct', 'Centroid to the top fibre', 'c_{top}', 'y_{max} - \\bar{y}', nt(R.bbox[3], 'L') + ' - ' + nt(R.cy, 'L'), R.ct, 'L'),
-    sprS('sm.cb', 'Centroid to the bottom fibre', 'c_{bot}', '\\bar{y} - y_{min}', nt(R.cy, 'L') + ' - ' + nt(R.bbox[1], 'L'), R.cb, 'L'),
-    sprS('sm.cl', 'Centroid to the left fibre', 'c_{left}', '\\bar{x} - x_{min}', nt(R.cx, 'L') + ' - ' + nt(R.bbox[0], 'L'), R.cl, 'L'),
-    sprS('sm.cr', 'Centroid to the right fibre', 'c_{right}', 'x_{max} - \\bar{x}', nt(R.bbox[2], 'L') + ' - ' + nt(R.cx, 'L'), R.cr, 'L'),
+    sprS('sm.ct', 'Centroid to the top fibre', 'c_{top}', 'y_{max} - \\bar{y}', nt(R.bbox[3], 'L') + ' - ' + ntp(R.cy, 'L'), R.ct, 'L'),
+    sprS('sm.cb', 'Centroid to the bottom fibre', 'c_{bot}', '\\bar{y} - y_{min}', nt(R.cy, 'L') + ' - ' + ntp(R.bbox[1], 'L'), R.cb, 'L'),
+    sprS('sm.cl', 'Centroid to the left fibre', 'c_{left}', '\\bar{x} - x_{min}', nt(R.cx, 'L') + ' - ' + ntp(R.bbox[0], 'L'), R.cl, 'L'),
+    sprS('sm.cr', 'Centroid to the right fibre', 'c_{right}', 'x_{max} - \\bar{x}', nt(R.bbox[2], 'L') + ' - ' + ntp(R.cx, 'L'), R.cr, 'L'),
     sprS('sm.Sxt', 'Elastic section modulus, top', 'S_{x,top}', '\\frac{I_{x}}{c_{top}}', '\\frac{' + nt(R.Ix, 'I') + '}{' + nt(R.ct, 'L') + '}', R.Sxt, 'S'),
     sprS('sm.Sxb', 'Elastic section modulus, bottom', 'S_{x,bot}', '\\frac{I_{x}}{c_{bot}}', '\\frac{' + nt(R.Ix, 'I') + '}{' + nt(R.cb, 'L') + '}', R.Sxb, 'S'),
     sprS('sm.Syl', 'Elastic section modulus, left', 'S_{y,left}', '\\frac{I_{y}}{c_{left}}', '\\frac{' + nt(R.Iy, 'I') + '}{' + nt(R.cl, 'L') + '}', R.Syl, 'S'),
@@ -7904,7 +7927,7 @@ function sprModel() {
   else if (isNum(T.J)) tor.push(sprS('to.J', 'St. Venant torsion constant (thin-wall approximation' + (T.comps && T.comps.length > 1 ? ', Σ of ' + T.comps.length + ' separate pieces' : '') + ')', 'J', T.comps && T.comps.length === 1 && T.comps[0].Jc != null && T.comps[0].Jo != null ? 'J_{closed} + J_{open}' : '', T.comps && T.comps.length === 1 && T.comps[0].Jc != null && T.comps[0].Jo != null ? nt(T.comps[0].Jc || 0, 'I') + ' + ' + nt(T.comps[0].Jo || 0, 'I') : '', T.J, 'I', 'AISC Design Guide 9', (T.comps || []).map(C => C.method).filter(Boolean).join('; ')));
   if (isNum(T.Cw)) tor.push(sprS('to.Cw', 'Warping constant (thin-wall approximation)', 'C_{w}', '\\int \\omega_{n}^{2}\\,t\\,ds', '', T.Cw, 'W', 'AISC Design Guide 9 App. C; Vlasov', T.cwMethod || ''));
   if (T.sc) tor.push(sprS('to.xo', 'Shear centre from the centroid, x (shear centre at x = ' + nf(T.sc[0], 'L') + ' ' + un('L') + ' from the origin)', 'x_{o}', '', '', T.xo, 'L'), sprS('to.yo', 'Shear centre from the centroid, y (at y = ' + nf(T.sc[1], 'L') + ' ' + un('L') + ' from the origin)', 'y_{o}', '', '', T.yo, 'L'));
-  if (bk.sc) tor.push(sprS('bk.ro', 'Polar radius of gyration about the shear centre', '\\bar{r}_{o}', '\\sqrt{x_{o}^{2} + y_{o}^{2} + \\frac{I_{x} + I_{y}}{A}}', '\\sqrt{' + nt(T.xo, 'L') + '^{2} + ' + nt(T.yo, 'L') + '^{2} + \\frac{' + nt(R.Ix + R.Iy, 'I') + '}{' + nt(R.A, 'A') + '}}', bk.ro, 'L', 'AISC 360-16 Eq. E4-9'),
+  if (bk.sc) tor.push(sprS('bk.ro', 'Polar radius of gyration about the shear centre', '\\bar{r}_{o}', '\\sqrt{x_{o}^{2} + y_{o}^{2} + \\frac{I_{x} + I_{y}}{A}}', '\\sqrt{' + ntp(T.xo, 'L') + '^{2} + ' + ntp(T.yo, 'L') + '^{2} + \\frac{' + nt(R.Ix + R.Iy, 'I') + '}{' + nt(R.A, 'A') + '}}', bk.ro, 'L', 'AISC 360-16 Eq. E4-9'),
     SharedSteps.step({ id: 'bk.H', label: 'Flexural constant', sym: 'H', eq: '1 - \\frac{x_{o}^{2} + y_{o}^{2}}{\\bar{r}_{o}^{2}}', sub: '', value: bk.H, unit: '', d: 4, ref: 'AISC 360-16 Eq. E4-8' }));
   if (isNum(bk.rts)) tor.push(sprS('bk.rts', 'Effective radius of gyration (doubly symmetric I-shape)', 'r_{ts}', '\\sqrt{\\frac{\\sqrt{I_{y} C_{w}}}{S_{x}}}', '', bk.rts, 'L', 'AISC 360-16 Eq. F2-7'));
   const T6 = [{ title: 'Torsion and buckling parameters (thin-wall approximation)', ref: 'AISC Design Guide 9; AISC 360-16 Ch. E4, F2', res: /\.J$/, steps: tor }];
@@ -7914,7 +7937,7 @@ function sprModel() {
   secs.push({ title: 'Summary', subs: [{ title: 'Key section properties', items: [{ type: 'kv', rows: [['Section', M.parts.length + ' part' + (M.parts.length === 1 ? '' : 's') + (p.member ? ' — ' + p.member : '')], ['Units', unitSys() === 'mm' ? 'mm, kN' : 'in, kip'], ['Significant figures', String((M.settings && M.settings.prec) || 5)]] },
     { type: 'table', head: ['Property', 'Value', 'Unit'], rows: [krow('A' + tn, R.A, 'A', 'sp/ac.A'), krow('x̄, centroid from the origin', R.cx, 'L', 'sp/ac.cx'), krow('ȳ, centroid from the origin', R.cy, 'L', 'sp/ac.cy'),
       krow('I_x', R.Ix, 'I', 'sp/in.Ix'), krow('I_y', R.Iy, 'I', 'sp/in.Iy'), krow('I_xy', R.Ixy, 'I', 'sp/in.Ixy'), krow('I_1 (major)', R.I1, 'I', 'sp/pa.I1'), krow('I_2 (minor)', R.I2, 'I', 'sp/pa.I2'),
-      ['θ_p (x → axis 1, CCW)', { t: ang(R.thp), n: true, key: 'sp/pa.th' }, '°'],
+      ['θ_p (x → axis 1, CCW)', { t: ang(R.thp), n: true, key: 'sp/pa.th' }, ''],
       krow('S_x,top', R.Sxt, 'S', 'sp/sm.Sxt'), krow('S_x,bottom', R.Sxb, 'S', 'sp/sm.Sxb'), krow('S_y,left', R.Syl, 'S', 'sp/sm.Syl'), krow('S_y,right', R.Syr, 'S', 'sp/sm.Syr'),
       krow('Z_x', R.Zx, 'S', 'sp/pl.Zx'), krow('Z_y', R.Zy, 'S', 'sp/pl.Zy'), krow('r_x', R.rx, 'L', 'sp/sm.rx'), krow('r_y', R.ry, 'L', 'sp/sm.ry'), krow('r_min', R.r2, 'L', 'sp/pa.r2'),
       krow(T.Jn ? 'J (transformed Σ n·J, thin-wall)' : 'J (thin-wall)', T.J, 'I', 'sp/to.J'), krow('C_w (thin-wall)', T.Cw, 'W', 'sp/to.Cw'), ...(Wt && isNum(Wt.w) ? [krow('Weight per length', Wt.w, 'wt', 'sp/wt.w')] : [])] },
@@ -7942,7 +7965,7 @@ function sprModel() {
     R.anyN ? ['Composite girder:', 'for the plastic moment of a composite girder use AASHTO LRFD 10th Ed. (2024) Appendix D6.1 or AISC 360-16 Sections I3.2a and I1.2a (plastic stress distribution; concrete at 0.85f′_c in compression only, concrete in tension neglected).'] : null,
     ['Steps:', 'the same steps are on the Plastic tab[[tab:plas| ↗]].']])] }] });
   const t6 = T6.filter(t => t.steps.length);
-  secs.push({ title: 'Torsion, buckling parameters and weight', subs: [{ title: 'Torsion, buckling parameters and weight', items: (t6.length ? [sprTopics(t6)] : []).concat(sprNL('Thin-wall approximation — verify: J and C_w are computed on the centre-line model of the plates (thin-walled beam theory, AISC Design Guide 9; Vlasov).', [['Fillets:', 'fillets are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C_w and the shear centre use the centre-line model with the average flange thickness t_f; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J.'] : null, R.anyHole ? ['Holes:', 'ignored in the torsion model (gross section).'] : null,
+  secs.push({ title: 'Torsion, buckling parameters and weight', subs: [{ title: 'Torsion, buckling parameters and weight', items: (t6.length ? [sprTopics(t6)] : []).concat(sprNL('Thin-wall approximation — verify: J and C_w are computed on the centre-line model of the plates (thin-walled beam theory, AISC Design Guide 9; Vlasov).', [['Fillets:', 'fillets are neglected.'], spcSlopedTors() ? ['S, C, MC and ST shapes:', 'J, C_w and the shear centre use the centre-line model with the average flange thickness t_f; the flange slope, root fillets and toe radii of the area model are not in it, so J is below the AISC tabulated J, and C_w of S shapes is 14 to 23 % above it (tapered flanges); C_w of C and MC shapes is within 3 %.'] : null, R.anyHole ? ['Holes:', 'ignored in the torsion model (gross section).'] : null,
     isNum(T.J) ? null : ['J:', 'n/a — ' + (T.why || '') + '.'], isNum(T.Cw) ? null : ['C_w:', 'n/a — ' + (T.cwWhy || '') + '.'], ['Worked', 'on the Torsion tab[[tab:tors| ↗]].']], { warn: true })) }] });
   /* ---------- 7. Notes and references ---------- */
   const notes = [];
