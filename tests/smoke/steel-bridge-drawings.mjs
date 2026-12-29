@@ -25,8 +25,15 @@ try {
   // AUTO (2026-11-09): the tab calculates its results by itself once selected (no button press)
   await p.waitForFunction(() => /Results: calculated/.test(document.querySelector('#out').innerText), null, { timeout: 180000 });
   const s1 = await p.evaluate(() => ({ n: document.querySelectorAll('#dwg_sheet option').length, opts: [...document.querySelectorAll('#dwg_sheet option')].map(o => o.textContent) }));
-  assert.equal(s1.n, 24, s1.opts.join(' | '));   // GSEC (2026-12-01): + GIRDER SECTION AND LOADS (25 before); CAD-3 (2026-12-12): paper D combines sheets (26 before); SBLINE (2026-12-29): diagrams and elevations per group of like girders (22 before); SBSHT (2026-12-29): 24, G1 drawn once
-  ['FIELD SPLICE FS1', 'ANALYSIS DIAGRAMS', 'DESIGN SUMMARY', 'BEARING REACTIONS', 'FATIGUE AND FRACTURE', 'FLANGE TRANSITION DETAILS', 'SHEAR CONNECTOR DETAILS'].forEach(t => assert.ok(s1.opts.some(o => o.includes(t)), t));
+  // SBSET (2026-12-29): the plans first (24 sheets in one set before); the design sheets by the Set selector, their own numbers and index
+  assert.equal(s1.n, 14, s1.opts.join(' | ')); assert.equal(await p.inputValue('#dwg_set'), 'P');
+  ['FIELD SPLICE FS1', 'BEARING REACTIONS', 'FLANGE TRANSITION DETAILS', 'SHEAR CONNECTOR DETAILS', 'GIRDERS G1-G5 ELEVATION AND CAMBER'].forEach(t => assert.ok(s1.opts.some(o => o.includes(t)), t));
+  assert.ok(!s1.opts.some(o => /ANALYSIS DIAGRAMS|DESIGN SUMMARY|FATIGUE|SECTION AND LOADS/.test(o)), s1.opts.join(' | '));
+  await p.selectOption('#dwg_set', 'D'); await p.waitForFunction(() => [...document.querySelectorAll('#dwg_sheet option')].some(o => /ANALYSIS DIAGRAMS/.test(o.textContent)), null, { timeout: 60000 });
+  const sD = await p.evaluate(() => ({ opts: [...document.querySelectorAll('#dwg_sheet option')].map(o => o.textContent), ui: JSON.parse(localStorage.getItem('sbd2.ui') || '{}') }));
+  assert.equal(sD.opts.length, 6, sD.opts.join(' | ')); ['ANALYSIS DIAGRAMS', 'DESIGN SUMMARY', 'FATIGUE AND FRACTURE', 'GIRDER SECTION AND LOADS, G1'].forEach(t => assert.ok(sD.opts.some(o => o.includes(t)), t));
+  const [dlD] = await Promise.all([p.waitForEvent('download'), p.click('#dwg_dxf')]); assert.ok(/_design_sheets\.dxf$/.test(dlD.suggestedFilename()), dlD.suggestedFilename());
+  await p.selectOption('#dwg_set', 'P'); await p.waitForFunction(() => [...document.querySelectorAll('#dwg_sheet option')].some(o => /FIELD SPLICE FS1/.test(o.textContent)), null, { timeout: 60000 });
   // choose the FS1 sheet from the index; its preview has the bolt circles
   await p.click('.dwg-idx tr[data-dsheet^="spl"] td.lft');
   const s2 = await p.evaluate(() => ({ title: document.querySelector('#dwg_sheet').selectedOptions[0].textContent, circles: document.querySelectorAll('.dwg-box svg circle').length }));
@@ -55,7 +62,7 @@ try {
   assert.ok(Math.abs(z3.L - 1) < 1e-9 && z3.sel === 'Fit' && (await vb()) === vb0, JSON.stringify(z3));
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#dwg_dxf')]);
   const fn = dl.suggestedFilename(), fp = await dl.path(), txt = (await import('fs')).readFileSync(fp, 'utf8');
-  assert.ok(/_drawings\.dxf$/.test(fn) && /AC1009/.test(txt) && /S-TBLK/.test(txt) && txt.length > 1e6, `${fn} ${txt.length}`);
+  assert.ok(/_plans\.dxf$/.test(fn) && /AC1009/.test(txt) && /S-TBLK/.test(txt) && txt.length > 1e6, `${fn} ${txt.length}`);
   // 3D view: moment fences and splice plates (results kept from the Drawings tab)
   await p.click('#tabBar [data-otab="3d"]');
   await p.waitForFunction(() => window.SBD3DUI && window.SBD3DUI.state().fences > 0, null, { timeout: 60000 });

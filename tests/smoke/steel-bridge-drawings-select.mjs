@@ -11,6 +11,7 @@
 //   (CAD-5, 2026-12-13: sheet 3, not 2: on paper B sheet 2 is now the cover's second sheet, whose sheet index lists every title)
 //   5. the range entry "8-10, 12, x, 99": sheets 8, 9, 10 and 12 added, "x" and 99 reported; None clears; All ticks every sheet;
 //   6. the selection survives a redraw (an input change, results recalculated) and a paper change (B then D: kept by sheet id);
+//   (SBSET, 2026-12-29: the plans set, about 14 sheets on paper D; the files are named _plans)
 //   7. 0 console errors.
 //   node tests/smoke/steel-bridge-drawings-select.mjs
 import path from 'path';
@@ -27,7 +28,7 @@ const st = () => p.evaluate(() => ({
   ids: Object.fromEntries([...document.querySelectorAll('[data-dsel]')].map(c => [+c.closest('tr').children[1].textContent, c.dataset.dsel])),
   titles: Object.fromEntries([...document.querySelectorAll('.dwg-idx tbody tr')].map(r => [+r.children[1].textContent, r.children[2].firstChild.textContent])) }));
 const box = n => p.click(`.dwg-idx tbody tr:nth-child(${n}) [data-dsel]`);
-const calculated = () => p.waitForFunction(() => /Results: calculated/.test(document.querySelector('#out').innerText) && document.querySelectorAll('[data-dsel]').length > 20, null, { timeout: 180000 });
+const calculated = () => p.waitForFunction(() => /Results: calculated/.test(document.querySelector('#out').innerText) && document.querySelectorAll('[data-dsel]').length > 10, null, { timeout: 180000 });
 try {
   await p.click('#inTabs [data-itab="xsec"]');
   await p.click('#tabBar [data-otab="dwg"]');
@@ -61,7 +62,7 @@ try {
     const sub = SharedDxf.parse(got[0].t), texts = sub.entities.filter(e => e.type === 'TEXT').map(e => e.get(1));
     return { f: got.map(q => q.f), ok: SharedDxf.validate(got[0].t).ok, okFull: SharedDxf.validate(got[1].t).ok, texts, nSub: got[0].t.length, nFull: got[1].t.length, full: got[1].t };
   });
-  assert.ok(dx.ok && dx.okFull && /_drawings_sheets_3_5-6\.dxf$/.test(dx.f[0]) && /_drawings\.dxf$/.test(dx.f[1]) && dx.nSub < dx.nFull, JSON.stringify({ f: dx.f, ok: dx.ok, okFull: dx.okFull, nSub: dx.nSub, nFull: dx.nFull }));
+  assert.ok(dx.ok && dx.okFull && /_plans_sheets_3_5-6\.dxf$/.test(dx.f[0]) && /_plans\.dxf$/.test(dx.f[1]) && dx.nSub < dx.nFull, JSON.stringify({ f: dx.f, ok: dx.ok, okFull: dx.okFull, nSub: dx.nSub, nFull: dx.nFull }));
   for (let k = 1; k <= N; k++) {
     const has = dx.texts.includes(s0.titles[k].toUpperCase()) || dx.texts.includes(s0.titles[k]);
     if ([3, 5, 6].includes(k)) assert.ok(has, `sheet ${k} title in the subset DXF: ${s0.titles[k]}`);

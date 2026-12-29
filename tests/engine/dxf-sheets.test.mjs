@@ -83,7 +83,7 @@ function sheetDxf(D, s) { const D2 = X.drawing({ prefix: 'S-' }); D2.E = D.E.sli
 // "n OF N" text, its x offset (whole sheets moved right) and, on the cover, the index rows of the new sheets.
 const isNew = id => /^gsec/.test(id);
 // CAD-3 (2026-12-12): paper D combines sheets (typical girder elevations, small sheets of one kind); the baselines are of the sheets one
-// per sheet (combine: false, every sheet as before, byte for byte); the combined set is checked in sb-cad3-fill.test.mjs.
+// per sheet (combine: false, every sheet as before, byte for byte); the plans and design sheets, SBSET, are checked in sb-sets.test.mjs.
 // CAD-3 also re-recorded RECORD_DXF=1 (and dxf-sheets-off.json, RECORD_DXF_OFF='*'): paper D, the typical section sheet (the notes and
 // tables under the cross-section, 1:24, was 1:32 on every set); diffed against origin/main first (every entity of every sheet): no other
 // sheet changed but for the sheets after it moved along x (the section sheet narrower in model units at 1:24).
