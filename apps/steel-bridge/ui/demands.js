@@ -117,7 +117,7 @@
     const h0 = typeof Sa.haunchInStiffness === 'boolean' ? !Sa.haunchInStiffness : !!(lf && lf.h0), sk = ((P.xs || {}).skews || []).slice();
     const pl = { _schema: 'sbd2-custom', pedestrianInLL: false, stations: st, member: { supports: sup.slice(), spans: sup.slice(1).map((x, k) => +(x - sup[k]).toFixed(6)) }, section: { zones },
       ownerRules: { owner: own, haunchInProperties: !h0 },
-      girderDetail: { label: G.label || G.id, girder: g + 1, position: G.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
+      girderDetail: { label: G.label || G.id, girder: g + 1, position: M.posOf(P, G), materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
         deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, G) : G.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: sk, max: Math.max(0, ...sk.map(Math.abs)) }, details: {} } };
     if (SPECS[mod].sup) pl.reactions = RW.sup.map(o => (o ? { DC1: num(o.DC1), DC2: num(o.DC2), DW: num(o.DW), UT: num(o.UT), UF: num(o.UF), LL: num(o.LL) + num(o.PL), PL: num(o.PL) } : null));

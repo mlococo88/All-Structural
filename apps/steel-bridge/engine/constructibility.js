@@ -515,7 +515,7 @@
       const vP = sides ? at(env.MDCp)(x) : 0, vN = sides ? at(env.MDCn)(x) : 0, vA = sd > 0 ? vN : vP, alt = sd && sd * vA < -SIDE0 ? { side: -sd, DCc: vA, ...brF(brOf(x, -sd)) } : null;
       return { name: `x = ${x.toFixed(2)} ft`, x, plates: zAt(x), M: { DC1: MD, DCc: sd ? (sd > 0 ? vP : vN) : MDCc ? at(MDCc)(x) : 0, CL: at(env.MCL)(x) }, V: { DC1: vAt(st.DC1, x), CL: vAt(st.CL, x) },
         Cb: 1, ...brF(br), ...(sd ? { side: sd } : {}), ...(alt ? { alt } : {}), flC: opt.flC || 0, do: pn ? pn.d : 0, end: pn ? pn.end : false }; });
-    const ext = g.position === 'exterior';
+    const ext = window.SBDModel && window.SBDModel.isExtGirder ? window.SBDModel.isExtGirder(P, g) : g.position === 'exterior';   // SBPOS (2026-12-29): the girder's line (G1 or G_n), not the type's stored position
     const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...(opt.oh || (P.constr && P.constr.oh) || {}), gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
     return { prj, locs, env, supports: sup, braces, oh, ext, Lb, D, seq: !!MDCc, sides };
   }

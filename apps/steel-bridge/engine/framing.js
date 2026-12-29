@@ -485,8 +485,10 @@
     o = o || {}; const gs = (P && P.girders) || [], g = gs[gi] || gs[0] || {};
     const br = P && P.framing ? forGirder(P, o.line != null ? { line: o.line } : { gi }, o.sup || null) : null;
     const sk = Array.isArray(o.skews) && o.skews.length ? o.skews.map(v => +v || 0) : (((P && P.xs) || {}).skews || [0]).map(v => +v || 0);
-    const ext = o.ext != null ? !!o.ext : g.position === 'exterior', en = +o.fl > 0;
+    const MD = window.SBDModel, ext = o.ext != null ? !!o.ext : MD && MD.isExtGirder ? MD.isExtGirder(P, g) : g.position === 'exterior', en = +o.fl > 0;   // SBPOS (2026-12-29): the girder's line, not the type's stored position
     const lay = !en && br ? flLayout(P, br.line, null, ext, settings(P)) : null, flS = flSkew(sk, ext, P && P.framing, lay);
+    // SBPOS: the step says where exterior / interior comes from (not for a hand-off file's girder: its own statement, o.ext)
+    if (o.ext == null && MD && MD.isExtGirder && P && P.xs) { const st = flS.steps.find(q => q.id === 'flsk.f0'), n = Math.round(+P.xs.nb); if (st) st.note += ` Exterior or interior is the girder line's: G1 and G${n} are exterior; this is G${MD.designLine(P, g) + 1}.`; }
     const off = !en && !!flS.off;   // SKOFF: the setting off: 0 everywhere (no flSk, so engine/flexure.js location() takes f_ℓ = 0 for Strength I and Service II)
     const flAt = en ? null : off ? (() => 0) : lay ? lay.at : (() => flS.f0);
     const locFl = x => en ? { fl: +o.fl } : off ? { fl: 0 } : (v => ({ fl: +(flS.g * v).toFixed(2), flSk: v }))(flAt(x));

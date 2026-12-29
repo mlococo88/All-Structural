@@ -32,7 +32,7 @@
      areas there with deck.longBars = true (not used by this app; an older copy of the app reads them, so it still opens the file). A project saved
      before keeps it: a layer whose bars are not entered uses its saved per-girder area and centroid exactly ('as saved (legacy)', flagged),
      until bars are picked on the card (deck.longBars = true, written then: the saved areas are not used any more; never deleted).
-     girders:   [ { id, label, position: 'interior' | 'exterior', beff (in),
+     girders:   [ { id, label, position: 'interior' | 'exterior', beff (in),   (position: since SBPOS, 2026-12-29, only for a type with no line, see isExtGirder)
                     segments: [ { x0, x1 (ft from the left end), D, tw, topB, topT, botB, botT (in) } ] } ],
      -- added 2026-11-23 (ROLL, rolled-beam girders), optional: absent = a plate segment, exactly as before --
      girders[i].segments[k].shape: the AISC W-shape designation of a rolled segment (e.g. 'W36X135', a name of shared/aisc-w.js). The
@@ -419,7 +419,7 @@
   const OWNERS = ['AASHTO', 'RIDOT', 'MassDOT', 'CTDOT'];
 
   /* ---------- girder types (SB-2, 2026-11-12) ----------
-     A girder type is a girders[] entry (its plates, b_eff, position, label); its lines are the cross-section girder lines (0-based, of
+     A girder type is a girders[] entry (its plates, b_eff, label); its lines are the cross-section girder lines (0-based, of
      xs.nb) it is checked on. Nothing here changes a computed value: every engine reads the type's design line girders[i].line (or the
      automatic line) as before. typeLines / lineTypes / unassigned read; setLines, assignLine, addType, deleteType write on a user action. */
   const nbOf = P => { const n = Math.round(+(((P || {}).xs) || {}).nb); return Number.isInteger(n) && n > 0 && n < 100 ? n : 0; };
@@ -436,6 +436,13 @@
   function lineTypes(P) { const nb = nbOf(P), out = Array.from({ length: nb }, () => []); ((P && P.girders) || []).forEach((g, gi) => typeLines(P, gi).forEach(j => out[j].push(gi))); return out; }
   const unassigned = P => lineTypes(P).map((t, j) => t.length ? -1 : j).filter(j => j >= 0);
   const isExtLine = (P, j) => { const nb = nbOf(P); return j === 0 || j === nb - 1; };
+  /* SBPOS (2026-12-29, engineer: "use the girder line and remove both fields"; CLAUDE.md §4 change): a girder type is only its plates; whether a
+     girder is exterior is a fact of the line it is worked on. isExtGirder(P, g): the line of g (designLine; on an atLine view the view's line) is
+     G1 or G_n; without a cross-section (no N_b) the stored position. posOf(P, g): 'exterior' | 'interior' by that rule. Before: g.position, one value
+     on every line of the type. girders[i].position stays in the file (§5); it is read only to choose the line of a type that has none
+     (designLine) and the plates of a line that has no type (engine/analysis.js plateOfLine), as before. */
+  const isExtGirder = (P, g) => (nbOf(P) ? isExtLine(P, designLine(P, g)) : !!g && g.position === 'exterior');
+  const posOf = (P, g) => (isExtGirder(P, g) ? 'exterior' : 'interior');
   /* tribBeff(xs, j): the tributary deck width of line j, in (AASHTO LRFD 10th Ed. Art. 4.6.2.6.1: b_eff = the tributary width; exterior:
      half the adjacent spacing + the overhang; interior: half of each adjacent spacing), the rule engine/legacy.js uses for its girders */
   function tribBeff(xs, j) { const n = Math.round(+xs.nb), B = xs.bays || []; if (!(n >= 2) || B.length !== n - 1) return NaN;
@@ -927,5 +934,5 @@
      (ownerRules.owner) when it is not AASHTO, else '' (as before the owner card moved to the Project tab). Display only; nothing computed or saved. */
   const clientName = P => { const t = String(((P || {}).project || {}).owner == null ? '' : P.project.owner).trim(), o = ((P || {}).ownerRules || {}).owner;
     return t || (o && o !== 'AASHTO' ? o : ''); };
-  window.SBDModel = { wsMatch, deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, FYW_CAP, webFy, webFyOf, fywMat, capMat, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
+  window.SBDModel = { isExtGirder, posOf, wsMatch, deckRebar, rebarAt, arTotal, LB_DEF, LB_NEW, hideRec, carryRec, setRec, clientName, SCHEMA, VERSION, KEYS, GRADES, FYW_CAP, webFy, webFyOf, fywMat, capMat, OWNERS, defaultProject, newProject, designLine, typeLines, lineTypes, unassigned, isExtLine, tribBeff, BEFF_TOL, beffOvOf, beffOf, beffBridge, beffBridgeOf, beffBridgeStep, beffStep, migrateBeff, setLines, assignLine, renumberLines, addType, deleteType, atLine, LO_KEYS, lineOv, lineOvEntry, lineOvReset, effective, customAt, migrateLineOv, defaultXs, equalSpacing, defaultStiffeners, defaultFatigue, defaultStuds, defaultFraming, defaultCrossframes, defaultSplices, defaultRating, defaultWelds, WS_GRADES, wsMode, wsOf, netPlates, wsSegments, validate, migrate, migrateNbList, legacyKind, importLegacy, exportJSON, importJSON, save, load };
 })();
