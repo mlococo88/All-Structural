@@ -316,18 +316,30 @@
     if (ll) Mser.push({ name: 'LL+IM max', y: ll.Mpos, c: '#DC2626' }, { name: 'LL+IM min', y: ll.Mneg, c: '#DC2626', dash: '4 3' });
     const Vser = [{ name: 'DC1', y: Vr(s.DC1) }, { name: 'DC2', y: Vr(s.DC2) }, { name: 'DW', y: Vr(s.DW) }];
     if (ll) Vser.push({ name: 'LL+IM max', y: Vx(ll, 'pos'), c: '#DC2626' }, { name: 'LL+IM min', y: Vx(ll, 'neg'), c: '#DC2626', dash: '4 3' });
+    // SBPL (2026-12-29): the pedestrian load's own lines and columns, and the two live-load cases side by side (ui/analysis.js plOf, caseCmp)
+    const pl = AU && AU.plOf ? AU.plOf(A) : [], plN = AU && AU.plNote ? AU.inclRep([AU.plNote(A).replace(/ <a class="wk".*?<\/a>\./, '')], null).replace(/^Includes: /, '') : '';
+    Mser.push(...pl.filter(q => q.on).map(q => ({ name: `PL ${q.t}`, y: q.M, c: AU.PLC, dash: q.dash }))); Vser.push(...pl.map(q => ({ name: `PL ${q.t}`, y: q.V, c: AU.PLC, dash: q.dash })));
+    { const CT = Q && AU.caseCmp && window.SBDFlexure ? AU.caseCmp(A, window.SBDFlexure.factorsOwner(Q.lf)) : null; if (CT) { const cw = AU.caseWords(CT), T1 = h => AU.inclRep([h], null).replace(/^Includes: /, ''), Z = AU.caseSteps(CT);
+      // the worked steps: every row with 'all', else the largest positive moment, negative moment and shear
+      const kd = r => r.k + (r.k === 'M' ? r.sg : ''), big = {}; CT.rows.forEach(r => { const u = Math.abs(r.c[r.pick - 1].u), b = big[kd(r)]; if (!b || u > b.u) big[kd(r)] = { u, key: r.key }; }); const show = Z.filter(z => X.detail === 'all' || (z.row.k !== 'R' && big[kd(z.row)].key === z.row.key));
+      const tb = (k, t, un) => { const L = CT.rows.filter(r => r.k === k), d = k === 'M' ? 1 : 2; return L.length ? tbl(['Effect', 'Case', 'g', 'LL+IM', 'PL', 'Factored live load', 'of it PL', 'Factored dead load', 'Strength I total', ''],
+        L.flatMap(r => r.c.map((c, i) => [i ? '' : `${r.name}, x = ${f(r.x, 2)} ft`, String(i + 1), N(c.g, 4), N(c.LL, d), N(c.PL, d), N(c.f, d), N(c.fP, d), i ? '' : N(r.fD, d), N(c.u, d), r.tie ? 'equal' : r.pick === i + 1 ? 'governs' : ''])), { caption: `${t}, ${un}; LL+IM and PL unfactored, the other columns Strength I; per girder` }) : null; };
+      subs.push(sub('cc', 'Two live-load cases side by side (Strength I)', [note(T1(cw.intro)), note(T1(cw.where)), IN('cases'), tb('M', 'Moments', 'kip-ft'), tb('V', 'Shears, up +', 'kip'), tb('R', 'Reactions', 'kip'),
+        note(`${T1(cw.facs)}${CT.C.PL[1] > 0 ? ' The pedestrian moment and reactions are checked by statics [[an.PL.ck.s1]] [[an.PL.ck.R]].' : ''}${X.detail === 'all' ? '' : ' Worked below: the largest positive moment, negative moment and shear (every row with the report detail "Every station").'}`), steps('', show.flatMap(z => z.steps))])); } }
     subs.push(sub('dg', 'Moment and shear diagrams', [IN('M'), { type: 'figure', svg: chart(x, Mser, { title: 'Moments', unit: 'kip-ft', sup }), caption: 'Moments, unfactored, per girder (LL+IM with g); kip-ft' },
       IN('V'), { type: 'figure', svg: chart(x, Vser, { title: 'Shears', unit: 'kip', sup }), caption: 'Shears (sum of the forces to the left, up +); kip' },
-      A.crack.length ? note(`Cracked zones: ${A.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} [[an.crack]].`) : null]));
+      A.crack.length ? note(`Cracked zones: ${A.crack.map(([a, b]) => `${f(a, 1)}–${f(b, 1)} ft`).join(', ')} [[an.crack]].`) : null,
+      pl.length || (ll && A.cases) ? note(plN + (ll && A.cases ? ' Where the LL+IM and PL lines step, the case taken changes: LL+IM takes that case\'s own g, and PL is 0 in case 1.' : '')) : null]));
     // SBFD (2026-11-19): the factored diagrams, the check modules' own demands at their locations (ui/factored.js; display only). The module
     // results of this report are taken where they are this project's analysis (not Custom); otherwise built here from the analysis
     if (window.SBDFactoredUI && !X.cells) { const cu = B.custom || {}; let FD = null;   // SPD: not in the Summary's cells model (opt.cells; nothing of it reaches a cell)
       try { FD = window.SBDFactoredUI.compute(B.P, B.g, A, { flex: !cu.flex && B.flex && !B.flex.err ? B.flex : null, shear: !cu.shear && B.shear && !B.shear.err ? B.shear : null, cn: !cu.cn && B.cn && !B.cn.err ? B.cn : null }); } catch (e) { FD = null; }
       if (FD) subs.push(sub('fdg', 'Factored moment and shear diagrams (Strength I, Service II, Fatigue I, deck placement)', window.SBDFactoredUI.report(FD, { chart, note, tbl, steps, N, f, incl: k => IN(k, FD) }))); }
     const rr = (k, o) => o.R[k];
-    subs.push(sub('r', 'Reactions (unfactored, kip)', [IN('R'), tbl(['Support', 'DC1', 'DC2', 'DW', 'Constr. LL', ...(ll ? ['LL+IM max', 'LL+IM min'] : [])],
+    subs.push(sub('r', 'Reactions (unfactored, kip)', [IN('R'), tbl(['Support', 'DC1', 'DC2', 'DW', 'Constr. LL', ...(ll ? ['LL+IM max', 'LL+IM min'] : []), ...(pl.length ? ['PL max', 'PL min'] : []), ...(ll && A.cases ? ['Case'] : [])],
       sup.map((v, k) => [`${k === 0 ? 'Abut. 1' : k === sup.length - 1 ? 'Abut. 2' : 'Pier ' + k} (x = ${f(v, 1)} ft)`, N(rr(k, s.DC1), 2), N(rr(k, s.DC2), 2), N(rr(k, s.DW), 2), N(rr(k, s.CL), 2),
-        ...(ll ? [{ ...N(A.llR[k].max, 2), key: 'an.R.LL.' + k }, N(A.llR[k].min, 2)] : [])])),
+        ...(ll ? [{ ...N(A.llR[k].max, 2), key: 'an.R.LL.' + k }, N(A.llR[k].min, 2)] : []), ...(pl.length ? [{ ...N(A.pl.R[k].max, 2), key: 'an.R.PL.' + k }, N(A.pl.R[k].min, 2)] : []), ...(ll && A.cases ? [String(A.cases.pick.R[k])] : [])])),
+      pl.length || A.cases ? note(plN) : null,
       note(`Statics: ${['DC1steel', 'DC1wet', 'DC2', 'DW', 'CL'].map(k => `${k} [[an.eq.${k}]]`).join(', ')}.${ll ? ' LL+IM: the reaction envelope × $g_{V}$ (an end support the end span\'s; an interior support the pier region\'s, L = the average of the adjacent spans, Table C4.6.2.2.1-1); 90 % of two trucks + lane at interior supports (3.6.1.3.1).' : ''}`)]));
     // DEFL (2026-11-09): the LL deflection check (SA3) and the dead-load deflections are in the Deflection section (defl() below)
     if (!DEFL_ON() && A.lld) { govLL(A, X);   // without ui/deflection.js (some Node tests): as before DEFL
@@ -337,9 +349,10 @@
     if (A.seq) { const Q = A.seq;
       subs.push(sub('q', 'Deck placement sequence (SA7, 6.10.3.4.1)', [kv([['Pours, in order', Q.pours.map((q, k) => `${k + 1}: ${f(q.a, 1)}–${f(q.b, 1)} ft`).join('; ')], ['Largest noncomposite moment $M_{DCc}$', `${f(Math.max(...Q.MDCc), 1)} kip-ft`, 'an.seq.MDCc'],
         ['Deck tension in hardened pours / $\\phi f_{r}$', `${f(Math.max(...Q.fdk), 3)} / ${f(Q.phifr, 3)} ksi`, 'an.seq.fdk']])])); }
-    if (X.detail === 'all') subs.push(sub('t', 'Station table', [IN('st.M'), IN('st.V'), note('Stiffness-method results of the shared beam engine; their checks are the statics steps and the per-lane envelope × g (worked steps below).'),
-      tbl(['x (ft)', '$M_{DC1}$', '$M_{DC2}$', '$M_{DW}$', ...(ll ? ['$M_{LL+IM}^{+}$', '$M_{LL+IM}^{-}$'] : []), '$V_{DC1}$', '$V_{DC2}$', '$V_{DW}$', ...(ll ? ['$V_{LL+IM}^{+}$', '$V_{LL+IM}^{-}$'] : [])],
-        x.map((v, i) => [N(v, 2), N(s.DC1.M[i], 1), N(s.DC2.M[i], 1), N(s.DW.M[i], 1), ...(ll ? [N(ll.Mpos[i], 1), N(ll.Mneg[i], 1)] : []), N(Vr(s.DC1)[i], 1), N(Vr(s.DC2)[i], 1), N(Vr(s.DW)[i], 1), ...(ll ? [N(Vx(ll, 'pos')[i], 1), N(Vx(ll, 'neg')[i], 1)] : [])]), { caption: 'kip-ft, kip (shears just right of the station)' })]));
+    const pM = pl.filter(q => q.on);
+    if (X.detail === 'all') subs.push(sub('t', 'Station table', [IN('st.M'), IN('st.V'), note('Stiffness-method results of the shared beam engine; their checks are the statics steps and the per-lane envelope × g (worked steps below).'), pl.length || A.cases ? note(plN) : null,
+      tbl(['x (ft)', '$M_{DC1}$', '$M_{DC2}$', '$M_{DW}$', ...(ll ? ['$M_{LL+IM}^{+}$', '$M_{LL+IM}^{-}$'] : []), ...pM.map(q => `$M_{PL}^{${q.k === 'pos' ? '+' : '-'}}$`), '$V_{DC1}$', '$V_{DC2}$', '$V_{DW}$', ...(ll ? ['$V_{LL+IM}^{+}$', '$V_{LL+IM}^{-}$'] : []), ...pl.map(q => `$V_{PL}^{${q.k === 'pos' ? '+' : '-'}}$`)],
+        x.map((v, i) => [N(v, 2), N(s.DC1.M[i], 1), N(s.DC2.M[i], 1), N(s.DW.M[i], 1), ...(ll ? [N(ll.Mpos[i], 1), N(ll.Mneg[i], 1)] : []), ...pM.map(q => N(q.M[i], 1)), N(Vr(s.DC1)[i], 1), N(Vr(s.DC2)[i], 1), N(Vr(s.DW)[i], 1), ...(ll ? [N(Vx(ll, 'pos')[i], 1), N(Vx(ll, 'neg')[i], 1)] : []), ...pl.map(q => N(q.V[i], 1))]), { caption: 'kip-ft, kip (shears just right of the station)' })]));
     subs.push(sub('w', 'Worked steps', [gsteps('SBDAnalysisUI:x', '', DEFL_ON() ? A.steps.filter(q => !DEFL_ID.test(q.id)) : A.steps)]));
     return { title: 'Analysis', subs, incl: IN('gfx') };   // incl: INCL, the "Includes:" line of the tab's graphic (figSub, model())
   }
