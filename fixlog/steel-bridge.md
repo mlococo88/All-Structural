@@ -16785,3 +16785,32 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 +    return `<p class="note" id="ld-2case">Two live-load cases (${esc(C.cite)}), both worked here. This tab does not choose between them: at every station and for each effect the analysis takes the case with the larger factored live load (side by side with the factored totals: <a href="#" data-gotab="an">Analysis tab</a>, Live-load cases). The topics alike in both cases are at the end, once.</p>
 
 ```
+
+## SBC2L (2026-12-29): report with "Every station": the Case II table's links lead to worked steps   [display only; no computed value, check or saved data changes]
+
+**Found** while testing SBPL (pending log): in the calculation report with the detail "Every station", the table of MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams, lists every location and links each ratio to its steps, but only the governing location was worked: the other "see §" links had no target (366 on the built-in 3-span example as a MassDOT bridge with 6 ft sidewalks).
+
+**Where:** `apps/steel-bridge/report/builders.js`, the flexure section, after `sub('c2', …)`.
+
+| | Before | After |
+|---|---|---|
+| "Every station" | Case II steps of the governing location only | a subsection "MassDOT 3.5.3.11 Case II (Strength II), every other location": each location's steps, opened on demand, as "Every location" does for Strength I |
+| "Governing location of each check" | governing location, all links resolve | the same |
+
+**Governing provision:** MassDOT LRFD Bridge Manual Part I 3.5.3.11 (Case II); AASHTO LRFD 10th Ed. Table 3.4.1-1, Strength II (as before; the steps are the Flexure tab's own, `r.stepsII`).
+
+**Check case:** the built-in example, MassDOT, 6 ft sidewalks both sides, 75 psf, girder line G1: unresolved links 366 -> 0 with "Every station", 0 -> 0 with the governing locations. No number in the report changes.
+
+**Also:** smoke `steel-bridge-summary`: the wait for the progress text is 60 s (before 10 s): the first girder's analysis blocks the page about 8 s, longer on a loaded machine. What it checks is the same.
+
+**How verified:** `tests/engine/sb-md-case2.test.mjs` (new test); the links of five projects and three owners in both details.
+
+**Changed lines (- before, + after):**
+
+```
++      // SBC2L (2026-12-29): with 'all' the table above links every location: their steps too, opened on demand (as 'every' for Strength I)
++      if (all && C2.rows.length > 1) subs.push(sub('c2e', 'MassDOT 3.5.3.11 Case II (Strength II), every other location', C2.rows.filter(r => r !== G2).map(r => gsteps('SBDFlexureUI:x', sc2(r), r.stepsII, { lazy: true, title: `Case II, ${at(r, 2)}: ${r.gov ? `${r.gov.id} ${tt(r.gov.title)}, ratio ${f(r.gov.ratio, 3)}` : 'no strength check applies'}` }))));
+-    await p.waitForFunction(() => /Running .*\(\d+\/\d+\)/.test((document.querySelector('#out .sum-run') || {}).textContent || ''), null, { timeout: 10000 });
++    await p.waitForFunction(() => /Running .*\(\d+\/\d+\)/.test((document.querySelector('#out .sum-run') || {}).textContent || ''), null, { timeout: 60000 });   // the first girder's analysis blocks the page about 8 s (more on a loaded machine)
+
+```
