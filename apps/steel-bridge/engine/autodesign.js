@@ -17,7 +17,7 @@
    Two stages:
      1. Screen: each trial layout is checked with the analysis of engine/analysis.js, except that the per-lane live-load envelopes (the moving-load
         run, about 5 to 8 s a girder) are reused from one run on the current stiffness (approximation only in the screen); the flexure (GS5–GS13),
-        shear (GS11, GS16, GS18), constructibility (GS14–GS16, OH) and flange fatigue (GS17) checks at every station; the 6.10.2 proportion limits,
+        shear (GS11, GS16, GS18), constructibility (GS14–GS16, OH1–OH6) and flange fatigue (GS17) checks at every station; the 6.10.2 proportion limits,
         the depth rule (2.5.2.6.3) and the plate rules (minimums, increments, transitions, splice bolt fit) are part of the sizing.
      2. Full check of the finalists, best first: the complete analysis (live load on each candidate's own stiffness) and every module as its
         output tab runs it: flexure (engine/flexure.js on this analysis, as the Fatigue tab's GS17), Shear & stiffeners (ui/shear.js build),
@@ -504,6 +504,8 @@
       const Cn = CN(), F = Cn.fromAnalysis(P, gi, R, { flC: DC ? DC.fl : 0, oh: { ...Cn.OH_DEF, ...((P.constr && P.constr.oh) || {}) }, ...(DC && DC.br ? { braces: DC.braces } : {}) }), CR = Cn.girder(F.locs, F.prj, { supports: F.supports, oh: F.oh }); mods['constr' + gi] = CR;
       CR.rows.forEach(r => r.checks.forEach(c => { if (!isFinite(c.ratio)) return; const o = { ...gm, mod: 'constructibility', tab: 'cn', id: c.id, title: c.title, r: c.ratio, x: r.x, step: c.step, part: c.id === 'GS16' ? 'web' : partOf(c, true, r.conC && r.conC.lab === 'top' ? 'top' : 'bot') }; hits.push(o); take(o); }));
       if (CR.oh && !CR.oh.errors.length) CR.oh.rows.forEach(r => r.checks.forEach(c => { if (!isFinite(c.ratio)) return; const o = { ...gm, mod: 'constructibility', tab: 'cn', id: c.id, title: c.title, r: c.ratio, x: r.x, step: c.step, part: c.id === 'OH5' ? 'top' : 'web' }; hits.push(o); take(o); }));
+      // SBOHR (2026-12-29): OH6, each brace panel to the flange that moves more
+      if (CR.oh && !CR.oh.errors.length && CR.oh.drop) CR.oh.drop.rows.forEach(r => { const c = CR.oh.drop.check, s3 = a => a[0] + a[1] + a[2], o = { ...gm, mod: 'constructibility', tab: 'cn', id: c.id, title: c.title, r: r.drop / CR.oh.drop.lim, x: r.x, step: c.step, part: s3(r.t) >= s3(r.b) ? 'top' : 'bot' }; hits.push(o); take(o); });
       // fatigue details FA1–FA7 and studs (ui/fatigue.js build on this analysis); the load-induced detail stress ranges (FA1) depend on the plates,
       // so they are in the screen too: each item to the flange it names (a detail at the web: the bottom flange in positive and the top flange in
       // negative flexure sets its stress, taken as the flange nearer the detail as worded), at the station in its location text

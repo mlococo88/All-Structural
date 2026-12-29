@@ -45,6 +45,9 @@
 //    dxf-sheets-off.json, the same RECORD_DXF_OFF): feet with a fraction and no whole inch write the zero, 104'-0 1/8" (was 104'-1/8";
 //    shared/dxf.js). Diffed against origin/main first (every line of every sheet's DXF): 21 of the 248 sheets changed, no scale and no
 //    number; the longer texts wrap or sit a little differently, and one B framing plan now has room for a top flange label (fixlog shared-dxf).
+//    SBOHR (2026-12-29) re-recorded RECORD_DXF='oh' (also dxf-sheets-off.json, the same RECORD_DXF_OFF): the DECK OVERHANG sheet of these sets
+//    (h_b = 54 in, short of the bottom flange) gains the note on brackets that bear on the web. Diffed against origin/main first: only the note's
+//    lines added, no entity removed or moved, no scale changed (fixlog SBOHR).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).

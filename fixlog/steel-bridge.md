@@ -17338,3 +17338,157 @@ A rolled shape is named and shown as the three plates its properties are worked 
 ```
 
 **How verified:** the engine test (tables = `SBDSections.card` for every segment of two projects; the figure to scale, inside its width, callouts clear and leaders not crossed at 1000, 700 and 380 px, for plate girders of 20 to 120 in web, a rolled shape, noncomposite, no haunch, no wearing surface, saved bar areas, weathering steel; the DXF), `tests/smoke/steel-bridge-girder-xsection.mjs`, and `tests/smoke/steel-bridge-subtabs.mjs` (the new sub-tab; a § link on six tabs).
+
+## SBOHR (2026-12-29) [CALC]: OH6, the drop of the overhang edge as the exterior girder rotates (0.20 in, Idaho DOT); a bracket that bears on the web is flagged
+
+**Request (engineer):** the overhang bracket checks the app did not do ("Can we add those?"); for the limit: "see if you can do some research on what other DOTs use as a limit. And just let's use one of those and state that it comes from whatever DOT you found."
+
+**Governing provisions:** RIDOT Bridge Design Manual (April 2026) Art. 9.4.1.4 (pp. 9-5, 9-6) asks for the exterior girder's deflection and rotation and the overhang tip deflection under the overhang construction loads, with no limit. The limit and the method are the Idaho Transportation Department's: Bridge Design Manual, December 2025, Art. 6.10.3 (p. 3 of 3) and Art. 6.10.3.4 (p. 1 of 2): the calculated drop at the overhang edge not over 0.20 in; Appendix A6.1, its worked example. Bracket on the web: AASHTO LRFD 10th Ed. C6.10.3.4.1 (pp. 6-188, 6-189).
+
+**Before:** not checked and not stated.
+
+**After:**
+- **OH6** on the Constructibility tab, in the Report, the Check Summary (Constructibility) and Auto design, for the exterior lines, at every brace panel. Unfactored loads of the manual's example: the overhang concrete from the flange tip to the deck edge, less the interior bay's concrete on the flange edge; a finishing machine of 4.5 kip a side over 10 ft at the deck edge; 30 psf on the overhang and a 75 plf walkway 1 ft outside it, over 20 ft. Their torsion is a couple on the two flanges (d between the flange centers); each flange is a beam continuous over the braces with its own plates (I = t b³/12); θ = (δ_t + δ_b)/d; Δ_e = 12·OH·θ ≤ 0.20 in. The deflections come from the shared beam engine (`SharedMovingLoad.staticAnalysis`, unchanged).
+- **A bracket entered shorter than the girder** (h_b under the depth from the deck soffit to the bottom of the web): REVIEW on the bracket card and in the Report, and a note on the DECK OVERHANG sheet, beside the web so that the sheet keeps its scale: brackets carried to the bottom flange, or signed and sealed calculations of the web by the contractor. The web is not calculated.
+
+**Assumptions, stated in the tool:** the loads above, not the bracket inputs of OH1 to OH5; the formwork is in place when the grades are set (left out, as in the manual); at most two panels behind the one checked have their concrete, one ahead is empty (as in the manual); both pour directions are tried and the larger drop kept; the braces do not move; the web and the girder's torsional stiffness are neglected (the manual: about 10 % conservative); the bending of the brackets, the web's own deformation and the camber are not included.
+
+**Check cases (by hand; `tests/engine/sb-edge-drop.test.mjs`):**
+1. The manual's example (overhang 3.25 ft, bay 9.5 ft, 100 psf deck, 14 in flanges, d = 36 in): 90, 488 and 159 lb/ft on each flange, as published; drops 0.43 in (case 1) and 0.62 in (case 2) against 0.41 and 0.61 in published. Case 1's published machine deflections (0.124 and 0.090 in) are those of the 450 lb/ft written on its load sketch, not of the 488 lb/ft of its table; with 450 the app gives 0.41 in.
+2. 60 ft simple span, girders at 8 ft, overhang 3.25 ft, 8 1/2 in deck, PL 14 × 1 flanges, 21 × 1/2 web, braces at 20 ft, the end panel: d = 22 in = 1.833 ft
+   - T_o = 0.150(8.5/12)(3.25 − 0.583)(1.917) = 0.5431; T_i = 0.150(8.5/12)[(8 − 1.167)/2](0.583) = 0.2118 kip-ft/ft; q_c = (0.5431 − 0.2118)/1.833 = 0.1807 kip/ft
+   - q_s = (4.5/10)(3.25)/1.833 = 0.7977; q_ℓ = [0.030(3.25)²/2 + 0.075(4.25)]/1.833 = 0.2603 kip/ft
+   - I = 1(14)³/12 = 228.7 in⁴ each; δ of a uniform load over the panel, the next one empty: 5wL⁴/384EI − (wL²/16)L²/16EI: q_c: 0.0687 in; q_ℓ (20 ft): 0.0989 in; q_s over the middle 10 ft: 0.2192 in
+   - θ = 2(0.3868)/22 = 0.03517; Δ_e = 0.03517(39) = 1.371 in: 1.371/0.20 = 6.86 N.G. (before: not checked)
+
+**Saved data (§5):** none changes. OH1 to OH5 and GS14 to GS16 do not change (tested).
+
+**Changes:**
+```
+== apps/steel-bridge/engine/autodesign.js
+-        shear (GS11, GS16, GS18), constructibility (GS14–GS16, OH) and flange fatigue (GS17) checks at every station; the 6.10.2 proportion limits,
++        shear (GS11, GS16, GS18), constructibility (GS14–GS16, OH1–OH6) and flange fatigue (GS17) checks at every station; the 6.10.2 proportion limits,
++      // SBOHR (2026-12-29): OH6, each brace panel to the flange that moves more
++      if (CR.oh && !CR.oh.errors.length && CR.oh.drop) CR.oh.drop.rows.forEach(r => { const c = CR.oh.drop.check, s3 = a => a[0] + a[1] + a[2], o = { ...gm, mod: 'constructibility', tab: 'cn', id: c.id, title: c.title, r: r.drop / CR.oh.drop.lim, x: r.x, step: c.step, part: s3(r.t) >= s3(r.b) ? 'top' : 'bot' }; hits.push(o); take(o); });
+== apps/steel-bridge/engine/constructibility.js
++  /* ---------- OH6: the overhang's edge drop from the rotation of the exterior girder (SBOHR, 2026-12-29; engineer: another DOT's limit, named) ----------
++     Idaho Transportation Department Bridge Design Manual, December 2025: Arts. 6.10.3 and 6.10.3.4 (the drop at the overhang edge not over 0.20 in) and
++     the example of Appendix A6.1. The unfactored torsion of the loads added while the deck is placed is a couple of equal lateral loads on the two
++     flanges; each flange is a beam continuous over the braces (rigid supports); rotation = (δ_top + δ_bot)/d, d between the flange centers; drop =
++     rotation × overhang. One brace panel is checked at a time, at its middle, with the finishing machine there: at most two panels behind it (their
++     concrete placed) and one ahead (empty); both pour directions, the larger drop. The falsework is in place when the grades are set (left out).
++     dropLoads(o): o = { w (deck, ksf: overhang), wi (interior), OH, S, b (top flange, ft), d (ft) } → the lateral loads on each flange, kip/ft: qc
++       concrete (overhang less the interior bay's reaction at the flange edge), qs finishing machine, ql live load and walkway; T* the torsions (kip-ft/ft).
++     dropPanel(o): o = { L: [panel lengths, ft], i (the panel checked), top / bot: [[x0, x1, I in⁴]], qc, qs, ql, d (in) } → { t, b: [concrete,
++       machine, live] deflections (in) of each flange at the middle of panel i, th } with the shared beam engine (exact at its nodes). */
++  const ITD = { lim: 0.20, scr: 4.5, scrL: 10, qLL: 0.030, walk: 0.075, wx: 1, zone: 20, ref: 'Idaho DOT Bridge Design Manual (12/2025) Arts. 6.10.3, 6.10.3.4, A6.1' };
++  function dropLoads(o) {
++    const a = o.OH - o.b / 2, wo = o.w * a, ao = a / 2 + o.b / 2, wi = o.wi * (o.S - o.b) / 2, ai = o.b / 2, To = wo * ao, Ti = wi * ai, Ts = ITD.scr / ITD.scrL * o.OH, Tl = ITD.qLL * o.OH * o.OH / 2, Tw = ITD.walk * (o.OH + ITD.wx);
++    return { wo, ao, win: wi, ai, To, Ti, Ts, Tl, Tw, qc: (To - Ti) / o.d, qs: Ts / o.d, ql: (Tl + Tw) / o.d };
++  }
++  function dropPanel(o) {
++    const x = [0]; o.L.forEach(l => x.push(x[x.length - 1] + l)); const Lt = x[x.length - 1], c = (x[o.i] + x[o.i + 1]) / 2, zone = h => [Math.max(0, c - h / 2), Math.min(Lt, c + h / 2)];
++    const run = (sb, dist) => window.SharedMovingLoad.staticAnalysis({ spans: o.L, E: ES, sb, loads: { dist: [dist] }, stations: [c], hmax: Lt }).defl[0];
++    const f = sb => [run(sb, [o.fwd === false ? x[o.i] : 0, o.fwd === false ? Lt : x[o.i + 1], o.qc]), run(sb, [...zone(ITD.scrL), o.qs]), run(sb, [...zone(ITD.zone), o.ql])], sum = a => a[0] + a[1] + a[2], t = f(o.top), b = f(o.bot);
++    return { t, b, th: (sum(t) + sum(b)) / o.d };
++  }
++  /* edgeDrop(P, gi, braces, segs): every brace panel of an exterior girder. braces: the brace points (ft, the bearings among them), segs: its plates
++     (the design plates). The deck: the total thickness (an entered thickened overhang on the overhang side), w_c the concrete unit weight. Returns
++     { rows: [{ x0, x1, x, L, It, Ib, b, d, ...dropLoads, t, b_, th, drop, dir }], gov, check (OH6), lim, OH, S, steps } or null (no overhang data). */
++  function edgeDrop(P, gi, braces, segs) {
++    const xs = P.xs || {}, dk = P.deck || {}, wc = +(((P.materials || {}).concrete || {}).wc), MD = window.SBDModel, line = MD && MD.designLine ? MD.designLine(P, P.girders[gi]) : 0, nb = Math.round(+xs.nb), left = line === 0, OH = +(left ? xs.ohL : xs.ohR), bays = xs.bays || [], Sp = +(left ? bays[0] : bays[bays.length - 1]);
++    const ti = +dk.tdeck > 0 ? +dk.tdeck : +dk.ts, to = +dk.tOH > 0 ? +dk.tOH : ti, br = [...new Set((braces || []).map(v => +(+v).toFixed(3)))].sort((a, b) => a - b);
++    if (!(OH > 0) || !(Sp > 0) || !(wc > 0) || !(ti > 0) || br.length < 2 || !segs || !segs.length || !(line === 0 || line === nb - 1)) return null;
++    const at = x => plates(segs.find(q => x >= q.x0 - 1e-9 && x < q.x1) || segs[segs.length - 1]), I = (b, t) => t * b ** 3 / 12, n = br.length - 1;
++    const rows = []; for (let k = 0; k < n; k++) { const x0 = br[k], x1 = br[k + 1], x = (x0 + x1) / 2, s = at(x), d = s.D + (s.topT + s.botT) / 2, b = s.topB / 12; if (!(x1 - x0 > 0.01)) continue;
++      const Q = dropLoads({ w: wc * to / 12, wi: wc * ti / 12, OH, S: Sp, b, d: d / 12 });
++      const one = fwd => { const a = Math.max(0, k - (fwd ? 2 : 1)), e = Math.min(n, k + (fwd ? 2 : 3)), X = br.slice(a, e + 1), sb = f => { const cut = [...new Set([X[0], X[X.length - 1], ...segs.flatMap(q => [+q.x0, +q.x1])])].filter(v => v >= X[0] - 1e-9 && v <= X[X.length - 1] + 1e-9).sort((p, q) => p - q); return cut.slice(1).map((v, j) => [cut[j] - X[0], v - X[0], f(at((cut[j] + v) / 2))]); };
++        return { ...dropPanel({ L: X.slice(1).map((v, j) => v - X[j]), i: k - a, top: sb(p => I(p.topB, p.topT)), bot: sb(p => I(p.botB, p.botT)), qc: Q.qc, qs: Q.qs, ql: Q.ql, d, fwd }), fwd, nb: fwd ? k - a : e - 1 - k, na: fwd ? e - 1 - k : k - a }; };
++      const A = one(true), B = one(false), W1 = B.th > A.th + 1e-12 ? B : A; rows.push({ ...Q, ...W1, k, x0, x1, x, L: x1 - x0, It: I(s.topB, s.topT), Ib: I(s.botB, s.botT), p: s, bf: b, d, drop: W1.th * OH * 12 }); }
++    if (!rows.length) return null;
++    const gov = rows.reduce((a, r) => r.drop > a.drop + 1e-9 ? r : a, rows[0]);
++    const check = { id: 'OH6', key: 'drop', title: 'Overhang edge drop from the rotation of the exterior girder, Δ_e ≤ 0.20 in', ref: ITD.ref, demand: gov.drop, capacity: ITD.lim, ratio: gov.drop / ITD.lim, ok: gov.drop <= ITD.lim + 1e-9, inUse: true, unit: 'in', step: 'oh.drop.ok' };
++    const R = { rows, gov, check, lim: ITD.lim, OH, S: Sp, to, ti, wc, line }; Object.defineProperty(R, 'steps', { enumerable: false, configurable: true, get() { const st = dropWorked(R); Object.defineProperty(R, 'steps', { value: st, enumerable: false }); return st; } });
++    return R;
++  }
++  function dropWorked(R) {
++    const w = St().work('oh'), r = R.gov, ref = ITD.ref, dl = (id, s, q, v, I) => w.add({ id: `drop.d${id}`, label: `${s} flange: lateral deflection at the middle of the panel (concrete + finishing machine + live load)`, sym: `\\delta_{${id}}`, eq: '\\delta_{c} + \\delta_{s} + \\delta_{\\ell}', sub: `${n4(v[0])} + ${n4(v[1])} + ${n4(v[2])}`, value: v[0] + v[1] + v[2], unit: 'in', d: 4, ref,
++      note: `The flange as a beam continuous over the braces, rigid supports, I = t b³/12 = ${n2(I)} in⁴ at the middle of the panel (each plate's own I along it). Panels in the model: ${r.nb} behind (concrete on them), this one (${n2(r.L)} ft), ${r.na} ahead (empty). q_c on the panels behind and this one, q_s on the middle ${ITD.scrL} ft, q_ℓ on the middle ${ITD.zone} ft.` });
++    w.add({ id: 'drop.To', label: `Torsion of the overhang concrete, per foot (${n2(R.to)} in deck, from the flange tip to the deck edge)`, sym: 'T_{o}', eq: 'w_{c}\\,t_{o}\\left(OH - \\frac{b_{f}}{2}\\right)\\left(\\frac{OH - b_{f}/2}{2} + \\frac{b_{f}}{2}\\right)', sub: `${n3(R.wc)}(${n2(R.to)}/12)(${n2(R.OH)} - ${n3(r.bf / 2)})(${n3(r.ao)})`, value: r.To, unit: 'kip-ft/ft', d: 4, ref });
++    w.add({ id: 'drop.Ti', label: 'Torsion of the interior bay concrete, per foot: half the bay on the flange edge, against the overhang', sym: 'T_{i}', eq: 'w_{c}\\,t\\,\\frac{S - b_{f}}{2}\\,\\frac{b_{f}}{2}', sub: `${n3(R.wc)}(${n2(R.ti)}/12)\\frac{${n2(R.S)} - ${n3(r.bf)}}{2}(${n3(r.ai)})`, value: r.Ti, unit: 'kip-ft/ft', d: 4, ref });
++    w.add({ id: 'drop.qc', label: 'Lateral load on each flange: concrete', sym: 'q_{c}', eq: '\\frac{T_{o} - T_{i}}{d}', sub: `\\frac{${n4(r.To)} - ${n4(r.Ti)}}{${n3(r.d / 12)}}`, value: r.qc, unit: 'kip/ft', d: 4, ref, note: `d = ${n3(r.d)} in between the flange centers.` });
++    w.add({ id: 'drop.qs', label: `Lateral load on each flange: finishing machine, ${ITD.scr} kip a side over ${ITD.scrL} ft at the deck edge`, sym: 'q_{s}', eq: '\\frac{(P_{s}/10)\\,OH}{d}', sub: `\\frac{(${n2(ITD.scr)}/${ITD.scrL})(${n2(R.OH)})}{${n3(r.d / 12)}}`, value: r.qs, unit: 'kip/ft', d: 4, ref });
++    w.add({ id: 'drop.ql', label: 'Lateral load on each flange: live load 30 psf on the overhang, walkway 75 plf 1 ft outside the deck edge', sym: 'q_{\\ell}', eq: '\\frac{0.030\\,OH^{2}/2 + 0.075(OH + 1)}{d}', sub: `\\frac{0.030(${n2(R.OH)})^{2}/2 + 0.075(${n2(R.OH)} + 1)}{${n3(r.d / 12)}}`, value: r.ql, unit: 'kip/ft', d: 4, ref });
++    dl('t', 'Top', r.qc, r.t, r.It); dl('b', 'Bottom', r.qc, r.b, r.Ib);
++    w.add({ id: 'drop.th', label: 'Rotation of the girder', sym: '\\theta', eq: '\\frac{\\delta_{t} + \\delta_{b}}{d}', sub: `\\frac{${n4(r.t[0] + r.t[1] + r.t[2])} + ${n4(r.b[0] + r.b[1] + r.b[2])}}{${n3(r.d)}}`, value: r.th, unit: 'rad', d: 5, ref });
++    w.add({ id: 'drop.D', label: 'Drop of the overhang edge', sym: '\\Delta_{e}', eq: '\\theta\\,(12\\,OH)', sub: `${r.th.toFixed(5)}(12)(${n2(R.OH)})`, value: r.drop, unit: 'in', d: 3, ref });
++    w.add({ id: 'drop.ok', label: `Overhang edge drop against the ${n2(R.lim)} in limit`, sym: '\\Delta_{e}/0.20', eq: '\\frac{\\Delta_{e}}{0.20}', sub: `\\frac{${n3(r.drop)}}{${n2(R.lim)}}`, value: r.drop / R.lim, d: 3, ref, note: 'AASHTO LRFD and the RIDOT Bridge Design Manual (Art. 9.4.1.4, deflection and rotation of the exterior girder and the overhang tip) give no value; the limit and the method are the Idaho Transportation Department\'s.' });
++    return w.steps;
++  }
++  /* dropNotes(): the assumptions, for the tab card and the Report section */
++  function dropNotes() {
++    return [`OH6: the drop of the overhang edge as the exterior girder rotates during deck placement, limit 0.20 in: Idaho Transportation Department Bridge Design Manual, December 2025, Arts. 6.10.3 and 6.10.3.4, by the method of its Appendix A6.1. AASHTO LRFD and the RIDOT Bridge Design Manual (Art. 9.4.1.4) ask for the deflection and rotation to be checked and give no limit.`,
++      `Assumptions: unfactored loads, those of the manual's example: the deck concrete, a finishing machine of 4.5 kip a side over 10 ft at the deck edge, 30 psf on the overhang and a 75 plf walkway over 20 ft (not the bracket inputs above); the formwork is in place when the grades are set and is left out. The loads twist the girder as a couple on the flanges, each flange a beam continuous over the braces; the braces do not move; the web and the girder's torsional stiffness are neglected (conservative). The bending of the brackets, the web's own deformation where a bracket bears on it, and the camber are not included.`];
++  }
++
++  /* webText(q): SBOHR (2026-12-29): a bracket entered shorter than the girder bears on the web above the bottom flange: REVIEW, not calculated ('' otherwise) */
++  function webText(q) {
++    return q && q.lim != null && q.ent < q.lim - 0.01 ? `REVIEW: with h_b = ${n2(q.ent)} in the bracket's lower end bears on the web ${n2(q.lim - q.ent)} in above the bottom flange. AASHTO LRFD 10th Ed. C6.10.3.4.1 prefers brackets carried to the bottom flange; one on the web is acceptable if the web is not damaged, and the web's deformation adds to the drop of the deck edge. This app does not calculate the web for it: use full-depth brackets, or the contractor's calculations of the web (stated on the deck overhang sheet).` : '';
++  }
+-    if (opt.oh && opt.oh.rows && opt.oh.rows.length) { oh = overhang(opt.oh.rows, opt.oh.p, opt.oh.mat);
++    if (opt.oh && opt.oh.rows && opt.oh.rows.length) { oh = overhang(opt.oh.rows, opt.oh.p, opt.oh.mat); if (opt.oh.drop) oh.drop = opt.oh.drop;   // SBOHR: OH6
++    const dr = oh && !oh.errors.length ? oh.drop : null;   // SBOHR (2026-12-29): OH6, each panel in the span of its middle
++    const drO = r => { const ratio = r.drop / dr.lim; return { ratio, row: r, check: { ...dr.check, demand: r.drop, ratio, ok: ratio <= 1 + 1e-9 }, oh: true, drop: true }; };
++    if (dr) dr.rows.forEach(r => { const b = spans[spOf(r.x) - 1]; if (b && (!b.ohd || b.ohd.row.drop < r.drop)) b.ohd = drO(r); });
++    if (dr && (!govAll || dr.check.ratio > gr(govAll))) govAll = drO(dr.gov);
+-    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...oh0, hb: hbQ.hb, hbQ, gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) } } : null;   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
++    const oh = ext ? { rows: ohRowsAt(sup, env, locs), p: { ...oh0, hb: hbQ.hb, hbQ, gam: { dc: prj.G.cdc, cl: prj.G.ccl } }, mat: { Fyf: Math.min(mat.Fyt, mat.Fyb), Fyw: mat.Fyw, Fyt: mat.Fyt, Fyb: mat.Fyb, ...(mat.fyw ? { fyw: mat.fyw } : {}) }, drop: edgeDrop(P, gi, braces, segs) } : null;   // SBOHR: drop, OH6   // OHRH: Fyt, Fyb so that R_h is computed per row; ETAC: bracket γ = the deck placement factors (one source; P.constr.oh.gam kept, unused)
+-  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, hbUse, hbText, ohLoads, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
++  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, hbUse, hbText, ohLoads, ITD, dropLoads, dropPanel, edgeDrop, dropNotes, webText, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
+== apps/steel-bridge/engine/sheets.js
++    // SBOHR (2026-12-29): a bracket entered shorter than the girder bears on the web (engine/constructibility.js webText), not calculated here: stated for the
++    // contractor, in the clear space beside the web under the deck (the scale of the sheet kept); under the title where it does not fit there
++    if (hb0 < hbM - 0.01) { const t = `THE BRACKETS AS DESIGNED FOR (hb = ${dFI(hb0)}) BEAR ON THE GIRDER WEB ABOVE THE BOTTOM FLANGE. THE CONTRACTOR SHALL USE BRACKETS CARRIED TO THE BOTTOM FLANGE, OR SUBMIT SIGNED AND SEALED CALCULATIONS OF THE GIRDER WEB FOR THE BRACKET REACTIONS.`;
++      const b0 = D.bbox(iO), th = D.th ? D.th(0.8 * h) : 0.8 * h, x0 = Math.max(tf.b, bf.b) / 2 + 1.5 * h, y0 = -tf.t - 1.5 * h - th, Ls = wrapLines(t, th, 48 - x0), ok = 48 - x0 > 14 * th && y0 - (Ls.length - 1) * 1.5 * th > -tf.t - Dm + h;
++      (ok ? Ls : wrapLines(t, th, wW || Math.max(oh + 48, 60))).forEach((q, i) => D.text(ly.t, ok ? x0 : b0[0], (ok ? y0 : b0[1] - 2.4 * h) - i * 1.5 * th, 0.8 * h, q)); }
+== apps/steel-bridge/report/builders.js
+-    const keyOf = o => !o ? null : o.row.checks && o.row.conC ? K(oth(o) ? sca(o.row) : sc(o.row), o.check.step) : R.oh ? K(oc(o.row), o.check.step) : null;
++    const keyOf = o => !o ? null : o.drop ? K('cnohd', o.check.step) : o.row.checks && o.row.conC ? K(oth(o) ? sca(o.row) : sc(o.row), o.check.step) : R.oh ? K(oc(o.row), o.check.step) : null;
+-      tbl(['Span', 'Top flange in compression', 'Bottom flange in compression', 'Tension flange', 'Shear (GS16)', ...(R.oh ? ['Overhang OH1–OH4', 'OH5'] : [])], R.spans.map(s => [String(s.span), cell(s.top), cell(s.bot), cell(s.tens), cell(s.shear), ...(R.oh ? [cell(s.oh), cell(s.ohfl)] : [])])),
++      tbl(['Span', 'Top flange in compression', 'Bottom flange in compression', 'Tension flange', 'Shear (GS16)', ...(R.oh ? ['Overhang OH1–OH4', 'OH5', ...(R.oh.drop ? ['Edge drop OH6'] : [])] : [])], R.spans.map(s => [String(s.span), cell(s.top), cell(s.bot), cell(s.tens), cell(s.shear), ...(R.oh ? [cell(s.oh), cell(s.ohfl), ...(R.oh.drop ? [cell(s.ohd)] : [])] : [])])),
+-      B.src !== 'file' && window.SBDModel && window.SBDModel.isExtGirder ? note(((j, n, x) => `Overhang brackets (OH1–OH5, Art. 6.10.3.4, C6.10.3.4): checked on the exterior lines, G1 and G${n}, whatever their girder type; G${j + 1} is ${x ? 'exterior' : 'interior: not checked here'}.`)(window.SBDModel.designLine(B.P, B.P.girders[B.g]), Math.round(+(B.P.xs || {}).nb), window.SBDModel.isExtGirder(B.P, B.P.girders[B.g]))) : null,   // SBPOS (2026-12-29)
++      B.src !== 'file' && window.SBDModel && window.SBDModel.isExtGirder ? note(((j, n, x) => `Overhang brackets (OH1–OH5, Art. 6.10.3.4, C6.10.3.4) and the overhang edge drop (OH6): checked on the exterior lines, G1 and G${n}, whatever their girder type; G${j + 1} is ${x ? 'exterior' : 'interior: not checked here'}.`)(window.SBDModel.designLine(B.P, B.P.girders[B.g]), Math.round(+(B.P.xs || {}).nb), window.SBDModel.isExtGirder(B.P, B.P.girders[B.g]))) : null,   // SBPOS (2026-12-29)
+-      const hbT = O.p.hbQ && window.SBDConstr.hbText(O.p.hbQ);   // SBHB (2026-12-29): the bracket height used
+-      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [...(hbT ? [note(hbT)] : []), kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
++      const hbT = O.p.hbQ && window.SBDConstr.hbText(O.p.hbQ), wbT = O.p.hbQ ? window.SBDConstr.webText(O.p.hbQ) : '';   // SBHB (2026-12-29): the bracket height used
++      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [...(hbT ? [note(hbT)] : []), ...(wbT ? [note(wbT, true)] : []), kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
+-        ...O.rows.map(o => [checksTbl(o, oc(o)), gsteps('SBDConstrUI:x', oc(o), o.steps, { title: o.name })]).flat()])); }
++        ...O.rows.map(o => [checksTbl(o, oc(o)), gsteps('SBDConstrUI:x', oc(o), o.steps, { title: o.name })]).flat()]));
++      if (O.drop) { const E = O.drop, s3 = a => a[0] + a[1] + a[2];   // SBOHR (2026-12-29): OH6
++        subs.push(sub('ohd', 'Overhang edge drop from the rotation of the exterior girder (OH6)', [...window.SBDConstr.dropNotes().map(t => note(t)), checksTbl({ checks: [E.check], gov: E.check }, 'cnohd'),
++          tbl(['Brace panel (ft)', 'Length (ft)', 'Top flange I (in⁴)', 'Bottom flange I (in⁴)', '$\\delta_{t}$ (in)', '$\\delta_{b}$ (in)', '$\\theta$ (rad)', 'Edge drop (in)', 'Ratio'], E.rows.map(o => ({ cells: [`${f(o.x0, 2)} to ${f(o.x1, 2)}`, N(o.L, 2), N(o.It, 1), N(o.Ib, 1), N(s3(o.t), 3), N(s3(o.b), 3), N(o.th, 5), N(o.drop, 3), R3(o.drop / E.lim, o === E.gov ? K('cnohd', 'oh.drop.ok') : null)], cls: o === E.gov ? 'gov' : '' }))),
++          gsteps('SBDConstrUI:x', 'cnohd', E.steps, { title: `Worked: the governing panel, ${f(E.gov.x0, 2)} to ${f(E.gov.x1, 2)} ft` })])); } }
+== apps/steel-bridge/ui/constructibility.js
++    { key: 'ohd', title: 'OH6: drop of the overhang edge from the rotation of the exterior girder', ref: 'Idaho DOT Bridge Design Manual 6.10.3.4, A6.1', ids: /^oh\.drop\./, res: /^oh\.drop\.D$/ },   // SBOHR
+-    if (ext === false) h += `<p class="note" id="cn-ohext">Overhang brackets (OH1–OH5, AASHTO LRFD 10th Ed. Art. 6.10.3.4, C6.10.3.4): checked on the exterior girders only, G1 and G${Math.round(+(P.xs || {}).nb) || 'n'}. ${gLine(P, g)} is interior; choose an exterior line above the tab for the bracket inputs and checks.</p>`;
++    if (ext === false) h += `<p class="note" id="cn-ohext">Overhang brackets (OH1–OH5, AASHTO LRFD 10th Ed. Art. 6.10.3.4, C6.10.3.4) and the overhang edge drop (OH6): checked on the exterior girders only, G1 and G${Math.round(+(P.xs || {}).nb) || 'n'}. ${gLine(P, g)} is interior; choose an exterior line above the tab for the bracket inputs and checks.</p>`;
++      ${(() => { const t = window.SBDConstr.webText(window.SBDConstr.hbUse(P, g, oh)); return t ? `<div class="alert" id="cn-web">${window.SBDSub ? window.SBDSub.html(t) : esc(t)}</div>` : ''; })()/* SBOHR */}
+-      <p class="note">GirderDetail's Deck overhang defaults (common planning values; confirm against the contractor's brackets and finishing machine). ${gLine(P, g)} is an exterior line (G1 or G${Math.round(+(P.xs || {}).nb) || 'n'}), so its brackets are checked whatever its girder type; the inputs are the same for both exterior lines. The deck weight is factored by γ<sub>DC</sub>, all other bracket loads by the construction factor. The deck slab and overhang design are not part of this app; only the girder's flange lateral bending is checked.</p></div></section>`;
++      <p class="note">GirderDetail's Deck overhang defaults (common planning values; confirm against the contractor's brackets and finishing machine). ${gLine(P, g)} is an exterior line (G1 or G${Math.round(+(P.xs || {}).nb) || 'n'}), so its brackets are checked whatever its girder type; the inputs are the same for both exterior lines. The deck weight is factored by γ<sub>DC</sub>, all other bracket loads by the construction factor. The deck slab and overhang design are not part of this app; only the girder's flange lateral bending (OH1–OH5) and the drop of the overhang edge (OH6) are checked.</p></div></section>`;
+-      const cell = o => !o ? '<td>—</td>' : o.row.checks && o.row.conC ? `<td class="${cls(o.ratio)}" data-cnsel="${rows.indexOf(o.row)}"${oth(o) ? ' data-cncase="1"' : ''} title="${esc(o.check.id + ' ' + o.check.key + ' at ' + fmt(o.row.x, 2) + ' ft' + (o.row.alt ? `, ${sgn(o.cs)} M_DCc case` : ''))}">${rtx(o.check)}<br><span class="cn-na">${fmt(o.row.x, 2)} ft${o.row.alt ? `, ${sgn(o.cs)} case` : ''}</span></td>`
++      const cell = o => !o ? '<td>—</td>' : o.drop ? `<td class="${cls(o.ratio)}">${rtx(o.check)} <a class="wk" href="#st-oh.drop.ok">§</a><br><span class="cn-na">${fmt(o.row.x, 2)} ft</span></td>` : o.row.checks && o.row.conC ? `<td class="${cls(o.ratio)}" data-cnsel="${rows.indexOf(o.row)}"${oth(o) ? ' data-cncase="1"' : ''} title="${esc(o.check.id + ' ' + o.check.key + ' at ' + fmt(o.row.x, 2) + ' ft' + (o.row.alt ? `, ${sgn(o.cs)} M_DCc case` : ''))}">${rtx(o.check)}<br><span class="cn-na">${fmt(o.row.x, 2)} ft${o.row.alt ? `, ${sgn(o.cs)} case` : ''}</span></td>`
+-        <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Span</th><th>Top flange in compression (GS14, GS15 web)</th><th>Bottom flange in compression</th><th>Tension flange (GS15)</th><th>Shear (GS16)</th>${R.oh ? '<th>Overhang OH1–OH4</th><th>f<sub>ℓ</sub> ≤ 0.6F<sub>y</sub> (OH5)</th>' : ''}</tr></thead><tbody>
+-        ${R.spans.map(s => `<tr><td class="lft">${s.span}</td>${cell(s.top)}${cell(s.bot)}${cell(s.tens)}${cell(s.shear)}${R.oh ? cell(s.oh) + cell(s.ohfl) : ''}</tr>`).join('')}</tbody></table></div>
++        <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Span</th><th>Top flange in compression (GS14, GS15 web)</th><th>Bottom flange in compression</th><th>Tension flange (GS15)</th><th>Shear (GS16)</th>${R.oh ? '<th>Overhang OH1–OH4</th><th>f<sub>ℓ</sub> ≤ 0.6F<sub>y</sub> (OH5)</th>' + (R.oh.drop ? '<th>Overhang edge drop (OH6)</th>' : '') : ''}</tr></thead><tbody>
++        ${R.spans.map(s => `<tr><td class="lft">${s.span}</td>${cell(s.top)}${cell(s.bot)}${cell(s.tens)}${cell(s.shear)}${R.oh ? cell(s.oh) + cell(s.ohfl) + (R.oh.drop ? cell(s.ohd) : '') : ''}</tr>`).join('')}</tbody></table></div>
+-          ${q ? `<h4 class="sub">${esc(q.name)}</h4><div class="tscroll"><table class="tbl">${ckHead}<tbody>${ckRows(q.checks, q.gov)}</tbody></table></div>${stepsHtml(q.steps, undefined, q.checks)}` : ''}</div></section>`; }
++          ${q ? `<h4 class="sub">${esc(q.name)}</h4><div class="tscroll"><table class="tbl">${ckHead}<tbody>${ckRows(q.checks, q.gov)}</tbody></table></div>${stepsHtml(q.steps, undefined, q.checks)}` : ''}</div></section>`;
++        if (O.drop) { const E = O.drop, H = s => window.SBDSub ? window.SBDSub.html(s) : esc(s), s3 = a => fmt(a[0] + a[1] + a[2], 3);   // SBOHR (2026-12-29): OH6
++          h += `<section class="sec" id="cn-drop"><div class="secHead">Overhang edge drop from the rotation of the exterior girder (OH6)</div><div class="secBody">${window.SBDConstr.dropNotes().map(t => `<p class="note">${H(t)}</p>`).join('')}
++            <div class="tscroll"><table class="tbl">${ckHead.replace('AASHTO LRFD 10th Ed.', 'Reference')}<tbody>${ckRows([E.check], E.check)}</tbody></table></div>
++            <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Brace panel (ft)</th><th>Length (ft)</th><th>Top flange I (in⁴)</th><th>Bottom flange I (in⁴)</th><th>δ<sub>t</sub> (in)</th><th>δ<sub>b</sub> (in)</th><th>Rotation (rad)</th><th>Edge drop (in)</th><th>Ratio</th></tr></thead><tbody>
++            ${E.rows.map(o => `<tr${o === E.gov ? ' class="cn-gov"' : ''}><td class="lft">${fmt(o.x0, 2)} to ${fmt(o.x1, 2)}</td><td>${fmt(o.L, 2)}</td><td>${fmt(o.It, 1)}</td><td>${fmt(o.Ib, 1)}</td><td>${s3(o.t)}</td><td>${s3(o.b)}</td><td>${fmt(o.th, 5)}</td><td>${fmt(o.drop, 3)}</td><td class="${cls(o.drop / E.lim)}">${fmt(o.drop / E.lim, 3)}</td></tr>`).join('')}</tbody></table></div>
++            <p class="note">Worked: the governing panel, ${fmt(E.gov.x0, 2)} to ${fmt(E.gov.x1, 2)} ft.${E.check.ok ? '' : ' To reduce the drop: closer cross-frames or diaphragms, wider flanges, a smaller overhang, or temporary bracing between the girders shown on the plans (Idaho DOT Bridge Design Manual Art. 6.10.3).'}</p>${stepsHtml(E.steps, undefined, [E.check])}</div></section>`; } }
+```
+
+**How verified:** the new engine test (the two cases; wider flanges; each exterior line with its own overhang; none on an interior line; OH1 to OH5 the same with and without OH6; the Report, the notes, the sheet and its scale) and the browser test `steel-bridge-edge-drop.mjs`. Sheet baselines (`tests/baselines/dxf-sheets.json`, `dxf-sheets-off.json`): only the `oh` entries re-recorded; compared with origin/main, the note's text lines are the only entities added, none is removed or moved, and no scale changes. The other tests planned for the changed files pass.
