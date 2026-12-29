@@ -6,6 +6,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 
 - 2026-12-29 (SBSHT, found in a printed set; not changed): the constructibility check uses the entered bracket height h_b even where it is more than the depth from the deck soffit to the bottom of the web (the default 4'-6" on a 2 ft girder); the lateral bracket force is then too small. The Deck overhang sheet says so. On that bridge the deck placement ratio went 0.430 -> 0.440. Question: cap h_b at that depth, or a warning on the Constructibility tab?
 - 2026-12-29 (suggested to the engineer, not decided): on the plans, girder ends past the CL of bearing, a deck placement sequence sheet (the staging notes refer to one), a deck reinforcement plan, elevations (deck, haunch, seats), a bearing layout; a three-zone symmetric stud layout; north arrow, stationing and diaphragm marks on the framing plan; a RIDOT title block with a stamp space.
+- 2026-12-29 (SBEXC, limits of the new exterior girder capacity check, Art. 2.5.2.7.1): Auto design does not enforce it (a design with lighter exterior plates than the interior ones shows REVIEW on the Summary).
 
 ## Audit list (moved from PENDING.md §1a, 2026-12-03)
 

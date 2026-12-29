@@ -91,6 +91,15 @@
   const isDia = P => !!(P && W().SBDCrossframes && W().SBDCrossframes.cfDiaOn(P.crossframes || {}));
   const label = (c, P) => c && c.id === 'cf' && isDia(P) ? { ...c, head: 'Diaphragms', short: 'Diaphr.', what: 'CF10, CF11, CFD, CFE', grp: 'Diaphragms' } : c;
   const grpLabel = (grp, P) => grp === 'Cross-frames' && isDia(P) ? 'Diaphragms' : grp;
+  /* SBEXC (2026-12-29): xcapOf(list): Art. 2.5.2.7.1 (ui/extcap.js), one entry per exterior girder type whose steel is not that of every interior
+     girder type: { gi, label, st: 'pass' | 'review', ok, value (the smallest exterior / interior resistance), check, loc, step (its worked step on
+     the Flexure tab) }. No D/C ratio, not a column of the girder table: overall() counts each once. REVIEW, not FAIL, under 1.0: the article
+     leaves out a bridge that will not be widened. [] where the exterior lines carry an interior girder's steel (nothing to compare). */
+  function xcapOf(list) {
+    const X = W().SBDExtCap, seen = new Set(); if (!X) return [];
+    return (list || []).filter(G => G && G.xcap && !seen.has(G.gi) && seen.add(G.gi)).map(G => { const R = G.xcap, p = R.gov, k = p && ['gp', 'gn', 'gv'].filter(q => p[q]).sort((a, b) => p[a].k - p[b].k)[0];
+      return { gi: G.gi, label: G.label, st: R.ok ? 'pass' : 'review', ok: R.ok, r: null, value: X.value(R), check: 'Art. 2.5.2.7.1: exterior girder capacity not less than the interior girder\'s', loc: X.line(R), mod: 'Flexure', tab: 'flex', step: k ? `xc.${p.ii}.${k}.k` : null }; });
+  }
   const modOf = col => MODS.find(m => m.cols.includes(col));
   /* the Report's governing groups (report/builders.js model().gov[].grp) of each column */
   const GRP = { shear: /^Shear & stiffeners: (Web panels|Stations)$/, stiff: /^Shear & stiffeners: (Transverse|Bearing) stiffeners$/, fat: /^Fatigue & studs: (Fatigue details|Flanges, every station)$/,
@@ -103,7 +112,7 @@
     const t0 = Date.now(), want = { [k]: true };
     let B; try { B = W().SBDReportData.compute(P, gi, { src: 'tabs', want }); } catch (e) { return { k, err: { [k]: 'Calculation error: ' + (e && e.message) }, t: Date.now() - t0 }; }
     const part = { k, err: { ...B.err }, t: Date.now() - t0, custom: B.custom, src: B.src };
-    ['an', 'flex', 'rating', 'flexSame', 'c2', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'sup'].forEach(q => { if (B[q] !== undefined && B[q] !== null) part[q] = B[q]; });
+    ['an', 'flex', 'rating', 'flexSame', 'c2', 'xcap', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'sup'].forEach(q => { if (B[q] !== undefined && B[q] !== null) part[q] = B[q]; });
     if (k !== 'an' && k !== 'flex' && k !== 'spl') delete part.an;   // only the modules that read it (deflection; flexure's report rows)
     return part;
   }
@@ -133,6 +142,7 @@
     Object.values(parts || {}).forEach(p => { Object.assign(B.err, p.err || {}); if (p.custom) B.custom = p.custom; Object.keys(p).forEach(q => { if (!['k', 'err', 't', 'custom', 'src'].includes(q)) B[q] = p[q]; }); });
     out.err = { ...B.err };
     let M = null; try { M = W().SBDReportBuild.model(B, { detail: 'gov', cells: true }); } catch (e) { out.warn.push('Summary: the report model failed: ' + (e && e.message)); }
+    if (B.xcap && !B.xcap.same) out.xcap = B.xcap;   // SBEXC (2026-12-29): xcapOf()
     const gov = M ? M.gov : []; out.gov = gov;   // the Report's governing rows (the girder elevation figure, engine/tabgraphics-b.js summary)
     cols(P).forEach(c => {
       const m = modOf(c.id);
@@ -244,8 +254,10 @@
     // HYB-1 (2026-12-08): the Art. 6.10.1.3 minimum web yield strength of a hybrid project, once for the bridge (pass / fail), when a girder module has run
     const hyb = hybCell(P), hybIn = !!hyb && ran;
     if (hybIn) n[hyb.st] = (n[hyb.st] || 0) + 1;
+    // SBEXC (2026-12-29): the exterior girder capacity, Art. 2.5.2.7.1, once per exterior girder type whose steel is not the interior girders' (pass / review)
+    const xcap = xcapOf(list); xcap.forEach(q => { n[q.st]++; });
     const verdict = n.fail ? 'FAIL' : n.review ? 'REVIEW' : n.pass ? 'PASS' : '—';
-    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}), ...(hyb ? { hyb, hybIn } : {}) };
+    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}), ...(hyb ? { hyb, hybIn } : {}), ...(xcap.length ? { xcap } : {}) };
   }
   /* grpStat(list, grp): one chip of the left summary: the columns of a module group over every girder */
   function grpStat(list, grp) {
@@ -285,7 +297,7 @@
         if (!b || rank(x) > rank(b.x) || (rank(x) === 2 && rank(b.x) === 2 && (c.rf ? v < b.x.rf : gr(v) > gr(b.x.r)))) b = { x, j: q.j }; });
       if (b) out.cells[c.id] = { ...b.x, ln: b.j }; });
     const top = J.reduce((b, q) => { const r = Math.max(-Infinity, ...COLS.filter(c => !c.rf).map(c => { const x = q.G.cells[c.id]; return x && x.st !== 'notrun' && x.st !== 'na' ? gr(x.r) : -Infinity; })); return !b || r > b.r ? { q, r } : b; }, null);
-    out.gov = (top ? top.q.G : J[0].G).gov; out.govLine = top ? top.q.j : J[0].j; if (J[0].G.depth) out.depth = J[0].G.depth;   // F6: per girder type
+    out.gov = (top ? top.q.G : J[0].G).gov; out.govLine = top ? top.q.j : J[0].j; if (J[0].G.depth) out.depth = J[0].G.depth; { const x = J.find(q => q.G.xcap); if (x) out.xcap = x.G.xcap; }   // F6: per girder type
     const wl = new Map(); J.forEach(q => (q.G.warn || []).forEach(w => { if (!wl.has(w)) wl.set(w, []); wl.get(w).push(q.j); }));   // a warning of several lines listed once, with its lines
     wl.forEach((js, w) => out.warn.push(`${js.map(j => 'G' + (j + 1)).join(', ')}: ${w}`));
     J.forEach(q => { Object.entries(q.G.err || {}).forEach(([k, v]) => { if (!out.err[k]) out.err[k] = v; }); });
@@ -306,5 +318,5 @@
     const best = rs.slice().sort(cmp)[0];
     return { j: best.j, r: best.v.length ? best.v[0].r : NaN, col: best.v.length ? best.v[0].c.id : null, ratios: rs.map(q => ({ j: q.j, r: q.v.length ? q.v[0].r : NaN })) };
   }
-  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, md2On, MD2_COL, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, ownerItems, ownerGroup };
+  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, md2On, MD2_COL, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, xcapOf, ownerItems, ownerGroup };
 })();

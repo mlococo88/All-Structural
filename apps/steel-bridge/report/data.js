@@ -80,6 +80,8 @@
       // null (no B.c2) without it. Only with this project's analysis as the demands of the Flexure tab (the Shear tab's likewise for its part).
       if ((on('flex') || on('sum')) && src === 'analysis' && !cu('flex') && W().SBDFlexureUI.caseII) B.c2 = run('md2', () => { const f = W().SBDFlexureUI.caseII({ P, g, method: 'auto' }); if (!f) return null;
         const s = !cu('shear') && W().SBDShearUI && W().SBDShearUI.caseII ? W().SBDShearUI.caseII({ P, g }) : null; return { f, s }; });
+      // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's, Art. 2.5.2.7.1 (ui/extcap.js, the Flexure tab's card); null (no B.xcap) on a type with no exterior line
+      if ((on('flex') || on('sum')) && src === 'analysis' && W().SBDExtCap) { const q = run('xcap', () => W().SBDExtCap.check(P, g)); if (q) B.xcap = q; }
       if (on('shear') || on('sum')) B.shear = run('shear', () => W().SBDShearUI.build(cu('shear') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, pl } : { P, g, src: 'analysis' }));
       if (on('fat') || on('sum')) B.fat = run('fat', () => W().SBDFatigueUI.build(cu('fat') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, pl } : { P, g, src: 'analysis' }));
       if (on('cn') || on('sum')) B.cn = run('cn', () => W().SBDConstrUI.build(cu('cn') ? { P, g, src: 'custom' } : src === 'file' ? { P, g, src: 'file', pl, plName: B.plName } : { P, g, src: 'project' }));

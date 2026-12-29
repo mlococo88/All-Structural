@@ -222,6 +222,7 @@
     const I = inputs(ctx); if (I.err) { S.err = I.err; S.key = key(ctx); return; }   // SPERR2: the key of the run, so its error shows
     try { const R = window.SBDFlexure.girder(I.locs, I.prj, { supports: I.supports }); S.R = { ...R, what: I.what, custom: I.custom || null }; S.sel = R.gov ? R.rows.indexOf(R.gov) : 0; }
     catch (e) { S.err = 'Calculation error: ' + (e && e.message); }
+    S.XC = null; if (S.R && window.SBDExtCap && ['analysis', 'custom'].includes(ctx.src || srcOf(ctx))) S.XC = window.SBDExtCap.check(ctx.P, ctx.g || 0);   // SBEXC (2026-12-29): the exterior girder's capacity (Art. 2.5.2.7.1; ui/extcap.js)
     S.C2 = null; S.sel2 = null; if (S.R && (ctx.src || srcOf(ctx)) === 'analysis') try { S.C2 = caseII({ P: ctx.P, g: ctx.g, method: S.method }); } catch (e) { S.C2 = { err: 'MassDOT Case II: ' + (e && e.message) }; }   // MDSW2
     S.key = key(ctx);
   }
@@ -309,6 +310,7 @@
           ${window.SharedSteps.groupsHTML(groups('x', stepsOf(R, r)), { open: OPEN, item: (ST => q => stepLi(q, ST))(window.SBDSub.stepSt(window.SBDSub.rows(r.checks))) })}</div></section>`;
       }
       h += c2Card(S.C2, S.sel2);   // MDSW2: MassDOT 3.5.3.11 Case II (empty without it)
+      if (S.XC) h += window.SBDExtCap.card(S.XC);   // SBEXC (2026-12-29): only on a girder type with an exterior line
     }
     host.innerHTML = h;
     window.SharedSteps.wire(host, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });

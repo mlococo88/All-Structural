@@ -17,7 +17,7 @@ test('EXTOWN: built-in example, G1 raised: own values and governing method in th
   assert.equal(LD.ownText(m, 'V'), 'raised to interior; own value 0.8508 (rigid cross-section)');   // max(0.7750(0.9180), 0.8105)(1.0497)
   assert.equal(m.own.M, undefined); assert.equal(LD.ownText(m, 'M'), '');                            // own g_M 0.8105 > interior 0.7034
   const s = m.steps.find(q => /\.policy$/.test(q.id));
-  assert.match(s.note, /^g_V = 0\.9636 is the interior girder's factor: G1's own g_V = 0\.8508 \(rigid cross-section\)/); assert.match(s.note, /not an AASHTO requirement/);
+  assert.match(s.note, /^g_V = 0\.9636 is the interior girder's factor: G1's own g_V = 0\.8508 \(rigid cross-section\)/); assert.match(s.note, /Art\. 2\.5\.2\.7\.1 is a requirement on the exterior girder's load-carrying capacity \(checked on the Flexure tab\), not on its distribution factors/);   // SBEXC (2026-12-29); was "not an AASHTO requirement"
 });
 
 test('EXTOWN: no note with the setting off, nor on an interior girder', () => {
