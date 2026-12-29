@@ -42,7 +42,8 @@ test('SBSHT: no splice or transition notes without them; details numbered in ord
   const { B } = get(), all = B.sheets.map(s => texts(B, s.id).join(' ')).join(' '); assert.doesNotMatch(all, /SPLICE FILLER|COMPLETE FIELD SPLICES|AND FIELD SPLICE LOCATIONS|FLANGE BUTT SPLICES CJP|\(HEAVIEST\)/);
   const n = texts(B, 'std').map(t => t.match(/^(\d)\. [A-Z]+ [A-Z]+/)).filter(Boolean); assert.ok(n.length >= 7);
   ['5. CAMBER MEASUREMENT', '6. BEARING STIFFENERS AT SKEWED SUPPORTS', '7. WELD SYMBOLS'].forEach(h => assert.ok(texts(B, 'std').includes(h), h));
-  const e = B.sheets.filter(s => (s.ids || []).includes('gelev1')); assert.equal(e.length, 1); assert.ok(e[0].ids.includes('elev'));
+  // SBSET (2026-12-29): in the plans set (one elevation of girders with the same plates, tables by girder)
+  const { G, RS } = get(), PL = SH.build(G, RS, { paper: 'D', date: '2026-12-29', set: 'P' }), e = PL.sheets.filter(s => (s.ids || []).includes('gelev1')); assert.equal(e.length, 1); assert.ok(e[0].ids.includes('elev'));
   const s = join(B, 'summ'); assert.doesNotMatch(s, /_\(|\{\}/); assert.match(s, /FA1 LOAD-INDUCED FATIGUE/); assert.ok(!/FATIGUE, \.\.\./.test(s));
 });
 test('SBSHT: each elevation refers to the diagram sheet of its own girder; the connection plate label crosses no plate line', () => {

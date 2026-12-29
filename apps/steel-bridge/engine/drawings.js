@@ -382,6 +382,7 @@
   const bHit = (A, B) => A[0] < B[2] && A[2] > B[0] && A[1] < B[3] && A[3] > B[1];
   /* does the segment [a, b] enter the box B (Liang-Barsky clip)? */
   function sHit([a, b], B) {
+    if ((a[0] < B[0] && b[0] < B[0]) || (a[0] > B[2] && b[0] > B[2]) || (a[1] < B[1] && b[1] < B[1]) || (a[1] > B[3] && b[1] > B[3])) return false;   // SBSET: wholly on one side (the same answer, sooner)
     let t0 = 0, t1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1];
     for (const [p, q] of [[-dx, a[0] - B[0]], [dx, B[2] - a[0]], [-dy, a[1] - B[1]], [dy, B[3] - a[1]]]) {
       if (Math.abs(p) < 1e-12) { if (q < 0) return false; continue; }
@@ -554,7 +555,7 @@
     g.bear.forEach((bx, k) => { const bs = brgType(G, k), sp = +bs.sp || 0, np = Math.max(1, Math.round(+bs.np || 1)), grp = (np - 1) * sp;
       for (let q = 0; q < np; q++) { const x = X(bx) - grp / 2 + q * sp; [-1, 1].forEach(sg => D.line(ly.st, x + sg * (+bs.tp || 0.75) / 2, yB, x + sg * (+bs.tp || 0.75) / 2, yB + Dat(bx))); } });
     if (g.stiff.length) { const hid = D.ltype('HIDDEN'); g.stiff.forEach(x => D.line(ly.st, X(x), yB + Dat(x) * 0.06, X(x), yB + Dat(x), hid));
-      lab(X(g.stiff[0]) + 0.4 * h, yB + Dat(g.stiff[0]) * 0.4, h * 0.7, 'TRANS. STIFF. AS SHOWN (TYP.)', 0, { side: 2, lo: X(g.stiff[0]) - 8 * h, hi: X(g.stiff[0]) + 12 * h }); }
+      lab(X(g.stiff[0]) + 0.4 * h, yB + Dat(g.stiff[0]) * 0.4, h * 0.7, opt.typ && opt.typ.stiff ? 'TRANS. STIFF. (TYP.): SEE TABLE' : 'TRANS. STIFF. AS SHOWN (TYP.)', 0, { side: 2, lo: X(g.stiff[0]) - 8 * h, hi: X(g.stiff[0]) + 12 * h }); }
     // stud zones
     const yS = yTop + tmax + 4 * h;
     /* SBELB (2026-12-04): paper B (opt.compactH), where a zone's text is longer than its zone (the texts ran together into a black bar): the zones' ticks
@@ -562,7 +563,7 @@
        extension lines ran through it); otherwise (and on paper D) each zone's text over it */
     const zT = z => `${z.nr} STUDS @ ${dIn(z.p)}`, zOne = !!opt.compactH && g.studs.some(z => X_().str(zT(z)).length * 0.9 * 0.75 * h > X(z.s1) - X(z.s0) - 0.4 * h);
     g.studs.forEach(z => { const x1 = X(z.s0), x2 = X(z.s1); D.line(ly.sc, x1, yS, x2, yS); D.line(ly.sc, x1, yS - 0.4 * h, x1, yS + 0.4 * h); D.line(ly.sc, x2, yS - 0.4 * h, x2, yS + 0.4 * h);
-      if (!zOne) D.text(ly.t, (x1 + x2) / 2, yS + 0.4 * h, h * 0.75, zT(z), 1); });
+      if (!zOne) D.text(ly.t, (x1 + x2) / 2, yS + 0.4 * h, h * 0.75, opt.typ && opt.typ.zones ? `ZONE ${g.studs.indexOf(z) + 1}` : zT(z), 1); });   // SBSET: opt.typ.zones, zone names (the pitches differ among the girders drawn: in the table)
     if (!g.studs.length) D.text(ly.t, 0, yS, h * 0.75, 'STUD PITCH ZONES: NONE ENTERED (FATIGUE & STUDS INPUT TAB).');
     // SBELB (2026-12-04): bc, paper B with the labels placed clear (compactH): the FS mark beside the splice's extension line (centred on it, the line ran through it),
     // the span dimensions' extension lines from under the bottom-flange chain (they ran through its texts at a pier), the web depth written beside its dimension
@@ -600,12 +601,12 @@
         D.text(ly.t, q.j === 1 ? pick.c : q.j === 2 ? pick.c + q.w / 2 : pick.c - q.w / 2, pick.y, q.hh, q.t, q.j); sceneAdd(Sc, [pick.B], []); yLow = Math.min(yLow, pick.B[1]); }); }
     // SBELB (2026-12-04): opt.noteW (paper B): the steel note in lines no wider than noteW (it was 14.2 in long, wider than paper B's drawing area with the
     // tags left of the girder at every scale), the title raised by the added lines
-    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
+    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${opt.typ && opt.typ.note ? ' ' + opt.typ.note : ''}${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
     const NL = opt.noteW ? wrapW(nt, h * 0.8, opt.noteW) : [nt], up = (NL.length - 1) * 1.2 * h;
     NL.forEach((q, i) => D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h + up - i * 1.2 * h, h * 0.8, q));
     // MDSTY phase 5: the title and its scale under the elevation, centered on the girder (before: the title above the notes); the plate schedule under them
     const yTi = vtitle(D, ly.t, (Math.min(X(S[0].s0), X(g.bear[0])) + Math.max(X(Lg), X(g.bear[g.bear.length - 1]))) / 2, Math.min(D.bbox(i0)[1], yLow),
-      `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})`, v !== 1 ? { vk: D.k / v } : {});   // VEXEL: the exaggeration under the title (was: " - VERTICAL SCALE xv" in it)
+      opt.typ && opt.typ.title ? opt.typ.title : `GIRDER ${g.label} ELEVATION (${g.ext ? 'EXTERIOR' : 'INTERIOR'}; PLATES OF ${String((G.P.girders[g.pg] || {}).label || '').toUpperCase() || 'GIRDER ' + (g.pg + 1)})`, v !== 1 ? { vk: D.k / v } : {});   // VEXEL: the exaggeration under the title (was: " - VERTICAL SCALE xv" in it)
     // plate schedule (SBELB, 2026-12-04: its rows in schedOf; opt.noSched: left out, paper B, where the sheets put it on a sheet after the elevation)
     const sc = schedOf(G, g);
     if (!opt.noSched) table(D, ly.tb, 0, Math.min(yB - bmax - 12 * h, yLow - 1.3 * h, yTi - 1.3 * h),   // LDRO: compact, under the lowest label where that is lower; MDSTY phase 5: under the title
