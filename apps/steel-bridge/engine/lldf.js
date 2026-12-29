@@ -156,7 +156,7 @@
     if (o.M || o.V) m.own = o;
   }
   const ownText = (m, k) => (m.own && m.own[k] ? `raised to interior; own value ${n4(m.own[k].g)} (${m.own[k].how})` : '');
-  const ownNote = m => `${['M', 'V'].filter(k => m.own && m.own[k]).map(k => `g_${k} = ${n4(k === 'M' ? m.gM : m.gV)} is the interior girder's factor: ${m.label}'s own g_${k} = ${n4(m.own[k].g)} (${m.own[k].how}) is smaller and is raised to it.`).join(' ')} From the setting "Exterior not less than interior" = Yes (Loads & LLDF inputs), an owner or engineer policy, not an AASHTO requirement.`;
+  const ownNote = m => `${['M', 'V'].filter(k => m.own && m.own[k]).map(k => `g_${k} = ${n4(k === 'M' ? m.gM : m.gV)} is the interior girder's factor: ${m.label}'s own g_${k} = ${n4(m.own[k].g)} (${m.own[k].how}) is smaller and is raised to it.`).join(' ')} From the setting "Exterior not less than interior" = Yes (Loads & LLDF inputs), an owner or engineer policy. AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 is a requirement on the exterior girder's load-carrying capacity (checked on the Flexure tab), not on its distribution factors.`;
 
   /* MDSW (engineer's decision 2026-12-15; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case I, exterior sidewalk beam, the same
      method as lldf.html (LLMD I6, its anchor "LLMD (2026-12-01, I6)"): the HL-93 live load to the beam by the lever rule or the pile-cap

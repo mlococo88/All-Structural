@@ -66,7 +66,8 @@
     const gs = SU().gaStale ? SU().gaStale(P) : [], off = new Set(gs.flatMap(m => m.cols));   // GAU: the columns of the modules off and not current: no value, never the last values
     const list = P.girders.map((g, gi) => { const G = st.list[gi], O = prev[gi], lab = g.label || g.id || `G${gi + 1}`, cells = {}, old = {};
       COLS.forEach(c => { const q = G && G.cells[c.id]; if (off.has(c.id)) cells[c.id] = { st: 'notrun', tab: c.tab, off: true }; else if (q && q.st !== 'notrun') cells[c.id] = q; else if (O && O.cells[c.id] && O.cells[c.id].st !== 'notrun' && O.label === lab) { cells[c.id] = O.cells[c.id]; old[c.id] = true; } else cells[c.id] = { st: 'notrun', tab: c.tab }; });
-      return { gi, label: lab, cells, old, lines: G ? G.lines : null }; });   // lines: SB-2 PR 2 (the governing line shown)
+      const xc = off.has('flexStr') ? null : old.flexStr ? O.xcap : G && G.xcap;   // SBEXC (2026-12-29): the exterior girder capacity goes with the Flexure group (last values while out of date; none with its Auto-update off)
+      return { gi, label: lab, cells, old, lines: G ? G.lines : null, ...(xc ? { xcap: xc } : {}) }; });   // lines: SB-2 PR 2 (the governing line shown)
     return { st, list, gs };
   }
   function draw() {
@@ -106,7 +107,10 @@
         <span class="sdName">Deck slab</span><span class="sdVal">${g.r != null && isFinite(g.r) ? fmt(g.r, 3) : '—'} · bridge</span><span class="sdSt">${LBL[d.st] || ''}</span></a></div>`; })() : '')
       // HYB-1 (2026-12-08): the Art. 6.10.1.3 minimum web yield strength of a hybrid project (report/summary.js hybCell), a chip only for such a project
       + (ov.hyb ? (() => { const h = ov.hyb; return `<div class="sdChip sd-${h.st}" data-sdgrp="Hybrid"><span class="sdX"></span><a href="#" class="sdMain" data-sdgo="0|hyb" title="${esc(`${h.check} (${h.loc})`)}">
-        <span class="sdName">Hybrid web (6.10.1.3)</span><span class="sdVal">${h.ok ? 'OK' : 'N.G.'} · bridge</span><span class="sdSt">${LBL[h.st] || ''}</span></a></div>`; })() : '');
+        <span class="sdName">Hybrid web (6.10.1.3)</span><span class="sdVal">${h.ok ? 'OK' : 'N.G.'} · bridge</span><span class="sdSt">${LBL[h.st] || ''}</span></a></div>`; })() : '')
+      // SBEXC (2026-12-29): the exterior girder capacity, Art. 2.5.2.7.1 (report/summary.js xcapOf), a chip only where the exterior lines have their own steel
+      + (ov.xcap || []).map(q => `<div class="sdChip sd-${q.st}${list[q.gi].old.flexStr ? ' sdOldC' : ''}" data-sdgrp="Exterior"><span class="sdX"></span><a href="#" class="sdMain" data-sdgo="${q.gi}|xc" title="${esc(`${q.check} (${q.loc})`)}">
+        <span class="sdName">Ext. ≥ int. capacity</span><span class="sdVal">${q.value}${isFinite(+q.value) ? (+q.value < 1 ? ' < 1.0' : ' ≥ 1.0') : ''} · ${esc(q.label)}</span><span class="sdSt">${LBL[q.st] || ''}</span></a></div>`).join('');
     o.el.innerHTML = head + verdict + `<div id="sbDash">${chips}</div><p class="sdNote">Each chip: the governing value over every girder (ratio = demand / capacity, OK ≤ 1.0; RF OK ≥ 1.0), as on the <a href="#" data-sdtab="sum">Summary tab</a>. Click: its tab, girder and the card that works it.${window.SBDRating && window.SBDRating.BASIS ? ' ' + esc(window.SBDRating.BASIS.short) : ''}${P.fatigue && P.fatigue.ev && P.fatigue.ev.on === 'yes' ? ' Fatigue includes the remaining fatigue life (FA6, MBE 4th Ed. Section 7; fatigue-prone details only, 7.2.3).' : ''}</p>`
       + `<label class="sdAuto"><input type="checkbox" id="sbDashAuto"${D.auto ? ' checked' : ''}> Auto-refresh after an input change</label>`   // SBAR
       + `<p class="sdNote" id="sbDashGaNote">Auto-update (each card, on by default, kept in this browser): off, an input change does not recompute that check group; its card and tab show OUT OF DATE with Update now and the verdict reads NOT UPDATED, not PASS. Run all also updates it. The Report, Drawings, Auto design and hand-offs always compute every check fresh. Deflection off does not skip the girder analysis, which the other checks need. <a href="#" data-sdtab="sum">Summary tab</a>.</p>`;   // GAU

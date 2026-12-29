@@ -200,7 +200,7 @@
      girder's own value (engine/lldf.js ownText). rows: [where, member, g_V shown]. null when none is raised (or with the setting off). */
   function ownNt(rows) {
     const t = rows.flatMap(([at, m, v]) => (v ? ['M', 'V'] : ['M']).map(k => [k, window.SBDLldf.ownText(m, k)]).filter(q => q[1]).map(([k, x]) => `${at}, ${m.label}: g_${k} ${x}`));
-    return t.length ? note(`Exterior girders not less than the interior (setting "Exterior not less than interior" = Yes; an owner or engineer policy, not an AASHTO requirement). ${t.join('; ')}.`) : null;
+    return t.length ? note(`Exterior girders not less than the interior (setting "Exterior not less than interior" = Yes; an owner or engineer policy: Art. 2.5.2.7.1 is a requirement on the exterior girder's load-carrying capacity, compared in the Flexure section, not on its distribution factors). ${t.join('; ')}.`) : null;
   }
   function loads(B, X) {
     const R = B.loads, P = B.P, LD = window.SBDLoads, AN = window.SBDAnalysis, line = AN ? AN.lineOf(P, B.girder) : 0, all = X.detail === 'all', D = R.dead;
@@ -634,6 +634,15 @@
       // SBC2L (2026-12-29): with 'all' the table above links every location: their steps too, opened on demand (as 'every' for Strength I)
       if (all && C2.rows.length > 1) subs.push(sub('c2e', 'MassDOT 3.5.3.11 Case II (Strength II), every other location', C2.rows.filter(r => r !== G2).map(r => gsteps('SBDFlexureUI:x', sc2(r), r.stepsII, { lazy: true, title: `Case II, ${at(r, 2)}: ${r.gov ? `${r.gov.id} ${tt(r.gov.title)}, ratio ${f(r.gov.ratio, 3)}` : 'no strength check applies'}` }))));
       if (G2) X.gov.push({ mod: 'Flexure', grp: 'Flexure: MassDOT 3.5.3.11 Case II (Strength II)', check: `${G2.gov.id} ${tt(G2.gov.title)}`, loc: at(G2, 2), r: G2.gov.ratio, key: K(sc2(G2), G2.gov.step) }); }
+    // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's, Art. 2.5.2.7.1 (report/data.js B.xcap, the Flexure tab's card)
+    const XC = B.xcap, EC = window.SBDExtCap; if (XC && EC) subs.push(sub('xc', EC.TITLE, XC.same ? [note(`OK: ${EC.line(XC)} Placed as an interior girder, it has the same capacity (${EC.REF}).`)] : [...EC.NOTE.map(t => note(t)),
+      ...XC.pairs.flatMap(p => { if (p.err) return [note(`${EC.who(XC)} against ${EC.whoI(p)}: not evaluated (${p.err})`, true)];
+        const G5 = EC.steps(p, XC), un = k => (k === 'gv' ? 'kip' : 'kip-ft'), dc = { gp: p.dcP, gn: p.dcN, gv: p.dcV };
+        return [tbl(['Governing location', 'x (ft)', 'Interior girder', "Exterior girder's steel", 'Exterior / interior', 'Largest D/C as an interior girder', 'Status'], G5.map(g => ({ cells: [EC.LAB[g.k], N(g.q.x, 2), { t: `${f(g.q.i, 1)} ${un(g.k)}`, n: true }, { t: `${f(g.q.e, 1)} ${un(g.k)}`, n: true }, { t: f(g.q.k, 3), n: true, cls: g.q.k >= 1 - 1e-6 ? 'ok' : 'ng', key: K('xcap', `xc.${p.ii}.${g.k}.k`) }, N(dc[g.k], 3), g.q.k >= 1 - 1e-6 ? 'OK' : 'REVIEW'], cls: g.q.k >= 1 - 1e-6 ? '' : 'gov' })),
+          { caption: `${EC.who(XC)} against ${EC.whoI(p)}. Largest D/C: the exterior girder's steel under the interior girder's own Strength I moments (without $f_{\\ell}$) and shears, for information.` }),
+          p.miss ? note(`${p.miss} location(s) could not be evaluated.`, true) : null,
+          steps('xcap', G5.flatMap(g => g.steps), { title: 'Worked steps' }),
+          ...G5.map(g => gsteps(g.k === 'gv' ? 'loc' : 'SBDFlexureUI:x', `xcap@${p.ii}.${g.k}`, EC.worked(p, g.k), { lazy: X.detail === 'all', title: `${EC.LAB[g.k]}: the resistance of the exterior girder's steel in the interior girder's place, x = ${f(g.q.x, 2)} ft` }))]; })]));
     if (Gr.gov) X.gov.push({ mod: 'Flexure', grp: 'Flexure (Strength I, Service II, Fatigue I)', check: `${Gr.gov.gov.id} ${tt(Gr.gov.gov.title)}`, loc: /x = /.test(Gr.gov.name) ? Gr.gov.name : `${Gr.gov.name}, x = ${f(Gr.gov.x, 2)} ft`, r: Gr.gov.gov.ratio, key: K(scOf(Gr.gov), Gr.gov.gov.step) });
     return { title: 'Flexure', subs };
   }
@@ -1062,11 +1071,16 @@
     if (!X.ap) X.ap = { v: AN.applicability(P) };
     return X.ap.v;
   }
+  /* xcRow(B, X) (SBEXC, 2026-12-29): the Art. 2.5.2.7.1 row of the Summary and the Executive summary (report/summary.js xcapOf), linked to its step
+     when the Flexure section is written; null where the exterior lines carry an interior girder's steel or the type has no exterior line */
+  const xcRow = (B, X) => { const SM = window.SBDSummary, q = B.xcap && !B.xcap.same && SM && SM.xcapOf ? SM.xcapOf([{ gi: B.g, label: gName(B.girder), xcap: B.xcap }])[0] : null;
+    return q ? { ...q, key: q.step && B.flex && !B.flex.err && !X.cells && (!X.on || X.on('flex')) ? K('xcap', q.step) : null } : null; };
   function summary(B, X, built) {
     const rows = X.gov.map(q => q.rf != null
       ? { cells: [q.mod, q.check, q.loc, { t: `RF ${isFinite(q.rf) ? f(q.rf, 2) : '—'}`, n: true, cls: !isFinite(q.rf) ? '' : q.rf < 1 - 1e-9 ? 'ng' : q.rf < 1.1 ? 'hi' : 'ok', key: q.key }, isFinite(q.rf) ? (q.rf >= 1 - 1e-9 ? 'OK' : 'RF < 1') : '—'] }
       : { cells: [q.mod, q.check, q.loc, R3(q.r, q.key), q.status === 'warn' ? 'Warning' : q.status === 'review' ? 'REVIEW' : okT(q.r)], cls: q.r > 1 + 1e-9 && q.status !== 'review' ? 'gov' : '' });
     { const H = hybReq(B.P); if (H) rows.push({ cells: ['Hybrid girder', H.check, H.loc, { t: H.value, cls: H.ok ? 'ok' : 'ng', key: X.on('hyb') && !X.cells ? H.key : null }, H.ok ? 'OK' : 'NG'], cls: H.ok ? '' : 'gov' }); }   // HYB-1 (2026-12-08): the Art. 6.10.1.3 requirement (pass / fail, in the verdict)
+    { const q = xcRow(B, X); if (q) rows.push({ cells: ['Exterior girder', q.check, q.loc, { t: q.value, cls: q.ok ? 'ok' : 'ng', key: q.key }, q.ok ? 'OK' : 'REVIEW'], cls: '' }); }   // SBEXC (2026-12-29): Art. 2.5.2.7.1
     const errs = Object.entries(B.err).filter(([k]) => built.includes(k) || k === 'all');
     const top = X.gov.filter(q => q.rf == null && isFinite(q.r)).reduce((a, q) => (!a || q.r > a.r ? q : a), null);
     // F6 (2026-11-19): span-to-depth guidance, informational only (engine/autodesign.js depthFlag; not a check, not in any ratio or status)
@@ -1202,7 +1216,8 @@
     }
     X.gov.forEach(q => { if (q.mod === 'Flexure') return; rows.push({ cat: q.grp || q.mod, check: q.check, loc: q.loc, r: q.r, rf: q.rf, key: q.key, status: q.status }); });
     { const H = hybReq(B.P); if (H) rows.push({ cat: 'Hybrid girder: web material (Art. 6.10.1.3)', check: H.check, loc: H.loc, req: H.value, ok: H.ok, key: (!X.on || X.on('hyb')) ? H.key : null }); }   // HYB-1 (2026-12-08): a pass / fail requirement in the verdict (N.G.: FAIL)
-    const st = q => q.req != null ? (q.ok ? 'OK' : 'FAIL') : q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.status === 'review' ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';   // SBDLV: 'review' (an LL deflection over the optional criterion, no owner rule)
+    { const q = xcRow(B, X); if (q) rows.push({ cat: 'Exterior girder capacity (Art. 2.5.2.7.1)', check: q.check, loc: q.loc, req: q.value, ok: q.ok, rev: true, key: q.key }); }   // SBEXC (2026-12-29): under 1.0 is REVIEW
+    const st = q => q.req != null ? (q.ok ? 'OK' : q.rev ? 'REVIEW' : 'FAIL') : q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.status === 'review' ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';   // SBDLV: 'review' (an LL deflection over the optional criterion, no owner rule)
     let AP = null; try { AP = apOf(B.P, X); } catch (e) { AP = null; }   // SPD: apOf (before: SBDAnalysis.applicability(B.P) where loaded, else null)
     let DF = null; try { DF = window.SBDAutoDesign && window.SBDAutoDesign.depthFlag ? window.SBDAutoDesign.depthFlag(B.P, B.g) : null; } catch (e) { DF = null; }
     const nFail = rows.filter(q => st(q) === 'FAIL').length + (AP && AP.level === 'fail' ? 1 : 0), nRev = rows.filter(q => st(q) === 'REVIEW' || st(q) === 'Warning').length;
@@ -1666,6 +1681,7 @@
       return { cells: [c.head, chk(c, q), q.st === 'na' || q.st === 'notrun' ? '—' : gl(z.G, q), q.loc || '—', val(c, q, k), stT[q.st] || q.st, cnt(c), `[[tab:${c.tab}|${TABN[c.tab] || c.tab} tab]]`], cls: q.st === 'fail' ? 'gov' : '' }; }).filter(Boolean);
     if (ov.deckIn) ov.deck.cells.forEach(q => rows.push({ cells: [`Deck slab: ${q.id || 'inputs'}`, q.check, 'bridge deck', q.loc || '—', q.r != null ? { t: nf(q.r), n: true, cls: rc(q.r), key: 'per.g0' } : '—', stT[q.st] || q.st, '—', '[[tab:dk|Deck tab]]'], cls: q.st === 'fail' ? 'gov' : '' }));   // DK: the deck slab checks, once for the bridge
     if (ov.hybIn) { const h = ov.hyb; rows.push({ cells: ['Hybrid girder: web material (Art. 6.10.1.3)', h.check, 'bridge (the project\'s grades, every girder type)', h.loc, { t: h.value, cls: h.ok ? 'ok' : 'ng' }, stT[h.st] || h.st, '—', '[[tab:sec|Section properties tab]]'], cls: h.st === 'fail' ? 'gov' : '' }); }   // HYB-1 (2026-12-08): once for the bridge, pass / fail (N.G.: FAIL)
+    (ov.xcap || []).forEach(q => { const t = T.find(z => z.gi === q.gi); rows.push({ cells: ['Exterior girder capacity (Art. 2.5.2.7.1)', q.check, `Type: ${q.label}`, q.loc, { t: q.value, n: true, cls: q.ok ? 'ok' : 'ng', key: 'per.g' + (t ? t.us[0].k : 0) }, stT[q.st], '—', '[[tab:flex|Flexure tab]]'], cls: '' }); });   // SBEXC (2026-12-29)
     const out = [];   // not in the verdict
     T.forEach(t => { const D = t.S.depth; if (D) out.push(['Span-to-depth guidance (Art. 2.5.2.6.3, optional criteria)', t.S.label, D.flagged ? 'below optional AASHTO depth guidance' : 'meets the optional guidance', (D.rows || []).map(q => `${q.k}L = ${f(q.need, 2)} in vs ${f(q.have, 2)} in`).join('; ')]); });
     if (AP) AP.items.filter(q => q.level === 'warn' || q.level === 'note').forEach(q => out.push([`Applicability of the line-girder analysis (SA4): ${q.title}`, 'bridge', q.level === 'warn' ? 'WARNING' : 'NOTE', `${q.val}: ${q.msg}`]));

@@ -16998,3 +16998,109 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 **Check case:** "φ_fR_hF_yc" is φ_f R_h F_yc (before: φ_fR hF yc with the subscripts "fR", "hF", "yc"); "M_u ≤ φ_fR_ptM_yt" is M_u ≤ φ_f R_pt M_yt; "f_DL,compression", "P_fy, inner" and "x_{max}" as before.
 
 **How verified:** `tests/engine/sb-title-subs.test.mjs` (new) reads the ten patterns from the source and applies them to real titles; it fails without the fix.
+
+## SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's, AASHTO LRFD 10th Ed. Art. 2.5.2.7.1   [CALC: a new check; no existing value changes]
+
+**Request (engineer):** "I just thought that the exterior girder steel should be at least as strong as the interior"; then "Yes, add the capacity check and correct the note. But if its to accommodate a widening, then the effective flange width will change at that time, thats why I suggested just the steel section".
+
+**Provision (paraphrased):** Art. 2.5.2.7.1: unless a future widening is virtually inconceivable, the load-carrying capacity of an exterior beam is not less than that of an interior beam. A requirement on the resistance; it does not ask for a larger live load distribution factor. Art. 4.6.2.2.1 (p. 4-33) repeats it, except as Art. 2.5.2.7.1 permits: whatever the method of analysis, exterior girders do not have less resistance than an interior beam. Both read in the engineer's copy of the 10th Ed. The RIDOT Bridge Design Manual (April 2026) has no rule that raises the exterior girder's live load factors to the interior ones (2.4.2.7, future widening: girders of similar size and stiffness preferred).
+
+**Before:** no such check. The setting "Exterior not less than interior" (Loads & LLDF, raises the exterior factors to the interior ones) was described as "an owner or engineer policy, not an AASHTO requirement". The setting, its default and the factors are unchanged.
+
+**After:** new file `apps/steel-bridge/ui/extcap.js` (`window.SBDExtCap`; the file is the code to re-apply). For a girder type on an exterior line, against each other type that has an interior line:
+- The exterior type's plates (and its own per-bay stiffener entries) are put in the interior girder's place: that line's b_eff, brace points, M_u, V_u and web panels. Today's narrower exterior deck width is not counted against it (the engineer's point). The deck stays, because in positive flexure the bottom flange works with it.
+- Both girders go through the Flexure and the Shear & stiffeners tabs' own `build()`, with no f_ℓ. M_r = |M_u| / (largest D/C of GS6 to GS9 in use): φ_fM_n for a compact section; for a check in stress, the moment that brings it to its limit with every load grown in proportion. V_r = φ_vV_n.
+- k_M = M_r,ext / M_r,int over the positive and the negative locations, k_V = V_r,ext / V_r,int; the smallest of each ≥ 1.0. Every analysis station and 0.01 ft either side of every plate change of either girder.
+- The same steel as every interior type: met, one line, nothing calculated or counted.
+- Under 1.0: REVIEW, not FAIL (whether the bridge can be widened is the engineer's judgement). Counted once per exterior type in the Summary verdict; never in the governing D/C; not in Auto design.
+
+**Shown:** Flexure tab, card "Exterior girder capacity" (exterior types only), with the worked steps; the same in the Report's Flexure section, linked from the Summary of governing ratios and the Executive summary; Summary tab card and a chip in the left check summary, only where the exterior lines have their own steel. The assumptions are notes on the card and in the Report.
+
+**Check case (by hand; `tests/engine/sb-ext-cap.test.mjs`):** 60 ft simple span, 5 girders at 8 ft (interior b_eff 96 in), t_s 8 in, haunch 2 in, f'c 4 ksi, F_y 50 ksi, webs unstiffened. Interior: PL 1×14, 24×1/2, PL 1 1/4×14. Exterior: PL 1×14, 24×7/16, PL 1 1/2×14.
+- Interior: steel 700 + 600 + 875 = 2,175 kip < 0.85(4)(96)(8) = 2,611.2 kip, PNA in the slab: D_p = 8(2,175/2,611.2) = 6.664 in, D_t = steel 26.25 + haunch 2 + slab 8 = 36.25 in. M_p = [6.664²(2,611.2)/16 + 700(3.836) + 600(16.336) + 875(28.961)]/12 = 3,756.3 kip-ft. M_n = 3,756.3[1.07 − 0.7(6.664/36.25)] = 3,535.9 kip-ft (Eq. 6.10.7.1.2-2).
+- Exterior plates, same deck: 2,275 kip, D_p = 6.970 in, D_t = 36.50 in, M_p = 4,086.2, M_n = 4,086.2[1.07 − 0.7(6.970/36.50)] = 3,826.0 kip-ft.
+- k_M = 3,826.0/3,535.9 = 1.082: OK.
+- Shear, C = 1.0 (D/t_w 48 and 54.9 ≤ 60.3): 0.58(50)(24)(0.5) = 348.0 kip; 0.58(50)(24)(0.4375) = 304.5 kip. k_V = 0.875 < 1.0: REVIEW.
+- Before: nothing shown. After: REVIEW, 0.875 (shear).
+
+**Changes to the existing files:**
+
+```
+== apps/steel-bridge/engine/lldf.js
+-  const ownNote = m => `${['M', 'V'].filter(k => m.own && m.own[k]).map(k => `g_${k} = ${n4(k === 'M' ? m.gM : m.gV)} is the interior girder's factor: ${m.label}'s own g_${k} = ${n4(m.own[k].g)} (${m.own[k].how}) is smaller and is raised to it.`).join(' ')} From the setting "Exterior not less than interior" = Yes (Loads & LLDF inputs), an owner or engineer policy, not an AASHTO requirement.`;
++  const ownNote = m => `${['M', 'V'].filter(k => m.own && m.own[k]).map(k => `g_${k} = ${n4(k === 'M' ? m.gM : m.gV)} is the interior girder's factor: ${m.label}'s own g_${k} = ${n4(m.own[k].g)} (${m.own[k].how}) is smaller and is raised to it.`).join(' ')} From the setting "Exterior not less than interior" = Yes (Loads & LLDF inputs), an owner or engineer policy. AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 is a requirement on the exterior girder's load-carrying capacity (checked on the Flexure tab), not on its distribution factors.`;
+== apps/steel-bridge/index.html
++    'ui/extcap.js',   // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's (Art. 2.5.2.7.1; the Flexure tab's card, the Report, the Summary)
+== apps/steel-bridge/report/builders.js
+-    return t.length ? note(`Exterior girders not less than the interior (setting "Exterior not less than interior" = Yes; an owner or engineer policy, not an AASHTO requirement). ${t.join('; ')}.`) : null;
++    return t.length ? note(`Exterior girders not less than the interior (setting "Exterior not less than interior" = Yes; an owner or engineer policy: Art. 2.5.2.7.1 is a requirement on the exterior girder's load-carrying capacity, compared in the Flexure section, not on its distribution factors). ${t.join('; ')}.`) : null;
++    // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's, Art. 2.5.2.7.1 (report/data.js B.xcap, the Flexure tab's card)
++    const XC = B.xcap, EC = window.SBDExtCap; if (XC && EC) subs.push(sub('xc', EC.TITLE, XC.same ? [note(`OK: ${EC.line(XC)} Placed as an interior girder, it has the same capacity (${EC.REF}).`)] : [...EC.NOTE.map(t => note(t)),
++      ...XC.pairs.flatMap(p => { if (p.err) return [note(`${EC.who(XC)} against ${EC.whoI(p)}: not evaluated (${p.err})`, true)];
++        const G5 = EC.steps(p, XC), un = k => (k === 'gv' ? 'kip' : 'kip-ft'), dc = { gp: p.dcP, gn: p.dcN, gv: p.dcV };
++        return [tbl(['Governing location', 'x (ft)', 'Interior girder', "Exterior girder's steel", 'Exterior / interior', 'Largest D/C as an interior girder', 'Status'], G5.map(g => ({ cells: [EC.LAB[g.k], N(g.q.x, 2), { t: `${f(g.q.i, 1)} ${un(g.k)}`, n: true }, { t: `${f(g.q.e, 1)} ${un(g.k)}`, n: true }, { t: f(g.q.k, 3), n: true, cls: g.q.k >= 1 - 1e-6 ? 'ok' : 'ng', key: K('xcap', `xc.${p.ii}.${g.k}.k`) }, N(dc[g.k], 3), g.q.k >= 1 - 1e-6 ? 'OK' : 'REVIEW'], cls: g.q.k >= 1 - 1e-6 ? '' : 'gov' })),
++          { caption: `${EC.who(XC)} against ${EC.whoI(p)}. Largest D/C: the exterior girder's steel under the interior girder's own Strength I moments (without $f_{\\ell}$) and shears, for information.` }),
++          p.miss ? note(`${p.miss} location(s) could not be evaluated.`, true) : null,
++          steps('xcap', G5.flatMap(g => g.steps), { title: 'Worked steps' }),
++          ...G5.map(g => gsteps(g.k === 'gv' ? 'loc' : 'SBDFlexureUI:x', `xcap@${p.ii}.${g.k}`, EC.worked(p, g.k), { lazy: X.detail === 'all', title: `${EC.LAB[g.k]}: the resistance of the exterior girder's steel in the interior girder's place, x = ${f(g.q.x, 2)} ft` }))]; })]));
++  /* xcRow(B, X) (SBEXC, 2026-12-29): the Art. 2.5.2.7.1 row of the Summary and the Executive summary (report/summary.js xcapOf), linked to its step
++     when the Flexure section is written; null where the exterior lines carry an interior girder's steel or the type has no exterior line */
++  const xcRow = (B, X) => { const SM = window.SBDSummary, q = B.xcap && !B.xcap.same && SM && SM.xcapOf ? SM.xcapOf([{ gi: B.g, label: gName(B.girder), xcap: B.xcap }])[0] : null;
++    return q ? { ...q, key: q.step && B.flex && !B.flex.err && !X.cells && (!X.on || X.on('flex')) ? K('xcap', q.step) : null } : null; };
++    { const q = xcRow(B, X); if (q) rows.push({ cells: ['Exterior girder', q.check, q.loc, { t: q.value, cls: q.ok ? 'ok' : 'ng', key: q.key }, q.ok ? 'OK' : 'REVIEW'], cls: '' }); }   // SBEXC (2026-12-29): Art. 2.5.2.7.1
+-    const st = q => q.req != null ? (q.ok ? 'OK' : 'FAIL') : q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.status === 'review' ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';   // SBDLV: 'review' (an LL deflection over the optional criterion, no owner rule)
++    { const q = xcRow(B, X); if (q) rows.push({ cat: 'Exterior girder capacity (Art. 2.5.2.7.1)', check: q.check, loc: q.loc, req: q.value, ok: q.ok, rev: true, key: q.key }); }   // SBEXC (2026-12-29): under 1.0 is REVIEW
++    const st = q => q.req != null ? (q.ok ? 'OK' : q.rev ? 'REVIEW' : 'FAIL') : q.rf != null ? (!isFinite(q.rf) ? 'REVIEW' : q.rf < 1 - 1e-9 ? 'FAIL' : 'OK') : !isFinite(q.r) ? 'REVIEW' : q.status === 'review' ? 'REVIEW' : q.r > 1 + 1e-9 ? 'FAIL' : q.status === 'warn' ? 'Warning' : 'OK';   // SBDLV: 'review' (an LL deflection over the optional criterion, no owner rule)
++    (ov.xcap || []).forEach(q => { const t = T.find(z => z.gi === q.gi); rows.push({ cells: ['Exterior girder capacity (Art. 2.5.2.7.1)', q.check, `Type: ${q.label}`, q.loc, { t: q.value, n: true, cls: q.ok ? 'ok' : 'ng', key: 'per.g' + (t ? t.us[0].k : 0) }, stT[q.st], '—', '[[tab:flex|Flexure tab]]'], cls: '' }); });   // SBEXC (2026-12-29)
+== apps/steel-bridge/report/data.js
++      // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's, Art. 2.5.2.7.1 (ui/extcap.js, the Flexure tab's card); null (no B.xcap) on a type with no exterior line
++      if ((on('flex') || on('sum')) && src === 'analysis' && W().SBDExtCap) { const q = run('xcap', () => W().SBDExtCap.check(P, g)); if (q) B.xcap = q; }
+== apps/steel-bridge/report/summary.js
++  /* SBEXC (2026-12-29): xcapOf(list): Art. 2.5.2.7.1 (ui/extcap.js), one entry per exterior girder type whose steel is not that of every interior
++     girder type: { gi, label, st: 'pass' | 'review', ok, value (the smallest exterior / interior resistance), check, loc, step (its worked step on
++     the Flexure tab) }. No D/C ratio, not a column of the girder table: overall() counts each once. REVIEW, not FAIL, under 1.0: the article
++     leaves out a bridge that will not be widened. [] where the exterior lines carry an interior girder's steel (nothing to compare). */
++  function xcapOf(list) {
++    const X = W().SBDExtCap, seen = new Set(); if (!X) return [];
++    return (list || []).filter(G => G && G.xcap && !seen.has(G.gi) && seen.add(G.gi)).map(G => { const R = G.xcap, p = R.gov, k = p && ['gp', 'gn', 'gv'].filter(q => p[q]).sort((a, b) => p[a].k - p[b].k)[0];
++      return { gi: G.gi, label: G.label, st: R.ok ? 'pass' : 'review', ok: R.ok, r: null, value: X.value(R), check: 'Art. 2.5.2.7.1: exterior girder capacity not less than the interior girder\'s', loc: X.line(R), mod: 'Flexure', tab: 'flex', step: k ? `xc.${p.ii}.${k}.k` : null }; });
++  }
+-    ['an', 'flex', 'rating', 'flexSame', 'c2', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'sup'].forEach(q => { if (B[q] !== undefined && B[q] !== null) part[q] = B[q]; });
++    ['an', 'flex', 'rating', 'flexSame', 'c2', 'xcap', 'shear', 'fat', 'cn', 'frm', 'spl', 'wd', 'sup'].forEach(q => { if (B[q] !== undefined && B[q] !== null) part[q] = B[q]; });
++    if (B.xcap && !B.xcap.same) out.xcap = B.xcap;   // SBEXC (2026-12-29): xcapOf()
++    // SBEXC (2026-12-29): the exterior girder capacity, Art. 2.5.2.7.1, once per exterior girder type whose steel is not the interior girders' (pass / review)
++    const xcap = xcapOf(list); xcap.forEach(q => { n[q.st]++; });
+-    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}), ...(hyb ? { hyb, hybIn } : {}) };
++    return { n, top, low, nan, byCol, verdict, gov: top || low, ...(deck ? { deck, deckIn } : {}), ...(hyb ? { hyb, hybIn } : {}), ...(xcap.length ? { xcap } : {}) };
+-    out.gov = (top ? top.q.G : J[0].G).gov; out.govLine = top ? top.q.j : J[0].j; if (J[0].G.depth) out.depth = J[0].G.depth;   // F6: per girder type
++    out.gov = (top ? top.q.G : J[0].G).gov; out.govLine = top ? top.q.j : J[0].j; if (J[0].G.depth) out.depth = J[0].G.depth; { const x = J.find(q => q.G.xcap); if (x) out.xcap = x.G.xcap; }   // F6: per girder type
+-  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, md2On, MD2_COL, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, ownerItems, ownerGroup };
++  window.SBDSummary = { govLine, units, merge, weight, MODS, COLS, ALL, cols, vehOn, md2On, MD2_COL, GROUPS, run, cells, overall, grpStat, modOf, FLEX_CLS, label, grpLabel, deckOf, DECK_COL, DECK_G, hybCell, xcapOf, ownerItems, ownerGroup };
+== apps/steel-bridge/ui/dash.js
+-      return { gi, label: lab, cells, old, lines: G ? G.lines : null }; });   // lines: SB-2 PR 2 (the governing line shown)
++      const xc = off.has('flexStr') ? null : old.flexStr ? O.xcap : G && G.xcap;   // SBEXC (2026-12-29): the exterior girder capacity goes with the Flexure group (last values while out of date; none with its Auto-update off)
++      return { gi, label: lab, cells, old, lines: G ? G.lines : null, ...(xc ? { xcap: xc } : {}) }; });   // lines: SB-2 PR 2 (the governing line shown)
+-        <span class="sdName">Hybrid web (6.10.1.3)</span><span class="sdVal">${h.ok ? 'OK' : 'N.G.'} · bridge</span><span class="sdSt">${LBL[h.st] || ''}</span></a></div>`; })() : '');
++        <span class="sdName">Hybrid web (6.10.1.3)</span><span class="sdVal">${h.ok ? 'OK' : 'N.G.'} · bridge</span><span class="sdSt">${LBL[h.st] || ''}</span></a></div>`; })() : '')
++      // SBEXC (2026-12-29): the exterior girder capacity, Art. 2.5.2.7.1 (report/summary.js xcapOf), a chip only where the exterior lines have their own steel
++      + (ov.xcap || []).map(q => `<div class="sdChip sd-${q.st}${list[q.gi].old.flexStr ? ' sdOldC' : ''}" data-sdgrp="Exterior"><span class="sdX"></span><a href="#" class="sdMain" data-sdgo="${q.gi}|xc" title="${esc(`${q.check} (${q.loc})`)}">
++        <span class="sdName">Ext. ≥ int. capacity</span><span class="sdVal">${q.value}${isFinite(+q.value) ? (+q.value < 1 ? ' < 1.0' : ' ≥ 1.0') : ''} · ${esc(q.label)}</span><span class="sdSt">${LBL[q.st] || ''}</span></a></div>`).join('');
+== apps/steel-bridge/ui/flexure.js
++    S.XC = null; if (S.R && window.SBDExtCap && ['analysis', 'custom'].includes(ctx.src || srcOf(ctx))) S.XC = window.SBDExtCap.check(ctx.P, ctx.g || 0);   // SBEXC (2026-12-29): the exterior girder's capacity (Art. 2.5.2.7.1; ui/extcap.js)
++      if (S.XC) h += window.SBDExtCap.card(S.XC);   // SBEXC (2026-12-29): only on a girder type with an exterior line
+== apps/steel-bridge/ui/summary.js
++    if (id === 'xc') { const X0 = cx || S.ctx, G0 = S.list[gi], q = G0 ? SM().xcapOf([G0])[0] : null; if (X0) { X0.goto('flex', gi); focus({ tab: 'flex', step: q && q.step }); } return; }   // SBEXC (2026-12-29): the exterior girder capacity card of the Flexure tab
++    // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's (Art. 2.5.2.7.1), only where the exterior lines have their own steel
++    if (ov.xcap) h += `<section class="sec" id="sum-xcap"><div class="secHead">Exterior girder capacity (AASHTO LRFD 10th Ed. Art. 2.5.2.7.1)</div><div class="secBody">${ov.xcap.map(q => `<p><span class="sum-badge ${q.st}">${q.ok ? 'OK' : 'REVIEW'}</span> ${esc(q.loc)}; smallest exterior / interior resistance <b>${q.value}</b> — <a href="#" data-sumgo="${q.gi}|xc">Flexure tab, Exterior girder capacity card</a>.</p>`).join('')}<p class="note">The exterior girder's steel in the interior girder's place (its deck width, bracing and loads) must have at least the interior girder's moment and shear resistance, unless the bridge will not be widened. Counted once for each exterior girder type in the verdict above: under 1.0 is REVIEW, not FAIL. It is a comparison of resistances, not a demand / capacity ratio.</p></div></section>`;
+== apps/steel-bridge/ui/tips.js
+-    { id: 'i_xs.lldf.extMin', h: 'Exterior not less than interior', t: 'Yes raises the exterior girder\'s moment and shear distribution factors to the interior girder\'s where those are larger (an owner or engineer policy, not an AASHTO requirement).', u: '—', d: 'No', w: 'Distribution factors of the exterior girders (Loads & LLDF tab, marked "raised to interior").', r: 'Policy; the factors themselves: ' + L + ' Art. 4.6.2.2' },
++    { id: 'i_xs.lldf.extMin', h: 'Exterior not less than interior', t: 'Yes raises the exterior girder\'s moment and shear distribution factors to the interior girder\'s where those are larger (an owner or engineer policy). AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 asks for something else: that the exterior girder\'s load-carrying capacity be not less than the interior girder\'s. That is checked on the Flexure tab whatever is chosen here.', u: '—', d: 'No', w: 'Distribution factors of the exterior girders (Loads & LLDF tab, marked "raised to interior").', r: 'Policy; the factors themselves: ' + L + ' Art. 4.6.2.2' },
+== tests/engine/gfx-fixture.mjs
+-  'engine/constructibility.js', 'engine/splices.js', 'engine/rating.js', 'engine/welds.js', 'ui/flexure.js', 'ui/loads.js', 'ui/shear.js', 'ui/fatigue.js', 'ui/framing.js', 'ui/rating.js', 'ui/splices.js', 'ui/welds.js',
++  'engine/constructibility.js', 'engine/splices.js', 'engine/rating.js', 'engine/welds.js', 'ui/flexure.js', 'ui/loads.js', 'ui/shear.js', 'ui/fatigue.js', 'ui/framing.js', 'ui/rating.js', 'ui/extcap.js', 'ui/splices.js', 'ui/welds.js',
+== tests/engine/sb-ext-own.test.mjs
+-  assert.match(s.note, /^g_V = 0\.9636 is the interior girder's factor: G1's own g_V = 0\.8508 \(rigid cross-section\)/); assert.match(s.note, /not an AASHTO requirement/);
++  assert.match(s.note, /^g_V = 0\.9636 is the interior girder's factor: G1's own g_V = 0\.8508 \(rigid cross-section\)/); assert.match(s.note, /Art\. 2\.5\.2\.7\.1 is a requirement on the exterior girder's load-carrying capacity \(checked on the Flexure tab\), not on its distribution factors/);   // SBEXC (2026-12-29); was "not an AASHTO requirement"
+```
+
+**How verified:** `tests/engine/sb-ext-cap.test.mjs` (the hand check; the exterior overhang and factors do not enter; the same steel; plate changes at different places; a continuous girder, both signs; the Summary and Report rows and their links; per-bay stiffeners) and `tests/smoke/steel-bridge-ext-cap.mjs` (the card, its links, the Summary card, the chip, 0 console errors). `tests/engine/sb-ext-own.test.mjs`: the corrected note.
