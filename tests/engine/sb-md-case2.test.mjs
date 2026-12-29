@@ -88,3 +88,12 @@ test('MDSW2 Summary: a Case II column for MassDOT with a sidewalk only; report s
   const B = W.SBDReportData.compute(P, 1, { src: 'tabs', want: { flex: true, shear: true } }), Mo = W.SBDReportBuild.model(B, { detail: 'gov' });
   assert.deepEqual(J(Mo.gov.filter(g => /Case II/.test(g.grp)).map(g => g.grp)), ['Flexure: MassDOT 3.5.3.11 Case II (Strength II)', 'Shear & stiffeners: MassDOT 3.5.3.11 Case II (Strength II)']);
 });
+
+// SBC2L (2026-12-29): before, with the detail "Every station" the Case II table linked every location but only the governing one was worked
+test('SBC2L report, "Every station": every location of the Case II table links to its own worked steps', () => {
+  const P = proj(), B = W.SBDReportData.compute(P, 1, { src: 'analysis' }), rows = B.c2.f.rows, un = d => [...W.SharedReport.build(W.SBDReportBuild.model(B, { detail: d })).unresolved].map(q => (typeof q === 'string' ? q : q.key || JSON.stringify(q)));
+  assert.ok(rows.length > 10 && rows.filter(r => r.gov).length > 10, 'locations with a Case II check');
+  assert.deepEqual(un('all').filter(k => /fxc2@/.test(k)), []); assert.deepEqual(un('gov').filter(k => /fxc2@/.test(k)), []);
+  const subs = d => JSON.stringify(W.SBDReportBuild.model(B, { detail: d }).sections.map(s => (s.subs || []).map(q => q.title)));
+  assert.ok(subs('all').includes('every other location') && !subs('gov').includes('every other location'), 'the block only with every station');
+});
