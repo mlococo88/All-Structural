@@ -18127,3 +18127,83 @@ A rolled shape is named and shown as the three plates its properties are worked 
 ```
 
 **How verified:** the new engine test (both hand checks; AASHTO open and closed; a continuous girder; an entered load; the inputs; the sheet on both papers) and the browser test `steel-bridge-jacking.mjs`; the other tests planned for the changed files pass.
+
+## SBJACK2 (2026-12-29) [CALC, quantities only]: the jacking stiffeners on the drawings and in the quantities
+
+**Why:** SBJACK checks a jacking stiffener for a jack under the girder (AASHTO LRFD 10th Ed. Art. 2.5.2.3, 3.4.3.1; RIDOT Bridge Design Manual, April 2026, 2.4.2.3 and 6.4), but it was only on its own sheet, with a note that the elevations and quantities left it out.
+
+**Before:** no jacking stiffeners on the framing plan, the girder elevations, the 3D view or the Revit export, and none in the estimated quantities, the weld table, the steel bill of materials or the cost estimate.
+
+**After** (only with the method "Jack under the girder"; every other project unchanged): `SBDJacking.marks(P)` gives one group per bearing line, x ahead of the bearing (before it at the last one), at every girder.
+- Drawings: the plates on the framing plan and the elevations (tag J), the 3D view and the Revit export (in each girder's stiffener set). The note on the jacking sheet is removed.
+- Quantities: a row JACKING STIFFENER PLATES and their welds (web, top flange, and the bottom end as entered), as the bearing stiffeners.
+- Report: rows "Jacking stiffener" in the bill of materials under the bearing stiffeners' subtotal; the estimate prices them with the bearing stiffeners.
+- No design result changes: their weight is in DC1 only through the detail allowance, as the other stiffeners'. They are not in the line girder export. Both stated in the note on the Stiffeners tab, the Jacking sub-tab and the Report.
+
+**Check case (by hand; `tests/engine/sb-jacking-draw.test.mjs`):** 60 ft simple span, 5 girders, 36 in web, one pair PL 7 x 3/4 per jack, 1 in clips.
+- Plates: 2 jacks x 2 = 4 per girder, 20 in all (before: 0). Weight 4(7)(0.75)(36)(490/1728) = 214.4 lb per girder (before: 0).
+- Web welds: 20 x 2 x (36 - 2(1)) = 1360 in = 113.3 ft. Top flange welds: 20 x 2 x (7 - 1) = 240 in = 20.0 ft.
+
+**Changes:**
+```
+== apps/steel-bridge/engine/drawings.js
++  const jackMarks = G => (window.SBDJacking && G.P ? window.SBDJacking.marks(G.P) : []);   // SBJACK2: the jacking stiffeners (jack under the girder), one group per bearing line
++    const jks = jackMarks(G);
++      jks.forEach(m => { const xc = X(g.x0 + g.bear[m.k] + m.dx); for (let q = 0; q < m.t.np; q++) { const x = xc + (q - (m.t.np - 1) / 2) * m.t.sp; [-1, 1].forEach(sg => D.rect(lst, x - m.t.tp / 2, gy, x + m.t.tp / 2, gy + sg * (m.t.bt + 0.3))); } });   // SBJACK2
+-      const n2 = wr('TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.' + (flOff ? ' WHERE A TOP FLANGE IS NOT LABELED, ITS SIZE IS ON THE GIRDER ELEVATION.' : '')), up = (n2.length - 1) * 1.3 * nh;
++      const n2 = wr(`TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS${jks.length ? ', JACKING STIFFENERS' : ''} AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.` + (flOff ? ' WHERE A TOP FLANGE IS NOT LABELED, ITS SIZE IS ON THE GIRDER ELEVATION.' : '')), up = (n2.length - 1) * 1.3 * nh;
+-    const vxs = [...g.cps.map(q => q.s), ...g.stiff, ...g.bear].map(X).sort((a, b) => a - b);
++    const jks = jackMarks(G).map(m => ({ ...m, s: g.bear[m.k] + m.dx }));   // SBJACK2
++    const vxs = [...g.cps.map(q => q.s), ...g.stiff, ...g.bear, ...jks.map(m => m.s)].map(X).sort((a, b) => a - b);
++    jks.forEach(m => { for (let q = 0; q < m.t.np; q++) { const x = X(m.s) + (q - (m.t.np - 1) / 2) * m.t.sp; [-1, 1].forEach(sg => D.line(ly.st, x + sg * m.t.tp / 2, yB, x + sg * m.t.tp / 2, yB + Dat(m.s))); } });
++    if (jks.length) tag(D, ly.t, X(jks[0].s), yB + Dat(jks[0].s) * 0.5, 'J', 'JACKING STIFF. (TYP.)', 1, 1, alongWeb(jks[0].s));   // SBJACK2: SEE THE JACKING SHEET
+-    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${opt.typ && opt.typ.note ? ' ' + opt.typ.note : ''}${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
++    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS${jks.length ? ', JACKING STIFFENERS AT THE JACKS' : ''}. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${opt.typ && opt.typ.note ? ' ' + opt.typ.note : ''}${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
+-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, fenceParts, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
++  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, jackMarks, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, fenceParts, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+== apps/steel-bridge/engine/estimate.js
+-      lbRow('brg', 'Bearing stiffeners', u.who, n, sumLb(it.brg, plf), G.brg, 'stf');
++      lbRow('brg', (it.brg || []).some(q => q.jk) ? 'Bearing and jacking stiffeners' : 'Bearing stiffeners', u.who, n, sumLb(it.brg, plf), G.brg, 'stf');
+== apps/steel-bridge/engine/jacking.js
++  /* marks(P): SBJACK2, the jacking stiffeners to draw and count, one group per bearing line (a jack under the girder; [] otherwise, and where the jack is
++     not within half of a span): [{ k (the support), type, dx (ft, bearing centerline to jack along the girder), t: { np, bt, tp, sp, c, w, conn } }] */
++  function marks(P) {
++    const C = cfg(P), L = ((P || {}).spans || {}).lengths || [], n = L.length + 1; if (C.m !== 'girder' || n < 2 || L.some(v => !(+v * 12 > 2 * C.x))) return [];
++    const T = stTypes(P, C); return [...Array(n)].map((_, k) => { const type = k === 0 || k === n - 1 ? 'A' : 'B', t = T[type]; if (!t) return null;
++      const q = { np: Math.max(1, Math.round(+t.np || 1)), bt: pd(t.bt), tp: pd(t.tp), sp: pd(t.sp) || 0, c: pd(t.c) >= 0 ? pd(t.c) : 1, w: pd(t.w) > 0 ? pd(t.w) : DEF.w, conn: t.conn };
++      return q.bt > 0 && q.tp > 0 ? { k, type, dx: (k === n - 1 ? -1 : 1) * C.x / 12, t: q } : null; }).filter(Boolean);
++  }
++
+-    if (C.m === 'girder') return `Jacking for bearing replacement, a jack under the girder ${n2(C.x)} in in front of the bearing centerline, with a jacking stiffener on the girder there. Load, ${ld}. Assumptions: the reaction of one girder is carried by one jacking point, with all girders of the bearing line jacked together; the reaction at the jacking point is the bearing's times L/(L − x), squared on a continuous girder; temperature and settlement reactions are not included; the girder's flexure is not rechecked for supports x inside the bearings. The stiffener is checked as a bearing stiffener (AASHTO LRFD 10th Ed. Art. 6.10.11.2), full depth, on both sides of the web. The beam seat must reach under the jack, and the beam seat, cap and footing are to be designed for this load with the substructure; the jack, its plates and any blocking are the contractor's. The jacking stiffeners are not drawn on the girder elevations or counted in the quantities, the cost estimate and the exports.`;
++    if (C.m === 'girder') return `Jacking for bearing replacement, a jack under the girder ${n2(C.x)} in in front of the bearing centerline, with a jacking stiffener on the girder there. Load, ${ld}. Assumptions: the reaction of one girder is carried by one jacking point, with all girders of the bearing line jacked together; the reaction at the jacking point is the bearing's times L/(L − x), squared on a continuous girder; temperature and settlement reactions are not included; the girder's flexure is not rechecked for supports x inside the bearings. The stiffener is checked as a bearing stiffener (AASHTO LRFD 10th Ed. Art. 6.10.11.2), full depth, on both sides of the web. The beam seat must reach under the jack, and the beam seat, cap and footing are to be designed for this load with the substructure; the jack, its plates and any blocking are the contractor's. The jacking stiffeners are on the framing plan and the girder elevations and in the quantities, the steel bill of materials, the cost estimate, the 3D view and the Revit export; their weight is in DC1 only through the detail allowance, as the other stiffeners', and they are not in the line girder export.`;
+-  window.SBDJacking = { lineLoads, stTypes, DEF, cfg, factors, load, offset, girder, girderChecks, girderSteps, govOf, dia, diaSteps, note, diaOn, ruleOf };
++  window.SBDJacking = { lineLoads, stTypes, marks, DEF, cfg, factors, load, offset, girder, girderChecks, girderSteps, govOf, dia, diaSteps, note, diaOn, ruleOf };
+== apps/steel-bridge/engine/revitexport.js
++        if (DW.jackMarks) DW.jackMarks(G).forEach(m => { const x0 = g.bear[m.k] + m.dx, s = segAt(g, x0); for (let q = 0; q < m.t.np; q++) [-1, 1].forEach(sg => polys.push(box(Xg(g, x0) + (q - (m.t.np - 1) / 2) * m.t.sp, s.D / 2, z + sg * (s.tw / 2 + m.t.bt / 2), m.t.tp, s.D, m.t.bt, 0, GM(g.i)))); });   // SBJACK2
+== apps/steel-bridge/engine/sheets.js
+-    let lb = 0, nCp = 0, nSt = 0, nBs = 0, nSpl = 0, nBolt = 0, nStud = 0, okBolt = true;
++    let lb = 0, nCp = 0, nSt = 0, nBs = 0, nJk = 0, nSpl = 0, nBolt = 0, nStud = 0, okBolt = true; const jks = DW().jackMarks(G);
++      // SBJACK2: the jacking stiffeners (a jack under the girder), detailed and welded as the bearing stiffeners
++      jks.forEach(m => { const t = m.t, n = 2 * t.np, Lf = n * Math.max(0, t.bt - t.c); nJk += n; add('JACKING STIFFENER-TO-WEB FILLET WELDS', t.w, 2, n * (D - 2 * t.c)); add('JACKING STIFFENER-TO-TOP FLANGE FILLET WELDS', t.w, 2, Lf);
++        if (t.conn === 'cjp') add('JACKING STIFFENER-TO-BOTTOM FLANGE CJP GROOVE WELDS', t.tp, 1, Lf); else if (t.conn === 'fillet') add('JACKING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', t.w, 2, Lf); });
+-    rows.push(['GIRDER PLATES, STRUCTURAL STEEL (NO DETAIL ALLOWANCE)', n0(lb), 'LB'], ['CONNECTION PLATES', n0(nCp), 'EA'], ['INTERMEDIATE TRANSVERSE STIFFENERS', n0(nSt), 'EA'], ['BEARING STIFFENER PLATES', n0(nBs), 'EA'],
++    rows.push(['GIRDER PLATES, STRUCTURAL STEEL (NO DETAIL ALLOWANCE)', n0(lb), 'LB'], ['CONNECTION PLATES', n0(nCp), 'EA'], ['INTERMEDIATE TRANSVERSE STIFFENERS', n0(nSt), 'EA'], ['BEARING STIFFENER PLATES', n0(nBs), 'EA'], ...(nJk ? [['JACKING STIFFENER PLATES', n0(nJk), 'EA']] : []),
+-      `THE CLEAR HEIGHT FOR THE JACK SHALL BE AT LEAST ${I16(J.DEF.hMin)}${c.hc ? ` (${I16(c.hc)} PROVIDED)` : ''}.`, 'THE BEAM SEATS, CAPS AND FOOTINGS SHALL BE DESIGNED FOR THESE LOADS AT THE JACK LOCATIONS WITH THE SUBSTRUCTURE.', 'JACKS, BEARING PLATES, BLOCKING AND THE JACKING PROCEDURE BY THE CONTRACTOR.',
+-      ...(c.m === 'girder' ? ['THE JACKING STIFFENERS ARE NOT SHOWN ON THE GIRDER ELEVATIONS AND ARE NOT IN THE ESTIMATED QUANTITIES.'] : [])] };
++      `THE CLEAR HEIGHT FOR THE JACK SHALL BE AT LEAST ${I16(J.DEF.hMin)}${c.hc ? ` (${I16(c.hc)} PROVIDED)` : ''}.`, 'THE BEAM SEATS, CAPS AND FOOTINGS SHALL BE DESIGNED FOR THESE LOADS AT THE JACK LOCATIONS WITH THE SUBSTRUCTURE.', 'JACKS, BEARING PLATES, BLOCKING AND THE JACKING PROCEDURE BY THE CONTRACTOR.'] };
+== apps/steel-bridge/report/builders.js
+-      m.forEach(q => out.brg.push({ item: q.item, b: q.b, t: q.t, L: q.L, n: q.loc * q.per, how: `${q.loc} support${pl(q.loc)} × ${q.per}, ${q.per / 2} pair${pl(q.per / 2)}` })); }
++      m.forEach(q => out.brg.push({ item: q.item, b: q.b, t: q.t, L: q.L, n: q.loc * q.per, how: `${q.loc} support${pl(q.loc)} × ${q.per}, ${q.per / 2} pair${pl(q.per / 2)}` }));
++      // SBJACK2: the jacking stiffeners (a jack under the girder: one group per bearing line), with the bearing stiffeners (their grade)
++      const mj = new Map(), D = +BS.D; if (window.SBDJacking && D > 0) window.SBDJacking.marks(P).forEach(q => { const k = [q.type, q.t.bt, q.t.tp, q.t.np].join('|'); if (!mj.has(k)) mj.set(k, { item: `Jacking stiffener, ${q.type === 'A' ? 'abutment' : 'pier'} (type ${q.type})`, b: q.t.bt, t: q.t.tp, L: D, loc: 0, per: 2 * q.t.np }); mj.get(k).loc++; });
++      mj.forEach(q => out.brg.push({ item: q.item, jk: true, b: q.b, t: q.t, L: q.L, n: q.loc * q.per, how: `${q.loc} jacking point${pl(q.loc)} × ${q.per}, ${q.per / 2} pair${pl(q.per / 2)}` })); }
+-      tbl(BOM_HEAD, st.map(bomRow).concat([['Subtotal: transverse stiffeners and connection plates', '', '', '', '', N(bomSum(it.stf), 3)], ['Subtotal: bearing stiffeners', '', '', '', '', N(bomSum(it.brg), 3)]]), { wide: true, caption: `Quantities of one girder (${who})` })]));
++      tbl(BOM_HEAD, st.map(bomRow).concat([['Subtotal: transverse stiffeners and connection plates', '', '', '', '', N(bomSum(it.stf), 3)], [`Subtotal: bearing ${it.brg.some(q => q.jk) ? 'and jacking ' : ''}stiffeners`, '', '', '', '', N(bomSum(it.brg), 3)]]), { wide: true, caption: `Quantities of one girder (${who})` })]));
++    const jk = units.some(u => u.it.brg.some(q => q.jk)) ? 'and jacking ' : '';   // SBJACK2
+-      tbl(['Girder', 'Plates (kip)', 'Transverse stiffeners, connection plates (kip)', 'Bearing stiffeners (kip)', 'Splice plates (kip)', 'One girder (kip)', 'Number', 'Total (kip)'], rows, { wide: true, caption: 'One girder = plates + stiffeners + connection plates + bearing stiffeners + splice plates; total = one girder × number; bridge total = the sum of the rows' }),
++      tbl(['Girder', 'Plates (kip)', 'Transverse stiffeners, connection plates (kip)', `Bearing ${jk}stiffeners (kip)`, 'Splice plates (kip)', 'One girder (kip)', 'Number', 'Total (kip)'], rows, { wide: true, caption: `One girder = plates + stiffeners + connection plates + bearing ${jk}stiffeners + splice plates; total = one girder × number; bridge total = the sum of the rows` }),
+== apps/steel-bridge/ui/view3d.js
++      window.SBDDrawings.jackMarks(G).forEach(m => { const x0 = g.bear[m.k] + m.dx, s = segAt(g, x0); for (let q = 0; q < m.t.np; q++) [-1, 1].forEach(sg => box('stf', Xg(g, x0) + (q - (m.t.np - 1) / 2) * m.t.sp, s.D / 2, z + sg * (s.tw / 2 + m.t.bt / 2), m.t.tp, s.D, m.t.bt, MT.stf)); });   // SBJACK2
+```
+
+**How verified:** the new engine test: the hand check, the other quantities and welds identical with and without the jacks, the tag on the elevation, the bill of materials; no marks with the other methods.
