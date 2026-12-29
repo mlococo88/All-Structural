@@ -3968,3 +3968,10 @@ Follows G4A–G4C (#1353, #1355, #1357); open items 2 (part) and 3 of #1357.
 - No rating value changes: `compute` of this version against main, 83 joints × LRFR, LRFR + LFR × AASHTO, RIDOT × option off, on, in place of the hand checks (made-up results of the analysis): 972 results with 26,770 rating factors, all the same.
 ### Open items
 - None new. If the engineer settles the 0.58 / 0.85 question of L6B.2.6.4 (pending log), R_n here follows `phiCL`.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- The dimension and override boxes (`data-t="dim"`, `"ovr"`) read a fraction themselves (`GPR.num`) and keep it as typed; they are left as they are: `<script>SharedFraction.fields({ not: '[data-t="dim"], [data-t="ovr"]' });</script>` on the next line.
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

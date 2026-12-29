@@ -18,7 +18,7 @@
 
   function inputs(P) {
     const a = P.autodesign || {}, C = a.price || {}, D = AD().DEF.price, R = AD().settings(P).price, v = k => (C[k] !== undefined ? C[k] : D[k]);
-    const num = (id, lbl, unit, ph, note) => `<div class="fRow"><label for="ct_${id}">${lbl}</label><input type="text" id="ct_${id}" data-ad="price.${id}" value="${esc(v(id))}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit || ''}${note ? ` <span class="note">${note}</span>` : ''}</span></div>`;
+    const num = (id, lbl, unit, ph, note) => `<div class="fRow"><label for="ct_${id}">${lbl}</label><input type="text" inputmode="decimal" id="ct_${id}" data-ad="price.${id}" value="${esc(v(id))}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit || ''}${note ? ` <span class="note">${note}</span>` : ''}</span></div>`;
     const card = (t, b) => `<section class="sec"><div class="secHead">${t}</div><div class="secBody">${b}</div></section>`;
     const m2 = x => (isFinite(x) ? (+x).toFixed(2) : '—');
     const old = Object.entries(a.cost || {}).filter(([, x]) => x !== '' && x != null);

@@ -2603,3 +2603,9 @@ dead loads per stem as PS Bridge (NX-O2).
 - Reference self-weight, SDB48-15 with the default K_g section (A = 789 in²): 789/144 × 0.150 = 0.822 klf before; 700/144 × 0.150 = 0.729 klf after. DC1 and the live-load factors: no change.
 
 **Verified.** `tests/engine/lldf-hash.mjs`: 0 differ. New smoke `tests/smoke/lldf-pcibox.mjs` (26 checks, the cases above); `lldf-pcj.mjs` counts the solid beams of the longer list. The other lldf smokes and the lldf / PCI engine tests.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

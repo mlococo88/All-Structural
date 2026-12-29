@@ -5008,3 +5008,9 @@ Flange lateral bending and the 0.6·f'c deck stress limit of 6.10.7.2.1 for nonc
 - New smoke `tests/smoke/index-composite-my.mjs`: warning on the card, banner and Report; the inputs typed on the card give 6080.0; reload; simple span; MCT text unchanged.
 - `index-report.mjs --mode state` (base, lfr, arema cases: rating values, storage, every step's text): identical on main and on the branch.
 - **Other copies:** none.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

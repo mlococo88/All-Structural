@@ -317,6 +317,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Change (`TOOLS.sbridge.base`):** `'8f29f1126a'` (was `'c586e3ed07'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
 
+## 2026-12-29 — PR: claude/fraction-input — a pasted fraction goes in as its decimal (FRAC)
+- **Where:** `mount()` → `insert()`. **Before:** `rows[ri][c + j] = v;` **After:** `rows[ri][c + j] = W.SharedFraction && isNumCol(cols[c + j]) ? W.SharedFraction.toDecimal(v) : v;`
+- A column 1/4, 2 1/2, 7 pasted from Excel is 0.25, 2.5, 7 (before: "Not a number", or "Read as 1"). Text columns, and pages that do not load `shared/fraction-input.js`, are as before. A fraction typed in a cell: `shared/fraction-input.js`.
+- Check: `tests/smoke/fraction-entry.mjs --part 1` (Shear and Moment Diagrams, Custom x).
+
 ## 2026-12-29 — SBGXS (Steel Bridge, plates and dimensions on the Section properties tab) — RLI27: sbridge part re-baselined on its own (tests only)
 - **Why:** SBGXS added a card to the Section properties tab on purpose; the part reads the text of the output tabs.
 - **Checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` before the merge, the readouts of A (8f29f1126a) and B compared field by field: the only difference is the

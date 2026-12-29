@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { test, ROOT } from './harness.mjs';
+import { loadShared, test, ROOT } from './harness.mjs';
 
 const TXT = fs.readFileSync(path.join(ROOT, 'Section Property Calculator.html'), 'utf8');
 const SPC = (() => { const i0 = TXT.indexOf('<script>\n/* AISC Shapes Database v16.0'), i1 = TXT.indexOf('/* SPC-ENGINE-END */'), ctx = { console }; ctx.window = ctx; vm.createContext(ctx);
@@ -56,6 +56,7 @@ test('S shapes: C_w is flagged as high (14 to 23 % above the AISC value for all 
   assert.ok(!cw('W', 'W14X90').T.cwHigh);
 });
 test('numParse: decimals and fractions; a slash is never dropped', () => {
-  const i = TXT.indexOf('function numParse('), f = vm.runInNewContext('(' + TXT.slice(i, TXT.indexOf('\n}', i) + 2) + ')');
+  const f = loadShared('fraction-input.js').SharedFraction.parse;   // FRAC: numParse is the shared parser
+  assert.ok(TXT.includes('function numParse(t) { return SharedFraction.parse(t); }'));
   for (const [t, v] of [['3/4', 0.75], ['1 3/4', 1.75], ['1-3/4', 1.75], ['-1/2', -0.5], ['3/4"', 0.75], ['1/8', 0.125], ['.75', 0.75], ['12.', 12], ['1e-3', 0.001], ['−2.5', -2.5], ['3/', null], ['1/0', null], ['1,5', null], ['5 5', null], ['', null], ['abc', null]]) assert.equal(f(t), v, t);
 });

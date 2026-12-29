@@ -3506,3 +3506,10 @@ The wind depth takes the bearing haunch: one haunch (the bearing haunch) for the
 - **After:** the options gain `nav: { list: B.S, cur, go: id => pick(id, true) }`; `pick = id =>` → `pick = (id, stay) =>`, and `if (c) c.closest('.card').scrollIntoView(…)` → `if (c && !stay) …`: the arrows do not scroll the page, so ▼ stays under the pointer (the Sheet list and the index scroll to the drawing as before).
 - **Behaviour:** ▲ previous and ▼ next sheet after +, − and Fit; a click shows the sheet as the Sheet list does. Details: `fixlog/shared-dxf.md` (SHNAV). No key, saved format, DXF or print output changes.
 - **How verified:** `tests/smoke/drawings-nav.mjs --tool bsl`.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- The number boxes here are text boxes read with `parseFloat`: 3/4 was read as **3**, 1 3/4 as **1**. The boxes with `inputmode="decimal"` are covered by the script; the table cells by `<script>SharedFraction.fields({ also: 'input[data-kind="num"]' });</script>` on the next line.
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

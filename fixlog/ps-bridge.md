@@ -12972,3 +12972,10 @@ None changed (`psb2.ui` `dwg.sheet` read as before).
 **Test changed:** `tests/smoke/ps-bridge-autodesign.mjs` expected PASS on the Summary after Apply. Auto design gives each girder type the lightest design for its own loads (interior 38 strands, exterior 36), so the Summary now says REVIEW: shear at x = 30.01 ft, 221.5 < 240.0 kip, 0.923. The test now asks for 0 FAIL and exactly this one REVIEW.
 
 **Other copies:** none. **Open items:** Auto design does not enforce the article (pending/ps-bridge.md; said on the Auto design tab; Uniformity "One design for the girder types of a span" avoids it).
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="../../shared/fraction-input.js"></script>` in the head, before the app's own scripts.
+- `ui/autodesign.js` (`numF`, the cost boxes) and `ui/costs.js` (both cost tables): `inputmode="decimal"` added to the number boxes, so that the script covers them. The span, skew and spacing list tables take fractions too.
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

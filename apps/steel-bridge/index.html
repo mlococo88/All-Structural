@@ -21,6 +21,7 @@
 (function () {
   var v = Date.parse(document.lastModified) || Date.now();   // CBUST: Last-Modified of this page (deploy time on Pages; file date on file://)
   [
+    '../../shared/fraction-input.js',   // FRAC (2026-12-29): number fields take 3/4 and 1 3/4 (before: the browser dropped the "/", 34)
     '../../shared/units.js',
     '../../shared/steps.js',
     '../../shared/list-input.js',

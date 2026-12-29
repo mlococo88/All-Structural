@@ -3501,3 +3501,9 @@ Asked for by the engineer (2026-12-25), who also decided to count side friction 
   - T_a = π(2.00)(3.00)(333.3)(1.00) = 6,283 lb·ft; T/T_a = 0.036 OK. Depth needed = 2.00 + 229/2,094 = 2.11 ft.
 - **Shown:** check summary, Summary, Shaft tab (Soil bearing, worked), sign post card, report (steps and worked section), manual 4B.5a and the input table, references.
 - **How verified:** new `tests/engine/lightpole-soiltorsion.test.mjs` (T_a against the friction integrated around the perimeter, round and square; limit, groundwater, entered values, NG) and `tests/smoke/lightpole-soiltorsion.mjs`; `tests/lightpole-compare.mjs` against the commit before: in all 34 cases only the new inputs and `sT` differ. All light-pole engine tests and smokes; phone-layout (this tool). **Other copies:** none.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
