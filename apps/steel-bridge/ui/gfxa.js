@@ -391,7 +391,7 @@
     // overhang bracket sketch (exterior girder, project source)
     const oh = R.F && R.F.oh;
     // QA2 (2026-11-09): no bracket sketch to draw (interior girder, or a GirderDetail file): a short note, not an empty frame with a title
-    if (!oh) { B.innerHTML = `<p class="note">${(P.girders[o.gi] || {}).position === 'exterior' ? 'Overhang brackets are checked with the project as the source (not a GirderDetail file).' : 'Overhang brackets apply to exterior girders; select G1 or Gn.'}</p>`; return H; }
+    if (!oh) { B.innerHTML = `<p class="note">${P.girders[o.gi] && window.SBDModel.isExtGirder(P, P.girders[o.gi]) ? 'Overhang brackets are checked with the project as the source (not a GirderDetail file).' : 'Overhang brackets apply to exterior girders; select G1 or Gn.'}</p>`; return H; }
     // DETC (2026-11-10): the screen sketch is the option C style (ui/gfxdet.js SBDGfxDet.bracket, drawn from the bracket inputs R.F.oh.p); Download DXF is ohGraphic
     if (window.SBDGfxDet && window.SBDVizKit && window.SBDVizKit.detCard) window.SBDGfxDet.bracket(B, { P, gi: o.gi, oh, dxf: () => ohGraphic(P, o.gi, R) }); else G.mount(B, () => ohGraphic(P, o.gi, R), { key: 'cnb' });
     return H;

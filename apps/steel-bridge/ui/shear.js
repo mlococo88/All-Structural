@@ -128,7 +128,7 @@
     const zones = window.SBDModel.wsSegments(P, g.segments).map(s => ({ startX: s.x0, endX: s.x1, web: { depth: s.D, thickness: s.tw }, topFlange: { width: s.topB, thickness: s.topT }, botFlange: { width: s.botB, thickness: s.botT } }));
     const reactions = R.sup.map((_, k) => ({ DC1: st.DC1.R[k], DC2: st.DC2.R[k], DW: st.DW.R[k], UT: st.UT ? st.UT.R[k] : 0, UF: st.UF ? st.UF.R[k] : 0, LL: R.llR[k].max + (q ? q.R[k].max : 0), PL: q ? q.R[k].max : 0, gV: R.llR[k].gV, LLlane: R.llR[k].perLane.max }));
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, reactions, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
-      girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyw: M.GRADES[P.materials.steel.web].Fy } } };
+      girderDetail: { label: g.label || g.id, girder: gi + 1, position: M.posOf(P, g), materials: { Fyw: M.GRADES[P.materials.steel.web].Fy } } };
     return { pl, R };
   }
 

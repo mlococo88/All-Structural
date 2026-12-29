@@ -106,7 +106,8 @@
   const VARS = [
     { id: 'nb', grp: 'Girders and web', label: 'Girder count N_b', unit: '', int: true, only: ['auto', 'lock', 'range'], note: 'Auto (New design): the current count ± 1 within the spacing limits; Lock: the current count; Range: every count from min to max; equal spacing over the same out-to-out girder width' },
     { id: 'oh', grp: 'Girders and web', label: 'Deck overhang (exterior girder ℄ to deck edge)', unit: 'ft', step: true, only: ['auto', 'lock', 'range'],
-      lockIf: P => !(P.girders || []).some(g => g.position === 'exterior') ? 'no exterior girder among the plate girders, so no check would see the overhang: Lock only (add the fascia girder on the Girders tab)' : !((P.xs || {}).bays || []).length ? 'no cross-section: Lock only' : '', note: 'with N_b and the spacing S closing to the same out-to-out deck width; symmetric unless set otherwise (left and right); Auto: the minimum overhang (Auto design inputs, default 2.5 ft) to min(0.40S, 4.0 ft) on 0.5 ft (its G6 practice limit), the owner\'s limit in its place (RIDOT 9.4.1.4: min(d, S/2, 4 ft; 3 ft if d < 5 ft); CTDOT V2 9.7.1.5: min(4 ft, d)), the owner\'s shall-limit also in a Range; the overhang whose screen of the starting design has the lowest governing ratio' },
+      dflt: P => ((P.girders || []).some(g => g.position === 'exterior') ? 'auto' : 'lock'),   // SBPOS (2026-12-29): a project where this was Lock only (no type stored "exterior") keeps Lock as its default; Auto and Range can now be chosen
+      lockIf: P => !((P.xs || {}).bays || []).length ? 'no cross-section: Lock only' : !(P.girders || []).some((g, i) => MD().typeLines(P, i).some(j => MD().isExtLine(P, j))) ? 'no girder type on an exterior line (G1 or G_n), so no check would see the overhang: Lock only (assign the exterior lines on the Girders tab)' : '', note: 'with N_b and the spacing S closing to the same out-to-out deck width; symmetric unless set otherwise (left and right); Auto: the minimum overhang (Auto design inputs, default 2.5 ft) to min(0.40S, 4.0 ft) on 0.5 ft (its G6 practice limit), the owner\'s limit in its place (RIDOT 9.4.1.4: min(d, S/2, 4 ft; 3 ft if d < 5 ft); CTDOT V2 9.7.1.5: min(4 ft, d)), the owner\'s shall-limit also in a Range; the overhang whose screen of the starting design has the lowest governing ratio' },
     { id: 'D', grp: 'Girders and web', label: 'Web depth D', unit: 'in', step: true, only: ['auto', 'lock', 'range'], note: 'Auto: L/36 to L/18 (or the depth limits entered), the minimum depth of Table 2.5.2.6.3-1 when applied; Range: min, max and step' },
     { id: 'tw', grp: 'Girders and web', label: 'Web thickness t_w', unit: 'in', piece: true, only: ['auto', 'lock', 'range'], note: 'per field piece; Auto: at least D/150 (6.10.2.1.1) and the owner minimum' },
     { id: 'grade', grp: 'Girders and web', label: 'Steel grade (flanges, web)', unit: '', only: ['auto', 'lock'], dflt: () => 'lock', note: 'ADGR, SBPRICE: Auto runs the whole design once for each pair of grades (every grade is priced: base price × its grade multiplier, Costs tab): both flanges of one grade, the web of the same or a lower F_y, weathering (50W, HPS50W, HPS70W) or not (36, 50), never mixed, and the project\'s own grades; the candidates of every run ranked together by the objective, each plate priced at its grade\'s $/lb' },
@@ -209,7 +210,8 @@
       // g.beff is rewritten as before. Before: the override stayed ticked and the rewritten value was used on every line of the type.
       const ovs = Q.girders.map((g, i) => !!(MD().beffOvOf && MD().beffOvOf(P, P.girders[i])));
       xs.nb = L.nb; xs.bays = new Array(L.nb - 1).fill(r4(S)); xs.beamClass = {};
-      Q.girders.forEach((g, i) => { const ext = g.position === 'exterior'; g.beff = r4(12 * (ext ? S / 2 + (+xs.ohL >= +xs.ohR ? +xs.ohL : +xs.ohR) : S)); if (g.line != null && g.line >= L.nb) g.line = L.nb - 1; if (ovs[i]) g.beffOv = false; });
+      const n0 = P.xs.nb;   // SBPOS (2026-12-29): exterior by the girder's line; the last line stays the last, an interior line stays interior
+      Q.girders.forEach((g, i) => { const ext = MD().isExtGirder(P, P.girders[i]); g.beff = r4(12 * (ext ? S / 2 + (+xs.ohL >= +xs.ohR ? +xs.ohL : +xs.ohR) : S)); if (g.line != null) g.line = g.line >= n0 - 1 && n0 > 1 ? L.nb - 1 : Math.min(g.line, Math.max(0, L.nb - 2)); if (ovs[i]) g.beffOv = false; });
     }
     const segs = segmentsOf(L); Q.girders.forEach(g => { if (!adF(g)) g.segments = clone(segs); });   // SB-2 PR 3: an adFixed girder keeps its plates
     // field splices: into the project's framing; a project without framing (the Framing & bracing tab not set up) keeps none unless the layout has
@@ -383,7 +385,7 @@
     const m = P.materials, d = P.deck, h0 = R.h0, ext = P.girders.find(q => q.position === 'exterior'), beffB = (window.SBDModel && window.SBDModel.beffBridge ? window.SBDModel.beffBridge(P, g) : (ext || g).beff);
     const pl = { _schema: 'sbd2-analysis', pedestrianInLL: !!q, stations, member: { supports: R.sup.slice(), spans: R.spans.slice() }, section: { zones },
       ownerRules: { owner: (P.ownerRules || {}).owner || 'AASHTO', haunchInProperties: !h0 },
-      girderDetail: { label: g.label || g.id, girder: gi + 1, position: g.position, materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
+      girderDetail: { label: g.label || g.id, girder: gi + 1, position: MD().posOf(P, g), materials: { Fyf: M.GRADES[m.steel.top].Fy, Fyw: M.GRADES[m.steel.web].Fy, fc: m.concrete.fc, wc: m.concrete.wc, gradeFlange: m.steel.top, gradeWeb: m.steel.web },
         deck: { ts: d.ts, haunch: d.haunch, beff: (window.SBDModel && window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff), Ar: window.SBDModel.arTotal(P, window.SBDModel.beffOf ? window.SBDModel.beffOf(P, g) : g.beff) }, bracing: { Lb: (P.stiffeners && P.stiffeners.layout.frames.Lb) || 25 },
         skew: { bySupport: ((P.xs || {}).skews || []).slice(), max: Math.max(0, ...((P.xs || {}).skews || []).map(Math.abs)) }, details: {} } };
     const gFI = (v => v > 0 ? v : 1.75)(+((P.fatigue || {}).gam || {}).fI);   // FONE (2026-11-01): pitch sizing with the Fatigue I γ of the inputs (was 1.75)
@@ -896,7 +898,7 @@
      (the first interior plate girder, else the first; the screen's live-load reference, the dead loads exact), the old app's rule (reference),
      the layouts of the variable (layouts), the worked steps. Returns { gl, cf, ref, lays, steps, err } */
   function splPlan(P, S, ctx, L0) {
-    const Sp = SPP(), gi = Math.max(0, P.girders.findIndex(g => g.position === 'interior')), gl = P.girders[gi].label || P.girders[gi].id;
+    const Sp = SPP(), gi = Math.max(0, P.girders.findIndex(g => !MD().isExtGirder(P, g))), gl = P.girders[gi].label || P.girders[gi].id;
     const R = withLL(ctx, true, () => AN().analyzeGirder(P, gi)); if (R.errors && R.errors.length) return { gl, err: R.errors.join(' '), lays: [], steps: [] };
     const Ru = S.splR, cf = Sp.contraflexure(R), segs0 = segmentsOf(L0), allow = splAllow(P, S).pct, ref = Sp.reference(P, cf, Ru, segs0, allow);
     const trans = S.V.trans.mode === 'lock' ? Sp.transitions(segs0, L0.spl) : [];

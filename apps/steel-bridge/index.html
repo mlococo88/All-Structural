@@ -498,10 +498,12 @@
     [/^(spans|xs\.skews)\b/, 'layout'], [/^(analysis\b|girders\.\d+\.(loadsManual|dfManual|loadsOverride|dfOverride|clOverride)\b)/, 'loads'], [/^xs\.(ws|overlays|sip|allow|extra|dlMethod|lldf)\b/, 'loads'], [/^(xs|deck|deckDesign)\b/, 'xsec'], [/^(project|ownerRules|drawings)\b/, 'proj'], [/^girders\b/, 'gird'], [/^autodesign\.(cost|price)\b/, 'cost'], [/^autodesign\b/, 'ad']];
   const tabOf = p => { const el = p && document.querySelector(`#inPanes [data-path="${String(p).replace(/["\\]/g, '\\$&')}"]`), pn = el && el.closest('[data-pane]');
     if (pn) return pn.dataset.pane; const r = TAB_RULES.find(q => q[0].test(p || '')); return r ? r[1] : 'mat'; };
-  /* SB-2 (2026-11-12, engineer: girder types): each girders[] entry is a girder TYPE (its plates, b_eff, position, label) assigned to one or
+  /* SB-2 (2026-11-12, engineer: girder types): each girders[] entry is a girder TYPE (its plates, b_eff, label) assigned to one or
      more cross-section girder lines (engine/model.js typeLines / setLines). The Girders & plates tab lists the types, their lines and the
      lines with no type; the Cross-section tab assigns a type to each line. Display and input only: every engine still works a type on its
-     design line girders[i].line (blank = automatic, SB2-A7), as before. */
+     stored line girders[i].line (blank = automatic) unless another is viewed. SBPOS (2026-12-29, engineer: "use the girder line and remove both
+     fields"): the Position and Design line inputs are gone: exterior / interior is the line's (M.isExtGirder), the line shown is the bar's above
+     the tab; both stored values stay in the file (§5). */
   const lnName = j => `G${j + 1}`;
   const lnList = L => L.map(lnName).join(', ');
   const tyName = gi => { const q = P.girders[gi]; return q ? q.label || q.id : ''; };
@@ -514,12 +516,11 @@
     if (dup.length) h += `<div class="alert err">Line${dup.length > 1 ? 's' : ''} ${dup.map(j => `${lnName(j)} (${LT[j].map(tyName).map(esc).join(', ')})`).join('; ')}: more than one type on one line. Assign the line to one type (Cross-section tab, Girder type of each line).</div>`;
     return h;
   }
-  /* typeNotes(gi): the type's lines whose position (exterior / interior) differs from the type's own input (the type's position is used on
-     every line; a note only, nothing changed). BEFF (2026-11-25): the tributary-width note is replaced by the worked b_eff (beffCard). */
+  /* typeNotes(gi): a type with no line. BEFF (2026-11-25): the tributary-width note is replaced by the worked b_eff (beffCard). SBPOS (2026-12-29):
+     the note of lines whose position differs from the type's is gone with the Position input (each line's own position is used). */
   function typeNotes(gi) {
-    const g = P.girders[gi], L = M.typeLines(P, gi), out = [];
-    const pos = L.filter(j => M.isExtLine(P, j) !== (g.position === 'exterior')); if (pos.length) out.push(`Line${pos.length > 1 ? 's' : ''} ${lnList(pos)} ${pos.length > 1 ? 'are' : 'is'} ${g.position === 'exterior' ? 'interior' : 'exterior'}; this type's position is ${esc(g.position)} (used on every line).`);
-    if (!L.length) out.push('No line is assigned to this type: it is not checked on the bridge (the output tabs show it on its design line).');
+    const L = M.typeLines(P, gi), out = [];
+    if (!L.length) out.push(`No line is assigned to this type: it is not checked on the bridge (the output tabs show it on line ${lnName(M.designLine(P, P.girders[gi]))}).`);
     return out.length ? `<p class="note" data-sbtypes="notes">${out.join('<br>')}</p>` : '';
   }
   /* typesCard(): the Girder types card (Girders & plates tab): one row per type, its lines; Add / Copy / Delete; the selected type's lines
@@ -615,17 +616,16 @@
   }
   function typesCard() {
     const nb = P.xs ? M.lineTypes(P).length : 0, gi0 = Math.min(ui.g, P.girders.length - 1), g = P.girders[gi0], L = M.typeLines(P, gi0);
-    const rows = P.girders.map((q, gi) => { const Lq = M.typeLines(P, gi); return `<tr class="${gi === gi0 ? 'sel' : ''}"><td><button type="button" data-gsel="${gi}" title="Select this type">${esc(tyName(gi))}</button></td><td>${esc(q.position)}</td><td class="lft">${Lq.length ? lnList(Lq) : '<i>none</i>'}</td><td>${Lq.length ? lnName(M.designLine(P, q)) : ''}</td></tr>`; }).join('');
+    const rows = P.girders.map((q, gi) => { const Lq = M.typeLines(P, gi); return `<tr class="${gi === gi0 ? 'sel' : ''}"><td><button type="button" data-gsel="${gi}" title="Select this type">${esc(tyName(gi))}</button></td><td class="lft">${Lq.length ? lnList(Lq) : '<i>none</i>'}</td></tr>`; }).join('');
     const cbs = nb ? `<div class="fRow" style="flex-wrap:wrap"><label>Lines of ${esc(tyName(gi0))}</label><span data-sbtypes="lines">${[...Array(nb)].map((_, j) => { const own = L.includes(j), oth = M.lineTypes(P)[j].filter(k => k !== gi0);
         return `<label style="white-space:nowrap;margin-right:8px"><input type="checkbox" data-gline="${j}"${own ? ' checked disabled title="Assign this line to another type to take it off this one (a line always keeps a type)"' : ` title="${oth.length ? `Move ${lnName(j)} from ${esc(oth.map(tyName).join(', '))} to this type` : `Assign ${lnName(j)} to this type`}"`}> ${lnName(j)}${M.isExtLine(P, j) ? ' (ext.)' : ''}${!own && oth.length ? ` <span class="note">${esc(oth.map(tyName).join(', '))}</span>` : ''}</label>`; }).join('')}</span></div>` : '';
-    const dsel = L.length ? `<div class="fRow"><label for="i_dline">Design line (output tabs)</label><select id="i_dline" data-kind="line">${(Number.isInteger(g.line) ? [] : [['', `Automatic (${lnName(M.designLine(P, g))})`]]).concat(L.map(j => [j, lnName(j)])).map(([v, t]) => `<option value="${v}"${String(Number.isInteger(g.line) ? g.line : '') === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="unit">dead loads and LLDF of this line on the output tabs</span></div>` : '';
     const del = delAsk === gi0 && P.girders.length > 1 ? `<div class="alert" data-sbtypes="delask">Delete type <b>${esc(tyName(gi0))}</b>?${L.length ? ` Its line${L.length > 1 ? 's' : ''} ${lnList(L)} go${L.length > 1 ? '' : 'es'} to <select id="i_delTo">${P.girders.map((q, k) => k === gi0 ? '' : `<option value="${k}">${esc(tyName(k))}</option>`).join('')}</select>.` : ''}
       Its stiffener bays and splice plate entries are removed with it. <button type="button" id="bDelTypeOk">Delete</button> <button type="button" id="bDelTypeNo">Cancel</button></div>` : '';
-    return card('Girder types', `<p class="note">A girder type is one plate girder design (plates, b<sub>eff</sub>, position) used on the cross-section girder lines assigned to it (engineer, 2026-11-12). Each line has one type.</p>
-      ${unassignedNote()}<div class="tscroll"><table class="tbl"><thead><tr><th>Type</th><th>Position</th><th class="lft">Lines</th><th>Design line</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div style="margin:4px 0"><button type="button" id="bAddType" title="A new type with the plates of ${esc(tyName(gi0))}, no line yet">Add type</button> <button type="button" id="bCopyType" title="A copy of ${esc(tyName(gi0))} (plates, b_eff, position), no line yet">Copy type</button> <button type="button" id="bDelType"${P.girders.length < 2 ? ' disabled title="The only type cannot be deleted"' : ''}>Delete type</button></div>${del}`)
+    return card('Girder types', `<p class="note">A girder type is one plate girder design (its plates) used on the cross-section girder lines assigned to it. Each line has one type and is checked with its own loads, distribution factors and b<sub>eff</sub>.${nb ? ` G1${nb > 1 ? ` and G${nb} are` : ' is'} exterior${nb > 2 ? ', the other lines interior' : ''}: the overhang bracket checks (AASHTO LRFD 10th Ed. Art. 6.10.3.4) and the flange lateral bending from skew (C6.10.1) take this from the line, not from the type.` : ''} The line shown on an output tab is chosen above the tab.</p>
+      ${unassignedNote()}<div class="tscroll"><table class="tbl"><thead><tr><th>Type</th><th class="lft">Lines</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div style="margin:4px 0"><button type="button" id="bAddType" title="A new type with the plates of ${esc(tyName(gi0))}, no line yet">Add type</button> <button type="button" id="bCopyType" title="A copy of ${esc(tyName(gi0))} (plates, b_eff), no line yet">Copy type</button> <button type="button" id="bDelType"${P.girders.length < 2 ? ' disabled title="The only type cannot be deleted"' : ''}>Delete type</button></div>${del}`)
       + card('Selected type', `${sel('_g', 'Girder type', P.girders.map((q, i) => [i, q.label || q.id]), gi0)}${num(`girders.${gi0}.label`, 'Label', '', { text: true })}
-          ${sel(`girders.${gi0}.position`, 'Position', [['interior', 'Interior'], ['exterior', 'Exterior']])}${cbs}${dsel}${beffCard(gi0)}${typeNotes(gi0)}`);
+          ${cbs}${beffCard(gi0)}${typeNotes(gi0)}`);
   }
   /* lineTypeCard(): the Cross-section tab's "Girder type of each line" (a select per line; a line with no type, as a saved project's other
      lines, shows "— none —" until a type is chosen) */
@@ -647,7 +647,7 @@
   function loadsPick() {
     const gi = Math.min(ui.g, P.girders.length - 1), L = M.typeLines(P, gi), j = lnSel();
     return card('Girder type and line', `<div class="fRow"><label for="i__gLd">Girder type</label><select id="i__gLd">${P.girders.map((q, i) => `<option value="${i}"${i === gi ? ' selected' : ''}>${esc(q.label || q.id)}</option>`).join('')}</select><span class="unit">the same choice as the Girders &amp; plates tab</span></div>
-      <div class="fRow"><label for="i__lnLd">Line</label><select id="i__lnLd">${(L.includes(j) ? L : [j, ...L]).map(k => `<option value="${k}"${k === j ? ' selected' : ''}>${lnName(k)}${k === M.designLine(P, P.girders[gi]) ? ' (design line)' : ''}</option>`).join('')}</select><span class="unit">${L.length > 1 ? `the type is on ${lnList(L)}` : L.length ? '' : 'no line assigned: its design line'}</span></div>
+      <div class="fRow"><label for="i__lnLd">Line</label><select id="i__lnLd">${(L.includes(j) ? L : [j, ...L]).map(k => `<option value="${k}"${k === j ? ' selected' : ''}>${lnName(k)}</option>`).join('')}</select><span class="unit">${L.length > 1 ? `the type is on ${lnList(L)}` : L.length ? '' : 'no line assigned'}</span></div>
       ${lovPick(gi, j)}${M.unassigned(P).length ? `<p class="note">Line(s) ${lnList(M.unassigned(P))} have no girder type: <a href="#" data-itgo="gird">Girders &amp; plates tab</a>.</p>` : ''}`);
   }
   /* SBLO (2026-11-13; engineer decisions SB-7, SB-9, SB-10): what the entered values of the Loads tab (and the LL & DL pull, the Custom demand
@@ -774,7 +774,6 @@
     if (el.dataset.gline != null) { if (el.checked) { M.assignLine(P, +el.dataset.gline, Math.min(ui.g, P.girders.length - 1)); changed(true); } return; }   // SB-2: a line checked on the selected type
     if (el.id === 'i_delTo') return;
     if (el.dataset.beffov != null) { const g = P.girders[+el.dataset.beffov]; if (g) { g.beffOv = el.checked; if (el.checked && !(+g.beff > 0)) g.beff = M.beffOf(P, { ...g, beffOv: false }); changed(true); } return; }   // BEFF: Override b_eff (the stored value kept; a blank one takes the design line's width)
-    if (el.dataset.kind === 'line') { const g = P.girders[ui.g]; if (el.value === '') delete g.line; else g.line = Number(el.value); changed(false); return; }   // SB2-A7
     if (window.SBDSplicesUI.onChange(el, P)) { changed(true); return; }
     if (window.SBDFramingUI.onChange(el, P)) { changed(true); return; }
     if (el.dataset.kind === 'spans') { P.spans.lengths = el.value.split(/[,;\s]+/).filter(Boolean).map(Number); }
@@ -1075,12 +1074,12 @@
      as the Loads tab; the type's design line by default, whose results are the project's own). Shown when there is a choice to make. */
   const G_TABS = ['sec', 'flex', 'loads', 'shear', 'an', 'fat', 'cf', 'spl', 'cn', 'rt', 'wt', 'rpt', 'nm'];
   function drawGBar() {
-    const b = $('gBar'), t = ui.otab || 'sec', gi = Math.min(ui.g, P.girders.length - 1), L = M.typeLines(P, gi), j = lnSel(), dl = M.designLine(P, P.girders[gi]);
+    const b = $('gBar'), t = ui.otab || 'sec', gi = Math.min(ui.g, P.girders.length - 1), L = M.typeLines(P, gi), j = lnSel();
     if (!G_TABS.includes(t) || (P.girders.length < 2 && L.length < 2) || (t === 'rpt' && ui.rpt && ui.rpt.scope === 'all')) { b.hidden = true; b.innerHTML = ''; return; }
     b.hidden = false;
     b.innerHTML = `<label for="o_gt">Girder type</label><select id="o_gt">${P.girders.map((q, i) => `<option value="${i}"${i === gi ? ' selected' : ''}>${esc(q.label || q.id)}</option>`).join('')}</select>
-      <label for="o_ln">on line</label><select id="o_ln">${(L.includes(j) ? L : [j, ...L]).map(k => `<option value="${k}"${k === j ? ' selected' : ''}>${lnName(k)}${k === dl ? ' (design line)' : ''}</option>`).join('')}</select>
-      <span>${L.length > 1 ? `checked on ${lnList(L)}; every line in the <a href="#" data-gbsum="1">Summary</a>` : L.length ? '' : 'no line assigned (its design line shown)'}</span>`;
+      <label for="o_ln">on line</label><select id="o_ln">${(L.includes(j) ? L : [j, ...L]).map(k => `<option value="${k}"${k === j ? ' selected' : ''}>${lnName(k)}</option>`).join('')}</select>
+      <span>${L.length > 1 ? `checked on ${lnList(L)}; every line in the <a href="#" data-gbsum="1">Summary</a>` : L.length ? '' : 'no line assigned'}</span>`;
   }
   $('gBar').addEventListener('change', e => { if (e.target.id === 'o_gt') { ui.g = +e.target.value; ui.seg = 0; delete ui.ln; } else if (e.target.id === 'o_ln') ui.ln = +e.target.value; else return;
     saveUi(); stale = true; drawInputs(); autoNow = true; drawOut(); });

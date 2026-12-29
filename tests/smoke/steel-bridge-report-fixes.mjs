@@ -28,7 +28,7 @@ const { b, p, errs, blocked } = await openPage(path.join(REPO, 'apps/steel-bridg
 try {
   await p.waitForSelector('#rp_build', { timeout: 120000 });
   const bar = await p.evaluate(() => { const g = document.getElementById('gBar'); return g && !g.hidden && getComputedStyle(g).display !== 'none' ? g.innerText.replace(/\s+/g, ' ') : ''; });
-  assert.match(bar, /G6 \(design line\)/, `the girder-type bar on the screen: ${bar}`);
+  assert.match(bar, /G6/, `the girder-type bar on the screen: ${bar}`); assert.ok(!/design line/.test(bar), `SBPOS: no "design line" beside a line: ${bar}`);
   await p.click('#rp_build');
   await p.waitForSelector('.rp-doc .rp-h1', { timeout: 300000 });
   const s = await p.evaluate(() => ({ kErr: document.querySelectorAll('.rp-doc .katex-error').length, bad: document.querySelectorAll('.rp-doc .rp-bad').length, text: document.querySelector('.rp-doc').textContent }));   // textContent: the sections off screen are not laid out (content-visibility)
