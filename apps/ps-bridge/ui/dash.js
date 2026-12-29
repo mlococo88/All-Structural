@@ -112,7 +112,8 @@
     D.many = !!(A && A.n > 1);
     if (!R) { o.el.innerHTML = head('<span class="sdC"><span class="sdN">not run</span></span>') + (D.coll ? '' : '<p class="sdNote">The engine could not compute this design: no checks (see the output panel).</p>'); return; }
     const G = GROUPS.map(gp => gp.pr ? { gp, st: 'notrun' } : { gp, ...grp(R, gp, A) }), run = G.filter(q => q.st === 'pass' || q.st === 'fail' || q.st === 'review'), nOff = G.filter(q => q.st === 'na' && q.gp.off).length;
-    const nF = run.reduce((a, q) => a + q.all.filter(z => !z.c.pass).length, 0), nR = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && !fin(z.c.r)).length, 0), nP = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && fin(z.c.r)).length, 0);
+    const XL = xcList(A);   // XCAP-PS (2026-12-29): one count per exterior girder type: PASS or REVIEW, never FAIL and never the governing ratio
+    const nF = run.reduce((a, q) => a + q.all.filter(z => !z.c.pass).length, 0), nR = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && !fin(z.c.r)).length, 0) + XL.filter(q => !q.ok).length, nP = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && fin(z.c.r)).length, 0) + XL.filter(q => q.ok).length;
     const top = run.map(q => q.gov && { ...q.gov, gp: q.gp }).filter(Boolean).reduce((b, z) => !b || z.c.r > b.c.r ? z : b, null);
     const cnt = `<span class="sdC">${nF ? `<span class="sdF">${nF} FAIL</span>` : ''}${nR ? `<span class="sdW">${nR} REVIEW</span>` : ''}${nP ? `<span class="sdP">${nP} PASS</span>` : ''}${nOff ? `<span class="sdN">${nOff} off</span>` : ''}</span>`;
     if (D.coll) { o.el.innerHTML = head(cnt); return; }
@@ -125,13 +126,18 @@
       const rows = q.all.map(z => `<li><a href="#" ${go(gp, z.st, z.cell)} class="sd-${stC(z.c)}">${esc(z.c.n + on(z))}: ${fx(z.c.r, 3)}${why(z.c)}</a></li>`).join('');
       return `<div class="sdChip sd-${q.st}${q.st === 'pass' && fin(g.c.r) && g.c.r >= 0.9 ? ' sd-hi' : ''}" data-sdgrp="${gp.id}"><button type="button" class="sdX" data-sdx="${gp.id}" aria-expanded="${op}" title="${op ? 'Hide' : 'Show'} each check">${op ? '▾' : '▸'}</button><a href="#" class="sdMain" ${go(gp, g.st, g.cell)} title="${esc(`${g.c.n}${on(g)}: ${fx(g.c.v, 3)} vs ${fx(g.c.lim, 3)} ${g.c.u}${gp.input ? ' (Owner rules tab)' : ` at x = ${fx(g.c.loc, 2)} ft`}`)}">
         <span class="sdName">${esc(gp.name)}</span><span class="sdVal">${fx(g.c.r, 3)}</span><span class="sdSt">${LBL[q.st]}</span></a>${op ? `<ul class="sdList">${rows}</ul>` : ''}</div>`;
-    }).join('') + rtChip(R, A);
+    }).join('') + xcChips(XL) + rtChip(R, A);
     const verd = nF ? 'fail' : nR ? 'review' : 'pass';
     o.el.innerHTML = head(cnt)
       + `<div class="sdVerd"><b class="sd-${verd}">${LBL[verd]}</b>${top ? ` · max ratio ${fx(top.c.r, 3)}` : ''}</div>${top ? `<div class="sdGov">Governing: <a href="#" ${go(top.gp, top.st, top.cell)}>${esc(top.c.n + on(top))}: ${fx(top.c.r, 3)}${why(top.c)}</a></div>` : ''}${window.PSBSummaryUI && window.PSBSummaryUI.ogFlag ? window.PSBSummaryUI.ogFlag(o.getP(), { short: true, tab: 'listed on the <a href="#" data-sdtab="sum">Summary tab</a>, worked on the <a href="#" data-sdin="xsec@card-ogw">Cross-section tab</a>' }) : ''}
         <div class="sdRun">${A ? `${A.types.length} girder type${A.types.length === 1 ? '' : 's'} on ${A.n} line${A.n === 1 ? '' : 's'} (every span); each counted once per check, its worst line.` : runTxt(o)}</div>`
       + `<div id="sbDash">${chips}</div><p class="sdNote">Each chip: the governing ratio of its checks${A && A.n > 1 ? ' over every girder type and line (the type and line named)' : ''} (demand / capacity, OK ≤ 1.0; amber 0.90 to 1.00), the engine's value. Click: its tab with that type and line, and the worked step of the value. Summary tab: every type and line.</p>`;
   }
+  /* XCAP-PS (2026-12-29; the Steel Bridge app's chip "Exterior", its ui/dash.js): the exterior girder's capacity against the interior girder's
+     (AASHTO LRFD 10th Ed. Art. 2.5.2.7.1, ui/extcap.js), one chip per exterior girder type with a beam of its own; with every result only (A) */
+  const xcList = A => { const X = window.PSBExtCap; try { return A && X && D.o.getP ? X.list(D.o.getP()) : []; } catch (e) { return []; } };
+  const xcChips = XL => XL.map(q => `<div class="sdChip sd-${q.st}" data-sdgrp="Exterior"><span></span><a href="#" class="sdMain" data-sdcell="${q.k}|${q.g}" data-sdgo="flex|${q.step || ''}" title="${esc(q.check)}: ${esc(q.loc)}">
+        <span class="sdName">Ext. ≥ int. capacity</span><span class="sdVal">${esc(q.value)}${q.ok ? '' : ' &lt; 1.0'}${XL.length > 1 ? ` · ${esc(q.label)}` : ''}</span><span class="sdSt">${q.ok ? 'PASS' : 'REVIEW'}</span></a></div>`).join('');
   /* PR 3b: while every girder type × line is being computed (index.html, chunked) or after Stop, the chips are those of the girder type
      and line shown (R); the line says so, with Stop / Run all (the Summary tab's buttons, o.runCtl) */
   function runTxt(o) {

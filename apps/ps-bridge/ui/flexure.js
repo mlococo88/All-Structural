@@ -15,7 +15,8 @@
     { key: 'min', title: 'Minimum reinforcement', ref: A + '5.6.3.3', ids: /^fx\.(fr|fcpe|Mcr|minMr|min\.req|min\.r)$/, res: /^fx\.min\.r$/ },
     { key: 'pier', title: 'Negative moment at the pier (made continuous)', ref: A + '5.12.3.3', ids: /^fx\.pier\./, res: /^fx\.pier\.r$/ },
     { key: 'conn', title: 'Positive moment connection', ref: A + '5.12.3.3.8a', ids: /^fx\.conn\./ },
-    { key: 'pcr', title: 'Deck crack control at the pier', ref: A + '5.6.7', ids: /^fx\.pcr\./ }];   // PCR (2026-12-03)
+    { key: 'pcr', title: 'Deck crack control at the pier', ref: A + '5.6.7', ids: /^fx\.pcr\./ },   // PCR (2026-12-03)
+    { key: 'xc', title: 'Exterior girder capacity', ref: A + 'Art. 2.5.2.7.1', ids: /^xc\./ }];   // XCAP-PS (2026-12-29): the Report's worked steps (on screen: in the card, ui/extcap.js)
   const ckOf = (R, nm) => { const i = R.checks.findIndex(c => c.n === nm); return i < 0 ? null : { i, c: R.checks[i] }; };
   const pf = q => q ? `<b>${q.c.pass ? 'PASS' : 'FAIL'}</b>` : '';
   function output(ctx) {
@@ -78,6 +79,8 @@
         ...(cr ? [[`${k.esc(cr.cite)}: required φM<sub>n</sub> ≥ ${k.fx(cr.f, 1)} M<sub>cr</sub>`, `M<sub>cr</sub> = f<sub>r</sub> S<sub>bc</sub> = ${ev('own.contReq.Mcr', 0, 'kip-ft')}; required ${ev('own.contReq.req', 0, 'kip-ft')} (reported)`]] : [])])
         + '<p class="note">Service moment after continuity at the girder end over the interior support (C5.12.3.3.2, γ = 1.0); f<sub>s</sub> ≤ 36.0 ksi in the connection steel; axial restraint not computed (bearings free longitudinally). A<sub>s,pos</sub>: <a href="#" data-goin="layout">Bridge layout tab</a>, continuity card. The old app shows this on its Continuity input card and in its report.</p>', 'card-fxconn');
     }
+    // XCAP-PS (2026-12-29): the exterior girder's capacity against the interior girder's (AASHTO LRFD 10th Ed. Art. 2.5.2.7.1), only for a girder type with an exterior line
+    if (window.PSBExtCap) h += window.PSBExtCap.card(window.PSBExtCap.shownOf(ctx.P));
     h += k.card('Worked steps: flexure', `<p class="note">AASHTO LRFD 10th Ed. (2024). Every result is the engine's value. f<sub>pe</sub>: <a href="#st-ls.fpe" data-gotab="loss">Losses tab</a>; h<sub>c</sub>, b<sub>eff</sub>: <a href="#st-sec.hc" data-gotab="sec">Section properties tab</a>; moments: <a href="#st-an.MuS" data-gotab="an">Analysis tab</a>.</p>${k.steps(ctx.W.flexure.steps, TOPICS, OPEN)}`);
     return h;
   }

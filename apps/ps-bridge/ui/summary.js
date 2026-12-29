@@ -78,11 +78,12 @@
     // the verdict: the check summary column's counts (ui/dash.js grp: one entry per type per check, its worst line)
     const G = DU().GROUPS.map(gp => Object.assign({ gp }, DU().grp(null, gp, A)));
     const run = G.filter(q => q.st === 'pass' || q.st === 'fail' || q.st === 'review');
-    const nF = run.reduce((a, q) => a + q.all.filter(z => !z.c.pass).length, 0), nR = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && !fin(z.c.r)).length, 0), nP = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && fin(z.c.r)).length, 0);
+    const xcap = window.PSBExtCap ? window.PSBExtCap.list(P) : [];   // XCAP-PS (2026-12-29): one count per exterior girder type with a beam of its own: PASS or REVIEW; never a ratio of the tables
+    const nF = run.reduce((a, q) => a + q.all.filter(z => !z.c.pass).length, 0), nR = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && !fin(z.c.r)).length, 0) + xcap.filter(q => !q.ok).length, nP = run.reduce((a, q) => a + q.all.filter(z => z.c.pass && fin(z.c.r)).length, 0) + xcap.filter(q => q.ok).length;
     const off = G.filter(q => q.st === 'na' && q.gp.off).map(q => q.gp);
     let top = null; run.forEach(q => q.all.forEach(z => { if (!top || worse(z.c.r, top.c.r)) top = Object.assign({ gp: q.gp }, z); }));
     const low = types.map(T => T.rf && Object.assign({ k: T.k }, T.rf)).filter(Boolean).reduce((b, z) => !b || z.v < b.v ? z : b, null);
-    return { used, cells, types, grid, nF, nR, nP, off, top, low, W: A.W, n: A.n, nb, ns };
+    return { used, cells, types, grid, nF, nR, nP, off, top, low, xcap, W: A.W, n: A.n, nb, ns };
   }
 
   /* ---------- HTML ---------- */
@@ -140,7 +141,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     return box('sum-verdict', 'Summary: overall verdict', `<div class="sum-verd"><span class="sum-badge ${cls}">${badge}</span>${A ? `<span class="sum-cnt"><span class="c-fail">${M.nF} FAIL</span>${M.nR ? `<span class="c-review">${M.nR} REVIEW</span>` : ''}<span class="c-pass">${M.nP} PASS</span>${M.off.length ? `<span class="c-na">${M.off.length} off</span>` : ''}</span>` : ''}</div>${ogFlag(o.P, { tab: 'worked on the <a href="#" data-goin="xsec@card-ogw">Cross-section tab</a> (card "Owner geometry warnings")' })}
       ${A ? `<p class="sum-gov">${gov}${low}</p>` : ''}
       ${un.length ? `<div class="alert err" id="sum-unassigned"><b>Line${un.length > 1 ? 's' : ''} ${un.map(q => `G${q.g}/S${q.s}`).join(', ')} ${un.length > 1 ? 'have' : 'has'} no girder type</b> and ${un.length > 1 ? 'are' : 'is'} not checked: the verdict covers the lines of the girder types only. Assign a type on the <a href="#" data-goin="gird@card-types">Girders &amp; strands</a> input tab.</div>` : ''}
-      <p class="note">Counts: one per girder type and check, its worst line (SB-5), the same as the check summary column. FAIL: a check whose ratio (demand / limit, the engine's) is over 1.0 (PASS when ≤ 1.0001, the engine's rule). REVIEW: a check the engine passes whose ratio is not a finite number. Amber: a ratio 0.90 to 1.00 (PASS). Rating factors are not checks (RF ≥ 1.0 OK) and are not counted. ${M && M.off.length ? `Off for this project (no check): ${M.off.map(g => esc(g.name)).join(', ')}.` : ''}</p>
+      <p class="note">Counts: one per girder type and check, its worst line (SB-5), the same as the check summary column. FAIL: a check whose ratio (demand / limit, the engine's) is over 1.0 (PASS when ≤ 1.0001, the engine's rule). REVIEW: a check the engine passes whose ratio is not a finite number${M && M.xcap.length ? ', or an exterior girder with less capacity than the interior one (Art. 2.5.2.7.1, the card below; counted once per exterior girder type)' : ''}. Amber: a ratio 0.90 to 1.00 (PASS). Rating factors are not checks (RF ≥ 1.0 OK) and are not counted. ${M && M.off.length ? `Off for this project (no check): ${M.off.map(g => esc(g.name)).join(', ')}.` : ''}</p>
       <div class="sum-run">${state}<button type="button" data-sumrun="rerun" title="Compute every girder type on every line again">Re-run all</button><a href="#" data-gotab="rpt" title="The Report tab: §1 lists every girder type and line with these values">Report</a></div>`);
   }
   /* OGF (2026-12-10, engineer: "make that warnings card more visible ... flashing yellow or flashing red if it's a more serious offense", the
@@ -201,6 +202,13 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
       : `<p>None${V.any ? '' : ' so far (the girder checks have not run yet: only the cross-section is listed)'}: the design meets every ${esc(V.own)} rule this tool checks.</p>`;
     return box('sum-waive', `Owner approvals / waivers needed (${esc(V.own)})`, `${body}
       <p class="note">Every place this design does not meet a ${esc(V.own)} manual rule the tool checks: the owner geometry warnings (Cross-section), every owner check that fails (the Owner limits, hold-down force, debonded strands, girder age at continuity; MassDOT: LL deflection) and every engine warning of an owner rule, even where AASHTO also fails. Each row needs a design change or the owner's waiver / approval; where the manual names who approves (e.g. the State Bridge Engineer), the row quotes it. "Not met (shall)" and FAIL: a mandatory requirement; Warning: a provision the tool reports as a warning (a "should", a preferred limit, or an item to review). The same check on several girder lines is one row (the lines listed; the worst ratio's values). Advisories are not listed. Display only: not in the verdict or the counts. Each § opens the tab that works the item; the same list is in the Report, §2 (Owner rules in effect).</p>`);
+  }
+  /* XCAP-PS (2026-12-29; the Steel Bridge app's card, its ui/summary.js #sum-xcap): the exterior girder's capacity against the interior girder's
+     (ui/extcap.js), only where the exterior lines have a beam of their own */
+  function xcapCard(M) {
+    if (!M || !M.xcap.length) return '';
+    return box('sum-xcap', 'Exterior girder capacity (AASHTO LRFD 10th Ed. Art. 2.5.2.7.1)', M.xcap.map(q => `<p><span class="sum-badge ${q.st}">${q.ok ? 'OK' : 'REVIEW'}</span> ${esc(q.loc)}; smallest exterior / interior resistance <b>${esc(q.value)}</b> — <a href="#" data-sumgo="${q.k}|${q.g}|flex|${q.step || ''}|">Flexure tab, ${esc(window.PSBExtCap.TITLE)} card</a>.</p>`).join('')
+      + '<p class="note">The exterior girder\'s beam in the interior girder\'s place (its deck width, spans and loads) must have at least the interior girder\'s moment and shear resistance, unless the bridge will not be widened; adjacent beams per foot of beam width. Counted once for each exterior girder type in the verdict above: under 1.0 is REVIEW, not FAIL. It is a comparison of resistances, not a demand / capacity ratio.</p>');
   }
   function overview(M, o) {
     const P = o.P, A = o.A, BR = BRG(), off = window.PSBModel.girderOffsets(P);
@@ -267,7 +275,7 @@ details.sum-g>summary{cursor:pointer;font-family:var(--font-ui);font-size:9.5pt;
     css();
     const A = o.A, M = A ? model(o.P, A) : null;
     LAST.M = M;
-    let h = verdict(M, o) + waiveCard(o.P, M) + gfxBox(o) + overview(M, o);   // OWV (2026-12-10): right after the verdict
+    let h = verdict(M, o) + xcapCard(M) + waiveCard(o.P, M) + gfxBox(o) + overview(M, o);   // OWV (2026-12-10): right after the verdict
     if (A) h += grid(M, o) + table(M) + checks(M) + (window.PSBSumElev ? window.PSBSumElev.html(M, o) : '');   // 2026-11-14 (item 8a): the elevation of each girder type
     else h += box('sum-wait', 'Girder × span grid', `<p class="note">${o.run && o.run.busy ? 'Computing every girder type on every line…' : o.run && o.run.stopped ? 'Stopped: Run all (above) to compute the rest.' : 'No girder type results.'}</p>`);
     h += o.shown || '';
