@@ -308,6 +308,8 @@ node tests/smoke/start-chooser.mjs [--shots <dir>]
 node tests/smoke/fraction-entry.mjs [--part 1|2] [--tool <file>,…] [--max <n>]
 # Section Property Calculator, finite element option (SPFEA): checkbox, old project, joints, pictures, stresses, Report, phone. ~30 s
 node tests/smoke/spc-fea.mjs [--shots <dir>]
+# Section Property Calculator: plastic moment, n and 3n, AASHTO welds, tabulated shape, results to Excel. ~30 s
+node tests/smoke/spc-more.mjs [--shots <dir>]
 # Section Property Calculator: typed fractions in every kind of number field, overlapping holes, crossing polygon, Report sections with loads. ~10 s
 node tests/smoke/spc-entry.mjs
 # Home page (tools.html, SPLA): every tool link and pending log named on the page exists; filter; recent projects (order, days, links); the
