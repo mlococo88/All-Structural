@@ -762,7 +762,7 @@
     const R = B.cn, rows = R.rows, all = X.detail === 'all', subs = [], sc = r => 'cn@' + rows.indexOf(r), oc = r => 'cnoh@' + R.oh.rows.indexOf(r);
     // SBTS (2026-11-10): the other sign case of a location (r.alt, not governing) has its steps under the scope sc(r) + '~'
     const sca = r => sc(r) + '~', oth = o => !!(o && o.cs && o.cs !== o.row), sgn = q => (q && q.side > 0 ? 'positive' : 'negative');
-    const keyOf = o => !o ? null : o.row.checks && o.row.conC ? K(oth(o) ? sca(o.row) : sc(o.row), o.check.step) : R.oh ? K(oc(o.row), o.check.step) : null;
+    const keyOf = o => !o ? null : o.drop ? K('cnohd', o.check.step) : o.row.checks && o.row.conC ? K(oth(o) ? sca(o.row) : sc(o.row), o.check.step) : R.oh ? K(oc(o.row), o.check.step) : null;
     const gset = new Set(); R.spans.forEach(s => ['top', 'bot', 'tens', 'shear'].forEach(k => { if (s[k] && s[k].row.conC) gset.add(s[k].row); })); if (R.gov) gset.add(R.gov);
     const shown = all ? rows : rows.filter(r => gset.has(r));
     const cell = o => !o ? '—' : { ...R3(o.ratio, keyOf(o)), t: `${f(o.ratio, 3)} (${o.row.conC ? '' : o.check.id + ', '}${f(o.row.x, 2)} ft${o.row.conC && o.row.alt ? `, ${sgn(o.cs)} case` : ''})` };
@@ -772,9 +772,9 @@
     const FC = facOf(B.P).C, ce = FC.eta && FC.eta !== 1 ? ` (1.25η and 1.50η, the owner's η${ownLk(X, false)})` : '';   // SBRF-7: the factors used
     subs.push(sub('gov', 'Governing ratio of each span', [note(`${wh} $M_{c}$ = ${fG(FC.cdc)}$M_{DCc}$ + ${fG(FC.ccl)}$M_{CL}$, $V_{u}$ = ${fG(FC.cdc)}$V_{DC1}$ + ${fG(FC.ccl)}$V_{CL}$${ce} on the noncomposite steel section (3.4.2.1, 6.10.3.4.1); $\\phi_{f}$ = $\\phi_{v}$ = 1.0; ${R.D ? flNote(B, R.D, '[[tab:cn|Constructibility tab]]').replace('$f_{\\ell}$', '$f_{\\ell}$ during deck placement') : ''}.`),
       R.D ? skOffNote(B, X, R.D.flSrc === 'entered' ? R.D.fl : 0, 'Constructibility tab') : null,   // SKOFF (2026-12-01): null with the setting on
-      tbl(['Span', 'Top flange in compression', 'Bottom flange in compression', 'Tension flange', 'Shear (GS16)', ...(R.oh ? ['Overhang OH1–OH4', 'OH5'] : [])], R.spans.map(s => [String(s.span), cell(s.top), cell(s.bot), cell(s.tens), cell(s.shear), ...(R.oh ? [cell(s.oh), cell(s.ohfl)] : [])])),
+      tbl(['Span', 'Top flange in compression', 'Bottom flange in compression', 'Tension flange', 'Shear (GS16)', ...(R.oh ? ['Overhang OH1–OH4', 'OH5', ...(R.oh.drop ? ['Edge drop OH6'] : [])] : [])], R.spans.map(s => [String(s.span), cell(s.top), cell(s.bot), cell(s.tens), cell(s.shear), ...(R.oh ? [cell(s.oh), cell(s.ohfl), ...(R.oh.drop ? [cell(s.ohd)] : [])] : [])])),
       ...window.SBDConstr.notes(R.F.locs.some(L => L.M.DCc !== 0), !!R.F.sides).map(t => note(t)),
-      B.src !== 'file' && window.SBDModel && window.SBDModel.isExtGirder ? note(((j, n, x) => `Overhang brackets (OH1–OH5, Art. 6.10.3.4, C6.10.3.4): checked on the exterior lines, G1 and G${n}, whatever their girder type; G${j + 1} is ${x ? 'exterior' : 'interior: not checked here'}.`)(window.SBDModel.designLine(B.P, B.P.girders[B.g]), Math.round(+(B.P.xs || {}).nb), window.SBDModel.isExtGirder(B.P, B.P.girders[B.g]))) : null,   // SBPOS (2026-12-29)
+      B.src !== 'file' && window.SBDModel && window.SBDModel.isExtGirder ? note(((j, n, x) => `Overhang brackets (OH1–OH5, Art. 6.10.3.4, C6.10.3.4) and the overhang edge drop (OH6): checked on the exterior lines, G1 and G${n}, whatever their girder type; G${j + 1} is ${x ? 'exterior' : 'interior: not checked here'}.`)(window.SBDModel.designLine(B.P, B.P.girders[B.g]), Math.round(+(B.P.xs || {}).nb), window.SBDModel.isExtGirder(B.P, B.P.girders[B.g]))) : null,   // SBPOS (2026-12-29)
       R.oh && R.oh.errors && R.oh.errors.length ? note('Overhang brackets: ' + R.oh.errors.join(' '), true) : null]));
     if (R.custom) subs.push(cdSub('cn', B));
     if (all) subs.push(sub('all', 'Results at every location', [tbl(['Location', 'x (ft)', '$M_{c}$ (kip-ft)', 'Flange in compression', 'Governing check', 'Ratio'], rows.map(r => ({ cells: [r.name, N(r.x, 2), N(r.Mc, 1), r.alt ? `${r.conC.lab} (${sgn(r)} case; ${sgn(r.alt)} also checked)` : r.conC.lab, `${r.gov.id} ${tt(r.gov.title)}`, R3(r.gov.ratio, K(sc(r), r.gov.step))], cls: r === R.gov ? 'gov' : '' })))]));
@@ -786,10 +786,14 @@
     if (all) subs.push(sub('every', 'Every other location', rows.filter(r => !gset.has(r)).flatMap(r => [gsteps('SBDConstrUI:x', sc(r), window.SBDConstrUI.stepsOf(R, r), { lazy: true, title: `${at(r, 2)}${r.alt ? `, ${sgn(r)}-moment case` : ''}: ${r.gov.id}, ratio ${f(r.gov.ratio, 3)}` }),
       ...(r.alt ? [gsteps('SBDConstrUI:x', sca(r), window.SBDConstrUI.stepsOf(R, r.alt), { lazy: true, title: `${at(r, 2)}, ${sgn(r.alt)}-moment case (not governing): ${r.alt.gov.id}, ratio ${f(r.alt.gov.ratio, 3)}` })] : [])])));
     if (R.oh && !(R.oh.errors && R.oh.errors.length)) { const O = R.oh;
-      const hbT = O.p.hbQ && window.SBDConstr.hbText(O.p.hbQ);   // SBHB (2026-12-29): the bracket height used
-      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [...(hbT ? [note(hbT)] : []), kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
+      const hbT = O.p.hbQ && window.SBDConstr.hbText(O.p.hbQ), wbT = O.p.hbQ ? window.SBDConstr.webText(O.p.hbQ) : '';   // SBHB (2026-12-29): the bracket height used
+      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [...(hbT ? [note(hbT)] : []), ...(wbT ? [note(wbT, true)] : []), kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
         tbl(['Location', '$M_{u}$ (kip-ft)', '$M_{\\ell}$ (kip-in)', 'Governing', 'Ratio'], O.rows.map(o => [o.name, N(o.Mu, 1), N(o.Ml, 1), o.gov.id, R3(o.gov.ratio, K(oc(o), o.gov.step))])),
-        ...O.rows.map(o => [checksTbl(o, oc(o)), gsteps('SBDConstrUI:x', oc(o), o.steps, { title: o.name })]).flat()])); }
+        ...O.rows.map(o => [checksTbl(o, oc(o)), gsteps('SBDConstrUI:x', oc(o), o.steps, { title: o.name })]).flat()]));
+      if (O.drop) { const E = O.drop, s3 = a => a[0] + a[1] + a[2];   // SBOHR (2026-12-29): OH6
+        subs.push(sub('ohd', 'Overhang edge drop from the rotation of the exterior girder (OH6)', [...window.SBDConstr.dropNotes().map(t => note(t)), checksTbl({ checks: [E.check], gov: E.check }, 'cnohd'),
+          tbl(['Brace panel (ft)', 'Length (ft)', 'Top flange I (in⁴)', 'Bottom flange I (in⁴)', '$\\delta_{t}$ (in)', '$\\delta_{b}$ (in)', '$\\theta$ (rad)', 'Edge drop (in)', 'Ratio'], E.rows.map(o => ({ cells: [`${f(o.x0, 2)} to ${f(o.x1, 2)}`, N(o.L, 2), N(o.It, 1), N(o.Ib, 1), N(s3(o.t), 3), N(s3(o.b), 3), N(o.th, 5), N(o.drop, 3), R3(o.drop / E.lim, o === E.gov ? K('cnohd', 'oh.drop.ok') : null)], cls: o === E.gov ? 'gov' : '' }))),
+          gsteps('SBDConstrUI:x', 'cnohd', E.steps, { title: `Worked: the governing panel, ${f(E.gov.x0, 2)} to ${f(E.gov.x1, 2)} ft` })])); } }
     return { title: 'Constructibility (deck placement, 6.10.3)', subs };
   }
 
