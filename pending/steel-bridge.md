@@ -32,6 +32,8 @@ Checked against the code on 2026-12-02. Items found done or only about the archi
 - 2026-12-10 (engineer): the Revit export was run in Revit and worked (flat placement). Not yet tried: the export with the Bridge Geometry placement (alignment / profile / cross slope from Bridge Geometry, DKG); the next Revit test is that one.
 - Design-basis manual as a report appendix (F-11): built 2026-12-09 (DBAS, generated from the report's own sections; engineer: "build from the app", the old manual text not ported).
 - MassDOT 3.5.3.11 Case II applies to the sidewalk beams' flexure and shear only (MDSW2, 2026-12-15); the transverse and bearing stiffeners and the bearing reactions are Strength I only (a note in the tool). Ask the engineer if Case II should also reach them.
+- Report, MassDOT 3.5.3.11 Case II section with the detail "Every station" (found 2026-12-29, SBPL): its "see §" links to the Case II steps (`fxc2@<i>/fx.mn.ok`, `fx.fnc.ok`, `fx.a6c.ok`) have no target (366 on the 3-span example); with "Governing location of each check" all resolve. Display only.
+- Smoke `steel-bridge-summary` waits at most 10 s for "Running … (k/n)"; the first girder analysis blocks the page about 8 s, so on a loaded machine the wait can run out (seen locally on an unchanged main, 2026-12-29; passes in CI).
 - Deck DK8 (DKEE, 2026-12-15): the barrier is entered per project; Design Case 2 (vertical collision force) is not checked (engineer: concrete barriers). The same barrier is used on both deck edges; ask the engineer if per-side barriers are needed. The top-bar development at the barrier face is not checked.
 - Blocked on documents (§2): RIDOT / CTDOT / MassDOT standard details (GD38 (e)).
 

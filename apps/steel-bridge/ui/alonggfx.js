@@ -61,12 +61,13 @@
     const R = o.R, P = o.P, g = geo(P, o.gi); if (g.errors.length) return fail(slot, g.errors.join(' '));
     const s = R.st, ll = R.ll, n = R.x.length, sel = () => Math.min(A.getSel(), n - 1);
     const MS = [{ key: 'dc1', html: 'M<sub>DC1</sub>', ci: 0, a: s.DC1.M }, { key: 'dc2', html: 'M<sub>DC2</sub>', ci: 2, a: s.DC2.M }, { key: 'dw', html: 'M<sub>DW</sub>', ci: 3, a: s.DW.M },
-      ...(ll ? [{ key: 'llp', html: 'M<sub>LL+IM</sub> max', ci: 1, a: ll.Mpos }, { key: 'lln', html: 'M<sub>LL+IM</sub> min', ci: 1, dash: '5 3', a: ll.Mneg }] : [])];
+      ...(ll ? [{ key: 'llp', html: 'M<sub>LL+IM</sub> max', ci: 1, a: ll.Mpos }, { key: 'lln', html: 'M<sub>LL+IM</sub> min', ci: 1, dash: '5 3', a: ll.Mneg }] : []),
+      ...(window.SBDAnalysisUI && window.SBDAnalysisUI.plOf ? window.SBDAnalysisUI.plOf(R) : []).filter(q => q.on).map(q => ({ key: q.k === 'pos' ? 'plp' : 'pln', html: `M<sub>PL</sub> ${q.t}`, ci: 4, ...(q.k === 'neg' ? { dash: '5 3' } : {}), a: q.M }))];   // SBPL (2026-12-29): the pedestrian load
     const CS = [{ key: 'tot', html: 'total (camber)', ci: 0, a: R.camber.total }, { key: 'stl', html: 'steel + CF', ci: 1, a: R.camber.steel }, { key: 'wet', html: 'wet deck', ci: 3, a: R.camber.wet }, { key: 'sd', html: 'DC2 + DW', ci: 2, a: R.camber.sd }];
     const ser = (L, sign) => L.map(q => ({ key: q.key, ci: q.ci, dash: q.dash, pts: R.x.map((x, i) => [x, sign * q.a[i]]) }));
     // the read-out: the old one (x, the three dead-load moments, LL+IM min / max, camber), on two lines
     const at = x => { const k = nearest(R.x, x); return [`x = ${nf(R.x[k], 2)} ft · camber ${nz(R.camber.total[k], 3)} in · ${plates(g, R.x[k])}`,
-      `M_DC1 ${nz(s.DC1.M[k], 1)}, M_DC2 ${nz(s.DC2.M[k], 1)}, M_DW ${nz(s.DW.M[k], 1)}${ll ? `, M_LL+IM ${nz(ll.Mneg[k], 0)} / ${nz(ll.Mpos[k], 0)}` : ''} kip-ft`]; };
+      `M_DC1 ${nz(s.DC1.M[k], 1)}, M_DC2 ${nz(s.DC2.M[k], 1)}, M_DW ${nz(s.DW.M[k], 1)}${ll ? `, M_LL+IM ${nz(ll.Mneg[k], 0)} / ${nz(ll.Mpos[k], 0)}` : ''}${R.pl && R.pl.w > 0 ? `, M_PL ${nz(R.pl.Mneg[k], 0)} / ${nz(R.pl.Mpos[k], 0)}` : ''} kip-ft`]; };
     const opts = R.x.map((x, i) => `<option value="${i}"${i === sel() ? ' selected' : ''}>x = ${nf(x, 2)} ft</option>`).join('');
     const gl = P.girders[o.gi] || {};
     let H = null;
