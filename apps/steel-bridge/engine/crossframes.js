@@ -508,6 +508,13 @@
     const bsec = deep ? Infinity : 3.3 * ES / SB.ho * (1.5 * SB.ho * SB.tw ** 3 / 12 + cp.tp * bsE ** 3 / 12), bbr = 6 * EIs;
     return { bbr, src: cp.src, bs: cp.bs, tp: cp.tp, pair, bsE, deep, hBr, bsec, bT: 1 / (1 / bbr + (isFinite(bsec) ? 1 / bsec : 0) + 1 / SB.bg) };
   }
+  /* webAtJack(d, tf, tw, Fyw, N, xe) (SBJACK): the factored resistances of a rolled shape's web without a stiffener to a jack over N in, xe in from
+     the member's end: local yielding φ_b = 1.0, (5k + N) or (2.5k + N) times F_yw t_w (Eqs. D6.5.2-2, -3; k = t_f, the fillet not counted), and
+     crippling φ_w = 0.80 (Eqs. D6.5.3-2 to -4); AASHTO LRFD 10th Ed. */
+  function webAtJack(d, tf, tw, Fyw, N, xe) {
+    const inY = xe > d, inC = xe >= d / 2, Ry = 1.0 * ((inY ? 5 : 2.5) * tf + N) * Fyw * tw, rt = Math.pow(tw / tf, 1.5), g = Math.sqrt(ES * Fyw * tf / tw), nd = N / d, eqC = inC ? 2 : nd <= 0.2 ? 3 : 4;
+    const Rn3 = (inC ? 0.8 : 0.4) * tw * tw * (1 + (eqC === 4 ? 4 * nd - 0.2 : 3 * nd) * rt) * g; return { inY, inC, eqC, Ry, Rn3, Rc: 0.80 * Rn3 };
+  }
   /* SBLAT (2026-12-03; engineer decision 2026-12-03, ENGINEER_CHECKS GD6, a note, no check): the end diaphragms at the bearing lines (CFE) are
      NOT checked for the lateral (transverse) forces the superstructure transfers to the bearings: the wind on the superstructure (3.8.1.2; the
      load path from the deck through the end diaphragms to the bearings) and the seismic connection force (3.10.9.2). endLat(R, out): CFE (the last
@@ -655,11 +662,25 @@
     if (!SB) it('Stability bracing', 'enter the girder and bracing data (Stability bracing inputs)', '—', 'na');
     if (p.ohT && !OT) { it('Overhang bracket torsion M_oh: resisted by temporary ties and struts of the contractor\'s design (chosen on the Constructibility tab)', `${f0(end ? p.ohT.Me : p.ohT.M)} kip-in at each brace`, '—', 'na', null, null, null, 'cf.oh.M'); c.items[c.items.length - 1].lbl = 'Note: not checked'; tag('oht'); }
     if (p.ohT) c.note += ` ${ohtNote(p.ohT, true, end)}`;
-    if (end && q.end === 'yes' && +q.Rj > 0) { const Mj = +q.Rj * +q.aj, rm = Mj / Mn, rv = +q.Rj / Vn;
+    /* SBJACK (2026-12-29): p.jk (engine/jacking.js dia, attached by ui/framing.js build): the jacking load R_j computed from the bridge's reactions or
+       entered, its checks here and the web at the jack (D6.5) and the connection plate's welds. Without p.jk: the entered R_j, a_j as before. */
+    const JK = end && p.jk ? p.jk : null, Rj = JK ? +JK.Rj || 0 : end && q.end === 'yes' && +q.Rj > 0 ? +q.Rj : 0, aj = JK ? JK.aj : +q.aj;
+    if (JK) { const lk = JK.err ? (Rj > 0 ? 'cf.jk.Rj' : `cf.${st}`) : JK.ent != null ? 'cf.jk.Rj' : 'cf.jk.Rc', cq = JK.err ? `not computed (${JK.err})` : `${f2(JK.Rc)} kip, G${JK.line + 1} ${JK.name}`;
+      if (JK.ent != null && !JK.err) it('Jacking load R_j entered, against the computed load', `${f2(JK.Rc)} kip computed`, `${f2(JK.ent)} kip entered, used`, JK.ent >= JK.Rc - 1e-6 ? 'pass' : 'warn', JK.Rc / JK.ent, JK.Rc, JK.ent, lk);
+      else { it(`Jacking load R_j: ${cq}`, Rj > 0 ? `${f2(Rj)} kip` : '—', '—', Rj > 0 ? 'na' : 'warn', null, null, null, lk); if (Rj > 0) c.items[c.items.length - 1].lbl = 'Load'; } tag('jack'); c.note += ` ${window.SBDJacking.note(JK.C, JK.F)}`; }
+    if (Rj > 0) { const Mj = Rj * aj, rm = Mj / Mn, rv = Rj / Vn;
       it('Jacking: flexure (3.4.3.1)', `${f0(Mj)} kip-in`, `φ_f M_n = ${f0(Mn)} kip-in`, rm <= 1 ? 'pass' : 'fail', rm, Mj, Mn, `cf.${st}.Mn`); tag('mn');
-      ck('jM', { label: 'jacking moment M_j = R_j a_j against the flexural resistance', sym: '\\frac{M_{j}}{\\phi_{f}M_{n}}', eq: '\\frac{R_{j}a_{j}}{\\phi_{f}M_{n}}', sub: `\\frac{${n2(+q.Rj)}(${n2(+q.aj)})}{${n2(Mn)}}`, ref: `${ED} Art. 3.4.3.1` });
-      it('Jacking: shear', `${f2(+q.Rj)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, +q.Rj, Vn);
-      ck('jV', { label: 'jacking shear R_j against the shear resistance', sym: '\\frac{R_{j}}{\\phi_{v}V_{n}}', eq: '', sub: `\\frac{${n2(+q.Rj)}}{${n2(Vn)}}`, ref: `${ED} Arts. 3.4.3.1, 6.10.9` }); }
+      ck('jM', { label: 'jacking moment M_j = R_j a_j against the flexural resistance', sym: '\\frac{M_{j}}{\\phi_{f}M_{n}}', eq: '\\frac{R_{j}a_{j}}{\\phi_{f}M_{n}}', sub: `\\frac{${n2(Rj)}(${n2(aj)})}{${n2(Mn)}}`, ref: `${ED} Art. 3.4.3.1` });
+      it('Jacking: shear', `${f2(Rj)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, Rj, Vn);
+      ck('jV', { label: 'jacking shear R_j against the shear resistance', sym: '\\frac{R_{j}}{\\phi_{v}V_{n}}', eq: '', sub: `\\frac{${n2(Rj)}}{${n2(Vn)}}`, ref: `${ED} Arts. 3.4.3.1, 6.10.9` });
+      if (JK) { const N = JK.N, xe = Math.max(0, aj - (+q.ecc || 3.5)), WY = webAtJack(d, tf, tw, Fy, N, xe), ry_ = Rj / WY.Ry, rc = Rj / WY.Rc;
+        it(`Jacking: local yielding of the diaphragm web over the jack, N = ${f2(N)} in (D6.5.2)`, `${f2(Rj)} kip`, `φ_b R_n = ${f2(WY.Ry)} kip`, ry_ <= 1 ? 'pass' : 'fail', ry_, Rj, WY.Ry); tag('jack');
+        ck('jY', { label: `jacking load against local yielding of the diaphragm web (k = t_f = ${n3(tf)} in; the jack ${n2(xe)} in from the end bolts, ${WY.inY ? 'more' : 'not more'} than d = ${n2(d)} in)`, sym: '\\frac{R_{j}}{\\phi_{b}R_{n}}', eq: `\\frac{R_{j}}{1.0(${WY.inY ? '5k' : '2.5k'} + N)F_{yw}t_{w}}`, sub: `\\frac{${n2(Rj)}}{1.0(${WY.inY ? '5' : '2.5'}(${n3(tf)}) + ${n2(N)})(${n2(Fy)})(${n3(tw)})}`, ref: `${ED} Eq. D6.5.2-${WY.inY ? 2 : 3}` });
+        it(`Jacking: crippling of the diaphragm web over the jack (D6.5.3)`, `${f2(Rj)} kip`, `φ_w R_n = ${f2(WY.Rc)} kip`, rc <= 1 ? 'pass' : 'fail', rc, Rj, WY.Rc); tag('jack');
+        ck('jC', { label: `jacking load against crippling of the diaphragm web (N/d = ${n3(N / d)}; the jack ${WY.inC ? 'at least' : 'less than'} d/2 from the end bolts)`, sym: '\\frac{R_{j}}{\\phi_{w}R_{n}}', eq: `\\frac{R_{j}}{0.80(${WY.inC ? '0.8' : '0.4'})t_{w}^{2}\\left[1 + ${WY.eqC === 4 ? '\\left(\\frac{4N}{d} - 0.2\\right)' : '3\\frac{N}{d}'}\\left(\\frac{t_{w}}{t_{f}}\\right)^{1.5}\\right]\\sqrt{\\frac{EF_{yw}t_{f}}{t_{w}}}}`, sub: `\\frac{${n2(Rj)}}{0.80(${n2(WY.Rn3)})}`, ref: `${ED} Eq. D6.5.3-${WY.eqC}` });
+        const P_ = JK.cp, L_ = P_ && p.sb && +p.sb.D > 0 ? +p.sb.D - 2 * (P_.c || 0) : 0; if (P_ && P_.w > 0 && P_.Fexx > 0 && L_ > 0) { const ex = (+q.ecc || 3.5) + (cfDiaNl(q) === 2 ? cfDiaG(q) / 2 : 0), fv = Rj / (2 * L_), fb = 3 * Rj * ex / (L_ * L_), fr = Math.hypot(fv, fb), Rr = 0.6 * 0.80 * P_.Fexx * 0.707 * P_.w, rl = fr / Rr;
+          it('Jacking: welds of the connection plate (bearing stiffener) to the girder web, R_j and its moment about the web (6.13.3.2.4b)', `${f2(fr)} kip/in`, `R_r = ${f2(Rr)} kip/in`, rl <= 1 ? 'pass' : 'fail', rl, fr, Rr); tag('jack');
+          ck('jW', { label: `jacking load on the two ${n4(P_.w)} in fillet welds of the connection plate, L = D − 2c = ${n2(L_)} in, at the bolts' distance e = ${n2(ex)} in from the web`, sym: '\\frac{f}{R_{r}}', eq: '\\frac{\\sqrt{\\left(\\frac{R_{j}}{2L}\\right)^{2} + \\left(\\frac{3R_{j}e}{L^{2}}\\right)^{2}}}{0.6\\phi_{e2}F_{exx}(0.707w)}', sub: `\\frac{\\sqrt{(${n3(fv)})^{2} + (${n3(fb)})^{2}}}{0.6(0.80)(${n2(P_.Fexx)})(0.707)(${n4(P_.w)})}`, ref: `${ED} Eq. 6.13.3.2.4b-1` }); } } }
     { const rm = Mw / Mn, rv = Vw / Vn;
       it(`Wind, Strength ${wk}: flexure M_w = F_w d (4.6.2.7.1)`, `${f0(Mw)} kip-in (F_w = ${f2(Fw)} kip)`, `φ_f M_n = ${f0(Mn)} kip-in`, rm <= 1 ? 'pass' : 'fail', rm, Mw, Mn, `cf.${st}.Mw`); tag('mn');
       it(`Wind, Strength ${wk}: shear 2M_w/S`, `${f2(Vw)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, Vw, Vn);
@@ -678,7 +699,7 @@
        corner bolt carries V/N + M x_max/J (vertical) and M y_max/J (+ F_w/N under wind, horizontal), N = n n_l, combined vectorially
        (elastic method, as the one-line check). One line (nl = 1): the expressions as before, operation for operation. */
     const nl = cfDiaNl(q), gl = nl === 2 ? cfDiaG(q) : 0, N = nb * nl, xm = nl === 2 ? gl / 2 : 0, sx2 = nl === 2 ? nb * 2 * xm * xm : 0, J = nl === 2 ? nl * sy2 + sx2 : sy2, ec = nl === 2 ? (+q.ecc || 0) + gl / 2 : (+q.ecc || 0);
-    const V = Vcn, Vt = V + (end && q.end === 'yes' ? +q.Rj || 0 : 0), M = Mcn + Vt * ec, fmax = nl === 2 ? Math.hypot(Vt / N + M * xm / J, M * ym / J) : Math.hypot(Vt / nb, M * ym / (sy2 || 1)), r = fmax / res;
+    const V = Vcn, Vt = V + Rj, M = Mcn + Vt * ec, fmax = nl === 2 ? Math.hypot(Vt / N + M * xm / J, M * ym / J) : Math.hypot(Vt / nb, M * ym / (sy2 || 1)), r = fmax / res;
     const bT_ = nl === 2 ? `2 lines of ${nb} bolts (${N} per end) at ${f2(s)} in pitch, lines ${f2(gl)} in apart` : `${nb} bolts at ${f2(s)} in`;
     it(`Bolted connection: ${bT_}, eccentric shear and moment${nl === 2 ? ' (elastic method, eccentricity to the bolt group centroid; corner bolt)' : ''} (6.13.1, 6.13.2)`, `${f2(fmax)} kip per bolt`, `${f2(res)} kip (shear ${f2(phiRs)}, bearing ${f2(phiRb)})`, r <= 1 ? 'pass' : 'fail', r, fmax, res, `cf.${st}.bolt`);
     const Mc = Mw + Vw * ec, fw = nl === 2 ? Math.hypot(Vw / N + Mc * xm / J, Mc * ym / J + Fw / N) : Math.hypot(Vw / nb, Mc * ym / (sy2 || 1) + Fw / nb), rw = fw / res;
@@ -697,7 +718,7 @@
     let CQ = null;
     if (CP) {   // SBCOPE: the coped end. AASHTO LRFD 10th Ed. 6.13.4 (block shear), 6.13.5.3 (connection elements in shear); AISC Manual 15th Ed. Part 9 (flexure and local buckling of coped beams; guidance where AASHTO is silent, engineer decision 2026-12-03)
       const Fu = Fy === 36 ? 58 : 65, dh = AX.dh, xc = CP.gap + CP.cL, hb = (nb - 1) / 2 * s, LevB = d / 2 - (CP.cB > 1e-9 ? CP.cB : tf) - hb, LevT = d / 2 - (CP.cT > 1e-9 ? CP.cT : tf) - hb, Lev = Math.min(LevB, LevT);
-      const Vb = Math.max(Vt, Vw), Vk = Vt >= Vw ? (OT ? 'brace moment and bracket torsion' : 'brace moment') : `wind, Strength ${wk}`, Avg = CP.hwc * tw, Avn = (CP.hwc - nb * dh) * tw, Rvy = 1.0 * 0.58 * Fy * Avg, Rvu = 0.80 * 0.58 * Fu * Avn, Rv = Math.min(Rvy, Rvu);
+      const Vb = Math.max(Vt, Vw), Vk = Vt >= Vw ? (OT ? 'brace moment and bracket torsion' : 'brace moment') + (Rj > 0 ? ' and jacking' : '') : `wind, Strength ${wk}`, Avg = CP.hwc * tw, Avn = (CP.hwc - nb * dh) * tw, Rvy = 1.0 * 0.58 * Fy * Avg, Rvu = 0.80 * 0.58 * Fu * Avn, Rv = Math.min(Rvy, Rvu);
       const Leh = (+q.ecc || 3.5) - CP.gap, Ubs = nl === 2 ? 0.5 : 1.0, bAvg = (Lev + 2 * hb) * tw, bAvn = bAvg - (nb - 0.5) * dh * tw, bAtn = (Leh + (nl - 1) * gl - (nl - 0.5) * dh) * tw;
       const bsU = 0.58 * Fu * bAvn + Ubs * Fu * bAtn, bsY = 0.58 * Fy * bAvg + Ubs * Fu * bAtn, Rbs = 0.80 * Math.min(bsU, bsY);
       const h0 = CP.he, lamC = CP.cL > 1e-9 ? h0 * Math.sqrt(Fy) / (10 * tw * Math.sqrt(475 + 280 * (h0 / CP.cL) ** 2)) : 0, Q = lamC <= 0.7 ? 1 : lamC <= 1.41 ? 1.34 - 0.486 * lamC : 1.30 / lamC ** 2, Fcr = Fy * Q, phiMc = 1.0 * Fcr * CP.S;   // SBCOPEPHI (engineer decision 2026-11-21): φ_f = 1.00, AASHTO LRFD 10th Ed. Art. 6.5.4.2 (before: 0.9, AISC)
@@ -712,7 +733,7 @@
       c.note += ` Coped ends (SBCOPE): d_ct = ${f2(CP.cT)} in, d_cb = ${f2(CP.cB)} in, c = ${f2(CP.cL)} in, corner radius ${f2(CP.cR)} in. The least depth (6.7.4.2.1) is checked against the full depth d; that article says diaphragms "should" be at least 0.5 of the beam depth for rolled beams and 0.75 of the girder depth for plate girders: this app applies 0.75 to every girder (its girders are plate girders), or an owner rule (MassDOT: 0.5 below 48 in). Fatigue of the cope's re-entrant corner (AASHTO LRFD Table 6.6.1.2.3-1, plain material at copes and cuts; AISC 360-16 Table A-3.1 condition 1.3: Category C with a radius of at least 1 in, E′ with 3/8 in to 1 in; verify the condition in the edition in use) is not checked: this app checks no diaphragm fatigue. A radius of at least 1 in is preferred where fatigue may matter. The stability bracing stiffness β_br = 6EI_x/S uses the full section (the copes are short: 2c of S), and the 0.8D test for C and β_sec uses h_e (conservative).`; }
     // GD9 (engineer decision 2026-12-03: note only): diaphragm fatigue is not checked; stated on CFD / CFE (tab and Report)
     c.note += ' Fatigue (engineer decision 2026-12-03, GD9): fatigue of the diaphragm and its connections (connection plates, bolts, welds, copes; AASHTO LRFD 10th Ed. Art. 6.6.1.2) is not checked by this app. CF9 checks cross-frame members only, from the force ranges of a refined analysis. Check it separately where the diaphragm carries significant live-load force ranges (e.g. skewed or curved bridges).';
-    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? SB.Mbr : null, ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: end && q.end === 'yes' && +q.Rj > 0 ? { Rj: +q.Rj, aj: +q.aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
+    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? SB.Mbr : null, ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
     diaSteps(R, end);
     diaCkSteps(R, CK, end);   // SBDFH: the check steps of the items above that had no worked step of their own
     out.add(c);
@@ -823,6 +844,7 @@
       if (OT && !dOn && !(R.UM && R.UM.Con === 'replace')) { const e = R.frames.find(q => q.k === 'diag');
         w.add({ id: 'oh.Fc', label: 'Chord force from the bracket torsion', sym: 'F_{oh}', eq: '\\frac{M_{oh}}{h}', sub: `\\frac{${n1(O.M)}}{${n2(R.h)}}`, value: O.M / R.h, unit: 'kip', d: 2, ref: C2 });
         w.add({ id: 'oh.Fd', label: 'Diagonal force from the bracket torsion (one diagonal carries the bay shear 1.5M_oh/S)', sym: 'F_{oh,d}', eq: '\\frac{1.5M_{oh}}{S}\\frac{L_{d}}{h}', sub: `\\frac{1.5(${n1(O.M)})}{${n2(R.S)}}\\frac{${n2(e.L)}}{${n2(R.h)}}`, value: e.uoh * O.M, unit: 'kip', d: 2, ref: C2 }); } }
+    if (p.jk && dOn && window.SBDJacking) window.SBDJacking.diaSteps(p.jk, { add: o => w.add({ ...o, id: o.id.replace(/^cf\./, '') }), take: l => w.take(l) });   // SBJACK: the jacking load of the end diaphragms
     Object.values(R.mem).forEach(m => { const id = m.k, Fy = R.Fy;
       w.add({ id: `${id}.A`, label: `${m.l} ${m.name}: area and radii of gyration (leg rectangles)`, sym: 'A_{g},\\ r_{x},\\ r_{z}', eq: '', sub: `${n3(m.A)},\\ ${n3(m.rx)},\\ ${n3(m.rz)}`, value: m.A, unit: 'in^{2}', d: 3 });
       w.add({ id: `${id}.forces`, label: `${m.l}: largest tension and compression of the separate combinations (Strength I: the entered forces; Strength III, V: ± wind force alone; Constructibility: the entered forces ± brace force)`, sym: 'T_{u},\\ C_{u}', eq: '', sub: `${n2(m.Tu)}\\ (\\text{${m.cT || 'none'}}),\\ ${n2(m.Cu)}\\ (\\text{${m.cC || 'none'}})`, value: m.Fmax, unit: 'kip', d: 2,

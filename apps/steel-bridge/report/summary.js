@@ -10,7 +10,7 @@
                                    Flexure tab's own governing ratio (its girder() gov), the same selection rule (govern(): a check
                                    in use whose ratio is not a number governs, as Infinity).
      shear     Report groups "Shear & stiffeners: Web panels" and "…: Stations" (GS11, GS16, GS18)
-     stiff     "…: Transverse stiffeners" and "…: Bearing stiffeners"
+     stiff     "…: Transverse stiffeners", "…: Bearing stiffeners" and "…: Jacking" (SBJACK)
      fat       "Fatigue & studs: Fatigue details" and "…: Flanges, every station" (GS17);  studs  "Fatigue & studs: Studs"
      cn        "Constructibility (deck placement)";  cf  "Cross-frames";  spl  "Field splices";  wd  the three "Welds: …" groups
      defl      "Analysis: SA3 live-load deflection";  rtInv / rtOpr  "Rating: Inventory RF" / "Rating: Operating RF"
@@ -37,7 +37,7 @@
     { id: 'flexSvc', grp: 'Flexure', head: 'Flexure, Service II', short: 'Svc II', tab: 'flex', what: 'GS12, GS13' },
     { id: 'flexProp', grp: 'Flexure', head: 'Proportions (6.10.2, 6.10.1.7)', short: 'Prop.', tab: 'flex', what: 'GS1–GS4' },
     { id: 'shear', grp: 'Shear', head: 'Shear', short: 'Shear', tab: 'shear', what: 'web panels; GS11, GS16, GS18' },
-    { id: 'stiff', grp: 'Stiffeners', head: 'Stiffeners', short: 'Stiff.', tab: 'shear', what: 'transverse, bearing' },
+    { id: 'stiff', grp: 'Stiffeners', head: 'Stiffeners', short: 'Stiff.', tab: 'shear', what: 'transverse, bearing, jacking' },
     { id: 'fat', grp: 'Fatigue', head: 'Fatigue', short: 'Fatigue', tab: 'fat', what: 'FA1–FA3, GS17' },
     { id: 'studs', grp: 'Studs', head: 'Studs', short: 'Studs', tab: 'fat', what: 'SC1, SC2' },
     { id: 'cn', grp: 'Constructibility', head: 'Constructibility', short: 'Constr.', tab: 'cn', what: 'GS14–GS16, OH' },
@@ -102,7 +102,7 @@
   }
   const modOf = col => MODS.find(m => m.cols.includes(col));
   /* the Report's governing groups (report/builders.js model().gov[].grp) of each column */
-  const GRP = { shear: /^Shear & stiffeners: (Web panels|Stations)$/, stiff: /^Shear & stiffeners: (Transverse|Bearing) stiffeners$/, fat: /^Fatigue & studs: (Fatigue details|Flanges, every station)$/,
+  const GRP = { shear: /^Shear & stiffeners: (Web panels|Stations)$/, stiff: /^Shear & stiffeners: ((Transverse|Bearing) stiffeners|Jacking)$/, fat: /^Fatigue & studs: (Fatigue details|Flanges, every station)$/,
     studs: /^Fatigue & studs: Studs$/, cn: /^Constructibility/, cf: /^Cross-frames$/, spl: /^Field splices$/, wd: /^Welds: /, defl: /^Analysis: SA3/, rtInv: /^Rating: Inventory RF$/, rtOpr: /^Rating: Operating RF$/, rtVeh: /^Rating: Legal and permit RF$/ };
   const FLEX_CLS = id => /^GS1[23]$/.test(id) ? 'flexSvc' : /^GS([1-4]|22)$/.test(id) ? 'flexProp' : 'flexStr';
   const gr = r => (isFinite(r) ? r : Infinity);   // engine/flexure.js gr(): a ratio that is not a number governs
@@ -189,7 +189,7 @@
     const cards = (mod, tab, L) => (L || []).forEach(c => (c.items || []).forEach(it => { if (it.st !== 'fail' && it.st !== 'warn') return;
       if (!(c.src === 'DOT' || has(c.ref) || has(it.loc))) return;
       out.push({ mod, tab, id: c.id, title: c.title, loc: it.loc || '', st: it.st, ref: has(c.ref) ? c.ref : has(it.loc) ? `${c.ref}; ${sh}` : c.ref }); }));
-    if (B.shear) { cards('Shear & stiffeners', 'shear', B.shear.tsC); cards('Shear & stiffeners', 'shear', B.shear.bsC); }
+    if (B.shear) { cards('Shear & stiffeners', 'shear', B.shear.tsC); cards('Shear & stiffeners', 'shear', B.shear.bsC); cards('Shear & stiffeners', 'shear', B.shear.jkC); }
     if (B.fat) { cards('Fatigue', 'fat', B.fat.FC); cards('Studs', 'fat', B.fat.SCC); }
     if (B.frm) cards(isDia(B.P) ? 'Diaphragms' : 'Cross-frames', 'cf', B.frm.C);
     if (B.wd) cards('Welds', 'wt', B.wd.C);

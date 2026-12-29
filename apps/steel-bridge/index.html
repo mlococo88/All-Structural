@@ -69,6 +69,7 @@
     'ui/fatigue.js',
     'engine/framing.js',
     'engine/crossframes.js',
+    'engine/jacking.js',   // SBJACK: jacking to replace a bearing
     'ui/framing.js',
     'engine/constructibility.js',
     'ui/constructibility.js',
@@ -777,6 +778,7 @@
     if (el.id === 'i_delTo') return;
     if (el.dataset.beffov != null) { const g = P.girders[+el.dataset.beffov]; if (g) { g.beffOv = el.checked; if (el.checked && !(+g.beff > 0)) g.beff = M.beffOf(P, { ...g, beffOv: false }); changed(true); } return; }   // BEFF: Override b_eff (the stored value kept; a blank one takes the design line's width)
     if (window.SBDSplicesUI.onChange(el, P)) { changed(true); return; }
+    if (window.SBDShearUI.onChange(el, P)) { changed(true); return; }   // SBJACK: the jacking inputs (data-jk)
     if (window.SBDFramingUI.onChange(el, P)) { changed(true); return; }
     if (el.dataset.kind === 'spans') { P.spans.lengths = el.value.split(/[,;\s]+/).filter(Boolean).map(Number); }
     else if (el.dataset.path === 'deck.tOH' && el.value === '') delete P.deck.tOH;   // DKOH: blank = no thickened overhang (key removed)
@@ -1285,7 +1287,8 @@
       sec: [['Section', [/^Section graphic/, /^Section properties/]], ['Plates and dimensions', [/^Plates and dimensions/]], ['Effective width', [/^Effective flange width/]], ['Worked steps', WS]],
       flex: [['Results', [/^Flexure: demands/, /^Flexure results by location/]], ['Graphics', ['#gfx_fx']], ['Selected location', [/^x = .*: checks$/]], ['Worked steps', WS]],
       loads: [['Dead loads', [/^Owner load rules/, /^Dead loads per girder/]], ['Distribution factors', ['#gfx_ld', /^Live-load distribution factors/]], ['Worked steps', WS]],
-      shear: [['Governing', [/^Shear & stiffeners: demands/, /^Shear & stiffeners: governing/]], ['Graphics', [/^Shear & stiffeners: graphics/]], ['Web and shear', [/^Web panels/, /^Shear at the stations/]], ['Stiffeners', [/^Transverse stiffeners/, /^Bearing stiffeners/]], ['Worked steps', WS]],
+      shear: { auto: root => [['Governing', [/^Shear & stiffeners: demands/, /^Shear & stiffeners: governing/]], ['Graphics', [/^Shear & stiffeners: graphics/]], ['Web and shear', [/^Web panels/, /^Shear at the stations/]], ['Stiffeners', [/^Transverse stiffeners/, /^Bearing stiffeners/]],
+        ...(root.querySelector('#sh-jack') ? [['Jacking', ['#sh-jack']]] : []), ['Worked steps', WS]] },   // SBJACK: Jacking only with a jacking card
       fat: [['Governing', [/^Fatigue & studs: demands/, /^Fatigue & studs: governing/]], ['Graphics', [/^Fatigue & studs: graphics/]], ['Fatigue', [/^Fatigue details/, /^Flange stress range/]], ['Studs', [/^Shear connectors/]], ['Worked steps', WS]],
       an: { auto: root => [...(root.querySelector('#an-cases') ? [['Live-load cases', ['#an-cases']]] : []),   // SBPL (2026-12-29): only with the two live-load cases of a mountable sidewalk
         ['Loads and applicability', ['#an-used', '#an-ap']], ['Diagrams', ['p.an-incl', '#gfx_an', '#an-diag', '#an-fac']], ['Reactions and deflection', [/^Reactions/, '#an-defl', /^Deck placement sequence/]], ['Station table', [/^Station table/]], ['Worked steps', WS]] },

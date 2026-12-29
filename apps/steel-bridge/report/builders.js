@@ -665,6 +665,7 @@
     if (R.stGov) gl.push({ g: 'Stations', it: `${R.stGov.name}: ${R.stGov.gov.id} ${tt(R.stGov.gov.title)}`, r: R.stGov.gov.ratio, key: K(sk(R.stations.indexOf(R.stGov)), R.stGov.gov.step) });
     if (R.tsGov) gl.push({ g: 'Transverse stiffeners', it: `${R.tsGov.it.loc}: ${R.tsGov.c.id} ${tt(R.tsGov.c.title)}`, r: R.tsGov.it.r, key: K(tk(R.tsGov.i), R.tsGov.it.step) });
     if (R.bsGov) gl.push({ g: 'Bearing stiffeners', it: `${R.bsGov.it.loc}: ${R.bsGov.c.id} ${tt(R.bsGov.c.title)}`, r: R.bsGov.it.r, key: K(bk(R.bsGov.i), R.bsGov.it.step) });
+    const jk = i => 'sh.jk@' + i; if (R.jkGov) gl.push({ g: 'Jacking', it: `${R.jkGov.it.loc}: ${R.jkGov.c.id} ${tt(R.jkGov.c.title)}`, r: R.jkGov.it.r, key: K(jk(R.jkGov.i), R.jkGov.it.step) });   // SBJACK
     gl.forEach(q => X.gov.push({ mod: 'Shear & stiffeners', grp: 'Shear & stiffeners: ' + q.g, check: q.it, loc: q.g, r: q.r, key: q.key }));
     subs.push(sub('gov', 'Governing items', [note(fromHtml(R.what)), (F => note(`Strength I $\\gamma_{DC}$ ${fG(F.G.dc)}, $\\gamma_{DW}$ ${fG(F.G.dw)}, $\\gamma_{LL}$ ${fG(F.G.ll)} (1.25η, 1.50η, 1.75ηm: the owner's η and m${ownLk(X, true)}); special fatigue loading 6.10.5.3; deck placement ${fG(F.C.cdc)}$V_{DC1}$ + ${fG(F.C.ccl)}$V_{CL}$; $\\phi_{v}$ = 1.0. As on the [[tab:shear|Shear & stiffeners tab]].`))(facOf(B.P)),   // SBRF-7: the factors used (before: 1.25, 1.50, 1.75 "with the owner's η and m")
       tbl(['Group', 'Governing item', 'Ratio'], gl.map(q => [q.g, q.it, R3(q.r, q.key)])),
@@ -695,6 +696,12 @@
       tbl(['Bearing', '$R_{u}$ (kip)', '$(R_{sb})_{r}$ (kip)', '$P_{r}$ (kip)', 'Welds $R_{r}$ (kip)'], R.BS.rows.map((r, i) => ({ cells: [`${r.name} (Type ${r.type})`, N(r.Ru, 1), N(r.Rsb, 1), N(r.Pr, 1), N(r.Rweld, 1)], cls: R.bsGov && R.bsGov.i === i ? 'gov' : '' }))),
       note(`Checks: ${R.bsC.map(c => `${c.id} ${tt(c.title)} (${c.status})`).join('; ')}.`),
       ...R.BS.rows.map((r, i) => gsteps('bs', bk(i), stS('bs', r), { title: `${r.name} (Type ${r.type})` }))]));
+    // SBJACK (2026-12-29): jacking for bearing replacement (engine/jacking.js; the tab's card Jacking)
+    { const J = R.JK, JO = window.SBDJacking; if (J && (J.m !== 'none' || J.F.own)) subs.push(sub('jk', 'Jacking for bearing replacement', J.m !== 'girder' || !J.JS ? [note(JO.note(J.C, J.F)), J.m === 'dia' ? note('The load and the end diaphragm checks: Cross-frames section, check CFE.') : null, ...(J.errors || []).map(e => note(e, true))]
+      : [note(JO.note(J.C, J.F) + (J.C.was ? ' The end diaphragm method was chosen, but the bracing is cross-frames: the jack is under the girder.' : '')),
+        tbl(['Bearing', 'DL factored (kip)', 'LL factored (kip)', '$R_{j}$ (kip)', '$(R_{sb})_{r}$ (kip)', '$P_{r}$ (kip)', 'Welds $R_{r}$ (kip)'], J.rows.map((r, i) => { const s = J.JS.rows[i]; return { cells: [`${r.name} (Type ${r.type})`, N(r.RD, 1), N(r.RL, 1), { t: `${f(r.Rj, 1)}${r.ent != null ? ' (entered)' : ''}`, n: true }, N(s.Rsb, 1), N(s.Pr, 1), N(s.Rweld, 1)], cls: R.jkGov && R.jkGov.i === i ? 'gov' : '' }; })),
+        note(`Checks: ${R.jkC.map(c => `${c.id} ${tt(c.title)} (${c.status === 'na' ? 'no check' : c.status === 'warn' ? 'review' : c.status})`).join('; ')}.`),
+        ...J.rows.map((r, i) => gsteps('jk', jk(i), stS('jk', r), { lazy: all && !(R.jkGov && R.jkGov.i === i), title: `Jacking at ${r.name}` }))])); }
     // MDSW2 (2026-12-15): MassDOT 3.5.3.11 Case II of the sidewalk beams, Strength II shear (report/data.js B.c2.s, the Shear & stiffeners tab's Case II card)
     const S2 = B.c2 && B.c2.s; if (S2 && !S2.err) { const k2 = r => 'shc2@' + S2.stations.indexOf(r), g2 = S2.stGov, pg = S2.gm && S2.gm.dem ? S2.panels.gov : null;
       subs.push(sub('c2', 'MassDOT 3.5.3.11 Case II (Strength II), sidewalk beams: shear', [

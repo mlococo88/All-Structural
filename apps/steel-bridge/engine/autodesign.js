@@ -522,7 +522,7 @@
         // before, its ratio failed the design, e.g. every CTDOT candidate of the built-in project: TF3 1.076, an 'adv' item, in the splice at 278 ft)
         if (it.st === 'adv' && isFinite(it.r) && it.r > 1 + 1e-9) { warns.push({ ...gm, mod, id: c.id, title: c.title, loc: it.loc, r: it.r, adv: true }); return; }
         const o = { ...gm, mod, tab, id: c.id, title: `${c.title}${it.loc ? ' — ' + it.loc : ''}`, r: it.r != null && isFinite(it.r) ? it.r : bad ? Infinity : NaN, step: it.step, fail: bad }; if (bad && !isFinite(o.r)) o.r = Infinity; take(o); }));
-      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear');
+      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear'); lists(SB.jkC, 'stiffeners', 'shear');   // SBJACK: the jacking checks
       // fatigue details and studs (ui/fatigue.js build on this analysis)
       if (FB.err) take({ ...gm, mod: 'fatigue', id: 'input', title: FB.err, r: Infinity, fail: true });
       else { lists(FB.FC, 'fatigue', 'fat'); lists(FB.SCC, 'studs', 'fat'); }
@@ -708,7 +708,9 @@
     if (V.cf.mode !== 'lock' && window.SBDFramingUI && Q.framing && dOn) {
       const XC = window.SBDCrossframes, D0 = clone(Q.crossframes.dia), area = s => 2 * s[2] * s[3] + (s[1] - 2 * s[3]) * s[4];
       const cand = [...XC.CF_CH, ...XC.CF_DIA].filter(s => inRange(s[1], V.cf)).sort((a, b) => area(a) - area(b) || a[1] - b[1]);
-      const build = gi => window.SBDFramingUI.build({ P: Q, g: gi }), ids = ['CFD', 'CFE'], all = ['CFD', 'CFE', 'CF10', 'CF11'];
+      // SBJACK: the jacking load of the end diaphragms with the diaphragms as they are, for the search (only their weight changes it); then its own
+      let jkS; try { jkS = window.SBDJacking ? window.SBDJacking.dia(Q) : undefined; } catch (e) { jkS = undefined; }
+      const build = gi => window.SBDFramingUI.build({ P: Q, g: gi, ...(jkS ? { jk: jkS } : {}) }), ids = ['CFD', 'CFE'], all = ['CFD', 'CFE', 'CF10', 'CF11'];
       const bl = g => g.bays.map(j => `G${j + 1}–G${j + 2}`).join(', '), esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const X0 = build(0), groups = X0 && !X0.err && X0.R && X0.R.DIAg && X0.R.DIAg.length > 1 ? X0.R.DIAg.map(g => ({ key: g.key, bays: g.bays })) : null;
       const nb0 = Math.max(2, Math.round(+D0.nb || 2)), nl0 = +D0.nl === 2 ? 2 : 1, conns = [];
@@ -724,10 +726,11 @@
             set(g, s[0]); const re = g ? new RegExp('^' + esc(bl(g)) + ' \\(') : null; if (passes(ids, re)) { ok = s[0]; break; } }
           if (!ok) continue search; got.push({ g, sh: ok });
         }
+        if (jkS && passes(all)) { const k0 = jkS; jkS = undefined; if (!passes(all)) { jkS = k0; continue; } }
         if (passes(all)) { pick = { cn, got }; break; }
       }
       if (pick) rows.push({ id: 'cf', label: 'Diaphragms', value: `${pick.got.map(q => (q.g ? `${bl(q.g)}: ` : '') + q.sh).join('; ')}; ${pick.cn.nl === 2 ? `2 bolt lines of ${pick.cn.nb}` : `${pick.cn.nb} bolts`} per end`, how: 'the lightest channel or rolled W of the lists (nominal area) passing CFD and CFE on every girder, per bay depth group; the bolts per end as entered first, then more, then two lines' });
-      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).${X0 && X0.I && X0.I.p.ohT && X0.I.p.ohT.on ? ` They carry the overhang bracket torsion (${Math.round(X0.I.p.ohT.M / 12)} kip-ft at each brace, C6.10.3.4.1); temporary ties and struts can be chosen for it on the Constructibility tab.` : ''}`); }   // SBOHB
+      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).${X0 && X0.I && X0.I.p.ohT && X0.I.p.ohT.on ? ` They carry the overhang bracket torsion (${Math.round(X0.I.p.ohT.M / 12)} kip-ft at each brace, C6.10.3.4.1); temporary ties and struts can be chosen for it on the Constructibility tab.` : ''}${jkS && jkS.Rj > 0 ? ` The end diaphragms are checked for jacking to replace a bearing (R_j = ${jkS.Rj.toFixed(1)} kip at ${jkS.aj} in from the girder); a jack under the girder, with a jacking stiffener, can be chosen for it on the Stiffeners tab.` : ''}`); }   // SBOHB, SBJACK
     }
     if (only === 'cf') return { Q, rows, notes };   // ADTDIA: a run of one girder type of several sizes the diaphragms only (typeOpt)
     // the analysis of each girder on these plates and cross-frames (exact live load; the full check that follows reuses it from the cache)
@@ -741,7 +744,7 @@
     if (V.tsSp.mode !== 'lock' && tsUniform(Q)) {
       const d0 = +ly.doRatio || 1, list = SPACINGS.filter(v => inRange(v, V.tsSp)); let pick = null;
       for (const v of list) { yield { msg: `stiffener spacing d_o/D = ${v}` }; ly.doRatio = v;
-        const Bs = shearAll(); if (Bs.every(B => !B.err && B.stations.every(r => r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9))) && okItems(B.tsC, ['TS4', 'TS5']))) { pick = v; break; } }
+        const Bs = shearAll(); if (Bs.every(B => !B.err && B.stations.every(r => r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9))) && okItems(B.tsC, ['TS4', 'TS5']) && okItems(B.jkC || [], ['JK9']))) { pick = v; break; } }   // SBJACK: JK9, the web shear at the jacks
       if (pick != null) rows.push({ id: 'tsSp', label: 'Transverse stiffener spacing', value: `d_o/D = ${pick}`, how: 'the widest of the list passing the shear checks (6.10.9), TS4 and TS5 on every girder' });
       else { ly.doRatio = d0; notes.push(`Stiffener spacing: no d_o/D${V.tsSp.mode === 'range' ? ' in the range' : ''} passes the shear checks; d_o/D = ${d0} kept.`); }
     }
@@ -761,7 +764,8 @@
           const k0 = ly.bays.findIndex(z => +z.g === gNo && near(z.a, a) && near(z.b, b)), old = k0 >= 0 ? clone(ly.bays[k0]) : null, e0 = old ? +old.e0 || 0 : 0, e1 = old ? +old.e1 || 0 : 0;
           const put = n => { const e = { g: gNo, a, b, n, e0, e1 }, k = ly.bays.findIndex(z => +z.g === gNo && near(z.a, a) && near(z.b, b)); if (k >= 0) ly.bays[k] = e; else ly.bays.push(e); };
           const okBay = Bx => !Bx.err && Bx.stations.every(r => r.x < a - 0.01 || r.x > b + 0.01 || r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9)))
-            && (Bx.tsC || []).every(c => !['TS4', 'TS5'].includes(c.id) || c.items.every(it => { const x = tsX(it); return !(x >= a - 0.01 && x <= b + 0.01) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)); }));
+            && (Bx.tsC || []).every(c => !['TS4', 'TS5'].includes(c.id) || c.items.every(it => { const x = tsX(it); return !(x >= a - 0.01 && x <= b + 0.01) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)); }))
+            && ((Bx.JK && Bx.JK.rows) || []).every(r => !r.pan || r.pan.p < a - 0.01 || r.pan.q > b + 0.01 || r.pan.V <= r.pan.phVn * (1 + 1e-9));   // SBJACK: the web shear at a jack in the bay (JK9)
           let pick = null;
           for (let n = 0; len / (n + 1) / D >= 0.5 - 1e-9; n++) { const rt = len / (n + 1) / D; if (!inRange(r4(rt), V.tsSp)) continue;
             yield { msg: `stiffeners of ${Q.girders[gi].label || gi + 1}, bay ${a.toFixed(1)}–${b.toFixed(1)} ft: n = ${n}` }; put(n); if (okBay(one(gi))) { pick = n; break; } }
@@ -798,13 +802,16 @@
       const bMinB = cpMin(true), nps = qn.mode === 'lock' ? [+T.np] : [1, 2, 3].filter(v => inRange(v, qn)), bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 16, 0.5).filter(v => inRange(v, qb) && v >= bMinB - 1e-9), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v >= 0.5 && inRange(v, qt));   // ADCPF: no narrower than the end diaphragm bolts need
       // the combinations that fail BS1 (b_t ≤ 0.48t_p√(E/F_ys), Eq. 6.10.11.2.2-1) or the BS6 width for certain are not tried; the checks decide the rest
       const combos = nps.flatMap(n => bts.flatMap(b => tps.map(t => ({ n, b, t })))).filter(c => c.b <= 0.48 * c.t * rootE + 1e-9 && c.b <= bAv + 1e-9).sort((u, v) => u.n * u.b * u.t - v.n * v.b * v.t || u.n - v.n || u.t - v.t);
+      // SBJACK: a jack under the girder whose stiffener is the bearing stiffener's (nothing of its own entered): its checks too
+      const JO = window.SBDJacking, jC = JO ? JO.cfg(Q) : null, jOn = jC && jC.m === 'girder', jP = jOn && !['np', 'bt', 'tp', 'conn'].some(f => jC.st[f]), jW = jP && !jC.st.w;
+      const okBS = (C, ids) => (C || []).every(cc => !ids.includes(cc.id) || cc.items.every(it => !re.test(String(it.loc || '')) || /bottom flange connection/.test(String(it.loc || '')) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9))));
       let pick = null;
       for (const c of combos) { yield { msg: `bearing stiffener type ${k}: ${c.n} pair(s) ${c.b} × ${c.t} in` }; BT[k] = { ...T0, np: c.n, bt: c.b, tp: c.t };
-        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && (B.bsC || []).every(cc => !['BS1', 'BS2', 'BS3', 'BS6', 'BS7'].includes(cc.id) || cc.items.every(it => !re.test(String(it.loc || '')) || /bottom flange connection/.test(String(it.loc || '')) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)))));
+        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && okBS(B.bsC, ['BS1', 'BS2', 'BS3', 'BS6', 'BS7']) && (!jP || (!(B.JK && B.JK.errors.some(e => e.includes(`type ${k} `))) && okBS(B.jkC, ['JK2', 'JK3', 'JK4', 'JK7', 'JK8']))));   // errors: its plates run into the bearing stiffener's
         if (!okP) continue;
-        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re))) { okW = true; break; } }
+        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re) && (!jW || okItems(B.jkC || [], ['JK5', 'JK6'], re)))) { okW = true; break; } }
         if (okW) { pick = BT[k]; break; } }
-      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5` });
+      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5${jP ? '; the same stiffener at the jacks (JK2 to JK8)' : ''}` });
       else { BT[k] = T0; notes.push(`Bearing stiffeners type ${k}: no plate${qn.mode === 'range' || qb.mode === 'range' || qt.mode === 'range' ? ' in the range' : ''} passes; the current stiffeners kept.`); }
       B0 = shearAll(); }
     // stud pitch zones (SC1 fatigue pitch, SC2 strength regions, SC3 pitch limits)

@@ -171,7 +171,7 @@
         <h4 class="sub">End connections</h4>${conn}${h.num('crossframes.dia.nb', CF.cfDiaNl(C.dia) === 2 ? 'Bolts per end in each line' : 'Bolts per end (one row)', '')}${h.num('crossframes.dia.pitch', 'Bolt pitch', 'in')}${h.sel('crossframes.dia.nl', 'Vertical bolt lines per end', [['1', 'One line'], ['2', 'Two lines']], String(CF.cfDiaNl(C.dia)))}${CF.cfDiaNl(C.dia) === 2 ? gRow(C) : ''}${h.num('crossframes.dia.ecc', CF.cfDiaNl(C.dia) === 2 ? 'First bolt line from the girder web' : 'Bolt line from the girder web', 'in')}
         <p class="note">${LINES_HINT}</p>
         <p class="note">${CONN_HINT}</p>
-        <h4 class="sub">End diaphragms (bearing lines)</h4>${h.sel('crossframes.dia.end', 'Jacking at the end diaphragms', [['no', 'No'], ['yes', 'Yes']])}${h.num('crossframes.dia.Rj', 'Jacking reaction R<sub>j</sub>', 'kip')}${h.num('crossframes.dia.aj', 'at a<sub>j</sub> from the girder', 'in')}
+        <h4 class="sub">End diaphragms (bearing lines)</h4><p class="note">Jacking to replace a bearing (under the end diaphragms or under the girders; the load and the jack's location): <a href="#" data-goto="stf">Stiffeners tab</a>, card Jacking for bearing replacement.</p>
         <p class="note">The diaphragm is the intermediate bracing (checks CFD) and the end diaphragm at the bearing lines (CFE); the angle checks CF1 to CF9 and member forces entered from a refined analysis do not apply. S (largest girder spacing) and the girder depth d come from the project and the layout. On a change between a rolled W and a channel, the shape starts at the one last used in that family on this page, else the shape that check CF10 recommends for the girder depth, else W21x44 / MC18x42.7: a starting choice, checked by CFD like any other.</p>`
         : `${h.num('crossframes.h', 'Chord work-point depth h (blank: from D)', 'in', { text: true })}
         ${h.sel('crossframes.primary', 'Primary members', [['auto', 'Automatic (yes where a support is skewed > 20°)'], ['no', 'No'], ['yes', 'Yes']])}
@@ -224,7 +224,8 @@
     const P0 = ctx.P, full = P0.framing && P0.crossframes && P0.crossframes.userMode, P = full ? P0 : ensure(JSON.parse(JSON.stringify(P0))), FRM = window.SBDFraming, CF = window.SBDCrossframes, AN = window.SBDAnalysis, gi = ctx.g || 0;
     const L = FRM.compute(P); if (L.errors.length) return { err: L.errors.join(' ') };
     let A = null; if (AN) { try { A = AN.analyzeGirder(P, gi, { ll: false }); } catch (e) { A = null; } }
-    const I = CF.inputsOf(P, { L, A, gi }), env = CF.envOf(P), R = CF.compute(I.p, env);
+    const I = CF.inputsOf(P, { L, A, gi }), env = CF.envOf(P); { const J = ctx.jk !== undefined ? ctx.jk : window.SBDJacking ? window.SBDJacking.dia(P) : null; if (J) I.p.jk = J; else if (window.SBDJacking && I.p.dia) I.p.dia = { ...I.p.dia, end: 'no' }; }   // SBJACK (2026-12-29): the jacking load of the end diaphragms (check CFE), or another method chosen
+    const R = CF.compute(I.p, env);
     const C = R.errors ? (R.errors.length ? null : CF.checks(R)) : null;
     const G = P.girders[gi] || P.girders[0], line = Math.min(FRM.lineOf(P, G), L.FR.girders.length - 1), ext = line === 0 || line === L.FR.girders.length - 1;
     const fl = FRM.flSkew(L.m.skews, ext, P.framing, FRM.flLayout(P, line, L, ext, FRM.settings(P))), XF = CF.pointLoads(P, gi, { L }), br = FRM.girderBraces(P, gi, L);
@@ -260,6 +261,7 @@
     { key: 'usr', title: 'Member forces entered from a refined analysis', ref: A + '6.7.4.2', ids: /^cf\.user\./ },
     { key: 'sb', title: 'Torsional bracing during deck placement', ref: A + '6.7.4.2.1, C6.7.4.2', ids: /^cf\.sb\./, res: /^cf\.sb\.bReq$/ },
     { key: 'oh', title: 'Torsion from the deck overhang brackets', ref: A + 'C6.10.3.4.1, C6.7.4.2.2', ids: /^cf\.oh\./, res: /^cf\.oh\.M$/ },   // SBOHB
+    { key: 'jk', title: 'Jacking load at the end diaphragms', ref: A + '3.4.3.1; owner rules', ids: /^cf\.jk\./, res: /^cf\.jk\.(Rj|Rc)$/ },   // SBJACK
     mem('top', 'Top chord'), mem('bot', 'Bottom chord'), mem('diag', 'Diagonals'),
     { key: 'dia', title: 'Diaphragm (intermediate bracing), CFD', ref: A + '6.7.4.2, 6.10.8, 6.10.9, 6.13.2', ids: /^cf\.cfd(\.|$)/ },   // SBDIA (2026-11-10): the diaphragm steps (were under "Other steps")
     { key: 'diae', title: 'End diaphragms (bearing lines), CFE', ref: A + '6.7.4.2, 6.10.8, 6.10.9, 6.13.2, 3.4.3.1', ids: /^cf\.cfe(\.|$)/ }] };
