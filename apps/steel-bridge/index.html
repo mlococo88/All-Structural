@@ -1173,6 +1173,7 @@
         ${c.pl.below ? '<div class="alert err">The plastic neutral axis falls below the web: outside Table D6.1-1 and D6.3.2 (see the work).</div>' : ''}
         ${R.lf.h0 ? `<div class="alert">Haunch taken as 0 in the composite properties (${esc(R.lf.cite.h)}; owner rule): see the Loads &amp; LLDF tab. Its weight stays in DC1.</div>` : ''}${R.nr.wc !== P.materials.concrete.wc ? `<div class="alert">E<sub>c</sub> from w<sub>c</sub> = ${U.fmt(R.nr.wc, 3)} kcf (w<sub>c</sub> for E<sub>c</sub>, Materials input tab).</div>` : ''}
         ${R.warnings.length ? `<div class="alert">${R.warnings.map(w => esc(w.msg)).join('<br>')}</div>` : ''}${R.W ? `<div class="alert" id="sec-ws">Uncoated weathering steel (${esc(OWN.cite(R.W.rule))}): these properties are of the design plates, less the sacrificial thickness: web ${U.fmt(R.s.tw, 4)} − ${U.fmt(R.W.w, 4)} = ${U.fmt(R.s.tw - R.W.w, 4)} in ${wk('ws.tw', '§')}, top flange ${U.fmt(R.s.topT, 4)} − ${U.fmt(R.W.t, 4)} = ${U.fmt(R.s.topT - R.W.t, 4)} in ${wk('ws.topT', '§')}, bottom flange ${U.fmt(R.s.botT, 4)} − ${U.fmt(R.W.b, 4)} = ${U.fmt(R.s.botT - R.W.b, 4)} in ${wk('ws.botT', '§')}. Every strength, service, fatigue and constructibility check and every deflection uses them; the girder self-weight, the stiffness for moments, shears and reactions, drawings and quantities use the plates as ordered. Setting: Materials tab.</div>` : ''}`);
+      h += card('Plates and dimensions', '<div id="gfx_gxs"></div>');   // SBGXS (2026-12-29): the dimensioned cross-section and plate sizes
       h += hybCard(R);   // HYB (2026-12-08): only for a hybrid section
       h += beffOutCard();   // IOUT (2026-12-04): the worked b_eff of each line, moved here from the Girders & plates input tab
       h += card('Worked steps', `<p class="note">Each value above links here (§). AASHTO LRFD 10th Ed. (2024). y is measured up from the bottom of the steel.</p>${stepsHtml(R.nr.steps.concat(window.SBDRolled ? window.SBDRolled.steps(R.s) : [], R.wsSt || [], c.steps))}`);   // ROLL: a rolled segment's shape, tabulated values and three plates first
@@ -1180,6 +1181,8 @@
     $('out').innerHTML = h;
     ST.wire($('out'), { onToggle: (k, open) => { if (open) secOpen.add(k); else secOpen.delete(k); } });
     if (window.SBDGfxA && $('gfx_sec') && R && !stale && !R.errors) window.SBDGfxA.section($('gfx_sec'), { P, R, seg: ui.seg + 1 });   // graphic (ui/gfxa.js)
+    if (window.SBDGfxDet && $('gfx_gxs') && R && !stale && !R.errors) window.SBDGfxDet.girderSection($('gfx_gxs'), { P: loadsView(), R, gi: ui.g, seg: ui.seg, dxf: () => window.SBDSheets.gsecGraphic(loadsView(), ui.g, ui.seg),
+      onSeg: i => { ui.seg = i; saveUi(); drawInputs(); calc(); } });   // SBGXS (ui/gfxdet.js): a segment button selects that plate segment, as the Girders & plates tab
   }
   $('out').addEventListener('click', e => { const ig = e.target.closest && e.target.closest('[data-icgo]'); if (ig) { e.preventDefault(); gotoErr(icErr[+ig.dataset.icgo]); return; }   // SBINV: a banner link
     const bg = e.target.closest && e.target.closest('[data-beffgo]'); if (bg) { e.preventDefault(); beffGo(bg.dataset.beffgo); return; }   // BEFF: the worked b_eff of a line
@@ -1279,7 +1282,7 @@
   { const WS = [/^Worked steps/];
     const SUB = {
       sum: [['Verdict', [/^Summary: overall verdict/, /^Governing D\/C of each girder/, /^Governing check of each column/]], ['Bridge', [/^Cross-section and framing plan/, /^Project overview/]], ['Open items', [/^Checks not run/]]],
-      sec: [['Section', [/^Section graphic/, /^Section properties/]], ['Effective width', [/^Effective flange width/]], ['Worked steps', WS]],
+      sec: [['Section', [/^Section graphic/, /^Section properties/]], ['Plates and dimensions', [/^Plates and dimensions/]], ['Effective width', [/^Effective flange width/]], ['Worked steps', WS]],
       flex: [['Results', [/^Flexure: demands/, /^Flexure results by location/]], ['Graphics', ['#gfx_fx']], ['Selected location', [/^x = .*: checks$/]], ['Worked steps', WS]],
       loads: [['Dead loads', [/^Owner load rules/, /^Dead loads per girder/]], ['Distribution factors', ['#gfx_ld', /^Live-load distribution factors/]], ['Worked steps', WS]],
       shear: [['Governing', [/^Shear & stiffeners: demands/, /^Shear & stiffeners: governing/]], ['Graphics', [/^Shear & stiffeners: graphics/]], ['Web and shear', [/^Web panels/, /^Shear at the stations/]], ['Stiffeners', [/^Transverse stiffeners/, /^Bearing stiffeners/]], ['Worked steps', WS]],
@@ -1324,8 +1327,13 @@
     // (applied first: a link that redraws the tab and jumps at once reaches here before the observer has run on the new content)
     const reveal = el => { if (!el || !out.contains(el) || el.closest('.subTabs')) return; apply(); const sp = spec();
       if (sp) { const top = [...sp.root.children].find(c => c.contains(el)); if (top && top.classList.contains('subOff')) { const g = groupOf(sp.G, top); if (g) pick(g); } }
-      const s = el.closest('section.sec.secCol'); if (s && s !== el && window.SBDSecol) window.SBDSecol.open(s); };
+      const s = el.closest('section.sec.secCol'); if (s && s !== el && window.SBDSecol) window.SBDSecol.open(s);
+      for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open && d !== el) d.open = true; };   // SBGXS: and its folded topic, opened before the jump measures where it is
     const siv = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function () { try { reveal(this); } catch (er) { /* the jump goes ahead */ } return siv.apply(this, arguments); };
+    // SBGXS (2026-12-29): a "§" link to a worked step (href="#st-<id>") with no jump of its own was left to the browser's anchor jump: nothing
+    // happened with its step on another sub-tab (Section properties, Loads & LLDF, Analysis, Deflection). Jumped to as the other step links are
+    document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#out a[href^="#st-"]'); if (!a || e.defaultPrevented) return;
+      const t = ST.reveal(out, a.getAttribute('href').slice(4)); if (!t) return; e.preventDefault(); t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; });
     let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; apply(); }); }).observe(out, { childList: true, subtree: true });
     apply(); window.SBDSubTabs = { SUB, apply, pick, reveal }; }
 })();

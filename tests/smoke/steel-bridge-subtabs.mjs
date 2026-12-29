@@ -6,6 +6,7 @@
 //      Drawings, Report, 3D view, Deck and Auto design have no sub-tab row;
 //   2. the sub-tab of a tab is kept across a tab switch and a page reload (key sbd2.subTab);
 //   3. a jump to a card in a hidden sub-tab (Element.scrollIntoView, as every in-app link does) shows that sub-tab first;
+//      a § link to a worked step (href="#st-<id>") opens Worked steps, the step's topic, and brings the step into view (SBGXS, 2026-12-29);
 //   4. Nomenclature: one sub-tab per module; while the search box has text, every module shows;
 //   5. print: no sub-tab row, every element shown; 0 console errors.
 //   node tests/smoke/steel-bridge-subtabs.mjs
@@ -18,7 +19,7 @@ const t0 = Date.now();
 const FILE = path.join(REPO, 'apps/steel-bridge/index.html');
 let { b, p, errs } = await openPage(FILE, { vw: 1600, vh: 1000, ls: { ...SBD_SEED } });
 const AGREED = {
-  sum: ['Verdict', 'Bridge', 'Open items'], sec: ['Section', 'Effective width', 'Worked steps'], flex: ['Results', 'Graphics', 'Selected location', 'Worked steps'],
+  sum: ['Verdict', 'Bridge', 'Open items'], sec: ['Section', 'Plates and dimensions', 'Effective width', 'Worked steps'], flex: ['Results', 'Graphics', 'Selected location', 'Worked steps'],
   loads: ['Dead loads', 'Distribution factors', 'Worked steps'], shear: ['Governing', 'Graphics', 'Web and shear', 'Stiffeners', 'Worked steps'],
   fat: ['Governing', 'Graphics', 'Fatigue', 'Studs', 'Worked steps'], an: ['Loads and applicability', 'Diagrams', 'Reactions and deflection', 'Station table', 'Worked steps'],
   defl: ['Result', 'Dead load and camber', 'Worked steps'], cn: ['Results', 'Selected location', 'Worked steps'], cf: ['Governing', 'Elevation', 'Checks', 'Worked steps'],
@@ -62,6 +63,13 @@ try {
     const was = s.classList.contains('subOff'); s.scrollIntoView(); return { was, now: s.classList.contains('subOff'), on: document.querySelector('#out .subTabs button.on').textContent }; });
   assert.deepEqual(r, { was: true, now: false, on: 'Worked steps' });
   console.log('  ok   a link to the worked steps (hidden under Stiffeners) switches to Worked steps');
+
+  // SBGXS (2026-12-29): the first § link of each tab with its step on Worked steps: that sub-tab, the step's topic open, the step in view under the tab bar
+  for (const [t, lb] of [['sec', 'Section'], ['loads', 'Dead loads'], ['fat', 'Governing'], ['defl', 'Result'], ['cf', 'Governing'], ['an', 'Loads and applicability']]) {
+    await open(t); await click(lb); const q = await p.evaluate(async () => { const a = [...document.querySelectorAll('#out a[href^="#st-"]')].find(x => x.offsetParent), id = a.getAttribute('href').slice(1); a.click(); await new Promise(z => setTimeout(z, 700));
+      const e = document.getElementById(id), r = e.getBoundingClientRect(), d = e.closest('details'); return { id, on: document.querySelector('#out .subTabs button.on').textContent, open: !d || d.open, top: r.top, bar: document.getElementById('tabBar').getBoundingClientRect().bottom, vh: innerHeight }; });
+    assert.ok(q.on === 'Worked steps' && q.open && q.top >= q.bar - 1 && q.top < q.vh, `${t}: ${JSON.stringify(q)}`); }
+  console.log('  ok   a § link opens its worked step on six tabs (Section properties, Loads, Fatigue, Deflection, Cross-frames, Analysis)');
 
   // Nomenclature: one per module; search shows every module
   await open('nm'); const nb = await bar(); assert.ok(nb.length >= 10 && nb[nb.length - 1] === 'All' && nb.includes('Flexure') && nb.includes('Rating'), JSON.stringify(nb));
