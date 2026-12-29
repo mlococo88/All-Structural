@@ -137,7 +137,7 @@
      (AASHTO LRFD 10th Ed. Art. 2.5.2.7.1, ui/extcap.js), one chip per exterior girder type with a beam of its own; with every result only (A) */
   const xcList = A => { const X = window.PSBExtCap; try { return A && X && D.o.getP ? X.list(D.o.getP()) : []; } catch (e) { return []; } };
   const xcChips = XL => XL.map(q => `<div class="sdChip sd-${q.st}" data-sdgrp="Exterior"><span></span><a href="#" class="sdMain" data-sdcell="${q.k}|${q.g}" data-sdgo="flex|${q.step || ''}" title="${esc(q.check)}: ${esc(q.loc)}">
-        <span class="sdName">Ext. ≥ int. capacity</span><span class="sdVal">${esc(q.value)}${q.ok ? '' : ' &lt; 1.0'}${XL.length > 1 ? ` · ${esc(q.label)}` : ''}</span><span class="sdSt">${q.ok ? 'PASS' : 'REVIEW'}</span></a></div>`).join('');
+        <span class="sdName">Ext. ≥ int. capacity</span><span class="sdVal">${esc(q.value)}${isFinite(+q.value) ? (+q.value < 1 ? ' &lt; 1.0' : ' ≥ 1.0') : ''} · ${esc(q.label)}</span><span class="sdSt">${q.ok ? 'PASS' : 'REVIEW'}</span></a></div>`).join('');
   /* PR 3b: while every girder type × line is being computed (index.html, chunked) or after Stop, the chips are those of the girder type
      and line shown (R); the line says so, with Stop / Run all (the Summary tab's buttons, o.runCtl) */
   function runTxt(o) {

@@ -144,7 +144,7 @@
       [['i', `Interior girder ${nm(p.g)}`, 'int', p.bi], ['e', `The beam of ${R.ext.map(nm).join(', ')} in the place of ${nm(p.g)}`, 'ext', p.be]].forEach(([s, t, sb, b]) => { const bf = p.per ? b / 12 : 1, full = q[s] * bf;   // full: kip-ft or kip per beam
         w.add({ id: `${k}.${s}`, label: `${t}: ${sh ? 'shear' : 'moment'} resistance${p.per ? ' per foot of beam width' : ''}, ${at}`, sym: `${Y}_{r,${sb}}`,
           eq: sh ? (p.per ? '\\frac{\\phi_{v}V_{n}}{b}' : '\\phi_{v}V_{n}') : p.per ? '\\frac{\\phi M_{n}}{12\\,b}' : '\\frac{\\phi M_{n}}{12}',
-          sub: sh ? (p.per ? `\\frac{${n(full, 1)}}{${n(bf, 3)}}` : '') : p.per ? `\\frac{${n(full * 12, 0)}}{12(${n(bf, 3)})}` : `\\frac{${n(full * 12, 0)}}{12}`, value: q[s], unit: un, d: sh || p.per ? 1 : 1, ref: A10 + (sh ? 'Art. 5.7.3.3' : k === 'gn' ? 'Art. 5.6.3.2, 5.12.3.3' : 'Art. 5.6.3.2'),
+          sub: sh ? (p.per ? `\\frac{${n(full, 1)}}{${n(bf, 3)}}` : '') : p.per ? `\\frac{${n(full * 12, 0)}}{12(${n(bf, 3)})}` : `\\frac{${n(full * 12, 0)}}{12}`, value: q[s], unit: un, d: 1, ref: A10 + (sh ? 'Art. 5.7.3.3' : k === 'gn' ? 'Art. 5.6.3.2, 5.12.3.3' : 'Art. 5.6.3.2'),
           note: `${sh ? 'φ_vV_n' : 'φM_n (kip-in)'} worked below${s === 'e' ? `, with the interior girder's deck width, loads and ${sh ? 'M_u and V_u' : 'spans'}${p.per && Math.abs(p.r - 1) > 1e-9 ? ` × b_ext/b_int = ${n(p.r, 4)}` : ''}` : ''}.${p.per ? ` b = ${n(b, 2)} in, the beam width.` : ''}` }); });
       w.add({ id: `${k}.k`, label: `${LAB[k]}: the exterior girder's beam against the interior girder's${p.per ? ', per foot of beam width' : ''}`, sym: `k_{${Y}}`, eq: `\\frac{${Y}_{r,ext}}{${Y}_{r,int}}`, sub: `\\frac{${n(q.e, 1)}}{${n(q.i, 1)}}`, value: q.k, unit: '', d: 3, ref: REF, note: q.k >= 1 - TOL ? '≥ 1.0: OK, not less than the interior girder.' : '< 1.0: less than the interior girder: for review (the article excepts a bridge that will not be widened).' });
       out.push({ k, q, steps: w.steps.slice(n0) }); });
@@ -203,7 +203,7 @@
     });
     return K.card(TITLE, h, 'fx-xc');
   }
-  /* shownOf(P): the check of the girder type the output tabs show, when the line shown is one of its exterior lines; null otherwise */
+  /* shownOf(P): the check of the girder type the output tabs show; null when it has no exterior line */
   function shownOf(P) { const B = BR(); if (!B || !B.hasTypes(P)) return null; const c = B.shown(P); return c ? check(P, c.k) : null; }
   Object.assign(XC, { TITLE, NOTE, NOTE_ADJ, LAB, TOPIC, BEAM, beamOf, sameBeam, withBeam, linesOf, adjWidth, narrow, vn, check, list, value, line, gov, steps, worked, allSteps, notesOf, card, who, whoI, unit, shownOf });
   W.PSBExtCap = XC;

@@ -41,7 +41,7 @@
 
   /* ---------- 1. summary of checks ---------- */
   /* xcOf(B): XCAP-PS (2026-12-29): the exterior girder capacity entries of the project (ui/extcap.js list; AASHTO LRFD 10th Ed. Art. 2.5.2.7.1) */
-  const xcOf = B => { const X = window.PSBExtCap; try { return X && B.all ? X.list(B.P) : []; } catch (e) { return []; } };
+  const xcOf = B => { const X = window.PSBExtCap; try { return X ? X.list(B.P) : []; } catch (e) { return []; } };
   function summary(B, X) {
     const { R } = B, V = X.V, GR = (window.PSBDashUI && window.PSBDashUI.GROUPS) || [], RT = window.PSBDashUI && window.PSBDashUI.RATING;
     // each check's group of the check-summary column; a group on an input tab (input: the owner's limits, "Owner limits": the material limits and
