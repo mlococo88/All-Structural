@@ -30,7 +30,7 @@
   const X_ = () => window.SharedDxf;
   const nm = v => (v === '' || v == null ? NaN : +v);
   const f0 = v => (+v).toFixed(0), f2 = v => (+v).toFixed(2), f3 = v => (+v).toFixed(3);
-  const frac = v => X_().frac(v), dIn = v => X_().fmtIn(v), dFI = v => X_().fmtFtIn16(v);   // DIM16 (2026-11-30): feet-inches to 1/16 in
+  const frac = v => X_().frac(v), dIn = v => `${X_().frac(v)}"`, dFI = v => X_().fmtFtIn16(v);   // DIM16 (2026-11-30): feet-inches to 1/16 in
   /* the plot scales offered (GirderDetail DXF_SC): 1" = k" */
   const SCALES = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 120, 240, 360, 480, 600, 720, 960, 1200];
   const SCALE_NAME = { 1: 'FULL SIZE', 2: '6" = 1\'-0"', 3: '4" = 1\'-0"', 4: '3" = 1\'-0"', 6: '2" = 1\'-0"', 8: '1 1/2" = 1\'-0"', 12: '1" = 1\'-0"', 16: '3/4" = 1\'-0"', 24: '1/2" = 1\'-0"',
@@ -415,7 +415,7 @@
      Without the tables (opt.noTables, the paper-B sheet: SBDSheets puts them on the next sheet); planTables(G) gives them. */
   function planTables(G) {
     const X = x => x * 12, BW = bwName(G);
-    return [{ title: 'GIRDER LENGTHS ALONG GIRDER CL (CL BRG. TO CL BRG.) AND FIELD SPLICE LOCATIONS', cols: ['GIRDER', ...G.spans.map((_, k) => `SPAN ${k + 1}`), 'TOTAL', ...G.splices.map((_, k) => `FS${k + 1} FROM BRG.`), BW === 'DIAPHRAGM' ? 'INT. DIAPHRAGMS' : 'INT. X-FRAMES'],
+    return [{ title: 'GIRDER LENGTHS ALONG GIRDER CL (CL BRG. TO CL BRG.)' + (G.splices.length ? ' AND FIELD SPLICE LOCATIONS' : ''), cols: ['GIRDER', ...G.spans.map((_, k) => `SPAN ${k + 1}`), 'TOTAL', ...G.splices.map((_, k) => `FS${k + 1} FROM BRG.`), BW === 'DIAPHRAGM' ? 'INT. DIAPHRAGMS' : 'INT. X-FRAMES'],
       rows: G.girders.map(g => [g.label, ...G.spans.map((_, k) => dFI(X(g.bear[k + 1] - g.bear[k]))), dFI(X(g.bear[g.bear.length - 1] - g.bear[0])), ...g.spl.map(s => dFI(X(s - g.bear[0]))), String(g.cps.length)]) },
     { title: `${BW} LOCATIONS`, cols: ['GIRDER', `INTERMEDIATE ${BW} LOCATIONS FROM CL BRG. ABUT. 1, ALONG GIRDER`],
       rows: G.girders.flatMap(g => { const L = g.cps.map(q => dFI(X(q.s - g.bear[0]))), out = []; for (let i = 0; i < Math.max(1, L.length); i += 12) out.push([i ? '' : g.label, L.slice(i, i + 12).join(', ')]); return out; }) }];
@@ -435,7 +435,7 @@
     const stepped = FR.orient && FR.orient.some(o => o.stp);
     if (stepped) { const yc = Y(FR.yc), lxl = D.layer('XFRM-LINE', 3);
       D.line(ly.b, X(sup[0]) - 6 * h, yc, X(sup[sup.length - 1]) + 6 * h, yc, cl); D.text(ly.t, X(sup[sup.length - 1]) + 7 * h, yc - h / 2, h, 'CL ROADWAY');
-      sup.forEach(x => D.text(ly.t, X(x) + 0.6 * h, yc - 1.8 * h, h * 0.8, 'W.P.'));
+      sup.forEach((x, k) => k ? D.text(ly.t, X(x) + 0.6 * h, yc - 1.8 * h, h * 0.8, 'W.P.') : D.text(ly.t, X(x) - 0.8 * h, yc - 1.8 * h, h * 0.8, 'W.P.', 2));   // SBSHT: at the first bearing left of the girder's end (was on its flange)
       FR.orient.forEach(o => { if (!o.stp) return; const k = o.k, Lc = o.stp.Lc, at = (t, i) => { const f = t / Lc; return (1 - f) * FR.xb(k, i) + f * FR.xb(k + 1, i); };
         o.stp.ln.forEach(t => D.line(lxl, X(at(t, 0)), Y(G.ys[0]), X(at(t, nb - 1)), Y(G.ys[nb - 1]), cl));
         D.chainH(ly.d, [sup[k], ...o.stp.ln.map(t => sup[k] + t), sup[k + 1]].map(X), yc + 2 * h, yc); }); }
@@ -449,7 +449,7 @@
         for (let q = 0; q < np; q++) { const x = xc - grp / 2 + q * sp; [-1, 1].forEach(sg => D.rect(lst, x - bs.tp / 2, gy, x + bs.tp / 2, gy + sg * (bs.bt + 0.3))); }
         D.rect(lbr, xc - 0.6 * h, gy - 0.6 * h, xc + 0.6 * h, gy + 0.6 * h); });
       const sg = i === 0 ? -1 : 1; g.stiff.forEach(s => D.rect(lst, X(g.x0 + s) - ts.tp / 2, gy, X(g.x0 + s) + ts.tp / 2, gy + sg * (ts.bt + 0.3)));
-      D.line(gcl, X(g.x0), gy, X(g.x0 + g.bear[g.bear.length - 1]), gy, cl); D.text(ly.t, X(g.x0 + g.bear[g.bear.length - 1]) + 2 * h + (i % 2 ? gSt : 0), gy - h / 2, h, g.label);
+      D.line(gcl, X(g.x0), gy, X(g.x0 + g.bear[g.bear.length - 1]), gy, cl); D.text(ly.t, X(g.x0 + g.bear[g.bear.length - 1]) + 2 * h + (i % 2 ? gSt : 0), gy - h / 2 + (FR.orient && FR.orient.some(o => o.stp) && Math.abs(gy - Y(FR.yc)) < h ? h : 0), h, g.label);   // SBSHT: over the CL roadway line where the girder is on it
       g.spl.forEach(s => D.line(ly.s, X(g.x0 + s), gy - h * 0.8, X(g.x0 + s), gy + h * 0.8));
       g.spl.forEach((s, k) => { const R = splR(opt.RS, g, k); if (R) D.rect(D.layer('SPLC-PLAT', 1), X(g.x0 + s) - R.fl.top.Lpl / 2, gy - R.fl.top.bo / 2, X(g.x0 + s) + R.fl.top.Lpl / 2, gy + R.fl.top.bo / 2); }); });
     // dimensions: girder spacing, cross-frames along G1 and Gn, splices along Gn, spans along G1
@@ -549,7 +549,8 @@
     const Dat = s => Dw(segAt(S, s));
     // stiffeners: connection plates at the cross-frames, bearing stiffeners at the bearings, intermediate stiffeners
     const cps = [...new Set(g.cps.map(q => +q.s.toFixed(4)))];
-    cps.forEach(x => D.line(ly.st, X(x), yB, X(x), yB + Dat(x))); if (cps.length) lab(X(cps[0]) + 0.4 * h, yB + Dat(cps[0]) * 0.6, h * 0.7, 'CONN. PL. (TYP.)', 0, { side: 2, lo: X(cps[0]) - 8 * h, hi: X(cps[0]) + 12 * h });
+    cps.forEach(x => D.line(ly.st, X(x), yB, X(x), yB + Dat(x))); if (cps.length) { const t = 'CONN. PL. (TYP.)', w = txW(t, D.th ? D.th(h * 0.7) : h * 0.7) + 0.8 * h, x0 = (!compact && cps.find(c => vxs.every(x => x <= X(c) + 1e-3 || x >= X(c) + w))) || cps[0];   // SBSHT: beside the first plate with room for it before the next line (staggered diaphragms: it ran through the second plate)
+      lab(X(x0) + 0.4 * h, yB + Dat(x0) * 0.6, h * 0.7, t, 0, { side: 2, lo: X(x0) - 8 * h, hi: X(x0) + 12 * h }); }
     g.bear.forEach((bx, k) => { const bs = brgType(G, k), sp = +bs.sp || 0, np = Math.max(1, Math.round(+bs.np || 1)), grp = (np - 1) * sp;
       for (let q = 0; q < np; q++) { const x = X(bx) - grp / 2 + q * sp; [-1, 1].forEach(sg => D.line(ly.st, x + sg * (+bs.tp || 0.75) / 2, yB, x + sg * (+bs.tp || 0.75) / 2, yB + Dat(bx))); } });
     if (g.stiff.length) { const hid = D.ltype('HIDDEN'); g.stiff.forEach(x => D.line(ly.st, X(x), yB + Dat(x) * 0.06, X(x), yB + Dat(x), hid));
@@ -702,7 +703,7 @@
       `HIGH-STRENGTH BOLTS: ASTM F3125 GRADE ${X_().str(bo.gr || 'A325')}, ${frac(+bo.d || 0.875)} IN. DIAMETER, SLIP-CRITICAL CONNECTIONS WITH CLASS ${X_().str(bo.cls || 'B')} FAYING SURFACES.`,
       `SHEAR CONNECTORS: ${frac(+sc.d || 0.875)} IN. DIAMETER x ${frac(+sc.h || 6)} IN. HEADED STUDS, ASTM A108, AASHTO/AWS D1.5.`,
       `DECK: ${frac(ts)} IN. STRUCTURAL CONCRETE${dk.tdeck > ts + 1e-9 ? ` (${frac(dk.tdeck)} IN. TOTAL)` : ''}, f'c = ${f2(+G.mat.fc || 0)} KSI, HAUNCH ${frac(hh)} IN.${dk.composite ? '' : ' NONCOMPOSITE.'}${dk.tX > 0 ? ` THICKENED OVERHANGS ${frac(dk.tOH)} IN. TOTAL, FROM THE DECK EDGE TO THE EXTERIOR GIRDER TOP FLANGE TIP.` : ''}`,
-      'WELDING: AASHTO/AWS D1.5 BRIDGE WELDING CODE. FLANGE BUTT SPLICES CJP, GROUND FLUSH AND SMOOTH IN THE DIRECTION OF STRESS.',
+      'WELDING: AASHTO/AWS D1.5 BRIDGE WELDING CODE.' + (G.girders.some(g => g.segs.length > 1) ? ' FLANGE BUTT SPLICES CJP, GROUND FLUSH AND SMOOTH IN THE DIRECTION OF STRESS.' : ''),
       'ALL DIMENSIONS TO BE VERIFIED AGAINST THE CONTRACT DRAWINGS. GENERATED BY STEEL BRIDGE DESIGN (NEW).'];
     if (G.app && G.app.items.some(a => a.sch)) lines.push('BARRIER, RAILING AND FENCE SHAPES AND HEIGHTS ARE SCHEMATIC.');
     return lines;

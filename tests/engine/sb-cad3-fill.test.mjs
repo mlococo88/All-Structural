@@ -35,7 +35,7 @@ test('CAD-3: paper D, every sheet of the one-per-sheet set on exactly one sheet,
     const cover = texts(body(B1, B1.sheets[0]));
     B1.sheets.slice(1).forEach(s => assert.ok(cover.includes(X.str(s.title)), `${name}: the index lists ${s.title}`));
     for (const s of B1.sheets.filter(q => q.ids.length > 1)) {
-      const T = count(texts(body(B1, s))), parts = s.ids.map(id => B0.sheets.find(q => q.id === id)), L = G.girders.map(g => g.label), gid = l => `gelev${L.indexOf(l) + 1}`;
+      const T = count(texts(body(B1, s))), parts0 = s.ids.map(id => B0.sheets.find(q => q.id === id)), rep = s.ids[0] === 'elev' && s.ids[1] === 'gelev1' ? parts0[1] : null, parts = parts0.filter(q => q !== rep), L = G.girders.map(g => g.label), gid = l => `gelev${L.indexOf(l) + 1}`;
       // typical groups from the title's parts (GIRDERS G2-G4 ELEVATION: a range of labels, or a list)
       const groups = s.title.split('; ').map(t => (t.match(/^GIRDERS (.+) ELEVATION$/) || [])[1]).filter(Boolean).map(lab => {
         const m = lab.match(/^(\S+)-(\S+)$/), ls = m ? L.slice(L.indexOf(m[1]), L.indexOf(m[2]) + 1) : lab.split(', '); return { lab, ids: ls.map(gid) }; });
@@ -47,6 +47,8 @@ test('CAD-3: paper D, every sheet of the one-per-sheet set on exactly one sheet,
           Eb.forEach((e, k) => { const f = Ea[k]; assert.equal(e.t, f.t); assert.equal(e.l, f.l);
             if (e.s != null) assert.equal(String(e.s).replaceAll(lb, '#'), String(f.s).replaceAll(la, '#'), `${name} ${b.id}`);
             e.pts.forEach((p, j) => { assert.ok(Math.abs(p[0] - b.ox - (f.pts[j][0] - a.ox)) < 0.05 && Math.abs(p[1] - f.pts[j][1]) < 0.05, `${name} ${b.id} vs ${a.id}: geometry`); }); }); }); }
+      // SBSHT (2026-12-29): the first girder's own sheet is left out where no other girder is drawn like it: the elevation and camber sheet has every text of it, but for the camber diagram's title and table (that girder only)
+      if (rep) { assert.match(s.title, /^GIRDER G1 ELEVATION AND CAMBER, ALL GIRDERS/); const Tn = new Set([...T.keys()].map(norm)), miss = texts(body(B0, rep)).map(norm).filter(t => !Tn.has(t)); assert.ok(miss.every(t => /^CAMBER DIAGRAM, G1 /.test(t)), `${name}: not on the elev sheet: ${miss.join(' | ')}`); }
       // each part's texts are on the combined sheet (a typical group's first girder with the label replaced by the group's)
       parts.filter(q => !inGrp(q.id) || inGrp(q.id).ids[0] === q.id).forEach(q => { const g = inGrp(q.id), l = L[+q.id.slice(5) - 1];
         const own = t => (g ? t.replace(new RegExp(`\\b${l}\\b`, 'g'), g.lab).replace(/^GIRDER (G\d+(?:-G\d+|(?:, G\d+)+)) ELEVATION/, 'GIRDERS $1 ELEVATION') : t), T1 = texts(body(B1, s));
