@@ -259,6 +259,7 @@
     { key: 'tr', title: 'Member forces per kip of wind force (truss model)', ref: A + '4.6.2.7', ids: /^cf\.tr\d+$/ },
     { key: 'usr', title: 'Member forces entered from a refined analysis', ref: A + '6.7.4.2', ids: /^cf\.user\./ },
     { key: 'sb', title: 'Torsional bracing during deck placement', ref: A + '6.7.4.2.1, C6.7.4.2', ids: /^cf\.sb\./, res: /^cf\.sb\.bReq$/ },
+    { key: 'oh', title: 'Torsion from the deck overhang brackets', ref: A + 'C6.10.3.4.1, C6.7.4.2.2', ids: /^cf\.oh\./, res: /^cf\.oh\.M$/ },   // SBOHB
     mem('top', 'Top chord'), mem('bot', 'Bottom chord'), mem('diag', 'Diagonals'),
     { key: 'dia', title: 'Diaphragm (intermediate bracing), CFD', ref: A + '6.7.4.2, 6.10.8, 6.10.9, 6.13.2', ids: /^cf\.cfd(\.|$)/ },   // SBDIA (2026-11-10): the diaphragm steps (were under "Other steps")
     { key: 'diae', title: 'End diaphragms (bearing lines), CFE', ref: A + '6.7.4.2, 6.10.8, 6.10.9, 6.13.2, 3.4.3.1', ids: /^cf\.cfe(\.|$)/ }] };

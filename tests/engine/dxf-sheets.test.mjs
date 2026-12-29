@@ -48,6 +48,8 @@
 //    SBOHR (2026-12-29) re-recorded RECORD_DXF='oh' (also dxf-sheets-off.json, the same RECORD_DXF_OFF): the DECK OVERHANG sheet of these sets
 //    (h_b = 54 in, short of the bottom flange) gains the note on brackets that bear on the web. Diffed against origin/main first: only the note's
 //    lines added, no entity removed or moved, no scale changed (fixlog SBOHR).
+//    SBOHB (2026-12-29) re-recorded RECORD_DXF='oh' and RECORD_DXF_OFF='oh' again: the sheet gains the note on the contractor's temporary ties and
+//    struts for the brackets' torsion (the default); no scale changed (fixlog SBOHB).
 // 2. No text of the cross-section drawing overlaps another text, and no line (extension line, dimension line, leader, outline) crosses a
 //    text, other than the lines of the text's own dimension: the sheet and the Summary figure, built-in and 11-girder projects (text boxes
 //    as tests/engine/overlap.mjs).

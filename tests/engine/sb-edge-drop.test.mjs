@@ -57,6 +57,7 @@ test('OH6: the Report section and the notes; a bracket on the web: REVIEW and a 
   const s = sec(P), d = s.subs.find(q => /OH6/.test(q.title)); assert.match(d.items[0].text, /Idaho Transportation Department Bridge Design Manual, December 2025, Arts\. 6\.10\.3 and 6\.10\.3\.4/); assert.match(d.items[1].text, /Assumptions: unfactored loads.*braces do not move/);
   assert.ok(d.items.some(i => i.type === 'steps' && i.steps.some(q => q.id === 'oh.drop.ok'))); assert.match(JSON.stringify(s.subs[0]), /Edge drop OH6/);
 
+  assert.match(C.dropNotes(P)[1], /Temporary ties and struts .* not credited/); assert.doesNotMatch(C.dropNotes(bridge({ oh: { tor: 'brace' } }))[1], /not credited/);
   const hb = v => C.webText(C.hbUse(P, P.girders[0], { hb: v })); assert.equal(hb(54), ''); assert.equal(hb(24), ''); assert.match(hb(18), /^REVIEW: with h_b = 18\.00 in the bracket's lower end bears on the web 6\.00 in above the bottom flange/);
   const sheet = Q => { const G = W.SBDDrawings.model(Q); return JSON.stringify(W.SBDSheets.build(G, W.SBDSheets.results(Q, G), { paper: 'D', date: '2026-12-29' })); }, Z = bridge({ oh: { hb: 18 } });
   assert.match(sheet(Z), /BEAR ON THE GIRDER WEB ABOVE THE BOTTOM FLANGE/); assert.doesNotMatch(sheet(P), /BEAR ON THE GIRDER WEB/); assert.ok(sec(Z).subs.find(q => /^Overhang brackets/.test(q.title)).items.some(i => i.warn && /^REVIEW: with/.test(i.text)));
