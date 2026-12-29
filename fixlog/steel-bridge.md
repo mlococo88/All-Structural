@@ -17104,3 +17104,11 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 ```
 
 **How verified:** `tests/engine/sb-ext-cap.test.mjs` (the hand check; the exterior overhang and factors do not enter; the same steel; plate changes at different places; a continuous girder, both signs; the Summary and Report rows and their links; per-bay stiffeners) and `tests/smoke/steel-bridge-ext-cap.mjs` (the card, its links, the Summary card, the chip, 0 console errors). `tests/engine/sb-ext-own.test.mjs`: the corrected note.
+
+## 2026-12-29 — PR: ccr-1f996397-a4f582 (SMK-WHEEL2) — `steel-bridge-scroll.mjs` reads the output panel's scroll range as painted   [TEST ONLY; no app file, result or saved data changes]
+- **Problem:** the run on main after SBEXC (#2286) failed with "1920x1080 sum: the wheel did not scroll the output panel down". The app is not at fault: the Summary's painted height is steady while its checks run (`#out` 827 → 828 → 847 px, read by a ResizeObserver). The test read the scroll range between frames, where a redraw's content still counts the cards of every sub-tab (2307 px); they are hidden in the frame's own callback (SUBT), before the paint. At 1920×1080 the first sub-tab is as tall as the panel (18 px to scroll here, none with the build machine's fonts), so the test then waited 20 s for a panel with nothing to scroll.
+- **Where:** `tests/smoke/steel-bridge-scroll.mjs`: new `paintedRange` (a ResizeObserver, which runs after the frame's callbacks and before the paint), part 1 (anchor `the wheel did not scroll the output panel down`).
+- **Before:** `max: e.scrollHeight - e.clientHeight` read once with the wheel's position; `for (let k = 0; k < 80 && r.max > 0 && d.out <= 0; k++) { … }`; `check(r.max <= 0 || d.out > 0, …)`.
+- **After:** `let d = await state(p), max = await paintedRange(p);`; the loop also reads `max = await paintedRange(p)` after each turn of the wheel and stops when it is 0; `check(max <= 0 || d.out > 0, …)`. A painted panel that has something to scroll and does not still fails, after 20 s.
+- **Check case:** 1920×1105 (the Summary's first sub-tab just fits), a redraw forced between frames every 4 ms, 40 readings: before, 0 px 9 times and 2319 to 2417 px 31 times; after, 0 px 40 times.
+- **Governing provision:** none.
