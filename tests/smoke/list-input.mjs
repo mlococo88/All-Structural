@@ -483,7 +483,9 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // Girder types card of the Girders & plates tab (Position, Design line). Every result, output text and saved field identical (RLI26).
   // re-baselined on its own 2026-12-29 (SBGXS) to 71cf1b4284, its commit on main: against 8f29f1126a the only difference was the text of the new "Plates and
   // dimensions" card on the Section properties tab. Every result, input and saved field identical (RLI27).
-  base: '71cf1b4284',
+  // re-baselined on its own 2026-12-29 (SBJACK) to f23f04fe29, its commit on main: against 71cf1b4284 the only difference was the label of the new "Jacking
+  // for bearing replacement" card on the Stiffeners input tab. Every result, input and saved field identical (RLI28).
+  base: 'f23f04fe29',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,

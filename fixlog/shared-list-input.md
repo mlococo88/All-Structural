@@ -328,3 +328,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   new card's text on the Section properties tab, in the default and the custom case. Every result, every input and the saved data identical.
 - **Change (`TOOLS.sbridge.base`):** `'71cf1b4284'` (was `'8f29f1126a'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
+
+## 2026-12-29 — SBJACK (Steel Bridge, jacking to replace a bearing) — RLI28: sbridge part re-baselined on its own (tests only)
+- **Why:** SBJACK added a card, "Jacking for bearing replacement", to the Stiffeners input tab on purpose; the part reads the text of the input tabs.
+- **Checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` on main after the merge, the readouts of A (71cf1b4284) and B compared field by field: the only
+  difference is the card's label text ("Jacking for bearing replacement", "Method") in the input text, in the default and the custom case. Every result, every input and the
+  saved data identical (both cases are AASHTO without jacking).
+- **Change (`TOOLS.sbridge.base`):** `'f23f04fe29'` (was `'71cf1b4284'`). `shared/list-input.js` is not changed.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
