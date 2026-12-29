@@ -16,6 +16,8 @@
 // the F_nc–L_b curve and L_r it draws); every other drawing identical.
 // SHLL-1 (2026-12-17, #2094, LLDF at the piers): re-recorded; 2 entries change, the built-in project's LTB sketches at x = 144 and 222 ft
 // (pier-region rows: the positive LL+IM moment they print now takes the span's g_M); every other drawing identical.
+// SBHB (2026-12-29): re-recorded; 3 entries change, the "|oh" overhang bracket drawings: h_b is drawn and dimensioned from the deck soffit, the value the
+// check uses (was: from the top of the flange, labelled h_b + haunch); every other drawing identical.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,7 +77,7 @@ test('SBBDXF: the overhang bracket DXF draws the bracket from the inputs R.F.oh.
     const CN = W.SBDConstrUI.build({ P, g: 0 }); if (CN.err || !CN.F || !CN.F.oh) continue;
     const p = CN.F.oh.p, t = GA.ohGraphic(P, 0, CN).D.toDXF({ ltscale: 1 }), ys = +P.deck.haunch || 0;
     assert.ok(!/INPUTS ABOVE/.test(t), `${name}: no note`);
-    [`a = ${(+p.a).toFixed(1)} IN`, `h_b = ${(+p.hb + ys).toFixed(1)} IN`, `w_OH = ${(+p.wOH).toFixed(1)} IN`, `t_OH = ${(+p.tOH).toFixed(1)} IN`, `GAMMA_DC ${(+p.gam.dc).toFixed(2)}`, `FINISHING MACHINE ${(+p.Pfm).toFixed(1)} KIP`]
+    [`a = ${(+p.a).toFixed(1)} IN`, `h_b = ${(+p.hb).toFixed(1)} IN`, `w_OH = ${(+p.wOH).toFixed(1)} IN`, `t_OH = ${(+p.tOH).toFixed(1)} IN`, `GAMMA_DC ${(+p.gam.dc).toFixed(2)}`, `FINISHING MACHINE ${(+p.Pfm).toFixed(1)} KIP`]
       .forEach(s => assert.ok(t.includes(s), `${name}: ${s}`));
     ['GRDR', 'DECK', 'BRACKET', 'LOAD', 'DIMS'].forEach(l => assert.ok(new RegExp(`\\n *8\\r?\\n[A-Z]*-?${l}\\r?\\n`).test(t), `${name}: entities on layer ${l}`));
   }
