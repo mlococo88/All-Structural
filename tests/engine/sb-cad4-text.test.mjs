@@ -24,7 +24,7 @@ const sheetTexts = (B, s) => textBoxes({ ...B.D, E: B.D.E.slice(s.i0, s.iC) }, X
 test('CAD-4: paper D, every text at least 0.125 in plotted, every sheet fits', () => {
   for (const [name, P] of projects()) {
     const G = W.SBDDrawings.model(P), B = W.SBDSheets.build(G, W.SBDSheets.results(P, G), { paper: 'D', date: '2026-12-13' });
-    assert.equal(B.sheets.length, 25, `${name}: 25 sheets`);   // SBLINE (2026-12-29): 22 before; the diagrams and the elevations per group of girders with the same results
+    assert.equal(B.sheets.length, 24, `${name}: 24 sheets`);   // SBSHT (2026-12-29): 25 before; G1's own elevation sheet only where another girder is like it   // SBLINE (2026-12-29): 22 before; the diagrams and the elevations per group of girders with the same results
     let nT = 0, minH = Infinity, ov = 0;
     B.sheets.forEach(s => { const tb = sheetTexts(B, s); nT += tb.length;
       tb.forEach(b => { const hp = b.hh / s.k; minH = Math.min(minH, hp); assert.ok(hp >= 0.125 - 1e-6, `${name} ${s.id}: "${b.s || b.t}" ${hp.toFixed(4)} in`); });
