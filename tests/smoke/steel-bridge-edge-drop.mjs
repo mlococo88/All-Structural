@@ -14,7 +14,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const P = JSON.parse(JSON.stringify(SBD_DEFAULT)); P.girders = [P.girders[0]]; Object.assign(P.girders[0], { label: 'Typical', line: 0, lines: [0, 1, 2, 3, 4] }); P.constr = { ...(P.constr || {}), oh: { ...((P.constr || {}).oh || {}), hb: 40 } };
 const open = async g => { const line = JSON.parse(JSON.stringify(P)); line.girders[0].line = g;
   const o = await openPage(path.join(REPO, 'apps/steel-bridge/index.html'), { vw: 1500, vh: 1300, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(line), 'sbd2.ui': JSON.stringify({ itab: 'gird', otab: 'cn', g: 0 }) } });
-  await o.p.waitForSelector('#cn_calc', { timeout: 15000 }); { const c = await o.p.$('#toast button'); if (c && await c.isVisible()) await c.click(); } await o.p.click('#cn_calc'); await o.p.waitForSelector('.cn-list tr'); return o; };
+  await o.p.waitForSelector('.cn-list tr', { timeout: 60000 }); { const c = await o.p.$('#toast button'); if (c && await c.isVisible()) await c.click(); } return o; };   // the open tab calculates by itself (index.html autoRun)
 { const { b, p, errs } = await open(0);
   try {
     assert.match(await p.textContent('#cn-web'), /REVIEW: with hb = 40\.00 in the bracket's lower end bears on the web 22\.75 in above the bottom flange/);
