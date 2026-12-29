@@ -27,6 +27,7 @@ Last updated: 2026-12-28 (the open items of `ENGINEER_CHECKS.md` moved here and 
 
 ## Suite-wide checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
 
+- **A typed fraction is misread in the number fields of most tools (found 2026-12-29 in the Section Property Calculator review, SPFR; fixed there).** Chrome and Edge drop the "/" in a number field (`type="number"`): `3/4` becomes 34, `1/2` becomes 12, without a message. Tools with such fields: every tool but Section Property Calculator. Suggested: one shared script that lets every number field take 3/4 and 1 3/4, loaded by each tool.
 - **A11, check:** Follow `docs/github-sync-setup.md` (private repository, fine-grained token), then in Spread Footing on the work laptop (file://, Edge/Chrome): Saved projects… → Cloud sync (GitHub)… → Test connection; save a project and see it on github.com under projects/spread-footing/; open it on a second device. Tested only against a stand-in GitHub (headless); the real api.github.com from a file:// page (CORS) and the company network are untested. Also review the design decisions (keys, conflict copies, first-connect upload, delete only on request). (`fixlog/shared-github-sync.md` GHS)
 - ASCE 7 edition per tool (7-16 vs 7-22)
 - Converge KaTeX/Plotly versions (needs your OK, CLAUDE.md §2)
