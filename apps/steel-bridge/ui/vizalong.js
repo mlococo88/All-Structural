@@ -47,7 +47,7 @@
   const RC = { ok: ['#DCEFE4', '#5A9E7A', '#2F6E4E', '#3F8F66'], hi: ['#FBEBC5', '#C9952B', '#8A5A0B', '#D39A1E'], ng: ['#F7D3CD', '#C9584B', '#A3322A', '#C9443A'], na: ['#EEF1F4', '#A8B3C0', '#64748B', '#A8B3C0'] };
   const DXF_NOTE = 'Download DXF gives the CAD line drawing of this graphic (layers, dimensions and text in the Drawings-tab format); the shaded graphic above is for the screen and the printout only.';
   /* "M_DC1", "(DELTA F)_n": the part after _ (letters, digits, +) as a subscript */
-  const SUBRE = /([A-Za-zΑ-Ωα-ωℓ)])_\{?([A-Za-z0-9ℓ]+(?:[,+][A-Za-z0-9ℓ]+)*)\}?/g;   // the rule of ui/sub.js (SBDSub): M_DC1, M_LL+IM, (DELTA F)_n
+  const SUBRE = /([A-Za-zΑ-Ωα-ωℓ)])_\{?([A-Za-z0-9ℓ]+(?:[,+][A-Za-z0-9ℓ]+)*)(?!_)\}?/g;   // the rule of ui/sub.js (SBDSub): M_DC1, M_LL+IM, (DELTA F)_n
   const sub = s => esc(s).replace(SUBRE, '$1<tspan dy="3" font-size="0.8em">$2</tspan><tspan dy="-3">\u200b</tspan>');
   const plain = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '');
   const tw = (s, px) => { const g = GR(); const t = plain(s).replace(/&[a-z]+;/g, 'x'); return g && g.textW ? g.textW(t, px) : t.length * px * 0.56; };

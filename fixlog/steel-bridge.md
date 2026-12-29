@@ -16981,3 +16981,20 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 +      ${kv('Plate girders designed', P.girders.map((g, gi) => { const L = M.typeLines(P, gi); return `${esc(g.label || g.id)} (${L.length > 1 ? `girder type on lines ${L.map(j => 'G' + (j + 1)).join(', ')}` : `${M.posOf(P, g)}${AN ? `, loads of G${AN.lineOf(P, g) + 1}` : ''}`}${rlTxt(g)})`; }).join(', '))}
 
 ```
+
+## SBTT (2026-12-29): a subscript in a check title ends where the next symbol starts   [display only; no computed value changes]
+
+**Finding (SBC2L):** titles are written in plain text ("M_u + f_ℓS_xt/3 ≤ φ_fM_n"); every place that shows them took all the letters after "_" into the subscript: φ with the subscript "fM", then n; f with "ℓS"; φ with "fR", then "hF".
+
+**Where (one pattern, ten places):** `ui/flexure.js`, `ui/shear.js`, `ui/constructibility.js`, `ui/splices.js` (`tt`), `ui/summary.js`, `ui/sub.js` (`RE`), `ui/vizkit.js` (`RE`), `ui/vizalong.js` (`SUBRE`), `ui/nomen.js` (`tex2`), `report/builders.js` (`tt`).
+
+**Before / after:** `(?!_)` after the subscript's letters, so the letter before the next "_" is not part of it:
+
+```
+- /_\{?([A-Za-z0-9ℓ]+)\}?/g
++ /_\{?([A-Za-z0-9ℓ]+)(?!_)\}?/g
+```
+
+**Check case:** "φ_fR_hF_yc" is φ_f R_h F_yc (before: φ_fR hF yc with the subscripts "fR", "hF", "yc"); "M_u ≤ φ_fR_ptM_yt" is M_u ≤ φ_f R_pt M_yt; "f_DL,compression", "P_fy, inner" and "x_{max}" as before.
+
+**How verified:** `tests/engine/sb-title-subs.test.mjs` (new) reads the ten patterns from the source and applies them to real titles; it fails without the fix.

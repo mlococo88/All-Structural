@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const RE = /([A-Za-zΑ-Ωα-ωℓ)])_\{?([A-Za-z0-9ℓ]+(?:[,+][A-Za-z0-9ℓ]+)*)\}?/g;
+  const RE = /([A-Za-zΑ-Ωα-ωℓ)])_\{?([A-Za-z0-9ℓ]+(?:[,+][A-Za-z0-9ℓ]+)*)(?!_)\}?/g;
   const html = t => esc(t).replace(RE, '$1<sub>$2</sub>');
   /* the one-line result of each worked-steps topic (.sg-sum: "label: sym = value") is written by shared/steps.js (escaped label, then KaTeX):
      its own text nodes (the label; never inside the KaTeX) get the subscripts here, so shared/steps.js is unchanged. fix(root) runs on every

@@ -220,7 +220,7 @@
     document.head.appendChild(st);
   }
   /* plain text with "_" subscripts (the rule of ui/sub.js) -> SVG text content; ^2 / ^4 as superscripts */
-  const RE = /([A-Za-zΑ-Ωα-ωℓφ)])_\{?([A-Za-z0-9ℓ]+(?:[,+][A-Za-z0-9ℓ]+)*)\}?/g;
+  const RE = /([A-Za-zΑ-Ωα-ωℓφ)])_\{?([A-Za-z0-9ℓ]+(?:[,+][A-Za-z0-9ℓ]+)*)(?!_)\}?/g;
   const st = t => esc(t).replace(RE, '$1<tspan baseline-shift="sub" font-size="0.75em">$2</tspan>').replace(/\^(\d)/g, '<tspan baseline-shift="super" font-size="0.7em">$1</tspan>');
   const plain = t => String(t == null ? '' : t).replace(RE, '$1$2').replace(/\^(\d)/g, '$1');
   const TW = (t, sz) => plain(t).length * sz * 0.56;   // the UI font's average advance (estimate for the layout; the figure keeps a margin)

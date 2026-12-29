@@ -71,7 +71,7 @@
       <td class="nm-v">${val(u)}</td><td>${unit(u)}</td><td class="nm-a">${esc(a)}</td><td class="nm-go"><a href="#" data-nmgo="${G.tab}" title="Open the ${esc(TABN[G.tab] || G.title)} tab, where this value is worked">§ ${esc(TABN[G.tab] || G.title)}</a></td></tr>`;
   }
   /* a step label or a subsection title: plain text with the report's notation ($…$ and the engines' _x subscripts) */
-  const tex2 = t => esc(String(t == null ? '' : t)).replace(/\$([^$]+)\$/g, (m, a) => tex(a.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))).replace(/([A-Za-zΑ-ωφγηΔ′']+)_\{?([A-Za-z0-9ℓ]+(?:,[A-Za-z0-9ℓ]+)*)\}?/g, '$1<sub>$2</sub>');
+  const tex2 = t => esc(String(t == null ? '' : t)).replace(/\$([^$]+)\$/g, (m, a) => tex(a.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))).replace(/([A-Za-zΑ-ωφγηΔ′']+)_\{?([A-Za-z0-9ℓ]+(?:,[A-Za-z0-9ℓ]+)*)(?!_)\}?/g, '$1<sub>$2</sub>');
   function listHtml(D, q) {
     let shown = 0;
     const h = D.groups.map(G => { const rows = G.rows.filter(r => match(G, r, q)); if (!rows.length) return ''; shown += rows.length;

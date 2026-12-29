@@ -27,7 +27,7 @@
   /* text of a check (report notation: $tex$, f_bu subscripts) as HTML, with SharedSteps' built-in renderer (not KaTeX: small cells) */
   const lite = t => { const w = window, K = w.katex; let h; try { if (K) w.katex = undefined; h = window.SharedSteps.toHTML(t); } catch (e) { h = esc(t); } finally { if (K) w.katex = K; } return h; };
   const txt = t => String(t == null ? '' : t).split(/(\$[^$]+\$)/).map(p => (p.length > 2 && p[0] === '$' && p[p.length - 1] === '$' ? lite(p.slice(1, -1))
-    : esc(p).replace(/_\{?([A-Za-z0-9ℓ,]+)\}?/g, '<sub>$1</sub>'))).join('');   // as the tabs' tt() (QA2: ℓ too, f_ℓ, as QAO did in the tabs)
+    : esc(p).replace(/_\{?([A-Za-z0-9ℓ,]+)(?!_)\}?/g, '<sub>$1</sub>'))).join('');   // as the tabs' tt() (QA2: ℓ too, f_ℓ, as QAO did in the tabs)
 
   function css() {
     if (document.getElementById('sbsum-css')) return;

@@ -38,7 +38,7 @@
   const R3 = (r, key) => ({ t: isFinite(r) ? f(r, 3) : '—', cls: rc(r), n: true, key });
   const N = (x, d) => ({ t: f(x, d), n: true });
   /* engine titles write subscripts as f_bu, D_{cp}: set them as notation */
-  const tt = t => String(t == null ? '' : t).replace(/_\{?([A-Za-z0-9ℓ]+(?:,[A-Za-z0-9ℓ]+)*)\}?/g, (m, a) => `\${}_{${a}}$`);   // as the tabs' tt(): every _x a subscript (QAO: ℓ too, f_ℓ; QA2: a comma after it is not in it, "P_fy, inner")
+  const tt = t => String(t == null ? '' : t).replace(/_\{?([A-Za-z0-9ℓ]+(?:,[A-Za-z0-9ℓ]+)*)(?!_)\}?/g, (m, a) => `\${}_{${a}}$`);   // as the tabs' tt(): every _x a subscript (QAO: ℓ too, f_ℓ; QA2: a comma after it is not in it, "P_fy, inner")
   /* QAO (2026-11-09): a location's name and station without saying the station twice (an analysis location is named "x = 249.99 ft") */
   const at = (r, d) => r.x == null || /x = /.test(r.name) ? r.name : `${r.name}, x = ${f(r.x, d)} ft`;
   /* a tab's own description (HTML with <sub>, <b>, entities) as report text */
