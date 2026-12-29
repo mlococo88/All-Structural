@@ -300,3 +300,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
 - **Checked:** `--part bpad --a origin/main` against the GFX-I code commit 06c5a5f23a, word by word: only `tabs` differs: the labels of the 2D drawings (subscripts without "_", V_x, V_y, T on the
   plan, ledges, "Pedestal drawn broken", "looking along −x"), the figure captions and the note under the schematics, on the Input, Anchor Bolts, Concrete, Rebar and Report tabs and in the Manual. The project and the saved data are identical, in the default and the custom case.
 - **Change:** `TOOLS.bpad.base = '06c5a5f23a'` (was 75c2eeb3b6). `shared/list-input.js` is not changed.
+
+## 2026-12-29 — SB2CASE (Steel Bridge, Loads tab, display only, #2279) — RLI25: sbridge part re-baselined on its own (tests only)
+- **Why:** #2279 changed text of the Loads tab on purpose; the part compared it with 40a852127a and failed on main (CI, smokes 5).
+- **Checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` on c586e3ed07, the readouts of A and B compared word by word: only `loads` differs, in the
+  default and the custom case, at two places: the result quoted beside the topic "Cross-section geometry and live-load faces" (N_L = 3, before Σx² = 902.50 / 855.70 ft²; both
+  values are still worked in the topic) and one blank line before "Span regions: …". Every other field, input and the saved data identical.
+- **Change (`TOOLS.sbridge.base`):** `'c586e3ed07'` (was `'40a852127a'`). `shared/list-input.js` is not changed.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default e093d028edb9 / e093d028edb9, custom b31843f56cda / b31843f56cda, saved text equal, 0 console errors.
