@@ -87,7 +87,7 @@
     const head = [...Array(nc).keys()].map(c => { const ts = []; grid.forEach(r => { const t = r[c]; if (t && t !== '\u0000' && ts[ts.length - 1] !== t) ts.push(t); }); return ts.join(' '); });
     const rows = bodyRows.map(tr => {
       const cells = (tr.kids || []).filter(k => k.tag === 'td' || k.tag === 'th').map(td => { const t = line(td, o), c = { t };
-        if (isNum(t)) c.n = true; if (has(td, 'ok')) c.cls = 'ok'; else if (has(td, 'ngt')) c.cls = 'ng'; if (+(td.a.colspan || 1) > 1) c.span = +td.a.colspan; return c; });
+        if (isNum(t)) c.n = true; if (has(td, 'ok')) c.cls = 'ok'; else if (has(td, 'ngt') || has(td, 'fx-xcr')) c.cls = 'ng'; if (+(td.a.colspan || 1) > 1) c.span = +td.a.colspan; return c; });
       return has(tr, 'ng') ? { cells, cls: 'gov' } : cells;
     });
     return { type: 'table', head, rows, wide: nc > 5 };
@@ -97,6 +97,7 @@
       if (k.text != null) { const t = tidy(dec(k.text)); if (t) out.push({ type: 'note', text: t }); return; }
       const t = k.tag, id = (k.a && k.a.id) || '';
       if (/^gfx_/.test(id)) { if (o.figs && o.figs[id]) out.push(...o.figs[id].map(f => ({ ...f }))); return; }   // a graphics slot: the tab's own figures when given (o.figs), else nothing
+      if (k.a && k.a['data-rpt'] === 'steps') return;   // XCAP-PS (2026-12-29): a card's own worked steps (ui/extcap.js): in the section's worked steps (report/data.js)
       if (has(k, 'fRow') || t === 'select' || t === 'button' || t === 'input' || t === 'svg' || t === 'script' || t === 'style' || t === 'label') return;
       if (has(k, 'kv')) { out.push({ type: 'kv', rows: (k.kids || []).filter(r => r.tag === 'div').map(r => { const sp = (r.kids || []).filter(s => s.tag === 'span'); return [line(sp[0] || { kids: [] }, o), sp.slice(1).map(s => line(s, o)).join(' ')]; }) }); return; }
       if (t === 'table') { out.push(table(k, o)); return; }
