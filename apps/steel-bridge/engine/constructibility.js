@@ -336,6 +336,26 @@
     if (q.loads) { wu = +q.loads.wu; Fl = +q.loads.Fl; Pl = +q.loads.Pl; }
     return { p: q, gd, gc, tana, L, wu, Fl, Pl, given: !!q.loads };
   }
+  /* ohTorsion(P, Lb) (SBOHB, 2026-12-29, engineer request): the torsion M_oh (kip-in) that the deck overhang brackets put into one cross-frame or
+     diaphragm of the exterior girder (AASHTO LRFD 10th Ed. C6.10.3.4.1: the effect of the bracket reactions on the cross-frame forces should be
+     considered; C6.7.4.2.2: stability bracing forces are combined with the first-order force effects of the other construction loads acting with
+     them). The bracket forces of ohLoads are a couple F_ℓ h_b per foot and P_ℓ h_b, whatever h_b is: M_oh = (w_u L_b + γ_CL P_fm) a, the
+     tributary length L_b (ft) of the brace, the whole finishing machine at it. Me: at a bearing line of simple spans, half of L_b. carry (torCarry;
+     engineer 2026-12-29: the ties and struts by default): 'temp' (P.constr.oh.tor absent): by temporary ties and struts of the contractor's design, not
+     added; 'brace': resisted by the cross-frames or diaphragms, added to M_br in their checks (on). */
+  const torCarry = o => ((o || {}).tor === 'brace' ? 'brace' : 'temp');
+  function ohTorsion(P, Lb) {
+    const o = (P.constr || {}).oh || {}, G = projFactors(P), B = ohLoads({ ...o, gam: { dc: G.cdc, cl: G.ccl }, loads: undefined }), a = +B.p.a, Pfm = +B.p.Pfm, Pf = B.gc * Pfm, sp = P.spans || {};
+    const half = !(((sp.lengths || []).length > 1) && sp.continuity !== 'simple'), M = (B.wu * Lb + Pf) * a, Me = half ? (B.wu * Lb / 2 + Pf) * a : M, carry = torCarry(o);
+    return { M, Me, half, carry, on: carry === 'brace' && M > 0, wu: B.wu, gd: B.gd, gc: B.gc, L: B.L, a, Pfm, Lb };
+  }
+  /* torText(T): what is done with it, one wording for the Constructibility tab and the Report */
+  function torText(T) {
+    if (!T || !(T.M > 0)) return '';
+    const v = `M_oh = (w_uL_b + γ_CLP_fm)a = (${n4(T.wu)}(${n2(T.Lb)}) + ${n2(T.gc)}(${n2(T.Pfm)}))(${n2(T.a)}) = ${St().g(T.M, 0)} kip-in (${n2(T.M / 12)} kip-ft) at each brace`;
+    return T.carry === 'temp' ? `Bracket torsion: ${v}, resisted by temporary ties and struts of the contractor's design. It is not checked in this app; the deck overhang sheet states it.`
+      : `Bracket torsion: ${v}, resisted by the cross-frames or diaphragms with the stability brace moment M_br (AASHTO LRFD 10th Ed. C6.10.3.4.1, C6.7.4.2.2), worked and checked with them.`;
+  }
   /* ---------- OH6: the overhang's edge drop from the rotation of the exterior girder (SBOHR, 2026-12-29; engineer: another DOT's limit, named) ----------
      Idaho Transportation Department Bridge Design Manual, December 2025: Arts. 6.10.3 and 6.10.3.4 (the drop at the overhang edge not over 0.20 in) and
      the example of Appendix A6.1. The unfactored torsion of the loads added while the deck is placed is a couple of equal lateral loads on the two
@@ -390,10 +410,11 @@
     w.add({ id: 'drop.ok', label: `Overhang edge drop against the ${n2(R.lim)} in limit`, sym: '\\Delta_{e}/0.20', eq: '\\frac{\\Delta_{e}}{0.20}', sub: `\\frac{${n3(r.drop)}}{${n2(R.lim)}}`, value: r.drop / R.lim, d: 3, ref, note: 'AASHTO LRFD and the RIDOT Bridge Design Manual (Art. 9.4.1.4, deflection and rotation of the exterior girder and the overhang tip) give no value; the limit and the method are the Idaho Transportation Department\'s.' });
     return w.steps;
   }
-  /* dropNotes(): the assumptions, for the tab card and the Report section */
-  function dropNotes() {
+  /* dropNotes(P, O): the assumptions, for the tab card and the Report section */
+  function dropNotes(P) {
+    const tmp = torCarry((P.constr || {}).oh) === 'temp';
     return [`OH6: the drop of the overhang edge as the exterior girder rotates during deck placement, limit 0.20 in: Idaho Transportation Department Bridge Design Manual, December 2025, Arts. 6.10.3 and 6.10.3.4, by the method of its Appendix A6.1. AASHTO LRFD and the RIDOT Bridge Design Manual (Art. 9.4.1.4) ask for the deflection and rotation to be checked and give no limit.`,
-      `Assumptions: unfactored loads, those of the manual's example: the deck concrete, a finishing machine of 4.5 kip a side over 10 ft at the deck edge, 30 psf on the overhang and a 75 plf walkway over 20 ft (not the bracket inputs above); the formwork is in place when the grades are set and is left out. The loads twist the girder as a couple on the flanges, each flange a beam continuous over the braces; the braces do not move; the web and the girder's torsional stiffness are neglected (conservative). The bending of the brackets, the web's own deformation where a bracket bears on it, and the camber are not included.`];
+      `Assumptions: unfactored loads, those of the manual's example: the deck concrete, a finishing machine of 4.5 kip a side over 10 ft at the deck edge, 30 psf on the overhang and a 75 plf walkway over 20 ft (not the bracket inputs above); the formwork is in place when the grades are set and is left out. The loads twist the girder as a couple on the flanges, each flange a beam continuous over the braces; the braces do not move; the web and the girder's torsional stiffness are neglected (conservative). The bending of the brackets, the web's own deformation where a bracket bears on it, and the camber are not included.${tmp ? ' Temporary ties and struts are taken at the cross-frames or diaphragms only: closer ones reduce the drop and are not credited.' : ''}`];
   }
 
   /* webText(q): SBOHR (2026-12-29): a bracket entered shorter than the girder bears on the web above the bottom flange: REVIEW, not calculated ('' otherwise) */
@@ -607,5 +628,5 @@
     return { prj, locs, env, supports: sup, braces, oh, ext, Lb, D, seq: !!MDCc, sides };
   }
 
-  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, hbUse, hbText, ohLoads, ITD, dropLoads, dropPanel, edgeDrop, dropNotes, webText, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
+  window.SBDConstr = { ES, OH_DEF, notes, ohFill, factors, factorsOwner, lfOf, projFactors, gsGovC, location, bracingC, hbUse, hbText, ohLoads, torCarry, ohTorsion, torText, ITD, dropLoads, dropPanel, edgeDrop, dropNotes, webText, overhang, girder, ohRowsAt, stationList, fromPayload, fromAnalysis };
 })();

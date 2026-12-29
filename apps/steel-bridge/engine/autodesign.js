@@ -727,7 +727,7 @@
         if (passes(all)) { pick = { cn, got }; break; }
       }
       if (pick) rows.push({ id: 'cf', label: 'Diaphragms', value: `${pick.got.map(q => (q.g ? `${bl(q.g)}: ` : '') + q.sh).join('; ')}; ${pick.cn.nl === 2 ? `2 bolt lines of ${pick.cn.nb}` : `${pick.cn.nb} bolts`} per end`, how: 'the lightest channel or rolled W of the lists (nominal area) passing CFD and CFE on every girder, per bay depth group; the bolts per end as entered first, then more, then two lines' });
-      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).`); }
+      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).${X0 && X0.I && X0.I.p.ohT && X0.I.p.ohT.on ? ` They carry the overhang bracket torsion (${Math.round(X0.I.p.ohT.M / 12)} kip-ft at each brace, C6.10.3.4.1); temporary ties and struts can be chosen for it on the Constructibility tab.` : ''}`); }   // SBOHB
     }
     if (only === 'cf') return { Q, rows, notes };   // ADTDIA: a run of one girder type of several sizes the diaphragms only (typeOpt)
     // the analysis of each girder on these plates and cross-frames (exact live load; the full check that follows reuses it from the cache)

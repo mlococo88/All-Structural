@@ -158,6 +158,8 @@
      constr:    { oh: { a, hb (in, bracket projections), wOH, tOH (in), wc (kcf), qForm (ksf), wScreed, wRail, wWalk (klf), qCL (ksf), bCL (in),
                   Pfm (kip per bracket), Rh, Cb, gam: { dc, cl } (not used since 2026-11-01, ETAC: the deck placement factors × η; kept) } }: the overhang
                   bracket loads on an exterior girder (OH1–OH5)
+                constr.oh.tor (added 2026-12-29, SBOHB, optional): 'brace' = the brackets' torsion on the exterior girder is resisted by the cross-frames
+                  or diaphragms; absent = by temporary ties and struts of the contractor's design (engine/constructibility.js torCarry, ohTorsion)
                 constr.flC (ksi, added 2026-10-30, report wiring PR; optional): f_ℓ during deck placement, first order (GS14, GS15),
                   entered on the Constructibility tab; absent, blank or 0: the skew value of C6.10.1 (engine/framing.js design; paths PR
                   2026-10-30, SB2-W1; before: 0)
