@@ -81,15 +81,16 @@ try {
   await otab('ad'); await p.waitForSelector('#ad-span-1');
 
   // 3. Apply
+  assert.match(await p.textContent('#ad-xcap'), /Not searched: AASHTO LRFD 10th Ed\. Art\. 2\.5\.2\.7\.1/);   // XCAP-PS (2026-12-29)
   const c1 = await p.evaluate(() => { const st = PSBAutoDesignUI.state(); const c = st.R.spans[0].cands[0]; return c.types.map(q => ({ k: q.k, girder: q.res.best.girder, N: q.res.best.N, fc: q.res.best.fc, fci: q.res.best.fci, rows: q.res.best.rows })); });
   await p.click('#ad_apply'); await p.waitForTimeout(500);
   const P1 = JSON.parse(await proj());
   c1.forEach(q => { const e = JSON.parse(JSON.stringify(P1.base)); Object.entries(P1.types[q.k].ovr).forEach(([k, v]) => { const ks = k.split('.'), last = ks.pop(); ks.reduce((a, x) => a[x] = a[x] || {}, e)[last] = v; });
     assert.equal(e.girder, q.girder); assert.equal(e.mat.fc, q.fc); assert.equal(e.mat.fci, q.fci); assert.deepEqual(e.rows, q.rows); });
   assert.ok(await p.evaluate(() => /Auto design applied/.test(document.getElementById('notices').innerText)), 'the notice');
-  await otab('sum'); await until(() => p.evaluate(() => /PASS/.test((document.querySelector('.sum-badge') || {}).textContent || '')), 60000, 'Summary PASS');
-  const vb = await p.evaluate(() => ({ badge: document.querySelector('.sum-badge').textContent, cnt: document.querySelector('.sum-cnt').innerText }));
-  assert.equal(vb.badge.trim(), 'PASS'); assert.ok(/0 FAIL/.test(vb.cnt), vb.cnt);
+  await otab('sum'); await until(() => p.evaluate(() => /REVIEW/.test((document.querySelector('.sum-badge') || {}).textContent || '')), 60000, 'Summary REVIEW');   // XCAP-PS (2026-12-29); was PASS: the exterior design (36 strands) is weaker than the interior one (38)
+  const vb = await p.evaluate(() => ({ badge: document.querySelector('.sum-badge').textContent, cnt: document.querySelector('.sum-cnt').innerText, xc: document.getElementById('sum-xcap').textContent }));
+  assert.equal(vb.badge.trim(), 'REVIEW'); assert.ok(/0 FAIL/.test(vb.cnt) && /\b1 REVIEW/.test(vb.cnt), vb.cnt); assert.match(vb.xc, /shear, x = 30\.01 ft, 221\.5 < 240\.0 kip; smallest exterior \/ interior resistance 0\.923/);   // every check of the search passes; the one REVIEW is Art. 2.5.2.7.1
   ok(`Apply: each type's inputs = its candidate (${c1.map(q => `${q.girder} N ${q.N}, f′c ${q.fc} / f′ci ${q.fci}`).join('; ')}); the Summary: ${vb.badge.trim()} (${vb.cnt.replace(/\s+/g, ' ')})`);
   await shot('auto-applied-summary');
   await p.click('#notices .nUndo'); await p.waitForTimeout(400);

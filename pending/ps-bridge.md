@@ -4,7 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/ps-b
 
 ## Open (2026-12-03)
 
-- None.
+- 2026-12-29 (XCAP-PS, a limit of the new exterior girder capacity check, Art. 2.5.2.7.1; the Steel Bridge app has the same one): Auto design does not enforce it. With Uniformity at None the exterior girders can get fewer strands than the interior ones, and the Summary then shows REVIEW after Apply. The Auto design tab says so (`#ad-xcap`) and names the Uniformity setting that avoids it.
 
 ## Parked (moved from PENDING.md §3, 2026-12-03; brought up to date with the code the same day)
 
