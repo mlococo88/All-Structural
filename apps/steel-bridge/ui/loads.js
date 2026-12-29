@@ -261,13 +261,15 @@
   const A = '10th Ed. Art. ', OPEN = new Set(), TPX = (...ks) => ks.map(k => window.SBDFlexureUI.TP[k]).filter(Boolean);
 
   /* ---------- topics of the worked steps (presentation spec A, 2026-10-31; as ui/shear.js): owner rules, geometry, dead loads, then the live-load distribution factors by sub-article ---------- */
+  const PED = /^dl\.(load\.ped[LR]|G\d+\.(ped[LR]|PL))$/;   // SB2CASE: the pedestrian load's steps
   const TOPICS = { x: () => [
     { key: 'own', title: 'Owner load rules (η, m, haunch)', ref: '', ids: /^own\./, res: /^own\.eta$/ },
-    { key: 'geo', title: 'Cross-section geometry and live-load faces', ref: A + '3.6.1.1.1, 4.6.2.2.1', ids: /^(xs\.(?!n$)|df\.geo\.)/ },
+    { key: 'geo', title: 'Cross-section geometry and live-load faces', ref: A + '3.6.1.1.1, 4.6.2.2.1', ids: /^(xs\.(?!n$)|df\.geo\.)/, res: /^df\.geo\.NL$/ },
     { key: 'n', title: 'Modular ratio for the stiffness parameter', ref: A + '4.6.2.2.1', ids: /^(n\.|xs\.n$)/, res: /^n\.n$/ },
     { key: 'steel', title: 'Girder steel self-weight (DC1)', ref: A + '3.5.1', ids: /^dl\.steel\./, res: /\.avg$/ },
     { key: 'dc1', title: 'Deck, haunch and forms (DC1)', ref: A + '3.3.2, 3.5.1', ids: /^dl\.G\d+\.(trib|deck|haunch|sip|DC1)(\.b\d+)?$/, res: /\.DC1$/ },   // SBSW: .b<k> per top flange width
-    { key: 'dc2', title: 'Barriers and wearing surface (DC2, DW)', ref: A + '3.3.2, 3.5.1', ids: /^dl\.(xbar|S\d+$|load\.|G\d+\.(barL|barR|ws|DC2|DW)$)/, res: /\.DW$/ },
+    { key: 'dc2', title: 'Barriers and wearing surface (DC2, DW)', ref: A + '3.3.2, 3.5.1', ids: /^dl\.(xbar|S\d+$|load\.(?!ped[LR]$)|G\d+\.(barL|barR|sw[LR]|fence[LR]|med|ws|DC2|DW)$)/, res: /\.DW$/ },
+    { key: 'ped', title: 'Pedestrian load (sidewalks)', ref: A + '3.6.1.6', ids: PED, res: /\.PL$/ },
     { key: 'kg', title: 'Longitudinal stiffness parameter', ref: A + '4.6.2.2.1', ids: /^df\.[sp]\d+\.(eg|Kg\d*|KgAvg)$/, res: /\.Kg$/ },
     { key: 'int', title: 'Interior girder equations (one and two lanes)', ref: A + '4.6.2.2.2b, 4.6.2.2.3a', ids: /^df\.[sp]\d+\.G\d+\.(S|kterm|mom\d*|shr\d*)$/ },
     { key: 'lev', title: 'Lever rule', ref: A + '4.6.2.2.2d, 4.6.2.2.3b', ids: /^df\.[sp]\d+\.G\d+\.lev\d*\./ },
@@ -276,11 +278,41 @@
     { key: 'md1', title: 'MassDOT 3.5.3.11 Case I (exterior sidewalk beam)', ref: 'MassDOT Bridge Manual Part I 3.5.3.11, 3.5.3.7', ids: /^df\.[sp]\d+\.G\d+\.md1\./, res: /\.md1\.g$/ },   // MDSW (2026-12-15)
     { key: 'md2', title: 'MassDOT 3.5.3.11 Case II (sidewalk beam, Strength II)', ref: 'MassDOT Bridge Manual Part I 3.5.3.11', ids: /^md2\./, res: /^md2\.G\d+\.g$/ },   // MDSW2 (2026-12-15)
     { key: 'skew', title: 'Skew reduction and correction', ref: A + '4.6.2.2.2e, 4.6.2.2.3c', ids: /^df\.[sp]\d+\.(G\d+\.)?(c1|scfM|scfV|rVx)$/, res: /^df\.[sp]\d+\.scfV$/ },
-    { key: 'gov', title: 'Distribution factors used (moment, shear)', ref: A + '4.6.2.2', ids: /^df\.[sp]\d+\.G\d+\.g[MV]\d*$/, res: /\.gM$/ },
+    { key: 'gov', title: 'Distribution factors used (moment, shear)', ref: A + '4.6.2.2', ids: /^df\.[sp]\d+\.G\d+\.(g[MV]\d*|policy)$/, res: /\.gM$/ },
     { key: 'fat', title: 'Fatigue factors (one lane, multiple presence removed)', ref: A + '3.6.1.4, 4.6.2.2.2b', ids: /^df\.[sp]\d+\.G\d+\.fat/ },
     { key: 'def', title: 'Deflection distribution factor', ref: A + '2.5.2.6.2', ids: /^df\.[sp]\d+\.gDef$/ }] };
-  const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false });
+  const groups = (kind, list) => window.SharedSteps.group(list, TOPICS[kind || 'x'](), { strip: false }).map(t => (t.key === 'gov' ? { ...t, res: t.steps.find(q => /\.policy$/.test(q.id)) || t.res } : t));   // the factors used: after the exterior-not-less-than-interior policy, where it applies
   const stepsHtml = (list, kind) => window.SharedSteps.groupsHTML(groups(kind, list), { open: OPEN, item: stepLi });
+  /* liveOf, deadOf: the steps of a loads result Q (R or a case of R.cases) for girder lg and region lr: the faces, geometry and distribution
+     factors, and the dead (and pedestrian) loads of that girder */
+  const liveOf = (Q, lg, lr) => [...Q.steps, ...Q.regions[lr].steps, ...Q.regions[lr].members[lg].steps, ...(Q.lldf && Q.lldf.caseII ? Q.lldf.caseII.steps.filter(s => s.id.startsWith(`md2.G${lg + 1}.`)) : [])];   // MDSW2: this girder's Case II steps
+  const deadOf = (Q, lg) => Q.dead.steps.filter(s => !/^dl\.G\d+\./.test(s.id) || s.id.startsWith(`dl.G${lg + 1}.`));
+  /* caseSets(R, lg, lr, own) (SB2CASE, 2026-12-29, engineer: both live-load cases worked, not one; CLAUDE.md §6; display only): the topics of the
+     worked steps of a project with the two live-load cases (engine/loads.js cases): c1, c2: the topics whose steps differ between the cases, each
+     with its case's own steps, and always the factors used; fence: with a fence as the traffic face of the Loads tables (cases c1fence) those
+     topics with that face, else null; same: the topics alike in the cases, once (the dead loads do not depend on the case). The pedestrian load
+     is in case 2 only (case 1: none). Step ids: the base result's (R's) keep their ids (every link of the tab), the others the prefix c1. / c2.;
+     at(n, id): the id under which step id of case n is shown. */
+  function caseSets(R, lg, lr, own) {
+    const C = R.cases, T = L => new Map(groups('x', L).map(t => [t.key, t.steps])), txt = q => JSON.stringify(q || null), ped = s => PED.test(s.id), flat = m => [].concat(...m.values());
+    const B = T(liveOf(R, lg, lr)), L1 = C.c1fence ? T(liveOf(C.c1, lg, lr)) : B, L2 = T(liveOf(C.c2, lg, lr));
+    const split = new Set([...L1.keys(), ...L2.keys()].filter(k => k === 'gov' || txt(L1.get(k)) !== txt(L2.get(k)) || txt(B.get(k)) !== txt(L2.get(k)))), only = (m, on) => flat(new Map([...m].filter(([k]) => split.has(k) === on)));
+    const lane = re => C.steps.filter(s => re.test(s.id)), at = { 1: new Map(), 2: new Map() };
+    const mk = (L, pre, ns) => groups('x', L).map(t => { const nm = s => { const id = pre && !/^xs\.case\./.test(s.id) && !ped(s) ? pre + s.id : s.id; ns.forEach(n => at[n].set(s.id, id)); return { ...s, id }; }; return { ...t, steps: t.steps.map(nm) }; });
+    const same = mk([...(own || []), ...only(B, false), ...deadOf(R, lg).filter(s => !ped(s)), ...((R.steel || {}).steps || [])], '', [1, 2]), c1 = mk([...lane(/^xs\.case\.(w1|NL1|PL1|fence1)$/), ...only(L1, true)], C.c1fence ? 'c1.' : '', [1]), c2 = mk([...lane(/^xs\.case\.(w2|NL2|PL2|pedm)$/), ...only(L2, true), ...deadOf(C.c2, lg).filter(ped)], 'c2.', [2]);
+    return { c1, c2, fence: C.c1fence ? mk(only(B, true), '', []) : null, same, at: (n, id) => at[n].get(id) || id };
+  }
+  /* caseSteps(R, lg, lr, own): the worked steps card with the two cases */
+  function caseSteps(R, lg, lr, own) {
+    const C = R.cases, Q = caseSets(R, lg, lr, own), sides = C.sides.map(sd => (sd === 'L' ? 'left' : 'right')).join(' and '), sw = `${sides} sidewalk${C.sides.length > 1 ? 's' : ''}`;
+    const part = (k, gr, h, t) => `<div class="ld-case" data-case="${k}" style="margin:14px 0 4px;padding-top:8px;border-top:2px solid #94a3b8"><b style="font-size:1.08em">${h}</b>${t ? `<div class="note">${t}</div>` : ''}</div>${window.SharedSteps.groupsHTML(gr.map(q => ({ ...q, key: `${k}:${q.key}` })), { open: OPEN, item: stepLi })}`;
+    const val = (RR, pl) => { const rg = RR.regions[lr], m = rg.members[lg]; return `G${lg + 1}, ${esc(rg.label)}: g<sub>M</sub> = ${f(m.gM, 4)}${rg.kind === 'span' ? `, g<sub>V</sub> = ${f(m.gV, 4)}` : ''}, g<sub>fat,M</sub> = ${f(m.fatM, 4)}${pl == null ? '' : `, w<sub>PL</sub> = ${f(pl, 4)} klf`}.`; };
+    return `<p class="note" id="ld-2case">Two live-load cases (${esc(C.cite)}), both worked here. This tab does not choose between them: at every station and for each effect the analysis takes the case with the larger factored live load (<a href="#" data-gotab="an">Analysis tab</a>, steps an.case.*). The topics alike in both cases are at the end, once.</p>
+      ${part('c1', Q.c1, `Case 1: lanes on the whole roadway, the mountable ${sw} included (N<sub>L</sub> = ${C.NL[0]}), no pedestrian load`, val(C.c1, null))}
+      ${part('c2', Q.c2, `Case 2: lanes curb to curb (N<sub>L</sub> = ${C.NL[1]}), the pedestrian load on the ${sw}`, val(C.c2, C.c2.dead.pl[lg] || 0))}
+      ${Q.fence ? part('fence', Q.fence, `The tables and the graphic above: lanes with the railing or fence as the traffic face (N<sub>L</sub> = ${R.regions[0].geo.NL})`, 'Neither case: the factors of the tables, the deck and the drawings. The analysis takes cases 1 and 2.') : ''}
+      ${part('same', Q.same, 'The same in both cases', '')}`;
+  }
   const wk = (id, t, sel) => `<a class="wk" href="#st-${esc(id)}"${sel && sel.lg != null ? ` data-lg="${sel.lg}"` : ''}${sel && sel.lr != null ? ` data-lr="${sel.lr}"` : ''}>${t || '§'}</a>`;
   const card = (t, b) => `<section class="sec"><div class="secHead">${t}</div><div class="secBody">${b}</div></section>`;
   /* ownS(m, k): EXTOWN (2026-12-21; CLAUDE.md §6): the note under an exterior girder's g_M / g_V raised to the interior factor ('' otherwise) */
@@ -294,17 +326,15 @@
       <div class="tscroll"><table class="tbl"><thead><tr><th>b<sub>f</sub> (in)</th><th class="lft">Segments x (ft)</th><th>Haunch</th><th>SIP</th><th>DC1</th></tr></thead><tbody>${rows.map((r, k) => `<tr><td>${f(r.topB, 2)}</td><td class="lft">${xr(r)}</td><td>${f(r.haunch, 4)} ${wk(r.base ? `dl.${g}.haunch` : `dl.${g}.haunch.b${k}`, '', { lg })}</td><td>${f(r.sip, 4)} ${wk(r.base ? `dl.${g}.sip` : `dl.${g}.sip.b${k}`, '', { lg })}</td><td>${f(r.dc1, 4)} ${wk(r.base ? `dl.${g}.DC1` : `dl.${g}.DC1.b${k}`, '', { lg })}</td></tr>`).join('')}</tbody></table></div>`;
   }
   /* casesCard(R, lg) (RCURB, sb-ridot-curb PR, 2026-11-25; CLAUDE.md §4, §6): RIDOT BDM 3.4.1.1.1 with a mountable sidewalk: the two live-load
-     cases (engine/loads.js cases): the faces, roadway, lanes, this girder's factors and w_PL of each, and case 2's worked steps (case 1 is the rest
-     of this tab). Which case governs at each station and effect is worked on the Analysis tab (steps an.case.*). '' without cases. */
+     cases (engine/loads.js cases): the faces, roadway, lanes, this girder's factors and w_PL of each, linked to the worked steps card, which works both
+     (SB2CASE). Which case governs at each station and effect is worked on the Analysis tab (steps an.case.*). '' without cases. */
   function casesCard(R, lg) {
     const C = R.cases; if (!C) return '';
-    const c2 = C.c2, sdN = sd => (sd === 'L' ? 'left' : 'right'), sp = (RR, k) => RR.regions.find(q => q.id === 's0').members[k];
-    const row = (n, RR, pl) => { const m = sp(RR, lg); return `<tr><td class="lft">Case ${n}</td><td>${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}</td><td>${f(RR.regions[0].geo.roadway, 2)} ${wk(`xs.case.w${n}`)}</td><td>${RR.regions[0].geo.NL} ${wk(`xs.case.NL${n}`)}</td><td>${f(m.gM, 4)}${n === 2 ? ` ${wk(`c2.df.s0.G${lg + 1}.gM`)}` : C.c1fence ? ` ${wk(`c1.df.s0.G${lg + 1}.gM`)}` : ` ${wk(`df.s0.G${lg + 1}.gM`)}`}${ownS(m, 'M')}</td><td>${f(m.gV, 4)}${ownS(m, 'V')}</td><td>${f(m.fatM, 4)}</td><td>${f(RR.regions.find(q => q.id === 's0').gDef, 4)}</td><td>${f(pl, 4)}</td><td class="lft">${esc(m.method)}</td></tr>`; };
-    const list = LD().caseSteps(R, [lg]);
-    return card(`${esc(C.cite)}: two live-load cases (mountable ${C.sides.map(sdN).join(' and ')} sidewalk${C.sides.length > 1 ? 's' : ''}), G${lg + 1}`, `<p class="note">With a sidewalk the more severe of two cases governs (${esc(C.cite)}): <b>case 1</b>, the design lanes on the whole roadway between the barriers (the mountable sidewalk part of it; a railing or fence on the sidewalk ignored), no pedestrian load; <b>case 2</b>, the lanes on the curb-to-curb roadway, the pedestrian load on the sidewalks, counted as one loaded lane for the multiple presence factor m on the girders that take it (${esc(C.mCite || 'RIDOT BDM 3.4.1.1.2; AASHTO 3.6.1.1.2')}), in the lever rule and the rigid cross-section. Vehicles can mount the sidewalk, so the pedestrian load does not act with them in case 1 (AASHTO LRFD 10th Ed. Art. 3.6.1.6). ${C.c1fence ? 'The rest of this tab works the lanes with the fence as a traffic face (the Loads tables, the deck, the drawings); case 1 without it is worked in the steps below (c1.*).' : 'The rest of this tab works case 1.'} At every station and for each effect the analysis takes the case with the larger factored live load (<a href="#" data-gotab="an">Analysis tab</a>, steps an.case.*).</p>
+    const c2 = C.c2, sdN = sd => (sd === 'L' ? 'left' : 'right'), sp = (RR, k) => RR.regions.find(q => q.id === 's0').members[k], k0 = R.regions.findIndex(q => q.id === 's0'), Q0 = caseSets(R, lg, k0), lk = (n, id) => wk(Q0.at(n, id), '', { lg, lr: k0 });   // lk: the step of case n, in span 1's steps
+    const row = (n, RR, pl) => { const m = sp(RR, lg); return `<tr><td class="lft">Case ${n}</td><td>${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}</td><td>${f(RR.regions[0].geo.roadway, 2)} ${wk(`xs.case.w${n}`)}</td><td>${RR.regions[0].geo.NL} ${wk(`xs.case.NL${n}`)}</td><td>${f(m.gM, 4)} ${lk(n, `df.s0.G${lg + 1}.gM`)}${ownS(m, 'M')}</td><td>${f(m.gV, 4)} ${lk(n, `df.s0.G${lg + 1}.gV`)}${ownS(m, 'V')}</td><td>${f(m.fatM, 4)} ${lk(n, `df.s0.G${lg + 1}.fatM`)}</td><td>${f(RR.regions.find(q => q.id === 's0').gDef, 4)} ${lk(n, 'df.s0.gDef')}</td><td>${f(pl, 4)} ${n === 2 ? lk(2, `dl.G${lg + 1}.PL`) : wk('xs.case.PL1')}</td><td class="lft">${esc(m.method)}</td></tr>`; };
+    return card(`${esc(C.cite)}: two live-load cases (mountable ${C.sides.map(sdN).join(' and ')} sidewalk${C.sides.length > 1 ? 's' : ''}), G${lg + 1}`, `<p class="note">With a sidewalk the more severe of two cases governs (${esc(C.cite)}): <b>case 1</b>, the design lanes on the whole roadway between the barriers (the mountable sidewalk part of it; a railing or fence on the sidewalk ignored), no pedestrian load; <b>case 2</b>, the lanes on the curb-to-curb roadway, the pedestrian load on the sidewalks, counted as one loaded lane for the multiple presence factor m on the girders that take it (${esc(C.mCite || 'RIDOT BDM 3.4.1.1.2; AASHTO 3.6.1.1.2')}), in the lever rule and the rigid cross-section. Vehicles can mount the sidewalk, so the pedestrian load does not act with them in case 1 (AASHTO LRFD 10th Ed. Art. 3.6.1.6). ${C.c1fence ? 'The tables and the graphic above work the lanes with the fence as a traffic face (as the deck and the drawings).' : 'The tables and the graphic above show case 1.'} The worked steps below work both cases. At every station and for each effect the analysis takes the case with the larger factored live load (<a href="#" data-gotab="an">Analysis tab</a>, steps an.case.*).</p>
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Case</th><th>Faces L / R (ft)</th><th>Roadway (ft)</th><th>N<sub>L</sub></th><th>g<sub>M</sub></th><th>g<sub>V</sub></th><th>g<sub>fat,M</sub></th><th>g<sub>Δ</sub></th><th>w<sub>PL</sub> (klf)</th><th class="lft">Method (span 1)</th></tr></thead><tbody>
-      ${row(1, C.c1fence ? C.c1 : R, 0)}${row(2, c2, c2.dead.pl[lg] || 0)}</tbody></table></div>
-      <details class="sg-t"><summary>Worked steps of the two cases (lanes; case 2: faces, geometry, the factors of G${lg + 1}, its pedestrian load)</summary><ol class="steps">${list.map(stepLi).join('')}</ol></details>`);
+      ${row(1, C.c1fence ? C.c1 : R, 0)}${row(2, c2, c2.dead.pl[lg] || 0)}</tbody></table></div>`);
   }
   function output(R, ui, errors, P) {   // P (IOUT): the project, for the owner geometry card (geoOut)
     if (errors && errors.length) return `<div class="alert err"><b>Input errors.</b><ul>${errors.map(e => `<li>${esc(e.msg || e)}</li>`).join('')}</ul></div>`;
@@ -329,6 +359,7 @@
     const geo = R.regions[0].geo, rows = R.regions.map((q, k) => q.members.map((m, j) => `<tr${j === lg && q === rg ? ' class="sel"' : ''}><td class="lft">${esc(q.label)}</td><td class="lft">${esc(m.label)} (${m.type === 'ext' ? 'ext.' : 'int.'})</td><td>${f(m.gM, 4)} ${wk(`df.${q.id}.G${j + 1}.gM`, '', { lg: j, lr: k })}${ownS(m, 'M')}</td><td>${q.kind === 'span' ? f(m.gV, 4) + ownS(m, 'V') : '—'}</td><td>${f(m.fatM, 4)}</td><td>${q.kind === 'span' ? f(m.fatV, 4) : '—'}</td><td class="lft">${esc(m.method)}</td></tr>`).join('')).join('');
     h += card('Live-load distribution factors (lanes per girder)', `<div class="kv"><div><span>Design lanes N<sub>L</sub></span><span>${geo.NL} ${wk('df.geo.NL')}</span></div><div><span>Roadway</span><span>${f(geo.roadway, 2)} ft ${wk('df.geo.w')}</span></div><div><span>d<sub>e</sub> left / right</span><span>${f(geo.deL, 2)} / ${f(geo.deR, 2)} ft ${wk('df.geo.deL')}</span></div><div><span>Deflection factor</span><span>${f(R.regions[0].gDef, 4)} ${wk(`df.${R.regions[0].id}.gDef`, '', { lr: 0 })}</span></div></div>
       <div class="tscroll"><table class="tbl"><thead><tr><th class="lft">Region</th><th class="lft">Girder</th><th>g<sub>M</sub></th><th>g<sub>V</sub></th><th>g<sub>fat,M</sub></th><th>g<sub>fat,V</sub></th><th class="lft">Method</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${R.cases ? `<p class="note" id="ld-df-case"><b>${R.cases.c1fence ? 'These factors take the lanes with the railing or fence as the traffic face.' : 'These are the factors of live-load case 1.'}</b> The two cases (${esc(R.cases.cite)}) are compared in the next card and both worked in the steps below.</p>` : ''}
       <p class="note">Span regions: positive moment and shear (L = span); pier regions: negative moment and interior reactions (L = average of the adjacent spans). Fatigue: one lane, multiple presence 1.2 removed.</p>
       <p class="note"><b>Basis</b> (AASHTO LRFD 10th Ed.):</p><ul class="note" style="margin:4px 0 0 18px;padding:0">
       <li><b>Support skews</b> enter as their size |θ|; the sign gives only the direction (Tables 4.6.2.2.2e-1, 4.6.2.2.3c-1).</li>
@@ -337,8 +368,7 @@
       <li><b>Exterior girder fatigue factor:</b> not less than the rigid cross-section value (Art. 4.6.2.2.2d, Eq. C4.6.2.2.2d-1), one lane, ÷ 1.2 (Art. 3.6.1.4.3b).</li></ul>
       ${R.ranges.filter(q => !q.ok).length ? `<div class="alert">Outside the range of applicability (Tables 4.6.2.2.2b-1, 4.6.2.2.3a-1, 4.6.2.2.2d-1): ${R.ranges.filter(q => !q.ok).map(q => `${esc(q.region)} ${esc(q.name)} = ${f(q.value, q.key === 'Kg' ? 0 : 2)}`).join('; ')}.</div>` : ''}`);
     h += casesCard(R, lg);   // RCURB (sb-ridot-curb PR)
-    const deadG = D.steps.filter(s => !/^dl\.G\d+\./.test(s.id) || s.id.startsWith(`dl.${g}.`));
-    h += card(`Worked steps: ${g}, ${esc(rg.label)}`, `<p class="note">AASHTO LRFD 10th Ed. (2024). Distances from the left deck edge.</p>${stepsHtml([...ownSteps, ...R.steps, ...deadG, ...R.steel.steps, ...rg.steps, ...rg.members[lg].steps, ...(R.lldf && R.lldf.caseII ? R.lldf.caseII.steps.filter(s => s.id.startsWith(`md2.${g}.`)) : [])])}`);   // MDSW2: this girder's Case II steps
+    h += card(`Worked steps: ${g}, ${esc(rg.label)}`, `<p class="note">AASHTO LRFD 10th Ed. (2024). Distances from the left deck edge.</p>${R.cases ? caseSteps(R, lg, lr, ownSteps) : stepsHtml([...ownSteps, ...liveOf(R, lg, lr), ...deadOf(R, lg), ...R.steel.steps])}`);
     return h;
   }
   /* onOutClick(e, ui): a link to the steps of another girder or region selects it; returns the step element id to show, or null */
@@ -350,5 +380,5 @@
   function after(el, P, R, ui) { if (R && !(R.errors && R.errors.length)) window.SharedSteps.wire(el, { onToggle: (k, open) => { if (open) OPEN.add(k); else OPEN.delete(k); } });
     const slot = el.querySelector('#gfx_ld'); if (!slot || !R || (R.errors && R.errors.length) || !window.SBDGfxA) return;
     window.SBDGfxA.loads(slot, { P, R, lg: Math.min(ui.lg || 0, R.dead.N - 1), lr: Math.min(ui.lr || 0, R.regions.length - 1) }); }
-  window.SBDUiLoads = { TOPICS, groups, after, ensure, ownerCard, parts, onChange, onClick, takeOwnerDefaults, applyOwnerDefaults, calc, output, onOutChange, onOutClick };
+  window.SBDUiLoads = { TOPICS, groups, caseSets, after, ensure, ownerCard, parts, onChange, onClick, takeOwnerDefaults, applyOwnerDefaults, calc, output, onOutChange, onOutClick };
 })();
