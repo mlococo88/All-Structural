@@ -160,7 +160,7 @@
     const FR = L.FR, m = L.m, nb = m.nb, sup = m.sup, warnings = [];
     if (!(P.girders || []).length || !(P.girders[0].segments || []).length) return { errors: ['The project has no plate girder (Girders & plates tab).'] };
     const st = P.stiffeners || (M ? M.defaultStiffeners() : null), ly = (st && st.layout) || { web: 'unstiffened' };
-    const zones0 = opt.studZones || ((P.studs || {}).zones) || [];
+    const zonesAll = opt.studZones || ((P.studs || {}).zones) || [], zonesOf = i => (opt.studZonesBy && opt.studZonesBy[i]) || zonesAll;   // SBLINE: opt.studZonesBy[i], girder line i's own zones
     const girders = FR.girders.map((g, i) => {
       const pg = plateGirderOf(P, i, nb), G = P.girders[pg], toG = x => FRM.toG(FR, i, sup, x), toX = s => FRM.toX(FR, i, sup, s);
       const segs = G.segments.map(s => ({ s0: toG(s.x0), s1: toG(s.x1), x0: s.x0, x1: s.x1, D: s.D, tw: s.tw, topB: s.topB, topT: s.topT, botB: s.botB, botT: s.botT, ...(s.shape != null ? { shape: s.shape } : {}) }));   // ROLL (2026-11-23): the rolled shape name goes with the plates
@@ -168,7 +168,7 @@
       const ints = [...new Set(cps.map(q => +toX(q.s).toFixed(3)))].sort((a, b) => a - b), Dmax = Math.max(...segs.map(s => s.D));
       let stiff = [];
       if (SB && ly.web !== 'unstiffened') { try { stiff = SB.girderBays(ly, Dmax, sup, m.cont, sup, ints, pg + 1).flatMap(B => SB.bayX(B)).map(toG); } catch (e) { warnings.push(`G${i + 1}: stiffener layout not drawn (${e.message}).`); } }
-      const studs = zones0.filter(z => nm(z.x2) > nm(z.x1)).map(z => ({ s0: toG(+z.x1), s1: toG(+z.x2), nr: +z.nr, p: +z.p }));
+      const studs = zonesOf(i).filter(z => nm(z.x2) > nm(z.x1)).map(z => ({ s0: toG(+z.x1), s1: toG(+z.x2), nr: +z.nr, p: +z.p }));
       return { i, label: `G${i + 1}`, y: g.y, x0: g.x0, bear: g.bear.slice(), pg, ext: i === 0 || i === nb - 1, segs, cps, stiff, studs, spl: m.splices.map(toG), splX: m.splices.slice(), Dmax,
         tTmax: Math.max(...segs.map(s => s.topT)), tBmax: Math.max(...segs.map(s => s.botT)), ints };
     });

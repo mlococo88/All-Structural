@@ -157,9 +157,9 @@
     gl.forEach(g => { const sp = label(g.label, lsz, '#1f4e8c'); sp.position.set(Xg(g, 0) - 6 * lsz, Dmax / 2, Z(g.i)); grp('lbl').add(sp); });
     if (!single) G.sup.forEach((_, k) => { const sp = label(k === 0 ? 'Abut. 1' : k === kN ? 'Abut. 2' : `Pier ${k}`, lsz, '#333'); sp.position.set(FR.xb(k, nb - 1) * 12, yTop + 3 * lsz, (G.ys[nb - 1] + dk.ohR) * 12 + 2 * lsz); grp('lbl').add(sp); });
     // moment and shear diagrams: a fence beside each girder (GirderDetail v3bBuild; + moment drawn down by default)
-    V.fences = []; V.dgLbl = ''; const dg = o.dg || 'off', haveA = gl.some(g => o.RS && o.RS.pg[g.pg] && o.RS.pg[g.pg].an);
+    V.fences = []; V.dgLbl = ''; const dg = o.dg || 'off', resA = g => { const r = o.RS && ((o.RS.ln && o.RS.ln[g.i]) || o.RS.pg[g.pg]); return (r && r.an) || null; }, haveA = gl.some(g => resA(g));   // SBLINE: each girder line's own results
     if (dg !== 'off' && haveA) { const sgn = (o.eng !== false && dg[0] === 'm') ? -1 : 1, all = [], Lsp = Math.max(...G.spans) * 12;
-      gl.forEach(g => { const A = o.RS.pg[g.pg] && o.RS.pg[g.pg].an; if (A) all.push([g, series(A, dg)]); });
+      gl.forEach(g => { const A = resA(g); if (A) all.push([g, series(A, dg)]); });
       const mx = Math.max(1e-9, ...all.flatMap(([, q]) => [...q.hi, ...(q.lo || [])].map(Math.abs))), amp = (+o.dsc || 1) * Math.max(1.2 * Dmax, (single ? 0.12 : 0.08) * Lsp) / mx, lz = single ? Dmax * 0.09 : Dmax * 0.28;
       const fill = c => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, side: T.DoubleSide, depthWrite: false, depthTest: false });
       all.forEach(([g, q]) => { const i = g.i, S0 = (nb > 1 ? (i < nb - 1 ? G.ys[i + 1] - G.ys[i] : G.ys[i] - G.ys[i - 1]) : 8) * 12, zf = Z(i) + (i === nb - 1 && nb > 1 ? -1 : 1) * (single ? S0 / 2 + 36 : 0.3 * S0);

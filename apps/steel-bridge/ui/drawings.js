@@ -64,8 +64,9 @@
   const results = P => (S.RS && S.key === keyOf(P) ? S.RS : null);
   function model(P, RS) {
     const ent = (P.studs && P.studs.zones) || [];
-    let zones = null; if (!ent.length && RS) for (const pg of RS.pgs) { const F = RS.pg[pg].fat; if (F && F.SR && F.SR.zones && F.SR.zones.length) { zones = F.SR.zones.map(q => ({ x1: q.x1, x2: q.x2, nr: q.nr, p: q.p })); break; } }
-    return window.SBDDrawings.model(P, zones ? { studZones: zones } : {});
+    // SBLINE: no pitch entered: each girder line's own design pitch
+    const by = !ent.length && RS && RS.ln ? RS.ln.map(r => { const z = r.fat && r.fat.SR && r.fat.SR.zones; return z && z.length ? z.map(q => ({ x1: q.x1, x2: q.x2, nr: q.nr, p: q.p })) : null; }) : null;
+    return window.SBDDrawings.model(P, by ? { studZonesBy: by } : {});
   }
   function calc(P) {
     S.err = ''; S.RS = null;
@@ -105,8 +106,8 @@
     const nInt = G.frames.filter(f => f.type !== 'sup').length, nEnd = G.frames.length - nInt, spc = G.ys.slice(1).map((y, i) => y - G.ys[i]), pgs = [...new Set(G.girders.map(g => g.pg))];
     const link = (id, t) => `<a class="wk" href="#" data-dgo="${id}">${esc(t)}</a>`;
     let h = `<section class="sec"><div class="secHead">Drawings (DXF R12): ${sh.length} sheets</div><div class="secBody">
-      <div class="dwg-bar">${RS ? `<span>Results: calculated (${pgs.length} plate girder${pgs.length > 1 ? 's' : ''})</span><button type="button" id="dwg_calc">Recalculate</button>`
-        : `<button type="button" class="primary" id="dwg_calc">Calculate results</button><span class="note" style="margin:0">${stale ? 'The project changed: results out of date. ' : ''}One analysis per plate girder (${pgs.length}), about 15 s each; needed for the splice, analysis, summary, reactions, fatigue, camber, stud and flange transition sheets.</span>`}
+      <div class="dwg-bar">${RS ? `<span>Results: calculated for each of the ${G.nb} girder lines (${pgs.length} plate girder type${pgs.length > 1 ? 's' : ''})</span><button type="button" id="dwg_calc">Recalculate</button>`
+        : `<button type="button" class="primary" id="dwg_calc">Calculate results</button><span class="note" style="margin:0">${stale ? 'The project changed: results out of date. ' : ''}One analysis per girder line (${G.nb}): each girder with its own loads and distribution factors on the plates of its type; needed for the splice, analysis, summary, reactions, fatigue, camber, stud and flange transition sheets.</span>`}
         ${S.err ? `<span class="nt">${esc(S.err)}</span>` : ''}</div>
       <div class="dwg-bar"><label for="dwg_paper">Paper</label><select id="dwg_paper"><option value="D"${paper === 'D' ? ' selected' : ''}>D, 34 × 22 in</option><option value="B"${paper === 'B' ? ' selected' : ''}>B, 17 × 11 in</option></select>
         <label for="dwg_sheet">Sheet</label><select id="dwg_sheet">${sh.map(s => `<option value="${esc(s.id)}"${s === cur ? ' selected' : ''}>${s.n}. ${esc(s.title)}</option>`).join('')}</select>
@@ -203,7 +204,7 @@
     host.querySelectorAll('.dwg-psel').forEach(b => b.addEventListener('click', () => prt('sel')));
     const cb = host.querySelector('#dwg_calc');
     // AUTO (2026-11-09): one plate girder at a time (SBDSheets.resultsAsync), the page responsive in between, the progress on the button
-    cb.addEventListener('click', () => { cb.disabled = true; cb.textContent = 'Calculating…'; calcAsync(P, (i, n) => { cb.textContent = `Calculating… girder ${i + 1} of ${n}`; }).then(() => { if (host.isConnected) render(host, ctx); }); });
+    cb.addEventListener('click', () => { cb.disabled = true; cb.textContent = 'Calculating…'; calcAsync(P, (i, n) => { cb.textContent = `Calculating… analysis ${i + 1} of ${n}`; }).then(() => { if (host.isConnected) render(host, ctx); }); });
   }
 
   window.SBDDrawingsUI = { render, results, calc, viewer: () => S.viewer };

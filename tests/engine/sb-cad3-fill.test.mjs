@@ -27,7 +27,9 @@ test('CAD-3: paper D, every sheet of the one-per-sheet set on exactly one sheet,
   for (const [name, P, withRS] of projects()) {
     const G = DW.model(P); assert.equal(G.errors.length, 0, name); const RS = withRS ? SH.results(P, G) : null;   // with results: the tables (summary, reactions, fatigue) and the detail sheets
     const B0 = SH.build(G, RS, { paper: 'D', date: '2026-12-12', combine: false }), B1 = SH.build(G, RS, { paper: 'D', date: '2026-12-12' });
-    assert.deepEqual(B1.sheets.flatMap(s => s.ids), B0.sheets.map(s => s.id), `${name}: the same sheets, in order`);
+    { const at = id => B0.sheets.findIndex(s => s.id === id), up = a => a.every((v, i) => !i || v > a[i - 1]);   // SBLINE (2026-12-29): a typical group need not be consecutive girders (G2 and G4): each sheet's parts in order, the sheets by their first part
+      assert.deepEqual(B1.sheets.flatMap(s => s.ids).map(at).sort((a, b) => a - b), B0.sheets.map((_, i) => i), `${name}: the same sheets, each once`);
+      assert.ok(up(B1.sheets.map(s => at(s.ids[0]))), `${name}: in order`); }
     assert.ok(B1.sheets.length < B0.sheets.length, `${name}: fewer sheets`);
     B1.sheets.forEach((s, i) => { assert.ok(!s.over, `${name} ${s.id}: fits`); assert.equal(s.n, i + 1); });
     const cover = texts(body(B1, B1.sheets[0]));
@@ -47,7 +49,7 @@ test('CAD-3: paper D, every sheet of the one-per-sheet set on exactly one sheet,
             e.pts.forEach((p, j) => { assert.ok(Math.abs(p[0] - b.ox - (f.pts[j][0] - a.ox)) < 0.05 && Math.abs(p[1] - f.pts[j][1]) < 0.05, `${name} ${b.id} vs ${a.id}: geometry`); }); }); }); }
       // each part's texts are on the combined sheet (a typical group's first girder with the label replaced by the group's)
       parts.filter(q => !inGrp(q.id) || inGrp(q.id).ids[0] === q.id).forEach(q => { const g = inGrp(q.id), l = L[+q.id.slice(5) - 1];
-        const own = t => (g ? t.replace(new RegExp(`\\b${l}\\b`, 'g'), g.lab).replace(/^GIRDER (\S+) ELEVATION/, 'GIRDERS $1 ELEVATION') : t), T1 = texts(body(B1, s));
+        const own = t => (g ? t.replace(new RegExp(`\\b${l}\\b`, 'g'), g.lab).replace(/^GIRDER (G\d+(?:-G\d+|(?:, G\d+)+)) ELEVATION/, 'GIRDERS $1 ELEVATION') : t), T1 = texts(body(B1, s));
         const need = count(texts(body(B0, q)).map(t => norm(own(t)))), Tn = count(T1.map(norm));
         need.forEach((n, t) => assert.ok((Tn.get(t) || 0) >= n, `${name} ${s.id}: "${t}" of ${q.id}`));
         // each sheet cross-reference (sheet numbers masked above) points to the sheet that holds the drawing it named in the one-per-sheet set

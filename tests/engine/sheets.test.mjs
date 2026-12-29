@@ -56,7 +56,8 @@ function checkSet(P, name) {
   // the sheet list: GirderDetail's order; one elevation per girder; splice sheets per plate girder and splice; diagrams per plate girder
   const want = ['cover', 'plan', 'erect', 'elev', ...G.girders.map(g => `gelev${g.i + 1}`), 'sec', ...[...new Set(G.girders.map(g => g.pg))].flatMap(pg => [`gsec${pg}`, ...ids.filter(i => new RegExp(`^gsec${pg}\\d+$`).test(i))])];   // GSEC: one girder section sheet per girder type in use; GSALL (2026-12-08): with its continuation sheets (gsec<pg><n>) where the sections and tables do not fit one
   pgs.forEach(pg => (RS.pg[pg].spl ? RS.pg[pg].spl.list : []).forEach((s, k) => { if (s.R && s.R.fl && !(s.R.errors || []).length) want.push(`spl${pg}_${k}`); }));
-  pgs.forEach(pg => { if (RS.pg[pg].an) want.push(`diag${pg}`); }); want.push('summ', 'reac', 'fat');
+  { const dg = ids.filter(i => /^diag/.test(i)); pgs.forEach(pg => { if (RS.pg[pg].an) assert.ok(dg.includes(`diag${pg}`), `${name}: diagrams of type ${pg}`); }); want.push(...dg); }   // SBLINE (2026-12-29): one per group of girders with the same results (sb-line-results.test.mjs)
+  want.push('summ', 'reac', 'fat');
   if (G.deck.ohL > 0) want.push('oh'); want.push('bs', 'cf', 'ts', 'sc', 'std'); if (pgs.some(pg => RS.pg[pg].wt && RS.pg[pg].wt.R.tr.length)) want.push('wt');
   assert.deepEqual(J(ids), want, `${name}: sheets`); assert.equal(G.splices.length * pgs.length, ids.filter(i => /^spl/.test(i)).length, `${name}: every splice designed`);
   // every sheet: content inside the drawing area, border and title block (project, title, scale, n OF N)
@@ -91,7 +92,7 @@ function checkSet(P, name) {
     g.spl.forEach((sx, k) => { const Rs = DW.splR(RS, g, k), c = x0 + sx * 12, d = Math.min(...pl.filter(q => Math.abs(q.x1 - q.x0 - Rs.fl.top.Lpl) < 1e-6).map(q => Math.abs((q.x0 + q.x1) / 2 - c)));
       assert.ok(track(d) < 1e-5, `${name}: ${g.label} FS${k + 1} plate at ${sx} ft (${d})`); });
     // Strength I moment envelope (max solid, min hidden) and the camber diagram of this girder against the analysis
-    const A = RS.pg[g.pg].an, st = A.st, ll = A.ll, ax = of(es, 'S-DIAG-AXIS', 'LINE')[0], y0 = +ax.get(20), ms = of(es, 'S-DIAG-STR', 'POLYLINE');
+    const A = RS.ln[g.i].an, st = A.st, ll = A.ll, ax = of(es, 'S-DIAG-AXIS', 'LINE')[0], y0 = +ax.get(20), ms = of(es, 'S-DIAG-STR', 'POLYLINE');
     assert.equal(ms.length, 2, `${name}: ${g.label} envelope lines`);
     const own = P.ownerRules, lf = own ? W.SBDOwners.loadFactors(own.owner, own.eta, P.xs.nb) : { eta: 1, etaN: 1, m: 1 }, q = A.pl, oo = (i, k) => ({ eta: lf.eta, etaN: lf.etaN, m: lf.m, pl: q ? q[k][i] : 0 });
     const Mp = A.x.map((_, i) => strI(st.DC1.M[i] + st.DC2.M[i], st.DW.M[i], ll.Mpos[i], true, oo(i, 'Mpos'))), Mn = A.x.map((_, i) => strI(st.DC1.M[i] + st.DC2.M[i], st.DW.M[i], ll.Mneg[i], false, oo(i, 'Mneg')));
@@ -102,9 +103,9 @@ function checkSet(P, name) {
     assert.equal(cl.length, 1); cl[0].verts.forEach((p, i) => close((p[1] - yD) / vc, c.total[i], 1e-5 * mc, `${name}: ${g.label} camber ${i}`)); stats.cam += c.x.length; });
   // reactions: every DC1, DC2, DW, LL+IM value of every girder's plate girder
   const rt = of(esOf('reac'), 'S-TABL', 'TEXT').map(e => e.get(1));
-  G.girders.forEach(g => { const A = RS.pg[g.pg].an; A.sup.forEach((_, k) => [A.st.DC1.R[k], A.st.DC2.R[k], A.st.DW.R[k], A.llR[k].max, A.llR[k].min].forEach(q => assert.ok(rt.includes(q.toFixed(2)), `${name}: reaction ${q.toFixed(2)}`))); });
+  G.girders.forEach(g => { const A = RS.ln[g.i].an; A.sup.forEach((_, k) => [A.st.DC1.R[k], A.st.DC2.R[k], A.st.DW.R[k], A.llR[k].max, A.llR[k].min].forEach(q => assert.ok(rt.includes(q.toFixed(2)), `${name}: reaction ${q.toFixed(2)}`))); });
   // summary rows = the Report tab's summary rows of each plate girder; transitions: one detail per distinct transition, every location listed
-  const su = of(esOf('summ'), 'S-TABL', 'TEXT').filter(e => /^(OK|NG|WARNING|RF < 1)$/.test(e.get(1))); assert.equal(su.length, pgs.reduce((a, pg) => a + RS.pg[pg].gov.length, 0), `${name}: summary rows`);
+  const su = of(esOf('summ'), 'S-TABL', 'TEXT').filter(e => /^(OK|NG|WARNING|RF < 1)$/.test(e.get(1))); assert.equal(su.length, pgs.reduce((a, pg) => a + new Set(G.girders.filter(g => g.pg === pg).flatMap(g => RS.ln[g.i].gov.map(q => `${q.mod}|${q.grp}`))).size, 0), `${name}: summary rows`);
   // SBSLOC (2026-12-05): no TeX in the summary's cells (the field splice location came through the report's tt() as P${}_{FY}$)
   assert.equal(of(esOf('summ'), 'S-TABL', 'TEXT').map(e => e.get(1)).filter(q => /\$|\{\}_/.test(q)).join(' | '), '', `${name}: TeX in the summary table`);
   if (sh('wt')) { const tx = of(esOf('wt'), 'S-ANNO-TEXT', 'TEXT').map(e => e.get(1)), n = tx.filter(q => /FLANGE TRANSITION \(\d+ LOCATIONS?\)/.test(q)).reduce((a, q) => a + +/\((\d+) LOC/.exec(q)[1], 0);
@@ -145,10 +146,10 @@ test('Sheets: five hand-off payloads (each with its own cross-section), every sh
 
 test('Hand check: built-in project sheets (FS1 bolts, weld quantities, plan splice plates, title block)', () => {
   const { G, RS, B } = BUILT || checkSet(J(M.defaultProject()), 'built-in');
-  // 5 girders x 360 ft, one plate girder: 26 sheets (cover, plan, erection, elevation, 5 girder elevations, section, girder section and loads
+  // 5 girders x 360 ft, one plate girder: 28 sheets (SBLINE, 2026-12-29: diagrams of G1 and G5, G2 and G4, G3; 26 before) (cover, plan, erection, elevation, 5 girder elevations, section, girder section and loads
   // (GSEC, 2026-12-01; 25 before), 4 splices, diagrams, summary, reactions, fatigue, overhang, bearing stiffeners, cross-frames, stiffeners,
   // studs, standard details, transitions)
-  assert.equal(B.sheets.length, 26);
+  assert.equal(B.sheets.length, 28);
   // FS1 at 82 ft (Field splices tab design): bolts per flange = 2 sides x n_rows x 2 n_lines; web 2 x (rows x columns)
   const F = RS.pg[0].spl.list[0].R, nf = f => 2 * F.fl[f].nr * 2 * F.fl[f].nl;
   // the design (Field splices tab, auto-design): top 3 rows x 2 lines each side of the web: 2 x 3 x 4 = 24; bottom 4 x 2: 2 x 4 x 4 = 32;
