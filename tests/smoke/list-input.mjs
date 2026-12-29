@@ -479,7 +479,9 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // re-baselined on its own 2026-12-29 (SB2CASE #2279, display only) to c586e3ed07, its commit on main: against 40a852127a the only differences were
   // on the Loads tab: the result quoted beside the topic "Cross-section geometry and live-load faces" (the number of design lanes, before the sum of
   // the squared girder offsets) and one blank line. Every result, input and saved field identical (fixlog/shared-list-input.md, RLI25).
-  base: 'c586e3ed07',
+  // re-baselined on its own 2026-12-29 (SBPOS) to 8f29f1126a, its commit on main: against c586e3ed07 the only differences were the labels removed from the
+  // Girder types card of the Girders & plates tab (Position, Design line). Every result, output text and saved field identical (RLI26).
+  base: '8f29f1126a',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,
