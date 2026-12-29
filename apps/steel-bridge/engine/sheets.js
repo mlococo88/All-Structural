@@ -1377,6 +1377,13 @@
       ...(ov ? [`GIRDER TYPE ${V.lbl} HAS ENTERED LOADS OR FACTORS IN USE ("OVERRIDE CALCULATED VALUE" OR A HAND-OFF): THE ANALYSIS USES THOSE (LOADS INPUT TAB); THIS SHEET LISTS THE CALCULATED VALUES.`] : [])] });
     return out;
   }
+  /* SBGXS (2026-12-29): the section of plate segment si of type pg as a stand-alone CAD drawing (Section properties tab, Download DXF): the drawing
+     and property tables of the girder section sheet (gsecData, gsecView), for the region that section serves */
+  function gsecGraphic(P, pg, si) {
+    const V = gsecData(P, pg, null), q = V.secs.find(t => t.segs.includes(si)) || V.secs[0], k = [12, 16, 24, 32].find(v => v >= 0.12 * Math.max(V.beff, 1.4 * (q.p.D + q.p.topT + q.p.botT))) || 48, D = window.SBDGraphics.newDrawing(0.1 * k);   // k: a plot scale (1" = 1'-0" and smaller), text 0.1 in
+    gsecView(D, V, q);
+    return { D, title: 'Girder section', file: `girder-section-${String(V.g.id || pg + 1).replace(/[^\w-]+/g, '-')}-segment-${si + 1}`, note: 'The girder section of the Drawings tab for this plate segment, with its section properties.' };
+  }
   /* the sections one under the other (each with its property tables), from the top left at (0, 0); returns the extents */
   function gsecViews(D, V, wMax) {
     const h = D.h; let y = 0, x1 = 0, y0 = 0, x = 0, rowB = 0;
@@ -1722,5 +1729,5 @@
     return { D, sheets, miss: C.miss, Q: quantities(G, RS) };
   }
 
-  window.SBDSheets = { PAPER, AREA, pen, penLw, TBW, TBH2, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecBlocks, BARN };
+  window.SBDSheets = { PAPER, AREA, pen, penLw, TBW, TBH2, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecGraphic, gsecBlocks, BARN };
 })();

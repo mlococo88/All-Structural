@@ -17209,3 +17209,132 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 ```
 
 **How verified:** the new engine test (hand check; the same results with 24 in entered; a deep girder unchanged; the smallest depth along the girder; the saved input; the note, the Report) and `tests/smoke/steel-bridge-bracket-height.mjs` (the note, the step, the sketch, a height that fits, the saved value). `tests/baselines/dxf-detc.json` re-recorded: 3 of 1,362 entries change, the overhang bracket drawings.
+
+## SBGXS (2026-12-29): Section properties tab: the dimensioned girder cross-section with its plate sizes; § links reach their step on every sub-tab   (display only: no computed value changes)
+
+**Request (engineer):** "I would expect somewhere in section properties to actually show, the cross section with geometry, what are the plate sizes, etc. That doesn't seem to be anywhere except for the drawings. … maybe that's like a new sub tab is the girder section graphic or something."
+
+**Added:** the sub-tab **Plates and dimensions** (second on the Section properties tab):
+- the cross-section of the plate segment shown, drawn to scale: flanges, web, haunch, deck (cut each side of the girder, b_eff given), wearing surface dashed, the deck bars at their depths and spacing; every size written out with its grade; D and d dimensioned. A button for each plate segment selects that segment for the whole tab, as the Girders & plates input tab does;
+- tables: the plates (size, area worked, grade, F_y; the design thicknesses too where uncoated weathering steel reduces them), d and the overall depth worked, the deck bars (size, spacing, transverse bars and cover, centroid, A_r worked), and every plate segment of the girder with its stations. A, d and A_r link to their worked steps;
+- Download DXF: the girder section of the Drawings tab for that segment (`gsecView`), at a plot scale.
+A rolled shape is named and shown as the three plates its properties are worked from, with decimals where a size is not in sixteenths. Notes on the card: what the haunch is measured from, a noncomposite deck, an owner's haunch taken as 0, plates as ordered.
+
+**Found while testing, fixed:** a "§" link to a worked step (`href="#st-<id>"`) with no jump of its own was the browser's anchor jump, which does nothing when the step is on another sub-tab (since SUBT, 2026-12-10): the links of the Section properties, Loads & LLDF, Analysis and Deflection tabs did nothing from the first sub-tab. They now open Worked steps and its topic and bring the step into view, as the other links; on the Cross-frames and Fatigue tabs the topic is opened before the jump, so the step is in view.
+
+**Check case (by hand; `tests/engine/sb-girder-xsection.test.mjs`):** built-in project, segment 1 (16 × 3/4, 60 × 9/16, 16 × 1 1/8; haunch 2 in, deck 8 1/2 in in total; b_eff 114 in): A = 12.00 + 33.75 + 18.00 = 63.75 in²; d = 1.125 + 60 + 0.75 = 61.875 in; overall 61.875 + 2 + 8.5 = 72.375 in; top #6 at 7 1/2 in: 0.44(114)/7.5 = 6.688 in². The same as the tab's worked steps.
+
+**Changes:**
+```
+== apps/steel-bridge/engine/sheets.js
++  /* SBGXS (2026-12-29): the section of plate segment si of type pg as a stand-alone CAD drawing (Section properties tab, Download DXF): the drawing
++     and property tables of the girder section sheet (gsecData, gsecView), for the region that section serves */
++  function gsecGraphic(P, pg, si) {
++    const V = gsecData(P, pg, null), q = V.secs.find(t => t.segs.includes(si)) || V.secs[0], k = [12, 16, 24, 32].find(v => v >= 0.12 * Math.max(V.beff, 1.4 * (q.p.D + q.p.topT + q.p.botT))) || 48, D = window.SBDGraphics.newDrawing(0.1 * k);   // k: a plot scale (1" = 1'-0" and smaller), text 0.1 in
++    gsecView(D, V, q);
++    return { D, title: 'Girder section', file: `girder-section-${String(V.g.id || pg + 1).replace(/[^\w-]+/g, '-')}-segment-${si + 1}`, note: 'The girder section of the Drawings tab for this plate segment, with its section properties.' };
++  }
+-  window.SBDSheets = { PAPER, AREA, pen, penLw, TBW, TBH2, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecBlocks, BARN };
++  window.SBDSheets = { PAPER, AREA, pen, penLw, TBW, TBH2, GAM, results, resultsAsync, env, tenths, at, quantities, weld, build, sheet, fwSize, gsecData, gsecGraphic, gsecBlocks, BARN };
+== apps/steel-bridge/index.html
++      h += card('Plates and dimensions', '<div id="gfx_gxs"></div>');   // SBGXS (2026-12-29): the dimensioned cross-section and plate sizes
++    if (window.SBDGfxDet && $('gfx_gxs') && R && !stale && !R.errors) window.SBDGfxDet.girderSection($('gfx_gxs'), { P: loadsView(), R, gi: ui.g, seg: ui.seg, dxf: () => window.SBDSheets.gsecGraphic(loadsView(), ui.g, ui.seg),
++      onSeg: i => { ui.seg = i; saveUi(); drawInputs(); calc(); } });   // SBGXS (ui/gfxdet.js): a segment button selects that plate segment, as the Girders & plates tab
+-      sec: [['Section', [/^Section graphic/, /^Section properties/]], ['Effective width', [/^Effective flange width/]], ['Worked steps', WS]],
++      sec: [['Section', [/^Section graphic/, /^Section properties/]], ['Plates and dimensions', [/^Plates and dimensions/]], ['Effective width', [/^Effective flange width/]], ['Worked steps', WS]],
+-      const s = el.closest('section.sec.secCol'); if (s && s !== el && window.SBDSecol) window.SBDSecol.open(s); };
++      const s = el.closest('section.sec.secCol'); if (s && s !== el && window.SBDSecol) window.SBDSecol.open(s);
++      for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open && d !== el) d.open = true; };   // SBGXS: and its folded topic, opened before the jump measures where it is
++    // SBGXS (2026-12-29): a "§" link to a worked step (href="#st-<id>") with no jump of its own was left to the browser's anchor jump: nothing
++    // happened with its step on another sub-tab (Section properties, Loads & LLDF, Analysis, Deflection). Jumped to as the other step links are
++    document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#out a[href^="#st-"]'); if (!a || e.defaultPrevented) return;
++      const t = ST.reveal(out, a.getAttribute('href').slice(4)); if (!t) return; e.preventDefault(); t.scrollIntoView({ block: 'center' }); t.style.background = '#FFF7D6'; });
+== apps/steel-bridge/ui/gfxdet.js (new block before "shared pieces of the detail drawings"; girderSection, gxsModel and _svg.gxsSvg exported)
+  /* ================= Section properties: the girder cross-section, plates and dimensions (SBGXS, 2026-12-29, engineer request) =================
+     "I would expect somewhere in section properties to actually show, the cross section with geometry, what are the plate sizes, etc." The selected plate
+     segment drawn to scale (plates as ordered, haunch, deck cut each side of the girder, deck bars at their depths and spacing) with every size written out,
+     and tables of the plates, the depths, the deck and bars and of every plate segment of the girder. Display only: the plates, deck and bars are the project's,
+     b_eff, A_r, A and d the tab's own results (R = index.html calc()); the plate areas and the depths are written out in the tables.
+     Download DXF: the girder section of the Drawings tab for this segment (engine/sheets.js gsecGraphic). */
+  const szIn = v => (fin(v) && Math.abs(v * 16 - Math.round(v * 16)) < 1e-6 ? X_().frac(v) : window.SharedUnits.fmt(v, 3));   // a size to 1/16 in as a fraction, any other (a rolled shape's) as a decimal
+  function gxsModel(P, R, gi, seg) {
+    const MD = window.SBDModel, g = P.girders[gi] || P.girders[0], i = g.segments[seg] ? seg : 0, s = g.segments[i], dk = P.deck || {}, m = P.materials, GRD = MD.GRADES;
+    const p = { D: +s.D, tw: +s.tw, topB: +s.topB, topT: +s.topT, botB: +s.botB, botT: +s.botT }, d = p.botT + p.D + p.topT, hh = +dk.haunch || 0, ts = +dk.ts || 0, tdk = Math.max(ts, +dk.tdeck || ts);
+    const comp = dk.composite !== false, be = +R.beff, rb = MD.rebarAt(P, be), dd = { ...(MD.LB_DEF || {}), ...((P.deckDesign && typeof P.deckDesign === 'object') ? P.deckDesign : {}) };
+    const BN = (window.SBDSheets && window.SBDSheets.BARN) || [], bar = A => { const q = BN.find(b => Math.abs(b[1] - A) < 1e-9); return q ? q[0] : `${f2(A)} in² bar`; };
+    const gr = k => { const q = m.steel[k]; return { nm: String(q == null ? '' : q), Fy: GRD[q] ? GRD[q].Fy : null }; }, rolled = window.SBDRolled ? window.SBDRolled.label(s) : '';
+    const bars = [['top', 'Top', rb.top, dd.barTop, 'top'], ['bot', 'Bottom', rb.bot, dd.barBot, 'bottom']].map(([k, nm, r, At, face]) => ({ k, nm, r: r || { src: 'none' }, trans: r && r.dbT > 0 ? bar(+At) : '', lng: r && r.src === 'bars' ? bar(r.Ab) : '', face }));
+    return { P, g, i, s, p, d, hh, ts, tdk, H: d + hh + tdk, comp, be, bars, gr, rolled, W: R.W || null, c: R.c, fc: +m.concrete.fc, lf: R.lf || {}, bj: R.bj, n: g.segments.length };
+  }
+  /* the callouts in one column right of the drawing: each block level with its anchor, moved only as far as needed to stand clear of its neighbours
+     (blocks that would touch are centred together); the leaders keep the order of the anchors, so none cross */
+  function calloutCol(S, xE, labs, sz) {
+    const K = VK(), lay = T => { const lh = sz * 1.3, gap = 6, x0 = T.X(xE) + 14, q = labs.map(l => ({ l, px: T.X(l.ax), py: T.Y(l.ay), H: l.s.length * lh })).sort((a, b) => a.py - b.py); let off = 0; const cl = [];
+      q.forEach(t => { t.off = off; off += t.H + gap; const u = t.py - t.H / 2 - t.off; cl.push({ s: u, n: 1, L: [t] }); while (cl.length > 1 && cl[cl.length - 2].s / cl[cl.length - 2].n > cl[cl.length - 1].s / cl[cl.length - 1].n) { const b = cl.pop(), a = cl[cl.length - 1]; a.s += b.s; a.n += b.n; a.L.push(...b.L); } });
+      cl.forEach(c => c.L.forEach(t => { t.y = c.s / c.n + t.off; })); return { q, x0, lh }; };
+    S.raw(T => { const { q, x0, lh } = lay(T); return q.map(t => { const ym = t.y + t.H / 2;
+      return `<circle cx="${r2(t.px)}" cy="${r2(t.py)}" r="2" class="dt-wh" fill="${K.DPAL.line}"/><polyline points="${r2(t.px)},${r2(t.py)} ${r2(x0)},${r2(t.py)} ${r2(x0 + 14)},${r2(ym)} ${r2(x0 + 18)},${r2(ym)}" class="dt-dim" fill="none" stroke="${K.DPAL.line}" stroke-width="0.7"/>`
+        + t.l.s.map((s, i) => tx(x0 + 22, t.y + (i + 0.78) * lh, s, { sz, w: i === 0, cls: i ? 'dt-m' : 'dt-t' })).join(''); }).join(''); },
+    T => { const { q, x0 } = lay(T), w = Math.max(...labs.flatMap(l => l.s.map(s => K.TW(s, sz) * 1.06))); return [[x0, Math.min(...q.map(t => t.y))], [x0 + 24 + w, Math.max(...q.map(t => t.y + t.H))]]; });
+  }
+  function gxsSvg(m, W) {
+    const K = VK(), S = K.scene(), p = m.p, d = m.d, nar = W < 560, sz = nar ? 11 : 12, bm = Math.max(p.topB, p.botB) / 2, y0 = d + m.hh, y1 = y0 + m.ts, y2 = y0 + m.tdk;
+    const half0 = Math.max(bm + (nar ? 4 : 10), nar ? 0 : 0.62 * m.H), full = m.comp && fin(m.be) && m.be / 2 <= half0, half = full ? m.be / 2 : half0;   // the deck is cut (break lines) where b_eff is wider than the view
+    const cut = x => { const a = 0.16 * m.tdk, yc = (y0 + y2) / 2; return [[x, y0], [x, yc - a], [x - 0.9 * a, yc - 0.35 * a], [x + 0.9 * a, yc + 0.35 * a], [x, yc + a], [x, y2]]; };
+    if (m.tdk > 0) { S.poly(full ? [[-half, y0], [half, y0], [half, y2], [-half, y2]] : [...cut(-half), ...cut(half).reverse()], 'dt-cc'); if (m.tdk > m.ts + 1e-9) S.line(-half, y1, half, y1, 'dt-hid'); }
+    if (m.hh > 0) S.rect(-p.topB / 2, d, p.topB / 2, y0, 'dt-cc');
+    S.rect(-p.botB / 2, 0, p.botB / 2, p.botT, 'dt-st'); S.rect(-p.tw / 2, p.botT, p.tw / 2, p.botT + p.D, 'dt-st'); S.rect(-p.topB / 2, p.botT + p.D, p.topB / 2, d, 'dt-st');
+    const lab = [], sh = (a, b) => (nar ? a : b), yb = {};
+    m.bars.forEach(b => { const r = b.r, sg = b.k === 'top' ? -1 : 1, yf = b.k === 'top' ? y1 : y0; if (r.src === 'none' || !(m.tdk > 0)) return; const yc = yf + sg * (+r.c || 0); yb[b.k] = yc; let ax = half - 0.5;
+      if (r.src === 'bars') { if (r.dbT > 0) { const a = yf + sg * r.cov, q = a + sg * r.dbT; S.rect(-half + 0.4, Math.min(a, q), half - 0.4, Math.max(a, q), 'dt-bar', { op: 0.55 }); }
+        for (let i = -60; i <= 60; i++) { const x = i * r.s; if (Math.abs(x) < half - r.dbL) { S.circ(x, yc, r.dbL / 2, 'dt-bar'); if (i >= 0) ax = x + r.dbL / 2; } }
+        lab.push({ ax, ay: yc, s: sh([`${b.lng} @ ${szIn(r.s)}`], [`${b.nm} longitudinal bars ${b.lng} @ ${szIn(r.s)} in`, `${b.trans ? `on ${b.trans} transverse, ` : ''}${szIn(r.cov)} in clear`]) }); }
+      else { S.line(-half + 0.4, yc, half - 0.4, yc, 'dt-hid', { stroke: K.DPAL.bar }); lab.push({ ax, ay: yc, s: [sh(`A_r ${f2(+r.A)} in²`, `${b.nm} longitudinal reinforcement A_r = ${f2(+r.A)} in² (as saved)`)] }); } });
+    if (m.tdk > 0) lab.push({ ax: half - 0.6, ay: y2 - 0.12 * m.tdk, s: sh([`Deck ${szIn(m.tdk)}`], m.tdk > m.ts + 1e-9 ? [`Deck ${szIn(m.tdk)} in total`, `t_s = ${szIn(m.ts)} in structural + ${szIn(m.tdk - m.ts)} in wearing surface`] : [`Deck t_s = ${szIn(m.ts)} in`]) });
+    if (m.hh > 0) lab.push({ ax: p.topB / 2 - 0.2, ay: d + m.hh / 2, s: [sh(`Haunch ${szIn(m.hh)}`, `Haunch ${szIn(m.hh)} in`)] });
+    const eq = m.rolled ? ['equivalent plate'] : [], pl = (b, t) => `${szIn(b)} × ${szIn(t)}`, gd = k => (m.gr(k).nm ? [`Grade ${m.gr(k).nm}`] : []);
+    lab.push({ ax: p.topB / 2 - 0.2, ay: d - p.topT / 2, s: sh([`${m.rolled ? 'Flg' : 'TF'} ${pl(p.topB, p.topT)}`], [`Top flange ${pl(p.topB, p.topT)} in`, ...(m.rolled ? eq : gd('top'))]) });
+    lab.push({ ax: p.tw / 2, ay: p.botT + 0.5 * p.D, s: sh([...(m.rolled ? [m.rolled] : []), `Web ${pl(p.D, p.tw)}`], [...(m.rolled ? [`Rolled shape ${m.rolled}`] : []), `Web ${pl(p.D, p.tw)} in`, ...(m.rolled ? [`equivalent plate${m.gr('web').nm ? `, Grade ${m.gr('web').nm}` : ''}`] : gd('web'))]) });
+    lab.push({ ax: p.botB / 2 - 0.2, ay: p.botT / 2, s: sh([`${m.rolled ? 'Flg' : 'BF'} ${pl(p.botB, p.botT)}`], [`Bottom flange ${pl(p.botB, p.botT)} in`, ...(m.rolled ? eq : gd('bot'))]) });
+    S.line(0, -1.2, 0, m.H + 1.2, 'dt-cl');
+    S.dimV(p.botT, p.botT + p.D, -bm, nar ? -10 : -20, sh(`D ${szIn(p.D)}`, `D = ${szIn(p.D)} in`), { xr: -p.tw / 2, sz: sz - 1 });
+    const dt = sh(`d ${szIn(d)}`, `d = ${szIn(d)} in`), wD = K.TW(sh(`D ${szIn(p.D)}`, `D = ${szIn(p.D)} in`), sz - 1);
+    S.dimV(0, d, -bm, (nar ? -10 : -20) - wD - 16, dt, { xr: -bm, sz: sz - 1 });
+    if (m.comp && fin(m.be) && m.tdk > 0) S.dimH(-half, half, y2, 14, `b_eff = ${window.SharedUnits.fmt(m.be, 2)} in${full ? '' : sh(' (cut)', ' (deck shown cut)')}`, { sz: sz - 1 });
+    calloutCol(S, Math.max(half, bm), lab, sz);
+    const rg = (x0, a, x1, b, t) => S.region(x0, a, x1, b, t);
+    if (m.tdk > 0) rg(-half, y0, half, y2, m.tdk > m.ts + 1e-9 ? `Deck: ${szIn(m.tdk)} in total, ${szIn(m.ts)} in structural` : `Deck: ${szIn(m.ts)} in`); if (m.hh > 0) rg(-p.topB / 2, d, p.topB / 2, y0, `Haunch: ${szIn(m.hh)} in, top of the top flange to the deck soffit`);
+    rg(-p.tw / 2, p.botT, p.tw / 2, p.botT + p.D, `Web: ${pl(p.D, p.tw)} in, ${f2(p.D * p.tw)} in²`); rg(-p.topB / 2, d - p.topT, p.topB / 2, d, `Top flange: ${pl(p.topB, p.topT)} in, ${f2(p.topB * p.topT)} in²`); rg(-p.botB / 2, 0, p.botB / 2, p.botT, `Bottom flange: ${pl(p.botB, p.botT)} in, ${f2(p.botB * p.botT)} in²`);
+    const q = S.render({ W, maxH: nar ? 330 : 440, label: `Cross-section of the girder, plate segment ${m.i + 1}: plates and dimensions` });
+    return { svg: q.svg, nar };
+  }
+  function gxsTables(m) {
+    const p = m.p, U = window.SharedUnits, wk = id => ` <a class="wk" href="#st-${id}" title="Worked steps">§</a>`, pl = (b, t) => `${szIn(b)} × ${szIn(t)}`, W = m.W, net = m.c && m.c.s ? m.c.s : null, two = v => U.fmt(v, 2);
+    const rows = [['Top flange', p.topB, p.topT, 'top', W && W.t, 'ws.topT'], ['Web', p.D, p.tw, 'web', W && W.w, 'ws.tw'], ['Bottom flange', p.botB, p.botT, 'bot', W && W.b, 'ws.botT']], A = rows.reduce((a, r) => a + r[1] * r[2], 0);
+    const T = (hd, body) => `<div class="vk-tblw"><table class="vk-tbl"><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`, tr = c => `<tr>${c.map((t, i) => `<td${i && !/^[A-Za-z(]/.test(t) ? ' class="n"' : ''}>${t}</td>`).join('')}</tr>`;
+    const plates = T(['Plate', 'Size (in)', 'Area (in²)', 'Grade', 'F<sub>y</sub> (ksi)', ...(W ? ['Design thickness (in)'] : [])], rows.map(([nm, b, t, k, , id], i) => tr([esc(nm), pl(b, t), `${two(b)}(${U.fmt(t, 4)}) = ${two(b * t)}`, esc(m.gr(k).nm), m.gr(k).Fy ? U.fmt(m.gr(k).Fy, 0) : '—', ...(W ? [`${U.fmt(t - rows[i][4], 4)}${wk(id)}`] : [])])).join('')
+      + tr([m.rolled ? `Total, ${esc(m.rolled)} as three plates` : 'Total steel', '', `<b>${two(A)}</b>${!W && net ? wk('sec.s.A') : ''}`, '', '', ...(W ? [''] : [])]));
+    const dep = `d = ${szIn(p.botT)} + ${szIn(p.D)} + ${szIn(p.topT)} = <b>${U.fmt(m.d, 3)} in</b>${!W && net ? wk('sec.s.d') : ''}; overall, bottom of steel to top of deck = d + haunch + deck = ${U.fmt(m.d, 3)} + ${szIn(m.hh)} + ${szIn(m.tdk)} = <b>${U.fmt(m.H, 3)} in</b>.`;
+    const br = m.bars.map(b => { const r = b.r; if (r.src === 'bars') return tr([`${b.nm} longitudinal`, `${esc(b.lng)} @ ${szIn(r.s)} in`, b.trans ? `${esc(b.trans)}, ${szIn(r.cov)} in clear` : `none, ${szIn(r.cov)} in clear`, U.fmt(r.c, 3), m.comp ? `${U.fmt(r.Ab, 2)}(${two(m.be)}) / ${szIn(r.s)} = ${U.fmt(r.A, 3)}${wk(b.k === 'top' ? 'sec.cr.Art' : 'sec.cr.Arb')}` : '—']);
+      if (r.src === 'legacy') return tr([`${b.nm} longitudinal`, 'area as saved', '—', U.fmt(+r.c, 3), `${U.fmt(+r.A, 3)}${m.comp ? wk(b.k === 'top' ? 'sec.cr.Art' : 'sec.cr.Arb') : ''}`]); return tr([`${b.nm} longitudinal`, 'none entered', '—', '—', m.comp ? '0' : '—']); }).join('');
+    const bars = T(['Deck bars', 'Size and spacing', 'Transverse bars, cover', 'Centroid from face (in)', 'A<sub>r</sub> in b<sub>eff</sub> (in²)'], br);
+    const all = T(['Segment', 'Stations (ft)', 'Length (ft)', 'Top flange (in)', 'Web (in)', 'Bottom flange (in)', 'd (in)'], m.g.segments.map((s, i) => { const nm = window.SBDRolled ? window.SBDRolled.label(s) : '';
+      return `<tr${i === m.i ? ' class="gov"' : ''}><td>${i + 1}${nm ? ` (${esc(nm)})` : ''}${i === m.i ? ' (shown)' : ''}</td><td class="n">${two(s.x0)} to ${two(s.x1)}</td><td class="n">${two(s.x1 - s.x0)}</td><td class="n">${pl(+s.topB, +s.topT)}</td><td class="n">${pl(+s.D, +s.tw)}</td><td class="n">${pl(+s.botB, +s.botT)}</td><td class="n">${U.fmt(+s.botT + +s.D + +s.topT, 3)}</td></tr>`; }).join(''));
+    return `${plates}<p class="vk-cap">${dep}</p>${m.tdk > 0 ? bars : ''}<p class="vk-cap" style="margin-top:12px"><b>Plate segments of ${esc(m.g.label || m.g.id || 'the girder')}</b></p>${all}`;
+  }
+  /* o = { P (the project, at the line shown), R (index.html calc()), gi, seg (0-based), onSeg(i), dxf() } */
+  function girderSection(slot, o) {
+    const K = VK(); let m; try { m = gxsModel(o.P, o.R, o.gi, o.seg); } catch (e) { slot.innerHTML = `<div class="alert err">The cross-section could not be drawn: ${esc(e.message)}</div>`; return null; }
+    const s = m.s, U = window.SharedUnits, notes = [];
+    notes.push(sb(`Drawn to scale. ${m.rolled ? `The rolled shape ${m.rolled} is drawn as the three plates its properties are worked from` : 'The plates are those of the Girders & plates tab, as ordered'}; the deck, haunch and bars are the Cross-section tab's. The haunch is measured from the top of the top flange to the deck soffit. Bars are drawn at their depths and spacing, one centered on the girder.${m.comp ? ' b_eff is worked on the Effective width sub-tab.' : ''}`));
+    if (!m.comp) notes.push('Noncomposite girder: the deck and its bars are drawn but are not in any section property.');
+    if (m.lf.h0 && m.hh > 0) notes.push(`The haunch is taken as 0 in the composite properties (${esc((m.lf.cite || {}).h || 'owner rule')}); it is drawn at its entered depth.`);
+    if (m.W) notes.push('Uncoated weathering steel: the section properties use the design thicknesses of the last column (less the sacrificial thickness); the drawing, the areas and d here are of the plates as ordered.');
+    return K.detCard(slot, { id: 'dt-gxs', title: 'Girder cross-section: plates and dimensions', sub: `${esc(m.g.label || m.g.id || '')}, segment ${m.i + 1} (x = ${U.fmt(s.x0, 2)} to ${U.fmt(s.x1, 2)} ft)`, dxf: o.dxf, file: 'girder-section',
+      seg: m.n > 1 && o.onSeg ? { label: 'Plate segment', items: m.g.segments.map((q, i) => [String(i), `Segment ${i + 1}`]), cur: String(m.i), on: k => o.onSeg(+k) } : null,
+      draw: W => { const q = gxsSvg(m, W); return { html: q.svg, nar: q.nar }; }, hint: 'Point at (or tap) a plate to read its size and area.', tbl: gxsTables(m), notes });
+  }
+
+```
+
+**How verified:** the engine test (tables = `SBDSections.card` for every segment of two projects; the figure to scale, inside its width, callouts clear and leaders not crossed at 1000, 700 and 380 px, for plate girders of 20 to 120 in web, a rolled shape, noncomposite, no haunch, no wearing surface, saved bar areas, weathering steel; the DXF), `tests/smoke/steel-bridge-girder-xsection.mjs`, and `tests/smoke/steel-bridge-subtabs.mjs` (the new sub-tab; a § link on six tabs).
