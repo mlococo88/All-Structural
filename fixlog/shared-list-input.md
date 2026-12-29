@@ -308,3 +308,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   values are still worked in the topic) and one blank line before "Span regions: …". Every other field, input and the saved data identical.
 - **Change (`TOOLS.sbridge.base`):** `'c586e3ed07'` (was `'40a852127a'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge`: default e093d028edb9 / e093d028edb9, custom b31843f56cda / b31843f56cda, saved text equal, 0 console errors.
+
+## 2026-12-29 — SBPOS (Steel Bridge, the Position and Design line fields removed) — RLI26: sbridge part re-baselined on its own (tests only)
+- **Why:** SBPOS removed two fields and two table columns of the Girder types card on purpose; the part reads the text of the input tabs.
+- **Checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` before the merge, the readouts of A (c586e3ed07) and B compared word by word: only the input panel's text
+  differs, in the default and the custom case, by the words Position, interior / exterior, Design line and its G2 / G1. Every output tab's text, every result and the saved data identical
+  (the project has separate Interior and Exterior types, so the calculation change of SBPOS does not reach it).
+- **Change (`TOOLS.sbridge.base`):** `'8f29f1126a'` (was `'c586e3ed07'`). `shared/list-input.js` is not changed.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
