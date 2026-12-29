@@ -80,7 +80,7 @@
       if (v == null) notPriced.push(`${item}${who && who !== 'bridge' ? ', ' + who : ''}: ${qty}`); };
     (units || []).forEach(u => { const it = u.it || {}, n = u.n || 1;
       lbRow('cp', 'Connection plates', u.who, n, sumLb((it.stf || []).filter(q => q.role === 'cp'), plf), G.stf, 'stf');
-      lbRow('brg', 'Bearing stiffeners', u.who, n, sumLb(it.brg, plf), G.brg, 'stf');
+      lbRow('brg', (it.brg || []).some(q => q.jk) ? 'Bearing and jacking stiffeners' : 'Bearing stiffeners', u.who, n, sumLb(it.brg, plf), G.brg, 'stf');
       const nb = (it.spl || []).reduce((s1, q) => s1 + (+q.bolts || 0), 0);
       eaRow('e_bolt', 'Field splice bolts', u.who, n, nb, (it.spl || []).map(q => [q.name, +q.bolts || 0]));
       if (u.studs) eaRow('e_stud', 'Shear studs', u.who, n, u.studs.n, u.studs);

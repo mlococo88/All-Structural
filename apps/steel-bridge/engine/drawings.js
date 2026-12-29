@@ -348,6 +348,7 @@
   }
   const bwName = G => (window.SBDCrossframes && G.cf.dia ? 'DIAPHRAGM' : 'CROSS-FRAME');
   const brgType = (G, k) => { const B = ((G.stf || {}).bearing || {}).types || {}; return (k === 0 || k === G.sup.length - 1 ? B.A : B.B) || { np: 1, bt: 7, tp: 0.75, sp: 0 }; };
+  const jackMarks = G => (window.SBDJacking && G.P ? window.SBDJacking.marks(G.P) : []);   // SBJACK2: the jacking stiffeners (jack under the girder), one group per bearing line
   const tsType = (G, r) => (((G.stf || {}).transverse || {}).types || {})[r] || { bt: 6, tp: 0.5 };
 
   /* SBTXT (2026-11-11, engineer: the framing plan sheet had about 18 places where a line ran through a text): placement helpers. A label
@@ -442,6 +443,7 @@
         D.chainH(ly.d, [sup[k], ...o.stp.ln.map(t => sup[k] + t), sup[k + 1]].map(X), yc + 2 * h, yc); }); }
     const lf = D.layer('GRDR-FLNG', 5), lst = D.layer('GRDR-STIF', 30), lbr = D.layer('BRNG', 8), gcl = D.layer('GRDR-CNTR', 8), cp = tsType(G, 'B'), ts = tsType(G, 'A');
     const gSt = D.pB && G.nb > 1 && Math.min(...G.girders.slice(1).map((g, j) => Math.abs(Y(g.y) - Y(G.girders[j].y)))) < 1.3 * h ? Math.max(...G.girders.map(g => txW(g.label, h))) + 1.5 * h : 0;   // CAD-5: paper B, girders closer than 1.3 text heights: every second girder's label further right, in line with its girder
+    const jks = jackMarks(G);
     G.girders.forEach((g, i) => { const gy = Y(g.y), S = g.segs;
       S.forEach((s, k) => { const x0 = X(g.x0 + s.s0), x1 = X(g.x0 + s.s1), hb = s.topB / 2; D.line(lf, x0, gy - hb, x1, gy - hb); D.line(lf, x0, gy + hb, x1, gy + hb);
         const bj = k ? Math.max(hb, S[k - 1].topB / 2) : hb; D.line(lf, x0, gy - bj, x0, gy + bj); if (k === S.length - 1) D.line(lf, x1, gy - hb, x1, gy + hb); });
@@ -449,6 +451,7 @@
       g.bear.forEach((b, k) => { const bs = brgType(G, k), xc = X(g.x0 + b), sp = +bs.sp || 0, np = Math.max(1, Math.round(+bs.np || 1)), grp = (np - 1) * sp;
         for (let q = 0; q < np; q++) { const x = xc - grp / 2 + q * sp; [-1, 1].forEach(sg => D.rect(lst, x - bs.tp / 2, gy, x + bs.tp / 2, gy + sg * (bs.bt + 0.3))); }
         D.rect(lbr, xc - 0.6 * h, gy - 0.6 * h, xc + 0.6 * h, gy + 0.6 * h); });
+      jks.forEach(m => { const xc = X(g.x0 + g.bear[m.k] + m.dx); for (let q = 0; q < m.t.np; q++) { const x = xc + (q - (m.t.np - 1) / 2) * m.t.sp; [-1, 1].forEach(sg => D.rect(lst, x - m.t.tp / 2, gy, x + m.t.tp / 2, gy + sg * (m.t.bt + 0.3))); } });   // SBJACK2
       const sg = i === 0 ? -1 : 1; g.stiff.forEach(s => D.rect(lst, X(g.x0 + s) - ts.tp / 2, gy, X(g.x0 + s) + ts.tp / 2, gy + sg * (ts.bt + 0.3)));
       D.line(gcl, X(g.x0), gy, X(g.x0 + g.bear[g.bear.length - 1]), gy, cl); D.text(ly.t, X(g.x0 + g.bear[g.bear.length - 1]) + 2 * h + (i % 2 ? gSt : 0), gy - h / 2 + (FR.orient && FR.orient.some(o => o.stp) && Math.abs(gy - Y(FR.yc)) < h ? h : 0), h, g.label);   // SBSHT: over the CL roadway line where the girder is on it
       g.spl.forEach(s => D.line(ly.s, X(g.x0 + s), gy - h * 0.8, X(g.x0 + s), gy + h * 0.8));
@@ -506,7 +509,7 @@
     if (nb > 1) { tagAt(FR.frames.filter(q => q.type !== 'sup' && q.bay === 0), 'X', `INTERMEDIATE ${BW}`, 1); tagAt(FR.frames.filter(q => q.type === 'sup' && q.bay === 0), 'E', `END ${BW}`, -1); }
     // CAD-5 (2026-12-13): paper B (D.pB, 0.125 in text), the two notes in lines no wider than the plan (at least 9 in), upwards, the upper raised by the lower's added lines
     { const nh = D.th ? D.th(h * 0.75) : h * 0.75, xW = Math.max(...sup.map((_, k) => Math.max(X(FR.xb(k, 0)), X(FR.xb(k, nb - 1))))) - xMin, wr = t => D.pB ? wrapW(t, nh, Math.max(xW, 9 * D.k)) : [t];
-      const n2 = wr('TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.' + (flOff ? ' WHERE A TOP FLANGE IS NOT LABELED, ITS SIZE IS ON THE GIRDER ELEVATION.' : '')), up = (n2.length - 1) * 1.3 * nh;
+      const n2 = wr(`TOP FLANGES, CONNECTION PLATES, BEARING STIFFENERS${jks.length ? ', JACKING STIFFENERS' : ''} AND INTERMEDIATE STIFFENERS SHOWN TO SCALE. SQUARE = BEARING.` + (flOff ? ' WHERE A TOP FLANGE IS NOT LABELED, ITS SIZE IS ON THE GIRDER ELEVATION.' : '')), up = (n2.length - 1) * 1.3 * nh;
       if (stepped) { const n1 = wr(`INTERMEDIATE ${BW} LINES PARALLEL TO CL OF BEARINGS (TYP.), ONE NORMAL TO THE GIRDERS IN EACH BAY. SPACING MEASURED ALONG CL ROADWAY. W.P. = CL ROADWAY ON CL BEARING.`); n1.forEach((q, i) => D.text(ly.t, xMin, yS + 10 * h + up + (n1.length - 1 - i) * 1.3 * nh, h * 0.75, q)); }
       n2.forEach((q, i) => D.text(ly.t, xMin, yS + 6.4 * h + (n2.length - 1 - i) * 1.3 * nh, h * 0.75, q)); }
     // MDSTY phase 5: the title and its scale under the plan, centered on the support lines (before: the title above the note)
@@ -533,7 +536,8 @@
     /* MDSTY phase 4 (2026-12-10): the web label (paper D, not compact) at the middle of the gap between the stiffener, connection plate and
        bearing lines nearest the middle of its segment that is at least the label's width plus 2 h wide (it was at the segment's middle, on
        the midspan connection plate line); the middle as before where no gap is wide enough */
-    const vxs = [...g.cps.map(q => q.s), ...g.stiff, ...g.bear].map(X).sort((a, b) => a - b);
+    const jks = jackMarks(G).map(m => ({ ...m, s: g.bear[m.k] + m.dx }));   // SBJACK2
+    const vxs = [...g.cps.map(q => q.s), ...g.stiff, ...g.bear, ...jks.map(m => m.s)].map(X).sort((a, b) => a - b);
     const clearX = (lo, hi, w) => { const m = (lo + hi) / 2, cuts = [lo, ...vxs.filter(x => x > lo && x < hi), hi]; let best = null;
       for (let i = 0; i < cuts.length - 1; i++) { const a = cuts[i], b = cuts[i + 1]; if (b - a < w + 2 * h) continue; const c = (a + b) / 2; if (best == null || Math.abs(c - m) < Math.abs(best - m)) best = c; }
       return best == null ? m : best; };
@@ -554,6 +558,7 @@
       lab(X(x0) + 0.4 * h, yB + Dat(x0) * 0.6, h * 0.7, t, 0, { side: 2, lo: X(x0) - 8 * h, hi: X(x0) + 12 * h }); }
     g.bear.forEach((bx, k) => { const bs = brgType(G, k), sp = +bs.sp || 0, np = Math.max(1, Math.round(+bs.np || 1)), grp = (np - 1) * sp;
       for (let q = 0; q < np; q++) { const x = X(bx) - grp / 2 + q * sp; [-1, 1].forEach(sg => D.line(ly.st, x + sg * (+bs.tp || 0.75) / 2, yB, x + sg * (+bs.tp || 0.75) / 2, yB + Dat(bx))); } });
+    jks.forEach(m => { for (let q = 0; q < m.t.np; q++) { const x = X(m.s) + (q - (m.t.np - 1) / 2) * m.t.sp; [-1, 1].forEach(sg => D.line(ly.st, x + sg * m.t.tp / 2, yB, x + sg * m.t.tp / 2, yB + Dat(m.s))); } });
     if (g.stiff.length) { const hid = D.ltype('HIDDEN'); g.stiff.forEach(x => D.line(ly.st, X(x), yB + Dat(x) * 0.06, X(x), yB + Dat(x), hid));
       lab(X(g.stiff[0]) + 0.4 * h, yB + Dat(g.stiff[0]) * 0.4, h * 0.7, opt.typ && opt.typ.stiff ? 'TRANS. STIFF. (TYP.): SEE TABLE' : 'TRANS. STIFF. AS SHOWN (TYP.)', 0, { side: 2, lo: X(g.stiff[0]) - 8 * h, hi: X(g.stiff[0]) + 12 * h }); }
     // stud zones
@@ -587,6 +592,7 @@
     const alongWeb = x => ({ ...tS, ys: [0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(f => yB + Dat(x) * f) });   // other points of the plate, up its height
     if (cps.length) tag(D, ly.t, X(cps[0]), yB + Dat(cps[0]) * 0.5, 'A', 'CONN. PL.', 1, dy0, alongWeb(cps[0]));
     tag(D, ly.t, X(g.bear[0]), yB + Dat(g.bear[0]) * 0.5, 'B', 'BRG. STIFF.', 1, 1, alongWeb(g.bear[0]));
+    if (jks.length) tag(D, ly.t, X(jks[0].s), yB + Dat(jks[0].s) * 0.5, 'J', 'JACKING STIFF. (TYP.)', 1, 1, alongWeb(jks[0].s));   // SBJACK2: SEE THE JACKING SHEET
     g.spl.forEach((sx, k) => tag(D, ly.t, X(sx), compact ? yT : yBo, `${k + 1}`, `FS${k + 1}`, 1, dy0, tS));
     // compact: then the labels, each in the first row (above the girder: 0.6, 1.75, 2.9 h; below: 1.6, 2.75 h; under the span dimensions: 8.7 h,
     // then every 1.15 h; the plate schedule under the lowest label where needed) and the place nearest where it was (middle within its segment or a quarter of its width beyond; notes within 8 h left / 12 h right) where it crosses no line or text, within the girder's length;
@@ -601,7 +607,7 @@
         D.text(ly.t, q.j === 1 ? pick.c : q.j === 2 ? pick.c + q.w / 2 : pick.c - q.w / 2, pick.y, q.hh, q.t, q.j); sceneAdd(Sc, [pick.B], []); yLow = Math.min(yLow, pick.B[1]); }); }
     // SBELB (2026-12-04): opt.noteW (paper B): the steel note in lines no wider than noteW (it was 14.2 in long, wider than paper B's drawing area with the
     // tags left of the girder at every scale), the title raised by the added lines
-    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${opt.typ && opt.typ.note ? ' ' + opt.typ.note : ''}${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
+    const nt = `STEEL: TOP FLANGE ${G.mat.top}, WEB ${G.mat.web}, BOTTOM FLANGE ${G.mat.bot}. CONNECTION PLATES AT ${bwName(G)}S; BEARING STIFFENERS AT BEARINGS${jks.length ? ', JACKING STIFFENERS AT THE JACKS' : ''}. STATIONS FROM CL BRG. ABUT. 1 ALONG THE GIRDER.${opt.typ && opt.typ.note ? ' ' + opt.typ.note : ''}${zOne ? ` SHEAR STUD PITCH ZONES (TICKS OVER THE TOP FLANGE): STUDS PER ROW AND PITCH OF EACH ZONE IN THE STUD PITCH TABLE${opt.studRef ? `, ${opt.studRef}` : ''}.` : ''}`;
     const NL = opt.noteW ? wrapW(nt, h * 0.8, opt.noteW) : [nt], up = (NL.length - 1) * 1.2 * h;
     NL.forEach((q, i) => D.text(ly.t, 0, yB + yTop + tmax + 14.2 * h + up - i * 1.2 * h, h * 0.8, q));
     // MDSTY phase 5: the title and its scale under the elevation, centered on the girder (before: the title above the notes); the plate schedule under them
@@ -872,5 +878,5 @@
   /* dxf(G, opt): the DXF text of all() */
   function dxf(G, opt) { const A = all(G, opt); return A.D.toDXF({ ltscale: 1 }); }
 
-  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, fenceParts, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
+  window.SBDDrawings = { fit: { scene, clearOf, sceneAdd, txBox, txW, chainFit }, jackMarks, schedOf, vexFor, SCALES, SCALE_NAME, TXT, scaleFor, plateGirderOf, appOf, BAR_SCH, barOutline, fenceParts, barPts, topOf, topAt, model, plan, planTables, secNotes, elevation, section, all, dxf, table, notes, vtitle, TH, TF, bubble, cutMark, tag, arrow, segAt, splR, brgType, tsType, bwName, fills };
 })();

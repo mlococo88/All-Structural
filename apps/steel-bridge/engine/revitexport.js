@@ -142,6 +142,7 @@
         g.cps.forEach(q => { const s = segAt(g, q.s); polys.push(box(Xg(g, q.s), s.D / 2, z + q.side * (s.tw / 2 + cp.bt / 2), +cp.tp, s.D, +cp.bt, 0, GM(g.i))); });
         g.bear.forEach((b, k) => { const bs = (k === 0 || k === g.bear.length - 1 ? bty.A : bty.B) || { np: 1, bt: 7, tp: 0.75, sp: 0 }, s = segAt(g, b), np = Math.max(1, Math.round(+bs.np || 1)), sp = +bs.sp || 0, g0 = (np - 1) * sp;
           for (let q = 0; q < np; q++) { const x = Xg(g, b) - g0 / 2 + q * sp; [-1, 1].forEach(sg => polys.push(box(x, s.D / 2, z + sg * (s.tw / 2 + bs.bt / 2), +bs.tp, s.D, +bs.bt, 0, GM(g.i)))); } });
+        if (DW.jackMarks) DW.jackMarks(G).forEach(m => { const x0 = g.bear[m.k] + m.dx, s = segAt(g, x0); for (let q = 0; q < m.t.np; q++) [-1, 1].forEach(sg => polys.push(box(Xg(g, x0) + (q - (m.t.np - 1) / 2) * m.t.sp, s.D / 2, z + sg * (s.tw / 2 + m.t.bt / 2), m.t.tp, s.D, m.t.bt, 0, GM(g.i)))); });   // SBJACK2
         const sg = g.i === 0 ? 1 : -1; g.stiff.forEach(x => { const s = segAt(g, x); polys.push(box(Xg(g, x), s.D / 2 + 2, z + sg * (s.tw / 2 + ts.bt / 2), +ts.tp, s.D - 4, +ts.bt, 0, GM(g.i))); });
         const ps = keep(polys); if (ps.length) { M.comp({ id: `STF_${g.label}`, name: `Stiffeners and connection plates ${g.label}`, material: 'steel', category: 'connection', stage: 'steel', polys: ps,
           params: { Mark: `${g.label} stiffeners`, Pieces: String(ps.length), Weight: wt(ps) } }); add('stiffener sets'); } }); }

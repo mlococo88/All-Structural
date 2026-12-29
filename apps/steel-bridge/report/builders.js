@@ -1301,7 +1301,10 @@
     if (BS && Array.isArray(BS.rows)) { const m = new Map();
       BS.rows.forEach(r => { const t = (BS.types || {})[r.type] || {}, bt = +t.bt, tp = +t.tp, np = Math.round(+t.np) || 0, D = +(r.D != null ? r.D : BS.D); if (!(bt > 0 && tp > 0 && np > 0 && D > 0)) return;
         const k = [r.type, bt, tp, np, D].join('|'); if (!m.has(k)) m.set(k, { item: `Bearing stiffener, ${t.name || 'type ' + r.type} (type ${r.type})`, b: bt, t: tp, L: D, loc: 0, per: 2 * np }); m.get(k).loc++; });
-      m.forEach(q => out.brg.push({ item: q.item, b: q.b, t: q.t, L: q.L, n: q.loc * q.per, how: `${q.loc} support${pl(q.loc)} × ${q.per}, ${q.per / 2} pair${pl(q.per / 2)}` })); }
+      m.forEach(q => out.brg.push({ item: q.item, b: q.b, t: q.t, L: q.L, n: q.loc * q.per, how: `${q.loc} support${pl(q.loc)} × ${q.per}, ${q.per / 2} pair${pl(q.per / 2)}` }));
+      // SBJACK2: the jacking stiffeners (a jack under the girder: one group per bearing line), with the bearing stiffeners (their grade)
+      const mj = new Map(), D = +BS.D; if (window.SBDJacking && D > 0) window.SBDJacking.marks(P).forEach(q => { const k = [q.type, q.t.bt, q.t.tp, q.t.np].join('|'); if (!mj.has(k)) mj.set(k, { item: `Jacking stiffener, ${q.type === 'A' ? 'abutment' : 'pier'} (type ${q.type})`, b: q.t.bt, t: q.t.tp, L: D, loc: 0, per: 2 * q.t.np }); mj.get(k).loc++; });
+      mj.forEach(q => out.brg.push({ item: q.item, jk: true, b: q.b, t: q.t, L: q.L, n: q.loc * q.per, how: `${q.loc} jacking point${pl(q.loc)} × ${q.per}, ${q.per / 2} pair${pl(q.per / 2)}` })); }
     else out.miss.push(`bearing stiffeners of ${out.label} (${err.shear || err.an || 'Shear & stiffeners not calculated'})`);
     const SL = B.spl && Array.isArray(B.spl.list) ? B.spl.list : null, ok = q => +q.b > 0 && +q.t > 0 && +q.L > 0;
     if (SL) SL.forEach(s => { const R = s.R, F = R && R.fl, Wb = R && R.web, nm = s.name || `Splice at ${f(s.x, 2)} ft`;
@@ -1338,7 +1341,7 @@
     const subs = [], st = it.stf.concat(it.brg);
     if (st.length) subs.push(sub(id + 's', `Stiffeners and connection plates, ${who}`, [
       note(`Each plate: W = b t ℓ × 490/1728 lb (steel 490 pcf, Table 3.5.1-1: ${f(PLF() / 12, 5)} lb/in³, the plate girders' unit weight). e.g. ${st[0].item}: ${bomEg(st[0])}. Length ℓ: the web depth D at the stiffener (the corner clips and any cut-back at a flange are not deducted). Width, thickness and the number at each location: the stiffener types of the [[tab:shear|Shear & stiffeners tab]]; the locations: its stiffener layout and the supports${ref('shear')}.`),
-      tbl(BOM_HEAD, st.map(bomRow).concat([['Subtotal: transverse stiffeners and connection plates', '', '', '', '', N(bomSum(it.stf), 3)], ['Subtotal: bearing stiffeners', '', '', '', '', N(bomSum(it.brg), 3)]]), { wide: true, caption: `Quantities of one girder (${who})` })]));
+      tbl(BOM_HEAD, st.map(bomRow).concat([['Subtotal: transverse stiffeners and connection plates', '', '', '', '', N(bomSum(it.stf), 3)], [`Subtotal: bearing ${it.brg.some(q => q.jk) ? 'and jacking ' : ''}stiffeners`, '', '', '', '', N(bomSum(it.brg), 3)]]), { wide: true, caption: `Quantities of one girder (${who})` })]));
     if (it.spl.length) { const s0 = it.spl[0], all = [].concat(...it.spl.map(s => s.rows));
       subs.push(sub(id + 'p', `Field splice plates, ${who}`, [
         note(`Each plate: W = b t ℓ × 490/1728 lb. Flange plates: ℓ = the splice design's plate length, gap + 2($e_{f}$ + ($n_{r}$ − 1)s + $e_{p}$); e.g. ${s0.name}, top: ${f(s0.gap, 3)} + 2(${f(s0.fl.ef, 3)} + (${s0.fl.nr} − 1)(${f(s0.fl.s, 3)}) + ${f(s0.fl.ep, 3)}) = ${f(s0.fl.L, 3)} in. Web plates (two): ℓ = gap + 2($e_{w}$ + ($n_{c}$ − 1)$s_{h}$ + $e_{wp}$) = ${f(s0.gap, 3)} + 2(${f(s0.web.ew, 3)} + (${s0.web.nc} − 1)(${f(s0.web.sh, 3)}) + ${f(s0.web.ewp, 3)}) = ${f(s0.web.L, 3)} in (as the Drawings' splice detail). e.g. ${s0.name}, ${s0.rows[0].item.toLowerCase()}: ${bomEg(s0.rows[0])}. Plate sizes and bolt patterns: the Field splices design${ref('spl')}.`),
@@ -1380,8 +1383,9 @@
     // SBALLOW2 (2026-11-24): the allowance the analysis uses for each plate girder (SBDAnalysis.allowOf); before, xs.allow for every girder
     const AN = window.SBDAnalysis, alg = (P.girders || []).map((g, gi) => ({ g, a: AN && AN.allowOf ? +AN.allowOf(P, gi).pct || 0 : +((P.xs || {}).allow) || 0 })), als = [...new Set(alg.map(q => q.a))];
     const alT = als.length <= 1 ? `${f(als.length ? als[0] : +((P.xs || {}).allow) || 0, 0)} %` : alg.map(q => `${f(q.a, 0)} % (${gName(q.g)})`).join(', '), Ua = window.SBDModel.unassigned ? window.SBDModel.unassigned(P) : [];
+    const jk = units.some(u => u.it.brg.some(q => q.jk)) ? 'and jacking ' : '';   // SBJACK2
     return sub('t', 'Girder and bridge totals', [
-      tbl(['Girder', 'Plates (kip)', 'Transverse stiffeners, connection plates (kip)', 'Bearing stiffeners (kip)', 'Splice plates (kip)', 'One girder (kip)', 'Number', 'Total (kip)'], rows, { wide: true, caption: 'One girder = plates + stiffeners + connection plates + bearing stiffeners + splice plates; total = one girder × number; bridge total = the sum of the rows' }),
+      tbl(['Girder', 'Plates (kip)', 'Transverse stiffeners, connection plates (kip)', `Bearing ${jk}stiffeners (kip)`, 'Splice plates (kip)', 'One girder (kip)', 'Number', 'Total (kip)'], rows, { wide: true, caption: `One girder = plates + stiffeners + connection plates + bearing ${jk}stiffeners + splice plates; total = one girder × number; bridge total = the sum of the rows` }),
       note(`Not included: shear studs; field splice bolts (counted above, no weight) and fill plates; cross-frame gusset and connection plates and their bolts beyond the allowance in the frame weight; lateral bracing; bearings and sole plates; welds${miss.length ? '; ' + miss.join('; ') : ''}. The analysis adds a detail allowance of ${alT} to the girder steel dead load (DC1, Analysis section) and the cross-frame weights as point loads; the allowance is not in this table.${Ua.length ? ` Girder lines without a girder type (${Ua.map(j => 'G' + (j + 1)).join(', ')}) have no girder in these totals; the frames of every bay are counted.` : ''}`)]);
   }
   /* bom(B, X): steel bill of materials: the plate girders of every type (PR3), then the reported girder's stiffeners, connection plates and

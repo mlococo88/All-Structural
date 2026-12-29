@@ -158,7 +158,7 @@
   const rlA = s => (window.SBDRolled ? window.SBDRolled.wtA(s) : null);   // ROLL (2026-11-23): the weight area of a rolled segment (W / (490/144)); null for a plate segment
   function quantities(G, RS) {
     const P = G.P, T = ((G.stf || {}).transverse || {}).types || {}, Bt = ((G.stf || {}).bearing || {}).types || {}, rows = [], welds = [];
-    let lb = 0, nCp = 0, nSt = 0, nBs = 0, nSpl = 0, nBolt = 0, nStud = 0, okBolt = true;
+    let lb = 0, nCp = 0, nSt = 0, nBs = 0, nJk = 0, nSpl = 0, nBolt = 0, nStud = 0, okBolt = true; const jks = DW().jackMarks(G);
     const fw = new Map(), add = (k, w, lines, L) => { const key = `${k}|${w}`, q = fw.get(key) || { k, w, lines, L: 0 }; q.L += lines * L; fw.set(key, q); };   // L: total weld length (lines x welded length), in
     const zonesOf = g => (P.studs && P.studs.zones && P.studs.zones.length) ? P.studs.zones : ((resOf({ RS }, g) || {}).fat || {}).SR ? resOf({ RS }, g).fat.SR.zones : [];
     G.girders.forEach(g => {
@@ -175,12 +175,15 @@
         add('BEARING STIFFENER-TO-TOP FLANGE FILLET WELDS', +t.w || 0.3125, 2, Lf);
         if (t.conn === 'cjp') add('BEARING STIFFENER-TO-BOTTOM FLANGE CJP GROOVE WELDS', +t.tp || 0.875, 1, Lf);
         else if (t.conn === 'fillet') add('BEARING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', +t.w || 0.3125, 2, Lf); });
+      // SBJACK2: the jacking stiffeners (a jack under the girder), detailed and welded as the bearing stiffeners
+      jks.forEach(m => { const t = m.t, n = 2 * t.np, Lf = n * Math.max(0, t.bt - t.c); nJk += n; add('JACKING STIFFENER-TO-WEB FILLET WELDS', t.w, 2, n * (D - 2 * t.c)); add('JACKING STIFFENER-TO-TOP FLANGE FILLET WELDS', t.w, 2, Lf);
+        if (t.conn === 'cjp') add('JACKING STIFFENER-TO-BOTTOM FLANGE CJP GROOVE WELDS', t.tp, 1, Lf); else if (t.conn === 'fillet') add('JACKING STIFFENER-TO-BOTTOM FLANGE FILLET WELDS', t.w, 2, Lf); });
       nSpl += g.spl.length; g.spl.forEach((_, k) => { const R = DW().splR(RS, g, k); if (!R) { okBolt = false; return; } nBolt += ['top', 'bot'].reduce((a, f) => a + 4 * R.fl[f].nr * R.fl[f].nl, 0) + 2 * R.web.bolts.length; });
       zonesOf(g).forEach(z => { const x1 = Math.max(nm(z.x1), 0), x2 = Math.min(nm(z.x2), G.sup[G.sup.length - 1]); if (!(x2 > x1) || !(+z.p > 0)) return; const L = (toOwn(G, g.i, x2) - toOwn(G, g.i, x1)) * 12; nStud += Math.floor(L / +z.p + 1) * Math.max(1, +z.nr || 1); });
     });
     const tr = []; (RS ? RS.pgs : []).forEach(pg => { const w = RS.pg[pg].wt; if (w) w.R.tr.forEach(r => G.girders.filter(g => g.pg === pg).forEach(() => tr.push(r))); });
     const n0 = v => (Math.round(+v) || 0).toLocaleString('en-US');   // QA2 (2026-11-09): the quantities with thousands separators (435,385 LB; same rounding as before)
-    rows.push(['GIRDER PLATES, STRUCTURAL STEEL (NO DETAIL ALLOWANCE)', n0(lb), 'LB'], ['CONNECTION PLATES', n0(nCp), 'EA'], ['INTERMEDIATE TRANSVERSE STIFFENERS', n0(nSt), 'EA'], ['BEARING STIFFENER PLATES', n0(nBs), 'EA'],
+    rows.push(['GIRDER PLATES, STRUCTURAL STEEL (NO DETAIL ALLOWANCE)', n0(lb), 'LB'], ['CONNECTION PLATES', n0(nCp), 'EA'], ['INTERMEDIATE TRANSVERSE STIFFENERS', n0(nSt), 'EA'], ['BEARING STIFFENER PLATES', n0(nBs), 'EA'], ...(nJk ? [['JACKING STIFFENER PLATES', n0(nJk), 'EA']] : []),
       ['FIELD SPLICES (ALL GIRDERS)', n0(nSpl), 'EA']);
     if (nSpl) rows.push(['H.S. BOLTS AT FIELD SPLICES', okBolt ? n0(nBolt) : 'SPLICES NOT DESIGNED', okBolt ? 'EA' : '']);
     rows.push(['SHEAR STUDS', n0(nStud), 'EA']); if (RS) rows.push(['SHOP FLANGE BUTT SPLICES (CJP)', n0(tr.length), 'EA']);
@@ -646,8 +649,7 @@
     const J = window.SBDJacking, c = jackOn(C), F = J.factors(C.P, c), I16 = v => `${X_().frac(v)}"`;
     return { t: 'notes', title: 'JACKING NOTES', wc: 90, lines: [`THE JACKING LOADS ARE FOR REPLACING THE BEARINGS ${F.open ? 'WITH THE BRIDGE OPEN TO TRAFFIC' : 'WITH THE BRIDGE CLOSED TO TRAFFIC'}, ALL GIRDERS OF A BEARING LINE JACKED TOGETHER (${str(F.cite).toUpperCase()}).`,
       ...(c.Rj != null ? [`THE STEEL IS DESIGNED FOR A JACKING LOAD OF ${f1(c.Rj)} KIP AT EACH JACK, AS ENTERED.`] : []),
-      `THE CLEAR HEIGHT FOR THE JACK SHALL BE AT LEAST ${I16(J.DEF.hMin)}${c.hc ? ` (${I16(c.hc)} PROVIDED)` : ''}.`, 'THE BEAM SEATS, CAPS AND FOOTINGS SHALL BE DESIGNED FOR THESE LOADS AT THE JACK LOCATIONS WITH THE SUBSTRUCTURE.', 'JACKS, BEARING PLATES, BLOCKING AND THE JACKING PROCEDURE BY THE CONTRACTOR.',
-      ...(c.m === 'girder' ? ['THE JACKING STIFFENERS ARE NOT SHOWN ON THE GIRDER ELEVATIONS AND ARE NOT IN THE ESTIMATED QUANTITIES.'] : [])] };
+      `THE CLEAR HEIGHT FOR THE JACK SHALL BE AT LEAST ${I16(J.DEF.hMin)}${c.hc ? ` (${I16(c.hc)} PROVIDED)` : ''}.`, 'THE BEAM SEATS, CAPS AND FOOTINGS SHALL BE DESIGNED FOR THESE LOADS AT THE JACK LOCATIONS WITH THE SUBSTRUCTURE.', 'JACKS, BEARING PLATES, BLOCKING AND THE JACKING PROCEDURE BY THE CONTRACTOR.'] };
   }
   function jack(D, C) {
     const J = window.SBDJacking, c = jackOn(C), G = C.G, P = C.P, h = D.h, g0 = G.girders[0], Wmax = (isB(C) ? 14.75 : 31.75) * D.k, tb = D.layer('TABL', 7);
