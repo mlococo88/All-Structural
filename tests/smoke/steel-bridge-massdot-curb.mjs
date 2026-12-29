@@ -3,6 +3,7 @@
 // with owner MassDOT, an 8 in (mountable) 6 ft sidewalk on the left (75 psf) and an added DC2 line load 0.5 klf at 1.0 ft, "two adjacent beams".
 //   1. Loads & LLDF tab: the two-case card names AASHTO 3.6.1.6 (MassDOT) and the m basis 3.6.1.1.2; the dead-load card has the note
 //      #ld-two-relief (the relief ignored); the worked step dl.G2.u0 says so;
+//      SB2CASE (2026-12-29): the worked steps card works case 1 and case 2; the table's case 2 g_M link opens the step in case 2's part;
 //   2. Analysis tab: the "Includes:" line of M names the MassDOT two live-load cases;
 //   3. Report: the Loads section has the two-case note and the relief note; 0 KaTeX errors; 0 console errors.
 //   node tests/smoke/steel-bridge-massdot-curb.mjs
@@ -28,6 +29,10 @@ try {
   assert.match(t, /on the girders that take it \(AASHTO LRFD 10th Ed\. Art\. 3\.6\.1\.1\.2, C3\.6\.1\.1\.2\)/);
   assert.match(await p.$eval('#ld-two-relief', e => e.textContent), /relief\) −P·a\/S .* is ignored, taken as 0 \(engineer's decision 2026-12-03/);
   assert.ok(!/NaN|undefined/.test(t), 'NaN / undefined on the Loads tab');
+  assert.deepEqual(await p.$$eval('#out .ld-case', q => q.map(e => e.dataset.case)), ['c1', 'c2', 'same']);
+  const lk = await p.$$eval('#out a.wk', q => q.map(a => a.getAttribute('href')).find(h => /^#st-c2\.df\.s0\.G\d+\.gM$/.test(h))); assert.ok(lk, 'the case 2 g_M link');
+  await tap(p, `#out a.wk[href="${lk}"]`); await p.waitForFunction(h => { const e = document.getElementById(h.slice(1)), d = e && e.closest('details.sg-t'); return !!d && d.open && d.dataset.sgk === 'c2:gov'; }, lk, { timeout: 30000 });
+  assert.equal(await p.$$eval('#out .katex-error', q => q.length), 0);
   await tap(p, '#tabBar [data-otab="an"]');
   await p.waitForFunction(() => document.querySelector('#anCalc') || document.querySelector('#an-diag'), null, { timeout: 120000 });
   if (await p.$('#out .alert.stale:not([hidden]) #anCalc')) await tap(p, '#anCalc');
@@ -36,6 +41,7 @@ try {
   await tap(p, '#tabBar [data-otab="rpt"]'); await tap(p, '#rp_build'); await p.waitForSelector('.rp-doc .rp-h1', { timeout: 300000 });
   const rp = await p.evaluate(() => { const d = document.querySelector('.rp-doc'); return { t: d.textContent, k: d.querySelectorAll('.katex-error').length }; });
   assert.match(rp.t, /With a sidewalk the more severe of two cases governs \(AASHTO LRFD 10th Ed\. Art\. 3\.6\.1\.6 \(MassDOT/);
+  assert.match(rp.t, /Worked steps \(dead loads; live-load case 1\)/); assert.match(rp.t, /the distribution factors here are case 1's; case 2 is worked in the section before this one/);
   assert.match(rp.t, /Two adjacent beams, a load outside the exterior girder/); assert.equal(rp.k, 0);
   assert.deepEqual(errs, [], 'console errors');
   console.log('ok steel-bridge-massdot-curb');

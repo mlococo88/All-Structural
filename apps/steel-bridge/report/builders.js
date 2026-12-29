@@ -256,7 +256,7 @@
             return [`Case ${n}`, `G${j + 1}`, `${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}`, { ...N(RR.regions[0].geo.roadway, 2), key: `xs.case.w${n}` }, { t: String(RR.regions[0].geo.NL), key: `xs.case.NL${n}` }, { ...N(m.gM, 4), key: n === 1 ? `${C.c1fence ? 'c1.' : ''}df.s0.G${j + 1}.gM` : `c2.df.s0.G${j + 1}.gM` }, N(m.gV, 4), N(m.fatM, 4), N(gD(RR), 4), N(n === 1 ? 0 : c2.dead.pl[j] || 0, 4)]; }))),
           ownNt([1, 2].flatMap(n => gs.map(j => [`Case ${n}`, sp(n === 1 ? (C.c1fence ? C.c1 : R) : c2, j), true]))),
           steps('', window.SBDLoads.caseSteps(R, gs), { title: `Worked steps of the two cases (lanes; ${C.c1fence ? 'case 1: faces, geometry, factors; ' : ''}case 2: faces, geometry, factors, pedestrian load)` })]); })()] : []),
-      sub('w', 'Worked steps', [gsteps('SBDUiLoads:x', '', [...R.steps, ...dead, ...R.steel.steps, ...regSteps])])] };
+      sub('w', R.cases && !R.cases.c1fence ? 'Worked steps (dead loads; live-load case 1)' : 'Worked steps', [R.cases ? note(`Two live-load cases (${R.cases.cite}): the distribution factors here are ${R.cases.c1fence ? 'those with the railing or fence as the traffic face; cases 1 and 2 are' : 'case 1\'s; case 2 is'} worked in the section before this one.`) : null, gsteps('SBDUiLoads:x', '', [...R.steps, ...dead, ...R.steel.steps, ...regSteps])])] };
   }
 
   /* ---------- 4. analysis ---------- */
