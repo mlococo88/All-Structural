@@ -20,7 +20,7 @@
   const ZOOM = [[1, 'Fit'], [2, '200 %'], [4, '400 %'], [8, '800 %']];
   /* the tab where each sheet's content is worked (CLAUDE.md §6: link to the derivation) */
   const SRC = { plan: ['cf', 'Cross-frames'], erect: ['an', 'Analysis (detail allowance)'], elev: ['an', 'Analysis (camber)'], sec: ['loads', 'Cross-section & loads'], tgir: ['sec', 'Section properties'], spl: ['spl', 'Field splices'], diag: ['an', 'Analysis'],
-    summ: ['rpt', 'Report (summary)'], reac: ['an', 'Analysis (reactions)'], fat: ['fat', 'Fatigue & studs'], oh: ['cn', 'Constructibility'], bs: ['shear', 'Shear & stiffeners'], cf: ['cf', 'Cross-frames'],
+    summ: ['rpt', 'Report (summary)'], reac: ['an', 'Analysis (reactions)'], fat: ['fat', 'Fatigue & studs'], oh: ['cn', 'Constructibility'], bs: ['shear', 'Shear & stiffeners'], jack: ['shear', 'Shear & stiffeners (jacking)'], cf: ['cf', 'Cross-frames'],
     ts: ['shear', 'Shear & stiffeners'], sc: ['fat', 'Fatigue & studs'], wt: ['wt', 'Welds'] };
   // SBELB (2026-12-04): a continuation sheet of a split paper-B drawing (id <id>p<n>: erectp2, gelev1p2, spl0_0p2, scp2, ...) links as its first sheet
   const srcOf = id0 => { const id = id0.replace(/p\d+$/, ''); return SRC[id] || SRC[id.replace(/\d.*$/, '').replace(/^gelev$/, 'elev').replace(/^spl.*/, 'spl')] || (/^gelev/.test(id) ? SRC.elev : /^spl/.test(id) ? SRC.spl : /^diag/.test(id) ? SRC.diag : null); };

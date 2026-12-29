@@ -17674,3 +17674,456 @@ A rolled shape is named and shown as the three plates its properties are worked 
 ```
 
 **How verified:** the new engine test (the case above; the couple against F_ℓ and P_ℓ for two bracket heights; the default, temporary ties and struts: every item as computed without the torsion; X and both K cross-frames; continuous bearing lines; no bracket load; the Report, and the DECK OVERHANG sheet on paper D); the browser test `steel-bridge-bracket-torsion.mjs` (the choice, its saved field and its removal, the link to the tab, the § links, the note). Sheet baselines (`tests/baselines/dxf-sheets.json`, `dxf-sheets-off.json`): only the `oh` entries re-recorded (the ties and struts note; no scale changes). The other tests planned for the changed files pass.
+
+## SBJACK (2026-12-29) [CALC]: jacking to replace a bearing: a jack under the girder with a jacking stiffener, or jacks under the end diaphragm
+
+**Request (engineer):** "RIDOT also has a requirement for jacking diaphragms at the end of the beams. Basically for elastomeric bearing replacement, in the future. So you can put a jack, between the beam seat and the end diaphragm and jack the bridge up." Decision (2026-12-29): build both methods.
+
+**Governing provisions (paraphrased):**
+- RIDOT Bridge Design Manual (April 2026) 2.4.2.3 (p. 2-10): provisions on the plans for replacing the bearings, at least 6 in of height for the jack, the substructure designed for the jacking loads, the factored dead and live load reactions and the jack locations on the drawings; 3.2.3.1 (pp. 3-3, 3-4): Strength I with dead and live load (open to traffic), γ_DC at most 1.3, every load factor increased by 10%, the reaction at the jacking point where it is not at the bearing; 3.4.1.2: the design load multiplier 1.2 on the live load; 6.4 (p. 6-6): jacking diaphragms, or wider seats with the jack in front of the bearing and a jacking stiffener.
+- AASHTO LRFD 10th Ed. Art. 2.5.2.3 (jacking points), 3.4.3.1 (p. 3-19: at least 1.3 times the permanent load reaction, plus the factored live load reaction if open to traffic), 6.10.11.2 (the stiffener), 6.10.9 (web shear), D6.5.2 and D6.5.3 (the diaphragm's web at the jack), 6.13 (bolts, welds).
+
+**Before:** Framing & bracing tab, "Jacking at the end diaphragms": a reaction R_j typed by the user (nothing computed) gave flexure R_j a_j, shear R_j and the bolts of the end diaphragm. With R_j = 0 nothing was checked. No check of a jack under the girder, of the diaphragm's web at the jack or of the connection plate's welds; nothing on the drawings.
+
+**After:** engine/jacking.js (window.SBDJacking), the card "Jacking for bearing replacement" on the Stiffeners input tab, the Jacking sub-tab of Shear & stiffeners
+- the load is computed: owner with the rule `jack` (RIDOT) R_j = 1.1η[1.3 DC + 1.5 DW + 1.75(m(LL+IM) + PL)]; otherwise 1.3(DC + DW), plus 1.75(m(LL+IM) + PL) if open to traffic. An entered load is used as entered; below the computed one it is a REVIEW.
+- **under the girder** (the default for an owner that requires jacking, when no method is chosen and the end diaphragm jacking was not on): the jack x in front of the bearing (18 in), the reaction there times L/(L - x), squared on a continuous girder; JK1 load, JK2 to JK8 the jacking stiffener as a bearing stiffener (BS1 to BS7), JK9 the girder's web shear with the panel bounded by the jacking stiffener, JK10 the clear height
+- **under the end diaphragm** (as before where it was on): the largest load of every girder line and bearing; an exterior girder's whole reaction at the one jack beside it, half of an interior girder's at each of the two; check CFE: flexure, shear and bolts as before, new: local yielding and crippling of the web at the jack, the connection plate's welds to the girder
+- the Report (Shear & stiffeners, Cross-frames), the Check Summary, Auto design (jacking stiffeners with the bearing stiffeners', stiffener spacing with JK9, diaphragms with the jacking load) and a plan sheet JACKING FOR BEARING REPLACEMENT with each line's factored dead and live load reactions (not made without a method)
+
+**Assumptions, stated on the tab, on the input card and in the Report:** all girders of a bearing line jacked together, one girder's reaction at its jacking point; the reaction ahead of the bearing as above; temperature and settlement reactions left out; the girder's flexure not rechecked for supports x inside the bearings; the diaphragm between two jacks simply supported at the girders; k = t_f in D6.5 (the fillet not counted); the brace moment of deck placement kept with the jacking load in the bolts (conservative); the beam seat, cap and footing, and the jack and its plates, by others. The jacking stiffeners are not drawn on the girder elevations or counted in the quantities, the cost estimate and the exports.
+
+**Effect on saved projects:** AASHTO and other owners without the rule: none unless the end diaphragm jacking was on. Projects with it on: the load is now computed where R_j was 0 (not checked before) and compared with an entered R_j; the web and weld items are new. RIDOT projects without it: the checks JK1 to JK10 appear.
+
+**Saved data (§5):** optional `jacking` = { m, x, traf, Rj, hc, N, st: { np, bt, tp, c, sp, w, conn } }, written only when entered; `crossframes.dia.end`, `.Rj` and `.aj` keep their names and meaning. A saved project opens unchanged.
+
+**Check cases (by hand; `tests/engine/sb-jacking.test.mjs`):** 60 ft simple span, 5 girders at 8 ft, PL 14 x 1 flanges, 36 x 1/2 web, RIDOT (1/16 in of the web and stiffeners left out).
+1. Under the girder, x = 18 in: DC 42.67, DW 5.33, LL+IM 81.49 kip; k_x = 60/58.5 = 1.0256; R_D = 1.0256(1.1)[1.3(42.67) + 1.5(5.33)] = 71.60; R_L = 1.0256(1.1)(1.75)(1.2)(81.49) = 193.08; **R_j = 264.7 kip** (before: none).
+   One pair PL 7 x 7/8: b_eff = (14 - 0.4375)/2 - 1 = 5.781 in; (R_sb)_r = 1.4(2)(5.781)(0.8125)(50) = 657.6 kip: 0.402. Column A = 15.18 in2, I = 203.8 in4, r = 3.665 in, KL/r = 7.37: P_r = 718.0 kip: 0.369. Welds 0.6(0.80)(70)(0.707)(0.3125)(4)(34) = 1,009.6 kip: 0.262. Web 0.58(50)(36)(0.4375) = 456.8 kip against 264.2: 0.578.
+2. Under the end diaphragm, MC18x42.7, a_j = 12 in, N = 6 in: exterior girder DC 41.16, DW 5.33, LL+IM 73.80; R_j = 1.1[1.3(41.16) + 1.5(5.33)] + 1.1(1.75)(1.2)(73.80) = 67.65 + 170.47 = **238.1 kip** (before: as typed, 0 = not checked). Flexure 238.1(12) = 2,857 against 2,981 kip-in: 0.958. Shear against 0.58(50)(16.75)(0.45) = 218.6 kip: 1.09. Local yielding 1.0(2.5(0.625) + 6)(50)(0.45) = 170.2 kip: 1.40. Crippling 0.80(0.4)(0.45)^2[1 + (24/18 - 0.2)(0.72)^1.5] sqrt(29,000(50)(0.625)/0.45) = 155.6 kip: 1.53. Welds sqrt((238.1/68)^2 + (3(238.1)(3.5)/34^2)^2) = 4.12 against 7.42 kip/in: 0.555. Four bolts: 112.2 against 25.98 kip: 4.32.
+
+**Changes** (the new file whole, then the others):
+```
+== apps/steel-bridge/engine/jacking.js (new)
+/* apps/steel-bridge/engine/jacking.js — jacking the superstructure to replace a bearing (window.SBDJacking) (SBJACK, 2026-12-29, engineer
+   request: "RIDOT also has a requirement for jacking diaphragms at the end of the beams … for elastomeric bearing replacement"; both methods).
+   Classic script, no DOM. Reads window.SharedSteps, SBDOwners, SBDModel, SBDStiffeners, SBDAnalysis, SBDCrossframes when called.
+
+   The jacking load of one bearing, R_j:
+     - an owner with the rule 'jack' (RIDOT BDM 3.2.3.1): Strength I with dead and live load (the bridge open to traffic), γ_DC 1.3, every load
+       factor + 10%, with the owner's η and the design load multiplier m on the LL+IM: R_j = 1.1η[1.3DC + 1.50DW + 1.75(m(LL+IM) + PL)];
+     - otherwise AASHTO LRFD 10th Ed. Art. 3.4.3.1: 1.3 × the permanent load reaction, plus γ_LL × the live load reaction unless closed to traffic;
+     - a jack ahead of the bearing: the reaction at the jacking point (offset(): exact for a simple span, an upper value for a continuous one).
+   Two methods (P.jacking.m):
+     'girder': a jack under the girder, x in front of the bearing, with a jacking stiffener there (AASHTO LRFD 10th Ed. Art. 6.10.11.2; RIDOT BDM
+       6.4: wider beam seats and jacking stiffeners): girder() with the bearings of ui/shear.js, checks JK1 to JK10;
+     'dia': jacks under the end diaphragm (RIDOT BDM 6.4: jacking diaphragms): dia(), the load for engine/crossframes.js CFE.
+   Project fields (all optional): P.jacking = { m: 'none' | 'girder' | 'dia', x (in, bearing to jack), traf: 'no' (closed to traffic; not with an
+   owner rule), Rj (kip, entered; blank: computed), st: { np, bt, tp, c, sp, w, conn } (blank: the bearing stiffener's), hc (in, clear height
+   beam seat to girder), N (in, jack plate along the diaphragm) }; the diaphragm method keeps the fields it had, P.crossframes.dia.Rj (0: computed)
+   and .aj. Without P.jacking: 'dia' where P.crossframes.dia.end is 'yes' (as before), else 'girder' for an owner with the rule, else 'none'. */
+(function () {
+  'use strict';
+  const ED = 'AASHTO LRFD 10th Ed.', ES = 29000;
+  const St = () => window.SharedSteps, n2 = x => St().n(x, 2), n3 = x => St().n(x, 3), n4 = x => St().n(x, 4);
+  const DEF = { x: 18, N: 6, hMin: 6, w: 0.3125 };
+  const pd = v => (typeof v === 'number' ? v : v == null || v === '' ? NaN : window.SBDStiffeners ? window.SBDStiffeners.parseDim(v) : parseFloat(v));
+  const pos = v => { const q = pd(v); return q > 0 ? q : null; };
+  const ownerOf = P => (((P || {}).ownerRules || {}).owner) || 'AASHTO';
+  const ruleOf = P => { const O = window.SBDOwners, r = O ? O.rule(ownerOf(P), 'jack') : null; return r && r.value ? r : null; };
+  const diaOn = P => { const CF = window.SBDCrossframes; return !!(CF && CF.cfDiaOn && P && P.crossframes && CF.cfDiaOn(Object.assign(CF.defaults(), P.crossframes))); };
+  /* cfg(P): the method and the entries in use: { m, auto (true: not chosen, the default), was (a chosen 'dia' that cannot apply: the bracing is
+     cross-frames), rule, open, x, Rj, st, hc, N, aj } */
+  function cfg(P) {
+    const J = (P || {}).jacking || {}, r = ruleOf(P), d = ((P || {}).crossframes || {}).dia || {}, dOn = diaOn(P), set = ['none', 'girder', 'dia'].includes(J.m) ? J.m : null;
+    let m = set || (dOn && d.end === 'yes' ? 'dia' : r ? 'girder' : 'none'), was = null;
+    if (m === 'dia' && !dOn) { was = 'dia'; m = 'girder'; }
+    return { m, auto: !set, was, rule: r, open: !!r || J.traf !== 'no', x: pos(J.x) || DEF.x, Rj: m === 'dia' ? pos(d.Rj) : pos(J.Rj), st: J.st || {}, hc: pos(J.hc), N: pos(J.N) || DEF.N, aj: pd(d.aj) >= 0 ? pd(d.aj) : 12 };
+  }
+  /* factors(P, C): { f, dc, dw, ll, eP, eL, m, own, open, cite } */
+  function factors(P, C) {
+    C = C || cfg(P); const O = window.SBDOwners, o = (P || {}).ownerRules || {}, L = O ? O.loadFactors(o.owner || 'AASHTO', o.eta, ((P || {}).xs || {}).nb) : { eta: 1, m: 1 }, r = C.rule, m = +L.m > 0 ? +L.m : 1;
+    return r ? { f: +r.value.f, dc: +r.value.dc, dw: +r.value.dw, ll: +r.value.ll, eP: L.eta, eL: L.eta, m, own: true, open: true, cite: O.cite(r) }
+      : { f: 1, dc: 1.3, dw: 1.3, ll: C.open ? 1.75 : 0, eP: 1, eL: L.eta, m, own: false, open: C.open, cite: `${ED} Art. 3.4.3.1` };
+  }
+  /* load(F, q, k): q = { DC, DW, LL, PL } the unfactored reactions of one bearing (LL: LL+IM with its distribution factor, without PL) */
+  function load(F, q, k) { k = k || 1; const RD = k * F.f * F.eP * (F.dc * q.DC + F.dw * q.DW), RL = k * F.f * F.eL * F.ll * (F.m * q.LL + q.PL); return { RD, RL, Rj: RD + RL }; }
+  /* offset(sup, i, cont, x): the reaction at a jack x (in) inside the span over the reaction at the bearing i. Simple span: every load's moment
+     about the far bearing is the same with either support, so L/(L − x), exactly. Continuous: (L/(L − x))², the upper value of an end span (its
+     far end fixed; between that and L/(L − x) with the real continuity), L the shorter span at the bearing. */
+  function offset(sup, i, cont, x) { const a = i > 0 ? sup[i] - sup[i - 1] : Infinity, b = i < sup.length - 1 ? sup[i + 1] - sup[i] : Infinity, L = Math.min(a, b), k1 = L / (L - x / 12); return { L, k: cont ? k1 * k1 : k1, cont: !!cont }; }
+
+  /* ---------- the load's worked steps (prefix w) ---------- */
+  function loadSteps(w, F, r) {
+    const q = r.q, o = r.off, et = F.eP !== 1 || F.eL !== 1;
+    w.add({ id: 'f', label: `Jacking load factors: ${F.own ? 'Strength I with the bridge open to traffic, increased by 10%' : F.open ? '1.3 times the permanent load reaction, and the live load reaction with γ_LL (open to traffic)' : '1.3 times the permanent load reaction (closed to traffic during jacking)'}`,
+      sym: '\\gamma', eq: '', sub: '', value: F.own ? `${n2(F.f)} × (DC ${n2(F.dc)}, DW ${n2(F.dw)}, LL ${n2(F.ll)})` : `DC ${n2(F.dc)}, DW ${n2(F.dw)}, LL ${n2(F.ll)}`, unit: '', ref: F.cite,
+      note: F.own ? `γ for DC is at most 1.3 for jacking; the 10% covers load redistribution during the jacking. η${F.m !== 1 ? ' and the design load multiplier m on LL+IM' : ''}: the owner's Strength I load rules (Loads & LLDF tab, Owner load rules).` : `The 1.3 is on the permanent load reaction without η; η${F.m !== 1 ? ' and m' : ''} on the live load as for Strength I.` });
+    if (o) w.add({ id: 'k', label: 'Reaction at the jacking point over the reaction at the bearing', sym: 'k_{x}', eq: o.cont ? '\\left(\\frac{L}{L - x}\\right)^{2}' : '\\frac{L}{L - x}', sub: o.cont ? `\\left(\\frac{${n2(o.L)}}{${n2(o.L)} - ${n2(r.x)}/12}\\right)^{2}` : `\\frac{${n2(o.L)}}{${n2(o.L)} - ${n2(r.x)}/12}`, value: o.k, unit: '', d: 4,
+      ref: F.own ? F.cite : `${ED} Art. 3.4.3.1`, note: o.cont ? 'Continuous girder: the upper value of an end span supported x inside its bearing (far end fixed), with the shorter span at this bearing.' : 'Simple span: the moment of the loads about the far bearing does not change, only its lever arm.' });
+    const kx = o ? 'k_{x}' : '', kn = o ? `${n4(o.k)}` : '', p = s => (kn ? `${kn}${s}` : s);
+    w.add({ id: 'RD', label: 'Factored permanent load reaction', sym: 'R_{D}', eq: `${kx}${F.own ? '(1.1)' : ''}${F.own && et ? '\\eta' : ''}(\\gamma_{DC}R_{DC} + \\gamma_{DW}R_{DW})`, sub: `${p(`${F.own ? `(${n2(F.f)})` : ''}${F.own && et ? `(${n3(F.eP)})` : ''}`)}[${n2(F.dc)}(${n2(q.DC)}) + ${n2(F.dw)}(${n2(q.DW)})]`, value: r.RD, unit: 'kip', d: 2, ref: F.cite });
+    if (F.open) w.add({ id: 'RL', label: 'Factored live load reaction', sym: 'R_{L}', eq: `${kx}${F.own ? '(1.1)' : ''}${et ? '\\eta' : ''}\\gamma_{LL}(${F.m !== 1 ? 'mR_{LL+IM}' : 'R_{LL+IM}'} + R_{PL})`, sub: `${p(`${F.own ? `(${n2(F.f)})` : ''}${et ? `(${n3(F.eL)})` : ''}`)}(${n2(F.ll)})[${F.m !== 1 ? `${n2(F.m)}(${n2(q.LL)})` : n2(q.LL)} + ${n2(q.PL)}]`, value: r.RL, unit: 'kip', d: 2, ref: F.cite });
+    w.add({ id: 'Rc', label: 'Jacking load computed', sym: 'R_{j}', eq: 'R_{D} + R_{L}', sub: `${n2(r.RD)} + ${n2(r.RL)}`, value: r.Rc, unit: 'kip', d: 2, ref: F.cite });
+    if (r.ent != null) w.add({ id: 'Rj', label: 'Jacking load entered, used in the checks', sym: 'R_{j}', eq: '', sub: '', value: r.ent, unit: 'kip', d: 2, ref: F.cite, ok: r.ent >= r.Rc - 1e-6, note: r.ent >= r.Rc - 1e-6 ? 'At least the computed load.' : `Less than the computed load ${n2(r.Rc)} kip.` });
+  }
+
+  /* lineLoads(P, A, ext, C, F): the jacking loads of one girder line at every support from its analysis A (SBDAnalysis.analyzeGirder): a jack under
+     the girder carries its reaction (at the jack, offset()); jacks under the end diaphragms the whole reaction of an exterior girder, half of an
+     interior one's each. [{ k, name, h, q, q0, off, RD, RL, Rj }], q = the share h of the unfactored reactions q0 */
+  function lineLoads(P, A, ext, C, F) {
+    const n = A.sup.length, cont = !(P.spans && P.spans.continuity === 'simple') && n > 2;
+    return A.sup.map((_, k) => { const PL = A.pl && A.pl.R ? A.pl.R[k].max : 0, h = C.m === 'dia' && !ext ? 0.5 : 1, q0 = { DC: A.st.DC1.R[k] + A.st.DC2.R[k], DW: A.st.DW.R[k], LL: A.llR[k].max, PL };
+      const off = C.m === 'girder' ? offset(A.sup, k, cont, C.x) : null, v = load(F, q0, h * (off ? off.k : 1));
+      return { k, name: k === 0 ? 'Abut. 1' : k === n - 1 ? 'Abut. 2' : `Pier ${k}`, h, q0, q: { DC: h * q0.DC, DW: h * q0.DW, LL: h * q0.LL, PL: h * q0.PL }, off, ...v }; });
+  }
+  /* stTypes(P, C): the jacking stiffeners at the abutments (A) and piers (B): the bearing stiffener types with the entries of P.jacking.st */
+  function stTypes(P, C) {
+    const o = {}, T = ((P.stiffeners || {}).bearing || {}).types || {}, types = {}; ['bt', 'tp', 'c', 'sp', 'w'].forEach(f => { const v = pd(C.st[f]); if (v >= 0) o[f] = v; }); if (+C.st.np > 0) o.np = +C.st.np; if (C.st.conn) o.conn = C.st.conn;
+    ['A', 'B'].forEach(k => { if (T[k]) types[k] = { ...T[k], ...o, name: `jacking stiffener, ${k === 'A' ? 'abutment' : 'pier'}` }; }); return types;
+  }
+
+  /* ---------- method 'girder' ---------- */
+  /* girder(P, a): a = { rows (the bearings of ui/shear.js, one per support in order), BS (their results), panels (the web panels), pan(q) (the
+     resistance of a panel q = { p, q, d, end }: SBDShear.panels), gm (sup, cont, zAt), D, fyw, env (owner, ws) }. Returns { m: 'girder', C, F, rows, JS (engine/stiffeners.js bearing() of the jacking stiffeners), errors }. */
+  function girder(P, a) {
+    const C = cfg(P), F = factors(P, C), SB = window.SBDStiffeners, st = (P.stiffeners || {}).bearing || {}, x = C.x, sup = a.gm.sup, Lt = sup[sup.length - 1], errors = [];
+    if (sup.slice(1).some((v, i) => (v - sup[i]) * 12 <= 2 * x)) return { m: 'girder', C, F, rows: [], JS: null, errors: ['Jacking: the distance from the bearing to the jack must be less than half of every span.'] };
+    const types = stTypes(P, C), half = t => ((Math.max(1, Math.round(+t.np || 1)) - 1) * (pd(t.sp) || 0) + (pd(t.tp) || 0)) / 2;   // from the centerline to the outer face of its plates
+    ['A', 'B'].forEach(k => { const b = (st.types || {})[k], j = types[k]; if (b && j && a.rows.some(r => r.type === k) && x - half(j) <= half(b)) errors.push(`Jacking: with the jack ${n2(x)} in from the bearing the jacking stiffener plates run into the type ${k} bearing stiffener plates; move the jack or reduce the pairs or their spacing.`); });
+    const rows = a.rows.map((r, i) => {
+      const k = i, last = k === sup.length - 1, xj = last ? Lt - x / 12 : sup[k] + x / 12, s = a.gm.zAt(xj), PL = r.pl && r.pl.RLL ? +r.pl.RLL[0] || 0 : 0, q = { DC: r.RDC1 + r.RDC2, DW: r.RDW, LL: r.RLL - PL, PL };
+      const off = offset(sup, k, a.gm.cont, x), v = load(F, q, off.k), ent = C.Rj, Rj = ent != null ? ent : v.Rj, R0 = a.BS && a.BS.rows && a.BS.rows[i] ? a.BS.rows[i].Ru : null;
+      // the web panels at the bearing and the one with the jack: Strength I V_u scaled by R_j/R_u; the jacking stiffener bounds the panel it stands in
+      const inn = p => xj > p.p + 1e-6 && xj < p.q - 1e-6, pn = R0 > 0 && a.panels ? a.panels.rows.filter(p => (Math.abs(p.p - sup[k]) < 0.02 || Math.abs(p.q - sup[k]) < 0.02 || inn(p)) && p.phVn > 0 && p.Vu != null) : [];
+      const pj = pn.map(p => { const c = inn(p) ? { p: last ? p.p : xj, q: last ? xj : p.q, end: p.end } : null, q = c ? a.pan({ ...c, d: (c.q - c.p) * 12 }) : p; return { p: q.p, q: q.q, d: q.d, cut: !!c, Vu: p.Vu, phVn: q.phVn, V: p.Vu * Rj / R0, src: q }; }), pg = pj.reduce((b, p) => (!b || p.V / p.phVn > b.V / b.phVn ? p : b), null);
+      return { i, sk: k, name: r.name, type: r.type, x, xj, q, off, RD: v.RD, RL: v.RL, Rc: v.Rj, ent, Rj, Ru: R0, pan: pg,
+        s: { tw: s.tw, bft: s.topB, bfb: s.botB, tfb: s.botT, ed: r.ed > 0 ? r.ed + x : 0 } };
+    });
+    const JS = SB.bearing({ D: a.D, gW: P.materials.steel.web, ...(a.fyw ? { fyw: a.fyw } : {}), gS: st.gS, Fexx: st.Fexx, gam: { dc: 1, dw: 1, ll: 1 }, types, rows: rows.map(r => ({ name: r.name, type: r.type, ...r.s, RDC1: r.Rj, RDC2: 0, RDW: 0, RLL: 0 })) },
+      { owner: a.env && a.env.owner, ws: a.env && a.env.ws });
+    if (JS.errors.length) errors.push(...JS.errors.map(e => 'Jacking stiffener: ' + e));
+    return { m: 'girder', C, F, rows, JS: errors.length ? null : JS, errors };
+  }
+  const RANK = { na: 0, pass: 1, adv: 2, warn: 3, fail: 4 };
+  const JK = { BS1: 'JK2', BS2: 'JK3', BS3: 'JK4', BS4: 'JK5', BS5: 'JK6', BS6: 'JK7', BS7: 'JK8' };
+  const sid = s => String(s || '').replace(/^bs(\d+)\./, 'jk$1.').replace(/^bsT([AB])\./, 'jkT$1.');
+  /* girderChecks(J): JK1 (load), JK2 to JK8 (the bearing stiffener checks BS1 to BS7 with R_j), JK9 (web shear), JK10 (room for the jack) */
+  function girderChecks(J) {
+    if (!J) return [];
+    if (!J.JS) return J.errors.length ? [{ id: 'JK1', grp: 'Jacking', title: 'Jacking for bearing replacement', ref: J.F.cite, status: 'warn', items: J.errors.map(e => ({ loc: `Not checked. ${e}`, st: 'warn' })) }] : [];
+    const out = [], add = c => { c.grp = 'Jacking'; c.status = c.items.reduce((s, it) => (RANK[it.st] > RANK[s] ? it.st : s), 'na'); out.push(c); }, lbl = r => `${r.name} (Type ${r.type})`;
+    add({ id: 'JK1', title: 'Jacking load', ref: J.F.cite, src: J.F.own ? 'DOT' : undefined, items: J.rows.map(r => r.ent != null ? { loc: `${lbl(r)}, load entered`, demand: r.Rc, capacity: r.ent, r: r.Rc / r.ent, st: r.ent >= r.Rc - 1e-6 ? 'pass' : 'warn', step: `jk${r.i}.Rj` }
+      : { loc: `${lbl(r)}: R_j = ${n2(r.Rc)} kip, computed`, st: 'na', lbl: 'Load', step: `jk${r.i}.Rc` }) });
+    window.SBDStiffeners.bearingChecks(J.JS).forEach(c => { const { status, ...q } = c; add({ ...q, id: JK[c.id] || c.id, title: c.title.replace('minimum bearing stiffener thickness', 'minimum jacking stiffener thickness'), items: c.items.map(it => ({ ...it, step: sid(it.step) })) }); });
+    add({ id: 'JK9', title: 'Girder web shear with the jacking load', ref: `${ED} Art. 6.10.9`, items: J.rows.map(r => r.pan ? { loc: `${lbl(r)}, panel ${n2(r.pan.p)}–${n2(r.pan.q)} ft`, demand: r.pan.V, capacity: r.pan.phVn, r: r.pan.V / r.pan.phVn, st: r.pan.V <= r.pan.phVn * (1 + 1e-9) ? 'pass' : 'fail', step: `jk${r.i}.V` }
+      : { loc: `${lbl(r)}: no web panel shear in these demands`, st: 'na', step: `jk${r.i}.Rc` }) });
+    { const h = J.C.hc, ow = J.F.own; add({ id: 'JK10', title: 'Clear height for the jack', ref: ow ? 'RIDOT BDM 2.4.2.3' : `${ED} Art. 2.5.2.3`, src: ow ? 'DOT' : undefined, items: J.rows.slice(0, 1).map(r => h == null ? { loc: `Beam seat to girder at the jack: not entered (at least ${n2(DEF.hMin)} in${ow ? '' : ', RIDOT BDM 2.4.2.3 as a guide'})`, st: 'na', lbl: 'Note: not checked', step: `jk${r.i}.hc` }
+      : { loc: 'Beam seat to girder at the jack', demand: DEF.hMin, capacity: h, r: DEF.hMin / h, st: h >= DEF.hMin - 1e-9 ? 'pass' : ow ? 'fail' : 'warn', step: `jk${r.i}.hc` }) }); }
+    return out;
+  }
+  /* girderSteps(J, r): the worked steps of one bearing's jacking load and stiffener */
+  function girderSteps(J, r) {
+    const w = St().work('jk' + r.i), F = J.F; loadSteps(w, F, r);
+    window.SBDStiffeners.bearingSteps(J.JS, J.JS.rows[r.i]).forEach(s => { if (/^bs\d+\.Ru$/.test(s.id)) return; const q = { ...s, id: sid(s.id) }; ['sym', 'eq'].forEach(k => { if (typeof q[k] === 'string') q[k] = q[k].replace(/R_\{u\}/g, 'R_{j}'); });
+      q.label = String(q.label).replace(/\(BS([1-7])\)/g, (m, d) => `(${JK['BS' + d]})`).replace(/^Type ([AB]): projecting width/, 'Jacking stiffener (type $1 bearing): projecting width'); w.steps.push(q); });
+    if (r.pan) { r.pan.src.steps.forEach(s => { if (/^pn\.(Vu|ok|pl)$/.test(s.id)) return; w.steps.push({ ...s, id: `jk${r.i}.${s.id}`, ...(typeof s.note === 'string' ? { note: s.note.replace(/§pn\./g, `§jk${r.i}.pn.`) } : {}) }); });
+      w.add({ id: 'V', label: `Girder web shear with the jacking load, panel ${n2(r.pan.p)}–${n2(r.pan.q)} ft (JK9)`, sym: 'V_{j}', eq: 'V_{u}\\frac{R_{j}}{R_{u}}', sub: `${n2(r.pan.Vu)}\\frac{${n2(r.Rj)}}{${n2(r.Ru)}}`, value: r.pan.V, unit: 'kip', d: 2, ref: `${ED} Art. 6.10.9`, ok: r.pan.V <= r.pan.phVn * (1 + 1e-9),
+      note: `Against φ_vV_n = ${n2(r.pan.phVn)} kip of the panel, d_o = ${n2(r.pan.d)} in${r.pan.cut ? ' from the jacking stiffener to the next stiffener' : ''}: the panel's Strength I shear scaled from the reaction R_u to the jacking load.` }); }
+    w.add({ id: 'hc', label: 'Clear height from the beam seat to the girder at the jack (JK10)', sym: 'h_{c}', eq: '', sub: '', value: J.C.hc != null ? J.C.hc : 'not entered', unit: J.C.hc != null ? 'in' : '', d: 2, ref: 'RIDOT BDM 2.4.2.3', ok: J.C.hc != null ? J.C.hc >= DEF.hMin - 1e-9 : undefined, note: `At least ${n2(DEF.hMin)} in for the jack; more where the jack for this load is taller.` });
+    return w.steps;
+  }
+  /* govOf(C): the largest pass / fail ratio of the checks: { c, it, i (the bearing) } */
+  function govOf(C, J) { let b = null; const v = x => (isFinite(x) ? x : Infinity); C.forEach(c => c.items.forEach(it => { if (typeof it.r === 'number' && (it.st === 'pass' || it.st === 'fail') && (!b || v(it.r) > v(b.it.r))) b = { c, it }; }));
+    if (b) { const m = /^jk(\d+)\./.exec(b.it.step || ''), t = /^jkT([AB])\./.exec(b.it.step || ''); b.i = m ? +m[1] : t ? Math.max(0, J.rows.findIndex(r => r.type === t[1])) : 0; } return b; }
+
+  /* ---------- method 'dia' ---------- */
+  const DC = new Map();
+  /* dia(P): the jacking load of the end diaphragms, the largest of the bridge's: at each bearing line, an exterior girder's whole reaction at the
+     one jack beside it, an interior girder's half at each of the two jacks beside it. Each girder line with its own loads (SBDModel.atLine).
+     { C, F, q, RD, RL, Rc, ent, Rj, aj, N, line, ext, sup, name } or { err }. The last projects are kept (the lines' analyses), whichever line is viewed. */
+  function dia(P) {
+    const C = cfg(P); if (C.m !== 'dia') return null;
+    const key = JSON.stringify({ ...P, girders: (P.girders || []).map(g => ({ ...g, line: null })) }); if (DC.has(key)) return DC.get(key);
+    const AN = window.SBDAnalysis, MD = window.SBDModel, F = factors(P, C), nb = Math.round(+((P.xs || {}).nb) || 0); let best = null, err = '';
+    if (!AN || !MD || !(nb > 0)) return { C, F, err: 'no analysis' };
+    for (let j = 0; j < nb && !err; j++) { const pg = AN.plateOfLine(P, j, nb), ext = j === 0 || j === nb - 1; let A; try { A = AN.analyzeGirder(MD.atLine(P, pg, j), pg); } catch (e) { err = e && e.message; break; }
+      if (!A || (A.errors && A.errors.length) || !A.llR) { err = (A && A.errors && A.errors[0]) || 'no live load results'; break; }
+      lineLoads(P, A, ext, C, F).forEach(v => { if (!best || v.Rj > best.Rc + 1e-9) best = { q: v.q, q0: v.q0, h: v.h, RD: v.RD, RL: v.RL, Rc: v.Rj, line: j, ext, sup: v.k, name: v.name }; }); }
+    const B = ((P.stiffeners || {}).bearing) || {}, R = err || !best ? { C, F, err: err || 'no reactions', ent: C.Rj, Rj: C.Rj, aj: C.aj, N: C.N } : { C, F, ...best, ent: C.Rj, Rj: C.Rj != null ? C.Rj : best.Rc, aj: C.aj, N: C.N };
+    { const t = (B.types || {})[!best || best.sup === 0 || best.name === 'Abut. 2' ? 'A' : 'B']; if (t) R.cp = { w: pd(t.w), c: pd(t.c), Fexx: pd(B.Fexx) }; }
+    DC.set(key, R); if (DC.size > 4) DC.delete(DC.keys().next().value); return R;
+  }
+  /* diaSteps(J, w): the load's steps in the Cross-frames work (ids cf.jk.*) */
+  function diaSteps(J, w) {
+    if (J.err) { if (J.Rj != null) w.add({ id: 'jk.Rj', label: 'Jacking load entered, used in the checks', sym: 'R_{j}', eq: '', sub: '', value: J.Rj, unit: 'kip', d: 2, ref: J.F.cite, note: `The jacking load could not be computed (${J.err}).` }); return; }
+    const u = St().work('jk'); u.add({ id: 'q', label: `Unfactored reaction at the governing jack: G${J.line + 1} (${J.ext ? 'exterior' : 'interior'}), ${J.name}`, sym: 'R', eq: '', sub: '', value: `${J.ext ? '' : '½ of '}DC ${n2(J.q0.DC)}, DW ${n2(J.q0.DW)}, LL+IM ${n2(J.q0.LL)}, PL ${n2(J.q0.PL)} kip`, unit: '', ref: J.F.cite,
+      note: 'The largest of every girder line and bearing line: the one jack beside an exterior girder takes its whole reaction, the two beside an interior girder half each. Reactions: the Analysis tab with that line\'s own loads.' });
+    loadSteps(u, J.F, J); w.take(u.steps.map(s => ({ ...s, id: 'cf.' + s.id })));
+  }
+
+  /* ---------- the stated assumptions (CLAUDE.md §6), one wording for the tabs, the Report and the input card ---------- */
+  function note(C, F) {
+    const ld = F.own ? `${F.cite}: components for future jacking are designed for Strength I with dead and live load (the bridge stays open to traffic), γ for DC at most 1.3, and every load factor increased by 10%` : `${F.cite}: at least 1.3 times the permanent load reaction${F.open ? ', plus the live load reaction with γ_LL (the bridge open to traffic)' : ' (the bridge closed to traffic during jacking)'}`;
+    if (C.m === 'girder') return `Jacking for bearing replacement, a jack under the girder ${n2(C.x)} in in front of the bearing centerline, with a jacking stiffener on the girder there. Load, ${ld}. Assumptions: the reaction of one girder is carried by one jacking point, with all girders of the bearing line jacked together; the reaction at the jacking point is the bearing's times L/(L − x), squared on a continuous girder; temperature and settlement reactions are not included; the girder's flexure is not rechecked for supports x inside the bearings. The stiffener is checked as a bearing stiffener (AASHTO LRFD 10th Ed. Art. 6.10.11.2), full depth, on both sides of the web. The beam seat must reach under the jack, and the beam seat, cap and footing are to be designed for this load with the substructure; the jack, its plates and any blocking are the contractor's. The jacking stiffeners are not drawn on the girder elevations or counted in the quantities, the cost estimate and the exports.`;
+    if (C.m === 'dia') return `Jacking for bearing replacement, jacks under the end diaphragms ${n2(C.aj)} in from the girder. Load, ${ld}. Assumptions: all girders of the bearing line jacked together; the one jack beside an exterior girder takes its whole reaction, the two beside an interior girder half each; the diaphragm between the two jacks of a bay is simply supported at the girders (moment R_ja_j, shear R_j); k = t_f in the web checks (the fillet not counted); the connection plate at the girder is the bearing stiffener. The brace moment of deck placement is kept with the jacking load in the bolts (conservative). The beam seat, cap and footing are to be designed for this load with the substructure; the jack, its plates and any blocking are the contractor's.`;
+    return F.own ? `${F.cite.replace(/3\.2\.3\.1.*/, '2.4.2.3')}: provisions for jacking the superstructure to replace the bearings are required on the plans. None are chosen here.` : '';
+  }
+  window.SBDJacking = { lineLoads, stTypes, DEF, cfg, factors, load, offset, girder, girderChecks, girderSteps, govOf, dia, diaSteps, note, diaOn, ruleOf };
+})();
+== apps/steel-bridge/engine/autodesign.js
+-      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear');
++      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear'); lists(SB.jkC, 'stiffeners', 'shear');   // SBJACK: the jacking checks
+-      const build = gi => window.SBDFramingUI.build({ P: Q, g: gi }), ids = ['CFD', 'CFE'], all = ['CFD', 'CFE', 'CF10', 'CF11'];
++      // SBJACK: the jacking load of the end diaphragms with the diaphragms as they are, for the search (only their weight changes it); then its own
++      let jkS; try { jkS = window.SBDJacking ? window.SBDJacking.dia(Q) : undefined; } catch (e) { jkS = undefined; }
++      const build = gi => window.SBDFramingUI.build({ P: Q, g: gi, ...(jkS ? { jk: jkS } : {}) }), ids = ['CFD', 'CFE'], all = ['CFD', 'CFE', 'CF10', 'CF11'];
++        if (jkS && passes(all)) { const k0 = jkS; jkS = undefined; if (!passes(all)) { jkS = k0; continue; } }
+-      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).${X0 && X0.I && X0.I.p.ohT && X0.I.p.ohT.on ? ` They carry the overhang bracket torsion (${Math.round(X0.I.p.ohT.M / 12)} kip-ft at each brace, C6.10.3.4.1); temporary ties and struts can be chosen for it on the Constructibility tab.` : ''}`); }   // SBOHB
++      else { Q.crossframes.dia = D0; notes.push(`Diaphragms: no channel or rolled W${V.cf.mode === 'range' ? ' in the depth range' : ''} with up to 8 bolts per line passes CFD, CFE, CF10 and CF11; the current diaphragms kept (the full check reports them).${X0 && X0.I && X0.I.p.ohT && X0.I.p.ohT.on ? ` They carry the overhang bracket torsion (${Math.round(X0.I.p.ohT.M / 12)} kip-ft at each brace, C6.10.3.4.1); temporary ties and struts can be chosen for it on the Constructibility tab.` : ''}${jkS && jkS.Rj > 0 ? ` The end diaphragms are checked for jacking to replace a bearing (R_j = ${jkS.Rj.toFixed(1)} kip at ${jkS.aj} in from the girder); a jack under the girder, with a jacking stiffener, can be chosen for it on the Stiffeners tab.` : ''}`); }   // SBOHB, SBJACK
+-        const Bs = shearAll(); if (Bs.every(B => !B.err && B.stations.every(r => r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9))) && okItems(B.tsC, ['TS4', 'TS5']))) { pick = v; break; } }
++        const Bs = shearAll(); if (Bs.every(B => !B.err && B.stations.every(r => r.checks.every(c => !c.inUse || !(c.ratio > 1 + 1e-9))) && okItems(B.tsC, ['TS4', 'TS5']) && okItems(B.jkC || [], ['JK9']))) { pick = v; break; } }   // SBJACK: JK9, the web shear at the jacks
+-            && (Bx.tsC || []).every(c => !['TS4', 'TS5'].includes(c.id) || c.items.every(it => { const x = tsX(it); return !(x >= a - 0.01 && x <= b + 0.01) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)); }));
++            && (Bx.tsC || []).every(c => !['TS4', 'TS5'].includes(c.id) || c.items.every(it => { const x = tsX(it); return !(x >= a - 0.01 && x <= b + 0.01) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)); }))
++            && ((Bx.JK && Bx.JK.rows) || []).every(r => !r.pan || r.pan.p < a - 0.01 || r.pan.q > b + 0.01 || r.pan.V <= r.pan.phVn * (1 + 1e-9));   // SBJACK: the web shear at a jack in the bay (JK9)
++      // SBJACK: a jack under the girder whose stiffener is the bearing stiffener's (nothing of its own entered): its checks too
++      const JO = window.SBDJacking, jC = JO ? JO.cfg(Q) : null, jOn = jC && jC.m === 'girder', jP = jOn && !['np', 'bt', 'tp', 'conn'].some(f => jC.st[f]), jW = jP && !jC.st.w;
++      const okBS = (C, ids) => (C || []).every(cc => !ids.includes(cc.id) || cc.items.every(it => !re.test(String(it.loc || '')) || /bottom flange connection/.test(String(it.loc || '')) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9))));
+-        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && (B.bsC || []).every(cc => !['BS1', 'BS2', 'BS3', 'BS6', 'BS7'].includes(cc.id) || cc.items.every(it => !re.test(String(it.loc || '')) || /bottom flange connection/.test(String(it.loc || '')) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9)))));
++        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && okBS(B.bsC, ['BS1', 'BS2', 'BS3', 'BS6', 'BS7']) && (!jP || (!(B.JK && B.JK.errors.some(e => e.includes(`type ${k} `))) && okBS(B.jkC, ['JK2', 'JK3', 'JK4', 'JK7', 'JK8']))));   // errors: its plates run into the bearing stiffener's
+-        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re))) { okW = true; break; } }
++        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re) && (!jW || okItems(B.jkC || [], ['JK5', 'JK6'], re)))) { okW = true; break; } }
+-      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5` });
++      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5${jP ? '; the same stiffener at the jacks (JK2 to JK8)' : ''}` });
+== apps/steel-bridge/engine/crossframes.js
++  /* webAtJack(d, tf, tw, Fyw, N, xe) (SBJACK): the factored resistances of a rolled shape's web without a stiffener to a jack over N in, xe in from
++     the member's end: local yielding φ_b = 1.0, (5k + N) or (2.5k + N) times F_yw t_w (Eqs. D6.5.2-2, -3; k = t_f, the fillet not counted), and
++     crippling φ_w = 0.80 (Eqs. D6.5.3-2 to -4); AASHTO LRFD 10th Ed. */
++  function webAtJack(d, tf, tw, Fyw, N, xe) {
++    const inY = xe > d, inC = xe >= d / 2, Ry = 1.0 * ((inY ? 5 : 2.5) * tf + N) * Fyw * tw, rt = Math.pow(tw / tf, 1.5), g = Math.sqrt(ES * Fyw * tf / tw), nd = N / d, eqC = inC ? 2 : nd <= 0.2 ? 3 : 4;
++    const Rn3 = (inC ? 0.8 : 0.4) * tw * tw * (1 + (eqC === 4 ? 4 * nd - 0.2 : 3 * nd) * rt) * g; return { inY, inC, eqC, Ry, Rn3, Rc: 0.80 * Rn3 };
++  }
+-    if (end && q.end === 'yes' && +q.Rj > 0) { const Mj = +q.Rj * +q.aj, rm = Mj / Mn, rv = +q.Rj / Vn;
++    /* SBJACK (2026-12-29): p.jk (engine/jacking.js dia, attached by ui/framing.js build): the jacking load R_j computed from the bridge's reactions or
++       entered, its checks here and the web at the jack (D6.5) and the connection plate's welds. Without p.jk: the entered R_j, a_j as before. */
++    const JK = end && p.jk ? p.jk : null, Rj = JK ? +JK.Rj || 0 : end && q.end === 'yes' && +q.Rj > 0 ? +q.Rj : 0, aj = JK ? JK.aj : +q.aj;
++    if (JK) { const lk = JK.err ? (Rj > 0 ? 'cf.jk.Rj' : `cf.${st}`) : JK.ent != null ? 'cf.jk.Rj' : 'cf.jk.Rc', cq = JK.err ? `not computed (${JK.err})` : `${f2(JK.Rc)} kip, G${JK.line + 1} ${JK.name}`;
++      if (JK.ent != null && !JK.err) it('Jacking load R_j entered, against the computed load', `${f2(JK.Rc)} kip computed`, `${f2(JK.ent)} kip entered, used`, JK.ent >= JK.Rc - 1e-6 ? 'pass' : 'warn', JK.Rc / JK.ent, JK.Rc, JK.ent, lk);
++      else { it(`Jacking load R_j: ${cq}`, Rj > 0 ? `${f2(Rj)} kip` : '—', '—', Rj > 0 ? 'na' : 'warn', null, null, null, lk); if (Rj > 0) c.items[c.items.length - 1].lbl = 'Load'; } tag('jack'); c.note += ` ${window.SBDJacking.note(JK.C, JK.F)}`; }
++    if (Rj > 0) { const Mj = Rj * aj, rm = Mj / Mn, rv = Rj / Vn;
+-      ck('jM', { label: 'jacking moment M_j = R_j a_j against the flexural resistance', sym: '\\frac{M_{j}}{\\phi_{f}M_{n}}', eq: '\\frac{R_{j}a_{j}}{\\phi_{f}M_{n}}', sub: `\\frac{${n2(+q.Rj)}(${n2(+q.aj)})}{${n2(Mn)}}`, ref: `${ED} Art. 3.4.3.1` });
+-      it('Jacking: shear', `${f2(+q.Rj)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, +q.Rj, Vn);
+-      ck('jV', { label: 'jacking shear R_j against the shear resistance', sym: '\\frac{R_{j}}{\\phi_{v}V_{n}}', eq: '', sub: `\\frac{${n2(+q.Rj)}}{${n2(Vn)}}`, ref: `${ED} Arts. 3.4.3.1, 6.10.9` }); }
++      ck('jM', { label: 'jacking moment M_j = R_j a_j against the flexural resistance', sym: '\\frac{M_{j}}{\\phi_{f}M_{n}}', eq: '\\frac{R_{j}a_{j}}{\\phi_{f}M_{n}}', sub: `\\frac{${n2(Rj)}(${n2(aj)})}{${n2(Mn)}}`, ref: `${ED} Art. 3.4.3.1` });
++      it('Jacking: shear', `${f2(Rj)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, Rj, Vn);
++      ck('jV', { label: 'jacking shear R_j against the shear resistance', sym: '\\frac{R_{j}}{\\phi_{v}V_{n}}', eq: '', sub: `\\frac{${n2(Rj)}}{${n2(Vn)}}`, ref: `${ED} Arts. 3.4.3.1, 6.10.9` });
++      if (JK) { const N = JK.N, xe = Math.max(0, aj - (+q.ecc || 3.5)), WY = webAtJack(d, tf, tw, Fy, N, xe), ry_ = Rj / WY.Ry, rc = Rj / WY.Rc;
++        it(`Jacking: local yielding of the diaphragm web over the jack, N = ${f2(N)} in (D6.5.2)`, `${f2(Rj)} kip`, `φ_b R_n = ${f2(WY.Ry)} kip`, ry_ <= 1 ? 'pass' : 'fail', ry_, Rj, WY.Ry); tag('jack');
++        ck('jY', { label: `jacking load against local yielding of the diaphragm web (k = t_f = ${n3(tf)} in; the jack ${n2(xe)} in from the end bolts, ${WY.inY ? 'more' : 'not more'} than d = ${n2(d)} in)`, sym: '\\frac{R_{j}}{\\phi_{b}R_{n}}', eq: `\\frac{R_{j}}{1.0(${WY.inY ? '5k' : '2.5k'} + N)F_{yw}t_{w}}`, sub: `\\frac{${n2(Rj)}}{1.0(${WY.inY ? '5' : '2.5'}(${n3(tf)}) + ${n2(N)})(${n2(Fy)})(${n3(tw)})}`, ref: `${ED} Eq. D6.5.2-${WY.inY ? 2 : 3}` });
++        it(`Jacking: crippling of the diaphragm web over the jack (D6.5.3)`, `${f2(Rj)} kip`, `φ_w R_n = ${f2(WY.Rc)} kip`, rc <= 1 ? 'pass' : 'fail', rc, Rj, WY.Rc); tag('jack');
++        ck('jC', { label: `jacking load against crippling of the diaphragm web (N/d = ${n3(N / d)}; the jack ${WY.inC ? 'at least' : 'less than'} d/2 from the end bolts)`, sym: '\\frac{R_{j}}{\\phi_{w}R_{n}}', eq: `\\frac{R_{j}}{0.80(${WY.inC ? '0.8' : '0.4'})t_{w}^{2}\\left[1 + ${WY.eqC === 4 ? '\\left(\\frac{4N}{d} - 0.2\\right)' : '3\\frac{N}{d}'}\\left(\\frac{t_{w}}{t_{f}}\\right)^{1.5}\\right]\\sqrt{\\frac{EF_{yw}t_{f}}{t_{w}}}}`, sub: `\\frac{${n2(Rj)}}{0.80(${n2(WY.Rn3)})}`, ref: `${ED} Eq. D6.5.3-${WY.eqC}` });
++        const P_ = JK.cp, L_ = P_ && p.sb && +p.sb.D > 0 ? +p.sb.D - 2 * (P_.c || 0) : 0; if (P_ && P_.w > 0 && P_.Fexx > 0 && L_ > 0) { const ex = (+q.ecc || 3.5) + (cfDiaNl(q) === 2 ? cfDiaG(q) / 2 : 0), fv = Rj / (2 * L_), fb = 3 * Rj * ex / (L_ * L_), fr = Math.hypot(fv, fb), Rr = 0.6 * 0.80 * P_.Fexx * 0.707 * P_.w, rl = fr / Rr;
++          it('Jacking: welds of the connection plate (bearing stiffener) to the girder web, R_j and its moment about the web (6.13.3.2.4b)', `${f2(fr)} kip/in`, `R_r = ${f2(Rr)} kip/in`, rl <= 1 ? 'pass' : 'fail', rl, fr, Rr); tag('jack');
++          ck('jW', { label: `jacking load on the two ${n4(P_.w)} in fillet welds of the connection plate, L = D − 2c = ${n2(L_)} in, at the bolts' distance e = ${n2(ex)} in from the web`, sym: '\\frac{f}{R_{r}}', eq: '\\frac{\\sqrt{\\left(\\frac{R_{j}}{2L}\\right)^{2} + \\left(\\frac{3R_{j}e}{L^{2}}\\right)^{2}}}{0.6\\phi_{e2}F_{exx}(0.707w)}', sub: `\\frac{\\sqrt{(${n3(fv)})^{2} + (${n3(fb)})^{2}}}{0.6(0.80)(${n2(P_.Fexx)})(0.707)(${n4(P_.w)})}`, ref: `${ED} Eq. 6.13.3.2.4b-1` }); } } }
+-    const V = Vcn, Vt = V + (end && q.end === 'yes' ? +q.Rj || 0 : 0), M = Mcn + Vt * ec, fmax = nl === 2 ? Math.hypot(Vt / N + M * xm / J, M * ym / J) : Math.hypot(Vt / nb, M * ym / (sy2 || 1)), r = fmax / res;
++    const V = Vcn, Vt = V + Rj, M = Mcn + Vt * ec, fmax = nl === 2 ? Math.hypot(Vt / N + M * xm / J, M * ym / J) : Math.hypot(Vt / nb, M * ym / (sy2 || 1)), r = fmax / res;
+-      const Vb = Math.max(Vt, Vw), Vk = Vt >= Vw ? (OT ? 'brace moment and bracket torsion' : 'brace moment') : `wind, Strength ${wk}`, Avg = CP.hwc * tw, Avn = (CP.hwc - nb * dh) * tw, Rvy = 1.0 * 0.58 * Fy * Avg, Rvu = 0.80 * 0.58 * Fu * Avn, Rv = Math.min(Rvy, Rvu);
++      const Vb = Math.max(Vt, Vw), Vk = Vt >= Vw ? (OT ? 'brace moment and bracket torsion' : 'brace moment') + (Rj > 0 ? ' and jacking' : '') : `wind, Strength ${wk}`, Avg = CP.hwc * tw, Avn = (CP.hwc - nb * dh) * tw, Rvy = 1.0 * 0.58 * Fy * Avg, Rvu = 0.80 * 0.58 * Fu * Avn, Rv = Math.min(Rvy, Rvu);
+-    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? SB.Mbr : null, ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: end && q.end === 'yes' && +q.Rj > 0 ? { Rj: +q.Rj, aj: +q.aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
++    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? SB.Mbr : null, ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
++    if (p.jk && dOn && window.SBDJacking) window.SBDJacking.diaSteps(p.jk, { add: o => w.add({ ...o, id: o.id.replace(/^cf\./, '') }), take: l => w.take(l) });   // SBJACK: the jacking load of the end diaphragms
+== apps/steel-bridge/engine/model.js
++                  -- added 2026-12-29 (SBJACK, optional) --
++     jacking: { m: 'none' | 'girder' | 'dia', x (in), traf: 'no', Rj (kip), hc (in), N (in), st: { np, bt, tp, c, sp, w, conn } } (engine/jacking.js: absent
++                  = the default method; crossframes.dia.end, .Rj and .aj keep their meaning)
++    // SBJACK (2026-12-29): jacking for bearing replacement (optional)
++    if (p.jacking != null) { const J = p.jacking || {}, s = J.st || {}, bk = v => v == null || v === '' || Number.isNaN(v), nm = (v, f, l) => { if (!bk(v) && !(isNum(+v) && +v >= 0)) E(`jacking.${f}`, `${l} must be a number of at least 0 (or blank).`); };
++      if (!bk(J.m) && !['none', 'girder', 'dia'].includes(J.m)) E('jacking.m', 'Jacking method: none, under the girder or under the end diaphragm.');
++      nm(J.x, 'x', 'Jacking: the distance from the bearing to the jack'); nm(J.Rj, 'Rj', 'The jacking load R_j'); nm(J.hc, 'hc', 'Jacking: the clear height'); nm(J.N, 'N', 'Jacking: the jack plate length');
++      [['bt', 'width'], ['tp', 'thickness'], ['c', 'clip'], ['sp', 'pair spacing'], ['w', 'weld size']].forEach(([k, l]) => nm(s[k], `st.${k}`, `Jacking stiffener ${l}`));
++      if (!bk(s.np) && !(Number.isInteger(+s.np) && +s.np >= 1)) E('jacking.st.np', 'Jacking stiffener pairs: a whole number of at least 1 (or blank).');
++      if (!bk(s.conn) && !['milled', 'cjp', 'fillet'].includes(s.conn)) E('jacking.st.conn', 'Jacking stiffener bottom connection: milled, CJP or fillet.'); }
+== apps/steel-bridge/engine/sheets.js
+-  const f0 = v => (+v).toFixed(0), f2 = v => (+v).toFixed(2);
++  const f0 = v => (+v).toFixed(0), f1 = v => (+v).toFixed(1), f2 = v => (+v).toFixed(2);
++  /* ---------- jacking for bearing replacement (SBJACK, 2026-12-29; RIDOT BDM 2.4.2.3: the factored dead and live load reactions and the jacking
++     locations on the drawings; AASHTO LRFD 10th Ed. 2.5.2.3) ----------
++     The jack under the girder: the girder's end at each stiffener type used with the bearing, the jacking stiffener and the jack, and the section at
++     the jack; or the jacks under the end diaphragm between G1 and G2. The table: every line's factored reactions at the jacks (engine/jacking.js
++     lineLoads, each line's own analysis). C.ty: one stiffener type; C.part 'v': the views alone. Nothing is drawn for a project without a jacking method. */
++  const jackOn = C => { const J = window.SBDJacking, c = J ? J.cfg(C.P) : null; return c && c.m !== 'none' ? c : null; };
++  function jackTab(C) {
++    const J = window.SBDJacking, c = jackOn(C), F = J.factors(C.P, c), rows = [], n0 = C.G.nb;
++    C.G.girders.forEach(g => { const r = resOf(C, g), A = r && r.an; if (!A || !A.llR) return; J.lineLoads(C.P, A, g.i === 0 || g.i === n0 - 1, c, F).forEach(v => rows.push([g.label, v.name.toUpperCase(), ...(c.m === 'dia' ? [v.h === 1 ? '1' : '2'] : []), f1(v.RD), f1(v.RL), f1(v.Rj)])); });
++    return { cols: ['GIRDER', 'SUPPORT', ...(c.m === 'dia' ? ['JACKS'] : []), 'DEAD LOAD', 'LIVE LOAD', 'TOTAL Rj'], rows,
++      title: `FACTORED JACKING REACTIONS (KIP)${c.m === 'dia' ? ' AT EACH JACK' : ' AT THE JACK'}, ${F.own ? `STRENGTH I INCREASED BY 10%` : 'AASHTO LRFD 3.4.3.1'}` };
++  }
++  const jackTys = C => (C.G.sup.length > 2 && jackOn(C).m === 'girder' ? ['A', 'B'] : ['A']);
++  /* the notes as a block of blockPages */
++  function jackNotes(C) {
++    const J = window.SBDJacking, c = jackOn(C), F = J.factors(C.P, c), I16 = v => `${X_().frac(v)}"`;
++    return { t: 'notes', title: 'JACKING NOTES', wc: 90, lines: [`THE JACKING LOADS ARE FOR REPLACING THE BEARINGS ${F.open ? 'WITH THE BRIDGE OPEN TO TRAFFIC' : 'WITH THE BRIDGE CLOSED TO TRAFFIC'}, ALL GIRDERS OF A BEARING LINE JACKED TOGETHER (${str(F.cite).toUpperCase()}).`,
++      ...(c.Rj != null ? [`THE STEEL IS DESIGNED FOR A JACKING LOAD OF ${f1(c.Rj)} KIP AT EACH JACK, AS ENTERED.`] : []),
++      `THE CLEAR HEIGHT FOR THE JACK SHALL BE AT LEAST ${I16(J.DEF.hMin)}${c.hc ? ` (${I16(c.hc)} PROVIDED)` : ''}.`, 'THE BEAM SEATS, CAPS AND FOOTINGS SHALL BE DESIGNED FOR THESE LOADS AT THE JACK LOCATIONS WITH THE SUBSTRUCTURE.', 'JACKS, BEARING PLATES, BLOCKING AND THE JACKING PROCEDURE BY THE CONTRACTOR.',
++      ...(c.m === 'girder' ? ['THE JACKING STIFFENERS ARE NOT SHOWN ON THE GIRDER ELEVATIONS AND ARE NOT IN THE ESTIMATED QUANTITIES.'] : [])] };
++  }
++  function jack(D, C) {
++    const J = window.SBDJacking, c = jackOn(C), G = C.G, P = C.P, h = D.h, g0 = G.girders[0], Wmax = (isB(C) ? 14.75 : 31.75) * D.k, tb = D.layer('TABL', 7);
++    const ly = { g: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), j: D.layer('TEMP-JACK', 6), x: D.layer('CFRM', 4) }, cl = D.ltype('CENTER');
++    const K = detKit(D, ly, h, true), I16 = K.I16, hs = c.hc || 8, room = c.hc ? `CLEAR ${I16(hs)}` : `${I16(J.DEF.hMin)} MIN. CLEAR`, i00 = D.mark();
++    const clr = (x, xr, y) => { D.dimV(ly.d, -hs, y, x, xr, ' '); D.text(ly.t, x + 0.6 * h, (y - hs) / 2 - 0.4 * h, 0.8 * h, room); };   // the clear height for the jack, its text beside the dimension
++    if (c.m === 'girder') {
++      const T = J.stTypes(P, c), B = ((G.stf || {}).bearing || {}).types || {};
++      jackTys(C).filter(ty => T[ty] && B[ty] && (!C.ty || C.ty === ty)).forEach(ty => { const s = DW().segAt(g0.segs, g0.bear[ty === 'A' ? 0 : 1]), t = T[ty], b = B[ty], tf = s.botT, D_ = s.D, yT = tf + D_, x = c.x, us = q => { const n = Math.max(1, Math.round(+q.np || 1)); return [...Array(n)].map((_, i) => (i - (n - 1) / 2) * (+q.sp || 12)); };
++        const nj = us(t), nb_ = us(b), ed = Math.max(4, +((G.stf.bearing || {}).ed) || 9), xl = ty === 'A' ? -ed : -(nb_[nb_.length - 1] + 14), xr = x + nj[nj.length - 1] + Math.max(14, D_ * 0.25), pl = `${nj.length > 1 ? `${nj.length} PAIRS` : 'ONE PAIR'} PL. ${I16(+t.bt)} x ${I16(+t.tp)}`;
++        // elevation: along the girder
++        { const i0 = D.mark(); DW().fills.scope(D, () => { [0, tf, yT, yT + s.topT].forEach(y => D.line(ly.g, xl, y, xr, y)); if (ty === 'A') D.line(ly.g, xl, 0, xl, yT + s.topT); else K.brk(xl, -0.5, xl, yT + s.topT + 0.5); K.brk(xr, -0.5, xr, yT + s.topT + 0.5);
++            nb_.forEach(u => D.rect(ly.st, u - b.tp / 2, tf, u + b.tp / 2, yT)); nj.forEach(u => D.rect(ly.st, x + u - t.tp / 2, tf, x + u + t.tp / 2, yT));
++            D.rect(ly.g, -5, -hs, 5, 0); D.rect(ly.j, x - 3.5, -hs, x + 3.5, -0.6); D.rect(ly.j, x - 5, -0.6, x + 5, 0); D.line(ly.g, xl - 4, -hs, xr, -hs);
++            D.line(ly.c, 0, -hs - 4 * h, 0, yT + s.topT + 2 * h, cl); D.line(ly.c, x, -hs - 4 * h, x, yT + s.topT + 2 * h, cl); D.dimH(ly.d, 0, x, -hs - 3 * h, -hs, '<>'); clr(xr + 3 * h, xr, 0);
++            D.text(ly.t, -0.4 * h, -hs - 5.2 * h, 0.8 * h, 'CL BEARING', 2); D.text(ly.t, x + 0.4 * h, -hs - 5.2 * h, 0.8 * h, 'CL JACK');
++            const xj = x + nj[nj.length - 1] + t.tp / 2; K.ldr([xj, tf + D_ * 0.62], [xr + 3 * h, tf + D_ * 0.62 + 2 * h], `JACKING STIFFENER, ${pl}`); K.ldr([x + 3.5, -hs * 0.75], [x + 3.5 + 3 * h, -hs - 2.5 * h], 'JACK, BY THE CONTRACTOR');
++            K.put(i0, D.k, `GIRDER AT THE JACK, ${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}`, [`JACK ${I16(x)} IN FRONT OF THE BEARING CENTERLINE. BEARING STIFFENER TYPE ${ty} AS IN THE BEARING STIFFENER DETAILS.`]); }); }
++        // section at the jack
++        { const i0 = D.mark(), bt = +t.bt, w = +t.w || J.DEF.w, cp = +t.c || 0; DW().fills.scope(D, () => { D.rect(ly.g, -s.botB / 2, 0, s.botB / 2, tf); D.rect(ly.g, -s.tw / 2, tf, s.tw / 2, yT); D.rect(ly.g, -s.topB / 2, yT, s.topB / 2, yT + s.topT);
++            [-1, 1].forEach(sg => { const xi = sg * s.tw / 2, xo = sg * (s.tw / 2 + bt); D.pline(ly.st, [[xi, tf + cp], [xi + sg * cp, tf], [xo, tf], [xo, yT], [xi + sg * cp, yT], [xi, yT - cp]], true); });
++            D.rect(ly.j, -3.5, -hs, 3.5, -0.6); D.rect(ly.j, -5, -0.6, 5, 0); D.line(ly.g, -s.botB / 2 - 6, -hs, s.botB / 2 + 6, -hs); D.line(ly.c, 0, -hs - 2 * h, 0, yT + s.topT + 2 * h, cl);
++            K.dH(ly.d, s.tw / 2, s.tw / 2 + bt, yT + s.topT + 3 * h, yT, I16(bt)); K.weld([s.tw / 2 + w / 3, tf + D_ * 0.55], [s.tw / 2 + bt + 4 * h, tf + D_ * 0.55 + 3 * h], w, true, 'TYP.');
++            K.put(i0, D.k, `SECTION AT THE JACK, ${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}`, [`JACKING STIFFENER ${pl}${nj.length > 1 ? ` @ ${I16(+t.sp || 12)}` : ''}, ${{ cjp: 'CJP GROOVE WELDED TO THE BOTTOM FLANGE', fillet: 'FILLET WELDED TO THE BOTTOM FLANGE: NOT PERMITTED BY AASHTO LRFD 6.10.11.2.1' }[t.conn] || 'MILLED TO BEAR ON THE BOTTOM FLANGE'}, ${I16(w)} FILLET WELDS TO THE WEB.`]); }); } }); }
++    else { const CF = window.SBDCrossframes, q = CF.cfDiaEnd({ ...CF.DEF.dia, ...((P.crossframes || {}).dia || {}) }), X = CF.cfDiaSec(q), s = DW().segAt(g0.segs, g0.bear[0]), sp = (G.ys[1] - G.ys[0]) * 12, tf = s.botT, yT = tf + s.D, yb = tf + (s.D - X.d) / 2, aj = c.aj, gp = CF.cfDiaGap ? CF.cfDiaGap(q) : 1, gap = gp > 0 ? gp : 1, i0 = D.mark();
++      DW().fills.scope(D, () => { [0, sp].forEach(x => { D.rect(ly.g, x - s.botB / 2, 0, x + s.botB / 2, tf); D.rect(ly.g, x - s.tw / 2, tf, x + s.tw / 2, yT); D.rect(ly.g, x - s.topB / 2, yT, x + s.topB / 2, yT + s.topT); D.rect(ly.g, x - 6, -hs, x + 6, 0); D.line(ly.c, x, -hs - 4 * h, x, yT + s.topT + 2 * h, cl); });
++        D.rect(ly.x, gap, yb, sp - gap, yb + X.d); [yb + X.tf, yb + X.d - X.tf].forEach(y => D.line(ly.x, gap, y, sp - gap, y));
++        [aj, sp - aj].forEach(x => { D.rect(ly.j, x - 3.5, -hs, x + 3.5, yb - 0.6); D.rect(ly.j, x - c.N / 2, yb - 0.6, x + c.N / 2, yb); }); D.line(ly.g, -s.botB / 2 - 8, -hs, sp + s.botB / 2 + 8, -hs);
++        K.dH(ly.d, 0, aj, -hs - 3 * h, -hs, I16(aj)); K.dH(ly.d, sp - aj, sp, -hs - 3 * h, -hs, I16(aj)); K.ldr([aj + 3.5, -hs * 0.4], [sp / 2 - 6 * h, -hs - 5 * h], 'JACKS, BY THE CONTRACTOR'); K.ldr([sp / 2, yb + X.d], [sp / 2 + 3 * h, yb + X.d + 4 * h], `END DIAPHRAGM ${str(X.nm_).toUpperCase()}`);
++        clr(sp + s.botB / 2 + 5 * h, sp - aj, yb);
++        K.put(i0, D.k, 'JACKS AT THE BEARING LINE (G1 TO G2)', [`A JACK UNDER THE END DIAPHRAGM ${I16(aj)} FROM EACH GIRDER, ON A PLATE ${I16(c.N)} LONG. THE JACKS IN EVERY BAY ALIKE.`]); }); }
++    K.layout(0, Wmax);
++    if (C.part === 'v') return; const b = D.bbox(i00), N = jackNotes(C);
++    const i1 = D.mark(), y1 = DW().notes(D, ly.t, b[0], b[1] - 3 * h, N.title, N.lines, N.wc), q = jackTab(C);
++    if (q.rows.length) { const xn = D.bbox(i1)[2] + 5 * h, i2 = D.mark(); DW().table(D, tb, xn, b[1] - 3 * h, q.cols, q.rows, q.title);   // the table beside the notes, under them where it does not fit there
++      if (D.bbox(i2)[2] - b[0] > Math.max(Wmax, b[2] - b[0])) { D.E.length = i2; DW().table(D, tb, b[0], y1 - 1.5 * h, q.cols, q.rows, q.title); } }
++  }
++
+-  const CAPS = { tgir: 16, oh: 12, bs: 6, ts: 8, sc: 8, std: 8, wt: 12, gsec: 12 };
+-  const FAM = [/^plan/, /^(erect|reac)/, /^elev/, /^(sec|tgir)/, /^spl/, /^(oh|bs|cf|ts|wt|sc$|std)/, /^gsec/, /^diag/];
++  const CAPS = { tgir: 16, oh: 12, bs: 6, jack: 12, ts: 8, sc: 8, std: 8, wt: 12, gsec: 12 };
++  const FAM = [/^plan/, /^(erect|reac)/, /^elev/, /^(sec|tgir)/, /^spl/, /^(oh|bs|jack|cf|ts|wt|sc$|std)/, /^gsec/, /^diag/];
++      if (id === 'jack') return U(orParts(pt(S.fn, S.c, 4, 12), () => [pt(S.fn, { ...S.c, part: 'v' }, 4, 12), [jackNotes(C), jackTab(C)]]));   // SBJACK
++    if (jackOn(C)) { const t = 'JACKING FOR BEARING REPLACEMENT'; if (B && !((fitK(jack, {}, 4) || Infinity) <= 16)) addParts('jack', t, [...jackTys(C).map(ty => ({ fn: FS(jack), c: { ty, part: 'v' } })), ...tabFn([jackNotes(C), ...(jackTab(C).rows.length ? [jackTab(C)] : [])])], 4); else add('jack', t, FS(jack), {}, 4); }   // SBJACK
+== apps/steel-bridge/index.html
++    'engine/jacking.js',   // SBJACK: jacking to replace a bearing
++    if (window.SBDShearUI.onChange(el, P)) { changed(true); return; }   // SBJACK: the jacking inputs (data-jk)
+-      shear: [['Governing', [/^Shear & stiffeners: demands/, /^Shear & stiffeners: governing/]], ['Graphics', [/^Shear & stiffeners: graphics/]], ['Web and shear', [/^Web panels/, /^Shear at the stations/]], ['Stiffeners', [/^Transverse stiffeners/, /^Bearing stiffeners/]], ['Worked steps', WS]],
++      shear: { auto: root => [['Governing', [/^Shear & stiffeners: demands/, /^Shear & stiffeners: governing/]], ['Graphics', [/^Shear & stiffeners: graphics/]], ['Web and shear', [/^Web panels/, /^Shear at the stations/]], ['Stiffeners', [/^Transverse stiffeners/, /^Bearing stiffeners/]],
++        ...(root.querySelector('#sh-jack') ? [['Jacking', ['#sh-jack']]] : []), ['Worked steps', WS]] },   // SBJACK: Jacking only with a jacking card
+== apps/steel-bridge/report/builders.js
++    const jk = i => 'sh.jk@' + i; if (R.jkGov) gl.push({ g: 'Jacking', it: `${R.jkGov.it.loc}: ${R.jkGov.c.id} ${tt(R.jkGov.c.title)}`, r: R.jkGov.it.r, key: K(jk(R.jkGov.i), R.jkGov.it.step) });   // SBJACK
++    // SBJACK (2026-12-29): jacking for bearing replacement (engine/jacking.js; the tab's card Jacking)
++    { const J = R.JK, JO = window.SBDJacking; if (J && (J.m !== 'none' || J.F.own)) subs.push(sub('jk', 'Jacking for bearing replacement', J.m !== 'girder' || !J.JS ? [note(JO.note(J.C, J.F)), J.m === 'dia' ? note('The load and the end diaphragm checks: Cross-frames section, check CFE.') : null, ...(J.errors || []).map(e => note(e, true))]
++      : [note(JO.note(J.C, J.F) + (J.C.was ? ' The end diaphragm method was chosen, but the bracing is cross-frames: the jack is under the girder.' : '')),
++        tbl(['Bearing', 'DL factored (kip)', 'LL factored (kip)', '$R_{j}$ (kip)', '$(R_{sb})_{r}$ (kip)', '$P_{r}$ (kip)', 'Welds $R_{r}$ (kip)'], J.rows.map((r, i) => { const s = J.JS.rows[i]; return { cells: [`${r.name} (Type ${r.type})`, N(r.RD, 1), N(r.RL, 1), { t: `${f(r.Rj, 1)}${r.ent != null ? ' (entered)' : ''}`, n: true }, N(s.Rsb, 1), N(s.Pr, 1), N(s.Rweld, 1)], cls: R.jkGov && R.jkGov.i === i ? 'gov' : '' }; })),
++        note(`Checks: ${R.jkC.map(c => `${c.id} ${tt(c.title)} (${c.status === 'na' ? 'no check' : c.status === 'warn' ? 'review' : c.status})`).join('; ')}.`),
++        ...J.rows.map((r, i) => gsteps('jk', jk(i), stS('jk', r), { lazy: all && !(R.jkGov && R.jkGov.i === i), title: `Jacking at ${r.name}` }))])); }
+== apps/steel-bridge/report/summary.js
+-     stiff     "…: Transverse stiffeners" and "…: Bearing stiffeners"
++     stiff     "…: Transverse stiffeners", "…: Bearing stiffeners" and "…: Jacking" (SBJACK)
+-    { id: 'stiff', grp: 'Stiffeners', head: 'Stiffeners', short: 'Stiff.', tab: 'shear', what: 'transverse, bearing' },
++    { id: 'stiff', grp: 'Stiffeners', head: 'Stiffeners', short: 'Stiff.', tab: 'shear', what: 'transverse, bearing, jacking' },
+-  const GRP = { shear: /^Shear & stiffeners: (Web panels|Stations)$/, stiff: /^Shear & stiffeners: (Transverse|Bearing) stiffeners$/, fat: /^Fatigue & studs: (Fatigue details|Flanges, every station)$/,
++  const GRP = { shear: /^Shear & stiffeners: (Web panels|Stations)$/, stiff: /^Shear & stiffeners: ((Transverse|Bearing) stiffeners|Jacking)$/, fat: /^Fatigue & studs: (Fatigue details|Flanges, every station)$/,
+-    if (B.shear) { cards('Shear & stiffeners', 'shear', B.shear.tsC); cards('Shear & stiffeners', 'shear', B.shear.bsC); }
++    if (B.shear) { cards('Shear & stiffeners', 'shear', B.shear.tsC); cards('Shear & stiffeners', 'shear', B.shear.bsC); cards('Shear & stiffeners', 'shear', B.shear.jkC); }
+== apps/steel-bridge/ui/drawings.js
+-    summ: ['rpt', 'Report (summary)'], reac: ['an', 'Analysis (reactions)'], fat: ['fat', 'Fatigue & studs'], oh: ['cn', 'Constructibility'], bs: ['shear', 'Shear & stiffeners'], cf: ['cf', 'Cross-frames'],
++    summ: ['rpt', 'Report (summary)'], reac: ['an', 'Analysis (reactions)'], fat: ['fat', 'Fatigue & studs'], oh: ['cn', 'Constructibility'], bs: ['shear', 'Shear & stiffeners'], jack: ['shear', 'Shear & stiffeners (jacking)'], cf: ['cf', 'Cross-frames'],
+== apps/steel-bridge/ui/framing.js
+-        <h4 class="sub">End diaphragms (bearing lines)</h4>${h.sel('crossframes.dia.end', 'Jacking at the end diaphragms', [['no', 'No'], ['yes', 'Yes']])}${h.num('crossframes.dia.Rj', 'Jacking reaction R<sub>j</sub>', 'kip')}${h.num('crossframes.dia.aj', 'at a<sub>j</sub> from the girder', 'in')}
++        <h4 class="sub">End diaphragms (bearing lines)</h4><p class="note">Jacking to replace a bearing (under the end diaphragms or under the girders; the load and the jack's location): <a href="#" data-goto="stf">Stiffeners tab</a>, card Jacking for bearing replacement.</p>
+-    const I = CF.inputsOf(P, { L, A, gi }), env = CF.envOf(P), R = CF.compute(I.p, env);
++    const I = CF.inputsOf(P, { L, A, gi }), env = CF.envOf(P); { const J = ctx.jk !== undefined ? ctx.jk : window.SBDJacking ? window.SBDJacking.dia(P) : null; if (J) I.p.jk = J; else if (window.SBDJacking && I.p.dia) I.p.dia = { ...I.p.dia, end: 'no' }; }   // SBJACK (2026-12-29): the jacking load of the end diaphragms (check CFE), or another method chosen
++    const R = CF.compute(I.p, env);
++    { key: 'jk', title: 'Jacking load at the end diaphragms', ref: A + '3.4.3.1; owner rules', ids: /^cf\.jk\./, res: /^cf\.jk\.(Rj|Rc)$/ },   // SBJACK
+== apps/steel-bridge/ui/shear.js
+-        <p class="note">Stiffeners normal to the web, on both sides, full depth.</p>`);
++        <p class="note">Stiffeners normal to the web, on both sides, full depth.</p>`)
++      + jackInputs(P, h);
++  }
++  /* SBJACK (2026-12-29): the inputs of the jacking to replace a bearing, in one card (the end diaphragm's jacking inputs were on Framing & bracing).
++     data-jk fields: onChange below; P.jacking is made only when a field is entered (engine/jacking.js has the format and the defaults). */
++  function jackInputs(P, h) {
++    const JO = window.SBDJacking; if (!JO) return ''; const C = JO.cfg(P), F = JO.factors(P, C), J = P.jacking || {}, s = J.st || {}, dia = (P.crossframes || {}).dia || {}, bT = (((P.stiffeners || {}).bearing || {}).types || {}).A || {};
++    const sel = (f, l, o, v) => `<div class="fRow"><label for="jk_${f}">${l}</label><select id="jk_${f}" data-jk="${f}">${o.map(([k, t]) => `<option value="${k}"${String(v) === String(k) ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
++    const num = (f, l, u, v, ph) => `<div class="fRow"><label for="jk_${f}">${l}</label><input type="number" step="any" min="0" id="jk_${f}" data-jk="${f}" value="${esc(v == null || v === '' ? '' : v)}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${u}</span></div>`;
++    const nm = { none: 'none', girder: 'jack under the girder', dia: 'jack under the end diaphragm' }, set = ['none', 'girder', 'dia'].includes(J.m) ? J.m : '', blk = 'computed';
++    return h.card('Jacking for bearing replacement', `${sel('m', 'Method', [['', `Default (${nm[C.auto ? C.m : JO.cfg({ ...P, jacking: { ...J, m: null } }).m]})`], ['girder', 'Jack under the girder, in front of the bearing'], ['dia', 'Jack under the end diaphragm'], ['none', 'None']], set)}
++      ${C.was ? '<div class="alert">The bracing is cross-frames: there is no end diaphragm to jack under. The jack is taken under the girder; choose diaphragms on the <a href="#" data-goto="framing">Framing &amp; bracing tab</a> for the other method.</div>' : ''}
++      ${C.m === 'none' ? '' : `${F.own ? '' : sel('traf', 'Bridge during jacking', [['', 'Open to traffic (dead and live load)'], ['no', 'Closed to traffic (dead load)']], J.traf === 'no' ? 'no' : '')}
++      ${C.m === 'girder' ? `${num('x', 'Jack ahead of the bearing ℄', 'in', J.x, JO.DEF.x)}${num('Rj', 'Jacking load R<sub>j</sub> (blank: computed)', 'kip', J.Rj, blk)}${num('hc', 'Clear height, beam seat to girder', 'in', J.hc, 'not checked')}
++        <h4 class="sub">Jacking stiffener (blank: the bearing stiffener's)</h4>${sel('st.np', 'Pairs', [['', 'As the bearing stiffener'], [1, '1 pair'], [2, '2 pairs'], [3, '3 pairs']], s.np || '')}${num('st.bt', 'Width b<sub>t</sub> (each plate)', 'in', s.bt, bT.bt)}${num('st.tp', 'Thickness t<sub>p</sub>', 'in', s.tp, bT.tp)}${num('st.w', 'Fillet weld to web', 'in', s.w, bT.w)}
++        ${sel('st.conn', 'Bottom flange connection', [['', 'As the bearing stiffener'], ['milled', 'Milled to bear'], ['cjp', 'CJP groove weld'], ['fillet', 'Fillet welds only']], s.conn || '')}`
++        : `${num('dia.aj', 'Jack a<sub>j</sub> from the girder ℄', 'in', dia.aj == null ? '' : dia.aj, 12)}${num('N', 'Jack plate length along the diaphragm N', 'in', J.N, JO.DEF.N)}${num('dia.Rj', 'Jacking load R<sub>j</sub> at one jack (blank or 0: computed)', 'kip', +dia.Rj > 0 ? dia.Rj : '', blk)}`}`}
++      <p class="note">${esc(JO.note(C, F) || `Choose a method to design the girders for jacking to replace a bearing (${F.cite}; Art. 2.5.2.3: jacking points on the plans).`)}</p>
++      ${C.m === 'girder' ? '<p class="note">Checks JK1 to JK10: <a href="#" data-gotab="shear">Shear &amp; stiffeners tab</a>, Jacking.</p>' : C.m === 'dia' ? '<p class="note">Check CFE: <a href="#" data-gotab="cf">Diaphragms tab</a>.</p>' : ''}`);
++  }
++  /* onChange(el, P): the data-jk fields. 'dia.aj', 'dia.Rj': P.crossframes.dia (where they were); 'm': also crossframes.dia.end, 'yes' only with the
++     end diaphragm method, so that an older copy of the app reads the same method. A blank removes the field, and P.jacking when it is empty. */
++  function onChange(el, P) {
++    const f = el && el.dataset ? el.dataset.jk : null; if (!f) return false; const v = el.value.trim(), n = v === '' ? null : +v;
++    if (/^dia\./.test(f)) { const X = P.crossframes = P.crossframes || {}, d = X.dia = X.dia || {}, k = f.slice(4); if (k === 'Rj') d.Rj = n > 0 ? n : 0; else if (n == null || !(n >= 0)) delete d[k]; else d[k] = n; return true; }
++    const J = P.jacking = P.jacking || {}, put = (o, k, w) => { if (w == null || w === '' || (typeof w === 'number' && !isFinite(w))) delete o[k]; else o[k] = w; };
++    if (/^st\./.test(f)) { const s = J.st = J.st || {}, k = f.slice(3); put(s, k, k === 'conn' ? v : n); if (!Object.keys(s).length) delete J.st; }
++    else if (f === 'm') { put(J, 'm', v); const d = (P.crossframes || {}).dia; if (d) d.end = v === 'dia' ? 'yes' : 'no'; }
++    else put(J, f, f === 'traf' ? v : n);
++    if (!Object.keys(J).length) delete P.jacking; return true;
++    // SBJACK (2026-12-29): jacking to replace a bearing (engine/jacking.js), from this project's analysis reactions; the jack under the girder: JK1 to JK10
++    let JK = null, jkC = null, jkGov = null; { const JO = window.SBDJacking, jc = JO && rxn && !C && !ctx.G && pl._schema === 'sbd2-analysis' ? JO.cfg(P) : null;
++      if (jc && jc.m === 'girder' && !BS.errors.length) { JK = JO.girder(P, { rows: bsRows, BS, panels, gm, D, fyw, env, pan: q => SH.panels([q], { D, Fyw, ...(fyw ? { fyw } : {}), twAt, rat }).rows[0] }); jkC = JO.girderChecks(JK); jkGov = JO.govOf(jkC, JK); }
++      else if (jc) JK = { m: jc.m, C: jc, F: JO.factors(P, jc), rows: [], JS: null, errors: [] }; }
+-    return { gm, D, Fyw, G, lf, bays, panels, stations, stGov, TS, tsC, tsGov: tsC ? govCk(tsC, tsRowOf) : null, BS, bsC, bsGov: bsC ? govCk(bsC, bsRowOf) : null, rxn: !!rxn, AR,
++    return { gm, D, Fyw, G, lf, bays, panels, stations, stGov, TS, tsC, tsGov: tsC ? govCk(tsC, tsRowOf) : null, BS, bsC, bsGov: bsC ? govCk(bsC, bsRowOf) : null, JK, jkC, jkGov, rxn: !!rxn, AR,
++    if (R.jkGov) c.push({ k: 'jk', i: R.jkGov.i, r: R.jkGov.it.r });
++    // SBJACK: a jacking stiffener (engine/jacking.js girderSteps): the load, the bearing stiffener topics, the web panel at the jack, the jack's room
++    jk: [{ key: 'dem', title: 'Jacking load', ref: '3.4.3.1; owner rules', ids: /^(f|k|RD|RL|Rc|Rj)$/, res: /^(Rj|Rc)$/ },
++      { key: 'geo', title: 'Projecting width of the plates', ref: A + '6.10.11.2.2', ids: /^b$/ },
++      { key: 'det', title: 'Plate width and flange connection', ref: A + '6.10.11.2.1', ids: /^(bw|conn)$/ },
++      { key: 'brg', title: 'Bearing resistance', ref: A + '6.10.11.2.3', ids: /^(bEff|Apn|Rsb|Rsb\.ok)$/ },
++      { key: 'sec', title: 'Effective column section', ref: A + '6.10.11.2.4', ids: /^(strip|sEnd|Lw|A|I|rs)$/ },
++      { key: 'col', title: 'Axial resistance of the effective column', ref: A + '6.10.11.2.4, 6.9.4.1.1, 6.9.2.1', ids: /^(sl|Po|Pe|Pn|Pr|Pr\.ok)$/ },
++      { key: 'weld', title: 'Stiffener-to-web welds', ref: A + '6.13.3.2.4b, 6.13.3.4', ids: /^(weld|weld\.ok|wmin)$/ },
++      { key: 'web', title: 'Girder web shear at the jack', ref: A + '6.10.9', ids: /^(pn\.|V$)/, res: /^V$/ },
++      { key: 'hc', title: 'Room for the jack', ref: 'RIDOT BDM 2.4.2.3', ids: /^hc$/ },
++      { key: 'own', title: 'Owner requirements', ref: '', ids: /^own$/ }],
++    if (R.jkGov) gl.push([R.jkGov.it.r, `${window.SBDSub.html(R.jkGov.it.loc)}: ${esc(R.jkGov.c.id)} ${tt(R.jkGov.c.title)}`, go('jk', R.jkGov.i, R.jkGov.it.step), 'Jacking']);   // SBJACK
++    h += jackCard(R);
++    else if (sel.k === 'jk' && R.jkC && R.JK.rows[sel.i]) { const r = R.JK.rows[sel.i]; title = `jacking at ${r.name}`; list = stepsOf(R, 'jk', r); }   // SBJACK
+-      const SB_ = window.SBDSub, ST = SB_.stepSt(sel.k === 'loc' ? SB_.rows(R.stations[sel.i].checks) : sel.k === 'ts' ? SB_.items(R.tsC) : sel.k === 'bs' ? SB_.items(R.bsC)
++      const SB_ = window.SBDSub, ST = SB_.stepSt(sel.k === 'loc' ? SB_.rows(R.stations[sel.i].checks) : sel.k === 'ts' ? SB_.items(R.tsC) : sel.k === 'bs' ? SB_.items(R.bsC) : sel.k === 'jk' ? SB_.items(R.jkC)
+-        ${SS.groupsHTML(groups(sel.k, list), { open: S.open, item: s => stepLi(s, list, ST), see: t => (t.key === 'dem' && (sel.k === 'ts' || sel.k === 'bs') ? an : t.key === 'dem' && (sel.k === 'loc' || (sel.k === 'pan' && R.gm.dem)) ? an + own : '') })}</div></section>`; }
++        ${SS.groupsHTML(groups(sel.k, list), { open: S.open, item: s => stepLi(s, list, ST), see: t => (t.key === 'dem' && (sel.k === 'ts' || sel.k === 'bs' || sel.k === 'jk') ? an : t.key === 'dem' && (sel.k === 'loc' || (sel.k === 'pan' && R.gm.dem)) ? an + own : '') })}</div></section>`; }
++  /* jackCard(R) (SBJACK, 2026-12-29): "Jacking for bearing replacement" of the results: the jack under the girder (JK1 to JK10, one bearing per
++     support), or where the end diaphragm method is worked, or that no provisions are chosen (an owner that requires them). Empty without the method
++     and without an owner rule, and for demands that are not this project's analysis. */
++  function jackCard(R) {
++    const J = R.JK, JO = window.SBDJacking; if (!J || (J.m === 'none' && !J.F.own)) return '';
++    const inp = '<a href="#" data-goto="stf">Stiffeners input tab</a>', nt = JO.note(J.C, J.F); let b = '';
++    if (J.m === 'none') b = `<p class="note">${esc(nt)} Chosen on the ${inp}.</p>`;
++    else if (J.m === 'dia') b = `<p class="note">${esc(nt)}</p><p class="note">The jacking load and the end diaphragm's flexure, shear, web, bolt and weld checks: <a href="#" data-gotab="cf">Diaphragms tab</a>, check CFE. Method and location: ${inp}.</p>`;
++    else if (!J.JS) b = `<div class="alert err">${J.errors.map(esc).join('; ')}</div>`;
++    else { const of = i => { let q = null; R.jkC.forEach(c => c.items.forEach(it => { if (it.step && it.step.startsWith(`jk${i}.`) && typeof it.r === 'number' && (it.st === 'pass' || it.st === 'fail') && (!q || it.r > q.r)) q = { r: it.r, id: c.id }; })); return q; }, w = R.jkC.find(c => c.id === 'JK1').items.some(it => it.st === 'warn');
++      b = `<p class="note">${esc(nt)} Inputs: ${inp}.${J.C.was ? ' The end diaphragm method was chosen, but the bracing is cross-frames (no diaphragm to jack under): the jack is under the girder.' : ''}</p>
++      ${w ? `<div class="alert"><b>Review:</b> the jacking load entered is less than the computed load (JK1).</div>` : ''}
++      <div class="tscroll fx-list"><table class="tbl"><thead><tr><th class="lft">Bearing</th><th>DL factored (kip)</th><th>LL factored (kip)</th><th>R<sub>j</sub> (kip)</th><th>(R<sub>sb</sub>)<sub>r</sub> (kip)</th><th>P<sub>r</sub> (kip)</th><th>Welds R<sub>r</sub> (kip)</th><th>Governing</th><th>Ratio</th></tr></thead><tbody>
++      ${J.rows.map((r, i) => { const s = J.JS.rows[i], q = of(i); return `<tr data-sh="jk:${i}" class="${S.sel && S.sel.k === 'jk' && S.sel.i === i ? 'sel' : ''}${R.jkGov && R.jkGov.i === i ? ' fx-gov' : ''}"><td class="lft">${esc(r.name)} (Type ${esc(r.type)})</td><td>${fmt(r.RD, 1)}</td><td>${fmt(r.RL, 1)}</td><td>${fmt(r.Rj, 1)}${r.ent != null ? ' (entered)' : ''}</td><td>${fmt(s.Rsb, 1)}</td><td>${fmt(s.Pr, 1)}</td><td>${fmt(s.Rweld, 1)}</td><td>${q ? esc(q.id) : '—'}</td><td class="${q ? cls(q.r) : ''}">${q ? rt3(q.r) : '—'}</td></tr>`; }).join('')}
++      </tbody></table></div><p class="note">Checks: ${R.jkC.map(c => `${esc(c.id)} ${tt(c.title)} (${c.status === 'na' ? 'no check' : c.status === 'warn' ? 'review' : esc(c.status)})`).join('; ')}.</p>`; }
++    return `<section class="sec" id="sh-jack"><div class="secHead">Jacking for bearing replacement</div><div class="secBody">${b}</div></section>`;
++  }
++
+-  /* stepsOf(R, kind, o): the worked steps of a panel ('pan'), station ('loc'), transverse stiffener ('ts') or bearing ('bs'); with custom
++  /* stepsOf(R, kind, o): the worked steps of a panel ('pan'), station ('loc'), transverse stiffener ('ts'), bearing ('bs') or jacking ('jk', SBJACK); with custom
+-    const SB = window.SBDStiffeners, list = kind === 'ts' ? SB.transverseSteps(R.TS, o) : kind === 'bs' ? SB.bearingSteps(R.BS, o) : o.steps;
++    const SB = window.SBDStiffeners, list = kind === 'ts' ? SB.transverseSteps(R.TS, o) : kind === 'bs' ? SB.bearingSteps(R.BS, o) : kind === 'jk' ? window.SBDJacking.girderSteps(R.JK, o) : o.steps;
+-  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, stiffCount, TOPICS, groups, stepsOf, caseII, c2Card };   // MDSW2: caseII, c2Card
++  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, onChange, jackCard, render, build, stiffCount, TOPICS, groups, stepsOf, caseII, c2Card };   // MDSW2: caseII, c2Card
+```
+
+**How verified:** the new engine test (both hand checks; AASHTO open and closed; a continuous girder; an entered load; the inputs; the sheet on both papers) and the browser test `steel-bridge-jacking.mjs`; the other tests planned for the changed files pass.

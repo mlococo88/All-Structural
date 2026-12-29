@@ -65,7 +65,36 @@
         <h4 class="sub">Type A, intermediate stiffener</h4>${off ? '<p class="note stfOffNote">With the web unstiffened, Type A is used only by the Example demands (the built-in rows on the Shear &amp; stiffeners tab).</p>' : ''}${tsT('A')}<h4 class="sub">Type B, connection plate</h4>${tsT('B')}`)
       + h.card('Bearing stiffeners (6.10.11.2)', `${h.sel('stiffeners.bearing.gS', 'Plate grade', grades)}${h.num('stiffeners.bearing.Fexx', 'Electrode F<sub>EXX</sub>', 'ksi')}${h.num('stiffeners.bearing.ed', 'Bearing ℄ to the girder end (abutments)', 'in')}
         <h4 class="sub">Type A, abutments</h4>${bsT('A')}<h4 class="sub">Type B, piers</h4>${bsT('B')}
-        <p class="note">Stiffeners normal to the web, on both sides, full depth.</p>`);
+        <p class="note">Stiffeners normal to the web, on both sides, full depth.</p>`)
+      + jackInputs(P, h);
+  }
+  /* SBJACK (2026-12-29): the inputs of the jacking to replace a bearing, in one card (the end diaphragm's jacking inputs were on Framing & bracing).
+     data-jk fields: onChange below; P.jacking is made only when a field is entered (engine/jacking.js has the format and the defaults). */
+  function jackInputs(P, h) {
+    const JO = window.SBDJacking; if (!JO) return ''; const C = JO.cfg(P), F = JO.factors(P, C), J = P.jacking || {}, s = J.st || {}, dia = (P.crossframes || {}).dia || {}, bT = (((P.stiffeners || {}).bearing || {}).types || {}).A || {};
+    const sel = (f, l, o, v) => `<div class="fRow"><label for="jk_${f}">${l}</label><select id="jk_${f}" data-jk="${f}">${o.map(([k, t]) => `<option value="${k}"${String(v) === String(k) ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+    const num = (f, l, u, v, ph) => `<div class="fRow"><label for="jk_${f}">${l}</label><input type="number" step="any" min="0" id="jk_${f}" data-jk="${f}" value="${esc(v == null || v === '' ? '' : v)}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${u}</span></div>`;
+    const nm = { none: 'none', girder: 'jack under the girder', dia: 'jack under the end diaphragm' }, set = ['none', 'girder', 'dia'].includes(J.m) ? J.m : '', blk = 'computed';
+    return h.card('Jacking for bearing replacement', `${sel('m', 'Method', [['', `Default (${nm[C.auto ? C.m : JO.cfg({ ...P, jacking: { ...J, m: null } }).m]})`], ['girder', 'Jack under the girder, in front of the bearing'], ['dia', 'Jack under the end diaphragm'], ['none', 'None']], set)}
+      ${C.was ? '<div class="alert">The bracing is cross-frames: there is no end diaphragm to jack under. The jack is taken under the girder; choose diaphragms on the <a href="#" data-goto="framing">Framing &amp; bracing tab</a> for the other method.</div>' : ''}
+      ${C.m === 'none' ? '' : `${F.own ? '' : sel('traf', 'Bridge during jacking', [['', 'Open to traffic (dead and live load)'], ['no', 'Closed to traffic (dead load)']], J.traf === 'no' ? 'no' : '')}
+      ${C.m === 'girder' ? `${num('x', 'Jack ahead of the bearing ℄', 'in', J.x, JO.DEF.x)}${num('Rj', 'Jacking load R<sub>j</sub> (blank: computed)', 'kip', J.Rj, blk)}${num('hc', 'Clear height, beam seat to girder', 'in', J.hc, 'not checked')}
+        <h4 class="sub">Jacking stiffener (blank: the bearing stiffener's)</h4>${sel('st.np', 'Pairs', [['', 'As the bearing stiffener'], [1, '1 pair'], [2, '2 pairs'], [3, '3 pairs']], s.np || '')}${num('st.bt', 'Width b<sub>t</sub> (each plate)', 'in', s.bt, bT.bt)}${num('st.tp', 'Thickness t<sub>p</sub>', 'in', s.tp, bT.tp)}${num('st.w', 'Fillet weld to web', 'in', s.w, bT.w)}
+        ${sel('st.conn', 'Bottom flange connection', [['', 'As the bearing stiffener'], ['milled', 'Milled to bear'], ['cjp', 'CJP groove weld'], ['fillet', 'Fillet welds only']], s.conn || '')}`
+        : `${num('dia.aj', 'Jack a<sub>j</sub> from the girder ℄', 'in', dia.aj == null ? '' : dia.aj, 12)}${num('N', 'Jack plate length along the diaphragm N', 'in', J.N, JO.DEF.N)}${num('dia.Rj', 'Jacking load R<sub>j</sub> at one jack (blank or 0: computed)', 'kip', +dia.Rj > 0 ? dia.Rj : '', blk)}`}`}
+      <p class="note">${esc(JO.note(C, F) || `Choose a method to design the girders for jacking to replace a bearing (${F.cite}; Art. 2.5.2.3: jacking points on the plans).`)}</p>
+      ${C.m === 'girder' ? '<p class="note">Checks JK1 to JK10: <a href="#" data-gotab="shear">Shear &amp; stiffeners tab</a>, Jacking.</p>' : C.m === 'dia' ? '<p class="note">Check CFE: <a href="#" data-gotab="cf">Diaphragms tab</a>.</p>' : ''}`);
+  }
+  /* onChange(el, P): the data-jk fields. 'dia.aj', 'dia.Rj': P.crossframes.dia (where they were); 'm': also crossframes.dia.end, 'yes' only with the
+     end diaphragm method, so that an older copy of the app reads the same method. A blank removes the field, and P.jacking when it is empty. */
+  function onChange(el, P) {
+    const f = el && el.dataset ? el.dataset.jk : null; if (!f) return false; const v = el.value.trim(), n = v === '' ? null : +v;
+    if (/^dia\./.test(f)) { const X = P.crossframes = P.crossframes || {}, d = X.dia = X.dia || {}, k = f.slice(4); if (k === 'Rj') d.Rj = n > 0 ? n : 0; else if (n == null || !(n >= 0)) delete d[k]; else d[k] = n; return true; }
+    const J = P.jacking = P.jacking || {}, put = (o, k, w) => { if (w == null || w === '' || (typeof w === 'number' && !isFinite(w))) delete o[k]; else o[k] = w; };
+    if (/^st\./.test(f)) { const s = J.st = J.st || {}, k = f.slice(3); put(s, k, k === 'conn' ? v : n); if (!Object.keys(s).length) delete J.st; }
+    else if (f === 'm') { put(J, 'm', v); const d = (P.crossframes || {}).dia; if (d) d.end = v === 'dia' ? 'yes' : 'no'; }
+    else put(J, f, f === 'traf' ? v : n);
+    if (!Object.keys(J).length) delete P.jacking; return true;
   }
   /* the layout's geometry for girder g: supports, cross-frames, plates (from the model, or from a hand-off file) */
   /* the intermediate cross-frame stations of one girder: the project's framing (SB2-O17; a hand-off file only when its supports are this
@@ -197,11 +226,15 @@
       panels.rows = keep; panels.gov = keep.reduce((b, q) => (!b || (isFinite(q.r) || q.r == null ? q.r : Infinity) > (isFinite(b.r) || b.r == null ? b.r : Infinity) ? q : b), null); }   // as SH.panels gov (SB2-R2)
     const BS = C && !bsRows.length ? { rows: [], errors: [], none: true } : SB.bearing({ D, gW: P.materials.steel.web, ...(fyw ? { fyw } : {}), gS: st.bearing.gS, Fexx: st.bearing.Fexx, gam: { dc: G0.dc, dw: G0.dw, ll: G0.ll }, types: st.bearing.types, rows: bsRows }, env);   // none: custom, no reactions entered
     const tsC = TS && !TS.errors.length ? SB.transverseChecks(TS) : null, bsC = BS.none ? [] : !BS.errors.length ? SB.bearingChecks(BS) : null;
+    // SBJACK (2026-12-29): jacking to replace a bearing (engine/jacking.js), from this project's analysis reactions; the jack under the girder: JK1 to JK10
+    let JK = null, jkC = null, jkGov = null; { const JO = window.SBDJacking, jc = JO && rxn && !C && !ctx.G && pl._schema === 'sbd2-analysis' ? JO.cfg(P) : null;
+      if (jc && jc.m === 'girder' && !BS.errors.length) { JK = JO.girder(P, { rows: bsRows, BS, panels, gm, D, fyw, env, pan: q => SH.panels([q], { D, Fyw, ...(fyw ? { fyw } : {}), twAt, rat }).rows[0] }); jkC = JO.girderChecks(JK); jkGov = JO.govOf(jkC, JK); }
+      else if (jc) JK = { m: jc.m, C: jc, F: JO.factors(P, jc), rows: [], JS: null, errors: [] }; }
     // governing ratio of each list
     const govCk = (C, rowIdx) => { let b = null; (C || []).forEach(c => c.items.forEach(it => { if ((isFinite(it.r) || (typeof it.r === 'number' && it.st === 'fail')) && (it.st === 'pass' || it.st === 'fail') && (!b || (x => isFinite(x) ? x : Infinity)(it.r) > (x => isFinite(x) ? x : Infinity)(b.r))) b = { c, it, i: rowIdx(it) }; })); return b; };
     const tsRowOf = it => TS.rows.findIndex(r => it.loc.startsWith(`${r.name} (Type ${r.type})`)), bsRowOf = it => { const k = BS.rows.findIndex(r => it.loc.startsWith(`${r.name} (Type ${r.type})`)); if (k >= 0) return k; const m = /^Type (\w+),/.exec(it.loc); return m ? Math.max(0, BS.rows.findIndex(r => r.type === m[1])) : 0; };   // BS1 is per stiffener type: its first bearing
     const stGov = stations.reduce((b, r) => (r.gov && (!b || (x => isFinite(x) ? x : Infinity)(r.gov.ratio) > (x => isFinite(x) ? x : Infinity)(b.gov.ratio)) ? r : b), null);
-    return { gm, D, Fyw, G, lf, bays, panels, stations, stGov, TS, tsC, tsGov: tsC ? govCk(tsC, tsRowOf) : null, BS, bsC, bsGov: bsC ? govCk(bsC, bsRowOf) : null, rxn: !!rxn, AR,
+    return { gm, D, Fyw, G, lf, bays, panels, stations, stGov, TS, tsC, tsGov: tsC ? govCk(tsC, tsRowOf) : null, BS, bsC, bsGov: bsC ? govCk(bsC, bsRowOf) : null, JK, jkC, jkGov, rxn: !!rxn, AR,
       custom: C, what: C ? `Demands: entered (Custom), unfactored by load case, with the Strength I factors and the owner's η and m of this project: ${C.rows.length} row(s) on ${esc((P.girders[g] || {}).label || '')}, ${stations.length} station(s), ${panels.rows.length} panel(s), ${TS ? TS.rows.length : 0} stiffener(s) / connection plate(s) and ${bsRows.length} bearing(s) reached by the entered rows; the project's plates and stiffener layout.`
         : pl && pl._schema === 'sbd2-analysis' ? `This project's analysis of ${esc((P.girders[g] || {}).label || '')} (Analysis tab: settings, loads, factors): ${pl.stations.length} stations, ${gm.sup.length - 1} span(s); the project's plates, stiffener layout and plates.${AR && AR.warnings && AR.warnings.length ? '<br>' + AR.warnings.map(esc).join('<br>') : ''}`
         : pl ? `${esc(S.plName)}: ${pl.stations.length} stations, ${gm.sup.length - 1} span(s), G${gm.gNo}; plates and shears from the file; the project's stiffener layout and plates.` : `Example: GirderDetail's built-in shears (Girder section, Transverse stiffeners and Bearing stiffeners rows) with this project's plates (${esc((P.girders[g] || {}).label || '')}) and stiffener inputs. Load a hand-off file for the shear in every panel.` };
@@ -256,6 +289,7 @@
     if (R.stGov) c.push({ k: 'loc', i: R.stations.indexOf(R.stGov), r: R.stGov.gov.ratio });
     if (R.tsGov) c.push({ k: 'ts', i: R.tsGov.i, r: R.tsGov.it.r });
     if (R.bsGov) c.push({ k: 'bs', i: R.bsGov.i, r: R.bsGov.it.r });
+    if (R.jkGov) c.push({ k: 'jk', i: R.jkGov.i, r: R.jkGov.it.r });
     return c.reduce((a, b) => (!a || b.r > a.r ? b : a), null) || { k: 'pan', i: 0 };
   }
   const stepsHtml = list => `<ol class="steps">${list.map(s => stepLi(s, list)).join('')}</ol>`;
@@ -285,6 +319,17 @@
       { key: 'col', title: 'Axial resistance of the effective column', ref: A + '6.10.11.2.4, 6.9.4.1.1, 6.9.2.1', ids: /^(sl|Po|Pe|Pn|Pr|Pr\.ok)$/ },
       { key: 'weld', title: 'Stiffener-to-web welds', ref: A + '6.13.3.2.4b, 6.13.3.4', ids: /^(weld|weld\.ok|wmin)$/ },
       { key: 'own', title: 'Owner requirements', ref: '', ids: /^own$/ }],
+    // SBJACK: a jacking stiffener (engine/jacking.js girderSteps): the load, the bearing stiffener topics, the web panel at the jack, the jack's room
+    jk: [{ key: 'dem', title: 'Jacking load', ref: '3.4.3.1; owner rules', ids: /^(f|k|RD|RL|Rc|Rj)$/, res: /^(Rj|Rc)$/ },
+      { key: 'geo', title: 'Projecting width of the plates', ref: A + '6.10.11.2.2', ids: /^b$/ },
+      { key: 'det', title: 'Plate width and flange connection', ref: A + '6.10.11.2.1', ids: /^(bw|conn)$/ },
+      { key: 'brg', title: 'Bearing resistance', ref: A + '6.10.11.2.3', ids: /^(bEff|Apn|Rsb|Rsb\.ok)$/ },
+      { key: 'sec', title: 'Effective column section', ref: A + '6.10.11.2.4', ids: /^(strip|sEnd|Lw|A|I|rs)$/ },
+      { key: 'col', title: 'Axial resistance of the effective column', ref: A + '6.10.11.2.4, 6.9.4.1.1, 6.9.2.1', ids: /^(sl|Po|Pe|Pn|Pr|Pr\.ok)$/ },
+      { key: 'weld', title: 'Stiffener-to-web welds', ref: A + '6.13.3.2.4b, 6.13.3.4', ids: /^(weld|weld\.ok|wmin)$/ },
+      { key: 'web', title: 'Girder web shear at the jack', ref: A + '6.10.9', ids: /^(pn\.|V$)/, res: /^V$/ },
+      { key: 'hc', title: 'Room for the jack', ref: 'RIDOT BDM 2.4.2.3', ids: /^hc$/ },
+      { key: 'own', title: 'Owner requirements', ref: '', ids: /^own$/ }],
     pan: [{ key: 'geo', title: 'Panel geometry', ref: '', ids: /^d$/ },
       { key: 'dem', title: 'Demand: Strength I shear in the panel', ref: A + '6.10.9.3.1', ids: /^(pl|Vu|src|cd\.src)$/ },   // pl: sb-panel-eta PR
       { key: 'res', title: 'Nominal shear resistance', ref: A + '6.10.9.2, 6.10.9.3', ids: /^v\./ },
@@ -305,6 +350,7 @@
     if (R.stGov) gl.push([R.stGov.gov.ratio, `${esc(R.stGov.name)}: ${esc(R.stGov.gov.id)} ${tt(R.stGov.gov.title)}`, go('loc', R.stations.indexOf(R.stGov), R.stGov.gov.step), 'Stations']);
     if (R.tsGov) gl.push([R.tsGov.it.r, `${window.SBDSub.html(R.tsGov.it.loc)}: ${esc(R.tsGov.c.id)} ${tt(R.tsGov.c.title)}`, go('ts', R.tsGov.i, R.tsGov.it.step), 'Transverse stiffeners']);
     if (R.bsGov) gl.push([R.bsGov.it.r, `${window.SBDSub.html(R.bsGov.it.loc)}: ${esc(R.bsGov.c.id)} ${tt(R.bsGov.c.title)}`, go('bs', R.bsGov.i, R.bsGov.it.step), 'Bearing stiffeners']);
+    if (R.jkGov) gl.push([R.jkGov.it.r, `${window.SBDSub.html(R.jkGov.it.loc)}: ${esc(R.jkGov.c.id)} ${tt(R.jkGov.c.title)}`, go('jk', R.jkGov.i, R.jkGov.it.step), 'Jacking']);   // SBJACK
     const top = gl.reduce((a, b) => (!a || b[0] > a[0] ? b : a), null);
     h += `<section class="sec"><div class="secHead">Shear &amp; stiffeners: governing</div><div class="secBody"><p class="note">${R.what}</p>
       ${R.AR && R.AR.skV && R.AR.skV.on && R.AR.skV.spans.some(q => q.rV > 1) ? `<p class="note" id="sh-skewvx">The LL+IM shear at each station uses the shear skew correction tapered to 1.0 at mid-span (4.6.2.2.3c; Loads input tab, Distribution): g<sub>V</sub>(x), worked on the <a href="#" data-gotab="an">Analysis tab</a> (steps an.gVx). The reactions and the bearing stiffeners keep the support value.</p>` : ''}
@@ -337,24 +383,44 @@
       <div class="tscroll fx-list"><table class="tbl"><thead><tr><th class="lft">Bearing</th><th>R<sub>u</sub> (kip)</th><th>(R<sub>sb</sub>)<sub>r</sub> (kip)</th><th>P<sub>r</sub> (kip)</th><th>Welds R<sub>r</sub> (kip)</th><th>Ratio</th></tr></thead><tbody>
       ${R.BS.rows.map((r, i) => { const q = Math.max(r.Ru / r.Rsb, r.Ru / r.Pr, r.Ru / r.Rweld); return `<tr data-sh="bs:${i}" class="${S.sel && S.sel.k === 'bs' && S.sel.i === i ? 'sel' : ''}${R.bsGov && R.bsGov.i === i ? ' fx-gov' : ''}"><td class="lft">${esc(r.name)} (Type ${esc(r.type)})</td><td>${fmt(r.Ru, 1)}</td><td>${fmt(r.Rsb, 1)}</td><td>${fmt(r.Pr, 1)}</td><td>${fmt(r.Rweld, 1)}</td><td class="${cls(q)}">${fmt(q, 3)}</td></tr>`; }).join('')}
       </tbody></table></div><p class="note">Checks: ${R.bsC.map(c => `${esc(c.id)} ${tt(c.title)} (${esc(c.status)})`).join('; ')}.</p></div></section>`;
+    h += jackCard(R);
     // worked steps of the selection
     const sel = S.sel || { k: 'pan', i: 0 }; let title = '', list = [];
     if (sel.k === 'pan' && R.panels.rows[sel.i]) { const q = R.panels.rows[sel.i]; title = `panel ${fmt(q.p, 2)}–${fmt(q.q, 2)} ft`; list = stepsOf(R, 'pan', q); }
     else if (sel.k === 'loc' && R.stations[sel.i]) { const r = R.stations[sel.i]; title = r.name; list = stepsOf(R, 'loc', r); }
     else if (sel.k === 'ts' && R.TS && R.TS.rows[sel.i]) { const r = R.TS.rows[sel.i]; title = `${r.name} (Type ${r.type})`; list = stepsOf(R, 'ts', r); }
     else if (sel.k === 'bs' && R.BS.rows[sel.i]) { const r = R.BS.rows[sel.i]; title = `${r.name} (Type ${r.type})`; list = stepsOf(R, 'bs', r); }
+    else if (sel.k === 'jk' && R.jkC && R.JK.rows[sel.i]) { const r = R.JK.rows[sel.i]; title = `jacking at ${r.name}`; list = stepsOf(R, 'jk', r); }   // SBJACK
     if (list.length) { const SS = window.SharedSteps, an = R.AR ? ' <a href="#" class="sg-see" data-gotab="an">worked on the Analysis tab</a>' : '';
       /* SBNG (2026-11-24): the steps that a failing check links to, red with "NG" (ui/sub.js mark; display only): a station's check rows (GS11,
          GS16, GS18: c.step), the stiffener checks (tsC, bsC items: it.step); a panel has no check item: its ratio step (pn.ok) where the
          panel's ratio is above 1, as the Web panels table shows it red */
-      const SB_ = window.SBDSub, ST = SB_.stepSt(sel.k === 'loc' ? SB_.rows(R.stations[sel.i].checks) : sel.k === 'ts' ? SB_.items(R.tsC) : sel.k === 'bs' ? SB_.items(R.bsC)
+      const SB_ = window.SBDSub, ST = SB_.stepSt(sel.k === 'loc' ? SB_.rows(R.stations[sel.i].checks) : sel.k === 'ts' ? SB_.items(R.tsC) : sel.k === 'bs' ? SB_.items(R.bsC) : sel.k === 'jk' ? SB_.items(R.jkC)
         : sel.k === 'pan' ? [{ step: (list.find(q => /^pn\.ok$/.test(String(q.id))) || {}).id, st: (q => typeof q.r === 'number' && (!isFinite(q.r) || q.r > 1 + 1e-9) ? 'fail' : '')(R.panels.rows[sel.i]) }] : []);
       // "see" links (CLAUDE.md §6): the shears and reactions of the demand topics are worked on the Analysis tab when the analysis is the source
       // sb-panel-eta PR: a panel's and a station's V_u take the owner's η and m (γ in their steps): where they are worked
       const own = ' <a href="#" class="sg-see" data-gotab="loads" title="Loads &amp; LLDF tab, Owner load rules: steps own.eta, own.m">η and m: Loads &amp; LLDF tab (Owner load rules)</a>';
       h += `<section class="sec"><div class="secHead">Worked steps, ${esc(title)}</div><div class="secBody"><p class="note">Click a row above, or a location on the graphic, to show its work. AASHTO LRFD 10th Ed. (2024); E = 29,000 ksi. Topics in the order of the check: geometry, demands, intermediate values by sub-article, resistance, ratio.</p>
-        ${SS.groupsHTML(groups(sel.k, list), { open: S.open, item: s => stepLi(s, list, ST), see: t => (t.key === 'dem' && (sel.k === 'ts' || sel.k === 'bs') ? an : t.key === 'dem' && (sel.k === 'loc' || (sel.k === 'pan' && R.gm.dem)) ? an + own : '') })}</div></section>`; }
+        ${SS.groupsHTML(groups(sel.k, list), { open: S.open, item: s => stepLi(s, list, ST), see: t => (t.key === 'dem' && (sel.k === 'ts' || sel.k === 'bs' || sel.k === 'jk') ? an : t.key === 'dem' && (sel.k === 'loc' || (sel.k === 'pan' && R.gm.dem)) ? an + own : '') })}</div></section>`; }
     return h;
+  }
+
+  /* jackCard(R) (SBJACK, 2026-12-29): "Jacking for bearing replacement" of the results: the jack under the girder (JK1 to JK10, one bearing per
+     support), or where the end diaphragm method is worked, or that no provisions are chosen (an owner that requires them). Empty without the method
+     and without an owner rule, and for demands that are not this project's analysis. */
+  function jackCard(R) {
+    const J = R.JK, JO = window.SBDJacking; if (!J || (J.m === 'none' && !J.F.own)) return '';
+    const inp = '<a href="#" data-goto="stf">Stiffeners input tab</a>', nt = JO.note(J.C, J.F); let b = '';
+    if (J.m === 'none') b = `<p class="note">${esc(nt)} Chosen on the ${inp}.</p>`;
+    else if (J.m === 'dia') b = `<p class="note">${esc(nt)}</p><p class="note">The jacking load and the end diaphragm's flexure, shear, web, bolt and weld checks: <a href="#" data-gotab="cf">Diaphragms tab</a>, check CFE. Method and location: ${inp}.</p>`;
+    else if (!J.JS) b = `<div class="alert err">${J.errors.map(esc).join('; ')}</div>`;
+    else { const of = i => { let q = null; R.jkC.forEach(c => c.items.forEach(it => { if (it.step && it.step.startsWith(`jk${i}.`) && typeof it.r === 'number' && (it.st === 'pass' || it.st === 'fail') && (!q || it.r > q.r)) q = { r: it.r, id: c.id }; })); return q; }, w = R.jkC.find(c => c.id === 'JK1').items.some(it => it.st === 'warn');
+      b = `<p class="note">${esc(nt)} Inputs: ${inp}.${J.C.was ? ' The end diaphragm method was chosen, but the bracing is cross-frames (no diaphragm to jack under): the jack is under the girder.' : ''}</p>
+      ${w ? `<div class="alert"><b>Review:</b> the jacking load entered is less than the computed load (JK1).</div>` : ''}
+      <div class="tscroll fx-list"><table class="tbl"><thead><tr><th class="lft">Bearing</th><th>DL factored (kip)</th><th>LL factored (kip)</th><th>R<sub>j</sub> (kip)</th><th>(R<sub>sb</sub>)<sub>r</sub> (kip)</th><th>P<sub>r</sub> (kip)</th><th>Welds R<sub>r</sub> (kip)</th><th>Governing</th><th>Ratio</th></tr></thead><tbody>
+      ${J.rows.map((r, i) => { const s = J.JS.rows[i], q = of(i); return `<tr data-sh="jk:${i}" class="${S.sel && S.sel.k === 'jk' && S.sel.i === i ? 'sel' : ''}${R.jkGov && R.jkGov.i === i ? ' fx-gov' : ''}"><td class="lft">${esc(r.name)} (Type ${esc(r.type)})</td><td>${fmt(r.RD, 1)}</td><td>${fmt(r.RL, 1)}</td><td>${fmt(r.Rj, 1)}${r.ent != null ? ' (entered)' : ''}</td><td>${fmt(s.Rsb, 1)}</td><td>${fmt(s.Pr, 1)}</td><td>${fmt(s.Rweld, 1)}</td><td>${q ? esc(q.id) : '—'}</td><td class="${q ? cls(q.r) : ''}">${q ? rt3(q.r) : '—'}</td></tr>`; }).join('')}
+      </tbody></table></div><p class="note">Checks: ${R.jkC.map(c => `${esc(c.id)} ${tt(c.title)} (${c.status === 'na' ? 'no check' : c.status === 'warn' ? 'review' : esc(c.status)})`).join('; ')}.</p>`; }
+    return `<section class="sec" id="sh-jack"><div class="secHead">Jacking for bearing replacement</div><div class="secBody">${b}</div></section>`;
   }
 
   /* MDSW2 (2026-12-15, engineer's decision; CLAUDE.md §4): MassDOT LRFD Bridge Manual Part I 3.5.3.11 Case II, the sidewalk beams' shear in
@@ -394,14 +460,14 @@
         ${window.SharedSteps.groupsHTML(groups('loc', sel.steps).map(t => ({ ...t, key: 'c2-' + t.key, steps: t.steps.map(q => ({ ...q, id: 'c2-' + q.id })) })), { open: S.open, item: q => stepLi(q, sel.steps, ST) })}` : ''}
     </div></section>`;
   }
-  /* stepsOf(R, kind, o): the worked steps of a panel ('pan'), station ('loc'), transverse stiffener ('ts') or bearing ('bs'); with custom
+  /* stepsOf(R, kind, o): the worked steps of a panel ('pan'), station ('loc'), transverse stiffener ('ts'), bearing ('bs') or jacking ('jk', SBJACK); with custom
      demands the step that names them first ("Demands: entered (Custom)", custom demands PR) */
   function stepsOf(R, kind, o) {
-    const SB = window.SBDStiffeners, list = kind === 'ts' ? SB.transverseSteps(R.TS, o) : kind === 'bs' ? SB.bearingSteps(R.BS, o) : o.steps;
+    const SB = window.SBDStiffeners, list = kind === 'ts' ? SB.transverseSteps(R.TS, o) : kind === 'bs' ? SB.bearingSteps(R.BS, o) : kind === 'jk' ? window.SBDJacking.girderSteps(R.JK, o) : o.steps;
     if (!R.custom) return list;
     const CD = window.SBDCustomDemands, sup = R.gm.sup, k = kind === 'bs' ? sup.findIndex(x => (o.name || '').startsWith((x === 0 ? 'Abut. 1' : x === sup[sup.length - 1] ? 'Abut. 2' : `Pier ${sup.indexOf(x)}`) + ',')) : -1;
     return [CD.step('shear', R.custom, kind === 'pan' ? (o.p + o.q) / 2 : o.x != null ? o.x : 0, kind === 'bs' ? { sup: k } : kind === 'pan' ? { range: [o.p, o.q] } : null)].concat(list);
   }
 
-  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, render, build, stiffCount, TOPICS, groups, stepsOf, caseII, c2Card };   // MDSW2: caseII, c2Card
+  window.SBDShearUI = { fromAnalysis, ensure, inputs, onClick, onChange, jackCard, render, build, stiffCount, TOPICS, groups, stepsOf, caseII, c2Card };   // MDSW2: caseII, c2Card
 })();

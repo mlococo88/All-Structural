@@ -98,6 +98,9 @@
                   ecc, end, Rj, aj, eShape, eNb }, wind: { V, Kz, G, Cd }, mem: { top, bot, diag: { sec, b1, b2, t } }, conn: { d, gr, thr, n, s, e, tg },
                   user: { StrI, Con, Fat: { top, bot, diag } (kip) }, userMode: { StrI, Con: 'add' | 'replace' } (added 2026-11-01, optional: absent = 'add'), fatCat, sb: { on, full: 'auto' | 'yes' | 'no', Mu (kip-ft; '' = from the analysis), Cb,
                   bs, tsp }, weight: { mode: 'auto' | 'ovr' | 'off', allow (%), Wi, We (kip per frame) } } (engine/crossframes.js)
+                  -- added 2026-12-29 (SBJACK, optional) --
+     jacking: { m: 'none' | 'girder' | 'dia', x (in), traf: 'no', Rj (kip), hc (in), N (in), st: { np, bt, tp, c, sp, w, conn } } (engine/jacking.js: absent
+                  = the default method; crossframes.dia.end, .Rj and .aj keep their meaning)
                   -- added 2026-11-13 (SB-24, engineer decision SB-24; optional: absent = dia.shape in every bay, as before) --
                   crossframes.dia.grp: { '<bays of a bay depth group, 0-based, comma-separated, e.g. "0,4">': shape } (girder types whose bays
                   form two or more depth groups: the diaphragm shape of each group; a group without an entry, or an entry that is not a shape
@@ -801,6 +804,13 @@
         if (q.cope != null && !['yes', 'no', ''].includes(q.cope)) E(`${cp}.dia.cope`, 'Coped ends: yes or no.'); if (q.eCope != null && !['yes', 'no', ''].includes(q.eCope)) E(`${cp}.dia.eCope`, 'End diaphragm coped ends: yes, no or blank.');   // SBCOPE
         ['cT', 'cB', 'cL', 'cR'].forEach(k => { const v = q[k]; if (v != null && v !== '' && !Number.isNaN(v) && !(isNum(+v) && +v >= 0)) E(`${cp}.dia.${k}`, 'Cope dimensions must be zero or positive (or blank: auto).'); }); }
       ['StrI', 'Con'].forEach(k => { const v = (C.userMode || {})[k]; if (v != null && !['add', 'replace'].includes(v)) E(`${cp}.userMode.${k}`, 'Entered member forces: add to or replace the computed forces.'); }); }
+    // SBJACK (2026-12-29): jacking for bearing replacement (optional)
+    if (p.jacking != null) { const J = p.jacking || {}, s = J.st || {}, bk = v => v == null || v === '' || Number.isNaN(v), nm = (v, f, l) => { if (!bk(v) && !(isNum(+v) && +v >= 0)) E(`jacking.${f}`, `${l} must be a number of at least 0 (or blank).`); };
+      if (!bk(J.m) && !['none', 'girder', 'dia'].includes(J.m)) E('jacking.m', 'Jacking method: none, under the girder or under the end diaphragm.');
+      nm(J.x, 'x', 'Jacking: the distance from the bearing to the jack'); nm(J.Rj, 'Rj', 'The jacking load R_j'); nm(J.hc, 'hc', 'Jacking: the clear height'); nm(J.N, 'N', 'Jacking: the jack plate length');
+      [['bt', 'width'], ['tp', 'thickness'], ['c', 'clip'], ['sp', 'pair spacing'], ['w', 'weld size']].forEach(([k, l]) => nm(s[k], `st.${k}`, `Jacking stiffener ${l}`));
+      if (!bk(s.np) && !(Number.isInteger(+s.np) && +s.np >= 1)) E('jacking.st.np', 'Jacking stiffener pairs: a whole number of at least 1 (or blank).');
+      if (!bk(s.conn) && !['milled', 'cjp', 'fillet'].includes(s.conn)) E('jacking.st.conn', 'Jacking stiffener bottom connection: milled, CJP or fillet.'); }
     // added 2026-10-29 (field splices PR): the optional field splice inputs
     if (p.splices != null) { const Q = p.splices || {}, B = Q.bolts || {};
       if (!['0.875', '1', '1.125'].includes(String(B.d))) E('splices.bolts.d', 'Bolt diameter: 7/8, 1 or 1 1/8 in.');

@@ -33,7 +33,7 @@
 (function () {
   'use strict';
   const X_ = () => window.SharedDxf, DW = () => window.SBDDrawings;
-  const f0 = v => (+v).toFixed(0), f2 = v => (+v).toFixed(2);
+  const f0 = v => (+v).toFixed(0), f1 = v => (+v).toFixed(1), f2 = v => (+v).toFixed(2);
   const fPct = v => (+v).toFixed(1).replace(/\.0$/, '');   // SBSIMP (2026-12-02, display only): a percentage to 0.1, "2.5", "3" (the detail allowance)
   const frac = v => X_().frac(v), dIn = v => `${X_().frac(v)}"`, dFI = v => X_().fmtFtIn16(v), str = s => X_().str(s);   // DIM16 (2026-11-30): feet-inches to 1/16 in
   const PAPER = { D: [34, 22], B: [17, 11] };
@@ -626,6 +626,64 @@
         rows.push([g.label, supName(k, n), f2(st.DC1.R[k]), f2(st.DC2.R[k]), f2(st.DW.R[k]), f2(lp), f2(ln), ...(PL ? [f2(pl ? pl.max : 0)] : []), f2(mx), f2(mn) + (mn < 0 ? ' UPLIFT' : '')]); }); });
     return { cols: ['GIRDER', 'SUPPORT', 'DC1', 'DC2', 'DW', 'LL+IM MAX', 'LL+IM MIN', ...(PL ? ['PL'] : []), 'SERVICE MAX', 'SERVICE MIN'], rows,
       title: `UNFACTORED REACTIONS PER GIRDER (KIP; ANALYSIS TAB), WITH ITS OWN LOAD SHARES AND FACTORS. LL+IM INCLUDES THE DISTRIBUTION FACTOR AND DYNAMIC LOAD ALLOWANCE; ${PL ? 'PL: PEDESTRIAN LOAD, MAX., NO IMPACT; ' : ''}SERVICE = DC1 + DC2 + DW + LL+IM${PL ? ' + PL' : ''}.` };
+  }
+
+  /* ---------- jacking for bearing replacement (SBJACK, 2026-12-29; RIDOT BDM 2.4.2.3: the factored dead and live load reactions and the jacking
+     locations on the drawings; AASHTO LRFD 10th Ed. 2.5.2.3) ----------
+     The jack under the girder: the girder's end at each stiffener type used with the bearing, the jacking stiffener and the jack, and the section at
+     the jack; or the jacks under the end diaphragm between G1 and G2. The table: every line's factored reactions at the jacks (engine/jacking.js
+     lineLoads, each line's own analysis). C.ty: one stiffener type; C.part 'v': the views alone. Nothing is drawn for a project without a jacking method. */
+  const jackOn = C => { const J = window.SBDJacking, c = J ? J.cfg(C.P) : null; return c && c.m !== 'none' ? c : null; };
+  function jackTab(C) {
+    const J = window.SBDJacking, c = jackOn(C), F = J.factors(C.P, c), rows = [], n0 = C.G.nb;
+    C.G.girders.forEach(g => { const r = resOf(C, g), A = r && r.an; if (!A || !A.llR) return; J.lineLoads(C.P, A, g.i === 0 || g.i === n0 - 1, c, F).forEach(v => rows.push([g.label, v.name.toUpperCase(), ...(c.m === 'dia' ? [v.h === 1 ? '1' : '2'] : []), f1(v.RD), f1(v.RL), f1(v.Rj)])); });
+    return { cols: ['GIRDER', 'SUPPORT', ...(c.m === 'dia' ? ['JACKS'] : []), 'DEAD LOAD', 'LIVE LOAD', 'TOTAL Rj'], rows,
+      title: `FACTORED JACKING REACTIONS (KIP)${c.m === 'dia' ? ' AT EACH JACK' : ' AT THE JACK'}, ${F.own ? `STRENGTH I INCREASED BY 10%` : 'AASHTO LRFD 3.4.3.1'}` };
+  }
+  const jackTys = C => (C.G.sup.length > 2 && jackOn(C).m === 'girder' ? ['A', 'B'] : ['A']);
+  /* the notes as a block of blockPages */
+  function jackNotes(C) {
+    const J = window.SBDJacking, c = jackOn(C), F = J.factors(C.P, c), I16 = v => `${X_().frac(v)}"`;
+    return { t: 'notes', title: 'JACKING NOTES', wc: 90, lines: [`THE JACKING LOADS ARE FOR REPLACING THE BEARINGS ${F.open ? 'WITH THE BRIDGE OPEN TO TRAFFIC' : 'WITH THE BRIDGE CLOSED TO TRAFFIC'}, ALL GIRDERS OF A BEARING LINE JACKED TOGETHER (${str(F.cite).toUpperCase()}).`,
+      ...(c.Rj != null ? [`THE STEEL IS DESIGNED FOR A JACKING LOAD OF ${f1(c.Rj)} KIP AT EACH JACK, AS ENTERED.`] : []),
+      `THE CLEAR HEIGHT FOR THE JACK SHALL BE AT LEAST ${I16(J.DEF.hMin)}${c.hc ? ` (${I16(c.hc)} PROVIDED)` : ''}.`, 'THE BEAM SEATS, CAPS AND FOOTINGS SHALL BE DESIGNED FOR THESE LOADS AT THE JACK LOCATIONS WITH THE SUBSTRUCTURE.', 'JACKS, BEARING PLATES, BLOCKING AND THE JACKING PROCEDURE BY THE CONTRACTOR.',
+      ...(c.m === 'girder' ? ['THE JACKING STIFFENERS ARE NOT SHOWN ON THE GIRDER ELEVATIONS AND ARE NOT IN THE ESTIMATED QUANTITIES.'] : [])] };
+  }
+  function jack(D, C) {
+    const J = window.SBDJacking, c = jackOn(C), G = C.G, P = C.P, h = D.h, g0 = G.girders[0], Wmax = (isB(C) ? 14.75 : 31.75) * D.k, tb = D.layer('TABL', 7);
+    const ly = { g: D.layer('GRDR', 5), st: D.layer('GRDR-STIF', 30), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8), j: D.layer('TEMP-JACK', 6), x: D.layer('CFRM', 4) }, cl = D.ltype('CENTER');
+    const K = detKit(D, ly, h, true), I16 = K.I16, hs = c.hc || 8, room = c.hc ? `CLEAR ${I16(hs)}` : `${I16(J.DEF.hMin)} MIN. CLEAR`, i00 = D.mark();
+    const clr = (x, xr, y) => { D.dimV(ly.d, -hs, y, x, xr, ' '); D.text(ly.t, x + 0.6 * h, (y - hs) / 2 - 0.4 * h, 0.8 * h, room); };   // the clear height for the jack, its text beside the dimension
+    if (c.m === 'girder') {
+      const T = J.stTypes(P, c), B = ((G.stf || {}).bearing || {}).types || {};
+      jackTys(C).filter(ty => T[ty] && B[ty] && (!C.ty || C.ty === ty)).forEach(ty => { const s = DW().segAt(g0.segs, g0.bear[ty === 'A' ? 0 : 1]), t = T[ty], b = B[ty], tf = s.botT, D_ = s.D, yT = tf + D_, x = c.x, us = q => { const n = Math.max(1, Math.round(+q.np || 1)); return [...Array(n)].map((_, i) => (i - (n - 1) / 2) * (+q.sp || 12)); };
+        const nj = us(t), nb_ = us(b), ed = Math.max(4, +((G.stf.bearing || {}).ed) || 9), xl = ty === 'A' ? -ed : -(nb_[nb_.length - 1] + 14), xr = x + nj[nj.length - 1] + Math.max(14, D_ * 0.25), pl = `${nj.length > 1 ? `${nj.length} PAIRS` : 'ONE PAIR'} PL. ${I16(+t.bt)} x ${I16(+t.tp)}`;
+        // elevation: along the girder
+        { const i0 = D.mark(); DW().fills.scope(D, () => { [0, tf, yT, yT + s.topT].forEach(y => D.line(ly.g, xl, y, xr, y)); if (ty === 'A') D.line(ly.g, xl, 0, xl, yT + s.topT); else K.brk(xl, -0.5, xl, yT + s.topT + 0.5); K.brk(xr, -0.5, xr, yT + s.topT + 0.5);
+            nb_.forEach(u => D.rect(ly.st, u - b.tp / 2, tf, u + b.tp / 2, yT)); nj.forEach(u => D.rect(ly.st, x + u - t.tp / 2, tf, x + u + t.tp / 2, yT));
+            D.rect(ly.g, -5, -hs, 5, 0); D.rect(ly.j, x - 3.5, -hs, x + 3.5, -0.6); D.rect(ly.j, x - 5, -0.6, x + 5, 0); D.line(ly.g, xl - 4, -hs, xr, -hs);
+            D.line(ly.c, 0, -hs - 4 * h, 0, yT + s.topT + 2 * h, cl); D.line(ly.c, x, -hs - 4 * h, x, yT + s.topT + 2 * h, cl); D.dimH(ly.d, 0, x, -hs - 3 * h, -hs, '<>'); clr(xr + 3 * h, xr, 0);
+            D.text(ly.t, -0.4 * h, -hs - 5.2 * h, 0.8 * h, 'CL BEARING', 2); D.text(ly.t, x + 0.4 * h, -hs - 5.2 * h, 0.8 * h, 'CL JACK');
+            const xj = x + nj[nj.length - 1] + t.tp / 2; K.ldr([xj, tf + D_ * 0.62], [xr + 3 * h, tf + D_ * 0.62 + 2 * h], `JACKING STIFFENER, ${pl}`); K.ldr([x + 3.5, -hs * 0.75], [x + 3.5 + 3 * h, -hs - 2.5 * h], 'JACK, BY THE CONTRACTOR');
+            K.put(i0, D.k, `GIRDER AT THE JACK, ${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}`, [`JACK ${I16(x)} IN FRONT OF THE BEARING CENTERLINE. BEARING STIFFENER TYPE ${ty} AS IN THE BEARING STIFFENER DETAILS.`]); }); }
+        // section at the jack
+        { const i0 = D.mark(), bt = +t.bt, w = +t.w || J.DEF.w, cp = +t.c || 0; DW().fills.scope(D, () => { D.rect(ly.g, -s.botB / 2, 0, s.botB / 2, tf); D.rect(ly.g, -s.tw / 2, tf, s.tw / 2, yT); D.rect(ly.g, -s.topB / 2, yT, s.topB / 2, yT + s.topT);
+            [-1, 1].forEach(sg => { const xi = sg * s.tw / 2, xo = sg * (s.tw / 2 + bt); D.pline(ly.st, [[xi, tf + cp], [xi + sg * cp, tf], [xo, tf], [xo, yT], [xi + sg * cp, yT], [xi, yT - cp]], true); });
+            D.rect(ly.j, -3.5, -hs, 3.5, -0.6); D.rect(ly.j, -5, -0.6, 5, 0); D.line(ly.g, -s.botB / 2 - 6, -hs, s.botB / 2 + 6, -hs); D.line(ly.c, 0, -hs - 2 * h, 0, yT + s.topT + 2 * h, cl);
+            K.dH(ly.d, s.tw / 2, s.tw / 2 + bt, yT + s.topT + 3 * h, yT, I16(bt)); K.weld([s.tw / 2 + w / 3, tf + D_ * 0.55], [s.tw / 2 + bt + 4 * h, tf + D_ * 0.55 + 3 * h], w, true, 'TYP.');
+            K.put(i0, D.k, `SECTION AT THE JACK, ${ty === 'A' ? 'ABUTMENTS' : 'PIERS'}`, [`JACKING STIFFENER ${pl}${nj.length > 1 ? ` @ ${I16(+t.sp || 12)}` : ''}, ${{ cjp: 'CJP GROOVE WELDED TO THE BOTTOM FLANGE', fillet: 'FILLET WELDED TO THE BOTTOM FLANGE: NOT PERMITTED BY AASHTO LRFD 6.10.11.2.1' }[t.conn] || 'MILLED TO BEAR ON THE BOTTOM FLANGE'}, ${I16(w)} FILLET WELDS TO THE WEB.`]); }); } }); }
+    else { const CF = window.SBDCrossframes, q = CF.cfDiaEnd({ ...CF.DEF.dia, ...((P.crossframes || {}).dia || {}) }), X = CF.cfDiaSec(q), s = DW().segAt(g0.segs, g0.bear[0]), sp = (G.ys[1] - G.ys[0]) * 12, tf = s.botT, yT = tf + s.D, yb = tf + (s.D - X.d) / 2, aj = c.aj, gp = CF.cfDiaGap ? CF.cfDiaGap(q) : 1, gap = gp > 0 ? gp : 1, i0 = D.mark();
+      DW().fills.scope(D, () => { [0, sp].forEach(x => { D.rect(ly.g, x - s.botB / 2, 0, x + s.botB / 2, tf); D.rect(ly.g, x - s.tw / 2, tf, x + s.tw / 2, yT); D.rect(ly.g, x - s.topB / 2, yT, x + s.topB / 2, yT + s.topT); D.rect(ly.g, x - 6, -hs, x + 6, 0); D.line(ly.c, x, -hs - 4 * h, x, yT + s.topT + 2 * h, cl); });
+        D.rect(ly.x, gap, yb, sp - gap, yb + X.d); [yb + X.tf, yb + X.d - X.tf].forEach(y => D.line(ly.x, gap, y, sp - gap, y));
+        [aj, sp - aj].forEach(x => { D.rect(ly.j, x - 3.5, -hs, x + 3.5, yb - 0.6); D.rect(ly.j, x - c.N / 2, yb - 0.6, x + c.N / 2, yb); }); D.line(ly.g, -s.botB / 2 - 8, -hs, sp + s.botB / 2 + 8, -hs);
+        K.dH(ly.d, 0, aj, -hs - 3 * h, -hs, I16(aj)); K.dH(ly.d, sp - aj, sp, -hs - 3 * h, -hs, I16(aj)); K.ldr([aj + 3.5, -hs * 0.4], [sp / 2 - 6 * h, -hs - 5 * h], 'JACKS, BY THE CONTRACTOR'); K.ldr([sp / 2, yb + X.d], [sp / 2 + 3 * h, yb + X.d + 4 * h], `END DIAPHRAGM ${str(X.nm_).toUpperCase()}`);
+        clr(sp + s.botB / 2 + 5 * h, sp - aj, yb);
+        K.put(i0, D.k, 'JACKS AT THE BEARING LINE (G1 TO G2)', [`A JACK UNDER THE END DIAPHRAGM ${I16(aj)} FROM EACH GIRDER, ON A PLATE ${I16(c.N)} LONG. THE JACKS IN EVERY BAY ALIKE.`]); }); }
+    K.layout(0, Wmax);
+    if (C.part === 'v') return; const b = D.bbox(i00), N = jackNotes(C);
+    const i1 = D.mark(), y1 = DW().notes(D, ly.t, b[0], b[1] - 3 * h, N.title, N.lines, N.wc), q = jackTab(C);
+    if (q.rows.length) { const xn = D.bbox(i1)[2] + 5 * h, i2 = D.mark(); DW().table(D, tb, xn, b[1] - 3 * h, q.cols, q.rows, q.title);   // the table beside the notes, under them where it does not fit there
+      if (D.bbox(i2)[2] - b[0] > Math.max(Wmax, b[2] - b[0])) { D.E.length = i2; DW().table(D, tb, b[0], y1 - 1.5 * h, q.cols, q.rows, q.title); } }
   }
 
   /* ---------- fatigue and fracture (dxfFat) ---------- */
@@ -1448,8 +1506,8 @@
          corner over the title block left free. Texts keep their size on paper at every scale (0.125 in);
        - each part is drawn at its own scale, then scaled to the sheet's plot scale (scaleEnts: sizes on paper unchanged), as CAD-3 did. */
   const setOf = id => /^(gsec|diag|summ|fat)/.test(id) ? 'D' : 'P';
-  const CAPS = { tgir: 16, oh: 12, bs: 6, ts: 8, sc: 8, std: 8, wt: 12, gsec: 12 };
-  const FAM = [/^plan/, /^(erect|reac)/, /^elev/, /^(sec|tgir)/, /^spl/, /^(oh|bs|cf|ts|wt|sc$|std)/, /^gsec/, /^diag/];
+  const CAPS = { tgir: 16, oh: 12, bs: 6, jack: 12, ts: 8, sc: 8, std: 8, wt: 12, gsec: 12 };
+  const FAM = [/^plan/, /^(erect|reac)/, /^elev/, /^(sec|tgir)/, /^spl/, /^(oh|bs|jack|cf|ts|wt|sc$|std)/, /^gsec/, /^diag/];
   function scaleEnts(D, i0, f) { for (let i = i0; i < D.E.length; i++) { const e = D.E[i]; e.pts.forEach(p => { p[0] *= f; p[1] *= f; }); if (e.pp) e.pp.forEach(p => { p[0] *= f; p[1] *= f; });
     if (e.r != null) e.r *= f; if (e.hh != null) e.hh *= f; if (e.t === 'DIM' && e.k != null) e.k *= f; } }
   /* groupBy(gs, key, tol): the items of gs in groups of the same key(g), numbers within tol of the group's first */
@@ -1535,6 +1593,7 @@
       if (id === 'sc') return U([pt(S.fn, { ...S.c, noTable: true, tabRef: /^GIRDERS? .* ELEVATION/ }, 3, cap)]);
       if (id === 'oh') return U([pt(S.fn, { ...S.c, wrap: true }, 4, cap)]);
       if (id === 'bs') return (G.sup.length > 2 ? ['A', 'B'] : ['A']).filter(ty => G.stf.bearing.types[ty]).flatMap(ty => U([pt(bs, { ty, only: 'main' }, 4, cap), pt(bs, { ty, only: 'end' }, 4)]));
+      if (id === 'jack') return U(orParts(pt(S.fn, S.c, 4, 12), () => [pt(S.fn, { ...S.c, part: 'v' }, 4, 12), [jackNotes(C), jackTab(C)]]));   // SBJACK
       if (id === 'cf' && G.cf.dia) return U([...(cfGroups(C.P) || [null]).map((q, i) => pt(cf, { part: 'el', ...(q ? { cfg: i } : {}) }, 8, 16)), ...'ABCD'.split('').map(x => pt(cf, { part: 'det', only: x }, 16))]);
       if (id === 'std') { const n = std(D2, { ...C, det: 0 }), one = [...Array(n + 1)].map((_, i) => ({ id, ids: [id], title: i ? 'STANDARD DETAILS' : 'STAGING NOTES', S, parts: [pt(std, { det: i }, 6, cap)] })); return [...one.slice(1), one[0]]; }   // each standard detail by itself, the staging notes last
       if (S.V) return U([...S.V.secs.map(q => pt(D_ => gsecViews(D_, { ...S.V, secs: [q] }), {}, 4, cap)), ...S.bl.map(b => P1((D_) => blockDraw(D_, b, 0, 0)))], { title: S.title.replace(/ \(1 OF \d+\)$/, '') });
@@ -1714,6 +1773,7 @@
     if (G.deck.ohL > 0) add('oh', 'DECK OVERHANG', FS(overhang), {}, 4); else skip('DECK OVERHANG', 'NO LEFT DECK OVERHANG');
     if (((G.stf || {}).bearing || {}).types) { const bT = G.stf.bearing.types, tys = (G.sup.length > 2 ? ['A', 'B'] : ['A']).filter(k => bT[k]);   // BSDET: paper B, two sheets per stiffener type
       if (B && tys.length) addParts('bs', 'BEARING STIFFENER DETAILS', tys.flatMap(ty => [{ fn: bs, c: { ty, only: 'main' } }, { fn: bs, c: { ty, only: 'end' } }]), 4); else add('bs', 'BEARING STIFFENER DETAILS', bs, {}, 4); } else skip('BEARING STIFFENER DETAILS', 'NO BEARING STIFFENER TYPES');
+    if (jackOn(C)) { const t = 'JACKING FOR BEARING REPLACEMENT'; if (B && !((fitK(jack, {}, 4) || Infinity) <= 16)) addParts('jack', t, [...jackTys(C).map(ty => ({ fn: FS(jack), c: { ty, part: 'v' } })), ...tabFn([jackNotes(C), ...(jackTab(C).rows.length ? [jackTab(C)] : [])])], 4); else add('jack', t, FS(jack), {}, 4); }   // SBJACK
     // DIADET: paper B, the diaphragm elevations, then the enlarged connection views two to a sheet (at half their paper D scales)
     if (window.SBDCrossframes && G.nb > 1) { if (B && G.cf.dia) addParts('cf', 'DIAPHRAGM DETAILS', cfPartsB(), 4); else add('cf', G.cf.dia ? 'DIAPHRAGM DETAILS' : 'CROSS-FRAME DETAILS', cf, {}, 4); } else skip('CROSS-FRAME DETAILS', 'ONE GIRDER');
     if (G.girders.some(g => g.cps.length || g.stiff.length)) add('ts', 'STIFFENER AND CONNECTION PLATE DETAILS', ts, {}, 4); else skip('STIFFENER AND CONNECTION PLATE DETAILS', 'NO CONNECTION PLATES OR STIFFENERS');
