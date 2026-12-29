@@ -3877,3 +3877,27 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
 - This tool already took fractions (SPFR, above). `numParse()` is now `SharedFraction.parse` (the same rules), and its fields are left out of the script, which they do not need: `SharedFraction.fields({ not: '.numF' });`. The list tables take a pasted fraction.
 - No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
+
+## 2026-12-29 — PR: claude/spc-fea — finite element torsion and shear, with a checkbox (SPFEA)   [CALC]
+- **Why:** engineer, 2026-12-29: "let's go ahead and do everything you suggested, but let's be sure to add a checkbox for whether or not to go with the finite element analysis or just a simplified analysis."
+- **Checkbox** (Section, Torsion and Stresses tabs; `M.settings.fea`): on = J, C_w, the shear centre and what follows from them (r̄_o, H, r_ts, β_x) from the finite element analysis; off = the simplified thin-wall method, unchanged. **A project saved before has no `fea` and opens with it off: no saved result moves.** A new project starts with it on. A, I, S, Z, the stress from P and M, and the shear flow at the connections do not depend on it.
+- **Engine:** new `shared/section-fea.js` (`window.SharedSectionFea.analyze`; `fixlog/shared-section-fea.md`). In the page engine: `feaApply()` (called at the end of `analyze()` when `settings.fea`), `feaFillets()` (root fillets of W, M, HP, WT, MT and L: r = k_des − t_f, or the radius that gives the AISC A where the first would exceed it by over 1 %), `feaThroat()`. The thin-wall values stay in `R.tors.fe.tw` and are shown beside the new ones.
+- **Joints between touching parts** (Torsion tab): joined along the whole contact (default) / welded along the edges / not joined. "Edges" joins a strip as wide as the weld throat a at each open edge: a entered, else 0.707 w of the weld entered on the Q & shear flow tab, else 0.707 × the minimum fillet weld of AISC 360-16 Table J2.4. Saved as `contacts.edge = { key: a or null }`, only when used; `contacts.off` keeps its meaning.
+- **Stresses tab:** V_x, V_y (the same as on the Q & shear flow tab) and a torque T (`stress.T`, saved only when entered): shear, normal and von Mises stress over the section, largest values per part. Restrained-warping stresses are not included.
+- **Also:** pictures (shear stress from torsion, warping, mesh and joints), worked steps with the numbers, a check on a coarser mesh and of the mesh's area and I; the Report section, the reference and the Method text; Validation group 21.
+
+**Governing provision:** none for J, C_w and the shear centre (elasticity: St. Venant torsion; W. D. Pilkey, *Analysis and Design of Elastic Beams*, 2002, Ch. 5 and 6). AISC 360-16 Table J2.4 only for the default weld size of an "edges" joint.
+
+**Before (off) → after (on), hand checks**
+| Section | J off | J on | Check |
+|---|---|---|---|
+| Plate 12 × 1 | 3.790 (Roark) | 3.79 | bt³/3 (1 − 0.63 t/b) = 4 × 0.9475 = 3.790 |
+| W14X90 | 3.837 | 4.07 | AISC v16.0: 4.06 |
+| Two plates 12 × 1, face to face, joined | 32.0 less end effect | 28.6 | one plate 12 × 2: 12 × 8/3 × (1 − 0.63/6) = 28.64 |
+| The same, not joined | 7.58 | 7.58 | 2 × 3.79 |
+| W21X62 + PL 7 × 1/2 on the flange | 4.410 | 4.46 joined, 4.34 edges welded, 2.12 not joined | — |
+| W14X90, warping at the flange tips | — | 48.1 in² | AISC W_no = 48.2 in² |
+
+Against an independent finite element program (28 sections): J within 0.3 %, C_w within 0.7 %. All 1,660 AISC shapes mesh and solve; J of W and WT shapes within 2 % of the table.
+
+**Tests:** `tests/engine/section-fea.test.mjs` (closed forms, the pinned reference values, equilibrium, joints, AISC, "off" identical to before), `tests/smoke/spc-fea.mjs`. `tests/smoke/list-input.mjs` compares this tool with the option off.

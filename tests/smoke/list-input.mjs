@@ -298,7 +298,7 @@ TOOLS.gusset = {   // Gusset Plate Rating: members[i].fast.g, saved as text ("3.
 };
 TOOLS.secprop = {   // Section Property Calculator: library "Tags" (LIBF.tags text, split at commas into the entry's tags array on save)
   file: 'Section Property Calculator.html', a: 'ee4f542', values: 'crane, runway, W21', expect: '[["crane","runway","W21"]]',
-  setup: async p => { await p.waitForTimeout(2500); await p.evaluate(() => showInTab('tpl')); await p.waitForTimeout(400); },
+  setup: async p => { await p.waitForTimeout(2500); await p.evaluate(() => { if ('fea' in M.settings) { delete M.settings.fea; delete M.settings.feaHoles; fullRebuild(); } showInTab('tpl'); }); await p.waitForTimeout(400); },   // SPFEA (2026-12-29): compared with the finite element option off, as the reference
   typeOld: async (p, v) => { await p.fill('[data-fkey="lib_tags"]', v); await p.click('#spcLib button.primary'); },
   typeNew: async (p, v) => { await fillTable(p, '.libTagsHost', v); await p.click('#spcLib button.primary'); },
   saved: p => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem(LS_LIB) || '{"entries":[]}').entries.map(e => e.tags))),
@@ -306,7 +306,7 @@ TOOLS.secprop = {   // Section Property Calculator: library "Tags" (LIBF.tags te
     await p.waitForTimeout(800);
     return p.evaluate(() => {
       const lib = JSON.parse(localStorage.getItem(LS_LIB) || 'null'); if (lib) (lib.entries || []).forEach(e => { delete e.id; delete e.created; delete e.modified; (e.parts || []).forEach(q => delete q.id); }); if (lib) delete lib.exported;
-      const strip = id => { const k = document.getElementById(id).cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.libTagsHost,.hint').forEach(x => x.remove()); return k.innerText; };   // SPRV (2026-12-29): hints (.hint, help text) are not compared
+      const strip = id => { const k = document.getElementById(id).cloneNode(true); k.querySelectorAll('[data-sli],.spPopBtn,.spPopBar,script,style,.libTagsHost,.hint').forEach(x => x.remove()); k.querySelectorAll('.chkRow').forEach(x => { if (/^Finite element analysis/.test(x.textContent)) x.remove(); }); return k.innerText; };   // SPRV (2026-12-29): hints (.hint, help text) are not compared
       const noId = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'id' || k === 'created' || k === 'modified' ? undefined : x)));   // ids and times are made per run
       let t = JSON.stringify({ M, R }); (M.parts || []).forEach((pt, i) => { t = t.split(pt.id).join('PART' + i); });
       const mr = noId(JSON.parse(t));
