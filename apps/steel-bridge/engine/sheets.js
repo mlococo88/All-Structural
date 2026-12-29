@@ -651,7 +651,7 @@
   function overhang(D, C) {
     const G = C.G, h = D.h, o = { ...((window.SBDConstr || {}).OH_DEF || {}), ...((C.P.constr && C.P.constr.oh) || {}) }, s = G.girders[0].segs[0], dk = G.deck;
     const ly = { g: D.layer('GRDR', 5), dk: D.layer('DECK', 7), br: D.layer('TEMP-BRKT', 6), d: D.layer('DIMS', 7), t: D.layer('ANNO-TEXT', 7), c: D.layer('CNTR', 8) }, cl = D.ltype('CENTER');
-    const tf = { b: s.topB, t: s.topT }, bf = { b: s.botB, t: s.botT }, tw = s.tw, Dm = s.D, ts = Math.max(dk.tdeck || 0, dk.ts), hh = dk.haunch, oh = dk.ohL * 12, a = +o.a || 36, hb0 = +o.hb || 54, hbM = hh + tf.t + Dm, hb = Math.min(hb0, hbM), tX = dk.tX > 0 ? dk.tX : 0;
+    const tf = { b: s.topB, t: s.topT }, bf = { b: s.botB, t: s.botT }, tw = s.tw, Dm = s.D, ts = Math.max(dk.tdeck || 0, dk.ts), hh = dk.haunch, oh = dk.ohL * 12, a = +o.a || 36, HB = window.SBDConstr && window.SBDConstr.hbUse ? window.SBDConstr.hbUse({ deck: { haunch: hh } }, { segments: G.girders[0].segs }, { hb: +o.hb || 54 }) : { ent: +o.hb || 54, lim: hh + tf.t + Dm }, hb0 = HB.ent, hbM = HB.lim, hb = Math.min(hb0, hbM), tX = dk.tX > 0 ? dk.tX : 0;
     // SBSHT (2026-12-29): the deck at its total thickness (was: the structural slab inside, the bracket tab's overhang thickness at the edge, the top sloping
     // between), a thickened overhang below it to the flange tip (tX); the bracket from the deck soffit, hb down to its foot on the web, at most the bottom of the web
     const iO = D.mark(); D.rect(ly.g, -tf.b / 2, -tf.t, tf.b / 2, 0); D.rect(ly.g, -tw / 2, -tf.t - Dm, tw / 2, -tf.t); D.rect(ly.g, -bf.b / 2, -tf.t - Dm - bf.t, bf.b / 2, -tf.t - Dm);
@@ -664,7 +664,7 @@
     // CAD-5 (2026-12-13): paper B (0.125 in text), the design loads note in lines 9 in wide (one line was 13.4 in), the CHECK note raised by its added lines
     const dl = `DESIGN LOADS (CONSTRUCTIBILITY TAB): DECK ${f2(+o.tOH || ts + tX)} IN., FORMS ${(+o.qForm || 0).toFixed(3)} KSF, SCREED ${(+o.wScreed || 0).toFixed(3)} KLF, RAIL ${(+o.wRail || 0).toFixed(3)} KLF, WALKWAY ${(+o.wWalk || 0).toFixed(3)} KLF, CONSTR. LL ${(+o.qCL || 0).toFixed(3)} KSF, FINISHING MACHINE ${f2(+o.Pfm || 0)} KIP. BRACKETS BY THE CONTRACTOR.`;
     const wW = isB(C) ? 9 * D.k : C.wrap ? Math.max(9 * D.k, oh + 48) : 0, DL = wW ? wrapLines(dl, D.th ? D.th(0.8 * h) : 0.8 * h, wW) : [dl], up = (DL.length - 1) * 1.3 * (D.th ? D.th(0.8 * h) : 0.8 * h);
-    if (hb0 > hbM + 1e-6) { const fl = D.layer('ANNO-FLAG', 1), t = `CHECK: THE BRACKET VERTICAL PROJECTION ON THE CONSTRUCTIBILITY TAB (hb = ${dFI(hb0)}) EXCEEDS THE DEPTH FROM THE DECK SOFFIT TO THE BOTTOM OF THE WEB (${dFI(hbM)}); BRACKET SHOWN AT THE BOTTOM OF THE WEB. UPDATE hb AND RECHECK.`;
+    if (hb0 > hbM + 1e-6) { const fl = ly.t, t = `BRACKET VERTICAL PROJECTION hb LIMITED TO THE DEPTH FROM THE DECK SOFFIT TO THE BOTTOM OF THE WEB (${dFI(hbM)}), AS IN THE CONSTRUCTIBILITY CHECK; ${dFI(hb0)} ENTERED.`;   // SBHB (2026-12-29): the check takes the same limit (was a red CHECK note: the check used the entered hb)
       if (!wW) D.text(fl, -oh, hh + ts + 9 * h, h, t);
       else { const L = wrapLines(t, h, wW); L.forEach((q, i) => D.text(fl, -oh, hh + ts + 9 * h + up + (L.length - 1 - i) * 1.4 * h, h, q)); } }   // SBELB: paper B, in lines 9 in wide (one line was 16.5 in, wider than the sheet's drawing area at every scale)
     DL.forEach((q, i) => D.text(ly.t, -oh, hh + ts + 5.4 * h + up - i * 1.3 * (D.th ? D.th(0.8 * h) : 0.8 * h), 0.8 * h, q));

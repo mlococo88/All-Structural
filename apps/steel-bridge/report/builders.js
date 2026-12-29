@@ -786,7 +786,8 @@
     if (all) subs.push(sub('every', 'Every other location', rows.filter(r => !gset.has(r)).flatMap(r => [gsteps('SBDConstrUI:x', sc(r), window.SBDConstrUI.stepsOf(R, r), { lazy: true, title: `${at(r, 2)}${r.alt ? `, ${sgn(r)}-moment case` : ''}: ${r.gov.id}, ratio ${f(r.gov.ratio, 3)}` }),
       ...(r.alt ? [gsteps('SBDConstrUI:x', sca(r), window.SBDConstrUI.stepsOf(R, r.alt), { lazy: true, title: `${at(r, 2)}, ${sgn(r.alt)}-moment case (not governing): ${r.alt.gov.id}, ratio ${f(r.alt.gov.ratio, 3)}` })] : [])])));
     if (R.oh && !(R.oh.errors && R.oh.errors.length)) { const O = R.oh;
-      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
+      const hbT = O.p.hbQ && window.SBDConstr.hbText(O.p.hbQ);   // SBHB (2026-12-29): the bracket height used
+      subs.push(sub('oh', 'Overhang brackets: flange lateral bending (exterior girder, OH1–OH5)', [...(hbT ? [note(hbT)] : []), kv([['$w_{u}$', `${f(O.wu, 4)} kip/ft`], ['$F_{\\ell}$ / $P_{\\ell}$', `${f(O.Fl, 4)} kip/ft / ${f(O.Pl, 3)} kip`, O.rows[0] ? K(oc(O.rows[0]), 'oh.Fl') : null]]),
         tbl(['Location', '$M_{u}$ (kip-ft)', '$M_{\\ell}$ (kip-in)', 'Governing', 'Ratio'], O.rows.map(o => [o.name, N(o.Mu, 1), N(o.Ml, 1), o.gov.id, R3(o.gov.ratio, K(oc(o), o.gov.step))])),
         ...O.rows.map(o => [checksTbl(o, oc(o)), gsteps('SBDConstrUI:x', oc(o), o.steps, { title: o.name })]).flat()])); }
     return { title: 'Constructibility (deck placement, 6.10.3)', subs };
