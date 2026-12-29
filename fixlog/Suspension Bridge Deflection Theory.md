@@ -236,3 +236,9 @@ New tool. One main cable and the stiffening truss it carries (2D), three spans (
 - **When it matters elsewhere:** very flexible trusses or short spans. Example with I/10 (λ 61 ft): still nothing. I/20 (λ 43 ft): shear up to +12.3 % (main-span ends), moment +5.9 % near the supports, diagonals +12.4 %, end chords +13.4 %.
 - **How verified:** engine tests: 29 passed (two new: the hanger against an independent infinite-beam influence line at 25, 50 and 100 ft; envelopes against the brute-force scan with truck and lane loading, example and a 400 ft bridge). HL-93: every envelope, member, reaction and hanger value identical to before on four bridges. Smokes listed in the PR.
 - **Saved data (§5):** none (`view.hs`, a view setting, absent = lane loading). **Other copies:** none.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

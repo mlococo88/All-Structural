@@ -214,3 +214,9 @@ Engineer confirmed the MCB5 build ran end to end in Civil NX ("That worked"), th
   3. HL-93, one lane, simple span (DF 1, MPF 1): 30 ft midspan M 397.00 / 504.25 k-ft (table 397.0 / 504.3), end V 59.20 / 75.57 k (59.2 / 75.6); 100 ft M 2320.00 / 2821.60 (2320.0 / 2821.6), V 97.28 / 118.82 (97.3 / 118.8), without / with IM 33 %. **Match** to the table's rounding.
 - No difference found: no [CALC] item. Not covered: continuous-span HL-93 envelopes (negative moment with the 90 % two-truck case, AASHTO 3.6.1.3.1): no published continuous-span table was readable; the pending item stays open for it and for a MIDAS-run comparison.
 - **Formulas, factors, units, code references, saved data:** none changed.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="../../shared/fraction-input.js"></script>` in the head, before the app's own scripts.
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

@@ -304,6 +304,8 @@ node tests/smoke/standard-save.mjs [--shots <dir>]
 # opens"; suppressed with a fresh unpulled hand-off, a URL #hash and print; GitHub-only projects (mock GitHub); 390 px; 0 console errors. ~2 min
 node tests/smoke/start-chooser.mjs [--shots <dir>]
 
+# Fractions typed or pasted in number fields (shared/fraction-input.js, FRAC): a page of its own, a list table, then a few tools. ~1.5 min
+node tests/smoke/fraction-entry.mjs [--part 1|2] [--tool <file>,…] [--max <n>]
 # Section Property Calculator: typed fractions in every kind of number field, overlapping holes, crossing polygon, Report sections with loads. ~10 s
 node tests/smoke/spc-entry.mjs
 # Home page (tools.html, SPLA): every tool link and pending log named on the page exists; filter; recent projects (order, days, links); the

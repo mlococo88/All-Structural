@@ -316,3 +316,8 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   (the project has separate Interior and Exterior types, so the calculation change of SBPOS does not reach it).
 - **Change (`TOOLS.sbridge.base`):** `'8f29f1126a'` (was `'c586e3ed07'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
+
+## 2026-12-29 — PR: claude/fraction-input — a pasted fraction goes in as its decimal (FRAC)
+- **Where:** `mount()` → `insert()`. **Before:** `rows[ri][c + j] = v;` **After:** `rows[ri][c + j] = W.SharedFraction && isNumCol(cols[c + j]) ? W.SharedFraction.toDecimal(v) : v;`
+- A column 1/4, 2 1/2, 7 pasted from Excel is 0.25, 2.5, 7 (before: "Not a number", or "Read as 1"). Text columns, and pages that do not load `shared/fraction-input.js`, are as before. A fraction typed in a cell: `shared/fraction-input.js`.
+- Check: `tests/smoke/fraction-entry.mjs --part 1` (Shear and Moment Diagrams, Custom x).

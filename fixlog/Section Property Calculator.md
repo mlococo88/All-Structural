@@ -3870,3 +3870,10 @@ Bold: positive (overstated, unconservative) for every shape of the family. ST, W
 - **Governing provision:** none (section geometry; AISC Shapes Database v16.0 for the comparison).
 - **Tests:** new `tests/engine/spc-review.test.mjs` (three sections pinned to the finite element values, the hole and polygon checks, all S, C and MC shapes, `numParse`) and `tests/smoke/spc-entry.mjs`; `decimal-entry.mjs --tool secprop`, `spc-drawings`, `spc-popout`, `spc-report-pdf`.
 - **Other copies:** none in this tool. The same "/" problem is in the number fields of about 20 other tools (`PENDING.md`).
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
+- This tool already took fractions (SPFR, above). `numParse()` is now `SharedFraction.parse` (the same rules), and its fields are left out of the script, which they do not need: `SharedFraction.fields({ not: '.numF' });`. The list tables take a pasted fraction.
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.

@@ -43,7 +43,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
     const k0 = (BR().cells(P)[0] || {}).k, C = k0 != null ? AD().conc(P, k0, Object.assign({}, o, { vars: Object.assign({}, o.vars, { conc: 'auto' }), fcLo: NaN, fcHi: NaN })) : null;
     const opt = (cur, list) => list.map(([x, t]) => `<option value="${esc(x)}"${String(cur) === String(x) ? ' selected' : ''}>${esc(t)}</option>`).join('');
     const sel = (id, lbl, cur, list) => `<div class="fRow"><label for="ad_${id}">${lbl}</label><select id="ad_${id}" data-ad="${id}">${opt(cur, list)}</select></div>`;
-    const numF = (id, lbl, cur, unit, ph) => `<div class="fRow"><label for="ad_${id}">${lbl}</label><input type="text" id="ad_${id}" data-ad="${id}" value="${esc(cur)}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit || ''}</span></div>`;
+    const numF = (id, lbl, cur, unit, ph) => `<div class="fRow"><label for="ad_${id}">${lbl}</label><input type="text" inputmode="decimal" id="ad_${id}" data-ad="${id}" value="${esc(cur)}"${ph != null ? ` placeholder="${esc(ph)}"` : ''}><span class="unit">${unit || ''}</span></div>`;
     const busy = S.running;
     return `<p class="note"><a href="#" data-adout="1">Results: Auto design output tab</a> (the candidates of each span, the governing check of each, Apply).</p>
       <section class="sec"><div class="secHead">Auto design: settings</div><div class="secBody">
@@ -79,7 +79,7 @@ table.ad-tbl tr.ad-sel td{background:#FEF9C3;} table.ad-tbl tr.ad-cur td{font-st
     ['drape', 'Each draped strand, extra', '$'], ['hd', 'Each hold-down point (two per girder with draped strands)', '$'], ['deb', 'Debond sheathing, $/ft', '$/ft'], ['girder', 'Per girder: shipping and erection', '$']];
   const costHtml = a => { const c = (a && a.cost) || {};
     return `<p class="note"><b>Cost model</b> (objective Least cost; saved with the project; the same prices as the <a href="#" data-goin="costs">Costs</a> input tab and the <a href="#" data-gotab="cost">Cost estimate</a> of the entered design; blank: the default shown grey). <b>The default prices are typical values; enter the project's own where they differ</b> (Decision PSAD-G1): per girder, concrete A × L<sub>g</sub> / 27 CY at the price of its f′c, strand N × L<sub>g</sub>, the draped strands and hold-down points, the debond sheathing (both ends), and the shipping and erection; every section of the family is searched and the candidates ranked by cost, then weight.</p>
-      <div class="ad-grid">${CF.map(([k, l, u]) => `<div class="fRow"><label for="ad_cost_${k}">${l}</label><input type="text" id="ad_cost_${k}" data-ad="cost.${k}" value="${esc(c[k] != null ? c[k] : '')}" placeholder="${esc(String(AD().COST[k]))}"><span class="unit">${u}</span></div>`).join('')}</div>`; };
+      <div class="ad-grid">${CF.map(([k, l, u]) => `<div class="fRow"><label for="ad_cost_${k}">${l}</label><input type="text" inputmode="decimal" id="ad_cost_${k}" data-ad="cost.${k}" value="${esc(c[k] != null ? c[k] : '')}" placeholder="${esc(String(AD().COST[k]))}"><span class="unit">${u}</span></div>`).join('')}</div>`; };
   const progHtml = () => S.running || S.prog ? `<div class="ad-bar"><div style="width:${Math.round(100 * ((S.prog && S.prog.f) || 0))}%"></div></div><p class="note ad-msg">${esc((S.prog && S.prog.msg) || '')}</p>` : '';
   /* onChange(el, P): a setting changed (true: the page saves the project and redraws) */
   function onChange(el, P) {

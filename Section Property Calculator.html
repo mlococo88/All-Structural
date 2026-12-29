@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Section Property Calculator</title>
 <script src="shared/popout.js"></script>   <!-- OPOP (2026-12-13): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+<script src="shared/fraction-input.js"></script>   <!-- FRAC (2026-12-29): number fields take 3/4 and 1 3/4 (before: the browser dropped the "/", 34); before the tool's scripts -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <!-- SPRP: shared worked steps and the shared report viewer (classic scripts, relative path: keep the shared folder next to this file) -->
@@ -3995,13 +3996,10 @@ function restoreUI(st) {
   e.focus(); try { if (st.selS != null) e.setSelectionRange(st.selS, st.selE); } catch (err) { }
 }
 /* SPFR (2026-12-29): a number typed as a decimal or as a fraction: 0.75, .75, 3/4, 1 3/4, 1-3/4, -1/2, with an optional inch mark; null when it is
-   not a number. The fields are text fields: a browser number field drops the "/" as it is typed, so 3/4 was read as 34 and n = 1/8 as 18. */
-function numParse(t) {
-  const x = String(t == null ? '' : t).trim().replace(/[\u2212\u2013]/g, '-').replace(/\s*(?:"|\u2033|\u201d|in\.?)$/i, '');
-  if (/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(x)) return parseFloat(x);
-  const m = /^([-+])?\s*(?:(\d+)(?:\s+|\s*-\s*))?(\d+)\s*\/\s*(\d+)$/.exec(x);
-  return m && +m[4] > 0 ? (m[1] === '-' ? -1 : 1) * ((m[2] ? +m[2] : 0) + m[3] / m[4]) : null;
-}
+   not a number. The fields are text fields: a browser number field drops the "/" as it is typed, so 3/4 was read as 34 and n = 1/8 as 18.
+   FRAC: the parser is shared/fraction-input.js; these fields (class numF) read a fraction themselves, live. */
+function numParse(t) { return SharedFraction.parse(t); }
+SharedFraction.fields({ not: '.numF' });
 /* number input in display units (k = quantity kind); geometry inputs push an undo step on the first change */
 function numIn(get, set, key, opts) {
   opts = opts || {};

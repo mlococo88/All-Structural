@@ -272,7 +272,7 @@
       pasted.forEach((pr, k) => {
         const ri = r + k;
         if (ri >= rows.length) { if (full()) return; rows.push(fitRow([], ncol())); }
-        pr.forEach((v, j) => { if (c + j < ncol()) { rows[ri][c + j] = v; lastAt = [ri, c + j]; } });
+        pr.forEach((v, j) => { if (c + j < ncol()) { rows[ri][c + j] = W.SharedFraction && isNumCol(cols[c + j]) ? W.SharedFraction.toDecimal(v) : v; lastAt = [ri, c + j]; } });   // FRAC (2026-12-29): a pasted 3/4 is 0.75
       });
       return lastAt;
     }

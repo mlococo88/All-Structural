@@ -17104,3 +17104,10 @@ Engineer, 2026-12-22: "switch it to match PS Bridge if that's correct per code".
 ```
 
 **How verified:** `tests/engine/sb-ext-cap.test.mjs` (the hand check; the exterior overhang and factors do not enter; the same steel; plate changes at different places; a continuous girder, both signs; the Summary and Report rows and their links; per-bay stiffeners) and `tests/smoke/steel-bridge-ext-cap.mjs` (the card, its links, the Summary card, the chip, 0 console errors). `tests/engine/sb-ext-own.test.mjs`: the corrected note.
+
+## 2026-12-29 — PR: claude/fraction-input — number fields take fractions (FRAC)   [data entry]
+- **Before:** Chrome and Edge drop "/" and a space typed in a number field, without a message: 3/4 was read as 34, 1/8 as 18, 1 3/4 as 134.
+- **After:** 3/4, 1 3/4, 1-3/4 and -1/2 are read as 0.75, 1.75, 1.75 and -0.5; the field shows the decimal once it is left. Decimals are entered as before.
+- **To re-apply:** `'../../shared/fraction-input.js',` first in the script list of `index.html`.
+- `ui/autodesign.js` (`num`, `box`, `ohMin`, `spr_…`) and `ui/costs.js` (`num`): `inputmode="decimal"` added to the number boxes, so that the script covers them (a plate thickness of 5/8 in an Auto design range). The span and skew list tables take fractions too.
+- No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
