@@ -33,7 +33,7 @@ test('SBSKB: hand check, diaphragms at θ = 20°: moment, shear, bolts and stiff
   // M = 1.064178 M_br; V = 2M_br/S as square; β_br = 6EI/(S/cos θ) cos²θ = 0.829770(6EI/S); at the support 6EI/(S/cos θ) = 0.939693(6EI/S), M_br as square
   const on = p => { p.dia = { ...p.dia, on: 'yes', end: 'yes' }; }, A = run(on, 20), Q = run(on), D = A.R.DIA.i, D0 = Q.R.DIA.i, F = A.R.DIA.e, F0 = Q.R.DIA.e, M = A.R.SB.Mbr;
   near(D.Mbr, M / c20, 1e-9); near(D.Mbr / D0.Mbr, 1.064178, 1e-6); assert.equal(D.V, D0.V); near(D.V, 2 * M / 114, 1e-9); near(D.bbr / D0.bbr, 0.829770, 1e-6); near(D0.bbr, 6 * 29000 * D0.Ix / 114, 1e-6);
-  near(D.M, M / c20 + D.V * (D.ec != null ? D.ec : D.ecc), 1e-9); assert.ok(D.fmax > D0.fmax); assert.equal(D.Mw, D0.Mw); assert.equal(D.Mn, D0.Mn);
+  near(D.M, M / c20 + D.V * (D.ec != null ? D.ec : D.ecc), 1e-9); assert.ok(D.fmax > D0.fmax); assert.equal(D.Mw, D0.Mw); assert.ok(D.Mn < D0.Mn);   // SBSKL: L_b = S/cos θ (sb-skew-length.test.mjs; before: M_n as square)
   near(F.bbr / F0.bbr, 0.939693, 1e-6); assert.equal(F.Mbr, F0.Mbr); assert.equal(F.fmax, F0.fmax); near(F.bT, 1 / (1 / F.bbr + (isFinite(F.est.bsec) ? 1 / F.est.bsec : 0) + 1 / A.R.SB.bg), 1e-6);
   const it = ck(A.C, 'CFD').items.find(i => /^Brace moment/.test(i.loc)); assert.match(it.loc, /M_br\/cos θ/); near(it.demand, M / c20, 1e-9); near(st(A.R, 'cf.cfd.bbr').value, D.bbr, 1e-9); assert.match(st(A.R, 'cf.cfe.bbr').label, /S along the bearing line/);
   assert.match(ck(A.C, 'CFD').note, /M_br\/cos θ = \d/); assert.match(ck(A.C, 'CFE').note, /are not applied at the supports/); assert.ok(!/M_br\/cos θ =/.test(ck(A.C, 'CFE').note)); assert.equal(st(A.R, 'cf.sb.bbr'), undefined);
