@@ -125,7 +125,9 @@ test('H: a skewed bridge turning in plan', () => {
 test('I, J: the abutment before the beams are set, with a surcharge and with a crane', () => {
   const M = w.GRSModel, P = M.defaults(), G = () => w.GRSRun.run(P).ab[0].G, v = (L, id) => val(L, id), c = id => w.GRSRun.run(P).checks.find(q => q.id === id);
   let g = G(); near(g.q, 0.33475, 1e-5); near(v(g.steps, 'cu.F'), 5.4462, 1e-3); near(g.u.s1, 0.7773, 2e-4); near(g.u.s2, 0.8480, 2e-4); near(v(g.steps, 'cu.MD'), 41.556, 0.005); near(v(g.steps, 'cu.e'), 1.8775, 5e-4); near(g.u.se, 0.5058, 2e-4); assert.equal(g.c, null); assert.equal(c('crane'), undefined);
-  P.owner = 'ridot'; near(G().q, 0.6, 0); P.stage.q = 900; near(G().q, 0.9, 1e-12); assert.ok(G().u.s1 > g.u.s1); P.owner = 'none'; P.stage.q = 0; near(G().u.s1, 3.7279 / 7.0063, 2e-4); P.stage.q = null;
+  P.owner = 'ridot'; near(G().q, 0.6, 0); P.stage.q = 900; near(G().q, 0.9, 1e-12); assert.ok(G().u.s1 > g.u.s1); P.owner = 'none'; P.stage.q = 3000;
+  // the resultant outside the base: e = (5.4267(14.6042)/3 + 1.5(3)(0.28271)(14.6042²)/2 − 13.893)/14.7341 = 10.057 ft against half the base, 5.5677 ft: 1.806, not a pressure
+  { const s = G().steps.find(q => q.id === 'cu.s3'); near(s.value, 1.806, 0.001); assert.equal(s.ok, false); assert.match(s.label, /outside the base/); assert.ok(!/—|Infinity|NaN/.test(s.sub)); assert.equal(c('stage.s3').st, 'fail'); } P.stage.q = 0; near(G().u.s1, 3.7279 / 7.0063, 2e-4); P.stage.q = null;
   // the crane: asked for its load, then on the GRS (no thrust), then behind it
   P.stage.crane = true; assert.equal(c('crane').st, 'open'); assert.equal(G().c, null); P.stage.Pc = 80; assert.equal(c('crane'), undefined); g = G(); near(g.c.s0, 0.8, 1e-12); near(g.c.s4, 1.5 * 3.2 / w.GRSRun.run(P).ab[0].I.qc, 1e-12); near(v(g.stepsC, 'cc.F'), 3.7279, 1e-3); near(v(g.stepsC, 'cc.sh'), 0.7540, 2e-4);
   assert.equal(c('stage.t').step, 'cc.t', 'the worse of the two loads is the one listed'); assert.equal(c('stage.s1').step, 'cu.s1');

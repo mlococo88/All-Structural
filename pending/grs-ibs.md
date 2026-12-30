@@ -12,6 +12,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/grs-
 
 - Not designed here (stated in the app's Basis of design): scour, drainage, wing wall stability, and the global stability analysis itself (its safety factor is entered).
 - **Compression in the girders from the push of the approach** (End diaphragm tab, `tp.N`): shown, not checked. The girder apps do not take it in, and the connection from the diaphragm to the girder end is not designed.
+- **Display, finished abutment that would overturn** (External stability, `ex.sig`, `ex.s3`): when the resultant falls outside the base the check fails, as it should, but its ratio shows as a dash and the note on the guide's sign shows a negative pressure. The tab Before the beams says it in words; do the same here.
 - **RIDOT inspection space, question for the engineer or RIDOT:** §11.3.5 (2026) wants inspection clearance between the superstructure and the berm in front of the footing. Read as the top of the wall, 3 ft (§2.2.1.3) needs a taller strip than 2 ft. The app lists it for review; it does not fail on it.
 - **[CALC] AASHTO LRFD Guide Specifications for Accelerated Bridge Construction (2018), Section 4.7.** RIDOT's manual (2026, §16.8) names it beside the FHWA guide. Engineer, 2026-12-30: does not have it. The app follows the FHWA guide and says, for a RIDOT bridge, that this document was not used. NCHRP Web-Only Document 242 (2018, free from the National Academies Press) is the draft it came from: compare its GRS-IBS provisions when it can be read.
 
