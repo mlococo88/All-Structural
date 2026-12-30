@@ -8,7 +8,8 @@
    the app and its tests use; the worked steps (shared/steps.js format) are written by SharedLLDF.steps (shared/lldf.js; moved
    there unchanged on 2026-11-01 so that lldf.html's Report tab uses the same writer, fixlog/shared-lldf.md LLST). What stays here, as GirderDetail has it
    (Steel Bridge Design.html, LLDF and DLs module): K_g per region (KgOf, the length-weighted option), the region list (bridgeDef),
-   the shear-skew option for exterior girders only, the exterior "not less than interior" policy, the range checks (DF1).
+   the shear-skew option for exterior girders only, the exterior "not less than interior" policy (since SBXMIN, 2026-12-30, never asked for by the
+   app: engine/loads.js fromModel passes extMin 'no'; kept for the parity tests with GirderDetail), the range checks (DF1).
    Skew θ in the tables is |θ| (SB2-O23, 2026-10-29; GirderDetail DFL6, as lldf.html).
 
    Engineer's decision 2026-10-29 (SB2-O19): the factors follow lldf.html where GirderDetail differed: (1) exterior fatigue

@@ -1,5 +1,6 @@
 // EXTOWN (engineer 2026-12-21, display only): "Exterior not less than interior" = Yes: the note beside a raised g_M / g_V says it is the
 // interior girder's factor and gives the exterior girder's own value and what governs it. No factor changes.
+// Since SBXMIN (2026-12-30) the app never asks for it (engine/loads.js fromModel passes extMin 'no'); this tests the engine branch kept for GirderDetail.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
