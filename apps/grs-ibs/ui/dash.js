@@ -4,7 +4,10 @@
   'use strict';
   const A = window.GRSApp, GRSRun = window.GRSRun, esc = A.esc, ratio = c => c.ratio == null ? (c.st === 'open' ? 'enter' : c.ok ? 'OK' : 'NG') : c.ratio.toFixed(2);
   const link = c => c.id === 'gs' ? 'in|crit' : `out|${c.tab}|${c.step === 'layout' ? '' : c.step}|${c.ab < 0 ? '' : c.ab}`;
+  /* bridge inputs that do not agree (engine/run.js issues): above every output tab until they do */
+  function issues() { const o = A.$('issues'), L = A.res ? A.res.issues : [], h = L.length && window.GRSHandoffUI ? window.GRSHandoffUI.how() : ''; o.innerHTML = L.length ? `<div class="alert err"><b>The bridge inputs do not agree, so the results are not valid yet.</b> ${L.map(esc).join(' ')} ${h || 'Correct them on the <a href="#" data-go="in|bridge">Bridge tab</a>.'}</div>` : ''; }
   function draw() {
+    issues();
     const el = A.$('dash'), r = A.res, coll = !!A.ui.coll; document.body.classList.toggle('dashColl', coll); const head = `<div class="dHead"><button type="button" id="dashT" aria-expanded="${!coll}" title="${coll ? 'Show' : 'Shrink'} the check summary">${coll ? '»' : '«'}</button><h2>Checks</h2></div>`;
     if (!r) { el.innerHTML = head + `<div class="dBody"><div class="alert err">Not worked: ${esc(A.resErr)}</div></div>`; return; }
     const v = GRSRun.verdict(r), L = GRSRun.rows(r); let g = '';

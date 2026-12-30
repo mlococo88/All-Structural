@@ -1,5 +1,6 @@
 /* apps/grs-ibs/engine/run.js — the whole design (window.GRSRun). No DOM.
-   run(P) -> { P, ab: [abutment 1, abutment 2], diff, checks, status }. checks: [{ id, ab, group, label, ratio, ok, step, tab, info }].
+   run(P) -> { P, ab: [abutment 1, abutment 2], diff, checks, status, issues }. issues(P): bridge inputs that cannot all be right (texts).
+   checks: [{ id, ab, group, label, ratio, ok, step, tab, info }].
    rows(r), verdict(r): for the check summary and the Report. status of a check: 'pass' | 'fail' | 'open' (not entered yet). */
 (function () {
   'use strict';
@@ -7,6 +8,13 @@
     const R = window.GRSLoads.bed(P, i), X = window.GRSExternal.external(P, R), I = window.GRSInternal.internal(P, R), D = window.GRSDiaphragm.design(P, R);
     const SE = window.GRSSettlement.settlement(P, R, X), L = window.GRSLayout, sch = L.schedule(P, R);
     return { i, R, X, I, D, SE, sch, lim: L.limits(P, R, sch, I), qty: L.quantities(P, R, sch, D) };
+  }
+  function issues(P) {
+    const b = P.bridge, o = [], n = v => String(Math.round(v * 100) / 100), g = (b.nG - 1) * b.S, q = P.loads.src && P.loads.src.parts && P.loads.src.parts.loads;
+    if (g > b.width + 0.01) o.push(`${b.nG} girders at ${n(b.S)} ft take ${n(g)} ft, but the bridge is ${n(b.width)} ft wide.`);
+    if (b.road > b.width + 0.01) o.push(`The clear roadway (${n(b.road)} ft) is wider than the bridge (${n(b.width)} ft).`);
+    if (q && q.n && q.vals && P.loads.DC === q.vals[0] && (q.n !== b.nG || (q.span != null && Math.abs(q.span - b.span) > 0.05))) o.push(`The dead loads received are for ${q.n} girders and a ${n(q.span)} ft span. The Bridge tab has ${b.nG} girders and ${n(b.span)} ft.`);
+    return o;
   }
   function run(P) {
     const a1 = abut(P, 0), a2 = abut(P, 1), diff = window.GRSSettlement.differential(P, a1.SE, a2.SE, a1.I, a2.I), checks = [];
@@ -35,12 +43,12 @@
       const bad = A.lim.filter(l => !l.ok && l.kind === 'must'); add('Layout', 'layout', 'layout', bad.length ? `Layout limits: ${bad.length} not met` : 'Layout limits', null, !bad.length);
       if (i === 0) { const c = { id: 'sd.s', ab: -1, group: 'Movements', tab: 'settle', step: 'sd.s', label: 'Differential settlement of the bridge', ratio: diff.s, ok: diff.ok }; c.st = c.ok ? 'pass' : 'fail'; checks.push(c); }
     });
-    const st = checks.some(c => c.st === 'fail') ? 'fail' : checks.some(c => c.st === 'open') ? 'open' : 'pass';
-    return { P, ab: [a1, a2], diff, checks, status: st };
+    const iss = issues(P), st = iss.length || checks.some(c => c.st === 'fail') ? 'fail' : checks.some(c => c.st === 'open') ? 'open' : 'pass';
+    return { P, ab: [a1, a2], diff, checks, status: st, issues: iss };
   }
   /* rows(r): one row per check; with two different abutments the worse of the two, marked with its abutment. verdict(r): the whole design */
   const rank = c => ({ fail: 2e6, open: 1e6, pass: 0 }[c.st] + (c.ratio == null ? 0 : c.ratio));
   function rows(r) { const m = new Map(); r.checks.forEach(c => { const o = m.get(c.id); if (!o || rank(c) > rank(o)) m.set(c.id, c); }); const G = ['External stability', 'Reinforced soil', 'Movements', 'End diaphragm', 'Layout']; return [...m.values()].sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group)).map(c => Object.assign({ where: !r.P.same && c.ab >= 0 && c.group !== 'End diaphragm' ? `Abutment ${c.ab + 1}` : '' }, c)); }
-  function verdict(r) { const n = rows(r), f = n.filter(c => c.st === 'fail').length; return f ? { c: 'fail', t: `${f} check${f > 1 ? 's' : ''} not met` } : n.some(c => c.st === 'open') ? { c: 'open', t: 'All worked checks met. Global stability is not entered.' } : { c: 'pass', t: 'All checks met' }; }
-  window.GRSRun = { run, abut, rows, verdict };
+  function verdict(r) { if (r.issues.length) return { c: 'fail', t: 'The bridge inputs do not agree, so the results are not valid yet.' }; const n = rows(r), f = n.filter(c => c.st === 'fail').length; return f ? { c: 'fail', t: `${f} check${f > 1 ? 's' : ''} not met` } : n.some(c => c.st === 'open') ? { c: 'open', t: 'All worked checks met. Global stability is not entered.' } : { c: 'pass', t: 'All checks met' }; }
+  window.GRSRun = { run, abut, rows, verdict, issues };
 })();
