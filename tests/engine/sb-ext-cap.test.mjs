@@ -30,6 +30,7 @@ test('SBEXC: hand check, a thinner web and a thicker bottom flange outside: more
   const st = X.steps(p, R).flatMap(g => g.steps); assert.deepEqual(Array.from(st, s => s.id), ['gp', 'gv'].flatMap(k => ['i', 'e', 'k'].map(q => `xc.${i}.${k}.${q}`)));
   near(st.find(s => s.id === `xc.${i}.gp.e`).value, 3826.0); assert.equal(st.find(s => s.id === `xc.${i}.gv.k`).ref, 'AASHTO LRFD 10th Ed. Art. 2.5.2.7.1');
   assert.ok(X.worked(p, 'gp').some(s => s.id === 'pl.pos.Mp') && X.worked(p, 'gv').some(s => s.id === 'sh.pan.Vn') && !X.worked(p, 'gv').some(s => /Vu/.test(s.id)));
+  assert.doesNotMatch(X.card(R), /Largest D\/C/);   // SBXMIN (2026-12-30, engineer): a capacity check only, no demand beside it
   assert.match(X.card(R), /REVIEW/); assert.match(X.card(R), /Art\. 4\.6\.2\.2\.1 repeats it as a resistance/); assert.match(X.card(R), new RegExp(`id="st-xc\\.${i}\\.gv\\.k"`));
 });
 

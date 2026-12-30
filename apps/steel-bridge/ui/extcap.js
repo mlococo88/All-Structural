@@ -62,9 +62,9 @@
       if (!c || !d || !(c.ratio > 0) || !(d.ratio > 0) || !isFinite(c.ratio)) { miss++; return; }
       rows.push({ x: r.x, pos: r.pos, Mu: Math.abs(r.Mu), i: Math.abs(r.Mu) / c.ratio, e: Math.abs(r.Mu) / d.ratio, k: c.ratio / d.ratio, ci: c, ce: d, ri: r, re: q }); });
     a.H.stations.forEach(r => { const q = at(b.H.stations, r.x); if (!q || !(r.sh.Vn > 0) || !isFinite(q.sh.Vn)) { miss++; return; } v.push({ x: r.x, Vu: r.VuP != null ? r.VuP : r.Vu, i: r.sh.Vn, e: q.sh.Vn, k: q.sh.Vn / r.sh.Vn, ri: r, re: q }); });
-    const gp = small(rows.filter(r => r.pos), r => r.Mu), gn = small(rows.filter(r => !r.pos), r => r.Mu), gv = small(v, r => r.Vu), L = [gp, gn, gv].filter(Boolean), mx = (Q, g) => Q.reduce((m, q) => Math.max(m, g(q)), 0);
+    const gp = small(rows.filter(r => r.pos), r => r.Mu), gn = small(rows.filter(r => !r.pos), r => r.Mu), gv = small(v, r => r.Vu), L = [gp, gn, gv].filter(Boolean);
     const k = L.length ? Math.min(...L.map(q => q.k)) : NaN;
-    return { ...out, rows, v, gp, gn, gv, miss, k, ok: L.length > 0 && !miss && k >= 1 - TOL, dcP: mx(rows.filter(r => r.pos), r => r.Mu / r.e), dcN: mx(rows.filter(r => !r.pos), r => r.Mu / r.e), dcV: mx(v, r => r.Vu / r.e) };
+    return { ...out, rows, v, gp, gn, gv, miss, k, ok: L.length > 0 && !miss && k >= 1 - TOL };
   }
   /* the results are kept for the last project states (the deck, framing, loads and plates; not the entries of the check tabs) */
   const CACHE = new Map(), keyOf = (P, gi) => gi + '|' + JSON.stringify({ ...P, rating: undefined, flexure: undefined, custom: undefined, demandSrc: undefined, girders: Array.from(P.girders || []).map((g, k) => (k === gi ? { ...g, line: undefined } : g)) });
@@ -116,10 +116,10 @@
     R.pairs.forEach(p => {
       h += `<h4>${E(who(R))} against ${E(whoI(p))}${p.err ? '' : `: ${p.ok ? bad('OK', 'fx-ok') : bad('REVIEW', 'fx-ng')}`}</h4>`;
       if (p.err) { h += `<div class="alert err">Not evaluated: ${E(p.err)}</div>`; return; }
-      const G = steps(p, R), dc = { gp: p.dcP, gn: p.dcN, gv: p.dcV };
-      h += `<div class="tscroll"><table class="tbl fx-xct"><thead><tr><th class="lft">Governing location</th><th>x (ft)</th><th>Interior girder</th><th>Exterior girder's steel</th><th>Exterior / interior</th><th>Largest D/C as an interior girder</th></tr></thead><tbody>`
-        + G.map(g => `<tr data-xc="${p.ii}.${g.k}"><td class="lft">${LAB[g.k]}</td><td>${f(g.q.x, 2)}</td><td>${f(g.q.i, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td>${f(g.q.e, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td class="${g.q.k >= 1 - TOL ? 'fx-ok' : 'fx-ng'}">${f(g.q.k, 3)} <a class="wk" href="#st-xc.${p.ii}.${g.k}.k">§</a></td><td>${f(dc[g.k], 3)}</td></tr>`).join('')
-        + `</tbody></table></div><p class="note">Largest D/C as an interior girder: the exterior girder's steel under the interior girder's own Strength I moments (without f<sub>ℓ</sub>) and shears, for information: at or under 1.0 it would carry them.${p.miss ? ` <b>${p.miss} location(s) could not be evaluated.</b>` : ''}</p>`;
+      const G = steps(p, R);
+      h += `<div class="tscroll"><table class="tbl fx-xct"><thead><tr><th class="lft">Governing location</th><th>x (ft)</th><th>Interior girder</th><th>Exterior girder's steel</th><th>Exterior / interior</th></tr></thead><tbody>`
+        + G.map(g => `<tr data-xc="${p.ii}.${g.k}"><td class="lft">${LAB[g.k]}</td><td>${f(g.q.x, 2)}</td><td>${f(g.q.i, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td>${f(g.q.e, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td class="${g.q.k >= 1 - TOL ? 'fx-ok' : 'fx-ng'}">${f(g.q.k, 3)} <a class="wk" href="#st-xc.${p.ii}.${g.k}.k">§</a></td></tr>`).join('')
+        + `</tbody></table></div>${p.miss ? `<p class="note"><b>${p.miss} location(s) could not be evaluated.</b></p>` : ''}`;
       const li = s => `<li id="st-${E(s.id)}"><div class="lbl">${window.SBDSub.html(s.label)}${s.ref ? `<span class="ref">${E(s.ref)}</span>` : ''}</div><div>${St().line(s, true)}</div>${s.note ? `<div class="nt">${window.SBDSub.html(s.note)}</div>` : ''}</li>`;
       G.forEach(g => { h += `<details class="fx-xcd"${g.q.k >= 1 - TOL ? '' : ' open'}><summary>${LAB[g.k]}: worked steps</summary><ol class="steps">${g.steps.map(li).join('')}</ol></details>
         <details class="fx-xcd"><summary>${LAB[g.k]}: the resistance of the exterior girder's steel at x = ${f(g.q.x, 2)} ft</summary><ol class="steps">${worked(p, g.k).map(s => li({ ...s, id: `xc.${p.ii}.${g.k}.w.${s.id}` })).join('')}</ol></details>`; });

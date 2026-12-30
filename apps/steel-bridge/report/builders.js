@@ -630,9 +630,9 @@
     // SBEXC (2026-12-29): the exterior girder's capacity against the interior girder's, Art. 2.5.2.7.1 (report/data.js B.xcap, the Flexure tab's card)
     const XC = B.xcap, EC = window.SBDExtCap; if (XC && EC) subs.push(sub('xc', EC.TITLE, XC.same ? [note(`OK: ${EC.line(XC)} Placed as an interior girder, it has the same capacity (${EC.REF}).`)] : [...EC.NOTE.map(t => note(t)),
       ...XC.pairs.flatMap(p => { if (p.err) return [note(`${EC.who(XC)} against ${EC.whoI(p)}: not evaluated (${p.err})`, true)];
-        const G5 = EC.steps(p, XC), un = k => (k === 'gv' ? 'kip' : 'kip-ft'), dc = { gp: p.dcP, gn: p.dcN, gv: p.dcV };
-        return [tbl(['Governing location', 'x (ft)', 'Interior girder', "Exterior girder's steel", 'Exterior / interior', 'Largest D/C as an interior girder', 'Status'], G5.map(g => ({ cells: [EC.LAB[g.k], N(g.q.x, 2), { t: `${f(g.q.i, 1)} ${un(g.k)}`, n: true }, { t: `${f(g.q.e, 1)} ${un(g.k)}`, n: true }, { t: f(g.q.k, 3), n: true, cls: g.q.k >= 1 - 1e-6 ? 'ok' : 'ng', key: K('xcap', `xc.${p.ii}.${g.k}.k`) }, N(dc[g.k], 3), g.q.k >= 1 - 1e-6 ? 'OK' : 'REVIEW'], cls: g.q.k >= 1 - 1e-6 ? '' : 'gov' })),
-          { caption: `${EC.who(XC)} against ${EC.whoI(p)}. Largest D/C: the exterior girder's steel under the interior girder's own Strength I moments (without $f_{\\ell}$) and shears, for information.` }),
+        const G5 = EC.steps(p, XC), un = k => (k === 'gv' ? 'kip' : 'kip-ft');
+        return [tbl(['Governing location', 'x (ft)', 'Interior girder', "Exterior girder's steel", 'Exterior / interior', 'Status'], G5.map(g => ({ cells: [EC.LAB[g.k], N(g.q.x, 2), { t: `${f(g.q.i, 1)} ${un(g.k)}`, n: true }, { t: `${f(g.q.e, 1)} ${un(g.k)}`, n: true }, { t: f(g.q.k, 3), n: true, cls: g.q.k >= 1 - 1e-6 ? 'ok' : 'ng', key: K('xcap', `xc.${p.ii}.${g.k}.k`) }, g.q.k >= 1 - 1e-6 ? 'OK' : 'REVIEW'], cls: g.q.k >= 1 - 1e-6 ? '' : 'gov' })),
+          { caption: `${EC.who(XC)} against ${EC.whoI(p)}.` }),
           p.miss ? note(`${p.miss} location(s) could not be evaluated.`, true) : null,
           steps('xcap', G5.flatMap(g => g.steps), { title: 'Worked steps' }),
           ...G5.map(g => gsteps(g.k === 'gv' ? 'loc' : 'SBDFlexureUI:x', `xcap@${p.ii}.${g.k}`, EC.worked(p, g.k), { lazy: X.detail === 'all', title: `${EC.LAB[g.k]}: the resistance of the exterior girder's steel in the interior girder's place, x = ${f(g.q.x, 2)} ft` }))]; })]));

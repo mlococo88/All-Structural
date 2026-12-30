@@ -18499,6 +18499,8 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 
 **Where:** `engine/loads.js` `fromModel()` (`extMin: 'no'` always; `XMIN_NOTE`, `XMIN_OLD` new); `ui/loads.js` (the select removed; `xminHtml`, notes `#ld-xmin-note` on the Loads input tab and `#ld-xmin-out` on the Loads & LLDF tab, each with a link to the Flexure tab; `ownS` removed); `ui/settings.js` (its row removed); `ui/tips.js` (its tip removed); `report/builders.js` `loads()` (the note; `ownNt` removed); `ui/autodesign.js` (`#ad-xcap`: Auto design does not search Art. 2.5.2.7.1). The branch in `engine/lldf.js` (`q.extMin === 'yes'`) stays for the parity tests with GirderDetail; the app never asks for it.
 
+**The capacity card shows no demand (engineer, 2026-12-30: "I really don't want it to have anything to do with the distribution factors or loading ... it should just be a capacity check"):** the information-only column "Largest D/C as an interior girder" and its note are removed from the card on the Flexure tab (`ui/extcap.js` `card()`, `pair()`: `dcP`, `dcN`, `dcV`) and from the Report (`report/builders.js`). The compared resistances, their ratio and OK / REVIEW are not changed.
+
 **Check case 1, shear (tests/engine/sb-xmin.test.mjs):** the built-in example: 110-140-110 ft, 5 girders at 9.5 ft, overhangs 3.25 ft, roadway 41.5 ft (3 lanes), no skew, G1, saved with the setting at Yes.
 
 - Lever rule, one lane: 1.2(0.6579) = 0.7895
@@ -18554,11 +18556,34 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 +        note(`Exterior girder not less than the interior girder: ${LD.XMIN_NOTE}${P.xs && P.xs.lldf && P.xs.lldf.extMin ? ' ' + LD.XMIN_OLD : ''}`),   // SBXMIN (2026-12-30; CLAUDE.md §6)
 @@ -257 +250,0 @@
 -          ownNt([1, 2].flatMap(n => gs.map(j => [`Case ${n}`, sp(n === 1 ? (C.c1fence ? C.c1 : R) : c2, j), true]))),
+@@ -640,3 +633,3 @@
+-        const G5 = EC.steps(p, XC), un = k => (k === 'gv' ? 'kip' : 'kip-ft'), dc = { gp: p.dcP, gn: p.dcN, gv: p.dcV };
+-        return [tbl(['Governing location', 'x (ft)', 'Interior girder', "Exterior girder's steel", 'Exterior / interior', 'Largest D/C as an interior girder', 'Status'], G5.map(g => ({ cells: [EC.LAB[g.k], N(g.q.x, 2), { t: `${f(g.q.i, 1)} ${un(g.k)}`, n: true }, { t: `${f(g.q.e, 1)} ${un(g.k)}`, n: true }, { t: f(g.q.k, 3), n: true, cls: g.q.k >= 1 - 1e-6 ? 'ok' : 'ng', key: K('xcap', `xc.${p.ii}.${g.k}.k`) }, N(dc[g.k], 3), g.q.k >= 1 - 1e-6 ? 'OK' : 'REVIEW'], cls: g.q.k >= 1 - 1e-6 ? '' : 'gov' })),
+-          { caption: `${EC.who(XC)} against ${EC.whoI(p)}. Largest D/C: the exterior girder's steel under the interior girder's own Strength I moments (without $f_{\\ell}$) and shears, for information.` }),
++        const G5 = EC.steps(p, XC), un = k => (k === 'gv' ? 'kip' : 'kip-ft');
++        return [tbl(['Governing location', 'x (ft)', 'Interior girder', "Exterior girder's steel", 'Exterior / interior', 'Status'], G5.map(g => ({ cells: [EC.LAB[g.k], N(g.q.x, 2), { t: `${f(g.q.i, 1)} ${un(g.k)}`, n: true }, { t: `${f(g.q.e, 1)} ${un(g.k)}`, n: true }, { t: f(g.q.k, 3), n: true, cls: g.q.k >= 1 - 1e-6 ? 'ok' : 'ng', key: K('xcap', `xc.${p.ii}.${g.k}.k`) }, g.q.k >= 1 - 1e-6 ? 'OK' : 'REVIEW'], cls: g.q.k >= 1 - 1e-6 ? '' : 'gov' })),
++          { caption: `${EC.who(XC)} against ${EC.whoI(p)}.` }),
 +++ b/apps/steel-bridge/ui/autodesign.js
 @@ -95 +95,2 @@
 -      ${bar()}<p class="note">The candidates, Apply and Undo the last Apply are on the <a href="#" data-adout="1">Auto design output tab</a>.</p></div></section>`;
 +      ${bar()}<p class="note">The candidates, Apply and Undo the last Apply are on the <a href="#" data-adout="1">Auto design output tab</a>.</p>
 +      <p class="note" id="ad-xcap">Not searched: AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 (an exterior girder's load-carrying capacity not less than an interior girder's, unless the bridge will not be widened). Each girder type is sized for its own loads, so an exterior type can come out weaker than an interior one; the Summary and the <a href="#" data-gotab="flex">Flexure tab</a> then show REVIEW after Apply.</p></div></section>`;
++++ b/apps/steel-bridge/ui/extcap.js
+@@ -65 +65 @@
+-    const gp = small(rows.filter(r => r.pos), r => r.Mu), gn = small(rows.filter(r => !r.pos), r => r.Mu), gv = small(v, r => r.Vu), L = [gp, gn, gv].filter(Boolean), mx = (Q, g) => Q.reduce((m, q) => Math.max(m, g(q)), 0);
++    const gp = small(rows.filter(r => r.pos), r => r.Mu), gn = small(rows.filter(r => !r.pos), r => r.Mu), gv = small(v, r => r.Vu), L = [gp, gn, gv].filter(Boolean);
+@@ -67 +67 @@
+-    return { ...out, rows, v, gp, gn, gv, miss, k, ok: L.length > 0 && !miss && k >= 1 - TOL, dcP: mx(rows.filter(r => r.pos), r => r.Mu / r.e), dcN: mx(rows.filter(r => !r.pos), r => r.Mu / r.e), dcV: mx(v, r => r.Vu / r.e) };
++    return { ...out, rows, v, gp, gn, gv, miss, k, ok: L.length > 0 && !miss && k >= 1 - TOL };
+@@ -119,4 +119,4 @@
+-      const G = steps(p, R), dc = { gp: p.dcP, gn: p.dcN, gv: p.dcV };
+-      h += `<div class="tscroll"><table class="tbl fx-xct"><thead><tr><th class="lft">Governing location</th><th>x (ft)</th><th>Interior girder</th><th>Exterior girder's steel</th><th>Exterior / interior</th><th>Largest D/C as an interior girder</th></tr></thead><tbody>`
+-        + G.map(g => `<tr data-xc="${p.ii}.${g.k}"><td class="lft">${LAB[g.k]}</td><td>${f(g.q.x, 2)}</td><td>${f(g.q.i, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td>${f(g.q.e, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td class="${g.q.k >= 1 - TOL ? 'fx-ok' : 'fx-ng'}">${f(g.q.k, 3)} <a class="wk" href="#st-xc.${p.ii}.${g.k}.k">§</a></td><td>${f(dc[g.k], 3)}</td></tr>`).join('')
+-        + `</tbody></table></div><p class="note">Largest D/C as an interior girder: the exterior girder's steel under the interior girder's own Strength I moments (without f<sub>ℓ</sub>) and shears, for information: at or under 1.0 it would carry them.${p.miss ? ` <b>${p.miss} location(s) could not be evaluated.</b>` : ''}</p>`;
++      const G = steps(p, R);
++      h += `<div class="tscroll"><table class="tbl fx-xct"><thead><tr><th class="lft">Governing location</th><th>x (ft)</th><th>Interior girder</th><th>Exterior girder's steel</th><th>Exterior / interior</th></tr></thead><tbody>`
++        + G.map(g => `<tr data-xc="${p.ii}.${g.k}"><td class="lft">${LAB[g.k]}</td><td>${f(g.q.x, 2)}</td><td>${f(g.q.i, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td>${f(g.q.e, 1)} ${g.k === 'gv' ? 'kip' : 'kip-ft'}</td><td class="${g.q.k >= 1 - TOL ? 'fx-ok' : 'fx-ng'}">${f(g.q.k, 3)} <a class="wk" href="#st-xc.${p.ii}.${g.k}.k">§</a></td></tr>`).join('')
++        + `</tbody></table></div>${p.miss ? `<p class="note"><b>${p.miss} location(s) could not be evaluated.</b></p>` : ''}`;
 +++ b/apps/steel-bridge/ui/loads.js
 @@ -100 +100,2 @@
 -        ${h.sel('xs.lldf.skewVx', 'Shear skew correction along the girder', [['whole', 'Whole length'], ['taper', 'Tapered: full at the support, 1.0 at mid-span']], x.lldf.skewVx === 'taper' ? 'taper' : 'whole').replace('<div class="fRow">', '<div class="fRow" style="flex-wrap:wrap">').replace('<select ', '<select style="flex:1 1 100%;max-width:100%" ')}${h.sel('xs.lldf.extMin', 'Exterior not less than interior', tf, String(!!x.lldf.extMin))}
