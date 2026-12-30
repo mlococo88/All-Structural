@@ -48,7 +48,9 @@ test('FHWA Example 1: bearing of the foundation soil, with and without the guide
   near(X.qRof(10) * 1000, 23371, 0.005, 'q_R, guide'); near(X.Nq, 48.9, 0.002, 'N_q'); near(X.Ng, 78, 0.002, 'N_γ');
   // the engine: the facing 1.25(2.34) at 4.0 ft on the toe side is 11.7 kip-ft/ft against, not for: e = 2.49 + 2(11.7)/77.7 + road base at 1.35
   assert.ok(X.max.e > eg, 'the engine\'s eccentricity is the larger'); near(X.max.parts.find(q => q.k === 'Wf').M, -11.7, 0.001, 'facing moment');
-  near(X.max.sig, X.V / (15 - 2 * X.max.e), 1e-9, 'σ_v'); assert.ok(X.s3 < 0.45 && X.s3 > 7769 / 23371);
+  near(X.max.sig, X.V / (15 - 2 * X.max.e), 1e-9, 'σ_v');
+  // the note beside the pressure: what the guide's sign gives (the road base at 1.35)
+  const eG = (X.max.MD - guideMR(X, 1.35)) / X.V, m = /e = ([\d.]+) ft and ([\d.]+) ksf/.exec(X.steps.find(s => s.id === 'ex.sig').note); near(+m[1], eG, 0.001, 'e in the note'); near(+m[2], X.V / (15 - 2 * eG), 0.001, 'σ_v in the note'); assert.ok(+m[2] < X.max.sig); assert.ok(X.s3 < 0.45 && X.s3 > 7769 / 23371);
 });
 test('FHWA Example 1: composite resistance, deformation, required reinforcement (Table 22)', () => {
   const P = EX1(), { R, I } = all(P);

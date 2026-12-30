@@ -4,8 +4,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/grs-
 
 ## Questions for the engineer
 
-1. **[CALC] Sign of the facing's moment (FHWA-HRT-17-080 Eq. 29).** The guide adds the facing's moment as resisting, although the facing stands on the toe side of the middle of the RSF. The app takes it as overturning, which gives the larger eccentricity and pressure. In the guide's Example 1 the foundation pressure is then 8.32 ksf instead of 7.77 ksf. Recommended: keep the app's sign (conservative).
-2. **[CALC] AASHTO LRFD Guide Specifications for Accelerated Bridge Construction (2018).** Rhode Island's manual names its Section 4.7 beside the FHWA guide. The text was not at hand, so nothing in the app comes from it. Provide it, or confirm that the FHWA guide alone is enough.
+1. **[CALC] AASHTO LRFD Guide Specifications for Accelerated Bridge Construction (2018).** Rhode Island's manual names its Section 4.7 beside the FHWA guide. The text was not at hand, so nothing in the app comes from it. Provide it, or confirm that the FHWA guide alone is enough.
 
 ## Engineer checks and decisions
 

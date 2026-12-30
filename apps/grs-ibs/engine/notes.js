@@ -28,6 +28,7 @@
         'Active pressure of the retained soil and of the surcharges acts over the full height, horizontal, without wall friction (Rankine). Cohesion of the retained soil and water pressure behind the abutment are not counted: the fill drains freely.',
         'The reinforced soil is a block of the base length B over the full height. The longer layers above are not counted (conservative).',
         'Live loads are not counted as resistance. The road base\'s vertical load takes the EV load factor, as in the guide\'s examples.',
+        'Difference from the guide: the weight of the facing is taken as adding to the eccentricity and the bearing pressure, because the facing stands on the toe side of the middle of the RSF. FHWA-HRT-17-080 Eq. 29 and its examples count its moment as resisting. The app\'s pressure is the larger (conservative): about 8.3 ksf against 7.8 ksf in the guide\'s Example 1.',
         'Eccentricity is not a design check of a GRS abutment (FHWA-HRT-17-080 §4.1.1). The conventional limit is shown for information.',
         'Global and compound stability need slope stability software. The safety factor found there is entered here and must be at least 1.5, which corresponds to a resistance factor of 0.65.'
       ],
@@ -39,7 +40,7 @@
       ],
       settle: [
         'Movements are for service loads. The GRS compresses under the dead load as the bridge is built; its lateral movement follows from no change of volume.',
-        'The foundation soil is loaded by the full service load on the RSF, a long strip of width B_RSF − 2e. The compression of layers deeper than those entered is not counted.',
+        'The foundation soil is loaded by the full service load on the RSF, a long strip of width B_RSF − 2e. The weight of the facing adds to e, unlike in the guide\'s Eq. 29 (conservative; see External stability). The compression of layers deeper than those entered is not counted.',
         'Settlement in time (consolidation rate, secondary compression) is not computed.'
       ],
       layout: [

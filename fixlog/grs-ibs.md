@@ -60,7 +60,7 @@ Bridge app is the model for layout and level of detail; a card on the home page.
 
 ### Differences from the guide's text (stated in the app and tested)
 - **Eq. 29, facing weight.** The guide adds the facing's moment as resisting. The facing is on the toe side of the middle of the RSF, so
-  its moment is taken as overturning. Example 1: e = 2.83 ft instead of 2.5 ft; σ_v,base,R = 8.32 ksf instead of 7.77 ksf (larger, conservative).
+  its moment is taken as overturning. Example 1: e = 2.83 ft instead of 2.5 ft; σ_v,base,R = 8.32 ksf instead of 7.77 ksf (larger, conservative; about 0.03 ksf of it is the road base factor below).
 - **Eq. 14** prints γ_EH for the road base's vertical weight. The examples use γ_EV, and so does the app.
 - **Example 1** uses 1.5 on the road base in ΣM_R and 1.35 in ΣV_R. The app uses 1.35 in both.
 - **Eq. 43** as printed has a misplaced parenthesis. Eq. 5's form is used; the guide's Tables 22 and 28 follow it.
@@ -88,3 +88,12 @@ Loaded unchanged: `popout.js`, `fraction-input.js`, `steps.js`, `report.js`, `re
 
 ### Open items
 `pending/grs-ibs.md`.
+
+## 2026-12-30 — sign of the facing's moment: engineer decision, stated on the tabs and in the Report   [notes only; no computed result changed]
+- **Engineer (2026-12-30):** "let's use the more conservative and note it somewhere that it differs from the guide a bit."
+- **Provision:** FHWA-HRT-17-080 (June 2018) Eq. 29 (ΣM_R,R about the middle of the RSF) and Eq. 25 (σ_v,base,R).
+- **Calculation:** unchanged. The facing's moment was already taken on the toe side (larger e, larger pressure).
+- **Notes added:** `engine/notes.js` `external` ("Difference from the guide: …") and `settle`; `engine/external.js` step `ex.sig`: a note with e and the pressure that the guide's sign would give. Before: only the note of step `ex.MR` said so.
+- **Check case, starting project:** ΣV_R = 47.31 kip/ft, ΣM_D,R = 80.5, ΣM_R,R = 45.5 kip-ft/ft with the facing at 1.42(−2.75) = −3.9.
+  App: e = (80.5 − 45.5)/47.31 = 0.739 ft, σ = 47.31/(11.14 − 1.478) = 4.90 ksf. Guide's sign: ΣM_R,R = 45.5 + 2(3.9) = 53.3, e = 0.575 ft, σ = 47.31/(11.14 − 1.148) = 4.74 ksf.
+- **Pending log:** question 1 closed.
