@@ -36,6 +36,11 @@ test('the pull from the Steel Bridge app: its own bearingLoads and superGeometry
   near(F('DC'), Math.max(...L.map(l => sum(l, g => g.DC1 + g.DC2))), 0.02, 'DC'); near(F('DCs'), Math.max(...L.map(l => sum(l, g => g.DC1))), 0.02, 'DCs'); near(F('DW'), Math.max(...L.map(l => sum(l, g => g.DW))), 0.02, 'DW'); assert.ok(r.ab[0].LL > 0);
   const g = W.GRSHandoff.geomOf(J(sg.payload)); assert.ok(g.ok, g.error); const V = Object.fromEntries(g.fields.map(f => [f.path.replace('bridge.', ''), f.value]));
   assert.equal(V.span, 120); assert.equal(V.skew, 10); assert.equal(V.nG, N.xs.nb); assert.equal(V.type, 'steel'); near(V.width, N.xs.bays.reduce((a, b) => a + b, 0) + N.xs.ohL + N.xs.ohR, 0.002, 'width'); assert.ok(V.depth > 20 && V.road < V.width);
+  // GRSB: what a loads hand-off alone gives (the geometry not sent), the owner, the sidewalk warning, hand-offs sent far apart
+  const part = W.GRSHandoff.partOf(J(bl.payload)); assert.deepEqual(J(part.fields.map(f => [f.path, f.value])), [['bridge.span', 120], ['bridge.nG', N.xs.nb], ['bridge.type', 'steel']]); assert.match(W.GRSHandoff.partOf(J(many.bl.payload)).error, /single-span/);
+  assert.ok(!g.fields.some(f => f.path === 'owner')); [['RIDOT', 'ridot'], ['MassDOT', 'massdot'], ['CTDOT', 'ctdot']].forEach(([a, b]) => { const p = J(sg.payload); p.ownerRules = { owner: a }; delete p.contentHash; assert.equal(W.GRSHandoff.geomOf(p).fields.find(f => f.path === 'owner').value, b); });
+  const pl = J(bl.payload); assert.ok(!r.warnings.some(w => /sidewalk/.test(w))); pl.lines.forEach(l => l.girders.forEach(q => { q.separate = { PL: 5, PLmin: 0 }; })); const rp = W.GRSHandoff.loadsOf(pl); assert.equal(rp.fields.find(f => f.path === 'loads.PL').value, 5 * N.xs.nb); assert.ok(rp.warnings.some(w => /sidewalk/.test(w)));
+  assert.equal(W.GRSHandoff.apart({ producedAt: '2026-12-12T10:00:00Z' }, { producedAt: '2026-12-30T10:00:00Z' }), true); assert.equal(W.GRSHandoff.apart({ producedAt: '2026-12-30T10:00:00Z' }, { producedAt: '2026-12-30T10:00:05Z' }), false);
   const Q = M.defaults(); r.fields.concat(g.fields).forEach(f => { assert.notEqual(M.get(Q, f.path), undefined, f.path); M.set(Q, f.path, f.value); }); const R = W.GRSRun.run(Q); R.checks.forEach(c => assert.ok(c.ratio == null || isFinite(c.ratio), c.id));
 });
 

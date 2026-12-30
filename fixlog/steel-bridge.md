@@ -18613,3 +18613,10 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 @@ -23 +22,0 @@
 -    { id: 'i_xs.lldf.extMin', h: 'Exterior not less than interior', t: 'Yes raises the exterior girder\'s moment and shear distribution factors to the interior girder\'s where those are larger (an owner or engineer policy). AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 asks for something else: that the exterior girder\'s load-carrying capacity be not less than the interior girder\'s. That is checked on the Flexure tab whatever is chosen here.', u: '—', d: 'No', w: 'Distribution factors of the exterior girders (Loads & LLDF tab, marked "raised to interior").', r: 'Policy; the factors themselves: ' + L + ' Art. 4.6.2.2' },
 ```
+
+## 2026-12-30 — GRSB: "Send to GRS-IBS Abutment Design"   [hand-off; no computed result changed]
+- **Problem (engineer):** GRS-IBS Abutment Design needs the bearing loads and the geometry, which went out with two buttons that name other tools; with only the loads sent, its pull filled few inputs.
+- **Change, `ui/handoffs.js`:** Project tab, Hand-offs, the row after "Geometry and reactions": a button `data-ho="grsSend"`. `grsSend(P)`: refuses a bridge of more than one span; then `subSend(…, false, ['geo'], true)` and `brgSend(…, false, true)`; one closing message. Both functions take a new last argument `quiet`: they return their text in place of the closing message. `SBDInputCheck` blocks it as it blocks the other sends.
+- **Unchanged:** the other buttons, the payloads, keys, copies, records and stale banners (HANDOFF.md §4.14, §4.17, §4.19).
+- **Check case:** one span named "Mill Lane (made up)": one click writes `bridgeSuite.v1.superGeometry` and `bridgeSuite.v1.bearingLoads` with their `.by` and per-project copies. Two spans: a message, nothing written.
+- **How verified:** `tests/smoke/grs-ibs-send.mjs`; the existing hand-off tests of this app.
