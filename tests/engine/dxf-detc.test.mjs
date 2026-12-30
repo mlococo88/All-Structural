@@ -18,6 +18,8 @@
 // (pier-region rows: the positive LL+IM moment they print now takes the span's g_M); every other drawing identical.
 // SBHB (2026-12-29): re-recorded; 3 entries change, the "|oh" overhang bracket drawings: h_b is drawn and dimensioned from the deck soffit, the value the
 // check uses (was: from the top of the flange, labelled h_b + haunch); every other drawing identical.
+// SBXDG (2026-12-30): re-recorded; 16 entries change, cross-frame drawings ("|cf|"): the printed force of the diagonals, which now take the stability bracing
+// force (C6.7.4.2.2); compared line by line first, nothing else differs; every other drawing identical.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

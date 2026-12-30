@@ -37,7 +37,11 @@ function gd() {
   ['ES', 'T', 'GD_GR', 'RANK', 'ge', 'worst', 'parseDim', 'nm', 'rc', 'ckNew', 'LE', 'f0', 'f2', 'f3', 'frac', 'esc', 'PHI', 'BOLT', 'FUB', 'ANGLES', 'angleProps', 'CF_MEM', 'CF_CH', 'CF_DIA',
     'OWN_LIST', 'OWN_RULES', 'gdOwner', 'gdOwnR', 'gdOwnRules', 'gdOwnCite', 'LF_ONE', 'gdLF', 'steelProps', 'sum', 'ltbFnc', 'cfDiaSec', 'cfDiaOn', 'cfIsDia', 'cfDiaGap', 'cfDiaEnd', 'cfTypeRec', 'cfTsCP', 'cfCPsize', 'cfBsCP', 'cfCP', 'cfDiaFit', 'cfDiaChecks',
     'XF_ROW', 'gdXfW', 'gdXfModel', 'gdXfPts', 'dfOpt'].forEach(add);
-  run(c => vm.runInContext(gdBlock('GM.cf = {', '\n};\n') + '\n};' + TAG, c, { filename: 'Steel Bridge Design.html (GM.cf)' }));
+  // SBXDG (2026-12-30, engineer approval): the stability bracing force of the diagonals (C6.7.4.2.2) is new in this app; GirderDetail has none there. The
+  // reference gets the same one line, so that everything that follows from it (members, bolts, checks) is still compared; the force itself is checked by
+  // hand in tests/engine/sb-brace-diagonals.test.mjs
+  const cfTxt = gdBlock('GM.cf = {', '\n};\n') + '\n};', ubrLn = "[['TL', 1 / h, 0], ['BL', -1 / h, 0]]).forEach((f, i) => EL[i].ubr = f);"; assert.equal(cfTxt.split(ubrLn).length, 2, 'GirderDetail: the brace moment line');
+  run(c => vm.runInContext(cfTxt.replace(ubrLn, ubrLn + " EL.forEach(e => { if (e.k === 'diag') e.ubr = (p.type === 'X' ? 1 : 2) * e.L / (S * h); });") + TAG, c, { filename: 'Steel Bridge Design.html (GM.cf)' }));
   const setP = P => { ctx.P = { cf: J(P.cf || {}), ts: J(P.ts || {}), bs: J(P.bs || {}), df: { bridge: J(P.dfBridge || {}), dl: J(P.dl || {}) } }; };
   GD = { ctx, run, setP,
     cf: P => { setP(P); return run(c => { const R = c.GM.cf.compute(c.P.cf); return { R, C: R.errors && R.errors.length ? null : c.GM.cf.checks(R) }; }); },
@@ -220,10 +224,12 @@ test('Entered member forces: "Add to computed" (default, absent in older project
   assert.ok(Math.abs(cf(A0.C, 'CF1').items[0].r - 0.1159) < 1e-4); assert.equal(cf(Rc.C, 'CF1').items[0].r, 0);
   assert.ok(!cf(A0.C, 'CF7').naWhy && /Replace computed/.test(cf(Rc.C, 'CF7').naWhy) && cf(Rc.C, 'CF7').items.length === 0);
   assert.deepEqual(strip(cf(Rc.C, 'CF8')), strip(cf(A0.C, 'CF8')), 'CF8 (stiffness) unchanged');
-  // 3. Strength, replace: the Strength III and V wind cases are not used; diagonal: add Cu = |−0.69511 × 3.6617| = 2.545 kip (Strength III); replace Cu = 0
+  // 3. Strength, replace: the Strength III and V wind cases are not used; diagonal, Strength III: add |−0.69511 × 3.6617| = 2.545 kip; replace 0. The largest
+  //    compression is Constructibility's either way (SBXDG, 2026-12-30): F_br L_d/S = 8.1089(123.693)/114 = 8.7984 kip, less the entered +3: 5.798 kip
   const Rs = run(p => { p.userMode = { StrI: 'replace', Con: 'add' }; });
   assert.ok(Rs.R.combos.filter(c => c.off).map(c => c.id).join() === 'StrIII,StrV' && Rs.R.combos.filter(c => c.off).every(c => c.f.every(q => q.T === 0 && q.Cc === 0)));
-  assert.ok(Math.abs(A0.R.mem.diag.Cu - 0.69511 * 3.6617) < 2e-4 && A0.R.mem.diag.cC === 'StrIII'); assert.equal(Rs.R.mem.diag.Cu, 0);
+  const dg = (R, id) => Math.max(...R.combos.find(c => c.id === id).f.filter(q => q.e.k === 'diag').map(q => q.Cc)); assert.ok(Math.abs(dg(A0.R, 'StrIII') - 0.69511 * 3.6617) < 2e-4); assert.equal(dg(Rs.R, 'StrIII'), 0);
+  [A0, Rs].forEach(q => assert.ok(Math.abs(q.R.mem.diag.Cu - (A0.R.SB.Mbr / 48 * Math.sqrt(15300) / 114 - 3)) < 1e-9 && Math.abs(q.R.mem.diag.Cu - 5.798) < 1e-3 && q.R.mem.diag.cC === 'Con'));
   assert.equal(Rs.R.mem.diag.Tu, 12); assert.deepEqual(strip(Rs.R.mem.top), strip(A0.R.mem.top), 'top chord: Constructibility governs either way');
   // 4. worked steps: which mode applies; none added where nothing is entered and the mode is the default
   const st = R => R.steps.filter(s => /^cf\.user\./.test(s.id));
