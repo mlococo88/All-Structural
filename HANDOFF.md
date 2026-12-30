@@ -746,7 +746,9 @@ Engineer 2026-12-08/09: the Steel Bridge app's Export to Revit places the bridge
 
 ### 4.19 GRS-IBS Abutment Design (`apps/grs-ibs/`) as a receiver of `bearingLoads` and `superGeometry` (added 2026-12-30)
 
-Engineer 2026-12-30: the app pulls from the girder apps the way the bearing module does. Both channels are used **as they are** (§4.14, §4.17): no sender, key, schema or payload changed. The app sends nothing.
+Engineer 2026-12-30: the app pulls from the girder apps the way the bearing module does. Both channels are used **as they are** (§4.14, §4.17): no key, schema or payload changed. The app sends nothing.
+
+- *Senders' button (GRSB, 2026-12-30).* Steel Bridge Design and Prestressed Bridge Design, Project tab, Hand-offs: **"Send to GRS-IBS Abutment Design"** (`grsSend` in each `ui/handoffs.js`) sends `superGeometry` and then `bearingLoads` in one click, through the same functions as their own buttons (`subSend`, `brgSend`): same payloads, copies, records and stale banners. One span only; otherwise nothing is sent.
 
 - *Receiver id* `grsibs` (markers `bridgeSuite.v1.bearingLoads.adopted.grsibs`, `bridgeSuite.v1.superGeometry.adopted.grsibs`). Producers read: `steelbridge`, `psbridge`.
 - *UI.* Project tab, card "Hand-offs from the girder apps": **"Pull from the girder apps"** (one button for both channels) and **"Import hand-off (JSON)"** (a file of either channel). The dialog lists the projects (`SharedHandoffStore.list` of both channels, joined by project id), then every incoming value beside the current one, with a box per channel. Nothing changes before Apply. One Undo step.
@@ -763,9 +765,12 @@ Engineer 2026-12-30: the app pulls from the girder apps the way the bearing modu
   The girders' LL is shown, not applied: each girder's LL carries its own distribution factor, so the sum over the girders is more than the lanes on the bridge. The app works the HL-93 reaction of the lanes itself.
 - *From `superGeometry`* (`geomOf`): span, out-to-out width, clear roadway width (less the edge widths), skew (the larger, with a warning when the two differ), girder count, spacing (the largest, with a warning when they differ), overhangs, girder type, depth, flange and web sizes, deck thickness, haunch (`haunchBrg` when sent).
 - *Not in either payload:* the concrete end diaphragm. The girder apps do not design it, so its size, weight and reinforcement are this app's own inputs, and its weight is added to DC here.
-- *Record:* `loads.src` = `{ pid, project, adoptedAt, parts:{ loads|geom:{ producer, producedAt, via, vals } } }`, in the saved project. It is printed in the Report (§3, Loads, "Source of the girder data").
+- *Owner:* `ownerRules.owner` of `superGeometry` (RIDOT, MassDOT, CTDOT) sets the app's owner's rules.
+- *Geometry not sent (GRSB, 2026-12-30):* the dialog says so in red, with what is missing and the button to click in the girder app. Only the span, the girder count and the girder type are read from `bearingLoads` (`partOf`); after Apply a notice says that the rest of the Bridge tab is unchanged, and the part is recorded with `partial:true`. Geometry received before from the same project is never replaced this way.
+- *Warnings:* a pedestrian load in `bearingLoads` (the sent roadway width includes the sidewalks); the two hand-offs sent more than a day apart.
+- *Record:* `loads.src` = `{ pid, project, adoptedAt, parts:{ loads|geom:{ producer, producedAt, via, vals, partial? } } }`, in the saved project. It is printed in the Report (§3, Loads, "Source of the girder data").
 - *Stale notice:* when this browser holds a later copy of the pulled project from the same producer with other values: "The girder app has sent new values for this project", with **Review**. Local copies only.
-- Tests: `tests/engine/grsibs-app.test.mjs` (payloads made by the Steel Bridge app's own `blPayload` / `sgPayload`), `tests/smoke/grs-ibs.mjs`.
+- Tests: `tests/engine/grsibs-app.test.mjs` (payloads made by the Steel Bridge app's own `blPayload` / `sgPayload`), `tests/smoke/grs-ibs.mjs`, `tests/smoke/grs-ibs-send.mjs` (both girder apps, their buttons, end to end).
 
 ## 5. Shared helper (copy into each tool that sends or receives)
 

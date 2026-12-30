@@ -418,6 +418,8 @@
       ${row('Geometry and reactions', 'to Bridge Substructure Loading', `<div class="fRow"><button type="button" data-ho="subSend">Send to Substructure Loading</button> <label><input type="checkbox" data-ho-opt="geo"${SEND.geo ? ' checked' : ''}> Geometry</label> <label><input type="checkbox" data-ho-opt="rx"${SEND.rx ? ' checked' : ''}> Reactions</label> <button type="button" data-ho="subFile">Export hand-off (JSON)</button></div>
         <p class="note"><b>Geometry</b> (bridgeSuite.v1.superGeometry): spans, support skews and joints, girder count, spacings and overhangs, the deck edges, the deck and haunch, and the girder section (largest depth, flange and web; the depth at each support and the deepest in each span), for Bridge Substructure Loading (Pull geometry from Steel Bridge Design). <b>Reactions</b> (bridgeSuite.v1.superReactions): runs this app's analysis for every girder (G1 to G${nb}) and sends each girder's unfactored DC1, DC2 and DW reactions at every support (kip; the Analysis tab's reactions) for its Pull from PS-Beam / GirderDetail; the MassDOT utilities go as their own values, the LL+IM and pedestrian reactions in the notes, the owner's load rules for information. Each send is kept for this project (${pname ? `"${esc(pname)}"` : 'enter a project name on this tab first'}). Nothing is sent until you click.</p>
         <p class="note"><b>Last sent:</b> ${sent}.</p>`)}
+      ${row('Geometry and bearing loads', 'to GRS-IBS Abutment Design', `<div class="fRow"><button type="button" data-ho="grsSend">Send to GRS-IBS Abutment Design</button></div>
+        <p class="note">Sends both hand-offs that app pulls, in one click: the geometry and the bearing loads described above. One span only. The concrete end diaphragm is designed there.</p>`)}
     </div></section>`;
   }
   /* DKG (2026-12-09): the deck geometry from Bridge Geometry (header item 6) */
@@ -511,6 +513,7 @@
     if (a === 'dgDrop') { if (!P.deckGeo || !confirm('Stop using the deck geometry pulled from Bridge Geometry? The Export to Revit places the bridge flat again (Undo restores it).')) return false; delete P.deckGeo; return true; }
     if (a === 'subSend' || a === 'subFile') { subSend(P, a === 'subFile'); return false; }
     if (a === 'brgSend' || a === 'brgFile') { brgSend(P, a === 'brgFile'); return false; }   // BRG-HO
+    if (a === 'grsSend') { grsSend(P); return false; }   // GRSB
     return false;
   }
   /* ---- SHO (2026-11-23): the stale banners (display only; each button is this card's own click action) ----
@@ -582,7 +585,7 @@
      (superGeometry.by.steelbridge; superReactions.by.girderdetail as before) and its per-project copy and GitHub upload (shared/handoff-store.js,
      HANDOFF.md §5.1; producer id steelbridge). Export: one file per ticked channel. */
   const SEND = { geo: true, rx: true };
-  async function subSend(P, file, only) {   // only (SHO, the stale banner's Send): ['geo'] or ['rx'] whatever the boxes
+  async function subSend(P, file, only, quiet) {   // only (SHO, the stale banner's Send): ['geo'] or ['rx'] whatever the boxes; quiet (GRSB, grsSend): returns the text in place of the closing message
     // SBINV (2026-11-10): nothing is sent or exported while the project has a blocking input error (engine/inputcheck.js; the banner lists them)
     const IE = window.SBDInputCheck ? window.SBDInputCheck.collect(P).errors : [];
     if (IE.length) { alert(`Nothing was ${file ? 'exported' : 'sent'}: ${IE.length} input${IE.length > 1 ? 's need' : ' needs'} fixing first.\n\n${IE.slice(0, 12).map(e => '- ' + e.msg).join('\n')}${IE.length > 12 ? `\n… and ${IE.length - 12} more (listed above the results).` : ''}`); return; }
@@ -608,12 +611,13 @@
       out.push(k === 'geo' ? `Geometry sent: ${built.geo.sum}${cl}.` : `Reactions sent (unfactored, kip, DC1 / DC2 / DW per girder)${cl}:\n${built.rx.sum}`);
     }
     sentNow();   // SHO: the card's "Last sent", the record and the banners
+    if (quiet) return out.join('\n\n');   // GRSB
     alert(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on the Project tab to keep one copy per project.'}\n\n${out.join('\n\n')}\n\nIn Bridge Substructure Loading: Project tab, Hand-offs card, "Pull geometry from Steel Bridge Design" and "Pull from PS-Beam / GirderDetail". Each asks which project first.`);
   }
   /* BRG-HO (2026-11-24): "Send bearing loads to the Elastomeric Bearing module" / "Export hand-off (JSON)": blPayload (HANDOFF.md §4.17)
      published (channel key, .updatedAt), its copy bearingLoads.by.steelbridge and its per-project copy (shared/handoff-store.js, producer id
      steelbridge, §5.1); recorded for the stale banner (handoffs.sent.bearingLoads, sig = rxSig as superReactions). Click only. */
-  async function brgSend(P, file) {
+  async function brgSend(P, file, quiet) {   // quiet (GRSB): as subSend
     const IE = window.SBDInputCheck ? window.SBDInputCheck.collect(P).errors : [];
     if (IE.length) { alert(`Nothing was ${file ? 'exported' : 'sent'}: ${IE.length} input${IE.length > 1 ? 's need' : ' needs'} fixing first.\n\n${IE.slice(0, 12).map(e => '- ' + e.msg).join('\n')}`); return; }
     const r = blPayload(P); if (r.error) { alert(`Nothing was ${file ? 'exported' : 'sent'}.\n\nBearing loads (analysis): ${r.error}`); return; }
@@ -627,8 +631,17 @@
       cl = !q.ok ? ` (the per-project copy was not saved: ${q.error})` : !q.pid ? '' : q.cloud && q.cloud.ok ? '; also uploaded to GitHub' : q.cloud && q.cloud.queued ? `; GitHub upload waiting (${q.cloud.error})` : ''; }
     if (sg) recPut(P, 'sent', 'bearingLoads', { sig: sg, at: w.payload.producedAt || '' });
     sentNow();
+    if (quiet) return `Bearing loads sent${cl} (unfactored, kip, per girder; P_DL / P_LL with IM):\n${r.sum}`;   // GRSB
     const pname = String((P.project || {}).name || '').trim();
     alert(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on the Project tab to keep one copy per project.'}\n\nBearing loads sent${cl} (unfactored, kip, per girder; P_DL / P_LL with IM):\n${r.sum}\n\nIn the Elastomeric Bearing Design Module: Project tab, Hand-offs, "Pull bearing loads". It asks which project and which bearing line first.`);
+  }
+  /* GRSB (2026-12-30): "Send to GRS-IBS Abutment Design": the geometry (subSend) and the bearing loads (brgSend) in one click, the same
+     payloads, keys and records as their own buttons (HANDOFF.md §4.19). One span only: that app designs a single-span bridge. */
+  async function grsSend(P) {
+    if (((P.spans || {}).lengths || []).length !== 1) { alert('Nothing was sent: GRS-IBS Abutment Design takes a bridge of one span.'); return; }
+    const g = await subSend(P, false, ['geo'], true); if (!g) return;
+    const l = await brgSend(P, false, true), pname = String((P.project || {}).name || '').trim();
+    alert(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on the Project tab to keep one copy per project.'}\n\n${g}\n\n${l || 'Bearing loads: NOT sent (see the message before this one).'}\n\nIn GRS-IBS Abutment Design: Project tab, "Pull from the girder apps".`);
   }
   function init(o) { ctx = o; window.addEventListener('storage', e => { if (!e.key || e.key.indexOf(BX().NS + LLDF.ch) === 0) document.querySelectorAll('[data-ho-new]').forEach(s => { s.hidden = !isNew(); });
       if (DGX() && (!e.key || e.key.indexOf(BX().NS + DGX().CH) === 0)) document.querySelectorAll('[data-ho-dgnew]').forEach(s => { s.hidden = !BX().isNew(DGX().CH, DGX().RX); });   // DKG
