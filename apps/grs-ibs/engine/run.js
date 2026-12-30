@@ -1,6 +1,6 @@
 /* apps/grs-ibs/engine/run.js — the whole design (window.GRSRun). No DOM.
    run(P) -> { P, ab: [abutment 1, abutment 2], diff, checks, status }. checks: [{ id, ab, group, label, ratio, ok, step, tab, info }].
-   status of a check: 'pass' | 'fail' | 'open' (not entered yet). */
+   rows(r), verdict(r): for the check summary and the Report. status of a check: 'pass' | 'fail' | 'open' (not entered yet). */
 (function () {
   'use strict';
   function abut(P, i) {
@@ -38,5 +38,9 @@
     const st = checks.some(c => c.st === 'fail') ? 'fail' : checks.some(c => c.st === 'open') ? 'open' : 'pass';
     return { P, ab: [a1, a2], diff, checks, status: st };
   }
-  window.GRSRun = { run, abut };
+  /* rows(r): one row per check; with two different abutments the worse of the two, marked with its abutment. verdict(r): the whole design */
+  const rank = c => ({ fail: 2e6, open: 1e6, pass: 0 }[c.st] + (c.ratio == null ? 0 : c.ratio));
+  function rows(r) { const m = new Map(); r.checks.forEach(c => { const o = m.get(c.id); if (!o || rank(c) > rank(o)) m.set(c.id, c); }); return [...m.values()].map(c => Object.assign({ where: !r.P.same && c.ab >= 0 && c.group !== 'End diaphragm' ? `Abutment ${c.ab + 1}` : '' }, c)); }
+  function verdict(r) { const n = rows(r), f = n.filter(c => c.st === 'fail').length; return f ? { c: 'fail', t: `${f} check${f > 1 ? 's' : ''} not met` } : n.some(c => c.st === 'open') ? { c: 'open', t: 'All worked checks met. Global stability is not entered.' } : { c: 'pass', t: 'All checks met' }; }
+  window.GRSRun = { run, abut, rows, verdict };
 })();

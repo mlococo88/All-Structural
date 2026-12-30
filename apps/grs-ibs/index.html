@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>GRS-IBS Abutment Design</title>
+<!-- GRS-IBS Abutment Design: geosynthetic reinforced soil integrated bridge system, single span (FHWA-HRT-17-080, LRFD; AASHTO LRFD 10th
+     Ed. 2024). Built like the bridge apps (apps/steel-bridge, apps/ps-bridge): plain HTML/JS/CSS, classic scripts, opens from file://,
+     relative paths only. Engine: engine/*.js (no DOM). Screens: ui/*.js. Report: report/builders.js. Saved data: localStorage keys grsibs.*
+     (engine/model.js). Receives the girder reactions and the bridge geometry from the Steel and Prestressed Bridge apps (HANDOFF.md §4.19).
+     Log: fixlog/grs-ibs.md. -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<!-- three.js r128 and OrbitControls (the pinned files apps/steel-bridge/index.html uses) are loaded by ui/view3d.js when the 3D view opens -->
+<script src="../../shared/popout.js"></script>   <!-- first script: it guards storage in a pop-out window -->
+<script src="../../shared/fraction-input.js"></script>
+<!-- the app's scripts with ?v=<index.html Last-Modified> (as apps/steel-bridge/index.html: parser-blocking classic scripts, in order) -->
+<script>
+(function () {
+  var v = Date.parse(document.lastModified) || Date.now();
+  [
+    '../../shared/steps.js',         // the worked-step format and renderer
+    '../../shared/report.js',        // the calculation report viewer
+    '../../shared/report-pdf.js',    // "Save PDF" on the Report tab
+    '../../shared/projects.js',      // the standard save
+    '../../shared/projects-ui.js',   // projectBar: header chip, "Save and open" card
+    '../../shared/github-sync.js',   // Cloud sync of the saved projects (off until set up; tool 'grs-ibs')
+    '../../shared/dxf.js',           // the DXF writer, previews and sheet printing
+    '../../shared/bearing-loads.js', // the bearingLoads hand-off (reader)
+    '../../shared/handoff-store.js', // the per-project hand-off copies
+    '../../shared/bridge-suite-boot.js', // BridgeXfer (its xfer part only, ui/handoffs.js)
+    'engine/model.js',        // the project, its storage keys and file format
+    'engine/loads.js',        // loads on the bed and the abutment
+    'engine/external.js',     // sliding, bearing, eccentricity, earthquake
+    'engine/internal.js',     // strength of the GRS, deformations, reinforcement
+    'engine/diaphragm.js',    // the concrete end diaphragm and its footing
+    'engine/settlement.js',   // settlement of the foundation soil
+    'engine/layout.js',       // layout limits, reinforcement schedule, quantities
+    'engine/run.js',          // the whole design and its checks
+    'engine/handoff.js',      // girder app payloads to this app's inputs
+    'engine/notes.js',        // the assumptions, by section
+    'engine/drawings.js',     // layout drawings and figures
+    'report/builders.js',     // the report model
+    'ui/app.js',              // page controller: project, autosave, undo / redo, tabs, notices
+    'ui/project.js',          // Project tab
+    'ui/handoffs.js',         // Project tab: pull from the girder apps
+    'ui/inputs.js',           // the other input tabs
+    'ui/dash.js',             // check-summary column and splitter
+    'ui/outputs.js',          // the calculation tabs
+    'ui/view3d.js',           // 3D view
+    'ui/report.js',           // Report tab
+    'ui/drawings.js'          // Drawings tab
+  ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
+})();
+</script>
+<style>
+  /* the bridge apps' tokens, panels, tabs and cards (apps/steel-bridge/index.html) */
+  :root{
+    --navy-900:#16304F; --navy-800:#1E3A5F; --blue-600:#2563EB; --green-600:#059669; --red-600:#DC2626; --amber-700:#B45309;
+    --slate-50:#F8FAFC; --slate-100:#F1F3F5; --slate-200:#E4E7EB; --slate-400:#94A3B8; --slate-900:#0F172A;
+    --color-primary:var(--navy-800); --color-secondary:var(--blue-600); --color-ring:var(--blue-600);
+    --color-bg:var(--slate-50); --color-surface:#ffffff; --color-border:var(--slate-200); --color-fg:var(--slate-900);
+    --ink:var(--slate-900); --paper:#ffffff; --line:var(--slate-200); --accent:var(--navy-800); --pass:var(--green-600); --fail:var(--red-600); --warn:var(--amber-700);
+    --font-ui:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; --font-doc:"Times New Roman",Times,serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;overflow:hidden;}
+  body{font-family:var(--font-doc);font-size:11pt;color:var(--ink);background:#efede8;}
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--paper);}
+  #hdr{flex:0 0 auto;border-bottom:3px solid var(--navy-900);padding:8px 14px 7px;background:var(--color-primary);color:#fff;font-family:var(--font-ui);}
+  #hdr .titleRow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap;} #hdr .titleRow>div{min-width:0;max-width:100%;}
+  #hdr h1{font-size:15pt;margin:0;letter-spacing:.4px;font-weight:600;color:#fff;} #hdr .byline{font-size:9pt;color:#C7D4E4;margin-top:1px;}
+  #hdr .allToolsLink{font-size:8.5pt;color:#C7D4E4;text-decoration:none;} #hdr .allToolsLink:hover{color:#fff;text-decoration:underline;}
+  #hdrBtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;} #hdrUR{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;}
+  #main{flex:1 1 auto;display:flex;min-height:0;}
+  #inputPanel{flex:0 0 calc(100% * var(--gsIn,.33));max-width:calc(100% * var(--gsIn,.33));overflow-y:auto;position:relative;overscroll-behavior:contain;background:var(--color-bg);padding:10px 12px 60px;font-family:var(--font-ui);font-size:9.5pt;}
+  #split{flex:0 0 7px;cursor:col-resize;touch-action:none;background:var(--slate-100);border-left:1px solid var(--color-border);border-right:1px solid var(--color-border);display:flex;align-items:center;justify-content:center;}
+  #split::before{content:"";width:3px;height:36px;border-radius:2px;background:radial-gradient(circle,#94A3B8 1px,transparent 1.3px) 0 0/3px 6px repeat-y;} #split:hover,#split.drag{background:#DBEAFE;} #split:focus-visible{outline:2px solid var(--color-ring);outline-offset:-2px;}
+  #outputPanel{flex:1 1 60%;min-width:0;display:flex;flex-direction:column;background:var(--paper);}
+  #out{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 60px;}
+  #appFoot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding:3px 14px;border-top:1px solid var(--color-border);background:var(--slate-100);color:#475569;font-family:var(--font-ui);font-size:7.5pt;letter-spacing:.04em;text-transform:uppercase;}
+  .inTabs{position:sticky;top:-10px;z-index:12;display:flex;flex-wrap:wrap;gap:2px;margin:-10px -12px 0;padding:8px 12px 0;background:var(--color-bg);border-bottom:2px solid var(--ink);}
+  #tabBar{flex:0 0 auto;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 16px 0;flex-wrap:wrap;background:var(--paper);}
+  .inTabs button,#tabBar button{border:1px solid var(--color-border);border-bottom:none;border-radius:6px 6px 0 0;font-size:9pt;font-family:var(--font-ui);padding:5px 10px;background:var(--slate-100);color:#475569;}
+  .inTabs button[aria-selected="true"],#tabBar button[aria-selected="true"]{background:var(--paper);font-weight:600;color:var(--color-primary);box-shadow:inset 0 3px 0 var(--color-secondary);}
+  .sec{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);margin:10px 0;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  .sec>.secHead{padding:6px 9px;background:var(--slate-100);border-bottom:1px solid var(--color-border);font-family:var(--font-ui);font-size:8.5pt;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#334155;display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;}
+  .sec>.secHead a{font-weight:400;text-transform:none;letter-spacing:0;}
+  .sec>.secBody{padding:8px 10px;}
+  .fRow{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap;} .fRow label{font-size:10pt;} .fRow>label:first-child{flex:0 1 auto;min-width:190px;max-width:calc(100% - 160px);}
+  .fRow.chk>label:first-child{max-width:100%;} .fRow>input[type=number]{width:92px;} .fRow>input[type=text]{flex:1 1 140px;min-width:0;} .fRow>select{flex:1 1 130px;width:130px;min-width:110px;max-width:max-content;}
+  .fRow>.val{font-variant-numeric:tabular-nums;font-weight:600;}
+  input[type=number],input[type=text],select,textarea{font-family:var(--font-ui);font-size:9.5pt;padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:#fff;color:var(--color-fg);} textarea{width:100%;min-height:90px;resize:vertical;}
+  input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--color-ring);box-shadow:0 0 0 2px rgba(37,99,235,.25);} input.bad{border-color:var(--fail);background:#FEF2F2;}
+  .unit{color:#555;font-size:9.5pt;} .lim{color:#64748b;font-size:8.5pt;}
+  button{font-family:var(--font-ui);font-size:9.5pt;padding:4px 11px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);color:var(--color-fg);cursor:pointer;} button:hover{background:var(--slate-100);border-color:var(--slate-400);} button:disabled{opacity:.45;cursor:default;}
+  button.primary{background:var(--color-secondary);color:#fff;border-color:var(--color-secondary);}
+  #hdrBtns button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:#fff;} #hdrBtns button:hover{background:rgba(255,255,255,.18);} #hdrBtns button:disabled{opacity:.4;} #hdrBtns button.spChip[data-sp]{background:#f8fafc;color:#0f172a;border-color:#cbd5e1;font-family:var(--font-ui);} body dialog.spLib{font-family:var(--font-ui);}
+  .seg{display:inline-flex;gap:0;margin:6px 0 2px;} .seg button{border-radius:0;margin-left:-1px;} .seg button:first-child{border-radius:4px 0 0 4px;} .seg button:last-child{border-radius:0 4px 4px 0;} .seg button[aria-pressed="true"]{background:#1e3a5f;border-color:#1e3a5f;color:#fff;}
+  .note{font-family:var(--font-ui);font-size:9pt;color:#475569;margin:4px 0;} ul.notes{font-family:var(--font-ui);font-size:9pt;color:#475569;margin:4px 0;padding-left:18px;} ul.notes li{margin:3px 0;}
+  .alert{border:1px solid var(--color-border);border-left:4px solid var(--warn);background:#FFFBEB;padding:6px 9px;margin:8px 0;font-family:var(--font-ui);font-size:9pt;} .alert.err{border-left-color:var(--fail);background:#FEF2F2;}
+  table.tbl{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0;} table.tbl th,table.tbl td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top;} table.tbl th{background:#f1efe9;font-weight:bold;} table.tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  #inputPanel table.tbl{font-size:9pt;} table.tbl td input{width:66px;padding:1px 3px;font-size:9pt;} table.tbl td input[type=text]{width:100px;} table.tbl td select{padding:1px 2px;font-size:9pt;min-width:108px;} .tscroll{overflow-x:auto;max-width:100%;}
+  tr.sub td{background:var(--slate-50);font-family:var(--font-ui);font-size:8.5pt;font-weight:600;color:#334155;}
+  .st{font-family:var(--font-ui);font-size:8pt;font-weight:700;padding:0 6px;border-radius:3px;border:1px solid;white-space:nowrap;} .st-pass{color:#065F46;background:#ECFDF5;border-color:var(--pass);} .st-fail{color:#991B1B;background:#FEF2F2;border-color:var(--fail);} .st-open,.st-advise{color:#92400E;background:#FFFBEB;border-color:var(--warn);}
+  .verd{font-family:var(--font-ui);font-size:10.5pt;border:1px solid var(--color-border);border-left:5px solid var(--warn);background:#FFFBEB;padding:8px 11px;margin:10px 0;border-radius:4px;} .verd.pass{border-left-color:var(--pass);background:#ECFDF5;} .verd.fail{border-left-color:var(--fail);background:#FEF2F2;}
+  .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;margin:6px 0;} .kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0;} .kv div>:last-child{text-align:right;}
+  .steps{list-style:none;padding:0;margin:4px 0;} .steps li{padding:3px 0;border-bottom:1px dotted var(--line);overflow-x:auto;overflow-y:hidden;} .steps li.hit{background:#FFF7D6;} .steps li.ng{background:#FEF2F2;border-left:3px solid var(--fail);padding-left:6px;}
+  .steps .lbl{font-family:var(--font-ui);font-size:8.5pt;color:#475569;margin-bottom:3px;} .steps .ref{font-size:8pt;color:#64748b;margin-left:6px;} .steps .nt{font-family:var(--font-ui);font-size:8.5pt;color:var(--warn);} .steps .katex{font-size:1.08em;}
+  .st-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:92%;margin:0 2px;} .st-frac>.st-num{border-bottom:1px solid currentColor;padding:0 2px;} .st-frac>.st-den{padding:0 2px;} .st-bar{text-decoration:overline;}
+  .fig{overflow-x:auto;} .fig svg{display:block;width:100%;height:auto;max-height:70vh;} a.wk{font-family:var(--font-ui);font-size:8.5pt;}
+  #notices:empty{display:none;} #notices{margin:6px 16px 0;display:flex;flex-direction:column;gap:6px;font-family:var(--font-ui);}
+  .notice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 10px;background:#fff;border:1px solid var(--slate-400);border-left:4px solid var(--navy-800);border-radius:6px;padding:6px 10px;font-size:9.5pt;} .notice.warn{border-left-color:var(--warn);background:#FFFBEB;} .notice.err{border-left-color:var(--fail);background:#FEF2F2;} .notice>div:first-child{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;} .nBtns{display:flex;gap:6px;}
+  dialog.hoDlg{width:min(900px,calc(100vw - 16px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--slate-400);border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:var(--font-ui);font-size:9.5pt;} dialog.hoDlg::backdrop{background:rgba(15,23,42,.35);}
+  .hoHead,.hoFoot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--slate-100);position:sticky;z-index:2;} .hoHead{top:0;border-bottom:1px solid var(--color-border);} .hoFoot{bottom:0;border-top:1px solid var(--color-border);justify-content:flex-end;} .hoBody{padding:4px 12px 10px;} .hoBody table.tbl{font-size:9pt;} tr.chg td{background:#FEF9C3;}
+  /* the check-summary column (as apps/steel-bridge/ui/dash.js): screens 1200 px and wider */
+  #dash{display:none;}
+  @media screen and (min-width:1200px){
+    #dash{display:block;flex:0 0 240px;width:240px;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--color-border);background:var(--slate-50);padding:0 9px 40px;font-family:var(--font-ui);font-size:9pt;}
+    #inputPanel{flex-basis:calc((100% - 240px)*var(--gsIn,.33));max-width:calc((100% - 240px)*var(--gsIn,.33));}
+    body.dashColl #dash{flex-basis:42px;width:42px;padding:0 2px;} body.dashColl #inputPanel{flex-basis:calc((100% - 42px)*var(--gsIn,.33));max-width:calc((100% - 42px)*var(--gsIn,.33));}
+  }
+  @media screen and (min-width:1500px){ #dash{flex-basis:280px;width:280px;} #inputPanel{flex-basis:calc((100% - 280px)*var(--gsIn,.33));max-width:calc((100% - 280px)*var(--gsIn,.33));} body.dashColl #dash{flex-basis:42px;width:42px;} body.dashColl #inputPanel{flex-basis:calc((100% - 42px)*var(--gsIn,.33));max-width:calc((100% - 42px)*var(--gsIn,.33));} }
+  .dHead{position:sticky;top:0;z-index:3;background:var(--slate-50);display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;padding:8px 0 5px;border-bottom:1px solid var(--color-border);} .dHead h2{margin:0;font-size:9.5pt;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);} .dHead button{padding:0 7px;font-size:10pt;}
+  body.dashColl .dHead{flex-direction:column;} body.dashColl .dHead h2{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;} body.dashColl .dBody{display:none;}
+  .dGrp{font-size:8pt;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#475569;margin:8px 0 3px;}
+  a.dChip{display:flex;justify-content:space-between;align-items:baseline;gap:6px;border:1px solid var(--color-border);border-left:4px solid var(--slate-400);border-radius:4px;background:#fff;margin:3px 0;padding:3px 6px;color:var(--ink);text-decoration:none;} a.dChip:hover .dNm{text-decoration:underline;} a.dChip .dVal{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;}
+  a.dChip.st-pass{border-left-color:var(--pass);background:#fff;color:var(--ink);} a.dChip.st-fail{border-left-color:var(--fail);background:#FEF2F2;color:var(--ink);} a.dChip.st-open{border-left-color:var(--warn);background:#FFFBEB;color:var(--ink);}
+  #v3Host{height:min(68vh,720px);min-height:300px;border:1px solid var(--color-border);border-radius:4px;overflow:hidden;background:#f1f5f9;} #v3Host canvas{display:block;touch-action:none;}
+  .v3bar{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 8px;font-family:var(--font-ui);font-size:9pt;}
+  .dwg-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0 8px;font-family:var(--font-ui);font-size:9pt;} .sdx-view{padding-top:34px;}
+  .rp-host{container-type:inline-size;}
+  @media screen{ #out .rp-doc{max-width:11in;}
+    @container (max-width:999.98px){ #out .rp-body{grid-template-columns:180px minmax(0,1fr);gap:10px;} #out .rp-toc{position:sticky;top:calc(var(--rp-stick,0px) + var(--rp-top,64px));max-height:calc(100vh - 150px - var(--rp-stick,0px) - var(--rp-top,64px));} #out .rp-doc{padding:0.3in 0.35in 0.5in;} }
+    @container (max-width:559.98px){ #out .rp-body{grid-template-columns:minmax(0,1fr);} #out .rp-toc{position:static;max-height:220px;} } }
+  @media screen and (max-width:899.98px){
+    html,body{overflow:visible;height:auto;} #app{height:auto;min-height:100vh;} #main{flex-direction:column;} #split{display:none;}
+    #inputPanel{flex:none;max-width:none;border-bottom:2px solid var(--ink);overflow:visible;padding-bottom:16px;} #outputPanel{flex:none;width:100%;} #out{overflow:visible;padding:0 10px 40px;} .inTabs{top:0;} #tabBar{padding:8px 10px 0;} .fig svg{min-width:640px;max-height:none;}
+    #out .rp-bar select,#out .dwg-bar select{max-width:calc(100vw - 48px);}
+  }
+  @media print{ html,body{overflow:visible;height:auto;} #app{height:auto;} #hdrBtns,#notices,.inTabs,#tabBar,#inputPanel,#split,#dash,#appFoot,.seg{display:none!important;} #out{overflow:visible;padding:0;} .steps li{break-inside:avoid;} body:has(#tabBar [data-otab="rpt"][aria-selected="true"]) #hdr{display:none!important;} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hdr">
+    <div class="titleRow">
+      <div>
+        <h1>GRS-IBS Abutment Design</h1>
+        <div class="byline">FHWA-HRT-17-080 (2018) &middot; AASHTO LRFD 10th Ed. (2024) <span id="saveState" aria-live="polite"></span></div>
+        <a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a>
+      </div>
+      <div id="hdrBtns">
+        <span id="hdrUR">
+        <button type="button" id="bUndo" title="Undo the last input change (Ctrl+Z)" disabled>Undo</button>
+        <button type="button" id="bRedo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>Redo</button>
+        </span>
+        <input type="file" id="fImport" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </header>
+  <div id="main">
+    <aside id="dash" aria-label="Check summary"></aside>
+    <aside id="inputPanel" aria-label="Inputs">
+      <div class="inTabs" role="tablist" id="inTabs"></div>
+      <div id="inPanes"></div>
+    </aside>
+    <div id="split" role="separator" aria-orientation="vertical" aria-label="Width of the input and output panels" tabindex="0" title="Drag to change the width of the panels; double-click to reset"></div>
+    <main id="outputPanel">
+      <div id="tabBar" role="tablist"></div>
+      <div id="notices" role="status" aria-live="polite"></div>
+      <div id="out"></div>
+    </main>
+  </div>
+  <footer id="appFoot"><span>Units: kip, ft, ksf, in</span><span>In development: check the results by hand</span></footer>
+</div>
+<script>window.GRSApp && window.GRSApp.start();</script>
+</body>
+</html>
