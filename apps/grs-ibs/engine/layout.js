@@ -25,7 +25,7 @@
     return { zones: zs, sum: y, ok: y === N, layers: lay, bed, bedL: bL, seat, seatH: g.de / seat, app, nA, hA, cutX };
   }
 
-  /* limits: { id, group, label, val, lim, ok, ref, kind: 'must' | 'advise' } */
+  /* limits: { id, group, label, val, lim, ok, ref, kind: 'must' | 'advise' }; ok null: a value it needs is not entered */
   function limits(P, R, sch, I) {
     const a = R.a, g = R.g, b = P.bridge, so = a.soil, re = a.reinf, big = b.span >= 25, o = [];
     const add = (id, group, label, val, lim, ok, ref, kind) => o.push({ id, group, label, val, lim, ok, ref: ref || `${FH} §4.3.4`, kind: kind || 'must' });
@@ -54,17 +54,39 @@
     add('H', 'Experience', 'Abutment height H', f2(g.H) + ' ft', '< 30 ft in the first guidance', g.H < 30, `${FH} §1.2`, 'advise');
     add('wing', 'Experience', 'Wing walls into the cut slope', f2(a.wingL) + ', ' + f2(a.wingR) + ' ft', '≥ two units past the cut', Math.min(a.wingL, a.wingR) >= g.B + g.bb + 2 * a.face.L / 12 - 1e-9, `${FH} §4.3.8`, 'advise');
     const s = P.site;
-    if (s.water) add('scour', 'Site', 'Water crossing', 'yes', 'base at the scour depth, with a hydraulic and scour analysis', false, `${FH} §4.3.4, App. D`, 'advise');
+    const wet = s.water || s.cross === 'water', rail = s.cross === 'rail', road = s.cross === 'road', ri = P.owner === 'ridot', num = v => typeof v === 'number' && isFinite(v), ft = v => (num(v) ? f2(v) + ' ft' : 'not entered'), ge = (v, m) => (num(v) && num(m) ? v >= m - 1e-9 : null), A1 = 'AASHTO LRFD 10th Ed. Art. ';
+    if (rail) {
+      const rf = A1 + '2.3.3.4: AREMA and the railroad' + (ri ? '; RIDOT BDM (2026) §2.2.1.4' : '');
+      add('vc', 'Site', 'Railroad: vertical clearance under the girders', ft(s.vc), num(s.vcReq) ? '≥ ' + ft(s.vcReq) + ', entered' : 'from the railroad: not entered', ge(s.vc, s.vcReq), rf);
+      add('hc', 'Site', 'Railroad: nearest track centerline to the wall', ft(s.hc), num(s.hcReq) ? '≥ ' + ft(s.hcReq) + ', entered' : 'from the railroad: not entered', ge(s.hc, s.hcReq), rf);
+      if (num(s.hc)) add('cw', 'Site', 'Railroad: nearest rail to the wall', f2(s.hc - 2.35) + ' ft', 'within 25 ft the railroad may ask for crash protection (centerline less half the 4\'-8 1/2" gauge)', s.hc - 2.35 >= 25, A1 + 'C11.7.2.2 (written for piers)', 'advise');
+    }
+    if (road) {
+      add('vc', 'Site', 'Road: vertical clearance under the girders', ft(s.vc), num(s.vcReq) ? '≥ ' + ft(s.vcReq) + ', entered' : 'needed clearance not entered', ge(s.vc, s.vcReq), ri ? 'RIDOT BDM (2026) Table 2-1' : A1 + '2.3.3.2');
+      if (!ri) add('hc', 'Site', 'Road: edge of the road to the wall', ft(s.hc), num(s.hcReq) ? '≥ ' + ft(s.hcReq) + ', entered' : 'needed clearance not entered', ge(s.hc, s.hcReq), A1 + '2.3.3.3');
+    }
+    if (wet) add('scour', 'Site', 'Water crossing', 'yes', 'base at the scour depth, with a hydraulic and scour analysis', false, `${FH} §4.3.4, App. D`, 'advise');
     if (s.liq) add('liq', 'Site', 'Liquefaction or sensitive clay', 'yes', 'needs a seismic study', false, `${FH} §5.2.3; AASHTO LRFD 10th Ed. Art. 11.5.4.2`, 'advise');
     if (s.As > 0.4) add('As', 'Site', 'Acceleration coefficient A_s', f2(s.As), '≤ 0.4', false, `${FH} §5.2`, 'advise');
     if (P.owner === 'ridot') {
       const r = 'RIDOT BDM (2026) §', ad = (id, l, v, m, ok, sec, k) => add('ri' + id, 'RIDOT', l, v, m, ok, r + sec, k);
-      ad('w', 'Over water or in the 100-year floodplain', s.water || s.flood ? 'yes' : 'no', 'not allowed', !(s.water || s.flood), '11.3.5, 11.6');
+      ad('w', 'Over water or in the 100-year floodplain', wet || s.flood ? 'yes' : 'no', 'not allowed', !(wet || s.flood), '11.3.5, 11.6');
       ad('u', 'Existing or future underground utilities beside it', s.utilities ? 'yes' : 'no', 'not allowed', !s.utilities, '11.6');
       ad('l', 'Liquefaction potential', s.liq ? 'yes' : 'no', 'not allowed', !s.liq, '11.6');
       ad('i', 'Interstate or high-volume roadway', s.interstate ? 'yes' : 'no', 'needs the State Bridge Engineer\'s approval', !s.interstate, '11.3.5, 11.6', 'advise');
       ad('h', 'Height', f2(g.H) + ' ft', '> 30 ft needs the State Bridge Engineer\'s approval', g.H <= 30, '11.6', 'advise');
-      ad('a', 'Rear face of the wall to the abutment footing', f2(a.ab / 12) + ' ft', '≥ 2 ft', a.ab >= 24 - 1e-9, '11.3.5', 'advise');
+      ad('a', 'Rear face of the wall to the abutment footing', f2(a.ab / 12) + ' ft', '≥ 2 ft', a.ab >= 24 - 1e-9, '11.3.5, 16.8.1');
+      ad('t', 'Thickness of the strip footing', f2(P.dia.tf / 12) + ' ft', '≥ 2 ft', P.dia.tf >= 24 - 1e-9, '10.4.1');
+      ad('d', 'Embedment of the RSF base, for frost', f2(a.Df) + ' ft', '≥ 4 ft', a.Df >= 4 - 1e-9, '10.4.1');
+      const wl = Math.max(0, a.wingL) + Math.max(0, a.wingR), av = (g.La * g.Ha + wl * (g.Ha + g.de + R.Hrb)) / (g.La + wl); ad('v', 'Average height, abutment face and wing walls', f2(av) + ' ft', '≥ 10 ft', av >= 10 - 1e-9, '11.3.5');
+      const up = g.H - (a.Df - g.D) + (P.dia.tf + P.dia.pad) / 12; ad('c', 'Inspection: grade in front of the wall to the girders', f2(up) + ' ft', '≥ 3 ft', up >= 3 - 1e-9, '2.2.1.3');
+      const uw = (a.de + P.dia.tf + P.dia.pad) / 12; ad('k', 'Inspection: top of the wall to the girders, in front of the strip', f2(uw) + ' ft', '≥ 3 ft, if RIDOT asks for it there', uw >= 3 - 1e-9, '11.3.5, 2.2.1.3', 'advise');
+      const sh = 3 + Math.max(0, g.Ha - 8) / 4; ad('s', 'Inspection: level shelf in front of the wall', ft(s.shelf), `≥ ${f2(sh)} ft (3 ft + 1/4 of the height over 8 ft)`, ge(s.shelf, sh), '2.2.1.3');
+      if (road) {
+        ad('b', 'Road below: MASH barrier in front of the abutments', s.barrier ? 'yes' : 'no', 'needed at any road', !!s.barrier, '3.4.5.1, 11.6');
+        ad('o', 'Road below: edge of the road to the wall', ft(s.hc), '≥ 10 ft, or a barrier', num(s.hc) ? s.hc >= 10 - 1e-9 || !!s.barrier : null, '2.2.1.1');
+        if (num(s.hc)) ad('p', 'Road below: preferred offset', ft(s.hc), '≥ 30 ft, or a waiver request', s.hc >= 30 - 1e-9, '2.2.1.1', 'advise');
+      }
       ad('f', 'Facing units', P.abut[0].face.type === 'cmuSolid' || P.abut[0].face.type === 'cmuHollow' ? 'dry-cast CMU' : 'check', 'wet-cast concrete units only', !/^cmu/.test(a.face.type), '11.6');
     }
     return o;

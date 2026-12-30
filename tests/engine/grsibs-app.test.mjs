@@ -21,6 +21,8 @@ const VAR = {
   start: () => M.defaults(),
   two: () => { const P = M.defaults(); P.same = false; P.abut[1].elev = 103; P.abut[1].courses = 24; P.abut[1].B = 10; P.abut[1].soil.phib = 30; P.owner = 'ridot'; P.site.water = true; return P; },
   skew: () => { const P = M.defaults(); P.bridge.skew = -20; P.dia.off = 0.25; P.dia.b = 4.5; P.dia.Ag = 40; P.dia.embL = 2; P.dia.cheek = 6; P.dia.top = 4; P.loads.PL = 10; P.site.As = 0.3; P.abut[0].batter = 0.2; return P; },
+  rail: () => { const P = M.defaults(); P.owner = 'ridot'; Object.assign(P.site, { cross: 'rail', vc: 24, vcReq: 23, hc: 26, hcReq: 18, shelf: 4 }); P.crit.post = 35; P.loads.brLanes = 1; P.bridge.skew = 30; return P; },
+  road: () => { const P = M.defaults(); P.owner = 'ridot'; P.site.cross = 'road'; return P; },
   test: () => { const P = M.defaults(); P.abut[0].cap = { mode: 'test', qn: 26, eps: 0.3 }; P.loads.llMode = 'manual'; P.loads.LL = 260; P.loads.heqMode = 'manual'; P.approach.mode = 'manual'; P.abut[0].soil.muMode = 'manual'; P.abut[0].soil.muRMode = 'manual'; P.abut[0].soil.cf = 300;
     P.abut[0].settle.layers[1].kind = 'clay'; P.abut[0].settle.relief = 300; P.abut[0].reinf.zones = [{ n: 9, L: 8 }, { n: 9, L: 11 }]; P.abut[0].global.fs = 1.62; return P; },
   short: () => { const P = M.defaults(); P.bridge.span = 22; P.bridge.nG = 3; P.bridge.S = 6; P.bridge.width = 17; P.bridge.road = 14; P.bridge.depth = 18; P.loads.DC = 40; P.loads.DCs = 25; P.loads.DW = 4; P.abut[0].courses = 8; P.dia.b = 2.5; P.dia.w = 2; P.dia.off = 0.25; return P; }
@@ -72,7 +74,7 @@ test('the drawings: a valid DXF on both papers; the second abutment gets its own
 
 test('every worked step is valid KaTeX', () => {
   const bad = [], seen = new Set(), T = (s, w) => { if (!s || seen.has(s)) return; seen.add(s); try { katex.renderToString(s, { throwOnError: true, strict: 'ignore' }); } catch (e) { bad.push(`${w}: ${s} (${e.message.slice(0, 80)})`); } };
-  Object.keys(VAR).forEach(k => { const r = W.GRSRun.run(VAR[k]()); r.ab.forEach(A => [A.R.ll.steps, A.R.st.steps, A.R.stepsGeom, A.R.steps, A.X.steps, A.X.stepsEcc, A.X.stepsEq, A.I.steps, A.I.stepsDef, A.I.stepsT, A.D.steps, A.SE.steps, r.diff.steps].forEach(L => (L || []).forEach(s => { T(s.sym, s.id); T(s.eq, s.id); T(s.sub, s.id); }))); });
+  Object.keys(VAR).forEach(k => { const r = W.GRSRun.run(VAR[k]()); r.ab.forEach(A => [A.R.ll.steps, A.R.st.steps, A.R.stepsGeom, A.R.steps, A.X.steps, A.X.stepsEcc, A.X.stepsEq, A.I.steps, A.I.stepsDef, A.I.stepsT, A.D.steps, A.SE.steps, r.diff.steps, r.slide.steps].forEach(L => (L || []).forEach(s => { T(s.sym, s.id); T(s.eq, s.id); T(s.sub, s.id); }))); });
   assert.deepEqual(bad, []); assert.ok(seen.size > 150);
 });
 
