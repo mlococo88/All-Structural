@@ -1,0 +1,42 @@
+/* apps/grs-ibs/engine/run.js — the whole design (window.GRSRun). No DOM.
+   run(P) -> { P, ab: [abutment 1, abutment 2], diff, checks, status }. checks: [{ id, ab, group, label, ratio, ok, step, tab, info }].
+   status of a check: 'pass' | 'fail' | 'open' (not entered yet). */
+(function () {
+  'use strict';
+  function abut(P, i) {
+    const R = window.GRSLoads.bed(P, i), X = window.GRSExternal.external(P, R), I = window.GRSInternal.internal(P, R), D = window.GRSDiaphragm.design(P, R);
+    const SE = window.GRSSettlement.settlement(P, R, X), L = window.GRSLayout, sch = L.schedule(P, R);
+    return { i, R, X, I, D, SE, sch, lim: L.limits(P, R, sch, I), qty: L.quantities(P, R, sch, D) };
+  }
+  function run(P) {
+    const a1 = abut(P, 0), a2 = abut(P, 1), diff = window.GRSSettlement.differential(P, a1.SE, a2.SE, a1.I, a2.I), checks = [];
+    [a1, a2].forEach((A, i) => {
+      const { X, I, D, SE } = A, add = (group, tab, step, label, ratio, ok) => checks.push({ id: `${step}`, ab: i, group, tab, step, label, ratio, ok, st: ok == null ? 'open' : ok ? 'pass' : 'fail' });
+      add('External stability', 'external', 'ex.s1', 'Sliding at the base of the GRS', X.s1, X.s1 <= 1);
+      add('External stability', 'external', 'ex.s2', 'Sliding at the base of the RSF', X.s2, X.s2 <= 1);
+      add('External stability', 'external', 'ex.s3', 'Bearing of the foundation soil', X.s3, X.s3 <= 1 && X.max.be > 0);
+      if (X.sE != null) add('External stability', 'external', 'eq.s', 'Sliding of the strip on the bed, earthquake', X.sE, X.sE <= 1);
+      const fs = A.R.a.global.fs, has = typeof fs === 'number' && fs > 0; add('External stability', 'external', 'gs', 'Global stability, FS entered', has ? 1.5 / fs : null, has ? fs >= 1.5 : null);
+      add('Reinforced soil', 'internal', 'in.s4', 'Bearing of the strip on the GRS', I.s4, I.s4 <= 1);
+      add('Reinforced soil', 'internal', 'in.s5', 'Service pressure on the bed', I.s5, I.s5 <= 1);
+      add('Reinforced soil', 'internal', 'tr.s8', 'Reinforcement strength', I.s8, I.s8 <= 1);
+      add('Reinforced soil', 'internal', 'tr.s9', 'Reinforcement at 2 % strain', I.s9, I.s9 <= 1);
+      add('Reinforced soil', 'internal', 'tr.bd', 'Depth of the bearing bed', I.bedMin / Math.max(1, A.R.a.reinf.bedN), I.bedOK);
+      add('Movements', 'settle', 'df.s6', 'Vertical strain of the GRS', I.s6, I.s6 <= 1);
+      add('Movements', 'settle', 'df.s7', 'Lateral strain of the GRS', I.s7, I.s7 <= 1);
+      add('Movements', 'settle', 'se.s', 'Settlement of the foundation soil', SE.s, SE.s <= 1);
+      if (i === 0) {
+        add('End diaphragm', 'dia', 'dd.as', 'Flexure, footing alone, bottom', D.f1b.r, D.f1b.ok); add('End diaphragm', 'dia', 'dd.bs', 'Flexure, footing alone, top', D.f1t.r, D.f1t.ok);
+        add('End diaphragm', 'dia', 'dd.v1', 'Shear, footing alone', D.v1.r, D.v1.ok); add('End diaphragm', 'dia', 'dd.cs', 'Flexure, full depth, bottom', D.f2b.r, D.f2b.ok);
+        add('End diaphragm', 'dia', 'dd.ds', 'Flexure, full depth, top', D.f2t.r, D.f2t.ok); add('End diaphragm', 'dia', 'dd.v2', 'Shear, full depth', D.v2.r, D.v2.ok);
+        add('End diaphragm', 'dia', 'dd.avs', 'Stirrup minimum and spacing', Math.max(D.avm.r, P.dia.stSp / D.avm.sM), D.avm.ok); add('End diaphragm', 'dia', 'dd.vi', 'Joint of footing and diaphragm', D.vi.r, D.vi.ok);
+        add('End diaphragm', 'dia', 'dd.tr', 'Footing projection', D.tr.r, D.tr.ok); add('End diaphragm', 'dia', 'dd.cr', 'Crack control', D.cr.r, D.cr.ok); add('End diaphragm', 'dia', 'dd.sf', 'Side face bars', D.sf.r, D.sf.ok);
+      }
+      const bad = A.lim.filter(l => !l.ok && l.kind === 'must'); add('Layout', 'layout', 'layout', bad.length ? `Layout limits: ${bad.length} not met` : 'Layout limits', null, !bad.length);
+      if (i === 0) { const c = { id: 'sd.s', ab: -1, group: 'Movements', tab: 'settle', step: 'sd.s', label: 'Differential settlement of the bridge', ratio: diff.s, ok: diff.ok }; c.st = c.ok ? 'pass' : 'fail'; checks.push(c); }
+    });
+    const st = checks.some(c => c.st === 'fail') ? 'fail' : checks.some(c => c.st === 'open') ? 'open' : 'pass';
+    return { P, ab: [a1, a2], diff, checks, status: st };
+  }
+  window.GRSRun = { run, abut };
+})();
