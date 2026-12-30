@@ -243,6 +243,12 @@ export const TOOLS = {
     ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.CranePickApp && window.CranePickApp.pb, null, { timeout: 60000 }),
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
   },
+  grsibs: {
+    // GRS-IBS Abutment Design (apps/grs-ibs, 2026-12-30): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/grs-ibs.mjs.
+    file: 'apps/grs-ibs/index.html', list: 'grsibs.projects.v1', auto: 'grsibs.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.GRSApp && window.GRSApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
   pile: {
     // Pile Designer (STDS-P, 2026-11-06): its list is IndexedDB (tests/smoke/pile-library.mjs tests it); used by github-sync-tools.mjs and
     // home-projects.mjs. Results: the autosaved inputs and LPILE import (the GitHub copy carries no title-block change); save = the

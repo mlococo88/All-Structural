@@ -338,6 +338,11 @@ node tests/smoke/crane-sheets.mjs  # SHOTS=<dir> for screenshots
 # moving with a georeferenced sheet, zone change, save / reload, Site and Report, 390 px. ~1 min
 node tests/smoke/crane-draw.mjs    # SHOTS=<dir> for screenshots
 
+# GRS-IBS Abutment Design (apps/grs-ibs): every tab, every link to a worked step, the pull with the Steel Bridge app's own payloads, Undo,
+# a different Abutment 2, save / reload / export, storage keys, DXF, 3D view, 390 px. Engine (the FHWA guide's two worked examples, hand
+# checks, the Report and the drawings): node tests/engine/run.mjs grsibs. ~30 s
+node tests/smoke/grs-ibs.mjs       # SHOTS=<dir> for screenshots
+
 # Bridge Suite standard save (BSS, shared/bridge-suite-projects.js) in index.html / lldf.html / Prestressed Bridge Design.html (a page that
 # does not load the adapter yet is skipped): seeded suite list with a duplicate name; chip, header order, the dialog's rows, Save as (new /
 # "Replace it" into the newest entry, other parts and demands kept), Ctrl+S, Rename / Duplicate / Delete, sync off = no request and no key,

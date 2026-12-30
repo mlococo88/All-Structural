@@ -67,8 +67,8 @@ Fields marked *(existing)* already exist; their schemas are documented in `AUDIT
 | `pileResults` | `bridge-pile-results` | Pile Designer | abutment_calculator, Retaining Wall Designer (§4.10) |
 | `anchorGroup` | `bridge-anchor-group` | Light Pole and Sign Post (export: a later PR) | BasePlateAnchorDesigner (§4.11) |
 | `anchorGroupResult` | `bridge-anchor-group-result` | BasePlateAnchorDesigner | Light Pole and Sign Post (a later PR) (§4.12) |
-| `superGeometry` | `bridge-super-geometry` | new Steel Bridge app (`apps/steel-bridge`, producer id `steelbridge`), new PS Bridge app (`apps/ps-bridge`, producer id `psbridge`, §4.14, 2026-11-15) | Bridge Substructure Loading (§4.14; per-project copies, §5.1) |
-| `bearingLoads` | `bridge-bearing-loads` | new PS Bridge app (`apps/ps-bridge`, producer id `psbridge`; §4.17, 2026-11-24), new Steel Bridge app (`apps/steel-bridge`, producer id `steelbridge`; §4.17, 2026-11-24) | Elastomeric Bearing Design Module (`elastomeric_design_module.html`, receiver id `edm`) (§4.17; per-project copies, §5.1) |
+| `superGeometry` | `bridge-super-geometry` | new Steel Bridge app (`apps/steel-bridge`, producer id `steelbridge`), new PS Bridge app (`apps/ps-bridge`, producer id `psbridge`, §4.14, 2026-11-15) | Bridge Substructure Loading (§4.14; per-project copies, §5.1); GRS-IBS Abutment Design (`apps/grs-ibs`, receiver id `grsibs`, §4.19, 2026-12-30) |
+| `bearingLoads` | `bridge-bearing-loads` | new PS Bridge app (`apps/ps-bridge`, producer id `psbridge`; §4.17, 2026-11-24), new Steel Bridge app (`apps/steel-bridge`, producer id `steelbridge`; §4.17, 2026-11-24) | Elastomeric Bearing Design Module (`elastomeric_design_module.html`, receiver id `edm`) (§4.17; per-project copies, §5.1); GRS-IBS Abutment Design (`apps/grs-ibs`, receiver id `grsibs`, §4.19, 2026-12-30) |
 | `abutmentDef` | `bridge-abutment-def` | abutment_calculator (producer id `abutment`; per-project copies, §5.1) | Bridge Substructure Loading (receiver id `subloads`) (§4.15; added 2026-11-11) |
 | `deckGeometry` | `bridge-deck-geometry` | Bridge Geometry | new Steel Bridge app (`apps/steel-bridge`, receiver id `steelbridge`); Prestressed Bridge app (`apps/ps-bridge`, receiver id `psbridge`, added 2026-12-09) (§4.18; added 2026-12-09) |
 
@@ -743,6 +743,29 @@ Engineer 2026-12-08/09: the Steel Bridge app's Export to Revit places the bridge
   - Apply: the new optional project field `P.deckGeo` (the same record as the Steel Bridge app's; `engine/model.js` header; absent = flat); the marker `bridgeSuite.v1.deckGeometry.adopted.psbridge`. The report's Project section prints the source (row "Deck geometry").
   - Use: only the 3D view's Export to Revit (`engine/revitexport.js` with `PSBDeckGeo.placer`; box "Place by Bridge Geometry", ticked when the field exists; DKG-L 2026-12-09). Each point maps to the grid as the Steel Bridge app's: a girder (with its pads, strands and bars) takes the deck at its line (level across, plumb; its top = the deck less slab and haunch), the deck, haunch tops and deck items follow the deck surface, a diaphragm or closure pour the deck at the girders it joins; long pieces cut at every grid step; one girder elevation view per span. Unticked or no field: flat at the entered elevation, as before.
 - File fallback: Bridge Geometry's "Export hand-off (JSON)"; the Steel Bridge and Prestressed Bridge apps' "Import hand-off (JSON)" take the same file.
+
+### 4.19 GRS-IBS Abutment Design (`apps/grs-ibs/`) as a receiver of `bearingLoads` and `superGeometry` (added 2026-12-30)
+
+Engineer 2026-12-30: the app pulls from the girder apps the way the bearing module does. Both channels are used **as they are** (§4.14, §4.17): no sender, key, schema or payload changed. The app sends nothing.
+
+- *Receiver id* `grsibs` (markers `bridgeSuite.v1.bearingLoads.adopted.grsibs`, `bridgeSuite.v1.superGeometry.adopted.grsibs`). Producers read: `steelbridge`, `psbridge`.
+- *UI.* Project tab, card "Hand-offs from the girder apps": **"Pull from the girder apps"** (one button for both channels) and **"Import hand-off (JSON)"** (a file of either channel). The dialog lists the projects (`SharedHandoffStore.list` of both channels, joined by project id), then every incoming value beside the current one, with a box per channel. Nothing changes before Apply. One Undo step.
+- *Refused:* wrong `_schema` or version, units other than the channel's, and any bridge that is not **one span** (the app designs a single-span bridge).
+- *From `bearingLoads`* (`engine/handoff.js` `loadsOf`), unfactored, kip, the sum over the girders at one abutment, the larger abutment:
+
+| Input | Value |
+|---|---|
+| `loads.DC` | Σ(DC1 + DC2) |
+| `loads.DCs` (placed before the end diaphragm is cast) | ΣDC1 |
+| `loads.DW` | ΣDW |
+| `loads.PL` | Σ separate.PL (0 without it) |
+
+  The girders' LL is shown, not applied: each girder's LL carries its own distribution factor, so the sum over the girders is more than the lanes on the bridge. The app works the HL-93 reaction of the lanes itself.
+- *From `superGeometry`* (`geomOf`): span, out-to-out width, clear roadway width (less the edge widths), skew (the larger, with a warning when the two differ), girder count, spacing (the largest, with a warning when they differ), overhangs, girder type, depth, flange and web sizes, deck thickness, haunch (`haunchBrg` when sent).
+- *Not in either payload:* the concrete end diaphragm. The girder apps do not design it, so its size, weight and reinforcement are this app's own inputs, and its weight is added to DC here.
+- *Record:* `loads.src` = `{ pid, project, adoptedAt, parts:{ loads|geom:{ producer, producedAt, via, vals } } }`, in the saved project. It is printed in the Report (§3, Loads, "Source of the girder data").
+- *Stale notice:* when this browser holds a later copy of the pulled project from the same producer with other values: "The girder app has sent new values for this project", with **Review**. Local copies only.
+- Tests: `tests/engine/grsibs-app.test.mjs` (payloads made by the Steel Bridge app's own `blPayload` / `sgPayload`), `tests/smoke/grs-ibs.mjs`.
 
 ## 5. Shared helper (copy into each tool that sends or receives)
 

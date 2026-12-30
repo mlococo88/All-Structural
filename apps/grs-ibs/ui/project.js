@@ -27,7 +27,7 @@
   A.on('project', fill);
   A.on('ready', () => {
     if (!window.SharedProjects || !window.SharedProjectsUI) return;
-    const ms = SharedProjects.mapStore(A.LS, M.KEYS.list, { time: i => i && i.savedAt || null, sort: 'saved' });
+    const ms = SharedProjects.mapStore(A.LS, 'grsibs.projects.v1', { time: i => i && i.savedAt || null, sort: 'saved' });
     const cloud = A.store && window.SharedGitHubSync ? { cloud: { tool: 'grs-ibs', label: 'GRS-IBS Abutment Design', space: 1, toFile: i => toFile(i), fromFile: f => M.fromFile(f).project } } : {};
     A.pb = SharedProjectsUI.projectBar(Object.assign({ store: ms, storage: A.LS, label: 'GRS-IBS Abutment Design', id: 'grLibDlg', omit: ['savedAt'], askUnsaved: 'always',
       getState: () => A.P, save: n => { const it = JSON.parse(JSON.stringify(A.P)); it.savedAt = new Date().toISOString(); const r = ms.save(n, it); if (r.ok) A.setOpen(n); return r; },

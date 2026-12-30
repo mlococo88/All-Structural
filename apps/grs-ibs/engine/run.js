@@ -40,7 +40,7 @@
   }
   /* rows(r): one row per check; with two different abutments the worse of the two, marked with its abutment. verdict(r): the whole design */
   const rank = c => ({ fail: 2e6, open: 1e6, pass: 0 }[c.st] + (c.ratio == null ? 0 : c.ratio));
-  function rows(r) { const m = new Map(); r.checks.forEach(c => { const o = m.get(c.id); if (!o || rank(c) > rank(o)) m.set(c.id, c); }); return [...m.values()].map(c => Object.assign({ where: !r.P.same && c.ab >= 0 && c.group !== 'End diaphragm' ? `Abutment ${c.ab + 1}` : '' }, c)); }
+  function rows(r) { const m = new Map(); r.checks.forEach(c => { const o = m.get(c.id); if (!o || rank(c) > rank(o)) m.set(c.id, c); }); const G = ['External stability', 'Reinforced soil', 'Movements', 'End diaphragm', 'Layout']; return [...m.values()].sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group)).map(c => Object.assign({ where: !r.P.same && c.ab >= 0 && c.group !== 'End diaphragm' ? `Abutment ${c.ab + 1}` : '' }, c)); }
   function verdict(r) { const n = rows(r), f = n.filter(c => c.st === 'fail').length; return f ? { c: 'fail', t: `${f} check${f > 1 ? 's' : ''} not met` } : n.some(c => c.st === 'open') ? { c: 'open', t: 'All worked checks met. Global stability is not entered.' } : { c: 'pass', t: 'All checks met' }; }
   window.GRSRun = { run, abut, rows, verdict };
 })();
