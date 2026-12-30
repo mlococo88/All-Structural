@@ -388,7 +388,7 @@
       const t = e.k === 'diag' ? 0.27 : 0.5, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], side = e.k === 'top' ? 1 : e.k === 'bot' ? -1 : 0, ln = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nrm = [(b[1] - a[1]) / ln, -(b[0] - a[0]) / ln], sg = nrm[0] >= 0 ? 1 : -1,
         q = side ? [p[0], p[1] + side * 2.2 * h] : [p[0] + sg * nrm[0] * 2.2 * h, p[1] + sg * nrm[1] * 2.2 * h], tl = on ? L.gov : L.t;   // the number circle sits beside the member, on a short leader
       if (side) D.line(tl, p[0], p[1], q[0], q[1] - side * 1.1 * h); else D.line(tl, p[0], p[1], q[0] - sg * nrm[0] * 1.1 * h, q[1] - sg * nrm[1] * 1.1 * h); arrow(D, tl, p, q); D.circle(tl, q[0], q[1], 1.1 * h); D.text(tl, q[0], q[1] - 0.45 * h, h * 0.9, `${i + 1}`, 1);
-      rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.L), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
+      rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.Lm), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
         D.dimH(L.d, ox, ox + S, oy + (hw - dg) / 2 - 8 * h, oy + (hw - dg) / 2, 'S = <>'); D.dimV(L.d, oy, oy + hw, ox - 14, ox, 'h = <>');
     if (DT && DT.table) DT.table(D, L.t, ox, oy + (hw - dg) / 2 - 14 * h, ['NO.', 'MEMBER', 'SECTION', 'L (IN)', 'T (KIP)', 'C (KIP)', ''], rowsT, 'MEMBERS (LARGEST FACTORED FORCES OF THE COMBINATIONS)');
     D.text(L.t, ox, oy + hw + (dg - hw) / 2 + 10 * h, h * 1.5, `CROSS-FRAME ELEVATION, TYPE ${I.type}${opt.dia ? ' (DIAPHRAGM IN USE: SEE THE DIAPHRAGM CHECKS)' : ''}${sfx}`);

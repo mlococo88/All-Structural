@@ -20,6 +20,8 @@
 // check uses (was: from the top of the flange, labelled h_b + haunch); every other drawing identical.
 // SBXDG (2026-12-30): re-recorded; 16 entries change, cross-frame drawings ("|cf|"): the printed force of the diagonals, which now take the stability bracing
 // force (C6.7.4.2.2); compared line by line first, nothing else differs; every other drawing identical.
+// SBSKL (2026-12-30): re-recorded; 12 entries change, the cross-frame drawings ("|cf|") of the two skewed projects: the printed governing slenderness ratio and
+// the member lengths of the table, now along the skew (x 1/cos of the angle); compared line by line first, nothing else differs; every other drawing identical.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

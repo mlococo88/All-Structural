@@ -487,7 +487,9 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // for bearing replacement" card on the Stiffeners input tab. Every result, input and saved field identical (RLI28).
   // re-baselined on its own 2026-12-30 (SBXMIN) to fd9da460f0, its commit on main: against f23f04fe29 the only differences were the label of the removed
   // setting "Exterior not less than interior" in the input text and the new note on the Loads & LLDF tab. Every number, input and saved field identical (RLI29).
-  base: 'fd9da460f0',
+  // re-baselined on its own 2026-12-30 (GRSB, #2306) to 00413943e7, its commit on main: the only difference is its row "Geometry and bearing loads / Send to
+  // GRS-IBS Abutment Design" on the Project tab. fixlog/shared-list-input.md RLI30
+  base: '00413943e7',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,

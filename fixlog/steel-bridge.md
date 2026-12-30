@@ -18620,3 +18620,128 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 - **Unchanged:** the other buttons, the payloads, keys, copies, records and stale banners (HANDOFF.md §4.14, §4.17, §4.19).
 - **Check case:** one span named "Mill Lane (made up)": one click writes `bridgeSuite.v1.superGeometry` and `bridgeSuite.v1.bearingLoads` with their `.by` and per-project copies. Two spans: a message, nothing written.
 - **How verified:** `tests/smoke/grs-ibs-send.mjs`; the existing hand-off tests of this app.
+
+## SBSKL (2026-12-30) [CALC]: skewed cross-frames and diaphragms: the length along the skew, S/cos θ, in the compression, slenderness and lateral-torsional buckling checks
+
+**Why (engineer decision, 2026-12-30):** SBSKB put the stability bracing of a skewed brace on its true length; the buckling and slenderness checks still took the square girder spacing S, which is shorter than the member (6 % at 20°, 15 % at 30°).
+
+**Governing provisions (AASHTO LRFD 10th Ed., paraphrased):** Art. 6.9.4.4 (p. 6-148): ℓ of a single angle is the distance between the work points of the joints measured along the angle; Arts. 6.9.3 and 6.8.4: ℓ/r with the unbraced length of the member; Arts. 6.10.8.2.3a (rolled W) and 6.12.2.2.5 (channel): L_b is the unbraced length of the bending member, for a diaphragm its length between the girders; Art. 6.9.4.1.2: Kℓ/r.
+
+**Before → after** (θ: the angle from square to the girders, of the framing plan; θ = 0 changes nothing):
+
+| Check | Before | After |
+|---|---|---|
+| CF1 compression, CF3 slenderness: chord | ℓ = S (S/2 where the K point splits it) | S/cos θ (S/(2cos θ)) |
+| CF1, CF3: diagonal | X: √(S² + h²); K: √((S/2)² + h²) | X: √((S/cos θ)² + h²); K: √((S/(2cos θ))² + h²) |
+| CFD, CFE flexure (every item with φ_fM_n) | L_b = S | L_b = S/cos θ |
+| CFD, CFE axial compression, slenderness, axial with flexure | Kℓ = S − 2e | Kℓ = S/cos θ − 2e |
+
+**Which angle (stated in the tool):** CFD the intermediate diaphragms' θ, CFE the bearing lines' θ (both the largest of the framing plan, as SBSKB). Cross-frame members: the larger of the two, because one set of members is checked and used at both.
+
+**Not changed:** tension, bolts, welds, gussets, shear, the wind force F_w and its member forces, 2M_w/S, M_oh, M_br, β_br, CF7, CF8.
+
+**Where:** `engine/crossframes.js`: `compute()` (`skM`; `e.Lm`, the member length along the skew beside `e.L` of the truss model; `m.L` from `e.Lm`; `R.skM`); `lenNote()` new (notes of CF1, CF3, CFD, CFE); `skNote()` (its sentence on the square member lengths removed); `cfDiaChecks()` (`skL`, `SL`: into `ltbFnc`, `chFlex`, `diaAxial`; `DIA.skL`, `DIA.SL`); steps `cf.top.L`, `cf.bot.L`, `cf.diag.L`, `cf.cfd.Lb`, `cf.cfe.Lb` new (only when skewed), `cf.cfd/cfe.Mn` and `.ax.L` worded with S/cos θ when skewed. `ui/framing.js`, `ui/gfxdet.js`, `report/builders.js`: the Length column of the members table shows `e.Lm`; `engine/tabgraphics-b.js` `crossframe()`: the same column of the CAD drawing's table.
+
+**Check case 1, cross-frame (tests/engine/sb-skew-length.test.mjs):** the module's built-in inputs, X-frame L5x5x3/8 (A = 3.6094 in², r_x = 1.5565 in, r_z = 0.9898 in, QF_yA = 0.983(36)(3.6094) = 127.72 kip), S = 114 in, h = 48 in, θ = 20°.
+
+- S/cos θ = 114/0.939693 = 121.316 in; diagonal √(121.316² + 48²) = 130.467 in (before 114 and 123.693 in)
+- Diagonal: ℓ/r_x = 83.82 > 80: 32 + 1.25(83.82) = 136.77; P_e = π²(29,000)(3.6094)/136.77² = 55.22 kip < 0.44(127.72) = 56.20: P_n = 0.877(55.22) = 48.43; P_r = 0.95(48.43) = **46.01 kip** (before 49.52)
+- Chord: ℓ/r_x = 77.94: 72 + 0.75(77.94) = 130.46; P_e = 60.70 kip: P_n = 0.658^(127.72/60.70)(127.72) = 52.94; P_r = **50.30 kip** (before 52.71)
+- Slenderness ℓ/r_z: diagonal **131.82** (before 124.97), chord **122.57** (before 115.18); limit 140
+
+**Check case 2, diaphragm W21x44, F_y = 50 ksi, same S and θ, e = 3.5 in:** S_x = 79.83 in³, r_y = 1.2717 in, A = 12.78 in², r_t = 1.5888 in, L_p = 1.1r_t√(E/F_y) = 42.09 in, L_r = πr_t√(E/25) = 169.99 in.
+
+- F_nc = [1 − 0.5(121.32 − 42.09)/(169.99 − 42.09)](50) = 34.51 ksi (before, L_b = 114 in: 35.94); φ_fM_n = 34.514(79.83) = **2,755 kip-in** (before 2,869)
+- Kℓ = 121.32 − 7 = 114.32 in (before 107); Kℓ/r_y = **89.89** (before 84.14); P_ey = π²(29,000)(12.78)/89.89² = 452.7 kip (before 516.7); φ_cP_n = **316.6 kip** (before 335.8)
+
+**Check case 3, channel C15x33.9:** M_p = 2,524, 0.7F_yS_x = 1,462.6 kip-in, L_p = 42.25, L_r = 140.98 in: M_n = 2,524 − 1,061.4(121.32 − 42.25)/(140.98 − 42.25) = **1,674 kip-in** (before 1,753).
+
+**Other test changed:** `sb-skew-braces.test.mjs`: M_n of the skewed diaphragm is now less than the square one (it was asserted equal). `dxf-detc.test.mjs`: 12 of the 1,362 pinned CAD drawings re-recorded, the cross-frame drawings of the two skewed projects; compared line by line first: only the member lengths of the table and the printed governing slenderness ratio change (× 1/cos θ for the chords).
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/crossframes.js
+@@ -341,0 +342,4 @@
++    // SBSKL (engineer 2026-12-30): e.Lm, a member's length between its work points with S along the skew (S/cos θ), for the compression resistance and the
++    // slenderness (CF1, CF3); skM: the larger angle of the intermediate frames and those at the bearing lines (the same members); square: Lm = L, as before
++    const skM = sk && skE ? (skE.th > sk.th ? skE : sk) : sk || skE;
++    EL.forEach(e => { e.Lm = skM ? Math.hypot(e.L * e.c / skM.c, e.L * e.s) : e.L; });
+@@ -376 +380 @@
+-    Object.values(mem).forEach(m => { const els = frames.filter(e => e.k === m.k); m.L = Math.max(...els.map(e => e.L)); m.els = els;
++    Object.values(mem).forEach(m => { const els = frames.filter(e => e.k === m.k); m.L = Math.max(...els.map(e => e.Lm)); m.els = els;
+@@ -389 +393 @@
+-    const R = { errors: [], p, N, EL, frames, combos, W, SB, emin: bolt.emin.cut, mem, Fy, Fu, n, s, e0, tg, bolt, Fub, thr, dh, S, h, Lb, dft, FT, gF, gFI, primary: p.primary === 'yes', E, gWS, UM, OT };
++    const R = { errors: [], p, N, EL, frames, combos, W, SB, skM, emin: bolt.emin.cut, mem, Fy, Fu, n, s, e0, tg, bolt, Fub, thr, dh, S, h, Lb, dft, FT, gF, gFI, primary: p.primary === 'yes', E, gWS, UM, OT };
+@@ -398 +402 @@
+-        note: 'Single angles connected through one leg, with adjacent members on the same side of the gusset. r_x is about the geometric axis parallel to the connected leg. Angle properties from the leg rectangles with the root fillet neglected (within about 1 to 2 % of the AISC tables). Q: the single-angle slender-leg reduction when b/t > 0.45√(E/F_y).' };
++        note: 'Single angles connected through one leg, with adjacent members on the same side of the gusset. r_x is about the geometric axis parallel to the connected leg. Angle properties from the leg rectangles with the root fillet neglected (within about 1 to 2 % of the AISC tables). Q: the single-angle slender-leg reduction when b/t > 0.45√(E/F_y).' + lenNote(R) };
+@@ -404 +408 @@
+-        note: `${R.primary ? 'Primary' : 'Secondary'} members (cross-frames in curved or skewed bridges should be treated as primary). r is the least radius of gyration r_z.` };
++        note: `${R.primary ? 'Primary' : 'Secondary'} members (cross-frames in curved or skewed bridges should be treated as primary). r is the least radius of gyration r_z.` + lenNote(R) };
+@@ -547 +551,9 @@
+-    return ` Skew (C6.7.4.2.2): the intermediate ${dia ? 'diaphragms' : 'cross-frames'} are set parallel to a skew, up to θ = ${f2(K.th)}° from square to the girders (the largest of the framing plan, used for all): the brace moment is M_br/cos θ = ${f0(SB.MbrS)} kip-in, β_br takes cos²θ, and S${dia ? ' is' : ' and L_d are'} along the skew (S/cos θ = ${f2(K.S)} in). The bay shear is unchanged: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S. The member lengths of the other checks and the wind forces take the square spacing S; any bracket torsion M_oh is not divided by cos θ.`;
++    return ` Skew (C6.7.4.2.2): the intermediate ${dia ? 'diaphragms' : 'cross-frames'} are set parallel to a skew, up to θ = ${f2(K.th)}° from square to the girders (the largest of the framing plan, used for all): the brace moment is M_br/cos θ = ${f0(SB.MbrS)} kip-in, β_br takes cos²θ, and S${dia ? ' is' : ' and L_d are'} along the skew (S/cos θ = ${f2(K.S)} in). The bay shear is unchanged: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S. The wind forces take the square spacing S; any bracket torsion M_oh is not divided by cos θ.`;
++  }
++  /* SBSKL (2026-12-30, engineer decision): the true length of a skewed brace in its own buckling and slenderness checks. lenNote(R): the cross-frame
++     members (CF1, CF3); lenNote(R, skL, SL, end): a diaphragm (CFD, CFE), L_b = S/cos θ and Kℓ = S/cos θ − 2e. '' when square */
++  function lenNote(R, skL, SL, end) {
++    if (skL) return ` Skew: the lengths are along the diaphragm, which lies ${end ? 'along the bearing line, up to' : 'parallel to a skew, up to'} θ = ${f2(skL.th)}° from square to the girders: L_b = S/cos θ = ${f2(SL)} in for flexure, and Kℓ = S/cos θ − 2e for the axial force and the slenderness (S = ${f2(R.S)} in square; e along the diaphragm).`;
++    const K = R.skM; if (!K) return '';
++    const a = skOf(R.p, R.S, 'th'), b = skOf(R.p, R.S, 'thE');
++    return ` Skew: ℓ is the length of the member between its work points with the girder spacing along the skew, S/cos θ = ${f2(K.S)} in (S = ${f2(R.S)} in square). θ = ${f2(K.th)}° from square to the girders is the larger of the intermediate cross-frames (${f2(a ? a.th : 0)}°) and the ones at the bearing lines (${f2(b ? b.th : 0)}°), because the same members are used at both.`;
+@@ -598 +610 @@
+-       and lateral-torsional buckling with L_b = S, C_b = 1.0 (as before): L_p = 1.76r_y√(E/F_y); L_r per Eq. 6.12.2.2.5-8; between them the
++       and lateral-torsional buckling with L_b = S (SBSKL: S/cos θ of a skewed diaphragm), C_b = 1.0 (as before): L_p = 1.76r_y√(E/F_y); L_r per Eq. 6.12.2.2.5-8; between them the
+@@ -641 +653 @@
+-    const E = R.E || env0(), p = R.p, q0 = p.dia || {}, OT = R.OT; if (q0.on !== 'yes') return; const q = end ? cfDiaEnd(q0) : q0, X = cfDiaSec(q), { chS, d, bf, tf, tw, nm_ } = X, Fy = +q.gr || 50, Es = 29000, S = R.S, SB = R.SB;
++    const E = R.E || env0(), p = R.p, q0 = p.dia || {}, OT = R.OT; if (q0.on !== 'yes') return; const q = end ? cfDiaEnd(q0) : q0, X = cfDiaSec(q), { chS, d, bf, tf, tw, nm_ } = X, Fy = +q.gr || 50, Es = 29000, S = R.S, SB = R.SB, skL = skOf(p, S, end ? 'thE' : 'th'), SL = skL ? skL.S : S, LbT = skL ? 'S/cos θ' : 'S';   // SBSKL: SL, the length along the diaphragm (S when square)
+@@ -644,2 +656,2 @@
+-    const lt = FX().ltbFnc({ bfc: bf, tfc: tf, Dc: hw / 2, tw, Lb: S, Cb: 1.0, Rb: 1, Rh: 1, Fyc: Fy, Fyw: Fy });   // 6.10.8 for a noncomposite rolled I-section, L_b = girder spacing
+-    const CH = chS ? chFlex(X, Fy, S, Sx, Iy, ry) : null, Mn = CH ? CH.Mn : lt.Fnc * Sx;   // SBDX: a channel per 6.12.2.2.5 (was F_nc S_x of 6.10.8, as a W keeps)
++    const lt = FX().ltbFnc({ bfc: bf, tfc: tf, Dc: hw / 2, tw, Lb: SL, Cb: 1.0, Rb: 1, Rh: 1, Fyc: Fy, Fyw: Fy });   // 6.10.8 for a noncomposite rolled I-section, L_b = girder spacing (SBSKL: along the diaphragm)
++    const CH = chS ? chFlex(X, Fy, SL, Sx, Iy, ry) : null, Mn = CH ? CH.Mn : lt.Fnc * Sx;   // SBDX: a channel per 6.12.2.2.5 (was F_nc S_x of 6.10.8, as a W keeps)
+@@ -652 +664 @@
+-      note: `Properties from nominal dimensions (fillets neglected): I_x = ${f0(Ix)} in⁴, S_x = ${f0(Sx)} in³, r_y = ${f2(ry)} in. ${chS ? 'Flexural resistance per 6.12.2.2.5 (channels): the lesser of yielding F_yZ_x and lateral-torsional buckling with L_b = S, C_b = 1.0 (conservative); J and C_w from thin-walled centerline dimensions.' : 'Flexural resistance per 6.10.8 as a noncomposite rolled I-section braced only at the girders (L_b = S, C_b = 1.0, conservative).'} The brace stiffness 6EI/S assumes reverse-curvature bending between girders. Wind (Strength ${wk}): the bottom-flange wind force F_w of the exterior girder is carried to the deck through the diaphragm, a torque F_w d resisted by diaphragm bending with shear 2M_w/S, and the axial force P = F_w (either sign), checked in compression (6.9.4.1, K = 1.0, ℓ = S − 2e) and tension (6.8.2.1) and combined with M_w per 6.9.2.2.` };
++      note: `Properties from nominal dimensions (fillets neglected): I_x = ${f0(Ix)} in⁴, S_x = ${f0(Sx)} in³, r_y = ${f2(ry)} in. ${chS ? 'Flexural resistance per 6.12.2.2.5 (channels): the lesser of yielding F_yZ_x and lateral-torsional buckling with L_b = ' + LbT + ', C_b = 1.0 (conservative); J and C_w from thin-walled centerline dimensions.' : 'Flexural resistance per 6.10.8 as a noncomposite rolled I-section braced only at the girders (L_b = ' + LbT + ', C_b = 1.0, conservative).'} The brace stiffness 6EI/S assumes reverse-curvature bending between girders. Wind (Strength ${wk}): the bottom-flange wind force F_w of the exterior girder is carried to the deck through the diaphragm, a torque F_w d resisted by diaphragm bending with shear 2M_w/S, and the axial force P = F_w (either sign), checked in compression (6.9.4.1, K = 1.0, ℓ = ${LbT} − 2e) and tension (6.8.2.1) and combined with M_w per 6.9.2.2.` + (skL ? lenNote(R, skL, SL, end) : '') };
+@@ -712 +724 @@
+-    const AX = diaAxial(X, q, Fy, Fy === 36 ? 58 : 65, Ix, Iy, S, +((p.conn || {}).d) || 0.875, R.primary);
++    const AX = diaAxial(X, q, Fy, Fy === 36 ? 58 : 65, Ix, Iy, SL, +((p.conn || {}).d) || 0.875, R.primary);
+@@ -759 +771 @@
+-    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? Mbs : null, ...(sk ? { sk } : {}), ...(skE ? { skE } : {}), ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
++    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? Mbs : null, ...(sk ? { sk } : {}), ...(skE ? { skE } : {}), ...(skL ? { skL, SL } : {}), ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
+@@ -881,0 +894,3 @@
++      if (R.skM) { const K = R.skM, dg = m.k === 'diag', half = dg ? R.p.type !== 'X' : m.els.length > 1, sT = half ? '\\frac{S}{2\\cos\\theta}' : '\\frac{S}{\\cos\\theta}', sV = `\\frac{${n2(R.S)}}{${half ? '2' : ''}\\cos(${n2(K.th)}°)}`;   // SBSKL
++        w.add({ id: `${id}.L`, label: `${m.l}: length between work points along the skew (CF1, CF3)`, sym: '\\ell', eq: dg ? `\\sqrt{\\left(${sT}\\right)^{2} + h^{2}}` : sT, sub: dg ? `\\sqrt{\\left(${sV}\\right)^{2} + (${n2(R.h)})^{2}}` : sV, value: m.L, unit: 'in', d: 2, ref: `${ED} Arts. 6.9.4.4, 6.9.3, 6.8.4`,
++          note: `θ = ${n2(K.th)}°: the larger angle from square of the intermediate cross-frames and the ones at the bearing lines (framing plan). On the square spacing S the length would be ${n2(Math.max(...m.els.map(e => e.L)))} in.` }); }
+@@ -917 +932,4 @@
+-    if (!D.CH) w.add({ id: `${id}.Mn`, label: `${lab}: flexural resistance (6.10.8, L_b = S, C_b = 1.0; F_nc = ${n2(D.Fnc)} ksi)`, sym: '\\phi_{f}M_{n}', eq: 'F_{nc}S_{x}', sub: `${n2(D.Fnc)}(${n2(D.Sx)})`, value: D.Mn, unit: 'kip-in', d: 0, ref: `${ED} Arts. 6.10.8.2.2, 6.10.8.2.3`,
++    const KL_ = D.skL, LbS = KL_ ? `S/cos θ = ${n2(D.SL)} in` : 'S';   // SBSKL
++    if (KL_) w.add({ id: `${id}.Lb`, label: `${lab}: length along the skew between the girders (unbraced length for lateral-torsional buckling)`, sym: 'L_{b}', eq: '\\frac{S}{\\cos\\theta}', sub: `\\frac{${n2(R.S)}}{\\cos(${n2(KL_.th)}°)}`, value: D.SL, unit: 'in', d: 2, ref: `${ED} Art. ${D.CH ? '6.12.2.2.5' : '6.10.8.2.3a'}`,
++      note: `θ = ${n2(KL_.th)}°: the largest angle from square of the ${end ? 'bearing lines' : 'intermediate diaphragms'} (framing plan). The diaphragm is braced only at the girders, S = ${n2(R.S)} in apart square to them.` });
++    if (!D.CH) w.add({ id: `${id}.Mn`, label: `${lab}: flexural resistance (6.10.8, L_b = ${LbS}, C_b = 1.0; F_nc = ${n2(D.Fnc)} ksi)`, sym: '\\phi_{f}M_{n}', eq: 'F_{nc}S_{x}', sub: `${n2(D.Fnc)}(${n2(D.Sx)})`, value: D.Mn, unit: 'kip-in', d: 0, ref: `${ED} Arts. 6.10.8.2.2, 6.10.8.2.3`,
+@@ -928,2 +946,2 @@
+-      w.add({ id: `${id}.Mn`, label: `${lab}: flexural resistance, channel (6.12.2.2.5; L_b = S = ${n2(H.Lb)} in, C_b = 1.0: ${{ p: 'L_b ≤ L_p, yielding', i: 'L_p < L_b ≤ L_r, inelastic LTB', e: 'L_b > L_r, elastic LTB' }[H.zone]}; φ_f = 1.0)`, sym: '\\phi_{f}M_{n}', eq: ze.eq, sub: ze.sub, value: D.Mn, unit: 'kip-in', d: 0, ref: `${ED} Eqs. 6.12.2.2.5-1 to -4`,
+-        note: `Before (6.10.8 I-section approximation): F_nc S_x = ${n2(D.Fnc)}(${n3(D.Sx)}) = ${n0(D.MnI)} kip-in. L_b = S and C_b = 1.0 as before (braced only at the girders, conservative). Rolled channels have compact flanges and webs (C6.12.2.2.5): FLB and web local buckling not checked.` }); }
++      w.add({ id: `${id}.Mn`, label: `${lab}: flexural resistance, channel (6.12.2.2.5; L_b = ${KL_ ? 'S/cos θ' : 'S'} = ${n2(H.Lb)} in, C_b = 1.0: ${{ p: 'L_b ≤ L_p, yielding', i: 'L_p < L_b ≤ L_r, inelastic LTB', e: 'L_b > L_r, elastic LTB' }[H.zone]}; φ_f = 1.0)`, sym: '\\phi_{f}M_{n}', eq: ze.eq, sub: ze.sub, value: D.Mn, unit: 'kip-in', d: 0, ref: `${ED} Eqs. 6.12.2.2.5-1 to -4`,
++        note: `Before (6.10.8 I-section approximation): F_nc S_x = ${n2(D.Fnc)}(${n3(D.Sx)}) = ${n0(D.MnI)} kip-in. ${KL_ ? 'L_b = S/cos θ' : 'L_b = S'} and C_b = 1.0${KL_ ? '' : ' as before'} (braced only at the girders, conservative). Rolled channels have compact flanges and webs (C6.12.2.2.5): FLB and web local buckling not checked.` }); }
+@@ -933 +951 @@
+-      w.add({ id: `${id}.ax.L`, label: `${lab}: length and effective length for axial load (bolt line to bolt line; K = 1.0)`, sym: 'K\\ell', eq: 'K(S - 2e)', sub: `1.0(${n2(R.S)} - 2(${n2(X.ecc)}))`, value: X.KL, unit: 'in', d: 2, ref: `${ED} Art. 4.6.2.5`,
++      w.add({ id: `${id}.ax.L`, label: `${lab}: length and effective length for axial load (bolt line to bolt line; K = 1.0)`, sym: 'K\\ell', eq: KL_ ? 'K\\left(\\frac{S}{\\cos\\theta} - 2e\\right)' : 'K(S - 2e)', sub: `1.0(${n2(KL_ ? D.SL : R.S)} - 2(${n2(X.ecc)}))`, value: X.KL, unit: 'in', d: 2, ref: `${ED} Art. 4.6.2.5`,
++++ b/apps/steel-bridge/engine/tabgraphics-b.js
+@@ -391 +391 @@
+-      rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.L), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
++      rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.Lm), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
++++ b/apps/steel-bridge/report/builders.js
+@@ -833 +833 @@
+-    if (R.frames && !dOn) subs.push(sub('mf', 'Member forces (truss model)', [tbl(['Member', 'Length (in)', 'per kip of $F_{w}$', ...R.combos.map(c => `${c.id} T / C (kip)`)], R.frames.map((e, i) => [e.lbl, N(e.L, 2), { ...N(e.unit, 3), key: `cf.tr${i}` }, ...R.combos.map(c => c.off ? 'not used' : `${f(c.f[i].T, 2)} / ${f(c.f[i].Cc, 2)}`)]))]));
++    if (R.frames && !dOn) subs.push(sub('mf', 'Member forces (truss model)', [tbl(['Member', 'Length (in)', 'per kip of $F_{w}$', ...R.combos.map(c => `${c.id} T / C (kip)`)], R.frames.map((e, i) => [e.lbl, N(e.Lm, 2), { ...N(e.unit, 3), key: `cf.tr${i}` }, ...R.combos.map(c => c.off ? 'not used' : `${f(c.f[i].T, 2)} / ${f(c.f[i].Cc, 2)}`)]))]));
++++ b/apps/steel-bridge/ui/framing.js
+@@ -401 +401 @@
+-      ${R.frames.map((e, i) => `<tr><td class="lft">${esc(e.lbl)}</td><td>${fmt(e.L, 2)}</td><td>${fmt(e.unit, 3)} ${wk(`cf.tr${i}`)}</td>${R.combos.map(c => c.off ? '<td class="fx-na">not used</td>' : `<td>${fmt(c.f[i].T, 2)} / ${fmt(c.f[i].Cc, 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
++      ${R.frames.map((e, i) => `<tr><td class="lft">${esc(e.lbl)}</td><td>${fmt(e.Lm, 2)}</td><td>${fmt(e.unit, 3)} ${wk(`cf.tr${i}`)}</td>${R.combos.map(c => c.off ? '<td class="fx-na">not used</td>' : `<td>${fmt(c.f[i].T, 2)} / ${fmt(c.f[i].Cc, 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
++++ b/apps/steel-bridge/ui/gfxdet.js
+@@ -327 +327 @@
+-      return { i, e, on: grp === e.k, sec: (R.mem && R.mem[e.k] && R.mem[e.k].name) || '', L: f1(e.L), T: f1(mx.T), C: f1(mx.C) }; });
++      return { i, e, on: grp === e.k, sec: (R.mem && R.mem[e.k] && R.mem[e.k].name) || '', L: f1(e.Lm), T: f1(mx.T), C: f1(mx.C) }; });
+```
