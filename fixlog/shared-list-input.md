@@ -336,3 +336,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   saved data identical (both cases are AASHTO without jacking).
 - **Change (`TOOLS.sbridge.base`):** `'f23f04fe29'` (was `'71cf1b4284'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
+
+## 2026-12-30 — SBXMIN (Steel Bridge, the exterior girders keep their own distribution factors) — RLI29: sbridge part re-baselined on its own (tests only)
+- **Why:** SBXMIN removed the setting "Exterior not less than interior" from the Loads input tab and Settings, and added a note to the Loads & LLDF tab, on purpose; the part reads the text of the tabs.
+- **Checked:** `node tests/smoke/list-input.mjs --part sbridge --out <dir>` before the merge, the readouts of A (f23f04fe29) and B compared field by field: the only differences are the
+  setting's label in the input text and the note's text on the Loads & LLDF tab, in the default and the custom case. Every number, every other input and the saved data identical (both cases
+  were saved with the setting at No).
+- **Change (`TOOLS.sbridge.base`):** `'fd9da460f0'` (was `'f23f04fe29'`). `shared/list-input.js` is not changed.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.

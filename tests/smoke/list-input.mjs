@@ -485,7 +485,9 @@ TOOLS.sbridge = {   // apps/steel-bridge: spans, girder spacings, skews (arrays)
   // dimensions" card on the Section properties tab. Every result, input and saved field identical (RLI27).
   // re-baselined on its own 2026-12-29 (SBJACK) to f23f04fe29, its commit on main: against 71cf1b4284 the only difference was the label of the new "Jacking
   // for bearing replacement" card on the Stiffeners input tab. Every result, input and saved field identical (RLI28).
-  base: 'f23f04fe29',
+  // re-baselined on its own 2026-12-30 (SBXMIN) to fd9da460f0, its commit on main: against f23f04fe29 the only differences were the label of the removed
+  // setting "Exterior not less than interior" in the input text and the new note on the Loads & LLDF tab. Every number, input and saved field identical (RLI29).
+  base: 'fd9da460f0',
   values: { spans: '110, 140, 110', bays: '9, 9.5, 9, 9.5', skews: '10, 10, 10, 10', seq: '0-80, 140-220' },
   expect: '{"spans":[110,140,110],"bays":[9,9.5,9,9.5],"skews":[10,10,10,10],"seq":"0-80, 140-220"}',
   serial: true, timeout: 120000,
