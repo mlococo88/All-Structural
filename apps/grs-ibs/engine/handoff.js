@@ -2,8 +2,8 @@
    Channels bearingLoads (HANDOFF.md §4.17) and superGeometry (§4.14); receiver id 'grsibs' (§4.19).
      loadsOf(p) -> { ok, error, warnings, ab: [{ n, DC1, DC2, DW, PL, LL }×2], fields: [{ path, label, unit, value, how }] }
      geomOf(p)  -> { ok, error, warnings, fields }
-     partOf(p)  -> { ok, error, warnings, fields }: the bridge inputs a bearingLoads payload holds (span, girders, type), for a project whose
-                   geometry was not sent
+     partOf(p)  -> { ok, error, warnings, fields, n }: the bridge inputs a bearingLoads payload can fill (span, type), for a project whose
+                   geometry was not sent; n: its girder count, not filled in: without the spacing and the width it cannot fit the bridge
      apart(a, b) -> true when two hand-offs were sent more than a day apart
    The loads are the unfactored girder reactions summed over the girders of each abutment; the larger abutment is used for each load.
    DC1 as sent holds the utilities and future items the sender put there; DW holds the wearing surface; PL is separate. The girder live
@@ -22,12 +22,12 @@
     const fields = [{ path: 'loads.DC', label: 'Girders, deck, barriers DC', unit: 'kip', value: mx(a => a.DC1 + a.DC2), how: 'Σ(DC1 + DC2), the larger abutment' }, { path: 'loads.DCs', label: 'Part of DC placed before the end diaphragm is cast', unit: 'kip', value: mx(a => a.DC1), how: 'ΣDC1, the larger abutment' },
       { path: 'loads.DW', label: 'Wearing surface and utilities DW', unit: 'kip', value: mx(a => a.DW), how: 'ΣDW, the larger abutment' }, { path: 'loads.PL', label: 'Pedestrian load PL', unit: 'kip', value: mx(a => a.PL), how: 'ΣPL, the larger abutment' }];
     if (fields[3].value > 0) warnings.push('A pedestrian load was sent, so the bridge has a sidewalk. The clear roadway width sent with the geometry runs between the barriers or curbs at the deck edges, sidewalks included, so lanes can be counted on them as well (conservative). To put lanes on the road only, enter the curb-to-curb width on the Bridge tab.');
-    return { ok: true, warnings, ab, fields };
+    return { ok: true, warnings, ab, fields, n: Math.max(...on.map(a => a.n)), span: Array.isArray(p.spans) && num(p.spans[0]) ? r3(p.spans[0]) : null };
   }
   function partOf(p) {
     const r = loadsOf(p); if (!r.ok) return { ok: false, error: r.error, warnings: [], fields: [] };
-    const f = [['span', 'Span, bearing to bearing', 'ft', Array.isArray(p.spans) && p.spans.length === 1 && num(p.spans[0]) ? r3(p.spans[0]) : null], ['nG', 'Number of girders', '', Math.max(...r.ab.map(a => (a ? a.n : 0)))], ['type', 'Girder type', '', /prestress/i.test((p.movement && p.movement.material) || '') ? 'ps' : 'steel']];
-    return { ok: true, warnings: [], fields: f.filter(x => x[3] != null).map(x => ({ path: 'bridge.' + x[0], label: x[1], unit: x[2], value: x[3], how: 'from the bearing loads' })) };
+    const f = [['span', 'Span, bearing to bearing', 'ft', r.span], ['type', 'Girder type', '', /prestress/i.test((p.movement && p.movement.material) || '') ? 'ps' : 'steel']];
+    return { ok: true, warnings: [], n: r.n, fields: f.filter(x => x[3] != null).map(x => ({ path: 'bridge.' + x[0], label: x[1], unit: x[2], value: x[3], how: 'from the bearing loads' })) };
   }
   const apart = (a, b) => Math.abs(new Date(a.producedAt) - new Date(b.producedAt)) > 864e5;
   function geomOf(p) {
