@@ -8,7 +8,7 @@ Tests: `node tests/engine/run.mjs grsibs`; `node tests/smoke/grs-ibs.mjs`.
 Libraries (all already used by other tools here, exact versions): KaTeX 0.16.9 (cdnjs); three.js r128 (cdnjs) and OrbitControls 0.128.0
 (jsDelivr), loaded when the 3D view is first opened. The DXF writer is `shared/dxf.js`.
 
-## 2026-12-30 — [CALC] the app (new files)
+## 2026-12-30 — PR #2303: https://github.com/mlococo88/All-Structural/pull/2303 — [CALC] the app (new files)
 **Engineer decisions (2026-12-30):** single span; LRFD; one continuous strip for the end diaphragm; the concrete end diaphragm (size,
 weight, reinforcement) is entirely in this app; loads and geometry are pulled from the girder apps as the bearing module does; the Steel
 Bridge app is the model for layout and level of detail; a card on the home page.
@@ -89,7 +89,7 @@ Loaded unchanged: `popout.js`, `fraction-input.js`, `steps.js`, `report.js`, `re
 ### Open items
 `pending/grs-ibs.md`.
 
-## 2026-12-30 — sign of the facing's moment: engineer decision, stated on the tabs and in the Report   [notes only; no computed result changed]
+## 2026-12-30 — PR #2303: https://github.com/mlococo88/All-Structural/pull/2303 — sign of the facing's moment: engineer decision, stated on the tabs and in the Report   [notes only; no computed result changed]
 - **Engineer (2026-12-30):** "let's use the more conservative and note it somewhere that it differs from the guide a bit."
 - **Provision:** FHWA-HRT-17-080 (June 2018) Eq. 29 (ΣM_R,R about the middle of the RSF) and Eq. 25 (σ_v,base,R).
 - **Calculation:** unchanged. The facing's moment was already taken on the toe side (larger e, larger pressure).
@@ -98,7 +98,7 @@ Loaded unchanged: `popout.js`, `fraction-input.js`, `steps.js`, `report.js`, `re
   App: e = (80.5 − 45.5)/47.31 = 0.739 ft, σ = 47.31/(11.14 − 1.478) = 4.90 ksf. Guide's sign: ΣM_R,R = 45.5 + 2(3.9) = 53.3, e = 0.575 ft, σ = 47.31/(11.14 − 1.148) = 4.74 ksf.
 - **Pending log:** question 1 closed.
 
-## 2026-12-30 — RIDOT: the AASHTO ABC guide specifications are not used, stated in the Report   [notes only; no computed result changed]
+## 2026-12-30 — PR #2303: https://github.com/mlococo88/All-Structural/pull/2303 — RIDOT: the AASHTO ABC guide specifications are not used, stated in the Report   [notes only; no computed result changed]
 - **Why:** RIDOT's Bridge Design Manual (2026) §16.8 names Section 4.7 of the AASHTO Guide Specifications for Accelerated Bridge Construction (2018) beside the FHWA guide. The engineer does not have it (2026-12-30).
 - **Where:** `engine/notes.js` `basis`, only with the owner RIDOT: a note that the document was not used. Before: only the message under the owner choice (`ui/inputs.js` `WARN.owner`), now with the same wording.
 - **Check case:** Site & limits, Owner's rules = RIDOT: the note is in the Summary tab's Basis of design and in the Report §2.1; with "FHWA guide only" it is not.
