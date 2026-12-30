@@ -97,3 +97,8 @@ Loaded unchanged: `popout.js`, `fraction-input.js`, `steps.js`, `report.js`, `re
 - **Check case, starting project:** ΣV_R = 47.31 kip/ft, ΣM_D,R = 80.5, ΣM_R,R = 45.5 kip-ft/ft with the facing at 1.42(−2.75) = −3.9.
   App: e = (80.5 − 45.5)/47.31 = 0.739 ft, σ = 47.31/(11.14 − 1.478) = 4.90 ksf. Guide's sign: ΣM_R,R = 45.5 + 2(3.9) = 53.3, e = 0.575 ft, σ = 47.31/(11.14 − 1.148) = 4.74 ksf.
 - **Pending log:** question 1 closed.
+
+## 2026-12-30 — RIDOT: the AASHTO ABC guide specifications are not used, stated in the Report   [notes only; no computed result changed]
+- **Why:** RIDOT's Bridge Design Manual (2026) §16.8 names Section 4.7 of the AASHTO Guide Specifications for Accelerated Bridge Construction (2018) beside the FHWA guide. The engineer does not have it (2026-12-30).
+- **Where:** `engine/notes.js` `basis`, only with the owner RIDOT: a note that the document was not used. Before: only the message under the owner choice (`ui/inputs.js` `WARN.owner`), now with the same wording.
+- **Check case:** Site & limits, Owner's rules = RIDOT: the note is in the Summary tab's Basis of design and in the Report §2.1; with "FHWA guide only" it is not.

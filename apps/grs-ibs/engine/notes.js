@@ -10,7 +10,7 @@
         'AASHTO LRFD 10th Ed. (2024) has no article for a GRS-IBS. Its MSE abutment article (11.10.11) is for reinforcement farther apart; here the layers are 12 in apart or less and the soil and geosynthetic act as a composite. The load factors, live load, concrete design and settlement are from AASHTO LRFD 10th Ed.',
         'One simple span on two GRS abutments. Forces are per foot of abutment, at right angles to the face, except where a total is given.',
         'Not designed here: scour, drainage, the wing walls\' own stability, the girder seat pads, the barrier and its connection, and the abutment before the bridge is set, when nothing braces its top.'
-      ],
+      ].concat(P.owner === 'ridot' ? ['RIDOT\'s Bridge Design Manual (2026) §16.8 also names Section 4.7 of the AASHTO Guide Specifications for Accelerated Bridge Construction (2018). That document was not used here: check it separately.'] : []),
       loads: [
         'The live load is the HL-93 reaction of the simple span with all design lanes loaded, spread over the whole strip (FHWA-HRT-17-080 §4.3.5.3.2). The girder apps\' own live load reactions are shown for comparison only.',
         'The dead load of the superstructure is the sum of the girder reactions at one abutment. The larger abutment is used for both.' + (src ? ' Received by hand-off; the values stay editable.' : ''),

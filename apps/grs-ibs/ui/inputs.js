@@ -55,7 +55,7 @@
     wid: (P) => { const w = (P.bridge.nG - 1) * P.bridge.S + P.bridge.ohL + P.bridge.ohR; return Math.abs(w - P.bridge.width) > 0.05 ? `The girders and overhangs add up to ${f2(w)} ft, not ${f2(P.bridge.width)} ft. Unequal spacings are entered as the largest one.` : ''; },
     src: P => (P.loads.src && P.loads.src.parts && P.loads.src.parts.loads ? `These loads came from ${P.loads.src.parts.loads.producer}. You can still change them.` : ''),
     zones: P => { const a = P.abut[ab(P)], s = (a.reinf.zones || []).reduce((t, z) => t + (z.n || 0), 0); return s !== a.courses ? `The zones hold ${s} courses. The facing has ${a.courses}.` : ''; },
-    owner: P => ({ ridot: 'RIDOT also designs GRS-IBS by Section 4.7 of the AASHTO Guide Specifications for ABC (2018). Check that section by hand.', ctdot: 'CTDOT refers to FHWA-HRT-17-080. No added limits are checked.', massdot: 'MassDOT places the top of a footing at or below the total scour depth (LRFD Bridge Manual §3.2.10.2). No added limits are checked.' }[P.owner] || '')
+    owner: P => ({ ridot: 'RIDOT also designs GRS-IBS by Section 4.7 of the AASHTO Guide Specifications for ABC (2018). It is not used in this app: check it separately.', ctdot: 'CTDOT refers to FHWA-HRT-17-080. No added limits are checked.', massdot: 'MassDOT places the top of a footing at or below the total scour depth (LRFD Bridge Manual §3.2.10.2). No added limits are checked.' }[P.owner] || '')
   };
   function fill(t) {
     const P = A.P, h = t.html(P); if (h !== t.shape) { const f = document.activeElement && t.el.contains(document.activeElement) ? document.activeElement.dataset.path : null; t.el.innerHTML = t.shape = h; if (f) { const n = t.el.querySelector(`[data-path="${f}"]`); if (n) n.focus(); } }

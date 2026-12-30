@@ -48,7 +48,7 @@ test('the pull from the PS Bridge app: a payload with a concrete section, haunch
 });
 
 test('the Report: references resolve, nothing repeated, no NaN or undefined', () => {
-  Object.keys(VAR).forEach(k => { const r = W.GRSRun.run(VAR[k]()), d = W.SharedReport.build(W.GRSReport.model(r)); assert.deepEqual(J(d.unresolved || []), [], k); assert.deepEqual(J(d.duplicates || d.dup || []), [], k); const t = W.SharedReport.text(d); assert.ok(t.length > 8000, k); assert.ok(!/NaN|undefined|Infinity|\[object/.test(t), k + ': ' + (t.match(/.{40}(NaN|undefined|Infinity|\[object).{40}/) || [])[0]); });
+  Object.keys(VAR).forEach(k => { const r = W.GRSRun.run(VAR[k]()), d = W.SharedReport.build(W.GRSReport.model(r)); assert.deepEqual(J(d.unresolved || []), [], k); assert.deepEqual(J(d.duplicates || d.dup || []), [], k); const t = W.SharedReport.text(d); assert.ok(t.length > 8000, k); assert.equal(/Accelerated Bridge Construction \(2018\)/.test(t), r.P.owner === 'ridot', k + ': the ABC guide note for RIDOT only'); assert.ok(!/NaN|undefined|Infinity|\[object/.test(t), k + ': ' + (t.match(/.{40}(NaN|undefined|Infinity|\[object).{40}/) || [])[0]); });
 });
 
 test('the drawings: a valid DXF on both papers; the second abutment gets its own sheets when it differs', () => {
