@@ -18207,3 +18207,52 @@ A rolled shape is named and shown as the three plates its properties are worked 
 ```
 
 **How verified:** the new engine test: the hand check, the other quantities and welds identical with and without the jacks, the tag on the elevation, the bill of materials; no marks with the other methods.
+
+## SBXDG (2026-12-30) [CALC]: cross-frame diagonals take the stability bracing force from M_br during deck placement
+
+**Request (engineer, 2026-12-30):** yes to adding the bracing force of AASHTO C6.7.4.2.2 to the cross-frame diagonal checks (the question logged with SBOHB, 2026-12-29).
+
+**Problem:** the app took M_br as equal and opposite moments at the two ends of the bay (uniform bending of the panel): chord forces M_br/h and no force in the diagonals. Unconservative for the diagonals of a cross-frame (members and bolts). Diaphragms were not affected (their shear was already 2M_br/S).
+
+**Governing provision:** AASHTO LRFD 10th Ed. C6.7.4.2.2 (p. 6-97) and Figure C6.7.4.2.2-1 (p. 6-98): F_br = M_br/h_b in the struts; in the diagonals F_br L_d/S for an X with the compression-diagonal system, 2F_br L_d/S for a K frame (and for a tension-only X). M_br itself (Eqs. 6.7.4.2.2-14, -15) is not changed; no further load factor applies (it is worked from the factored moment).
+
+**Before → after (Constructibility combination):** diagonal f_br per kip-in of M_br: 0 (truss with opposite end moments) → L_d/(S h) for an X, 2L_d/(S h) for a K. Chords: M_br/h, unchanged, in both chords (conservative where the figure shows a chord with no force). The force enters CF1 (compression), CF2 (tension), CF3 (a member in compression), CF4 and CF5 (bolts), CF7, and Auto design's choice of the angles. With "Replace computed" chosen for the Constructibility forces, or the stability check off, nothing is added, as before.
+
+**Assumption, stated in the CF7 and CF8 notes, the worked steps and the Report:** both diagonals of an X act, one in tension and one in compression (the compression-diagonal system). It is what the app's X stiffness already was: A_d E S²h²/L_d³ is Eq. 6.7.4.2.2-8; its label and the CF8 note called it "tension-only" by mistake (the text is corrected; β_br does not change). The diagonals are checked for that compression in CF1.
+
+**Check case (by hand; `tests/engine/sb-brace-diagonals.test.mjs`):** the built-in inputs: S = 114 in, h = 48 in, L5x5x3/8 (A36), 2 bolts 7/8 in A325 per end, M_br = 389.23 kip-in:
+- F_br = 389.23/48 = 8.109 kip (the chords, as before)
+- X: L_d = √(114² + 48²) = 123.69 in; 8.109(123.69)/114 = 8.80 kip. CF1: 8.80/49.52 = 0.178 (before 0.051: 2.55 kip, Strength III wind); CF4, bolts: 8.80/51.95 = 0.169 (before 0.049)
+- K: L_d = √(57² + 48²) = 74.52 in; 2(8.109)(74.52)/114 = 10.60 kip. CF1: 10.60/66.42 = 0.160 (before 0.036: 2.39 kip); CF4: 10.60/51.95 = 0.204 (before 0.046)
+- statics: the vertical parts at each girder: X 2(8.80)(48/123.69) = 6.83 kip = 2M_br/S = 2(389.23)/114 = 6.83 kip; K 10.60(48/74.52) = 6.83 kip
+
+**Changes, `apps/steel-bridge/engine/crossframes.js`** (`compute`, after the solve of case 2; `checks`, CF7 and CF8; `steps`: new `cf.sb.Fbr`, `cf.sb.Fd`; the CF7 rows link to them):
+```
+@@ -335,0 +336,4 @@
++    // SBXDG (engineer 2026-12-30): the diagonals per kip-in of M_br (AASHTO LRFD 10th Ed. C6.7.4.2.2, Fig. C6.7.4.2.2-1): M_br acts the same way at both
++    // girders, so the bay carries the shear 2M_br/S: F_br L_d/S in each diagonal of an X (both act, one in compression), 2F_br L_d/S in a K, F_br = M_br/h.
++    // The chords keep F_br (the truss above). Before: the truss above, equal and opposite moments, no force in the diagonals
++    EL.forEach(e => { if (e.k === 'diag') e.ubr = (p.type === 'X' ? 1 : 2) * e.L / (S * h); });
+@@ -417 +421 @@
+-        note: 'M_br is applied to the truss as a horizontal couple M_br/h at the chord work points of one girder, reacted by the adjacent girder. Brace forces can act in either direction. The stiffness requirement is CF8.' + (R.OT ? ` The total includes the overhang bracket torsion M_oh = ${f0(R.OT.M)} kip-in, taken with M_br in either direction.` : '') };
++        note: `M_br is converted to member forces as in C6.7.4.2.2 (Figure C6.7.4.2.2-1): F_br = M_br/h in the chords, and in the diagonals, which carry the bay shear 2M_br/S, ${R.p.type === 'X' ? 'F_br L_d/S each. Assumption: both diagonals of the X act, one in tension and one in compression (the compression-diagonal system)' : '2F_br L_d/S each (K frame)'}; F_br is taken in both chords (conservative where the figure shows a chord with no force). Brace forces can act in either direction. The stiffness requirement is CF8.` + (R.OT ? ` The total includes the overhang bracket torsion M_oh = ${f0(R.OT.M)} kip-in, taken with M_br in either direction.` : '') };
+@@ -422 +426 @@
+-          c.items.push(rc(`${m.l} (${m.name})`, [f2(br), f2(tot), f2(cap), f2(tot / cap)], tot, cap, 'cf.sb.Mbr')); }); }
++          c.items.push(rc(`${m.l} (${m.name})`, [f2(br), f2(tot), f2(cap), f2(tot / cap)], tot, cap, m.k === 'diag' ? 'cf.sb.Fd' : 'cf.sb.Fbr')); }); }
+@@ -426 +430 @@
+-        note: 'Brace stiffness from the diagonal (and, for K frames, the horizontal) area reduced by R = 0.65 for single-angle end-connection eccentricity; X frames taken as tension-only diagonals. β_sec is infinite when the cross-frame is at least 0.8 of the web depth. β_g = 24(n_g − 1)²S²EI_x/(n_gL³): if it alone is below the requirement, stiffer cross-frames cannot help. β_br, β_sec and β_g are components of β_T (springs in series, Eq. 6.7.4.2.2-6), each labelled "component (see β_T)" with no verdict of its own; the requirement (β_T)act ≥ (β_T)req is the System row. C = 2.4 for cross-frames at least 0.8 of the girder depth on full-depth connection plates attached to both flanges, otherwise 3.6/φ with φ = 0.75 (AISC Appendix 6 form; confirm the coefficient with the edition in use).' };
++        note: 'Brace stiffness from the diagonal (and, for K frames, the horizontal) area reduced by R = 0.65 for single-angle end-connection eccentricity; X frames taken with both diagonals acting (the compression-diagonal system, Eq. 6.7.4.2.2-8), as in CF7. β_sec is infinite when the cross-frame is at least 0.8 of the web depth. β_g = 24(n_g − 1)²S²EI_x/(n_gL³): if it alone is below the requirement, stiffer cross-frames cannot help. β_br, β_sec and β_g are components of β_T (springs in series, Eq. 6.7.4.2.2-6), each labelled "component (see β_T)" with no verdict of its own; the requirement (β_T)act ≥ (β_T)req is the System row. C = 2.4 for cross-frames at least 0.8 of the girder depth on full-depth connection plates attached to both flanges, otherwise 3.6/φ with φ = 0.75 (AISC Appendix 6 form; confirm the coefficient with the edition in use).' };
+@@ -817 +821 @@
+-    R.frames.forEach((e, i) => w.add({ id: `tr${i}`, label: `${e.lbl}: force per kip of F_w (truss model, top chord work points held by the deck) and per kip-in of brace moment`, sym: 'f_{w},\\ f_{br}', eq: '', sub: `${n4(e.unit)},\\ ${n4(e.ubr)}`, value: e.unit, unit: 'kip/kip', d: 4, note: `Length ${n2(e.L)} in.` }));
++    R.frames.forEach((e, i) => w.add({ id: `tr${i}`, label: `${e.lbl}: force per kip of F_w (truss model, top chord work points held by the deck) and per kip-in of brace moment`, sym: 'f_{w},\\ f_{br}', eq: '', sub: `${n4(e.unit)},\\ ${n4(e.ubr)}`, value: e.unit, unit: 'kip/kip', d: 4, note: `Length ${n2(e.L)} in.${e.k === 'diag' ? ` f_br of a diagonal: ${p.type === 'X' ? '' : '2'}L_d/(S h), from the bay shear 2M_br/S (C6.7.4.2.2).` : ''}` }));
+@@ -831 +835,4 @@
+-      w.add({ id: 'sb.bbr', label: `Brace stiffness (${SB.isX ? 'X: tension-only diagonal' : 'K frame'}; areas × R = 0.65)`, sym: '\\beta_{br}', eq: SB.isX ? '\\frac{A_{d}ES^{2}h^{2}}{L_{c}^{3}}' : '\\frac{2ES^{2}h^{2}}{8L_{c}^{3}/A_{d} + S^{3}/A_{h}}', sub: SB.isX ? `\\frac{${n3(SB.Ad)}(29{,}000)(${n2(R.S)})^{2}(${n2(R.h)})^{2}}{(${n2(SB.Lc)})^{3}}` : `\\frac{2(29{,}000)(${n2(R.S)})^{2}(${n2(R.h)})^{2}}{8(${n2(SB.Lc)})^{3}/${n3(SB.Ad)} + (${n2(R.S)})^{3}/${n3(SB.Ah)}}`, value: SB.bbr, unit: 'kip-in/rad', d: 0, ref: `${ED} Art. 6.7.4.2.2; C4.6.3.3.4` });
++      if (!dOn && !(R.UM && R.UM.Con === 'replace')) { const e = R.frames.find(q => q.k === 'diag'), F = SB.Mbr / R.h, m2 = SB.isX ? '' : '2', C2 = `${ED} Art. C6.7.4.2.2, Figure C6.7.4.2.2-1`;   // SBXDG (2026-12-30)
++        w.add({ id: 'sb.Fbr', label: 'Stability bracing force in the chords', sym: 'F_{br}', eq: '\\frac{M_{br}}{h}', sub: `\\frac{${n1(SB.Mbr)}}{${n2(R.h)}}`, value: F, unit: 'kip', d: 2, ref: C2, note: 'Taken in both chords (conservative where the figure shows a chord with no force).' });
++        w.add({ id: 'sb.Fd', label: `Stability bracing force in each diagonal (${SB.isX ? 'X: both diagonals act, one in tension and one in compression' : 'K frame'})`, sym: 'F_{br,d}', eq: `${m2}F_{br}\\frac{L_{d}}{S}`, sub: `${m2}(${n2(F)})\\left(\\frac{${n2(e.L)}}{${n2(R.S)}}\\right)`, value: e.ubr * SB.Mbr, unit: 'kip', d: 2, ref: C2, note: 'M_br acts in the same direction at the two girders of the bay, so the bay carries the shear 2M_br/S, resisted by the diagonals.' }); }
++      w.add({ id: 'sb.bbr', label: `Brace stiffness (${SB.isX ? 'X: both diagonals act, the compression-diagonal system' : 'K frame'}; areas × R = 0.65)`, sym: '\\beta_{br}', eq: SB.isX ? '\\frac{A_{d}ES^{2}h^{2}}{L_{c}^{3}}' : '\\frac{2ES^{2}h^{2}}{8L_{c}^{3}/A_{d} + S^{3}/A_{h}}', sub: SB.isX ? `\\frac{${n3(SB.Ad)}(29{,}000)(${n2(R.S)})^{2}(${n2(R.h)})^{2}}{(${n2(SB.Lc)})^{3}}` : `\\frac{2(29{,}000)(${n2(R.S)})^{2}(${n2(R.h)})^{2}}{8(${n2(SB.Lc)})^{3}/${n3(SB.Ad)} + (${n2(R.S)})^{3}/${n3(SB.Ah)}}`, value: SB.bbr, unit: 'kip-in/rad', d: 0, ref: `${ED} Art. 6.7.4.2.2; C4.6.3.3.4` });
+```
+
+**How verified:** the new engine test: the hand check above, statics at both girders, the three "add / replace / off" cases, diaphragms unchanged, the steps on the tab and in the Report. `tests/engine/crossframes.test.mjs` (parity with the archived app): the reference gets the same one line, so every member, bolt and check value that follows from it is still compared; its entered-forces check now expects Constructibility to govern the diagonal (5.80 kip, before 2.55 kip of Strength III). `tests/baselines/dxf-detc.json` re-recorded: the cross-frame drawings print the members' governing forces, so 16 of the 24 change; compared line by line, only the diagonals' force numbers differ (built-in project, X: 2.5 and 1.4 → 3.3 kip).
+
+**Saved data:** no field, key or format changes.
