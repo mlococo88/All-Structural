@@ -43,7 +43,18 @@
     w.add({ id: 't2', label: 'Abutment 2: foundation soil and compression of the GRS', sym: '\\delta_{2}', eq: 'S_{t} + D_{v}', sub: `${n(b.S, 2)} + ${n(Lb.Dv, 2)}`, value: t2, unit: 'in', d: 2 });
     const d = w.add({ id: 'd', label: 'Differential settlement between the abutments, not less than half the larger one or 0.5 in', sym: '\\delta', eq: '\\max(|\\delta_{1} - \\delta_{2}|, \\frac{1}{2}\\max(\\delta_{1}, \\delta_{2}), 0.5)', sub: `\\max(${n(raw, 2)}, ${n(Math.max(t1, t2) / 2, 2)}, 0.5)`, value: Math.max(raw, Math.max(t1, t2) / 2, 0.5), unit: 'in', d: 2, ref: `${A10} C10.6.2.4.2a`, note: 'AASHTO suggests at least 0.5 in where little settlement is computed. Half of the larger settlement is this tool\'s allowance for soil that varies between the abutments.' });
     const r = d / 12 / P.bridge.span, s = w.add({ id: 's', label: 'Angular distortion against the limit', sym: '(\\delta/L)/\\theta_{lim}', eq: '\\le 1.0', sub: `\\frac{${n(d, 2)}/(12 \\times ${n(P.bridge.span, 1)})}{${n(P.crit.diff, 4)}}`, value: r / P.crit.diff, unit: '', d: 2, ok: r <= P.crit.diff, ratio: true, ref: `FHWA-HRT-17-080 App. C (1/200); ${A10} C10.5.2.2` });
-    return { t1, t2, d, r, s, ok: r <= P.crit.diff, steps: w.steps };
+    /* RIDOT limits the settlement after construction; the share of the total is the engineer's */
+    let post = null; const p = P.crit.post;
+    if (P.owner === 'ridot') {
+      post = { s1: null, s2: null };
+      if (typeof p === 'number') {
+        const ref = 'RIDOT BDM (2026) §10.3.1', T = Math.max(t1, t2), a1 = w.add({ id: 'p1', label: 'Settlement after construction, the larger abutment', sym: 'S_{post}', eq: 'p\\,\\max(\\delta_{1}, \\delta_{2})', sub: `${n(p / 100, 2)}(${n(T, 2)})`, value: p / 100 * T, unit: 'in', d: 2, ref, note: 'p is the share of the settlement after construction, as entered.' });
+        post.s1 = w.add({ id: 'ps1', label: 'Settlement after construction against 1 in', sym: 'S_{post}/1.0', eq: '\\le 1.0', sub: '', value: a1, unit: '', d: 2, ok: a1 <= 1, ratio: true, ref });
+        const a2 = w.add({ id: 'p2', label: 'Differential settlement after construction', sym: '\\delta_{post}', eq: 'p\\,\\delta', sub: `${n(p / 100, 2)}(${n(d, 2)})`, value: p / 100 * d, unit: 'in', d: 2, ref });
+        post.s2 = w.add({ id: 'ps2', label: 'Differential settlement after construction against 0.5 in', sym: '\\delta_{post}/0.5', eq: '\\le 1.0', sub: `${n(a2, 2)}/0.5`, value: a2 / 0.5, unit: '', d: 2, ok: a2 <= 0.5 + 1e-9, ratio: true, ref, note: 'Larger movements need the State Bridge Engineer\'s approval.' });
+      }
+    }
+    return { t1, t2, d, r, s, ok: r <= P.crit.diff, post, steps: w.steps };
   }
   window.GRSSettlement = { settlement, differential, infl };
 })();

@@ -7,9 +7,9 @@
     return {
       basis: [
         'The method is FHWA-HRT-17-080 (June 2018), Design and Construction Guidelines for Geosynthetic Reinforced Soil Abutments and Integrated Bridge Systems, Chapter 4 (LRFD).',
-        'AASHTO LRFD 10th Ed. (2024) has no article for a GRS-IBS. Its MSE abutment article (11.10.11) is for reinforcement farther apart; here the layers are 12 in apart or less and the soil and geosynthetic act as a composite. The load factors, live load, concrete design and settlement are from AASHTO LRFD 10th Ed.',
+        'AASHTO LRFD 10th Ed. (2024) has no article for a GRS-IBS. The nearest is Art. 11.10.11, bridge footings on MSE walls, which has the same 4 ksf service limit. Its longer reinforcement (commentary: 0.6(H + d) + 6.5 ft), pullout and connection checks are not applied: FHWA-HRT-17-080 §1.2 treats layers 12 in apart or less as a composite. The load factors, live load, concrete design and settlement are from AASHTO LRFD 10th Ed.',
         'One simple span on two GRS abutments. Forces are per foot of abutment, at right angles to the face, except where a total is given.',
-        'Not designed here: scour, drainage, the wing walls\' own stability, the girder seat pads, the barrier and its connection, and the abutment before the bridge is set, when nothing braces its top.'
+        'Not designed here: scour, drainage, the wing walls\' own stability, the girder seat pads, the barrier and its connection, the abutment before the bridge is set, when nothing braces its top, the push of the approach on the end diaphragm as the bridge expands, and the twisting in plan of a skewed bridge.'
       ].concat(P.owner === 'ridot' ? ['RIDOT\'s Bridge Design Manual (2026) §16.8 also names Section 4.7 of the AASHTO Guide Specifications for Accelerated Bridge Construction (2018). That document was not used here: check it separately.'] : []),
       loads: [
         'The live load is the HL-93 reaction of the simple span with all design lanes loaded, spread over the whole strip (FHWA-HRT-17-080 §4.3.5.3.2). The girder apps\' own live load reactions are shown for comparison only.',
@@ -28,6 +28,7 @@
       external: [
         'Active pressure of the retained soil and of the surcharges acts over the full height, horizontal, without wall friction (Rankine). Cohesion of the retained soil and water pressure behind the abutment are not counted: the fill drains freely.',
         'The reinforced soil is a block of the base length B over the full height. The longer layers above are not counted (conservative).',
+        'The bridge must not slide on its beds under braking and the push of an approach (AASHTO LRFD 10th Ed. Arts. 11.10.11, 11.6.3.6). The girders are cast into both end diaphragms, so the bridge and its two strips slide as one body. The moment of the braking force changes the bed pressure very little and is not counted. Forces from temperature are not counted: the approach moves with the bridge (FHWA-HRT-17-080 §6.3).',
         'Live loads are not counted as resistance. The road base\'s vertical load takes the EV load factor, as in the guide\'s examples.',
         'Difference from the guide: the weight of the facing is taken as adding to the eccentricity and the bearing pressure, because the facing stands on the toe side of the middle of the RSF. FHWA-HRT-17-080 Eq. 29 and its examples count its moment as resisting. The app\'s pressure is the larger (conservative): about 8.3 ksf against 7.8 ksf in the guide\'s Example 1.',
         'Eccentricity is not a design check of a GRS abutment (FHWA-HRT-17-080 §4.1.1). The conventional limit is shown for information.',
@@ -42,12 +43,17 @@
       settle: [
         'Movements are for service loads. The GRS compresses under the dead load as the bridge is built; its lateral movement follows from no change of volume.',
         'The foundation soil is loaded by the full service load on the RSF, a long strip of width B_RSF − 2e. The weight of the facing adds to e, unlike in the guide\'s Eq. 29 (conservative; see External stability). The compression of layers deeper than those entered is not counted.',
-        'Settlement in time (consolidation rate, secondary compression) is not computed.'
+        'Settlement in time (consolidation rate, secondary compression) is not computed.' + (P.owner === 'ridot' ? ' RIDOT limits the settlement after construction (BDM 2026 §10.3.1), so its share of the total is entered.' : '')
       ],
       layout: [
         'The lengths of the reinforcement zones follow the cut slope less the clear distance, at most 0.7H below the top zone and 1.0H in the top zone, rounded down to 6 in and never shorter than the base (FHWA-HRT-17-080 §4.3.4).',
-        'The quantities are for one abutment, to neat lines. The guide adds 10 % to every material for the estimate.'
-      ],
+        'The quantities are for one abutment, to neat lines. The guide adds 10 % to every material for the estimate.',
+        'Clearances over a road or railroad are compared as entered. This app does not hold the values of AREMA or of any railroad (AASHTO LRFD 10th Ed. Arts. 2.3.3.2 to 2.3.3.4).'
+      ].concat(P.site.cross === 'rail' ? ['Lifting over the railroad, support of excavation beside the track and the railroad\'s right of way are not checked here.' + (P.owner === 'ridot' ? ' RIDOT asks for a load factor of 1.50 on lifting equipment over railroads unless the railroad sets another.' : '')] : [], P.owner === 'ridot' ? [
+        'RIDOT\'s Bridge Design Manual (2026) is applied to GRS-IBS as follows. The 4 ft frost depth and the 2 ft footing thickness of §10.4.1 are written for spread footings: the depth is taken at the base of the RSF, the thickness at the concrete strip.',
+        'RIDOT average height (§11.3.5): the facing height over the abutment, and the full height to the road over the wing walls, weighted by length.',
+        'RIDOT inspection space (§2.2.1.3): the 3 ft clearance is measured from the grade in front of the wall, and the stem height for the shelf is the height of the facing. §11.3.5 also asks for inspection clearance above the berm in front of the footing, here the top of the wall, without a number: that is listed for review against 3 ft.'
+      ] : []),
       drawings: [
         'The drawings are design layouts for a drafter to finish, not contract drawings. They are to scale from the same values as the calculations.'
       ]

@@ -1,6 +1,6 @@
 /* apps/grs-ibs/engine/external.js — Step 6 of FHWA-HRT-17-080 (§4.3.6): direct sliding at the base of the GRS and of the RSF, bearing of
    the foundation soil; for information, the conventional eccentricity check of AASHTO LRFD 10th Ed. Art. 11.10.5.5, which the guide does
-   not require; and the global stability safety factor entered (window.GRSExternal). No DOM. Units: kip, ft per foot of abutment.
+   not require; the global stability safety factor entered; and the bridge and its strips sliding on the beds (window.GRSExternal). No DOM. Units: kip, ft per foot of abutment.
 
    Moments are about the middle of the RSF base, positive toward the heel. The facing stands on the toe side of the middle, so its moment
    is negative here: Eq. 29 of the guide (and both its examples) adds it as a resisting moment, which has the wrong sign. The sign used
@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const S = () => window.SharedSteps, n = (x, d) => S().n(x, d);
-  const PHI = { slide: 1.0, bear: 0.65, global: 0.65 };
+  const PHI = { slide: 1.0, bear: 0.65, global: 0.65, strip: 0.80 };
 
   function external(P, R) {
     const LD = window.GRSLoads, LF = LD.LF, FH = LD.FH, A10 = LD.A10, D2R = LD.D2R, g = R.g, so = R.a.soil, gb = so.gb / 1000, w = S().work('ex');
@@ -76,5 +76,25 @@
     }
     return { t1, t2, WT, mu, RR, s1, WTr, muR, RRr, s2, max: mx, min: mn, V, sig, qR, qRof, s3, Nq, Nc, Ng, lim, eOK: mn.e0 <= lim, sE, fs: R.a.global.fs, Hr, steps: w.steps, stepsEcc: w3.steps, stepsEq: w4.steps };
   }
-  window.GRSExternal = { external, PHI };
+  /* bridgeSlide(P, R1, X1, R2, X2): the bridge and its two strips sliding on the beds as one body at Strength I (the girders are cast into
+     both end diaphragms): braking and the push of one approach, against the least push of the other and the friction at both ends.
+     Both directions are worked; the steps are those of the worse one. */
+  function bridgeSlide(P, R1, X1, R2, X2) {
+    const LD = window.GRSLoads, LF = LD.LF, A10 = LD.A10, EHn = 0.90, w = S().work('br'), L = P.bridge.span, NB = P.loads.brLanes > 0 ? Math.round(P.loads.brLanes) : R1.ll.NL;
+    const b1 = Math.max(0.25 * 72, 0.25 * 50, 0.05 * (72 + 0.64 * L), 0.05 * (50 + 0.64 * L)); let mb = { N: 1, v: 0 }; for (let k = 1; k <= NB; k++) { const v = k * LD.MPF(k); if (v > mb.v + 1e-9) mb = { N: k, v }; }
+    const BR = mb.v * b1, end = (R, X) => { const g = R.a.soil.grb / 1000, V = LF.DCn * R.QDC + LF.DWn * R.QDW; return { R, g, V, mu: X.mu, Rn: X.mu * V, E: 0.5 * g * R.Kab * R.Hrb * R.Hrb * R.st.Ls, S: R.qt * R.Kab * R.Hrb * R.st.Ls }; }, e = [end(R1, X1), end(R2, X2)];
+    const Hu = (a, b) => LF.LL * BR + LF.EHx * a.E + LF.LS * a.S - EHn * b.E, i = Hu(e[1], e[0]) > Hu(e[0], e[1]) + 1e-9 ? 1 : 0, a = e[i], b = e[1 - i], tE = q => `\\frac{1}{2}(${n(q.g, 3)})(${n(q.R.Kab, 3)})(${n(q.R.Hrb, 3)})^{2}(${n(q.R.st.Ls, 2)})`;
+    w.add({ id: 'B1', label: 'Braking force of one lane: a quarter of the truck or tandem axles, or 5 % of the truck or tandem with the lane load', sym: 'BR_{1}', eq: '\\max(0.25(72), 0.25(50), 0.05(72 + 0.64L), 0.05(50 + 0.64L))', sub: `\\max(18.0, 12.5, ${n(0.05 * (72 + 0.64 * L), 1)}, ${n(0.05 * (50 + 0.64 * L), 1)})`, value: b1, unit: 'kip', d: 1, ref: `${A10} Art. 3.6.4` });
+    w.add({ id: 'B', label: `Braking force, the largest of 1 to ${NB} lane${NB > 1 ? 's' : ''} with the multiple presence factor`, sym: 'BR', eq: 'mN\\,BR_{1}', sub: `${n(LD.MPF(mb.N), 2)}(${mb.N})(${n(b1, 1)})`, value: BR, unit: 'kip', d: 1, ref: `${A10} Arts. 3.6.4, 3.6.1.1.2`, note: P.loads.brLanes > 0 ? 'Lanes braking together as entered.' : 'All design lanes brake in one direction (conservative for a two-way road).' });
+    w.add({ id: 'E', label: `Push of the approach fill on the strip of Abutment ${i + 1}`, sym: 'E_{H}', eq: '\\frac{1}{2}\\gamma_{rb}K_{ab}H_{rb}^{2}L_{s}', sub: tE(a), value: a.E, unit: 'kip', d: 1, ref: `${A10} Art. 3.11.5.3`, note: 'Taken as loose soil with the retained soil\'s K_ab. The wrapped layers of the approach push less.' });
+    w.add({ id: 'S', label: `Push of the traffic on the approach, Abutment ${i + 1}`, sym: 'E_{S}', eq: 'q_{t}K_{ab}H_{rb}L_{s}', sub: `${n(a.R.qt, 3)}(${n(a.R.Kab, 3)})(${n(a.R.Hrb, 3)})(${n(a.R.st.Ls, 2)})`, value: a.S, unit: 'kip', d: 1, ref: `${A10} Art. 3.11.6.4` });
+    w.add({ id: 'E2', label: `Push of the approach fill at Abutment ${2 - i}, which holds the bridge back`, sym: 'E_{H,2}', eq: '\\frac{1}{2}\\gamma_{rb}K_{ab}H_{rb}^{2}L_{s}', sub: tE(b), value: b.E, unit: 'kip', d: 1, ref: `${A10} Art. 3.11.5.3`, note: 'Active pressure only. The larger passive resistance is not counted (conservative).' });
+    const H = w.add({ id: 'H', label: 'Factored force along the beds, Strength I', sym: 'H_{u}', eq: '\\gamma_{LL}BR + \\gamma_{EH}E_{H} + \\gamma_{LS}E_{S} - \\gamma_{EH,min}E_{H,2}', sub: `${n(LF.LL, 2)}(${n(BR, 1)}) + ${n(LF.EHx, 2)}(${n(a.E, 1)}) + ${n(LF.LS, 2)}(${n(a.S, 1)}) - ${n(EHn, 2)}(${n(b.E, 1)})`, value: Hu(a, b), unit: 'kip', d: 1, ref: `${A10} Tables 3.4.1-1, 3.4.1-2`, note: P.bridge.skew ? 'The braking and the earth pressure are added directly although they do not point the same way on a skewed bridge (conservative).' : '' });
+    const vm = q => `(${n(LF.DCn, 2)}(${n(q.R.QDC, 1)}) + ${n(LF.DWn, 2)}(${n(q.R.QDW, 1)}))`;
+    w.add({ id: 'V', label: 'Least factored permanent load on the two beds', sym: 'V_{min}', eq: '\\Sigma(\\gamma_{DC}Q_{DC} + \\gamma_{DW}Q_{DW})', sub: `${vm(e[0])} + ${vm(e[1])}`, value: e[0].V + e[1].V, unit: 'kip', d: 1, ref: `${A10} Table 3.4.1-2`, note: 'Live load is not counted.' });
+    const RR = w.add({ id: 'R', label: 'Factored friction of the two strips on their beds', sym: 'R_{R}', eq: '\\Phi_{\\tau}\\Sigma\\mu V', sub: `${n(PHI.strip, 2)}(${n(e[0].mu, 3)}(${n(e[0].V, 1)}) + ${n(e[1].mu, 3)}(${n(e[1].V, 1)}))`, value: PHI.strip * (e[0].Rn + e[1].Rn), unit: 'kip', d: 1, ref: `${A10} Art. 10.6.3.4, Table 10.5.5.2.2-1`, note: 'The friction factor of the base of the GRS is used: each strip is cast on the top geosynthetic wrap.' });
+    const s = w.add({ id: 's', label: 'Sliding of the bridge and its strips on the beds, Strength I', sym: 'H_{u}/R_{R}', eq: '\\le 1.0', sub: '', value: RR > 0 ? H / RR : 1e9, unit: '', d: 2, ok: H <= RR, ratio: true, ref: `${A10} Arts. 11.10.11, 11.6.3.6` });
+    return { BR, H, RR, s, ok: H <= RR, steps: w.steps };
+  }
+  window.GRSExternal = { external, bridgeSlide, PHI };
 })();

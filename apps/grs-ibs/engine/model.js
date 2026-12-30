@@ -60,15 +60,18 @@
       schema: SCHEMA, v: VERSION,
       title: { name: '', number: '', location: '', client: '', by: '', checker: '', date: '', rev: '' }, notes: '',
       owner: 'none',                        // 'none' | 'ridot' | 'ctdot' | 'massdot'
-      site: { water: false, flood: false, utilities: false, liq: false, interstate: false, As: 0.1, zone: 1 },
+      site: { water: false, flood: false, utilities: false, liq: false, interstate: false, As: 0.1, zone: 1,
+        cross: '',                          // what the bridge crosses: '' (not answered) | 'road' | 'rail' | 'water' | 'other'; water: water too
+        vc: null, vcReq: null, hc: null, hcReq: null,   // clearances below, provided and needed (ft): hc from the road's edge or the track's centerline to the wall
+        barrier: false, shelf: null },      // MASH barrier in front of the walls; level shelf in front of the walls (ft)
       bridge: { span: 80, width: 34, road: 30.67, skew: 0, nG: 5, S: 7.25, ohL: 2.5, ohR: 2.5, type: 'steel', depth: 40, bf: 16, tf: 1, tw: 0.5, deckT: 8, haunch: 2, grade: 0, superelev: 0 },
-      loads: { DC: 175, DCs: 118, DW: 20, PL: 0, llMode: 'auto', LL: 0, lanes: 0, IM: 33, heqMode: 'auto', heq: 2, src: null },
+      loads: { DC: 175, DCs: 118, DW: 20, PL: 0, llMode: 'auto', LL: 0, lanes: 0, IM: 33, heqMode: 'auto', heq: 2, brLanes: 0, src: null },   // brLanes: lanes braking together, 0 = all design lanes
       dia: { b: 4, tf: 18, w: 3, off: 0.5, top: 0, gc: 150, fc: 4, fy: 60, cover: 3, cheek: 0, embL: 0, Ag: 0, pad: 1,
         botN: 7, botS: 6, ftN: 7, ftS: 6, topN: 6, topS: 6, stS: 5, stSp: 12, stLegs: 4,   // N bars, size: footing bottom, footing top, diaphragm top; stirrups
         trS: 5, trSp: 12, sfS: 5, sfSp: 9 },   // transverse bars of the footing; side face bars of the diaphragm (each face)
       approach: { mode: 'auto', H: 4 },
       therm: { tmax: 120, tmin: -30, alpha: 6.5 },
-      crit: { epsV: 1, epsL: 2, diff: 0.005, qs: 4, setl: 1 },
+      crit: { epsV: 1, epsL: 2, diff: 0.005, qs: 4, setl: 1, post: null },   // post: share of the settlement after construction (%), RIDOT
       same: true,                           // Abutment 2 uses Abutment 1's inputs
       abut: [abutment(), abutment()]
     };
@@ -95,6 +98,7 @@
     const o = merge(defaults(), p);
     const ab = Array.isArray(p.abut) ? p.abut : [];
     o.abut = [0, 1].map(i => { const a = merge(abutment(), ab[i] || ab[0] || {}); a.settle.layers = (a.settle.layers || []).map(L => merge(abutment().settle.layers[0], L)); return a; });
+    if (o.site.water && !(isObj(p.site) && p.site.cross !== undefined)) o.site.cross = 'water';   // saved before the crossing was asked
     o.schema = SCHEMA; o.v = VERSION;
     return o;
   }

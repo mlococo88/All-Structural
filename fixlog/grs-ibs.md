@@ -120,3 +120,34 @@ Loaded unchanged: `popout.js`, `fraction-input.js`, `steps.js`, `report.js`, `re
 - **`ui/inputs.js` `change`:** when the girder count, spacing or an overhang is changed by hand and the girders and overhangs added up to the bridge width before (within 0.05 ft), the bridge width follows and the roadway width changes by the same amount. Stated on the Bridge tab.
 - **Governing provision:** none (consistency of inputs). **Check case:** 11 girders at 7.25 ft: (11 − 1)(7.25) = 72.5 ft > 34 ft: not valid. Starting project, 5 → 4 girders: width 3(7.25) + 2.5 + 2.5 = 26.75 ft (before: stayed 34), roadway 30.67 − 7.25 = 23.42 ft.
 - **How verified:** `tests/engine/grsibs-app.test.mjs`, `tests/smoke/grs-ibs-send.mjs`; the 3D view looked at with and without the geometry.
+
+## 2026-12-30 — GRSD [CALC]: RIDOT's rules, what the bridge crosses, sliding of the bridge on its beds   [new checks; no earlier formula or value changed]
+- **Engineer (2026-12-30):** "Yes build" is the go-ahead for this group: RIDOT rules, the crossing question, sliding of the strip under braking.
+- **New check, `engine/external.js` `bridgeSlide(P, R1, X1, R2, X2)` (work `br`):** the bridge and its two strips slide as one body (the girders are cast into both end diaphragms).
+  - BR of one lane = max(0.25(72), 0.25(50), 0.05(72 + 0.64L), 0.05(50 + 0.64L)), times mN, the largest for 1 to N_L lanes (or `loads.brLanes`): AASHTO LRFD 10th Ed. Arts. 3.6.4, 3.6.1.1.2.
+  - H_u = 1.75BR + 1.50E_H + 1.75E_S − 0.90E_H,2, with E_H = ½γ_rb·K_ab·H_rb²·L_s and E_S = q_t·K_ab·H_rb·L_s at the pushing end, E_H,2 at the other: Arts. 3.11.5.3, 3.11.6.4, Tables 3.4.1-1 and 3.4.1-2. Both directions are worked, the worse is shown.
+  - R_R = 0.80Σμ(0.90Q_DC + 0.65Q_DW): Art. 10.6.3.4, Table 10.5.5.2.2-1 (cast-in-place concrete on sand), required by Arts. 11.10.11 and 11.6.3.6. μ = (2/3)tan φ_r, the app's friction factor at the base of the GRS.
+  - Before: only the earthquake sliding of the strip was worked (`eq`), nothing for braking.
+- **Check case (starting project, both ends alike; 80 ft span, 2 lanes, 34 ft strip):** BR = 1.00(2)(18) = 36.0 kip. K_ab(34°) = 0.2827, H_rb = 5.75 ft: E_H = ½(0.140)(0.2827)(5.75²)(34) = 22.25 kip. q_t = 0.3348 ksf: E_S = 0.3348(0.2827)(5.75)(34) = 18.50 kip.
+  H_u = 1.75(36.0) + 1.50(22.25) + 1.75(18.50) − 0.90(22.25) = 108.7 kip. V = 2[0.90(260.4) + 0.65(20.0)] = 494.8 kip. R_R = 0.80(0.6003)(494.8) = 237.6 kip. 108.7/237.6 = 0.46.
+- **The crossing, `site.cross` ('' | road | rail | water | other):** before, a tick "Water crossing" with "no" assumed. Now it is asked; unanswered it is a check "to enter". Railroad or road: clearances provided and needed are entered and compared (Arts. 2.3.3.2 to 2.3.3.4; RIDOT BDM (2026) §2.2.1.4). No AREMA or railroad value is in the app. Rail nearer than 25 ft to the wall: for review (Art. C11.7.2.2, written for piers).
+- **RIDOT limits (`engine/layout.js`, owner RIDOT only):**
+
+| Limit | Before | After | RIDOT BDM (2026) |
+|---|---|---|---|
+| Rear face of the wall to the footing ≥ 2 ft | for review | must | §11.3.5, 16.8.1 |
+| Strip footing thickness ≥ 2 ft | none | must | §10.4.1 |
+| RSF base ≥ 4 ft below grade (frost) | none | must | §10.4.1 |
+| Average height with the wing walls ≥ 10 ft | none | must | §11.3.5 |
+| 3 ft from the grade in front to the girders | none | must | §2.2.1.3 |
+| Level shelf ≥ 3 ft + (height − 8)/4 | none | must | §2.2.1.3 |
+| Top of the wall to the girders, 3 ft | none | for review | §11.3.5, 2.2.1.3 |
+| Road below: MASH barrier; 10 ft or a barrier; 30 ft preferred | none | must; must; for review | §3.4.5.1, 11.6; §2.2.1.1 |
+| Settlement after construction ≤ 1 in, differential ≤ 0.5 in (`engine/settlement.js`, steps `sd.p1` to `sd.ps2`) | none | checks | §10.3.1 |
+
+- **Check case, RIDOT:** starting project with a 24 in strip footing; 18 courses of 7.625 in: height 11.4375 ft, shelf 3 + 3.4375/4 = 3.86 ft. Average height, 42 ft of face and 40 ft of wing walls (11.4375 + 0.6667 + 6.25 = 18.354 ft): (480.4 + 734.2)/82 = 14.81 ft. 40 % of the settlement after construction: 0.40(1.53) = 0.61 in ≤ 1 in; 0.40(0.76) = 0.31 in ≤ 0.5 in.
+- **"Not entered":** a limit with `ok: null` is shown as not entered (Summary, Layout, Report) and the check stays "to enter"; it is neither a pass nor a failure. The verdict says how many are still to enter (before: "Global stability is not entered.").
+- **Saved data:** only new optional fields (`site.cross, vc, vcReq, hc, hcReq, barrier, shelf`, `loads.brLanes`, `crit.post`). `normalize`: a project saved with the water tick and without `cross` gets `cross = 'water'`. Nothing is dropped.
+- **Notes:** `basis` said AASHTO's MSE abutment article "is for reinforcement farther apart". Art. 11.10.11 does not say so. Now: it is the nearest article, has the same 4 ksf limit, and its longer reinforcement, pullout and connection checks are not applied because FHWA-HRT-17-080 §1.2 treats closely spaced layers as a composite. How each RIDOT rule is read is stated on the Layout tab and in the Report.
+- **Drawings:** the RIDOT note asks for a MASH barrier only when a road, or nothing yet, is entered as crossed; a railroad gets its own note.
+- **How verified:** `tests/engine/grsibs.test.mjs` (test F; the crossing; RIDOT), `tests/engine/grsibs-app.test.mjs` (two RIDOT variants through Report, drawings and KaTeX), `tests/smoke/grs-ibs.mjs`, `tests/smoke/grs-ibs-send.mjs` steel and ps, `tests/check-syntax.mjs`.

@@ -11,6 +11,10 @@
 // D. Footing alone, 7 #6 (3.08 in²), b 48, d = 18 − 3 − 0.625 − 0.375 = 14.0: a = 3.08(60)/(0.85(4)(48)) = 1.1324; M_r = 0.9(3.08)(60)(14 − 0.5662)/12 = 186.19 kip-ft.
 // E. Hough, one layer 5 ft thick, C' 100, γ' 60 pcf, σ'o at its middle 0.15 + 0.15 = 0.30 ksf, Δσ under a strip of B' = 10 ft, q 2 ksf, z = 2.5:
 //    α = 2 atan(5/2.5) = 2.21430; I = (2.21430 + 0.8)/π = 0.95948; Δσ = 1.91896; ΔH = 60/100 log10(2.21896/0.30) = 0.6(0.86904) = 0.52142 in.
+// F. The bridge sliding on its beds, starting project, both ends alike: BR = 2 lanes × 1.00 × 0.25(72) = 36 kip; K_ab(34°) = 0.28271, H_rb = 5.75 ft,
+//    L_s = 34 ft: E = 0.5(0.140)(0.28271)(5.75²)(34) = 22.246; q_t = 0.120(3 − 2.1042/10) = 0.33475 ksf, E_S = 0.33475(0.28271)(5.75)(34) = 18.502;
+//    H_u = 1.75(36) + 1.50(22.246) + 1.75(18.502) − 0.90(22.246) = 108.73 kip. V = 2(0.90(260.425) + 0.65(20)) = 494.77; μ = (2/3) tan 42° = 0.60027;
+//    R_R = 0.80(0.60027)(494.77) = 237.59 kip; 108.73/237.59 = 0.458.
 import assert from 'node:assert/strict';
 import { test, loadShared, ROOT } from './harness.mjs';
 
@@ -77,9 +81,37 @@ test('project: defaults run, round trip, older or partial files, a foreign file 
   st.m[M.KEYS.current] = '{bad'; const l = M.load(st); assert.ok(l.unreadable); assert.equal(st.m[M.KEYS.unreadable], '{bad', 'an unreadable autosave is kept');
   Object.values(M.KEYS).forEach(k => assert.ok(k.startsWith('grsibs.'), k));
 });
+test('F: the bridge sliding on its beds under braking and the approaches', () => {
+  const P = w.GRSModel.defaults(), s = w.GRSRun.run(P).slide, v = id => val(s.steps, id);
+  near(v('br.B'), 36, 1e-9); near(v('br.E'), 22.246, 0.001); near(v('br.S'), 18.502, 0.002); near(v('br.H'), 108.73, 0.01); near(v('br.V'), 494.77, 0.01); near(v('br.R'), 237.59, 0.03); near(s.s, 0.4576, 0.0002);
+  P.loads.brLanes = 1; near(val(w.GRSRun.run(P).slide.steps, 'br.B'), 21.6, 1e-9, 'one lane, m = 1.20'); P.loads.brLanes = 0; P.bridge.span = 500; near(val(w.GRSRun.run(P).slide.steps, 'br.B1'), 0.05 * (72 + 320), 1e-9, '5 % of the truck and lane on a long span');
+  const Q = w.GRSModel.defaults(); Q.same = false; Q.abut[1].soil.phib = 28; const a = w.GRSRun.run(Q).slide, X = JSON.parse(JSON.stringify(Q)); X.abut.reverse(); const b = w.GRSRun.run(X).slide;
+  near(a.s, b.s, 1e-12, 'the worse direction, whichever end it is'); assert.ok(a.s > s.s); assert.match(a.steps.find(q => q.id === 'br.E').label, /Abutment 2/); assert.match(b.steps.find(q => q.id === 'br.E').label, /Abutment 1/);
+});
+test('the crossing is asked; a value that is needed and not entered is "not entered", not a pass', () => {
+  const M = w.GRSModel, P = M.defaults(), c = id => w.GRSRun.run(P).checks.find(q => q.id === id), lim = id => w.GRSRun.run(P).ab[0].lim.find(l => l.id === id);
+  assert.equal(c('cross').st, 'open'); assert.equal(c('layout').st, 'pass'); P.site.cross = 'other'; assert.equal(c('cross'), undefined); assert.equal(lim('vc'), undefined);
+  P.site.cross = 'rail'; assert.equal(lim('vc').ok, null); assert.equal(lim('hc').ok, null); assert.equal(c('layout').st, 'open'); Object.assign(P.site, { vc: 23.5, vcReq: 23, hc: 20 }); assert.equal(lim('vc').ok, true); assert.equal(c('layout').st, 'open');
+  P.site.hcReq = 21; assert.equal(lim('hc').ok, false); assert.equal(c('layout').st, 'fail'); P.site.hcReq = 18; assert.equal(c('layout').st, 'pass'); assert.equal(lim('cw').ok, false); assert.equal(lim('cw').kind, 'advise'); P.site.hc = 27.4; assert.equal(lim('cw').ok, true);
+  P.site.cross = 'water'; assert.equal(lim('scour').ok, false); P.owner = 'ridot'; assert.equal(lim('riw').ok, false); P.site.cross = 'rail'; assert.equal(lim('riw').ok, true, 'RIDOT does not bar a railroad'); P.site.water = true; assert.equal(lim('riw').ok, false);
+  // a project saved before the question: its water tick is the answer; one without it is asked
+  const old = M.defaults(); ['cross', 'vc', 'vcReq', 'hc', 'hcReq', 'barrier', 'shelf'].forEach(k => delete old.site[k]); delete old.loads.brLanes; delete old.crit.post; assert.equal(M.normalize(old).site.cross, ''); assert.equal(M.normalize(old).loads.brLanes, 0); assert.equal(M.normalize(old).crit.post, null);
+  old.site.water = true; assert.equal(M.normalize(old).site.cross, 'water'); const nw = M.defaults(); nw.site.cross = 'rail'; nw.site.water = true; assert.equal(M.normalize(nw).site.cross, 'rail');
+});
+test('RIDOT (BDM 2026): 2 ft setback and footing, 4 ft frost depth, inspection space, barrier, settlement after construction', () => {
+  const P = w.GRSModel.defaults(), A = P.abut[0], run = () => w.GRSRun.run(P), lim = id => run().ab[0].lim.find(l => l.id === id), c = id => run().checks.find(q => q.id === id); assert.equal(lim('rit'), undefined); assert.equal(c('sd.ps1'), undefined);
+  P.owner = 'ridot'; P.site.cross = 'road'; ['ria', 'rit', 'rid', 'rib', 'rif'].forEach(k => { assert.equal(lim(k).ok, false, k); assert.equal(lim(k).kind, 'must', k); }); assert.equal(lim('ris').ok, null);
+  A.ab = 24; P.dia.tf = 24; A.Df = 4; P.site.barrier = true; A.face.type = 'custom'; ['ria', 'rit', 'rid', 'rib', 'rif'].forEach(k => assert.equal(lim(k).ok, true, k));
+  // facing 18 × 7.625/12 = 11.4375 ft: shelf 3 + (11.4375 − 8)/4 = 3.859 ft; grade to girders 12.104 − (4 − 2.5) + (24 + 1)/12 = 12.6875 ft
+  P.site.shelf = 3.85; assert.equal(lim('ris').ok, false); P.site.shelf = 3.86; assert.equal(lim('ris').ok, true); assert.equal(lim('ric').val, '12.69 ft'); assert.equal(lim('rik').val, '2.75 ft', '(8 + 24 + 1)/12'); assert.equal(lim('rik').kind, 'advise'); A.courses = 9; assert.equal(lim('ris').lim.slice(0, 8), '≥ 3 ft ('); A.courses = 18;
+  // average height, 34 + 2(4) = 42 ft of face at 11.4375 and 40 ft of wing wall at 11.4375 + 8/12 + 6.25: (480.375 + 734.167)/82 = 14.81 ft
+  assert.equal(lim('riv').val, '14.81 ft'); P.site.hc = 8; assert.equal(lim('rio').ok, true, 'a barrier'); assert.equal(lim('rip').kind, 'advise');
+  assert.equal(c('sd.ps1').st, 'open'); assert.equal(c('sd.ps2').st, 'open'); P.crit.post = 0; assert.equal(c('sd.ps1').st, 'pass'); P.crit.post = 100; const d = run().diff; near(d.post.s1, Math.max(d.t1, d.t2), 1e-9); near(d.post.s2, d.d / 0.5, 1e-9); assert.equal(c('sd.ps1').st, d.t1 <= 1 ? 'pass' : 'fail');
+  P.crit.post = 40; near(run().diff.post.s2, 0.4 * run().diff.d / 0.5, 1e-9);
+});
 test('steps: unique ids in each scope, and every pass / fail matches its ratio', () => {
-  const A = w.GRSRun.run(w.GRSModel.defaults()).ab[0];
-  [A.R.steps, A.R.stepsGeom, A.R.st.steps, A.R.ll.steps, A.X.steps, A.X.stepsEcc, A.X.stepsEq, A.I.steps, A.I.stepsDef, A.I.stepsT, A.D.steps, A.SE.steps].forEach(l => {
+  const r0 = w.GRSRun.run(w.GRSModel.defaults()), A = r0.ab[0];
+  [A.R.steps, A.R.stepsGeom, A.R.st.steps, A.R.ll.steps, A.X.steps, A.X.stepsEcc, A.X.stepsEq, A.I.steps, A.I.stepsDef, A.I.stepsT, A.D.steps, A.SE.steps, r0.slide.steps].forEach(l => {
     assert.equal(new Set(l.map(s => s.id)).size, l.length); l.filter(s => s.ratio).forEach(s => assert.equal(s.ok, s.value <= 1, s.id));
   });
 });

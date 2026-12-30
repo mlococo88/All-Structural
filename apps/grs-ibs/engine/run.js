@@ -1,5 +1,5 @@
 /* apps/grs-ibs/engine/run.js — the whole design (window.GRSRun). No DOM.
-   run(P) -> { P, ab: [abutment 1, abutment 2], diff, checks, status, issues }. issues(P): bridge inputs that cannot all be right (texts).
+   run(P) -> { P, ab: [abutment 1, abutment 2], diff, slide, checks, status, issues }. issues(P): bridge inputs that cannot all be right (texts).
    checks: [{ id, ab, group, label, ratio, ok, step, tab, info }].
    rows(r), verdict(r): for the check summary and the Report. status of a check: 'pass' | 'fail' | 'open' (not entered yet). */
 (function () {
@@ -17,7 +17,7 @@
     return o;
   }
   function run(P) {
-    const a1 = abut(P, 0), a2 = abut(P, 1), diff = window.GRSSettlement.differential(P, a1.SE, a2.SE, a1.I, a2.I), checks = [];
+    const a1 = abut(P, 0), a2 = abut(P, 1), diff = window.GRSSettlement.differential(P, a1.SE, a2.SE, a1.I, a2.I), slide = window.GRSExternal.bridgeSlide(P, a1.R, a1.X, a2.R, a2.X), checks = [];
     [a1, a2].forEach((A, i) => {
       const { X, I, D, SE } = A, add = (group, tab, step, label, ratio, ok) => checks.push({ id: `${step}`, ab: i, group, tab, step, label, ratio, ok, st: ok == null ? 'open' : ok ? 'pass' : 'fail' });
       add('External stability', 'external', 'ex.s1', 'Sliding at the base of the GRS', X.s1, X.s1 <= 1);
@@ -40,15 +40,21 @@
         add('End diaphragm', 'dia', 'dd.avs', 'Stirrup minimum and spacing', Math.max(D.avm.r, P.dia.stSp / D.avm.sM), D.avm.ok); add('End diaphragm', 'dia', 'dd.vi', 'Joint of footing and diaphragm', D.vi.r, D.vi.ok);
         add('End diaphragm', 'dia', 'dd.tr', 'Footing projection', D.tr.r, D.tr.ok); add('End diaphragm', 'dia', 'dd.cr', 'Crack control', D.cr.r, D.cr.ok); add('End diaphragm', 'dia', 'dd.sf', 'Side face bars', D.sf.r, D.sf.ok);
       }
-      const bad = A.lim.filter(l => !l.ok && l.kind === 'must'); add('Layout', 'layout', 'layout', bad.length ? `Layout limits: ${bad.length} not met` : 'Layout limits', null, !bad.length);
-      if (i === 0) { const c = { id: 'sd.s', ab: -1, group: 'Movements', tab: 'settle', step: 'sd.s', label: 'Differential settlement of the bridge', ratio: diff.s, ok: diff.ok }; c.st = c.ok ? 'pass' : 'fail'; checks.push(c); }
+      const mu = A.lim.filter(l => l.kind === 'must'), bad = mu.filter(l => l.ok === false).length, no = mu.filter(l => l.ok == null).length; add('Layout', 'layout', 'layout', bad ? `Layout and site limits: ${bad} not met` : no ? `Layout and site limits: ${no} to enter` : 'Layout and site limits', null, bad ? false : no ? null : true);
+      if (i === 0) {
+        const all = (group, tab, step, label, ratio, ok) => checks.push({ id: step, ab: -1, group, tab, step, label, ratio, ok, st: ok == null ? 'open' : ok ? 'pass' : 'fail' }), p = diff.post;
+        all('External stability', 'external', 'br.s', 'Sliding of the bridge on the beds, braking', slide.s, slide.ok);
+        all('Movements', 'settle', 'sd.s', 'Differential settlement of the bridge', diff.s, diff.ok);
+        if (p) { all('Movements', 'settle', 'sd.ps1', 'Settlement after construction (RIDOT)', p.s1, p.s1 == null ? null : p.s1 <= 1 + 1e-9); all('Movements', 'settle', 'sd.ps2', 'Differential settlement after construction (RIDOT)', p.s2, p.s2 == null ? null : p.s2 <= 1 + 1e-9); }
+        if (!P.site.cross) all('Layout', 'layout', 'cross', 'What the bridge crosses', null, null);
+      }
     });
     const iss = issues(P), st = iss.length || checks.some(c => c.st === 'fail') ? 'fail' : checks.some(c => c.st === 'open') ? 'open' : 'pass';
-    return { P, ab: [a1, a2], diff, checks, status: st, issues: iss };
+    return { P, ab: [a1, a2], diff, slide, checks, status: st, issues: iss };
   }
   /* rows(r): one row per check; with two different abutments the worse of the two, marked with its abutment. verdict(r): the whole design */
   const rank = c => ({ fail: 2e6, open: 1e6, pass: 0 }[c.st] + (c.ratio == null ? 0 : c.ratio));
   function rows(r) { const m = new Map(); r.checks.forEach(c => { const o = m.get(c.id); if (!o || rank(c) > rank(o)) m.set(c.id, c); }); const G = ['External stability', 'Reinforced soil', 'Movements', 'End diaphragm', 'Layout']; return [...m.values()].sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group)).map(c => Object.assign({ where: !r.P.same && c.ab >= 0 && c.group !== 'End diaphragm' ? `Abutment ${c.ab + 1}` : '' }, c)); }
-  function verdict(r) { if (r.issues.length) return { c: 'fail', t: 'The bridge inputs do not agree, so the results are not valid yet.' }; const n = rows(r), f = n.filter(c => c.st === 'fail').length; return f ? { c: 'fail', t: `${f} check${f > 1 ? 's' : ''} not met` } : n.some(c => c.st === 'open') ? { c: 'open', t: 'All worked checks met. Global stability is not entered.' } : { c: 'pass', t: 'All checks met' }; }
+  function verdict(r) { if (r.issues.length) return { c: 'fail', t: 'The bridge inputs do not agree, so the results are not valid yet.' }; const n = rows(r), f = n.filter(c => c.st === 'fail').length; return f ? { c: 'fail', t: `${f} check${f > 1 ? 's' : ''} not met` } : n.some(c => c.st === 'open') ? { c: 'open', t: `All worked checks met. ${n.filter(c => c.st === 'open').length} still to enter.` } : { c: 'pass', t: 'All checks met' }; }
   window.GRSRun = { run, abut, rows, verdict, issues };
 })();
