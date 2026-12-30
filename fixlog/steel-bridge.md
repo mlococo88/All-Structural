@@ -18483,3 +18483,108 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 -      ${segCard(R, lg)}${D.ohx ? `<p class="note" id="ld-ohx">${esc(LD().ohNote(D))} Worked: ${wk(`dl.G1.deck`, '', { lg: 0 })}.</p>` : ''}${D.method === 'massdot' ? `<p class="note" id="ld-md353-out">${esc(LD().MD353_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : ''}
 +      ${segCard(R, lg)}${D.ohx ? `<p class="note" id="ld-ohx">${esc(LD().ohNote(D))} Worked: ${wk(`dl.G1.deck`, '', { lg: 0 })}.</p>` : ''}${D.method === 'massdot' ? `<p class="note" id="ld-md353-out">${esc(LD().MD353_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : D.method === 'ridot' ? `<p class="note" id="ld-r64-out">${esc(LD().R64_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : ''}
 ```
+
+## SBXMIN (2026-12-30) [CALC]: the exterior girders keep their own live load distribution factors; "not less than interior" is a capacity check only
+
+**Why (engineer, 2026-12-30):** "This is still taking the exterior distribution factor equal to interior?" and "The exterior not less than interior is still measuring loading not capacity." SBEXC (2026-12-29) added the capacity check but left the older setting "Exterior not less than interior", which raised the loading. A project saved with it at Yes still had the interior factors on G1.
+
+**Governing provision:** AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 (paraphrased): unless a future widening is virtually inconceivable, an exterior beam's load-carrying capacity is not less than an interior beam's. It is a requirement on the resistance. The distribution factors of an exterior girder are those of Art. 4.6.2.2.2d and 4.6.2.2.3b, with the rigid cross-section floor (Eq. C4.6.2.2.2d-1).
+
+**Before → after** (a project saved with the setting at Yes; with No nothing changes):
+
+| Exterior girder | Before | After |
+|---|---|---|
+| g_M, g_V (every region; both live-load cases; MassDOT Case I) | max(g_ext, max g_int) | g_ext |
+| Fatigue factors, interior girders, capacity check | — | not changed |
+
+**Where:** `engine/loads.js` `fromModel()` (`extMin: 'no'` always; `XMIN_NOTE`, `XMIN_OLD` new); `ui/loads.js` (the select removed; `xminHtml`, notes `#ld-xmin-note` on the Loads input tab and `#ld-xmin-out` on the Loads & LLDF tab, each with a link to the Flexure tab; `ownS` removed); `ui/settings.js` (its row removed); `ui/tips.js` (its tip removed); `report/builders.js` `loads()` (the note; `ownNt` removed); `ui/autodesign.js` (`#ad-xcap`: Auto design does not search Art. 2.5.2.7.1). The branch in `engine/lldf.js` (`q.extMin === 'yes'`) stays for the parity tests with GirderDetail; the app never asks for it.
+
+**Check case 1, shear (tests/engine/sb-xmin.test.mjs):** the built-in example: 110-140-110 ft, 5 girders at 9.5 ft, overhangs 3.25 ft, roadway 41.5 ft (3 lanes), no skew, G1, saved with the setting at Yes.
+
+- Lever rule, one lane: 1.2(0.6579) = 0.7895
+- e(interior): (0.60 + 1.75/10)(0.9180) = 0.7750(0.9180) = 0.7114
+- Rigid cross-section, 2 lanes at 15.75 and 3.75 ft: 2/5 + 19.0(19.50)/902.5 = 0.8105 (1 lane 0.6379; 3 lanes 0.7113)
+- g_V,G1 = **0.8105** (before: 0.9180, the interior girder's 0.2 + 9.5/12 − (9.5/35)²)
+- V_u at the abutment = 1.25(45.925 + 13.413) + 1.50(8.161) + 1.75(117.476)(0.8105) = 74.17 + 12.24 + 166.63 = **253.0 kip** (before 74.17 + 12.24 + 1.75(117.476)(0.9180) = 275.1 kip)
+
+**Check case 2, moment:** the same bridge with 8 ft sidewalks both sides that vehicles cannot mount (roadway 28.5 ft, 2 lanes at 9.25 and −2.75 ft).
+
+- Lever 1.2(0.1447) = 0.1737; e(interior) = (0.77 − 1.0/9.1)(0.7080) = 0.4674; rigid 2/5 + 19.0(6.50)/902.5 = 0.5368
+- g_M,G1 = **0.5368** (before: 0.7080, the interior girder's)
+- M_u at 44 ft in span 1 = 1.25(880.5 + 738.4) + 1.50(108.6) + 1.75(2,592.7)(0.5368) = 2,023.6 + 163.0 + 2,435.8 = **4,622 kip-ft** (before 2,023.6 + 163.0 + 3,212.5 = 5,399 kip-ft)
+
+**Saved data:** `xs.lldf.extMin` is kept as saved, exported and imported as before, and no longer read. No key or format changes. A project saved with Yes shows a sentence saying so beside the note.
+
+**Other tests changed:** `tests/smoke/steel-bridge-ext-own.mjs` now checks that Yes and No give the same numbers, the notes and the link; `sb-ext-own.test.mjs` (comment only) still tests the engine branch.
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/lldf.js
+@@ -11 +11,2 @@
+-   the shear-skew option for exterior girders only, the exterior "not less than interior" policy, the range checks (DF1).
++   the shear-skew option for exterior girders only, the exterior "not less than interior" policy (since SBXMIN, 2026-12-30, never asked for by the
++   app: engine/loads.js fromModel passes extMin 'no'; kept for the parity tests with GirderDetail), the range checks (DF1).
++++ b/apps/steel-bridge/engine/loads.js
+@@ -52,0 +53,4 @@
++  /* SBXMIN (2026-12-30, engineer; CLAUDE.md §4, §6): "exterior not less than interior" is a requirement on capacity (ui/extcap.js), never on the live load.
++     XMIN_OLD: shown for a project saved with the former setting (xs.lldf.extMin true; kept in the saved data, no longer read) at Yes. */
++  const XMIN_NOTE = 'Every exterior girder takes its own live load distribution factors; they are not raised to the interior girders\' factors. AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 asks that an exterior girder\'s load-carrying capacity be not less than an interior girder\'s, unless a future widening is virtually inconceivable. That is a requirement on the resistance: it is compared in "Exterior girder capacity" (Flexure).';
++  const XMIN_OLD = 'This project was saved with the former setting "Exterior not less than interior" at Yes, which raised the exterior girders\' factors to the interior girders\'. The setting is no longer used, so the exterior girders\' live load results can be lower than before.';
+@@ -503 +507 @@
+-    const p = { gap: xs.lldf && xs.lldf.gap != null ? xs.lldf.gap : 4, kg: (xs.lldf && xs.lldf.kg) || 'max', skewV: (xs.lldf && xs.lldf.skewV) || 'all', skewVx: xs.lldf && xs.lldf.skewVx === 'taper' ? 'taper' : 'whole', extMin: xs.lldf && xs.lldf.extMin ? 'yes' : 'no', radius: 0,
++    const p = { gap: xs.lldf && xs.lldf.gap != null ? xs.lldf.gap : 4, kg: (xs.lldf && xs.lldf.kg) || 'max', skewV: (xs.lldf && xs.lldf.skewV) || 'all', skewVx: xs.lldf && xs.lldf.skewVx === 'taper' ? 'taper' : 'whole', extMin: 'no', radius: 0,   // SBXMIN (2026-12-30): before: xs.lldf.extMin ? 'yes' : 'no'
+@@ -526 +530 @@
+-  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, R64_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
++  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, R64_NOTE, XMIN_NOTE, XMIN_OLD, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
++++ b/apps/steel-bridge/engine/model.js
+@@ -66 +66 @@
+-                  lldf: { gap (ft), kg: 'max' | 'avg' | 'simple', skewV: 'all' | 'ext', extMin: true | false,
++                  lldf: { gap (ft), kg: 'max' | 'avg' | 'simple', skewV: 'all' | 'ext', extMin: true | false (kept as saved, not read since SBXMIN 2026-12-30),
++++ b/apps/steel-bridge/report/builders.js
+@@ -199,6 +198,0 @@
+-  /* ownNt(rows): EXTOWN (2026-12-21; CLAUDE.md §6): the note under a factor table: each exterior g_M / g_V raised to the interior factor, with the
+-     girder's own value (engine/lldf.js ownText). rows: [where, member, g_V shown]. null when none is raised (or with the setting off). */
+-  function ownNt(rows) {
+-    const t = rows.flatMap(([at, m, v]) => (v ? ['M', 'V'] : ['M']).map(k => [k, window.SBDLldf.ownText(m, k)]).filter(q => q[1]).map(([k, x]) => `${at}, ${m.label}: g_${k} ${x}`));
+-    return t.length ? note(`Exterior girders not less than the interior (setting "Exterior not less than interior" = Yes; an owner or engineer policy: Art. 2.5.2.7.1 is a requirement on the exterior girder's load-carrying capacity, compared in the Flexure section, not on its distribution factors). ${t.join('; ')}.`) : null;
+-  }
+@@ -247 +241 @@
+-        ownNt(R.regions.flatMap(q => gs.filter(j => q.members[j]).map(j => [q.label, q.members[j], q.kind === 'span']))),
++        note(`Exterior girder not less than the interior girder: ${LD.XMIN_NOTE}${P.xs && P.xs.lldf && P.xs.lldf.extMin ? ' ' + LD.XMIN_OLD : ''}`),   // SBXMIN (2026-12-30; CLAUDE.md §6)
+@@ -257 +250,0 @@
+-          ownNt([1, 2].flatMap(n => gs.map(j => [`Case ${n}`, sp(n === 1 ? (C.c1fence ? C.c1 : R) : c2, j), true]))),
++++ b/apps/steel-bridge/ui/autodesign.js
+@@ -95 +95,2 @@
+-      ${bar()}<p class="note">The candidates, Apply and Undo the last Apply are on the <a href="#" data-adout="1">Auto design output tab</a>.</p></div></section>`;
++      ${bar()}<p class="note">The candidates, Apply and Undo the last Apply are on the <a href="#" data-adout="1">Auto design output tab</a>.</p>
++      <p class="note" id="ad-xcap">Not searched: AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 (an exterior girder's load-carrying capacity not less than an interior girder's, unless the bridge will not be widened). Each girder type is sized for its own loads, so an exterior type can come out weaker than an interior one; the Summary and the <a href="#" data-gotab="flex">Flexure tab</a> then show REVIEW after Apply.</p></div></section>`;
++++ b/apps/steel-bridge/ui/loads.js
+@@ -100 +100,2 @@
+-        ${h.sel('xs.lldf.skewVx', 'Shear skew correction along the girder', [['whole', 'Whole length'], ['taper', 'Tapered: full at the support, 1.0 at mid-span']], x.lldf.skewVx === 'taper' ? 'taper' : 'whole').replace('<div class="fRow">', '<div class="fRow" style="flex-wrap:wrap">').replace('<select ', '<select style="flex:1 1 100%;max-width:100%" ')}${h.sel('xs.lldf.extMin', 'Exterior not less than interior', tf, String(!!x.lldf.extMin))}
++        ${h.sel('xs.lldf.skewVx', 'Shear skew correction along the girder', [['whole', 'Whole length'], ['taper', 'Tapered: full at the support, 1.0 at mid-span']], x.lldf.skewVx === 'taper' ? 'taper' : 'whole').replace('<div class="fRow">', '<div class="fRow" style="flex-wrap:wrap">').replace('<select ', '<select style="flex:1 1 100%;max-width:100%" ')}
++        <p class="note" id="ld-xmin-note">${xminHtml(P)}</p>
+@@ -234 +235 @@
+-    if (path === 'xs.median.joint' || path === 'xs.lldf.extMin') { setp(P, path, el.value === 'true'); return true; }
++    if (path === 'xs.median.joint') { setp(P, path, el.value === 'true'); return true; }
+@@ -318,2 +319,2 @@
+-  /* ownS(m, k): EXTOWN (2026-12-21; CLAUDE.md §6): the note under an exterior girder's g_M / g_V raised to the interior factor ('' otherwise) */
+-  const ownS = (m, k) => { const t = window.SBDLldf.ownText(m, k); return t ? `<div class="ld-own" style="font-size:.8em;line-height:1.25;white-space:normal;min-width:9em">${esc(t)}</div>` : ''; };
++  /* xminHtml(P): SBXMIN (2026-12-30; CLAUDE.md §6): the exterior girders keep their own factors; Art. 2.5.2.7.1 is compared as a capacity */
++  const xminHtml = P => { const X = LD(); return `<b>Exterior girder not less than the interior girder:</b> ${esc(X.XMIN_NOTE).replace('(Flexure)', '(<a href="#" data-gotab="flex">Flexure tab</a>)')}${P && P.xs && P.xs.lldf && P.xs.lldf.extMin ? ` <b>${esc(X.XMIN_OLD)}</b>` : ''}`; };
+@@ -334 +335 @@
+-    const row = (n, RR, pl) => { const m = sp(RR, lg); return `<tr><td class="lft">Case ${n}</td><td>${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}</td><td>${f(RR.regions[0].geo.roadway, 2)} ${wk(`xs.case.w${n}`)}</td><td>${RR.regions[0].geo.NL} ${wk(`xs.case.NL${n}`)}</td><td>${f(m.gM, 4)} ${lk(n, `df.s0.G${lg + 1}.gM`)}${ownS(m, 'M')}</td><td>${f(m.gV, 4)} ${lk(n, `df.s0.G${lg + 1}.gV`)}${ownS(m, 'V')}</td><td>${f(m.fatM, 4)} ${lk(n, `df.s0.G${lg + 1}.fatM`)}</td><td>${f(RR.regions.find(q => q.id === 's0').gDef, 4)} ${lk(n, 'df.s0.gDef')}</td><td>${f(pl, 4)} ${n === 2 ? lk(2, `dl.G${lg + 1}.PL`) : wk('xs.case.PL1')}</td><td class="lft">${esc(m.method)}</td></tr>`; };
++    const row = (n, RR, pl) => { const m = sp(RR, lg); return `<tr><td class="lft">Case ${n}</td><td>${f(RR.ll.L.r, 2)} / ${f(RR.ll.R.r, 2)}</td><td>${f(RR.regions[0].geo.roadway, 2)} ${wk(`xs.case.w${n}`)}</td><td>${RR.regions[0].geo.NL} ${wk(`xs.case.NL${n}`)}</td><td>${f(m.gM, 4)} ${lk(n, `df.s0.G${lg + 1}.gM`)}</td><td>${f(m.gV, 4)} ${lk(n, `df.s0.G${lg + 1}.gV`)}</td><td>${f(m.fatM, 4)} ${lk(n, `df.s0.G${lg + 1}.fatM`)}</td><td>${f(RR.regions.find(q => q.id === 's0').gDef, 4)} ${lk(n, 'df.s0.gDef')}</td><td>${f(pl, 4)} ${n === 2 ? lk(2, `dl.G${lg + 1}.PL`) : wk('xs.case.PL1')}</td><td class="lft">${esc(m.method)}</td></tr>`; };
+@@ -359 +360 @@
+-    const geo = R.regions[0].geo, rows = R.regions.map((q, k) => q.members.map((m, j) => `<tr${j === lg && q === rg ? ' class="sel"' : ''}><td class="lft">${esc(q.label)}</td><td class="lft">${esc(m.label)} (${m.type === 'ext' ? 'ext.' : 'int.'})</td><td>${f(m.gM, 4)} ${wk(`df.${q.id}.G${j + 1}.gM`, '', { lg: j, lr: k })}${ownS(m, 'M')}</td><td>${q.kind === 'span' ? f(m.gV, 4) + ownS(m, 'V') : '—'}</td><td>${f(m.fatM, 4)}</td><td>${q.kind === 'span' ? f(m.fatV, 4) : '—'}</td><td class="lft">${esc(m.method)}</td></tr>`).join('')).join('');
++    const geo = R.regions[0].geo, rows = R.regions.map((q, k) => q.members.map((m, j) => `<tr${j === lg && q === rg ? ' class="sel"' : ''}><td class="lft">${esc(q.label)}</td><td class="lft">${esc(m.label)} (${m.type === 'ext' ? 'ext.' : 'int.'})</td><td>${f(m.gM, 4)} ${wk(`df.${q.id}.G${j + 1}.gM`, '', { lg: j, lr: k })}</td><td>${q.kind === 'span' ? f(m.gV, 4) : '—'}</td><td>${f(m.fatM, 4)}</td><td>${q.kind === 'span' ? f(m.fatV, 4) : '—'}</td><td class="lft">${esc(m.method)}</td></tr>`).join('')).join('');
+@@ -363,0 +365 @@
++      <p class="note" id="ld-xmin-out">${xminHtml(P)}</p>
++++ b/apps/steel-bridge/ui/settings.js
+@@ -75 +75 @@
+-    { k: 'xs.lldf.skewVx', l: 'Shear skew correction along the girder', note: '#ld-skewvx-note' }, { k: 'xs.lldf.extMin', l: 'Exterior not less than interior' }]);
++    { k: 'xs.lldf.skewVx', l: 'Shear skew correction along the girder', note: '#ld-skewvx-note' }]);
++++ b/apps/steel-bridge/ui/tips.js
+@@ -23 +22,0 @@
+-    { id: 'i_xs.lldf.extMin', h: 'Exterior not less than interior', t: 'Yes raises the exterior girder\'s moment and shear distribution factors to the interior girder\'s where those are larger (an owner or engineer policy). AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 asks for something else: that the exterior girder\'s load-carrying capacity be not less than the interior girder\'s. That is checked on the Flexure tab whatever is chosen here.', u: '—', d: 'No', w: 'Distribution factors of the exterior girders (Loads & LLDF tab, marked "raised to interior").', r: 'Policy; the factors themselves: ' + L + ' Art. 4.6.2.2' },
+```
