@@ -45,9 +45,11 @@
   const ROW_OVL = [['name', 'Description', 'text'], ['mode', 'Entered as', 'sel'], ['psf', 'Weight', 'num', { min: 0, opt: true }], ['thk', 'Thickness', 'num', { min: 0, opt: true }], ['gam', 'Unit weight', 'num', { min: 0, opt: true }]];
   const DIST = { pilecap: 'MassDOT pile-cap', equal: 'Equal', two: 'Two adjacent', r64: 'RIDOT 60/40', md353: 'MassDOT 3.5.3 (by beam class)' };   // md353: SBMD (2026-12-05), the 'massdot' method's rule for DC2 / PL rows
   const CLS = { 'ext-curb': 'Exterior safety curb beam', interior: 'Interior beam', 'first-int': '1st interior roadway beam', 'ext-sw': 'Exterior sidewalk beam', 'int-sw': 'Interior sidewalk beam', 'median-int': 'Median beam (continuous slab, interior)', 'median-ext': 'Median beam (joint, exterior)' };
-  const METHODS = { massdot: 'MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)', aashto: 'Typical AASHTO (all loads equally to all beams)', ridot: 'RIDOT BDM 3.3.1 (barriers and sidewalks 60% fascia beams, 40% interior beams)' };
+  const METHODS = { massdot: 'MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)', aashto: 'Typical AASHTO (all loads equally to all beams)', ridot: 'RIDOT BDM 3.3.1 (barriers and sidewalks 60% fascia or sidewalk beams, 40% other interior beams)' };
   /* SBMD (2026-12-05; CLAUDE.md §6): the 'massdot' method's rule, stated on the Loads tab (Distribution card, Dead loads per girder) and in the report */
   const MD353_NOTE = 'MassDOT 3.5.3, by beam class (MassDOT LRFD Bridge Manual Part I 3.5.3.4 and 3.5.3.5, paraphrased): the superimposed dead loads (curbs, railings, barriers, sidewalk slabs and fences, the median, and added DC2 rows on "Follows the method") and the pedestrian load go to each beam by its class (Fig. 3.5.3-1, the Class column). The exterior beams, the 1st interior roadway beams, the sidewalk beams and the median beams take the pile-cap share P/N_b + max(0, P·e·c_i/Σc²); every other interior beam takes an equal share P/N_b; under the pedestrian load the exterior safety-curb beam also takes P/N_b. The wearing surface and overlays are shared equally. A row set to "MassDOT pile-cap" by hand keeps the pile-cap share on every beam, and DC1 and utility rows on "Follows the method" take the pile-cap share.';
+  /* SB64 (2026-12-30; CLAUDE.md §6): the RIDOT 60/40 rule as dead() applies it (r64) */
+  const R64_NOTE = 'RIDOT 60/40 (RIDOT Bridge Design Manual 3.3.1, paraphrased): the barriers, railings, curbs, sidewalk slabs and fences go 60% to the exterior (fascia) girder on their side and 40% evenly to the interior girders. Where a sidewalk is over two or more girders, all of these loads on that side go 60% evenly to the girders under the sidewalk and 40% evenly to the remaining interior girders. A girder counts as under the sidewalk when its centerline is within the sidewalk width. The exterior girder on the other side takes none of them. A raised median, and an added DC2 row on "Follows the method", goes 60% evenly to the girders carrying it (those under it, or the two beside it) and 40% evenly to all the others. The wearing surface and overlays are shared equally; the pedestrian load, DC1 rows and utilities go to the two adjacent girders.';
   const STEEL_PLF = 490 / 144;   // lb per ft per in² of steel: 490 pcf / 144 in²/ft² = 3.4028 (Table 3.5.1-1; SB2-A2, 2026-10-29: GirderDetail's SA_PLF rounds it to 3.4)
 
   /* optional cross-section inputs (GirderDetail dfXsIn): appurtenance concrete w_c, sidewalk fences, wearing surface by thickness, overlays */
@@ -153,7 +155,8 @@
      DKOH (2026-12-16): a.tOH, the thickened overhang's total thickness (in, deck.tOH; absent: none): the exterior girder's deck adds
      b_x (t_OH − t)/12 w_c, b_x = the overhang outside its top flange tip (o − b_f,0/2; the step at the flange tip, engineer 2026-12-16).
      Line loads by method: 'massdot' by beam class ('md353', SBMD 2026-12-05) for the DC2 and pedestrian rows, the pile-cap analogy
-     P/N + max(0, P e c_i / Σc²) for its other rows (wearing surface equally); 'aashto' equally; 'ridot' 60/40;
+     P/N + max(0, P e c_i / Σc²) for its other rows (wearing surface equally); 'aashto' equally; 'ridot' 60/40
+     (RIDOT BDM 3.3.1; SB64, engineer 2026-12-30: a sidewalk over two or more girders spreads the barrier, railing, curb and fence on its side too);
      'two' the two adjacent girders (a load outside an exterior girder levered about the first interior one). */
   function dead(p, geo, a) {
     const N = p.Nb, ub = geo.pos.map(x => p.OL + x), Wd = geo.Wdeck, uc = a.uwc, ua = a.uwcA > 0 ? a.uwcA : uc, F = [];
@@ -199,8 +202,13 @@
     const deck = trib.map((t, i) => t * p.ts / 12 * uc + ohx[i]), haunch = ub.map(() => (a.hh || 0) / 12 * bf * uc);
     const bays = ub.slice(1).map((x, i) => Math.max(x - ub[i] - bf, 0)), sip = ub.map((_, i) => (a.sip || 0) / 1000 * ((i > 0 ? bays[i - 1] / 2 : 0) + (i < N - 1 ? bays[i] / 2 : 0)));
     const dc1 = deck.map((v, i) => v + haunch[i] + sip[i]), dc2 = ub.map(() => 0), dw = ub.map(() => 0), pl = ub.map(() => 0), ut = ub.map(() => 0), uf = ub.map(() => 0);
-    const r64 = (L) => { const r = ub.map(() => 0), sd = /L$/.test(L.id || '') ? 0 : /R$/.test(L.id || '') ? N - 1 : null, edge = /^(bar|curb|rail|fence|sw)[LR]$/.test(L.id || '');
-      let car = L.x0 != null ? ub.map((x, i) => i).filter(i => inR(ub[i], L)) : [];
+    /* SB64 (2026-12-30, engineer; CLAUDE.md §4): RIDOT BDM 3.3.1: where the sidewalk is over two or more girders, 60% of ALL the edge loads on its side
+       (slab, barrier, railing, curb, fence) goes evenly to the girders under it. Before: only the slab's; the others gave their 60% to the exterior girder
+       alone. The metal railing and pilasters of a standard railing (brail, bpil) are edge loads too (before: treated as a median or other appurtenance). */
+    const swCar = ['L', 'R'].map(s => { const f = F.find(q => q.id === 'sw' + s), k = f && f.def.t > 0 ? ub.map((x, i) => i).filter(i => inR(ub[i], f)) : []; return k.length > 1 ? k : null; });
+    const r64 = (L) => { const r = ub.map(() => 0), sd = /L$/.test(L.id || '') ? 0 : /R$/.test(L.id || '') ? N - 1 : null, edge = /^(bar|brail|bpil|curb|rail|fence|sw)[LR]$/.test(L.id || '');
+      let car = edge && swCar[sd ? 1 : 0] ? swCar[sd ? 1 : 0].slice() : L.x0 != null ? ub.map((x, i) => i).filter(i => inR(ub[i], L)) : [];
+      if (edge && swCar[sd ? 1 : 0]) r.sw = sd ? 'right' : 'left';
       if (edge && car.length < 2) car = [sd != null ? sd : (L.x < Wd / 2 ? 0 : N - 1)];
       else if (!car.length) { if (L.x <= ub[0]) car = [0]; else if (L.x >= ub[N - 1]) car = [N - 1]; else { let k = 0; while (k < N - 2 && ub[k + 1] < L.x) k++; car = [k, k + 1]; } }
       const rest = ub.map((x, i) => i).filter(i => !car.includes(i) && (!edge || (i > 0 && i < N - 1)));
@@ -218,7 +226,7 @@
     const mAuto = L => method === 'massdot' && (L.cat === 'DC2' || L.cat === 'PL') ? 'md353' : null;
     const per = F.map(L => { const dist = L.dist && L.dist !== 'auto' ? L.dist : (L.forceEqual ? 'equal' : rAuto(L) || (method === 'massdot' ? (L.dist === 'auto' && L.cat === 'DW' ? 'equal' : mAuto(L) || 'pilecap') : 'equal')), r = dist === 'equal' ? equal(L.plf) : dist === 'two' ? two(L.plf, L.x) : dist === 'r64' ? r64(L) : dist === 'md353' ? md353(L) : pile(L.plf, L.x);
       (L.cat === 'DC1' ? dc1 : L.cat === 'DW' ? dw : L.cat === 'PL' ? pl : L.cat === 'UT' ? ut : L.cat === 'UF' ? uf : dc2).forEach((_, i, arr) => arr[i] += r[i]);
-      const out = { ...L, dist, ...(L.dist === 'auto' ? { byMethod: true } : {}), e: L.x - xbar, r: r.slice() }; if (r.car) { out.car = r.car; out.rest = r.rest; } return out; });
+      const out = { ...L, dist, ...(L.dist === 'auto' ? { byMethod: true } : {}), e: L.x - xbar, r: r.slice() }; if (r.car) { out.car = r.car; out.rest = r.rest; if (r.sw) out.carSw = r.sw; } return out; });
     const R = { N, ub, xbar, c, S2, trib, deck, haunch, sip, bf, bays, ...(tX > 0 ? { ohx, ohb, tOH: a.tOH, tX } : {}), hhIn: a.hh || 0, uc, sipq: a.sip || 0, dc1, dc2, dw, pl, ...(ut.some(v => v !== 0) || uf.some(v => v !== 0) ? { ut, uf } : {}), cls, method, per, Wd, ...(a.bcls ? { clsAuto } : {}) };
     R.steps = deadSteps(R, p, a);
     return R;
@@ -261,7 +269,8 @@
           w.add({ ...base, sym: 'w', eq: eqS ? '\\frac{P}{N_{b}}' : '\\frac{P}{N_{b}} + \\max(0, \\frac{Pec_{i}}{\\sum c^{2}})', sub: eqS ? `\\frac{${P}}{${N}}` : `\\frac{${P}}{${N}} + \\max(0, \\frac{${P}(${n3(L.e)})(${n3(R.c[i])})}{${n2(R.S2)}})`, ref: `MassDOT Bridge Manual Part I ${sec}`,
             note: `${g} is the ${kn.charAt(0).toLowerCase() + kn.slice(1)} (Fig. 3.5.3-1): ${eqS ? (k === 'interior' ? 'an interior beam beyond the 1st interior roadway beam takes an equal share P/N_b' : 'under the pedestrian load the exterior safety-curb beam takes an equal share P/N_b') : 'it takes the pile-cap share'} (MassDOT ${sec}, by beam class).` }); }
         else if (L.dist === 'r64') { const inC = (L.car || []).includes(i), inRest = (L.rest || []).includes(i), nc = (L.car || []).length, nr = (L.rest || []).length;
-          w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1' }); }
+          w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1',
+            ...(L.carSw ? { note: `The ${L.carSw} sidewalk is over ${L.car.map(k => `G${k + 1}`).join(', ')}: they share 60% of this load evenly${nr ? ' and the remaining interior girders share 40%' : ''}.` } : {}) }); }
         else { const lo = L.x <= R.ub[0], ie = lo ? 0 : N - 1, inn = lo ? 1 : N - 2, S1 = N > 1 ? Math.abs(R.ub[inn] - R.ub[ie]) : 0, ao = lo ? R.ub[0] - L.x : L.x - R.ub[N - 1];   // GD14 (2026-12-03): outside the exterior girder, worked
           if ((lo || L.x >= R.ub[N - 1]) && S1 > 0 && ao > 0 && (i === ie || i === inn)) w.add({ ...base, sym: 'w', eq: i === ie ? 'P\\left(1 + \\frac{a}{S}\\right)' : '\\max\\left(0,\\ -\\frac{Pa}{S}\\right)',
             sub: i === ie ? `${P}\\left(1 + \\frac{${n3(ao)}}{${n3(S1)}}\\right)` : `\\max\\left(0,\\ -\\frac{${P}(${n3(ao)})}{${n3(S1)}}\\right)`, ref: `${ED} Art. 4.6.2.2.1`,
@@ -514,5 +523,5 @@
   }
   /* DKOH (2026-12-16; CLAUDE.md §6): the note of the thickened overhang (dead(): D.ohx), '' without one */
   const ohNote = D => !(D && D.ohx) ? '' : `Thickened overhang t_OH = ${f2(D.tOH)} in (total, Cross-section tab) from each deck edge to the exterior girder's top flange tip (a step at the flange tip): b_x = ${D.ohb.map(v => v.toFixed(3)).join(' / ')} ft (left / right, the overhang less b_f,0/2 of the first region's top flange). Its extra slab, b_x (t_OH − t)/12 w_c, is in the exterior girders' deck dead load (DC1) only; the composite section properties keep the slab t_s.`;
-  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
+  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, R64_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
 })();
