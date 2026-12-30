@@ -5,6 +5,7 @@
 //   3. pull from the girder apps with the real Steel Bridge payloads: nothing changes before Apply, then the inputs, the source line, the
 //      .adopted.grsibs record; Undo takes it back; a newer payload shows the notice;
 //   4. Abutment 2 different: its inputs start as Abutment 1's, the abutment choice on the calculation tabs, seven sheets;
+//   4a. the approach push, the turning of a skewed bridge, the abutment before the beams with a crane: inputs, the load asked for, links;
 //   5. autosave, Save as, reload, Export JSON; every key written starts with "grsibs." but the receiver records;
 //   6. Drawings: Download DXF gives a valid file; Report: no NaN; 3D view draws; 390 px: no sideways scroll.
 //   SHOTS=<dir> node tests/smoke/grs-ibs.mjs
@@ -26,7 +27,7 @@ let reply = []; p.removeAllListeners('dialog'); p.on('dialog', async d => { cons
 try {
   await p.waitForFunction(() => window.GRSApp && window.GRSApp.res, null, { timeout: 15000 });
   const INS = await J(() => [...document.querySelectorAll('[data-itab]')].map(e => e.dataset.itab)), OUTS = await J(() => [...document.querySelectorAll('[data-otab]')].map(e => e.dataset.otab));
-  assert.deepEqual(INS, ['proj', 'bridge', 'loads', 'dia', 'abut', 'soil', 'reinf', 'crit']); assert.deepEqual(OUTS, ['sum', 'loads', 'dia', 'external', 'internal', 'settle', 'layout', 'v3d', 'rpt', 'dwg']);
+  assert.deepEqual(INS, ['proj', 'bridge', 'loads', 'dia', 'abut', 'soil', 'reinf', 'crit']); assert.deepEqual(OUTS, ['sum', 'loads', 'dia', 'external', 'internal', 'settle', 'stage', 'layout', 'v3d', 'rpt', 'dwg']);
   for (const t of INS) { await inT(t); const s = await p.innerText('#inPanes'); assert.ok(s.length > 60 && !/NaN|undefined|Infinity/.test(s), t); }
   const need = await J(() => { GRSApp.showITab('reinf'); const I = GRSApp.res.ab[0].I; return [document.querySelector('#inPanes').innerText, Math.ceil(I.s8 * 4800 - 1e-6).toLocaleString('en-US')]; }); assert.ok(need[0].includes(need[1]) && +need[1].replace(',', '') > 1000, 'strength needed ' + need[1]);
   ok('input tabs draw, worked values shown');
@@ -53,6 +54,13 @@ try {
   await p.click('#szDlg [data-act="cancel"]'); assert.equal(await J(() => JSON.stringify(GRSApp.P)), was); await p.click('#dash [data-size]'); await p.click('#szDlg [data-act="apply"]'); await p.waitForTimeout(80); assert.deepEqual(await J(() => [GRSApp.P.dia.tf, GRSApp.P.abut[0].ab, GRSApp.res.checks.filter(c => c.st === 'fail' && c.ab < 1).map(c => c.id).join()]), [24, 24, 'layout']); assert.equal(await p.inputValue('#inPanes [data-path="dia.tf"]'), '24');
   await p.click('#bUndo'); assert.equal(await J(() => JSON.stringify(GRSApp.P)), was); ok('Find sizes that pass: shown, cancelled, applied, one Undo');
   await J(() => GRSApp.update(P => { P.owner = 'none'; })); ok('the crossing, the railroad clearances and the RIDOT values are asked');
+  /* the push of the approach, the skew and the stage before the beams: inputs, the open load, links between the tabs */
+  await inT('loads'); assert.equal(await p.locator('[data-path="therm.Kp"]').count(), 0); await p.selectOption('[data-path="therm.kMode"]', 'full'); assert.equal(await p.locator('[data-path="therm.Kp"]').count(), 1); const pu = await J(() => [document.querySelector('[data-out="push"]').textContent, GRSApp.res.push.K]); assert.ok(+pu[0] > 5); assert.equal(pu[1], 6.13); await p.selectOption('[data-path="therm.kMode"]', 'auto');
+  await outT('external'); assert.match(await p.innerText('#out'), /Turning of the skewed bridge in plan/i); await p.click('#st-tw\\.E a[data-go]'); assert.equal(await J(() => document.querySelector('[data-otab][aria-selected="true"]').dataset.otab), 'dia'); assert.ok(await J(() => !!document.getElementById('st-tp.E')));
+  await outT('stage'); await p.click('#out [data-go="in|crit"]:has-text("Site & limits") >> nth=1'); await p.check('[data-path="stage.crane"]'); assert.match(await p.innerText('#dash'), /Crane outrigger load\s+enter/); assert.match(await p.innerText('#out'), /not entered yet/); await p.fill('[data-path="stage.Pc"]', '80'); await p.press('[data-path="stage.Pc"]', 'Tab'); await p.waitForTimeout(50);
+  assert.match(await p.innerText('#dash'), /Crane pad: service pressure\s+0\.80/); assert.ok(!/NaN|undefined|\[\[/.test(await p.innerText('#out'))); assert.ok(await J(() => !!document.getElementById('st-cc.t')));
+  if (SHOTS) { await p.setViewportSize({ width: 1500, height: 2600 }); for (const t of ['stage', 'dia', 'external', 'internal', 'sum']) { await outT(t); await J(() => { const o = document.querySelector('#out'); o.scrollTop = 0; }); if (t === 'dia') await J(() => document.getElementById('st-tp.d').scrollIntoView()); if (t === 'internal') await J(() => document.getElementById('st-mp.F').scrollIntoView({ block: 'center' })); if (t === 'external') await J(() => document.getElementById('st-tw.E').scrollIntoView({ block: 'center' })); await p.waitForTimeout(60); await shot('new-' + t); } await inT('loads'); await shot('new-in-loads'); await p.setViewportSize({ width: 1500, height: 950 }); }
+  await J(() => GRSApp.update(P => { P.stage.crane = false; P.stage.Pc = null; })); ok('the approach push, the skewed bridge and the crane: inputs, open load, links');
 
   await inT('abut'); await p.click('#inPanes label:has-text("Abutment 2 the same") , #inPanes input[type=checkbox]'); await p.waitForTimeout(100); assert.equal(await J(() => GRSApp.P.same), false); assert.equal(await J(() => GRSApp.P.abut[1].courses === GRSApp.P.abut[0].courses), true);
   await J(() => GRSApp.update(P => { P.abut[1].courses = 22; })); await outT('external'); await p.click('[data-oab="1"]'); assert.equal(await J(() => document.querySelector('[data-oab="1"]').getAttribute('aria-pressed')), 'true'); await shot('two'); await outT('dwg'); assert.match(await p.innerText('#out'), /7 sheets/i); ok('Abutment 2 different: own inputs, results and sheets');

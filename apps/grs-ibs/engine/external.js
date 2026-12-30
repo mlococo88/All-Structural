@@ -65,7 +65,7 @@
     /* for information: the eccentricity limit of conventional walls (no pass / fail in this tool) */
     const w3 = S().work('ec'), lim = g.Br / 3;
     w3.add({ id: 'e', label: 'Eccentricity, minimum vertical loads and no live load on the bridge', sym: 'e', eq: '\\frac{\\Sigma M_{D} - \\Sigma M_{R}}{\\Sigma V}', sub: `\\frac{${n(mn.MD, 1)} - ${n(mn.MR, 1)}}{${n(mn.V, 2)}}`, value: mn.e0, unit: 'ft', d: 2, ref: `${A10} Art. 11.10.5.5` });
-    w3.add({ id: 'lim', label: 'Limit for a wall on soil: the resultant in the middle two-thirds of the base', sym: 'B_{RSF}/3', eq: '', sub: `${n(g.Br, 2)}/3`, value: lim, unit: 'ft', d: 2, ref: `${A10} Art. 11.6.3.3`, note: 'Information only. FHWA-HRT-17-080 §4.1.1 does not require an eccentricity check for a GRS abutment: the bridge braces the top of the abutments and the integrated approach sits over the heel. During construction, before the bridge is set, there is no such brace.' });
+    w3.add({ id: 'lim', label: 'Limit for a wall on soil: the resultant in the middle two-thirds of the base', sym: 'B_{RSF}/3', eq: '', sub: `${n(g.Br, 2)}/3`, value: lim, unit: 'ft', d: 2, ref: `${A10} Art. 11.6.3.3`, note: 'Information only. FHWA-HRT-17-080 §4.1.1 does not require an eccentricity check for a GRS abutment: the bridge braces the top of the abutments and the integrated approach sits over the heel. Before the bridge is set there is no such brace: that stage is on the Before the beams tab.' });
 
     /* the strip on the bed in an earthquake (single-span bridge) */
     const w4 = S().work('eq'), As = P.site.As || 0; let sE = null;

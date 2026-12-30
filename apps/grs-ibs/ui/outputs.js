@@ -3,14 +3,15 @@
 (function () {
   'use strict';
   const A = window.GRSApp, B = window.GRSReport, esc = A.esc, SS = window.SharedSteps;
-  const step = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="ng"' : ''}><div class="lbl">${SS.toHTML && /\$/.test(s.label) ? s.label : esc(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${SS.line(s, true)}${s.ok === undefined ? '' : ` <span class="st st-${s.ok ? 'pass' : 'fail'}">${s.ok ? 'OK' : 'NG'}</span>`}</div>${s.note ? `<div class="nt">${esc(SS.noteText(s.note)).replace(/§((?:ll|st|gm|ld)\.\w+)/g, (m, k) => `<a href="#" data-go="out|loads|${k}">its derivation</a>`)}</div>` : ''}</li>`;
+  const WK = { ll: 'loads', st: 'loads', gm: 'loads', ld: 'loads', dd: 'dia', tp: 'dia', ex: 'external', br: 'external', tw: 'external', in: 'internal', tr: 'internal' };   // the tab a work is shown on
+  const step = s => `<li id="st-${esc(s.id)}"${s.ok === false ? ' class="ng"' : ''}><div class="lbl">${SS.toHTML && /\$/.test(s.label) ? s.label : esc(s.label)}${s.ref ? `<span class="ref">${esc(s.ref)}</span>` : ''}</div><div>${SS.line(s, true)}${s.ok === undefined ? '' : ` <span class="st st-${s.ok ? 'pass' : 'fail'}">${s.ok ? 'OK' : 'NG'}</span>`}</div>${s.note ? `<div class="nt">${esc(SS.noteText(s.note)).replace(/§(([a-z]{2})\.\w+)/g, (m, k, w) => (WK[w] ? `<a href="#" data-go="out|${WK[w]}|${k}">its derivation</a>` : m))}</div>` : ''}</li>`;
   const cell = (q, t) => { const o = q && typeof q === 'object' ? q : { t: q }, s = { ok: 'pass', ng: 'fail', hi: 'advise' }[o.cls]; return `<${t}${o.n ? ' class="n"' : ''}>${s ? `<span class="st st-${s}">${esc(o.t)}</span>` : esc(o.t)}</${t}>`; };
   const table = q => `${q.caption ? `<p class="note">${esc(q.caption)}</p>` : ''}<div class="tscroll"><table class="tbl"><thead><tr>${q.head.map(h => cell(h, 'th')).join('')}</tr></thead><tbody>${q.rows.map(r => `<tr>${(Array.isArray(r) ? r : r.cells).map(x => cell(x, 'td')).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const item = q => q.type === 'steps' ? `<ul class="steps">${q.steps.map(step).join('')}</ul>` : q.type === 'table' ? table(q) : q.type === 'figure' ? `<div class="fig">${q.svg}</div>` : q.type === 'kv' ? `<div class="kv">${q.rows.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}</div>` : `<p class="note">${esc(q.text)}</p>`;
+  const item = q => q.type === 'steps' ? `<ul class="steps">${q.steps.map(step).join('')}</ul>` : q.type === 'table' ? table(q) : q.type === 'figure' ? `<div class="fig">${q.svg}</div>` : q.type === 'kv' ? `<div class="kv">${q.rows.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}</div>` : `<p class="note">${esc(q.text).replace(/\[\[tab:(\w+):(\w+)\|([^\]]+)\]\]/g, '<a href="#" data-go="$1|$2">$3</a>')}</p>`;
   const card = k => `<div class="sec"><div class="secHead"><span>${esc(k.title)}</span></div><div class="secBody">${/^as-/.test(k.id) ? `<ul class="notes">${k.items.map(q => `<li>${esc(q.text)}</li>`).join('')}</ul>` : k.items.map(item).join('')}</div></div>`;
   const pick = r => (r.P.same ? '' : `<div class="seg" role="group" aria-label="Abutment">${[0, 1].map(i => `<button type="button" data-oab="${i}" aria-pressed="${A.ui.oab === i}">Abutment ${i + 1}</button>`).join('')}</div>`);
   const err = () => `<div class="alert err">The design could not be worked with these inputs: ${esc(A.resErr)}</div>`;
-  const LINKS = { loads: 'loads', dia: 'dia', external: 'soil', internal: 'reinf', settle: 'soil', layout: 'abut' };
+  const LINKS = { loads: 'loads', dia: 'dia', external: 'soil', internal: 'reinf', settle: 'soil', stage: 'crit', layout: 'abut' };
 
   function sum(el, r) {
     const V = window.GRSRun.verdict(r), rows = window.GRSRun.rows(r), D = window.GRSDash; let g = '';
@@ -30,5 +31,5 @@
       show: () => { const r = A.res; if (!r) { el.innerHTML = err(); last = null; return; } const i = r.P.same ? 0 : A.ui.oab ? 1 : 0; if (r === last && i === lab) return; last = r; lab = i; draw(el, r, i); } });
   }
   tab('sum', 'Summary', sum);
-  B.TABS.forEach(([id, label]) => tab(id, id === 'layout' ? 'Layout' : label, (el, r, i) => { el.innerHTML = `<p class="note" style="margin-top:10px">Inputs: <a href="#" data-go="in|${LINKS[id]}">${{ loads: 'Loads', dia: 'End diaphragm', soil: 'Soils', reinf: 'Reinforcement', abut: 'Abutments' }[LINKS[id]]}</a>${id !== 'dia' && r.P.same ? '. Both abutments are the same' : ''}${id === 'dia' ? '. The strip is the same at both abutments' : ''}.</p>${id === 'dia' ? '' : pick(r)}${B.cards(r, id, i).map(card).join('')}`; }));
+  B.TABS.forEach(([id, label]) => tab(id, id === 'layout' ? 'Layout' : label, (el, r, i) => { el.innerHTML = `<p class="note" style="margin-top:10px">Inputs: <a href="#" data-go="in|${LINKS[id]}">${{ loads: 'Loads', dia: 'End diaphragm', soil: 'Soils', reinf: 'Reinforcement', abut: 'Abutments', crit: 'Site & limits' }[LINKS[id]]}</a>${id !== 'dia' && r.P.same ? '. Both abutments are the same' : ''}${id === 'dia' ? '. The strip is the same at both abutments' : ''}.</p>${id === 'dia' ? '' : pick(r)}${B.cards(r, id, i).map(card).join('')}`; }));
 })();

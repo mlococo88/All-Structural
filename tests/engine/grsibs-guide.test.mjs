@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test, loadShared, ROOT } from './harness.mjs';
 
-const E = ['model', 'loads', 'external', 'internal', 'diaphragm', 'settlement', 'layout', 'run'].map(f => `${ROOT}/apps/grs-ibs/engine/${f}.js`);
+const E = ['model', 'loads', 'external', 'internal', 'diaphragm', 'settlement', 'layout', 'thermal', 'stage', 'mse', 'run'].map(f => `${ROOT}/apps/grs-ibs/engine/${f}.js`);
 const w = loadShared('steps.js', ...E);
 const near = (v, t, tol, what) => assert.ok(Math.abs(v - t) <= Math.abs(t) * tol, `${what}: ${v} against ${t} (±${tol * 100} %)`);
 
