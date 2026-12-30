@@ -15,7 +15,8 @@ const tap = (p, sel) => p.$eval(sel, el => el.click());
 const nums = [];
 for (const on of [true, false]) {
   const P = JSON.parse(JSON.stringify(SBD_DEFAULT));
-  P.ownerRules = { ...(P.ownerRules || {}), owner: 'RIDOT' }; P.project.owner = 'RIDOT'; P.girders[0].line = 0;
+  P.ownerRules = { ...(P.ownerRules || {}), owner: 'RIDOT' }; P.project.owner = 'RIDOT'; P.girders[0].line = 0; P.girders[0].lines = [0, 1, 2, 3, 4];   // one type on every line, so there is an interior girder to compare with
+ 
   P.xs.sidewalks.L = { w: 6, t: 8, fence: null, fenceX: null }; P.xs.sidewalks.R = { w: 6, t: 8, fence: null, fenceX: null }; P.xs.sidewalks.ped = 75;
   P.xs.lldf = { ...(P.xs.lldf || {}), extMin: on };
   const { b, p, errs } = await openPage(FILE, { vw: 1400, vh: 1000, ls: { ...SBD_SUBALL, 'sbd2.project.current': JSON.stringify(P, null, 2) } });
