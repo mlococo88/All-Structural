@@ -110,7 +110,7 @@
   .steps .lbl{font-family:var(--font-ui);font-size:8.5pt;color:#475569;margin-bottom:3px;} .steps .ref{font-size:8pt;color:#64748b;margin-left:6px;} .steps .nt{font-family:var(--font-ui);font-size:8.5pt;color:var(--warn);} .steps .katex{font-size:1.08em;}
   .st-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:92%;margin:0 2px;} .st-frac>.st-num{border-bottom:1px solid currentColor;padding:0 2px;} .st-frac>.st-den{padding:0 2px;} .st-bar{text-decoration:overline;}
   .fig{overflow-x:auto;} .fig svg{display:block;width:100%;height:auto;max-height:70vh;} a.wk{font-family:var(--font-ui);font-size:8.5pt;}
-  #notices:empty{display:none;} #notices{margin:6px 16px 0;display:flex;flex-direction:column;gap:6px;font-family:var(--font-ui);}
+  #notices:empty{display:none;} #notices{margin:6px 16px 0;display:flex;flex-direction:column;gap:6px;font-family:var(--font-ui);} #issues:not(:empty){padding:0 16px;}
   .notice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 10px;background:#fff;border:1px solid var(--slate-400);border-left:4px solid var(--navy-800);border-radius:6px;padding:6px 10px;font-size:9.5pt;} .notice.warn{border-left-color:var(--warn);background:#FFFBEB;} .notice.err{border-left-color:var(--fail);background:#FEF2F2;} .notice>div:first-child{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;} .nBtns{display:flex;gap:6px;}
   dialog.hoDlg{width:min(900px,calc(100vw - 16px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--slate-400);border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:var(--font-ui);font-size:9.5pt;} dialog.hoDlg::backdrop{background:rgba(15,23,42,.35);}
   .hoHead,.hoFoot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--slate-100);position:sticky;z-index:2;} .hoHead{top:0;border-bottom:1px solid var(--color-border);} .hoFoot{bottom:0;border-top:1px solid var(--color-border);justify-content:flex-end;} .hoBody{padding:4px 12px 10px;} .hoBody table.tbl{font-size:9pt;} tr.chg td{background:#FEF9C3;}
@@ -169,6 +169,7 @@
     <div id="split" role="separator" aria-orientation="vertical" aria-label="Width of the input and output panels" tabindex="0" title="Drag to change the width of the panels; double-click to reset"></div>
     <main id="outputPanel">
       <div id="tabBar" role="tablist"></div>
+      <div id="issues" role="alert"></div>
       <div id="notices" role="status" aria-live="polite"></div>
       <div id="out"></div>
     </main>

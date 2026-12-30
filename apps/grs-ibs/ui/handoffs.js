@@ -19,7 +19,7 @@
     const h = A.$('hoHost'); if (!h) return; const s = A.P.loads.src;
     h.innerHTML = `<div class="fRow"><button type="button" class="primary" data-ho="pull">Pull from the girder apps</button><button type="button" data-ho="file">Import hand-off (JSON)</button><input type="file" id="hoFile" accept=".json,application/json" hidden></div>
       <p class="note">Takes the dead load reactions and the bridge geometry sent by Steel Bridge Design or Prestressed Bridge Design. There: Project tab, Hand-offs, <b>Send to GRS-IBS Abutment Design</b>, which sends both. The values stay editable here.</p>
-      ${s ? `<p class="note"><b>Last received:</b> ${KINDS.filter(k => s.parts && s.parts[k]).map(k => `${NAME[k].toLowerCase()}${s.parts[k].partial ? ' (only the span and girder count, read from the bearing loads)' : ''}, ${esc(s.parts[k].producer)}, sent ${esc(when(s.parts[k].producedAt))}`).join('; ')}${s.project && s.project.name ? `. Project "${esc(s.project.name)}"` : ''}. Applied ${esc(when(s.adoptedAt))}.</p>` : '<p class="note">Nothing received yet.</p>'}`;
+      ${s ? `<p class="note"><b>Last received:</b> ${KINDS.filter(k => s.parts && s.parts[k]).map(k => `${NAME[k].toLowerCase()}${s.parts[k].partial ? ' (only the span and girder type, read from the bearing loads)' : ''}, ${esc(s.parts[k].producer)}, sent ${esc(when(s.parts[k].producedAt))}`).join('; ')}${s.project && s.project.name ? `. Project "${esc(s.project.name)}"` : ''}. Applied ${esc(when(s.adoptedAt))}.</p>` : '<p class="note">Nothing received yet.</p>'}`;
   }
   async function pull() {
     const G = {}, errs = []; let cloud = 'off';
@@ -48,7 +48,7 @@
   const cur = k => { const g = D.groups[D.gi]; if (!g) return null; if (g[k][D.pick[k]]) return g[k][D.pick[k]]; const l = k === 'geom' && !has(k, g) && g.loads[D.pick.loads]; return l ? { payload: l.payload, via: l.via, partial: true } : null; };
   const missing = (k, g) => { const other = (g.loads[0] || g.geom[0]).payload, app = /PS-Beam/.test(other.producer || '') ? APP.psbridge : APP.steelbridge, q = has(k, g);
     if (q) return `<p class="note">Not ${g.file ? 'in this file' : 'found now'}. The values received before (sent ${esc(when(q.producedAt))}) are kept.</p>`;
-    return `<div class="alert err" data-miss="${k}"><b>${NAME[k]} ${g.file ? 'not in this file' : 'not sent for this project'}.</b> ${k === 'geom' ? 'Not filled in: widths, skew, girder spacing and size, overhangs, deck and haunch.' : 'The dead loads are not filled in.'} In ${app}, open this project, then Project tab, Hand-offs, ${g.file ? 'and export both files, or click' : 'click'} <b>Send to GRS-IBS Abutment Design</b>${g.file ? '' : ', and pull again'}.${k === 'geom' ? ' Only the values below can be read from the bearing loads.' : ''}</div>`; };
+    return `<div class="alert err" data-miss="${k}"><b>${NAME[k]} ${g.file ? 'not in this file' : 'not sent for this project'}.</b> ${k === 'geom' ? `Not filled in: widths, skew, girder count${g.loads[D.pick.loads] ? ` (${HO.partOf(g.loads[D.pick.loads].payload).n || '?'})` : ''}, spacing and size, overhangs, deck and haunch. The results are not for this bridge until they are.` : 'The dead loads are not filled in.'} In ${app}, open this project, then Project tab, Hand-offs, ${g.file ? 'and export both files, or click' : 'click'} <b>Send to GRS-IBS Abutment Design</b>${g.file ? '' : ', and pull again'}.${k === 'geom' ? ' Only the values below can be filled in from the bearing loads.' : ''}</div>`; };
   function draw() {
     const g = D.groups[D.gi]; let any = false;
     const part = k => { const e = cur(k); if (!g) return ''; if (!e) return `<h4>${NAME[k]}</h4>${missing(k, g)}`; const p = e.payload, r = read(k, e);
@@ -70,13 +70,15 @@
     const g = D.groups[D.gi]; if (!g) return; const done = []; let part = false;
     A.update(P => { const old = P.loads.src, src = old && old.pid === g.pid ? JSON.parse(JSON.stringify(old)) : { parts: {} }; Object.assign(src, { pid: g.pid, project: g.project || null, adoptedAt: new Date().toISOString() });
       KINDS.forEach(k => { const e = cur(k); if (!e || !D.use[k]) return; const r = read(k, e); if (!r.ok) return; r.fields.forEach(f => M.set(P, f.path, f.value));
-        src.parts[k] = { producer: e.payload.producer || '', producedAt: e.payload.producedAt || '', via: e.via || '', vals: r.fields.map(f => f.value), ...(e.partial ? { partial: true } : {}) }; if (e.partial) part = true; else done.push(k); });
+        src.parts[k] = { producer: e.payload.producer || '', producedAt: e.payload.producedAt || '', via: e.via || '', vals: r.fields.map(f => f.value), ...(k === 'loads' ? { n: r.n, span: r.span } : {}), ...(e.partial ? { partial: true } : {}) }; if (e.partial) part = true; else done.push(k); });
       if (done.length || part) P.loads.src = src; if (!P.title.name && g.project && g.project.name) P.title.name = g.project.name; }, 'handoff');
     done.forEach(k => { try { window.BridgeXfer.markAdopted(HO.CH[k], HO.RX, cur(k).payload.producedAt); } catch (e) { /* not kept */ } });
     A.emit('project'); stale(); if (done.length) A.notice(`Applied: ${done.map(k => NAME[k].toLowerCase()).join(' and ')} from the girder app.`, '', { id: 'hoOk' });
     const no = document.getElementById('hoPart'); if (no) no.remove();
-    if (part) A.notice('The bridge geometry was not sent, so only the span, the number of girders and the girder type were filled in. The other Bridge tab values are still the earlier ones.', 'warn', { id: 'hoPart' });
+    if (part && A.res && !A.res.issues.length) A.notice(`The bridge geometry was not sent, so only the span and the girder type were filled in. The other Bridge tab values are still the earlier ones. ${how()}`, 'warn', { id: 'hoPart', buttons: [{ label: 'Pull again', run: pull }] });
   }
+  /* how(): the way to get the geometry of the received project, when it was not received; '' otherwise */
+  function how() { const s = A.P.loads.src, q = s && s.parts && s.parts.loads; return q && (!s.parts.geom || s.parts.geom.partial) ? `In ${/PS-Beam/.test(q.producer) ? APP.psbridge : APP.steelbridge}, open ${s.project && s.project.name ? `"${esc(s.project.name)}"` : 'the project'}, then Project tab, Hand-offs, click <b>Send to GRS-IBS Abutment Design</b>, and pull again here.` : ''; }
   /* a later copy of the pulled project in this browser, with other values */
   function stale() {
     const s = A.P.loads.src, old = A.$('hoStale'); if (old) old.remove(); if (!s || !s.pid || !ST()) return;
@@ -88,5 +90,5 @@
   A.on('ready', () => { const c = A.$('hoCard'); c.addEventListener('click', e => { const b = e.target.closest('[data-ho]'); if (!b) return; if (b.dataset.ho === 'pull') pull(); else A.$('hoFile').click(); }); c.addEventListener('change', e => { if (e.target.id === 'hoFile') { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); } }); });
   A.on('project', () => { card(); stale(); });
   window.addEventListener('storage', e => { if (!e.key || /^bridgeSuite\.v1\.(bearingLoads|superGeometry)/.test(e.key)) stale(); });
-  window.GRSHandoffUI = { pull, stale };
+  window.GRSHandoffUI = { pull, stale, how };
 })();
