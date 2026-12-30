@@ -344,3 +344,11 @@ text, the Section properties, Loads and Analysis text identical (the new fields 
   were saved with the setting at No).
 - **Change (`TOOLS.sbridge.base`):** `'fd9da460f0'` (was `'f23f04fe29'`). `shared/list-input.js` is not changed.
 - **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
+
+## 2026-12-30 — GRSB (Steel Bridge, "Send to GRS-IBS Abutment Design") — RLI30: sbridge part re-baselined on its own (tests only)
+- **Why:** GRSB (#2306) added a row with a button and a note to the Hand-offs of the Project input tab, on purpose; the part reads the text of the input tabs, so it failed on main.
+- **Checked:** at main before #2306 (0169bd8c, with SBSKL on top) the part passed against `fd9da460f0`; after #2306 it fails only from character 1313 of the input text, where the new
+  row starts. #2306 changes one file of this app, `ui/handoffs.js` (the row, its send function and the quiet option of the two existing sends).
+- **Change (`TOOLS.sbridge.base`):** `'00413943e7'` (was `'fd9da460f0'`). `shared/list-input.js` is not changed. The new reference is before SBSKL, so the part also shows that SBSKL does
+  not change these pages for the two cases it reads.
+- **How verified:** `node tests/smoke/list-input.mjs --part sbridge` against the new reference: all passed.
