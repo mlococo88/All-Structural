@@ -26,7 +26,7 @@
   }
 
   /* limits: { id, group, label, val, lim, ok, ref, kind: 'must' | 'advise' }; ok null: a value it needs is not entered */
-  function limits(P, R, sch, I) {
+  function limits(P, R, sch, I, D) {
     const a = R.a, g = R.g, b = P.bridge, so = a.soil, re = a.reinf, big = b.span >= 25, o = [];
     const add = (id, group, label, val, lim, ok, ref, kind) => o.push({ id, group, label, val, lim, ok, ref: ref || `${FH} §4.3.4`, kind: kind || 'must' });
     add('b', 'Bridge seat', 'Bearing width b', f2(P.dia.b) + ' ft', '≥ ' + (big ? '2.5' : '2.0') + ' ft', P.dia.b >= (big ? 2.5 : 2) - 1e-9);
@@ -53,6 +53,7 @@
     add('span', 'Experience', 'Span', f2(b.span) + ' ft', '< 140 ft in the first guidance', b.span < 140, `${FH} §1.2`, 'advise');
     add('H', 'Experience', 'Abutment height H', f2(g.H) + ' ft', '< 30 ft in the first guidance', g.H < 30, `${FH} §1.2`, 'advise');
     add('wing', 'Experience', 'Wing walls into the cut slope', f2(a.wingL) + ', ' + f2(a.wingR) + ' ft', '≥ two units past the cut', Math.min(a.wingL, a.wingR) >= g.B + g.bb + 2 * a.face.L / 12 - 1e-9, `${FH} §4.3.8`, 'advise');
+    if (D && window.GRSThermal.modeOf(P) === 'rest') add('rest', 'Experience', 'Approach push taken at rest: factored expansion at each end', f2(1.2 * D.dT) + ' in', '< 0.5 in', 1.2 * D.dT < 0.5, 'RIDOT BDM (2026) §11.3.2');
     const s = P.site;
     const wet = s.water || s.cross === 'water', rail = s.cross === 'rail', road = s.cross === 'road', ri = P.owner === 'ridot', num = v => typeof v === 'number' && isFinite(v), ft = v => (num(v) ? f2(v) + ' ft' : 'not entered'), ge = (v, m) => (num(v) && num(m) ? v >= m - 1e-9 : null), A1 = 'AASHTO LRFD 10th Ed. Art. ';
     if (rail) {

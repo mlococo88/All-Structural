@@ -26,10 +26,10 @@
   /* check or limit -> its part, in the order they are worked: owner's minimums, strip, base, reinforcement, bars */
   const LEVER = [
     [['lim.ria'], setTo('@.ab', 24)], [['lim.ab'], setTo('@.ab', 8)], [['lim.rit'], setTo('dia.tf', 24)], [['lim.rid'], setTo('@.Df', 4)], [['lim.D'], setTo('@.D', 1.5)], [['lim.de'], seat], [['lim.sa'], setTo('@.reinf.sa', 12)],
-    [['lim.b', 'lim.dia', 'in.s4', 'in.s5', 'df.s6', 'df.s7'], strip], [['lim.Bt', 'lim.BH', 'lim.Bb', 'ex.s1', 'ex.s2', 'ex.s3', 'se.s'], base], [['lim.x'], front],
+    [['lim.b', 'lim.dia', 'in.s4', 'in.s5', 'df.s6', 'df.s7'], strip], [['lim.Bt', 'lim.BH', 'lim.Bb', 'ex.s1', 'ex.s2', 'ex.s3', 'se.s', 'stage.s1', 'stage.s2', 'stage.se', 'stage.s3'], base], [['lim.x'], front],
     [['lim.bed', 'tr.bd'], bed], [['tr.s8'], strength('Tf', 's8', 100)], [['tr.s9'], strength('T2', 's9', 10)],
     [['dd.v1'], thick], [['dd.as', 'dd.cs', 'dd.cr'], bars('botN', 'botS', 'b')], [['dd.bs'], bars('ftN', 'ftS', 'b')], [['dd.ds'], bars('topN', 'topS', 'w')],
-    [['dd.v2', 'dd.avs', 'dd.vi'], closer('stS', 'stSp', 6)], [['dd.tr'], closer('trS', 'trSp', 8)], [['dd.sf'], closer('sfS', 'sfSp', 8)]];
+    [['dd.v2', 'dd.avs', 'dd.vi'], closer('stS', 'stSp', 6)], [['dd.tr'], closer('trS', 'trSp', 8)], [['dd.sf', 'tp.m', 'tp.v'], closer('sfS', 'sfSp', 8)]];
   const ORDER = [], PART = {}; LEVER.forEach(([ids, f]) => ids.forEach(i => { ORDER.push(i); PART[i] = f; }));
 
   /* every check and limit not met: [{ id, ab, label, st, go }]; the layout check as its limits */

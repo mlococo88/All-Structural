@@ -70,7 +70,10 @@
         botN: 7, botS: 6, ftN: 7, ftS: 6, topN: 6, topS: 6, stS: 5, stSp: 12, stLegs: 4,   // N bars, size: footing bottom, footing top, diaphragm top; stirrups
         trS: 5, trSp: 12, sfS: 5, sfSp: 9 },   // transverse bars of the footing; side face bars of the diaphragm (each face)
       approach: { mode: 'auto', H: 4 },
-      therm: { tmax: 120, tmin: -30, alpha: 6.5 },
+      therm: { tmax: 120, tmin: -30, alpha: 6.5,
+        kMode: 'auto', Kp: null, gEP: null },   // push of the approach as the bridge expands: 'auto' | 'move' | 'full' | 'rest'; full passive coefficient and load factor, null = worked
+      stage: { q: null,                     // before the beams are set: construction surcharge (psf), null = RIDOT 600, others the traffic surcharge
+        crane: false, Pc: null, pb: 5, pl: 5, xc: 3 },   // crane: outrigger load (kip), pad along the bridge and along the abutment (ft), back of the facing to the pad (ft)
       crit: { epsV: 1, epsL: 2, diff: 0.005, qs: 4, setl: 1, post: null },   // post: share of the settlement after construction (%), RIDOT
       same: true,                           // Abutment 2 uses Abutment 1's inputs
       abut: [abutment(), abutment()]
