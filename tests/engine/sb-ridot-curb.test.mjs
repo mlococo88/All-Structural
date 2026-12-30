@@ -84,12 +84,15 @@ test('hand check: governing M_u of the exterior line G1 (case 1 governs: no pede
   assert.equal(Rx.cases.pick.Mpos[ix], 1); close(Rx.ll.Mpos[ix], 546.874, 'M_LL+IM', 1e-5); assert.equal(Rx.pl.Mpos[ix], 0, 'no pedestrian moment where case 1 governs');
   // case 2 after Q3 (2026-11-26): 1.2(0.25763)(1226.96) + 89.84 = 469.15 (before: 1.2(0.27013)(1226.96) + 89.84 = 487.57); case 1 governs before and after
   const C = Rx.cases, v2 = 1.2 * C.c[1].ll.Mpos[ix] + C.p[1].Mpos[ix]; close(C.c[1].ll.Mpos[ix], C.dfs[1].spans[0].gM * 1226.96, 'case 2 M_LL+IM', 1e-5); close(v2, 469.154, 'case 2', 1e-5); assert.ok(1.2 * Rx.ll.Mpos[ix] > v2);
-  const MuX = Mu(Rx, ix, 1.2); close(MuX, 1.25 * (268.103 + 169.650) + 1.50 * 26.325 + 1.75 * 1.2 * 546.874, 'M_u G1 after', 1e-5); close(MuX, 1735.13, 'M_u G1 after', 1e-5);
+  // SB64 (2026-12-30): the sidewalk is over G1 and G2 (x = 2.5 and 6.389 ft < 6.5 ft), so they share 60% of the 0.4 klf barrier (RIDOT BDM 3.3.1):
+  // G1 0.24 -> 0.12 klf, M_DC2 169.650 - 0.12(26)(30)/2 = 122.850 kip-ft, M_u 1,735.13 - 1.25(46.80) = 1,676.63
+  const MuX = Mu(Rx, ix, 1.2); close(MuX, 1.25 * (268.103 + 169.650 - 0.12 * 26 * 30 / 2) + 1.50 * 26.325 + 1.75 * 1.2 * 546.874, 'M_u G1 after', 1e-5); close(MuX, 1676.63, 'M_u G1 after', 1e-5);
   // before (main): case 1's lanes with case 2's pedestrian load: + 1.75(89.84) = 1,892.35
-  close(MuX + 1.75 * 89.8393, 1892.35, 'M_u G1 before', 1e-5);
+  close(MuX + 1.75 * 89.8393, 1892.35 - 58.5, 'M_u G1 before', 1e-5);   // - 58.5: SB64
   // interior G2 (under the left sidewalk): the same g in both cases, so case 2 (with M_PL 56.41) governs: M_u as before
   const ii = iMax(Ri); close(Ri.x[ii], 26, 'x'); assert.equal(Ri.cases.pick.Mpos[ii], 2); close(Ri.pl.Mpos[ii], 56.4107, 'M_PL G2', 1e-5);
-  close(Mu(Ri, ii, 1.2), 1.25 * (255.984 + 106.136) + 1.50 * 26.325 + 1.75 * (1.2 * 478.854 + 56.411), 'M_u G2', 1e-5); close(Mu(Ri, ii, 1.2), 1596.45, 'M_u G2', 1e-5);
+  // SB64: G2 takes 0.12 klf of the left barrier (before 0.4(0.4)/8 = 0.02) and 0.4(0.4)/7 = 0.02286 of the right one (before 0.02): + 0.102857 klf, + 40.114 kip-ft
+  close(Mu(Ri, ii, 1.2), 1.25 * (255.984 + 106.136 + 0.72 / 7 * 390) + 1.50 * 26.325 + 1.75 * (1.2 * 478.854 + 56.411), 'M_u G2', 1e-5); close(Mu(Ri, ii, 1.2), 1596.45 + 50.143, 'M_u G2', 1e-5);
   // fatigue and deflection: case 1 (more lanes: g_Δ 0.255 > 0.200; the exterior fatigue g 0.3714 > 0.2192)
   assert.equal(Rx.lld[0].cs, 1); close(Rx.lld[0].gD, 0.255, 'g_Δ used'); assert.ok(Rx.cases.n2['fat.Mpos'] === 0);
   // the worked steps name both cases and the one taken

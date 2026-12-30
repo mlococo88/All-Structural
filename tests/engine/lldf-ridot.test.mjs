@@ -2,6 +2,9 @@
 // per-girder DC2 and DW as the Steel Bridge app (engine/loads.js dead, method 'ridot') and so Prestressed Bridge Design (engine/bridge-dl.js,
 // a verbatim copy of it, tests/engine/psbridge-dl.test.mjs) for the same bridge and line loads. lldf.html's distribute() lives in the page's MD module; this test runs that
 // module's r64 rule as extracted from the page (the code between its two anchors), so a change of either copy fails here.
+// SB64 (2026-12-30, engineer): the Steel Bridge app now gives the barrier, railing, curb and fence on a sidewalk's side to all the girders under the
+// sidewalk too (tests/engine/sb-r64-sidewalk.test.mjs). lldf.html and Prestressed Bridge Design still give them to the fascia girder alone
+// (pending/lldf.md, pending/ps-bridge.md): the left railing is therefore compared with the page's own hand check, not with the steel app.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +37,9 @@ test('LLR6: lldf.html r64 = Steel Bridge Design / Prestressed Bridge Design rido
   const byId = Object.fromEntries(R.per.map(L => [L.id, L]));
   const lld = Object.fromEntries(loads.map(L => [L.id, r64(L.plf, L.x, L)]));
   assert.equal(byId.swL.dist, 'r64'); close(lld.swL, byId.swL.r, 'sidewalk');
-  close(lld.railL, byId.railL.r, 'left railing'); close(lld.railR, byId.railR.r, 'right railing');
+  // left railing P = 0.05: the page 0.6(0.05) = 0.03 to G1, 0.4(0.05)/4 = 0.005 to G2-G5; the steel app (SB64) 0.015 to G1 and G2, 0.4(0.05)/3 to G3-G5
+  close(lld.railL, [0.03, 0.005, 0.005, 0.005, 0.005, 0], 'left railing, lldf.html'); close(byId.railL.r, [0.015, 0.015, 0.02 / 3, 0.02 / 3, 0.02 / 3, 0], 'left railing, steel');
+  close(lld.railR, byId.railR.r, 'right railing');
   // the steel curb edge has no footprint here: its x0 / x1 do not reach a girder in either app (G6 at 43 ft), so the fascia beam carries it
   close(lld.curbR, byId.curbR.r, 'right curb');
   const medS = R.per.find(L => L.id === 'med'); close(r64(medS.plf, medS.x, { id: 'median', x0: medS.x0, x1: medS.x1 }), medS.r, 'median');

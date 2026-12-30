@@ -18401,3 +18401,85 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 **How verified:** the new engine test (the hand check above; the bay shear; θ from the framing plan for 0°, 18° parallel, 30° square to the girders, 30° chosen parallel and unequal skews; θ = 0 identical; the steps on the tab and in the Report). Every item, step and note of the bracing checks compared before and after on built-in projects: at 0° identical, X-frames, K-frames and diaphragms.
 
 **Saved data:** no field, key or format changes (`p.skB` is worked from the framing plan, never stored).
+
+## SB64 (2026-12-30) [CALC]: RIDOT 60/40: the barrier, railing, curb and fence share their 60% among all the girders under the sidewalk
+
+**Why (engineer, 2026-12-30):** "when we do a 60/40 split of sidewalk loads, the 60% should be split by all girders under the sidewalk not just the exterior beam. This would also apply to railing and barriers, if a sidewalk is in place to distribute the load."
+
+**Governing provision:** RIDOT Bridge Design Manual (April 2026) 3.3.1, p. 3-5 (paraphrased): without a refined analysis the sidewalk, safety walk, barrier / railing and sidewalk superimposed dead loads go 60% to the fascia beams and 40% evenly to the interior beams; where the sidewalk is over more than one beam, 60% of those loads goes evenly to the beams carrying the sidewalk and 40% to the remaining interior beams.
+
+**Where:** `apps/steel-bridge/engine/loads.js` `dead()`, `r64` (new `swCar`; `carSw` on the load; a note on each share's step), `R64_NOTE` (new), `METHODS.ridot` (wording); the note on the Cross-section tab (`#ld-r64-note`), the Loads & LLDF tab (`#ld-r64-out`) and in the Report (`report/builders.js` `loads()`).
+
+**Before → after** (method "RIDOT BDM 3.3.1", or a row set to "RIDOT 60/40"; P = the line load, n_sw = the girders whose centerline is within the sidewalk width, n_int = the interior girders):
+
+| Load on the sidewalk's side, n_sw ≥ 2 | Before | After |
+|---|---|---|
+| Sidewalk slab | 0.6P/n_sw each; 0.4P/(remaining interior) | the same |
+| Barrier, railing, curb, fence | exterior girder 0.6P; 0.4P/n_int to each interior girder | 0.6P/n_sw to each girder under the sidewalk; 0.4P/(remaining interior) to the others |
+| Metal railing and pilasters of a standard railing (ids `brail`, `bpil`) | as a "median or other appurtenance": 0.6P to the girder(s) beside it, 0.4P to all the others, the far exterior girder included | as the barrier |
+
+- No sidewalk, a sidewalk over one girder, or a sidewalk of zero thickness: the barrier, railing, curb and fence as before (0.6P to the exterior girder). The metal railing and pilasters of a standard railing then follow that rule too: 0.6P to the exterior girder and 0.4P/n_int to the interior ones (before: the 0.4P also reached the far exterior girder, and a railing inside the exterior girder gave its 0.6P to two girders).
+- Unchanged: the median, added rows, the wearing surface, the pedestrian load, DC1 and utilities; the "Typical AASHTO" and MassDOT 3.5.3 methods.
+
+**Check case (tests/engine/sb-r64-sidewalk.test.mjs):** 6 girders at 8 ft, overhangs 3 ft (at 3, 11, 19, 27, 35, 43 ft); left sidewalk 12 ft × 8 in, w_c 0.150 kcf (over G1 and G2); barrier 0.45 klf each side; left fence 0.05 klf.
+
+- Slab 12(8/12)(0.150) = 1.20 klf: G1, G2 0.6(1.20)/2 = 0.360; G3–G5 0.4(1.20)/3 = 0.160 (as before)
+- Left barrier: G1, G2 0.6(0.45)/2 = **0.135**; G3–G5 0.4(0.45)/3 = **0.060** (before: G1 0.270; G2–G5 0.4(0.45)/4 = 0.045)
+- Fence: G1, G2 0.6(0.05)/2 = **0.015**; G3–G5 0.4(0.05)/3 = 0.00667 (before: G1 0.030; G2–G5 0.005)
+- Right barrier, no sidewalk there: G6 0.270; G2–G5 0.045 (as before)
+- DC2: G1 0.360 + 0.135 + 0.015 = **0.510** klf (before 0.660); G2 0.510 + 0.045 = **0.555** (before 0.455); G3–G5 0.2717 (before 0.255); G6 0.270 (as before)
+
+**Girder moments (tests/engine/sb-ridot-curb.test.mjs, 56 ft simple span, 0.4 klf barriers, 6.5 ft sidewalks over two girders each side):** M_u of G1 1,735.13 → 1,676.63 kip-ft (−1.25 × 0.12(26)(30)/2 = −58.50); of G2 1,596.45 → 1,646.59 (+1.25 × 0.102857(26)(30)/2 = +50.14).
+
+**Stated in the tool:** a girder is under the sidewalk when its centerline is within the sidewalk width; the exterior girder on the other side takes none of the load (`R64_NOTE`).
+
+**Other tests changed:** `lldf-ridot.test.mjs` compared this app's left railing with lldf.html's; lldf.html and Prestressed Bridge Design still give the barrier and railing to the fascia girder alone (notes in `pending/lldf.md` and `pending/ps-bridge.md`), so that one load is now compared with each app's own hand check.
+
+**Saved data:** none changed.
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/loads.js
+@@ -48 +48 @@
+-  const METHODS = { massdot: 'MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)', aashto: 'Typical AASHTO (all loads equally to all beams)', ridot: 'RIDOT BDM 3.3.1 (barriers and sidewalks 60% fascia beams, 40% interior beams)' };
++  const METHODS = { massdot: 'MassDOT 3.5.3 (superimposed DC and pedestrian LL by beam class; wearing surface equally)', aashto: 'Typical AASHTO (all loads equally to all beams)', ridot: 'RIDOT BDM 3.3.1 (barriers and sidewalks 60% fascia or sidewalk beams, 40% other interior beams)' };
+@@ -50,0 +51,2 @@
++  /* SB64 (2026-12-30; CLAUDE.md §6): the RIDOT 60/40 rule as dead() applies it (r64) */
++  const R64_NOTE = 'RIDOT 60/40 (RIDOT Bridge Design Manual 3.3.1, paraphrased): the barriers, railings, curbs, sidewalk slabs and fences go 60% to the exterior (fascia) girder on their side and 40% evenly to the interior girders. Where a sidewalk is over two or more girders, all of these loads on that side go 60% evenly to the girders under the sidewalk and 40% evenly to the remaining interior girders. A girder counts as under the sidewalk when its centerline is within the sidewalk width. The exterior girder on the other side takes none of them. A raised median, and an added DC2 row on "Follows the method", goes 60% evenly to the girders carrying it (those under it, or the two beside it) and 40% evenly to all the others. The wearing surface and overlays are shared equally; the pedestrian load, DC1 rows and utilities go to the two adjacent girders.';
+@@ -156 +158,2 @@
+-     P/N + max(0, P e c_i / Σc²) for its other rows (wearing surface equally); 'aashto' equally; 'ridot' 60/40;
++     P/N + max(0, P e c_i / Σc²) for its other rows (wearing surface equally); 'aashto' equally; 'ridot' 60/40
++     (RIDOT BDM 3.3.1; SB64, engineer 2026-12-30: a sidewalk over two or more girders spreads the barrier, railing, curb and fence on its side too);
+@@ -202,2 +205,7 @@
+-    const r64 = (L) => { const r = ub.map(() => 0), sd = /L$/.test(L.id || '') ? 0 : /R$/.test(L.id || '') ? N - 1 : null, edge = /^(bar|curb|rail|fence|sw)[LR]$/.test(L.id || '');
+-      let car = L.x0 != null ? ub.map((x, i) => i).filter(i => inR(ub[i], L)) : [];
++    /* SB64 (2026-12-30, engineer; CLAUDE.md §4): RIDOT BDM 3.3.1: where the sidewalk is over two or more girders, 60% of ALL the edge loads on its side
++       (slab, barrier, railing, curb, fence) goes evenly to the girders under it. Before: only the slab's; the others gave their 60% to the exterior girder
++       alone. The metal railing and pilasters of a standard railing (brail, bpil) are edge loads too (before: treated as a median or other appurtenance). */
++    const swCar = ['L', 'R'].map(s => { const f = F.find(q => q.id === 'sw' + s), k = f && f.def.t > 0 ? ub.map((x, i) => i).filter(i => inR(ub[i], f)) : []; return k.length > 1 ? k : null; });
++    const r64 = (L) => { const r = ub.map(() => 0), sd = /L$/.test(L.id || '') ? 0 : /R$/.test(L.id || '') ? N - 1 : null, edge = /^(bar|brail|bpil|curb|rail|fence|sw)[LR]$/.test(L.id || '');
++      let car = edge && swCar[sd ? 1 : 0] ? swCar[sd ? 1 : 0].slice() : L.x0 != null ? ub.map((x, i) => i).filter(i => inR(ub[i], L)) : [];
++      if (edge && swCar[sd ? 1 : 0]) r.sw = sd ? 'right' : 'left';
+@@ -221 +229 @@
+-      const out = { ...L, dist, ...(L.dist === 'auto' ? { byMethod: true } : {}), e: L.x - xbar, r: r.slice() }; if (r.car) { out.car = r.car; out.rest = r.rest; } return out; });
++      const out = { ...L, dist, ...(L.dist === 'auto' ? { byMethod: true } : {}), e: L.x - xbar, r: r.slice() }; if (r.car) { out.car = r.car; out.rest = r.rest; if (r.sw) out.carSw = r.sw; } return out; });
+@@ -264 +272,2 @@
+-          w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1' }); }
++          w.add({ ...base, sym: 'w', eq: !nr ? (inC ? '\\frac{P}{n_{carry}}' : '0') : inC ? '\\frac{0.6P}{n_{carry}}' : inRest ? '\\frac{0.4P}{n_{rest}}' : '0', sub: !nr ? (inC ? `\\frac{${P}}{${nc}}` : '') : inC ? `\\frac{0.6(${P})}{${nc}}` : inRest ? `\\frac{0.4(${P})}{${nr}}` : '', ref: 'RIDOT BDM 3.3.1',
++            ...(L.carSw ? { note: `The ${L.carSw} sidewalk is over ${L.car.map(k => `G${k + 1}`).join(', ')}: they share 60% of this load evenly${nr ? ' and the remaining interior girders share 40%' : ''}.` } : {}) }); }
+@@ -517 +526 @@
+-  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
++  window.SBDLoads = { ohNote, STEEL_PLF, CATS, DIST, CLS, METHODS, MD353_NOTE, R64_NOTE, CURB2, CURB2_M, MOUNTH_OWN, MOUNT_H, parseDim, numRows, xsIn, hmaOf, edgeIn, bridgeEff, edgeLoads, llFaces, dead, steelWeight, compute, cases, deflCase, DCASE, caseSteps, girder, segDC1, segSteps, fromModel };
++++ b/apps/steel-bridge/report/builders.js
+@@ -222 +222 @@
+-        ...(D.method === 'massdot' ? [note(`${LD.MD353_NOTE} Each girder's share of each line load is worked in the steps below.`)] : []),
++        ...(D.method === 'massdot' || D.method === 'ridot' ? [note(`${D.method === 'ridot' ? LD.R64_NOTE : LD.MD353_NOTE} Each girder's share of each line load is worked in the steps below.`)] : []),
++++ b/apps/steel-bridge/ui/loads.js
+@@ -97 +97 @@
+-      dist: h.card('Distribution', `${h.sel('xs.dlMethod', 'Dead load distribution', Object.entries(LD().METHODS))}${(x.dlMethod || 'massdot') === 'massdot' ? `<p class="note" id="ld-md353-note">${esc(LD().MD353_NOTE)}</p>` : ''}${h.num('xs.lldf.gap', 'Gap between adjacent trucks', 'ft')}
++      dist: h.card('Distribution', `${h.sel('xs.dlMethod', 'Dead load distribution', Object.entries(LD().METHODS))}${(x.dlMethod || 'massdot') === 'massdot' ? `<p class="note" id="ld-md353-note">${esc(LD().MD353_NOTE)}</p>` : x.dlMethod === 'ridot' ? `<p class="note" id="ld-r64-note">${esc(LD().R64_NOTE)}</p>` : ''}${h.num('xs.lldf.gap', 'Gap between adjacent trucks', 'ft')}
+@@ -356 +356 @@
+-      ${segCard(R, lg)}${D.ohx ? `<p class="note" id="ld-ohx">${esc(LD().ohNote(D))} Worked: ${wk(`dl.G1.deck`, '', { lg: 0 })}.</p>` : ''}${D.method === 'massdot' ? `<p class="note" id="ld-md353-out">${esc(LD().MD353_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : ''}
++      ${segCard(R, lg)}${D.ohx ? `<p class="note" id="ld-ohx">${esc(LD().ohNote(D))} Worked: ${wk(`dl.G1.deck`, '', { lg: 0 })}.</p>` : ''}${D.method === 'massdot' ? `<p class="note" id="ld-md353-out">${esc(LD().MD353_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : D.method === 'ridot' ? `<p class="note" id="ld-r64-out">${esc(LD().R64_NOTE)} Each girder's share is worked in its steps (DC2 ${wk(`dl.${g}.DC2`)}).</p>` : ''}
+```
