@@ -151,3 +151,16 @@ Loaded unchanged: `popout.js`, `fraction-input.js`, `steps.js`, `report.js`, `re
 - **Notes:** `basis` said AASHTO's MSE abutment article "is for reinforcement farther apart". Art. 11.10.11 does not say so. Now: it is the nearest article, has the same 4 ksf limit, and its longer reinforcement, pullout and connection checks are not applied because FHWA-HRT-17-080 §1.2 treats closely spaced layers as a composite. How each RIDOT rule is read is stated on the Layout tab and in the Report.
 - **Drawings:** the RIDOT note asks for a MASH barrier only when a road, or nothing yet, is entered as crossed; a railroad gets its own note.
 - **How verified:** `tests/engine/grsibs.test.mjs` (test F; the crossing; RIDOT), `tests/engine/grsibs-app.test.mjs` (two RIDOT variants through Report, drawings and KaTeX), `tests/smoke/grs-ibs.mjs`, `tests/smoke/grs-ibs-send.mjs` steel and ps, `tests/check-syntax.mjs`.
+
+## 2026-12-30 — GRSE: "Find sizes that pass"   [new button; no formula or check changed]
+- **Engineer (2026-12-30):** "Yes build" to the plan that ended with this button.
+- **Where:** Summary tab beside the verdict, and the check list at the left, while a check is not met and the bridge inputs agree. `ui/size.js` (dialog `#szDlg`), `engine/size.js` (`GRSSize.size(P)`, on a copy).
+- **How it works:** each trial is the whole design (`GRSRun.run`) with the same checks. For each check not met, one part is made larger in steps until it passes. A check that its part cannot satisfy in the range leaves that part as it was and is listed as still not met. Order and parts (`LEVER`):
+  - Owner's and guide's minimums: setback 24 in, strip thickness 24 in, RSF base 4 ft below grade (RIDOT); setback 8 in, RSF 1.5 ft, clear space, wrapped layers at 12 in.
+  - Bearing and service pressure on the bed, strains: strip width, 3 in steps to 12 ft, the diaphragm at its middle.
+  - Sliding, bearing and settlement of the base, B against b + 2a_b: base length, 6 in steps to 1.5H; then the RSF in front to B_total/4.
+  - Bearing bed: the courses needed. Strength: T_f to the next 100 lb/ft (9,600 at most), T at 2 % to the next 10 (3,000 at most).
+  - End diaphragm: footing thickness for its shear, 3 in steps to 48 in; number of bars (not closer than 5 in), then their size; stirrup, transverse and side face spacing down to 6 in, then their size.
+- **Not changed by it:** soils, loads, limits, wall height, facing units, clearances. Nothing is made smaller. The dialog says all this. Apply is one Undo step.
+- **Check case (starting project, owner RIDOT, a railroad):** footing 18 → 24 in, setback 8 → 24 in, RSF base 2.5 → 4 ft; still not met: the facing units (dry-cast). With DC = 420 kip instead: the strip widens with the diaphragm at its middle until the service pressure is 4 ksf or less, and 3 in narrower does not pass.
+- **How verified:** `tests/engine/grsibs.test.mjs` ("sizes that pass"), `tests/smoke/grs-ibs.mjs` (shown, cancelled, applied, one Undo).

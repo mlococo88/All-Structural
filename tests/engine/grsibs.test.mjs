@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { test, loadShared, ROOT } from './harness.mjs';
 
-const E = ['model', 'loads', 'external', 'internal', 'diaphragm', 'settlement', 'layout', 'run'].map(f => `${ROOT}/apps/grs-ibs/engine/${f}.js`);
+const E = ['model', 'loads', 'external', 'internal', 'diaphragm', 'settlement', 'layout', 'run', 'size'].map(f => `${ROOT}/apps/grs-ibs/engine/${f}.js`);
 const w = loadShared('steps.js', ...E);
 const near = (v, t, tol, what) => assert.ok(Math.abs(v - t) <= tol, `${what || ''}: ${v} against ${t}`);
 const val = (steps, id) => steps.find(s => s.id === id).value;
@@ -108,6 +108,21 @@ test('RIDOT (BDM 2026): 2 ft setback and footing, 4 ft frost depth, inspection s
   assert.equal(lim('riv').val, '14.81 ft'); P.site.hc = 8; assert.equal(lim('rio').ok, true, 'a barrier'); assert.equal(lim('rip').kind, 'advise');
   assert.equal(c('sd.ps1').st, 'open'); assert.equal(c('sd.ps2').st, 'open'); P.crit.post = 0; assert.equal(c('sd.ps1').st, 'pass'); P.crit.post = 100; const d = run().diff; near(d.post.s1, Math.max(d.t1, d.t2), 1e-9); near(d.post.s2, d.d / 0.5, 1e-9); assert.equal(c('sd.ps1').st, d.t1 <= 1 ? 'pass' : 'fail');
   P.crit.post = 40; near(run().diff.post.s2, 0.4 * run().diff.d / 0.5, 1e-9);
+});
+test('sizes that pass: only what is needed, nothing smaller, the project itself untouched', () => {
+  const M = w.GRSModel, S = P => w.GRSSize.size(P), J = x => JSON.parse(JSON.stringify(x)), names = z => J(z.changes.map(c => c.path)), fails = P => J(w.GRSRun.run(P).checks.filter(c => c.st === 'fail').map(c => c.id));
+  assert.deepEqual(names(S(M.defaults())), [], 'a design that passes is left alone');
+  const P = M.defaults(); P.loads.DC = 420; const t = JSON.stringify(P); assert.ok(fails(P).includes('in.s5')); const z = S(P); assert.equal(JSON.stringify(P), t, 'works on a copy'); assert.deepEqual(names(z).slice(0, 2), ['dia.b', 'dia.off']); assert.ok(z.runs < 60, String(z.runs));
+  const Q = J(P); z.changes.forEach(c => { assert.equal(M.get(P, c.path), c.from); assert.ok(c.why.length, c.path); M.set(Q, c.path, c.to); }); assert.deepEqual(fails(Q), []); assert.deepEqual(J(z.left.filter(c => c.st === 'fail')), []); assert.equal(Q.dia.off, (Q.dia.b - Q.dia.w) / 2);
+  const N = J(Q); N.dia.b -= 0.25; N.dia.off = (N.dia.b - N.dia.w) / 2; assert.ok(fails(N).length, '3 in narrower does not pass'); assert.deepEqual(names(S(Q)), [], 'nothing more to do');
+  // RIDOT: the minimums of the manual; the facing type and the railroad's clearances are left to the engineer
+  const R = M.defaults(); R.owner = 'ridot'; R.site.cross = 'rail'; const y = S(R); assert.deepEqual(J(y.changes.map(c => [c.path, c.to])), [['dia.tf', 24], ['abut.0.ab', 24], ['abut.0.Df', 4]]); assert.deepEqual(J(y.left.filter(c => c.st === 'fail').map(c => c.id)), ['lim.rif']); assert.ok(y.left.some(c => c.id === 'lim.vc' && c.st === 'open'));
+  // two abutments: each its own base; a check that no size meets leaves the sizes as they were
+  const T = M.defaults(); T.same = false; T.abut[1].courses = 28; T.abut[1].soil.phif = 26; const x = S(T); assert.ok(names(x).includes('abut.1.B') && !names(x).includes('abut.0.B')); x.changes.forEach(c => M.set(T, c.path, c.to)); assert.deepEqual(fails(T), []);
+  const V = M.defaults(); V.abut[0].settle.layers.forEach(q => { q.C = 40; }); const v = S(V); assert.deepEqual(names(v), []); assert.ok(v.left.find(c => c.id === 'se.s').tried);
+  // weak geosynthetic: the bearing bed first, then the strength
+  const W = M.defaults(); Object.assign(W.abut[0].reinf, { Tf: 2000, T2: 500, bedN: 2 }); const u = S(W); u.changes.forEach(c => M.set(W, c.path, c.to)); assert.deepEqual(fails(W), []); assert.ok(names(u).includes('abut.0.reinf.bedN')); assert.equal(W.abut[0].reinf.Tf % 100, 0);
+  const I = M.defaults(); I.bridge.nG = 11; assert.ok(S(I).issues.length, 'inputs that do not agree are not sized');
 });
 test('steps: unique ids in each scope, and every pass / fail matches its ratio', () => {
   const r0 = w.GRSRun.run(w.GRSModel.defaults()), A = r0.ab[0];
