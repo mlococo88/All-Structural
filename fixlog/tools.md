@@ -226,3 +226,9 @@
 - **Before:** `esc(r.e.name.replace(/ \(.*\)$/,''))`: "Suspension Bridge Deflection Theory, Dec 22" wrapped to a second line. **After:** the name as on the app's row of the page ("Suspension Bridge, Dec 22").
 - **Check case:** a saved suspension bridge project shows "Suspension Bridge" under its name.
 - **How verified:** `tests/smoke/home-page.mjs` (extended; it also waits for the panel to open before reading the button's state).
+
+## 2026-12-30 — PR #2303: https://github.com/mlococo88/All-Structural/pull/2303 — GRS-IBS Abutment Design: card for the new app   [navigation only]
+- **Where:** `tools.html`, section "Foundations and walls", after the Abutment Calculator row (anchor `data-log="abutment_calculator"`).
+- **Before:** no row. **After:** a row like the others: link `apps/grs-ibs/index.html`, name "GRS-IBS Abutment Design", hint "Reinforced soil, in development", log button `data-log="grs-ibs"`, search words "GRS IBS geosynthetic reinforced soil …".
+- **Check case:** type "geosynthetic" in the filter: only this tool is left. Its log button opens `pending/grs-ibs.md`.
+- **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool grsibs`.
