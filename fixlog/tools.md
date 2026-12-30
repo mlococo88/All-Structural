@@ -229,6 +229,6 @@
 
 ## 2026-12-30 — GRS-IBS Abutment Design: card for the new app   [navigation only]
 - **Where:** `tools.html`, section "Foundations and walls", after the Abutment Calculator row (anchor `data-log="abutment_calculator"`).
-- **Before:** no row. **After:** a row like the others: link `apps/grs-ibs/index.html`, name "GRS-IBS Abutment Design", hint "Reinforced soil abutments, in development", log button `data-log="grs-ibs"`, search words "GRS IBS geosynthetic reinforced soil …".
+- **Before:** no row. **After:** a row like the others: link `apps/grs-ibs/index.html`, name "GRS-IBS Abutment Design", hint "Reinforced soil, in development", log button `data-log="grs-ibs"`, search words "GRS IBS geosynthetic reinforced soil …".
 - **Check case:** type "geosynthetic" in the filter: only this tool is left. Its log button opens `pending/grs-ibs.md`.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool grsibs`.
