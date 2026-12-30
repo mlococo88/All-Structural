@@ -18614,6 +18614,13 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 -    { id: 'i_xs.lldf.extMin', h: 'Exterior not less than interior', t: 'Yes raises the exterior girder\'s moment and shear distribution factors to the interior girder\'s where those are larger (an owner or engineer policy). AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 asks for something else: that the exterior girder\'s load-carrying capacity be not less than the interior girder\'s. That is checked on the Flexure tab whatever is chosen here.', u: '—', d: 'No', w: 'Distribution factors of the exterior girders (Loads & LLDF tab, marked "raised to interior").', r: 'Policy; the factors themselves: ' + L + ' Art. 4.6.2.2' },
 ```
 
+## 2026-12-30 — GRSB: "Send to GRS-IBS Abutment Design"   [hand-off; no computed result changed]
+- **Problem (engineer):** GRS-IBS Abutment Design needs the bearing loads and the geometry, which went out with two buttons that name other tools; with only the loads sent, its pull filled few inputs.
+- **Change, `ui/handoffs.js`:** Project tab, Hand-offs, the row after "Geometry and reactions": a button `data-ho="grsSend"`. `grsSend(P)`: refuses a bridge of more than one span; then `subSend(…, false, ['geo'], true)` and `brgSend(…, false, true)`; one closing message. Both functions take a new last argument `quiet`: they return their text in place of the closing message. `SBDInputCheck` blocks it as it blocks the other sends.
+- **Unchanged:** the other buttons, the payloads, keys, copies, records and stale banners (HANDOFF.md §4.14, §4.17, §4.19).
+- **Check case:** one span named "Mill Lane (made up)": one click writes `bridgeSuite.v1.superGeometry` and `bridgeSuite.v1.bearingLoads` with their `.by` and per-project copies. Two spans: a message, nothing written.
+- **How verified:** `tests/smoke/grs-ibs-send.mjs`; the existing hand-off tests of this app.
+
 ## SBSKL (2026-12-30) [CALC]: skewed cross-frames and diaphragms: the length along the skew, S/cos θ, in the compression, slenderness and lateral-torsional buckling checks
 
 **Why (engineer decision, 2026-12-30):** SBSKB put the stability bracing of a skewed brace on its true length; the buckling and slenderness checks still took the square girder spacing S, which is shorter than the member (6 % at 20°, 15 % at 30°).
@@ -18633,7 +18640,7 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 
 **Not changed:** tension, bolts, welds, gussets, shear, the wind force F_w and its member forces, 2M_w/S, M_oh, M_br, β_br, CF7, CF8.
 
-**Where:** `engine/crossframes.js`: `compute()` (`skM`; `e.Lm`, the member length along the skew beside `e.L` of the truss model; `m.L` from `e.Lm`; `R.skM`); `lenNote()` new (notes of CF1, CF3, CFD, CFE); `skNote()` (its sentence on the square member lengths removed); `cfDiaChecks()` (`skL`, `SL`: into `ltbFnc`, `chFlex`, `diaAxial`; `DIA.skL`, `DIA.SL`); steps `cf.top.L`, `cf.bot.L`, `cf.diag.L`, `cf.cfd.Lb`, `cf.cfe.Lb` new (only when skewed), `cf.cfd/cfe.Mn` and `.ax.L` worded with S/cos θ when skewed. `ui/framing.js`, `ui/gfxdet.js`, `report/builders.js`: the Length column of the members table shows `e.Lm`.
+**Where:** `engine/crossframes.js`: `compute()` (`skM`; `e.Lm`, the member length along the skew beside `e.L` of the truss model; `m.L` from `e.Lm`; `R.skM`); `lenNote()` new (notes of CF1, CF3, CFD, CFE); `skNote()` (its sentence on the square member lengths removed); `cfDiaChecks()` (`skL`, `SL`: into `ltbFnc`, `chFlex`, `diaAxial`; `DIA.skL`, `DIA.SL`); steps `cf.top.L`, `cf.bot.L`, `cf.diag.L`, `cf.cfd.Lb`, `cf.cfe.Lb` new (only when skewed), `cf.cfd/cfe.Mn` and `.ax.L` worded with S/cos θ when skewed. `ui/framing.js`, `ui/gfxdet.js`, `report/builders.js`: the Length column of the members table shows `e.Lm`; `engine/tabgraphics-b.js` `crossframe()`: the same column of the CAD drawing's table.
 
 **Check case 1, cross-frame (tests/engine/sb-skew-length.test.mjs):** the module's built-in inputs, X-frame L5x5x3/8 (A = 3.6094 in², r_x = 1.5565 in, r_z = 0.9898 in, QF_yA = 0.983(36)(3.6094) = 127.72 kip), S = 114 in, h = 48 in, θ = 20°.
 
@@ -18649,7 +18656,7 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 
 **Check case 3, channel C15x33.9:** M_p = 2,524, 0.7F_yS_x = 1,462.6 kip-in, L_p = 42.25, L_r = 140.98 in: M_n = 2,524 − 1,061.4(121.32 − 42.25)/(140.98 − 42.25) = **1,674 kip-in** (before 1,753).
 
-**Other test changed:** `sb-skew-braces.test.mjs`: M_n of the skewed diaphragm is now less than the square one (it was asserted equal).
+**Other test changed:** `sb-skew-braces.test.mjs`: M_n of the skewed diaphragm is now less than the square one (it was asserted equal). `dxf-detc.test.mjs`: 12 of the 1,362 pinned CAD drawings re-recorded, the cross-frame drawings of the two skewed projects; compared line by line first: only the member lengths of the table and the printed governing slenderness ratio change (× 1/cos θ for the chords).
 
 **Exact change (`git diff -U0`):**
 
@@ -18721,6 +18728,10 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 @@ -933 +951 @@
 -      w.add({ id: `${id}.ax.L`, label: `${lab}: length and effective length for axial load (bolt line to bolt line; K = 1.0)`, sym: 'K\\ell', eq: 'K(S - 2e)', sub: `1.0(${n2(R.S)} - 2(${n2(X.ecc)}))`, value: X.KL, unit: 'in', d: 2, ref: `${ED} Art. 4.6.2.5`,
 +      w.add({ id: `${id}.ax.L`, label: `${lab}: length and effective length for axial load (bolt line to bolt line; K = 1.0)`, sym: 'K\\ell', eq: KL_ ? 'K\\left(\\frac{S}{\\cos\\theta} - 2e\\right)' : 'K(S - 2e)', sub: `1.0(${n2(KL_ ? D.SL : R.S)} - 2(${n2(X.ecc)}))`, value: X.KL, unit: 'in', d: 2, ref: `${ED} Art. 4.6.2.5`,
++++ b/apps/steel-bridge/engine/tabgraphics-b.js
+@@ -391 +391 @@
+-      rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.L), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
++      rowsT.push([`${i + 1}`, up(e.lbl), asc((R.mem && R.mem[e.k] && R.mem[e.k].name) || ''), f1(e.Lm), f1(mx.T), f1(mx.C), on ? 'GOVERNS' : '']); });
 +++ b/apps/steel-bridge/report/builders.js
 @@ -833 +833 @@
 -    if (R.frames && !dOn) subs.push(sub('mf', 'Member forces (truss model)', [tbl(['Member', 'Length (in)', 'per kip of $F_{w}$', ...R.combos.map(c => `${c.id} T / C (kip)`)], R.frames.map((e, i) => [e.lbl, N(e.L, 2), { ...N(e.unit, 3), key: `cf.tr${i}` }, ...R.combos.map(c => c.off ? 'not used' : `${f(c.f[i].T, 2)} / ${f(c.f[i].Cc, 2)}`)]))]));

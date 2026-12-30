@@ -12979,3 +12979,10 @@ None changed (`psb2.ui` `dwg.sheet` read as before).
 - **To re-apply:** `<script src="../../shared/fraction-input.js"></script>` in the head, before the app's own scripts.
 - `ui/autodesign.js` (`numF`, the cost boxes) and `ui/costs.js` (both cost tables): `inputmode="decimal"` added to the number boxes, so that the script covers them. The span, skew and spacing list tables take fractions too.
 - No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
+
+## 2026-12-30 — GRSB: "Send to GRS-IBS Abutment Design"   [hand-off; no computed result changed]
+- **Problem (engineer):** GRS-IBS Abutment Design needs the bearing loads and the geometry, which went out with two buttons that name other tools; with only the loads sent, its pull filled few inputs.
+- **Change, `ui/handoffs.js`:** Project tab, Hand-offs, the row after "Bearing loads": a button `data-ho="grsSend"`. `grsSend(ctx)`: refuses a bridge of more than one span; then `subSend(…, false, ['geo'], true)` and `brgSend(…, false, true)`; one closing message. Both functions take a new last argument `quiet`: they return their text in place of the closing message.
+- **Unchanged:** the other buttons, the payloads, keys, copies, records and stale banners (HANDOFF.md §4.14, §4.17, §4.19).
+- **Check case:** one span named "Mill Lane (made up)": one click writes `bridgeSuite.v1.superGeometry` and `bridgeSuite.v1.bearingLoads` with their `.by` and per-project copies. Two spans: a message, nothing written.
+- **How verified:** `tests/smoke/grs-ibs-send.mjs`; the existing hand-off tests of this app.

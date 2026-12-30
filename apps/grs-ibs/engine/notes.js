@@ -14,6 +14,7 @@
       loads: [
         'The live load is the HL-93 reaction of the simple span with all design lanes loaded, spread over the whole strip (FHWA-HRT-17-080 §4.3.5.3.2). The girder apps\' own live load reactions are shown for comparison only.',
         'The dead load of the superstructure is the sum of the girder reactions at one abutment. The larger abutment is used for both.' + (src ? ' Received by hand-off; the values stay editable.' : ''),
+        'The design lanes come from the clear roadway width (AASHTO LRFD Art. 3.6.1.1.1). A width received by hand-off runs between the barriers or curbs at the deck edges, so it includes any sidewalk. The pedestrian load is added to the lanes only when one is entered or received.',
         steel ? 'The girders\' DC from the Steel Bridge app can already hold the weight of its steel end cross-frames. The concrete end diaphragm is added to it here in full.' : 'The concrete end diaphragm is added to the girders\' DC here in full. Leave it out of the girder app.',
         'The strip is stiff enough to spread its load uniformly. Where its resultant is off the middle of the footing, the pressure acts on b − 2e.',
         'Braking, wind and temperature forces on the strip are not included, as in the guide: the approach fill behind the strip and friction on the bed carry them.'

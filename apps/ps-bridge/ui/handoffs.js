@@ -75,6 +75,8 @@
       ${hLine}
       <div class="fRow">${btn('brgSend', 'Send bearing loads to the Elastomeric Bearing module', 'Every girder line at every bearing line (girder end): the unfactored DC1, DC2, DW, the live load without and with IM, the pedestrian and utility items and the service totals, for the bearing module\'s "Pull bearing loads" (bridgeSuite.v1.bearingLoads)')}${btn('brgFile', 'Export hand-off (JSON)', 'The same bearing loads hand-off as a JSON file')}</div>
       <p class="note"><b>Bearing loads</b> (to elastomeric_design_module.html): one bearing line per girder end (a pier has a back and an ahead line; the two spans are not added), per girder: DC1, DC2, DW and the separate items as the Analysis tab's reactions, the HL-93 live load reaction × DF<sub>v</sub> without and with IM, and P<sub>DL</sub>, P<sub>LL</sub>, P<sub>min</sub> (service). No end rotations (not computed here) and no thermal movement (bearing fixity and the coefficient of thermal expansion are not inputs here): enter them in the bearing module. Kept for this project as the other sends. <b>Last sent:</b> ${(() => { const bl = lastSent(P, 'bearingLoads'); return !pname ? 'not kept per project until the project has a name' : bl ? `${esc(whenL(bl.producedAt))} (project "${esc(pname)}", from this browser)` : `nothing sent yet for project "${esc(pname)}" from this browser`; })()}.</p>
+      <div class="fRow">${btn('grsSend', 'Send to GRS-IBS Abutment Design', 'The bridge geometry and the bearing loads in one click, for the Pull from the girder apps of GRS-IBS Abutment Design')}</div>
+      <p class="note"><b>GRS-IBS Abutment Design</b> pulls two of the hand-offs above, the geometry and the bearing loads: this button sends both. One span only. The concrete end diaphragm is designed there.</p>
       <div class="fRow">${btn('geoSend', 'Send geometry to LL &amp; DL', 'Spans, girder count and spacing, deck, skew and girder section properties for LL & DL Distribution (bridgeSuite.v1.lldfGeom)')}${btn('geoExport', 'Export (JSON)', 'The same geometry hand-off as a JSON file')}</div>
       <p class="note">Each send replaces what the old app (or another copy of this app) last sent on the same channel, as two copies of the old app would. The shared design beam is shown above the output tabs (read only; it is chosen in LL &amp; DL). Every hand-off is a click (the old app's channel locks are not used): when a channel's data changes after this project sent or loaded it, a banner names it (here and above the output tabs) with Send / Load, which is the same click as the button here.</p>
     </div></section>`;
@@ -205,7 +207,7 @@
   }
   /* batch F: subSend(ctx, file): the Steel Bridge app's subSend. Every ticked channel is built first (nothing is sent when one fails), then
      published (channel key, .updatedAt), its .by copy and its per-project copy (and upload with Cloud sync); file: one JSON file per box. */
-  async function subSend(ctx, file, only) {   // only (HO-D2, the stale banner's Send): ['geo'] or ['rx'] whatever the boxes
+  async function subSend(ctx, file, only, quiet) {   // only (HO-D2, the stale banner's Send): ['geo'] or ['rx'] whatever the boxes; quiet (GRSB, grsSend): returns the text in place of the closing message
     const todo = (only || [SEND.geo && 'geo', SEND.rx && 'rx']).filter(Boolean);
     if (!todo.length) { say('Tick Geometry, Reactions or both.'); return; }
     const A = ctx.all ? ctx.all() : null;
@@ -228,13 +230,14 @@
         cl = !r.ok ? ` (the per-project copy was not saved: ${r.error})` : !r.pid ? '' : r.cloud && r.cloud.ok ? '; also uploaded to GitHub' : r.cloud && r.cloud.queued ? `; GitHub upload waiting (${r.cloud.error})` : ''; }
       out.push(k === 'geo' ? `Geometry sent: ${built.geo.sum}${cl}.` : `Reactions sent (unfactored, kip, DC1 / DC2 / DW of every girder line)${cl}:\n${built.rx.sum}`);
     }
+    if (quiet) { if (sent) ctx.changed(); return out.join('\n\n'); }   // GRSB
     say(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on this tab to keep one copy per project.'}\n\n${out.join('\n\n')}\n\nIn Bridge Substructure Loading: Project tab, Hand-offs card, "Pull geometry from Steel Bridge Design" and "Pull from PS-Beam / GirderDetail". Each asks which project first.`);
     if (sent) ctx.changed(); else if (ctx.redrawIn) ctx.redrawIn();   // the card's "Last sent" (HO-D2: and the record of this project's sends)
   }
   /* BRG-HO (2026-11-24): bearingLoads (HANDOFF.md §4.17) to the Elastomeric Bearing Design Module: engine/bearing.js blPayload of every girder
      line, published (channel key, .updatedAt), its copy bearingLoads.by.psbridge and its per-project copy (shared/handoff-store.js, producer
      id psbridge, §5.1); file: one JSON file. Click only; recorded for the stale banner (P.handoffs.sent.bearingLoads). */
-  async function brgSend(ctx, file) {
+  async function brgSend(ctx, file, quiet) {   // quiet (GRSB): as subSend
     const A = ctx.all ? ctx.all() : null, B = window.PSBBearing;
     if (!B) { say('The bearing loads hand-off is not available (engine/bearing.js not loaded).'); return; }
     if (!A) { say(`Nothing was ${file ? 'exported' : 'sent'}: fix the inputs first (the input errors are listed above the results).`); return; }
@@ -249,9 +252,18 @@
     let cl = '';
     if (HS()) { const q = await HS().send({ storage: localStorage, channel: 'bearingLoads', producer: B.ID, payload: w.payload, fetch: (u, i) => window.fetch(u, i) });
       cl = !q.ok ? ` (the per-project copy was not saved: ${q.error})` : !q.pid ? '' : q.cloud && q.cloud.ok ? '; also uploaded to GitHub' : q.cloud && q.cloud.queued ? `; GitHub upload waiting (${q.cloud.error})` : ''; }
+    if (quiet) { ctx.changed(); return `Bearing loads sent${cl} (unfactored, kip, per girder end; P_DL / P_LL without IM):\n${r.sum}`; }   // GRSB
     const pname = String((P.project || {}).name || '').trim();
     say(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on this tab to keep one copy per project.'}\n\nBearing loads sent${cl} (unfactored, kip, per girder end; P_DL / P_LL without IM):\n${r.sum}\n\nIn the Elastomeric Bearing Design Module: Project tab, Hand-offs, "Pull bearing loads". It asks which project and which bearing line first.`);
     ctx.changed();
+  }
+  /* GRSB (2026-12-30): "Send to GRS-IBS Abutment Design": the geometry (subSend) and the bearing loads (brgSend) in one click, the same
+     payloads, keys and records as their own buttons (HANDOFF.md §4.19). One span only: that app designs a single-span bridge. */
+  async function grsSend(ctx) {
+    const P = ctx.P(); if (((P && P.spans && P.spans.lengths) || []).length !== 1) { say('Nothing was sent: GRS-IBS Abutment Design takes a bridge of one span.'); return; }
+    const g = await subSend(ctx, false, ['geo'], true); if (!g) return;
+    const l = await brgSend(ctx, false, true), pname = String((P.project || {}).name || '').trim();
+    say(`${pname ? `Kept for project "${pname}".` : 'This project has no name, so the send is kept only as the latest hand-off (no project). Enter a project name on this tab to keep one copy per project.'}\n\n${g}\n\n${l || 'Bearing loads: NOT sent (see the message before this one).'}\n\nIn GRS-IBS Abutment Design: Project tab, "Pull from the girder apps".`);
   }
   function onClick(e, ctx) {
     if (onStale(e, ctx)) return true;   // HO-D2: the card's stale banners
@@ -260,6 +272,7 @@
     const a = b.dataset.ho;
     if (a === 'subSend' || a === 'subFile') { subSend(ctx, a === 'subFile'); return true; }
     if (a === 'brgSend' || a === 'brgFile') { brgSend(ctx, a === 'brgFile'); return true; }   // BRG-HO
+    if (a === 'grsSend') { grsSend(ctx); return true; }   // GRSB
     if (a === 'dgPull' || a === 'dgFile' || a === 'dgDrop') { if (!DGX()) { say('The deck geometry reader is not loaded.'); return true; }   // DKG
       if (a === 'dgDrop') { const P = ctx.P(); if (P.deckGeo && window.confirm('Stop using the deck geometry pulled from Bridge Geometry? The Export to Revit places the bridge flat again (Undo restores it).')) { delete P.deckGeo; ctx.changed(); } return true; }
       if (a === 'dgPull') { const r = BX().read(DGX().CH, DGX().SCHEMA, DGX().VER);

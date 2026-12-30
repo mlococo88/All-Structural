@@ -342,6 +342,8 @@ node tests/smoke/crane-draw.mjs    # SHOTS=<dir> for screenshots
 # a different Abutment 2, save / reload / export, storage keys, DXF, 3D view, 390 px. Engine (the FHWA guide's two worked examples, hand
 # checks, the Report and the drawings): node tests/engine/run.mjs grsibs. ~30 s
 node tests/smoke/grs-ibs.mjs       # SHOTS=<dir> for screenshots
+# The Steel and Prestressed Bridge apps' "Send to GRS-IBS Abutment Design" and the pull, end to end; the geometry not sent. ~20 s each
+node tests/smoke/grs-ibs-send.mjs  # [steel|ps]
 
 # Bridge Suite standard save (BSS, shared/bridge-suite-projects.js) in index.html / lldf.html / Prestressed Bridge Design.html (a page that
 # does not load the adapter yet is skipped): seeded suite list with a duplicate name; chip, header order, the dialog's rows, Save as (new /
