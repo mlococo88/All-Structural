@@ -24094,7 +24094,7 @@ Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes, with th
 +  }, pdNL("M_max above goes into the checks.", [["Not in it:", "the axial load (P-Δ), soil yielding" + (I.groupEnable ? " and the group p-multipliers (solved as a single pile)." : ".")], ["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Model depth:", "10 characteristic lengths, not below the pile toe."]], { act: ["For preliminary sizing: use the p-y analysis or LPILE for the final design."] })))), /*#__PURE__*/React.createElement("div", {
 ```
 
-## 2026-12-31 — PR: claude/upbeat-keller-whft5i (#PRNUM) — Axial, group and cap: both sides of a group case, listed piles, punching depth, KL/r and head fixity in the status, CFST column length
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i ([#2327](https://github.com/mlococo88/All-Structural/pull/2327)) — Axial, group and cap: both sides of a group case, listed piles, punching depth, KL/r and head fixity in the status, CFST column length
 
 Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes). Provisions are AASHTO LRFD 10th Ed. unless stated. Tests: `tests/engine/pile-group-cap.test.mjs`, `tests/smoke/pile-group-cap.mjs`.
 
