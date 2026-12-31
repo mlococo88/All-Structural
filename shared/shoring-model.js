@@ -39,12 +39,12 @@
       method: { one: 'free', app: 'auto', coef: 0.3, sub: null, d: 0, inc: 1.2, inc1: 1.0 },   // one support: 'free' | 'app' (apparent pressure); app: soil of the apparent diagram 'auto' | 'sand' | 'stiff' | 'soft'
       sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20 })],
       De: 10,                              // embedment provided (ft)
-      sheet: { name: 'Entered section', S: 30, I: 180, A: 8, w: 27, h: 12, B: 18, tf: 0.375, tw: 0.375, Fy: 50 },
+      sheet: { name: 'PZC 18', S: 33.5, I: 255.5, A: 7.12, w: 24.2, h: 15.25, B: 25, tf: 0.375, tw: 0.375, Fy: 50 },
       pile: { type: 'HP', name: 'HP14X73', Fy: 50, s: 8, drilled: true, hole: 30, bMode: 'hole', arch: 3, Lb: 0 },
       loss: 0.0625,                        // steel lost over the service life, each face (in), permanent walls
       vert: { PD: 0, PL: 0, e: 0, fs: null, qp: null },   // vertical load at the top (kip per pile, or per ft of sheet piles), its eccentricity towards the excavation (in); ultimate side and end resistance (ksf)
-      lag: { type: 'timber', arch: 0.5, t: 4, Fb: 1000, Fv: 180, CD: 1.25, CM: 0.85, CMv: 0.97, CFu: 1.15, Ci: 1, h: 8, d: 5, As: 0.31, fc: 4, fy: 60, tp: 0.5, S: null, Fys: 36, archP: 1,
-        sd: 0.75, shd: 1.25, shef: 6, sv: 12, sg: 6, scap: 65 },   // type 'timber' | 'precast' | 'cip' (over timber lagging) | 'plate'; arch, archP: part of the pressure left on the timber, on the steel; panel or facing: thickness, depth of the bars (in), steel (in2/ft); plate thickness, or section modulus of a sheeting (in3/ft); studs of the facing: shank, head, embedment, spacing down the pile, gauge (in), tensile strength (ksi)
+      lag: { type: 'timber', soil: '', arch: 0.67, t: 4, Fb: 1000, Fv: 180, CD: 1.25, CM: 0.85, CMv: 0.97, CFu: 1.15, Ci: 1, h: 8, d: 5, As: 0.31, fc: 4, fy: 60, tp: 0.5, S: null, Fys: 36, archP: 1,
+        sd: 0.75, shd: 1.25, shef: 6, sv: 12, sg: 6, scap: 65 },   // soil: 'comp' | 'diff' | 'dang' of the FHWA thickness table, '' not chosen; type 'timber' | 'precast' | 'cip' (over timber lagging) | 'plate'; arch, archP: part of the pressure left on the timber, on the steel; panel or facing: thickness, depth of the bars (in), steel (in2/ft); plate thickness, or section modulus of a sheeting (in3/ft); studs of the facing: shank, head, embedment, spacing down the pile, gauge (in), tensile strength (ksi)
       stab: { B: null, Lx: null, gs: null, gsMethod: '', gsReq: null, heave: 1.5, pipe: 1.5 },   // width and length of the excavation (basal heave), global stability safety factor entered
       crit: { EH: 1.5, AEP: 1.35, ES: 1.5, LS: 1.75, WA: 1, phiP: 0.75, DC: 1.25, LL: 1.75,
         EHx: 1, ESx: 1, LSx: 0.5, WAx: 1, EQx: 1, phiPx: 1,
@@ -60,7 +60,7 @@
     const num = typeof s === 'number' && isFinite(s); if (d === null) return num ? s : null; if (typeof d === 'number') return num ? s : d; return typeof s === typeof d ? s : d;
   }
   /* the choices: a stored value that is not one of them goes back to the starting one */
-  const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'] },
+  const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'], 'lag.soil': ['', 'comp', 'diff', 'dang'] },
     ROW = { sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point'], kind: ['LL', 'DL'] } };
   const pick = (o, d, L) => { Object.keys(L).forEach(p => { if (!L[p].includes(get(o, p))) set(o, p, get(d, p)); }); return o; };
   const get = (P, p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), P), set = (P, p, v) => { const ks = p.split('.'), last = ks.pop(), o = ks.reduce((a, k) => a[k], P); o[last] = v; };

@@ -24,13 +24,14 @@ Tests: `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs 
 | Load and resistance factors, Strength I, Service I, Extreme Event I | AASHTO LRFD 10th Ed. (2024) Tables 3.4.1-1, 3.4.1-2, 11.5.7-1 (each one an input) |
 | Active and passive pressure | Arts. 3.11.5.3, 3.11.5.4 (Rankine by default, Coulomb by choice, or entered) |
 | Single piles: 3b passive, 1.5b left out in clay | Art. 3.11.5.6; 9 s_u limit: Broms (1964) |
-| Apparent pressure behind several supports | Art. 3.11.5.7; FHWA-IF-99-015 (GEC 4) |
+| Apparent pressure behind several supports | Art. 3.11.5.7: in sand p_a = K_a γ H² / (1.5H − 0.5H_1 − 0.5H_n+1) by LRFD; FHWA-IF-99-015 (GEC 4) Fig. 24, 0.65 K_a γ H² in all, by allowable stress |
+| Support loads, several supports | hinge method, Art. C11.9.5.1 and Fig. C11.9.5.1-2 |
 | Surcharges | Arts. 3.11.6.1, 3.11.6.2 |
 | Nongravity cantilevered walls, simplified method, D = 1.2 D_0 | Art. 11.8.4.1 |
 | Anchored walls, tendon, bond, unbonded length, tests | Arts. 11.9.4.2, 11.9.8.1 |
 | Earthquake (permanent) | Arts. 11.6.5.3, 11.8.6 (Mononobe-Okabe, increment spread over H) |
 | Steel members, LRFD and ASD | AISC 360-16 Ch. D, E, F, G, H |
-| Timber lagging | NDS 2018 §3.3, §3.4 |
+| Timber lagging | NDS 2018 §3.3, §3.4; 0.67 of the pressure for arching, AASHTO LRFD Art. C11.8.5.2; least thickness by FHWA-IF-99-015 Table 12 |
 | Concrete lagging and facing, studs | ACI 318-19 §7.6.1, §21.2, §22, Ch. 17 |
 
 ### Saved data (new keys only)
@@ -47,8 +48,18 @@ Sheet piles, allowable stress. H = 15 ft, one tieback at 4 ft, 8 ft apart, 15° 
 
 Single piles (`tests/engine/shoring-wall.test.mjs` "cantilever soldier piles"): above the excavation the pressure acts over the pile spacing s; below it the active side acts over b and the passive side over 3b, but not more than s.
 
+### Published examples (`tests/engine/shoring-published.test.mjs`)
+| Example | Published | Here |
+|---|---|---|
+| Caltrans Bridge Design Practice 11.2.4 (2022), four anchors, LRFD, hinge method | horizontal loads 255.45, 124.20, 166.51, 152.35 kip; embedment 8.19 ft | within 0.5 % |
+| Caltrans Bridge Design Practice 11.2.3, cantilever soldier piles, LRFD | D_0 15.07 ft, moment 654.3 kip-ft, shear 198.6 kip | up to 2 % more: the surcharge is carried on below the excavation |
+| Caltrans Trenching and Shoring Manual (2025) 8-2, four anchors | 163.57, 88.27, 116.24 kip; moment 279.7 kip-ft | within 0.1 % |
+| The same manual, 8-1, one anchor | largest pressure 934 psf, moment 22.49 kip-ft/ft; load 14.39 kip/ft, embedment 6.09 ft | the first two within 0.1 %; load 5 % less and embedment 8 % more, because the wall is hinged at the excavation here |
+| The same manual, 7-2, two layers and water; Table 8-1, strip load | pressures at 5 and 5 depths | within 0.3 %; within 1 psf |
+| FHWA-IF-99-015 (GEC 4) Design Example 1, two anchors | 43.6 kPa, 76 kN-m/m, total load 377 kN/m | within 0.7 % |
+
 ### How verified
-- `node tests/engine/run.mjs shoring aisc-hp-c`: hand cases for every pressure, balance and member, 16 varied projects through the whole design, report and drawings.
+- `node tests/engine/run.mjs shoring aisc-hp-c`: the published examples above, hand cases for every pressure, balance and member, 16 varied projects through the whole design, report and drawings.
 - `node tests/smoke/shoring-walls.mjs`: every tab, choice and link, saving, DXF, 3D view, 390 px.
 - `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
 

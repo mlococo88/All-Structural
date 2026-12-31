@@ -121,11 +121,21 @@
   /* ---------- lagging ---------- */
   /* pressure on the lagging: p (ksf, the largest wall pressure over the panel) x arch (the part left on it: soil arches to the piles).
      timber: o = { p, arch, L (clear span, ft), t (in, actual), Fb, Fv (psi, reference), CD, CM, CFu, Ci, CMv } per foot of height, NDS 2018 (allowable stress on both bases, service loads) */
+  /* lagTable(soil, H, L): the recommended thickness (in, roughcut) of temporary timber lagging, FHWA-IF-99-015 (GEC 4) Table 12, after FHWA-RD-75-130,
+     its metric values read as the feet and inches they stand for (1.5 m = 5 ft, 8 m = 25 ft, 25 mm = 1 in). soil 'comp' | 'diff' | 'dang'; H depth of
+     the excavation, L clear span (ft), to the next span of the table -> { t, H, L } or { t: null, why } */
+  const LAG = { spans: [5, 6, 7, 8, 9, 10], comp: [[25, [2, 3, 3, 3, 4, 4]], [60, [3, 3, 3, 4, 4, 5]]], diff: [[25, [3, 3, 3, 4, 4, 5]], [60, [3, 3, 4, 4, 5, 5]]], dang: [[15, [3, 3, 4, 5, null, null]], [25, [3, 4, 5, 6, null, null]], [35, [4, 5, 6, null, null, null]]] };
+  function lagTable(soil, H, L) {
+    const R = LAG[soil]; if (!R) return null; const i = LAG.spans.findIndex(s => L <= s + 1e-9), q = R.find(x => H <= x[0] + 1e-9); if (i < 0) return { t: null, why: 'the table stops at a clear span of 10 ft' }; if (!q) return { t: null, why: `the table stops at a depth of ${R[R.length - 1][0]} ft in this soil` };
+    return q[1][i] == null ? { t: null, why: 'the table gives no thickness for this span in this soil' } : { t: q[1][i], H: q[0], L: LAG.spans[i] };
+  }
   function timber(o) {
     const w = W(o.pre || 'tl'), p = w.add({ id: 'p', label: 'Pressure on the lagging, service', sym: 'p', eq: 'k_{a}\\, p_{h}', sub: `${n(o.arch)}(${n(o.p, 3)})`, value: o.arch * o.p, unit: 'ksf', d: 3, note: 'k_a = the part of the wall pressure left on the lagging: the soil arches to the stiffer piles' }), M = w.add({ id: 'M', label: 'Moment, simple span, per foot of height', sym: 'M', eq: '\\frac{p L^{2}}{8}', sub: `\\frac{${n(p, 3)}(${n(o.L)})^{2}}{8}`, value: p * o.L * o.L / 8, unit: 'kip-ft/ft', d: 3 });
     const fb = w.add({ id: 'fb', label: 'Bending stress', sym: 'f_{b}', eq: '\\frac{6M}{b t^{2}}', sub: `\\frac{6(${n(M, 3)})(12000)}{12(${n(o.t)})^{2}}`, value: 6 * M * 12000 / (12 * o.t * o.t), unit: 'psi', d: 0, ref: 'NDS 2018 §3.3' }), Fb = w.add({ id: 'Fb', label: 'Allowable bending stress', sym: "F'_{b}", eq: 'F_{b} C_{D} C_{M} C_{fu} C_{i}', sub: `${n(o.Fb, 0)}(${n(o.CD)})(${n(o.CM)})(${n(o.CFu)})(${n(o.Ci)})`, value: o.Fb * o.CD * o.CM * o.CFu * o.Ci, unit: 'psi', d: 0, ref: 'NDS 2018 Table 4.3.1' }), c1 = chk(w, 'b', 'Bending of the lagging', fb, Fb, 'psi', '', 0);
     const V = w.add({ id: 'V', label: 'Shear at t from the support', sym: 'V', eq: 'p\\Big(\\frac{L}{2} \\minus \\frac{t}{12}\\Big)', sub: `${n(p, 3)}(${n(o.L / 2)} \\minus ${n(o.t / 12)})`, value: Math.max(0, p * (o.L / 2 - o.t / 12)), unit: 'kip/ft', d: 3, ref: 'NDS 2018 §3.4.3.1' }), fv = w.add({ id: 'fv', label: 'Shear stress', sym: 'f_{v}', eq: '\\frac{3V}{2 b t}', sub: `\\frac{3(${n(V, 3)})(1000)}{2(12)(${n(o.t)})}`, value: 3 * V * 1000 / (24 * o.t), unit: 'psi', d: 0, ref: 'NDS 2018 Eq. 3.4-2' }), Fv = w.add({ id: 'Fv', label: 'Allowable shear stress', sym: "F'_{v}", eq: 'F_{v} C_{D} C_{M} C_{i}', sub: `${n(o.Fv, 0)}(${n(o.CD)})(${n(o.CMv)})(${n(o.Ci)})`, value: o.Fv * o.CD * o.CMv * o.Ci, unit: 'psi', d: 0, ref: 'NDS 2018 Table 4.3.1' }), c2 = chk(w, 'v', 'Shear of the lagging', fv, Fv, 'psi', '', 0);
-    return { p, M, fb, Fb, fv, Fv, r: Math.max(c1.r, c2.r), ok: c1.ok && c2.ok, tReq: o.t * Math.max(sq(c1.r), c2.r), steps: w.steps };
+    const q = lagTable(o.soil, o.H, o.L), tb = q ? Object.assign({ soil: o.soil }, q) : null;
+    if (q && q.t != null) { const nm = { comp: 'competent', diff: 'difficult', dang: 'potentially dangerous' }[o.soil]; w.add({ id: 'tr', label: `Recommended thickness, roughcut: ${nm} soil, to ${q.H} ft deep, clear span to ${q.L} ft`, sym: 't_{r}', eq: '', sub: '', value: q.t, unit: 'in', d: 0, ref: 'FHWA-IF-99-015 Table 12' }); const c = chk(w, 't', 'Thickness of the lagging', q.t, o.t, 'in', '', 2); tb.r = c.r; tb.ok = c.ok; }
+    return { p, M, fb, Fb, fv, Fv, r: Math.max(c1.r, c2.r), ok: c1.ok && c2.ok, tReq: o.t * Math.max(sq(c1.r), c2.r), tb, steps: w.steps };
   }
   /* plate: steel plate or sheeting, per foot of height: o = { p (ksf, factored for LRFD), arch, L (ft), S (in3/ft; or t in), Fy, basis, C, I } */
   function plate(o) {
@@ -156,5 +166,5 @@
     return { N, Ns, Np, Nc, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok, steps: w.steps };
   }
 
-  window.SharedShoringSupport = { E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, timber, plate, concrete, studs };
+  window.SharedShoringSupport = { E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, lagTable, timber, plate, concrete, studs };
 })();

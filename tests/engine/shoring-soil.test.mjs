@@ -56,7 +56,7 @@ test('apparent pressure: the areas and the ordinates', () => {
   // H 25, supports at 6 and 15 (hn 10), sand 32 deg, 120 pcf: Ka 0.3073; TL = 0.65 x 0.3073 x 0.12 x 625 = 14.98; p = 14.98/(25 - 2 - 3.333) = 0.7617
   const a = S.apparent({ H: 25, h1: 6, hn1: 10, n: 2, soil: 'sand', g: 120, Ka: S.kaRankine(32) }); near(a.p, 0.7617, 3e-4, 'p'); near(a.TL, 14.98, 0.005, 'TL');
   const area = a.pts.slice(1).reduce((s, q, i) => s + (q[0] - a.pts[i][0]) * (q[1] + a.pts[i][1]) / 2, 0); near(area, a.TL, 1e-9, 'the diagram holds TL');
-  const b = S.apparent({ H: 24, h1: 8, n: 1, soil: 'sand', g: 120, Ka: 1 / 3 }); near(b.p, 0.65 / 3 * 0.12 * 24 * 24 / 16, 1e-9, 'one level: TL/(2H/3)'); near(b.pts[2][0], 24 - 32 / 3, 1e-9);
+  const b = S.apparent({ H: 24, h1: 8, n: 1, soil: 'sand', g: 120, Ka: 1 / 3 }); near(b.p, 0.65 / 3 * 0.12 * 24 * 24 / 16, 1e-9, 'one level: TL/(2H/3)'); near(S.apparent({ H: 24, h1: 8, n: 1, soil: 'sand', g: 120, Ka: 1 / 3, k: 2 / 3 }).p, 0.12 * 24 / 3, 1e-9, 'one level, AASHTO: Ka g H'); near(b.pts[2][0], 24 - 32 / 3, 1e-9);
   const c = S.apparent({ H: 30, h1: 6, hn1: 8, n: 3, soil: 'soft', g: 120, su: 500 }); near(c.Ka, 1 - 2 / 3.6, 1e-9, 'soft clay'); near(c.Ns, 7.2, 1e-9, 'Ns');
 });
 

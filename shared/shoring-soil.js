@@ -120,14 +120,15 @@
   /* ---------- apparent earth pressure, walls with two or more support levels (and one level built top down) ---------- */
   /* apparent(o): { kind, p (ksf, the largest ordinate), pts: [[z, ksf]…], TL (kip/ft), ref }. o = { H, h1 (depth of the first support), hn1 (height from
      the lowest support to the excavation), n (levels), soil 'sand' | 'soft' | 'stiff', g (average total unit weight, pcf), Ka, su (psf, average
-     over H), sub (psf, below the base), d (ft, depth of the soft clay's failure surface below the base), coef (stiff clay: 0.2 to 0.4) }. AASHTO LRFD 10th Ed. Art. 3.11.5.7; FHWA-IF-99-015 (GEC 4) Figs. 24, 28, 29. */
+     over H), sub (psf, below the base), d (ft, depth of the soft clay's failure surface below the base), coef (stiff clay: 0.2 to 0.4), k (sand: the part of Ka g H in the total load, 0.65 by GEC 4 (default), 2/3 by AASHTO) }.
+     AASHTO LRFD 10th Ed. Art. 3.11.5.7: p = Ka g H2/(1.5H - 0.5h1 - 0.5hn1), Ka g H with one level; FHWA-IF-99-015 (GEC 4) Figs. 24, 28, 29. */
   function apparent(o) {
     const g = o.g / 1000, H = o.H, h1 = o.h1, single = o.n === 1, hn = single ? H - h1 : o.hn1;
     if (o.soil === 'soft') { const su = o.su / 1000, sub = (o.sub == null ? o.su : o.sub) / 1000, Ns = g * H / su, base = 2 * Math.SQRT2 * (o.d || 0) / H * (1 - 5.14 * sub / (g * H));
       const Ka = Math.max(0.22, 1 - 4 * su / (g * H) + Math.max(0, base)), p = Ka * g * H; return { kind: 'soft', Ns, Ka, base, p, pts: [[0, 0], [H / 4, p], [H, p]], TL: p * H * 7 / 8, ref: 'AASHTO LRFD 10th Ed. Art. 3.11.5.7.2b' }; }
     /* a trapezoid: up over 2/3 of the height above the first support, down over 2/3 of the height below the lowest. One level: hn = H - h1, so eff = 2H/3 */
-    const a = 2 / 3 * h1, b = 2 / 3 * hn, eff = H - h1 / 3 - hn / 3, p = o.soil === 'stiff' ? (o.coef || 0.3) * g * H : 0.65 * o.Ka * g * H * H / eff;
-    return { kind: o.soil, p, pts: [[0, 0], [a, p], [H - b, p], [H, 0]], TL: p * eff, eff, ref: o.soil === 'stiff' ? 'AASHTO LRFD 10th Ed. Art. 3.11.5.7.2a' : 'AASHTO LRFD 10th Ed. Eqs. 3.11.5.7.1-1, -2' };
+    const a = 2 / 3 * h1, b = 2 / 3 * hn, eff = H - h1 / 3 - hn / 3, p = o.soil === 'stiff' ? (o.coef || 0.3) * g * H : (o.k || 0.65) * o.Ka * g * H * H / eff;
+    return { kind: o.soil, p, pts: [[0, 0], [a, p], [H - b, p], [H, 0]], TL: p * eff, eff, ref: o.soil === 'stiff' ? 'AASHTO LRFD 10th Ed. Art. 3.11.5.7.2a' : o.k ? 'AASHTO LRFD 10th Ed. Eqs. 3.11.5.7.1-1, -2' : 'FHWA-IF-99-015 Fig. 24' };
   }
 
   window.SharedShoringSoil = { GW, kaRankine, kaCoulomb, kpRankine, kpWall, kae, coefs, tops, layerAt, water, sv, strip, line, point, one, side, model, profile, apparent };
