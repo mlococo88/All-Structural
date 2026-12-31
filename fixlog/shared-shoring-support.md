@@ -14,3 +14,10 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** `cap` is exported; no formula changed.
 - **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2324: https://github.com/mlococo88/All-Structural/pull/2324 — the worked line of a member loaded past its buckling load
+- **Problem:** where α P ≥ P_e1 the amplifier B_1 has no limit, and the line "Compression and flexure together" printed a dash inside the equation. KaTeX cannot read it, so `tests/engine/tex.test.mjs` failed on main (seen at #2321). Seen on struts; the piles and sheet piles use the same function.
+- **Fix** (`interact`): the ratio of moments is written `\infty`, and a note says that the member buckles. **No result changes:** the check was, and is, not met.
+- **Before:** `sub: … \\frac{8}{9}(${n(mr, 3)})`. **After:** `… \\frac{8}{9}(${m})` with `m = isFinite(mr) ? n(mr, 3) : '\\infty'`.
+- **Provision:** AISC 360-16 Eqs. H1-1a and A-8-3 (not changed). **Check case:** A 16.1 in², r 2 in, 30 ft: P_e1 = π²(29,000)(16.1)(2²)/360² = 142 kip. With P = 200 kip the check is not met.
+- **How verified:** new test in `tests/engine/shoring-support.test.mjs`; `node tests/engine/run.mjs shoring tex`. **Other copies:** none.
