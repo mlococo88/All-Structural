@@ -18,7 +18,7 @@
   /* one support level: the fields of every type are kept, so a change of type and back loses nothing */
   const support = (type, o) => Object.assign({
     type: type || 'tieback', z: 6, sx: 8, wale: true,                       // depth (ft), horizontal spacing of the supports (ft), on a wale (soldier piles may take one support at each pile)
-    ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null },                 // wale: '2C' double channel | 'W' | 'HP'; Lb null = the support spacing
+    ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null, gap: 8 },         // wale, its webs level: '2C' two channels back to back, gap (in) clear between their webs | 'W' | 'HP'; Lb null = the support spacing
     ang: 15, tendon: { type: 'strand', n: 4, A: 0.217, fu: 270, fy: 60 }, dia: 6, tau: 15, q: null, rock: false, Lu: 15, Lb: 25,   // tieback: hole (in), ultimate bond (psi), bond per foot entered (kip/ft)
     rod: { d: 2, Fy: 50 }, h1: 3, h2: 9, x: 45, dL: 6, dg: 120, dphi: 32,  // deadman: rod root diameter (in), block from h1 to h2 (ft), its distance and length (ft), its soil
     len: 30, sec: { type: 'W', name: 'W12X65', Fy: 50 }, rang: 45, qb: 4   // strut or raker: length (ft), section, raker angle, bearing under its block (ksf, factored or allowable)
