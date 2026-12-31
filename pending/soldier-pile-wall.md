@@ -16,6 +16,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/sold
 ## Engineer checks and decisions
 
 - Check one design by hand or against another program before relying on the app. The home page says "in development" until then.
+- Railroad limits: they are taken from the Caltrans manual's summary of the BNSF/UPRR guidelines (December 2021). Check them against the railroad's current edition before a submittal.
 - Open the DXF in AutoCAD or MicroStation: layers, text sizes and scale.
 
 ## Open

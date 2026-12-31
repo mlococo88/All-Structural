@@ -14,7 +14,7 @@
   const VERSION = 1, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), copy = o => JSON.parse(JSON.stringify(o));
 
   const layer = o => Object.assign({ name: 'Sand', t: 20, kind: 'sand', g: 120, gs: 125, phi: 32, c: 0, su: 1000, da: 0, dp: 0, Ka: null, Kp: null }, o || {});
-  const local = o => Object.assign({ type: 'strip', kind: 'LL', q: 500, x1: 5, x2: 15, Q: 2, P: 20, x: 5, y: 0 }, o || {});
+  const local = o => Object.assign({ type: 'strip', kind: 'LL', q: 500, x1: 5, x2: 15, Q: 2, P: 20, x: 5, y: 0, E: 80, S: 20, H1: 0 }, o || {});   // E, S, H1: a railroad track (shoring-soil.js rail)
   /* one support level: the fields of every type are kept, so a change of type and back loses nothing */
   const support = (type, o) => Object.assign({
     type: type || 'tieback', z: 6, sx: 8, wale: true,                       // depth (ft), horizontal spacing of the supports (ft), on a wale (soldier piles may take one support at each pile)
@@ -49,7 +49,7 @@
       crit: { EH: 1.5, AEP: 1.35, ES: 1.5, LS: 1.75, WA: 1, phiP: 0.75, DC: 1.25, LL: 1.75,
         EHx: 1, ESx: 1, LSx: 0.5, WAx: 1, EQx: 1, phiPx: 1,
         fsP: 1.5, fsPx: 1.2,
-        phiF: 0.9, phiB: 0.9, phiV: 1, phiC: 0.9, phiT: 0.8, phiTb: 0.9, phiBond: 1, phiS: 0.45, omB: 1.67, omV: 1.5, omC: 1.67, fT: 0.6, fsBond: 2, test: 1.33, tMax: 0.8, fsS: 2, defl: null, fbPerm: 'gec4' }   // fbPerm: bending of a permanent wall in allowable stress, 'gec4' 0.55 Fy | 'aisc'
+        phiF: 0.9, phiB: 0.9, phiV: 1, phiC: 0.9, phiT: 0.8, phiTb: 0.9, phiBond: 1, phiS: 0.45, omB: 1.67, omV: 1.5, omC: 1.67, fT: 0.6, fsBond: 2, test: 1.33, tMax: 0.8, fsS: 2, defl: null, fbPerm: 'gec4', rail: true }   // fbPerm: bending of a permanent wall in allowable stress, 'gec4' 0.55 Fy | 'aisc'; rail: hold a wall beside a track to the BNSF/UPRR limits
     };
   }
 
@@ -61,7 +61,7 @@
   }
   /* the choices: a stored value that is not one of them goes back to the starting one */
   const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'], 'lag.soil': ['', 'comp', 'diff', 'dang'], 'crit.fbPerm': ['gec4', 'aisc'] },
-    ROW = { sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point'], kind: ['LL', 'DL'] } };
+    ROW = { sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point', 'rail'], kind: ['LL', 'DL'] } };
   const pick = (o, d, L) => { Object.keys(L).forEach(p => { if (!L[p].includes(get(o, p))) set(o, p, get(d, p)); }); return o; };
   const get = (P, p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), P), set = (P, p, v) => { const ks = p.split('.'), last = ks.pop(), o = ks.reduce((a, k) => a[k], P); o[last] = v; };
 
