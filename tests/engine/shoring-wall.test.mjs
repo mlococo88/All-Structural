@@ -43,6 +43,22 @@ test('two supports, apparent pressure: hinge reactions by hand, total load held'
   const n = { ...one, AEP: 1.35, RP: 0.75 }; near(W.solve({ H, layers: [sand(32, 120)], supports: hs, app: A }, n).T[0], 1.35 * r.T[0], 1e-6, 'factor on the apparent pressure');
 });
 
+test('supports taken out: one low brace, the soil behind the toe holds it, by hand', () => {
+  // H 18 ft, sand 30 deg 120 pcf, passive FS 1.5, a slab at 17.5 ft. Above: P = 0.04 x 18^2/2 = 6.48 k at 12 ft, 5.5 ft above the slab: Mo = 35.64 k-ft.
+  // Below, at x: behind 2 x 0.12 (18 + x), in front 0.04 x: 4.32 + 0.2 x at 0.5 + x: 2.16 D + 2.21 D^2 + 0.0667 D^3 = 35.64, D = 3.407 ft
+  const o = { H: 18, layers: [sand(30, 120)], supports: [17.5], rem: true }, r = W.solve(o, asd), D = r.D0; assert.ok(r.ok && r.over); near(r.Mo, 35.64, 1e-6, 'Mo'); near(D, 3.4066, 2e-3, 'D'); near(2.16 * D + 2.21 * D * D + 0.2 * D ** 3 / 3, 35.64, 1e-5, 'moments about the slab');
+  near(r.T[0], 6.48 + 4.32 * D + 0.1 * D * D, 1e-6, 'load on the slab, 22.4 k/ft'); near(r.dg.M, 0.04 * 17.5 ** 3 / 6, 1e-6, 'moment at the slab, 35.7 k-ft/ft'); const e = r.dg.P[r.dg.P.length - 1]; near(e.V, 0, 1e-6, 'closes'); near(e.M, 0, 1e-5, 'closes');
+  const no = W.solve({ ...o, rem: false }, asd); assert.equal(no.ok, false); assert.match(no.why, /turns the wall over it: raise the support/);   // while digging, that is a mistake to report
+  const y = W.deflect(r, 40000, r.hs); near(y.P.find(p => Math.abs(p.z - 17.5) < 1e-6).y, 0, 1e-9, 'held at the slab'); assert.ok(y.top > 0);
+});
+
+test('supports taken out: two levels left with the active pressure; a support that would pull is left out', () => {
+  // sand as above, H 20, a tieback at 5 ft and a slab at 19.5. About the slab: 0.04 x 19.5^3/6 = 49.43 = 14.5 T1; T1 = 3.409
+  const o = { H: 20, layers: [sand(30, 120)], rem: true }, r = W.solve({ ...o, supports: [5, 19.5] }, asd); assert.ok(r.ok && r.type === 'multi'); near(r.T[0], 0.04 * 19.5 ** 3 / 6 / 14.5, 1e-6, 'T1'); near(r.T[0] + r.T[1] + r.Rb, 8, 1e-6, 'all the load above the excavation'); near(r.hs.length, 2, 0, 'both push');
+  // slabs at 16 and 19.5: the upper one would take 0.04 x 19.5^3/6/3.5 = 14.1 of the 7.6 above the lower one, which would then pull: it is left out
+  const q = W.solve({ ...o, supports: [16, 19.5] }, asd), one1 = W.solve({ ...o, supports: [16] }, asd); assert.deepEqual([...q.hs], [16]); near(q.T[0], one1.T[0], 1e-9, 'the same as the upper slab alone'); near(q.D, one1.D, 1e-9, 'and its embedment');
+});
+
 test('no solution is said, not guessed; seepage converges', () => {
   // clay 400 psf, 120 pcf, H 20: s - 4su = 2.4 - 1.6 > 0 all the way down: no depth is enough
   const r = W.solve({ H: 20, layers: [clay(400, 120)] }, one); assert.equal(r.ok, false); assert.match(r.why, /no embedment is enough/);

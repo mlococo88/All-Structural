@@ -9,3 +9,8 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **Check case:** sheet piles, dry sand φ 30°, 120 pcf, H 15 ft, one support at 4 ft, passive safety factor 1.5: 27 + 6.6D − 0.8D² − 0.0667D³ = 0, D = 7.698 ft; T = 4.5 + 0.6D − 0.1D² = 3.193 kip/ft; M at zero shear (12.64 ft) = 14.12 kip-ft/ft.
 - **How verified:** `node tests/engine/run.mjs shoring-wall shoring-published`; `node tests/smoke/shoring-walls.mjs`.
 - **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.
+
+## 2026-12-31 — PR #2321: https://github.com/mlococo88/All-Structural/pull/2321 — [CALC] stages where the supports are taken out
+- **What:** `solve` takes `rem`; `over`, `behind`: one low brace; `multi` works with no diagram; the message for a support set too low.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
