@@ -134,7 +134,7 @@ Four new types in the Connections list, group "HSS to HSS, welded":
 - The wall around the beam: the lines yield over their effective length for N, M and Mh; the shears and the torsion combine with them as squares.
 - Side walls of the support in shear: the moment is two forces 2Z/A apart. The shear of the column above and below is not counted.
 - A shear across the support acts half its depth from its axis and adds to the distortion moment.
-- Bending in the plane, chord face: the printed equation is used. A pattern with twisted side strips gives less when Hb > 1.7(B − Bb): 2 % in check case 1, 28 % at the most (β = 0.85, Hb = 2Bb). The tab states it for each joint (`SCHss.twist`); the engineer decides (pending log).
+- Bending in the plane, chord face: the printed equation is used. A pattern with twisted side strips gives less when Hb > 1.7(B − Bb): 2 % in check case 1, 28 % at the most (β = 0.85, Hb = 2Bb). The tab states it for each joint (`SCHss.twist`); the engineer decides (pending log). **Changed by PR #2316: the lower one is used.**
 - Where two weld types are used around one member, the weaker one counts all round.
 
 ### Saved data
@@ -155,3 +155,30 @@ No key and no existing field changes. A connection gains `hs` and the load rows 
 - `node tests/engine/run.mjs steelconn`: hand cases in LRFD and ASD for each type; the yield-line equations against least work of folded-plate mechanisms (axial and in the plane equal within 0.02 %; out of the plane the printed equation is 0.3 to 0.7 % above the least work); the weld and wall moduli by integration; a column and a girder of the same size give the same joint; 1500 random joints; more load never helps; sizes that pass do pass.
 - 900 random W-shape connections, before and after this change: every ratio, step, limit, figure and report is the same, but for the "Not covered" line.
 - `node tests/smoke/steel-connection.mjs`: the four types in the browser.
+
+## 2026-12-31 — PR #2316: https://github.com/mlococo88/All-Structural/pull/2316 — [CALC] HSS joints, bending in the plane: the lower of two yield-line patterns
+**Engineer decision (2026-12-31):** "Use the lower value and add a note about it". Closes the pending item on the twisted side strips.
+- **Problem:** the AISC equation is the work of one pattern, whose side strips fold along a diagonal. A pattern whose side strips twist evenly takes less work for some proportions, so the AISC equation alone was unconservative against it. **The change can only lower a strength.**
+- **Where:** `engine/hss.js`, `bendIn()`, after `O.add('y', 'Chord face, yield lines', …)`; `engine/notes.js`, `ofHss()`, the support notes. `SCHss.twist` is removed (only the old note used it).
+- **Before:** Mn,ip = Fy t² Hb (1/(2η) + 2/√(1 − β) + η/(1 − β)) Qf only (360-10 Eq. K3-11). The note gave the difference and said that the lower value was not used.
+- **After:** a second limit state beside it, with the same φ = 1.00 and Ω = 1.50, and the same reduction near an open end. The least of all limit states counts, as before:
+```js
+O.add('t', 'Chord face, yield lines with twisted side strips', …,
+  j.Fy * j.t ** 2 * j.lb * (1 + (1 + b) / (4 * j.eta) + 2 / sq1(b) + j.eta / (2 * (1 - b))) * Q * ke, PHI.v, …);
+```
+  The note on the Support or Chord tab and in the Report now names both patterns, says that the lower one is used, and by how much for the joint.
+- **Governing provision:** yield-line analysis, AISC 360-16 Commentary K, for a branch not wider than 0.85 of the chord. The AISC equation is 360-10 Eq. K3-11. The second equation is not an AISC equation.
+- **Derivation:** mp = Fy t²/4, a = (B − Bb)/2, unit turn of the branch. One half side strip (a wide, Hb/2 long) takes mp(a + Hb²/2a) folded, and mp(Hb + Hb²/4a + a/2) twisted: twist, its two edges, its end. The four half strips differ by Fy t² (Hb²/4a − Hb + a/2). Taken off the AISC equation this gives the second equation.
+- **When it is lower:** Hb > 1.7(B − Bb), or Hb < 0.3(B − Bb). Within the limits of Table K4.2A: up to 28 % for deep beams (β = 0.85, Hb = 2Bb), up to 9 % for shallow narrow ones (β = 0.25, Hb = 0.5Bb).
+- **What changes:** only `mi` (bending in the plane) and `jt` (all together) of the types `hb` and `ht`, for β ≤ 0.85.
+
+**Check case (LRFD, check case 1 of PR #2315).** HSS8x4x3/8 on HSS8x8x1/2, Fy = 50 ksi, t = 0.465 in, β = 0.5, η = 1, Qf = 1.
+1. AISC: 50(0.465)²(8)(0.5 + 2.828 + 2) = 86.49(5.328) = **460.9 kip-in**.
+2. Twisted strips: 86.49(1 + 1.5/4 + 2.828 + 1/(2(0.5))) = 86.49(5.203) = **450.0 kip-in**. This one governs.
+3. Bending in the plane: 180/460.9 = 0.391 before, 180/450.0 = **0.400** after.
+4. All together: 10/104.4 + 180/450.0 + 48/279.5 = **0.667** (0.658 before). The welds still govern this joint at 0.823.
+
+Larger effect, HSS10x5 on a face 6 in wide (β = 0.833, η = 1.667): the bracket is 0.3 + 4.899 + 10 = 15.20 before, 1 + 0.275 + 4.899 + 5 = **11.17** after, 26 % lower.
+
+- **How verified:** `node tests/engine/run.mjs steelconn` (the second equation against the work of the pattern on a mesh for six shapes, each pattern governing some of them; the hand case above; the notes). `node tests/smoke/steel-connection.mjs`.
+- **Separate numerical search (not in the repository):** a linear program looked for the hinge pattern with the least work among all lines of a fine mesh. It found 4 to 9 % less than the lower of the two equations (four shapes; the same with a mesh twice as fine). The AISC equation for axial force has the same margin, 3 to 9 %. Plate bending only: the reserve from membrane action and strain hardening is not counted.

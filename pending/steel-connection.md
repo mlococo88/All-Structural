@@ -9,7 +9,6 @@ Open items, decisions for the engineer and notes from other chats for `apps/stee
 - Compare the yield-line formulas of the extended end plate and the column flange with Design Guides 4 and 16. They match a separate virtual-work calculation, not the printed pages.
 - HSS joints: no published example was at hand. Compare one joint of each type with AISC Design Guide 24 or another program.
 - HSS joints: compare the equations quoted from AISC 360-10 (Tables K2.2 and K3.2) with the printed pages. They were written from memory and checked by virtual work.
-- HSS joints, moment in the plane, deep beam on a wide chord face: a second yield-line pattern, with the side strips twisted, gives less than the printed equation when Hb is more than 1.7 times (B − Bb): 2 % for β = 0.5 with Hb = 2Bb, 20 % for β = 0.75, 28 % for β = 0.85. The app uses the printed equation and states the difference for the joint on the Support or Chord tab. Decide whether to use the lower value.
 - Open the DXF in AutoCAD or MicroStation: layers, text sizes and scale.
 
 ## Open
