@@ -2,7 +2,7 @@
 
 Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`. A value for the other wall is worked on the same line (`kind` "sheet" or "soldier"), so test both apps after a change.
 
-## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — new file
+## 2026-12-31 — PR #2312: https://github.com/mlococo88/All-Structural/pull/2312 — new file
 - **What:** The cards of the calculation tabs and of the Report, one definition.
 - **Before:** no file. **After:** `shared/shoring-report.js`; its header gives the functions and units. To re-apply, copy the file; no other tool uses it.
 - **Governing provision:** none.

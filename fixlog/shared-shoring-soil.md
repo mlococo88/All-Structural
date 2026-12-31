@@ -2,7 +2,7 @@
 
 Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`. A value for the other wall is worked on the same line (`kind` "sheet" or "soldier"), so test both apps after a change.
 
-## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — [CALC] new file
+## 2026-12-31 — PR #2312: https://github.com/mlococo88/All-Structural/pull/2312 — [CALC] new file
 - **What:** Earth, water, surcharge and earthquake pressures, all unfactored and kept apart (EH, ES, LS, WA, EQ, PP): `ka`, `kp`, Mononobe-Okabe, clay layers (φ = 0) with their least pressure, seepage, strip / line / point loads by the elastic solution, apparent pressure diagrams.
 - **Before:** no file. **After:** `shared/shoring-soil.js`; its header gives the functions and units. To re-apply, copy the file; no other tool uses it.
 - **Governing provision:** AASHTO LRFD 10th Ed. Arts. 3.11.5.3, 3.11.5.6, 3.11.5.7, 3.11.6.1, 3.11.6.2, 11.6.5.3, 11.8.6; GEC 4.

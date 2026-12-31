@@ -233,7 +233,7 @@
 - **Check case:** type "geosynthetic" in the filter: only this tool is left. Its log button opens `pending/grs-ibs.md`.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool grsibs`.
 
-## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — Sheet Pile Wall Design and Soldier Pile Wall Design: cards for the new apps   [navigation only]
+## 2026-12-31 — PR #2312: https://github.com/mlococo88/All-Structural/pull/2312 — Sheet Pile Wall Design and Soldier Pile Wall Design: cards for the new apps   [navigation only]
 - **Where:** `tools.html`, section "Foundations and walls", after the Retaining Wall Designer row (anchor `data-log="Retaining Wall Designer"`).
 - **Before:** no rows. **After:** two rows like the others: links `apps/sheet-pile-wall/index.html` and `apps/soldier-pile-wall/index.html`, log buttons `data-log="sheet-pile-wall"` and `data-log="soldier-pile-wall"`, search words "shoring", "tieback", "waler", "deadman" and others.
 - **Check case:** type "waler" in the filter: only these two tools are left.

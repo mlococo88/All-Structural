@@ -2,7 +2,7 @@
 
 Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`. A value for the other wall is worked on the same line (`kind` "sheet" or "soldier"), so test both apps after a change.
 
-## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — [CALC] new file
+## 2026-12-31 — PR #2312: https://github.com/mlococo88/All-Structural/pull/2312 — [CALC] new file
 - **What:** Equilibrium of the wall: embedment, support loads, shear, moment, deflection. Cantilever (simplified method), one support (free earth support), several supports (hinges at the supports), sheet piles per foot or single piles.
 - **Before:** no file. **After:** `shared/shoring-wall.js`; its header gives the functions and units. To re-apply, copy the file; no other tool uses it.
 - **Governing provision:** AASHTO LRFD 10th Ed. Arts. 3.11.5.6, 11.8.4.1; GEC 4; Broms (1964) for single piles in clay.

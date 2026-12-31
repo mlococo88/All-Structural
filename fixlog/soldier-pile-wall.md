@@ -5,7 +5,7 @@ used by the Sheet Pile Wall and the Soldier Pile Wall apps, each with its own lo
 Classic scripts, opens from `file://`. Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0.
 Tests: `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs soldier`.
 
-## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — [CALC] the app (new files)
+## 2026-12-31 — PR #2312: https://github.com/mlococo88/All-Structural/pull/2312 — [CALC] the app (new files)
 **Engineer decisions (2026-12-31):**
 - Design basis: a switch between AASHTO LRFD 10th Ed. and allowable stress with safety factors.
 - Use: temporary or permanent, chosen per project. Permanent adds steel loss, the earthquake, anchor protection and a permanent facing.
