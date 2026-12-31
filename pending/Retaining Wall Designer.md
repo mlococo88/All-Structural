@@ -12,13 +12,6 @@ The tool runs as described until answered; "rec" is the recommendation it follow
 
 ## Open
 
-**PMW, engineer request 2026-12-31: [CALC] add a prefabricated modular block wall as a wall type, by IBC and by AASHTO.** It goes beside "Gravity, mass concrete" (`apps/retaining-wall/gravity.js`), with the same two code modes. Blocks stacked without reinforcement in the soil: large precast blocks, and bins or cribs filled with soil. Walls with reinforcement in the soil are the MSE wall app (`apps/mse-wall/`), not this type. Outline, to confirm in the printed codes before it is built:
-- Geometry: courses (height, depth, setback or batter), block weight and infill, leveling pad, embedment, wider blocks at the base.
-- AASHTO LRFD 10th Ed. Art. 11.11: the wall as a gravity wall, with sliding and eccentricity checked at the base and at every course. Table 11.5.7-1, prefabricated modular walls: bearing 0.55, sliding 1.0 (soil shear), passive 0.50, overall stability by Art. 11.6.3.7 (read in Caltrans' amendments to the 10th Ed., which do not mark these values as changed). To check: the part of the infill that counts against overturning (0.80 is remembered, not read), and the wall friction on a stepped back.
-- IBC (edition of the tool, see RVW-18): §1807.2 retaining walls, soil loads of §1610, safety factor 1.5 against sliding and overturning (§1807.2.3), at the base and at every course; 1.1 with 0.7E (as the tool does now).
-- Block to block: shear and friction from the maker's tests, entered.
-- Track what the abutment calculator would need of it (its pending log), if the pressures or the shared gravity code change.
-
 **RVW, 2026-12-23: deep review of the calculations and graphics (cantilever and gravity wall, ACI / IBC and AASHTO).** The engineer approved fixing the calculation errors first, then the drawings and 3D (2026-12-23); RVW-1 to 10 and γ3 are done (fix log RVWA, RVWB, RVWC), items 11, 12, 14, 17, 28, 30 (RVIR, RVKC, RVK0, RVD4, RVAX, RVPB), and the graphics items 20 to 24 and 29 (RVWG) and 26 (shared-dxf FTIN0). The "Decisions for the engineer" need an answer first (CLAUDE.md §4). [R] = reproduced twice (reviewer and a second run or the code); [1] = one reviewer only. No code books were available: confirm each article before a fix. Lines are of `Retaining Wall Designer.html` on 2026-12-23. The load, stability and member-force arithmetic otherwise agreed with independent calculations.
 
 Decisions for the engineer (not clear errors):
@@ -42,6 +35,7 @@ Decisions for the engineer (not clear errors):
   - PMBW-3 Soil on the steps behind the pressure plane is left out. Published Example 1 counts it (983 against 245 lb/ft); counting it would help sliding and eccentricity.
   - PMBW-4 Extreme Event I keeps the vertical part of the thrust for block walls; the mass-concrete wall neglects it.
   - PMBW-5 No published ACI / IBC (factor of safety) example was compared, only the two AASHTO ones and hand calculations.
+  - PMBW-6 Bins, cribs and gabions are prefabricated modular walls too (Art. 11.11). The tool has blocks only. Add them?
 
 Graphics and drawings:
 - RVW-27 Drawing content to consider: drainage, joints and waterstop details; F1 and F2 at full footing width; larger text and scale; subscripts (H_S, D_F).
