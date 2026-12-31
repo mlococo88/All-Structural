@@ -12,7 +12,7 @@
 (function () {
   'use strict';
   const W = p => window.SharedSteps.work(p), n = (v, d) => window.SharedSteps.n(v, d), PI = Math.PI, sq = Math.sqrt, D2R = PI / 180, E = 29000;
-  const So = () => window.SharedShoringSoil, Wa = () => window.SharedShoringWall, Su = () => window.SharedShoringSupport;
+  const So = () => window.SharedShoringSoil, Wa = () => window.SharedShoringWall, Su = () => window.SharedShoringSupport, Cn = () => window.SharedShoringConnect;
   const f1 = v => n(v, 1), TYPE = { tieback: 'tieback', deadman: 'tie rod and deadman', strut: 'strut', raker: 'raker' };
 
   /* ---------- sections ---------- */
@@ -176,6 +176,12 @@
     return out;
   }
 
+  /* ---------- connections of a support ---------- */
+  function connect(P, v) {
+    const sh = P.kind === 'sheet', loss = P.use === 'perm' ? Math.max(0, P.loss || 0) : 0, s0 = sh ? null : shape(P.pile.type, P.pile.name), s = s0 && loss > 0 ? Su().corrode(s0, 2 * loss) : s0;
+    return Cn().support({ x: v.x, v, T: v.T, sheet: sh, s: P.pile.s, pile: s, Fp: P.pile.Fy, base: Math.max(0.01, (sh ? P.sheet.tf : s ? s.tf : 0.01) - (sh ? 2 * loss : 0)), Fb: sh ? P.sheet.Fy : P.pile.Fy, basis: P.basis, loss, pre: `s${v.i + 1}c` });
+  }
+
   /* ---------- lagging ---------- */
   function lagging(P, p, ps, zp) {
     const L = P.lag, C = P.crit, B = P.basis, s = shape(P.pile.type, P.pile.name), Lc = P.pile.s - (s ? s.bf / 12 : 1), pu = B === 'lrfd' ? p : 1.6 * ps, o = { type: L.type, Lc, p, ps, pu, zp, parts: [] };
@@ -248,7 +254,8 @@
         if (v.wb) { add(G, 'sup', p + 'w.m', 'Wale, flexure', v.wb.m, v.wb.m <= 1 + 1e-9); add(G, 'sup', p + 'w.v', 'Wale, shear', v.wb.v, v.wb.v <= 1 + 1e-9); }
         if (v.a) { const q = v.a; [['t', 'Tendon', q.tendon], ['tt', 'Test load on the tendon', q.test], ['b', 'Bond length', q.bond], ['u', 'Unbonded length', q.unb]].forEach(([k, l, r]) => add(G, 'sup', `${p}a.${k}`, l, r, r <= 1 + 1e-9)); const bad = q.lim.filter(l => !l.ok); add(G, 'sup', p + 'a.zb', bad.length ? 'Anchor layout: ' + bad.map(b => b.t.charAt(0).toLowerCase() + b.t.slice(1)).join('; ') : 'Anchor layout', null, !bad.length, p + 'a.lim'); }
         if (v.d) { add(G, 'sup', p + 'd.s', 'Deadman, soil resistance', v.d.soil, v.d.soil <= 1 + 1e-9); add(G, 'sup', p + 'd.xr', 'Deadman, distance from the wall', v.d.pos, v.d.pos <= 1 + 1e-9); add(G, 'sup', p + 'd.r', 'Tie rod', v.d.rod, v.d.rod <= 1 + 1e-9); add(G, 'sup', p + 'd.e', 'Tie rod near the middle of the pressure on the deadman', v.d.off / v.d.offMax, v.d.off <= v.d.offMax + 1e-9); }
-        if (v.t) add(G, 'sup', p + (v.ss && v.ss.Sx > 0 ? 't.i.i' : 't.c.c'), x.type === 'raker' ? 'Raker' : 'Strut', v.t.r, v.t.ok); return v; });
+        if (v.t) add(G, 'sup', p + (v.ss && v.ss.Sx > 0 ? 't.i.i' : 't.c.c'), x.type === 'raker' ? 'Raker' : 'Strut', v.t.r, v.t.ok);
+        if (P.conn && !v.bad && T > 0) { v.cn = connect(P, v); v.cn.checks.forEach(c => add(G, 'sup', c.step || p + '.T', c.label, c.r, c.ok, c.id)); } return v; });
       /* lagging: the largest pressure above the excavation, any stage */
       if (!sh) { const pk = L => { let v = 0, z = 0; L.forEach(a => a.q.r.N.forEach(s => { if (s.b > a.st.H + 1e-9) return; [[s.p, s.a], [s.q, s.b]].forEach(([p, d]) => { if (p / P.pile.s > v) { v = p / P.pile.s; z = d; } }); })); return { v, z }; }, a = pk(des), b = pk(srv); res.lag = lagging(P, a.v, b.v, a.z); res.lag.parts.forEach(q => add('Lagging', 'lag', { timber: 'lt.b', plate: 'lp.b', conc: 'lc.b', studs: 'ld.s' }[q.id], q.label, q.d.r, q.d.ok, 'lag.' + q.id)); res.lag.parts.filter(q => q.id === 'timber').forEach(q => { const b = q.d.tb; add('Lagging', 'lag', b && b.t != null ? 'lt.t' : '', !b ? 'Timber thickness, FHWA table: soil to choose' : b.t == null ? `Timber thickness, FHWA table: ${b.why}` : 'Timber thickness, FHWA table', b && b.t != null ? b.r : null, !b ? null : b.t == null ? false : b.ok, 'lag.table'); });
         if (P.use === 'perm' && P.lag.type === 'timber') add('Lagging', 'lag', '', 'Permanent wall: timber lagging needs a permanent facing', null, false, 'lag.perm'); }
