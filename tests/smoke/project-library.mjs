@@ -249,6 +249,12 @@ export const TOOLS = {
     ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.GRSApp && window.GRSApp.pb, null, { timeout: 60000 }),
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
   },
+  stconn: {
+    // Steel Connection Design (apps/steel-connection, 2026-12-31): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/steel-connection.mjs.
+    file: 'apps/steel-connection/index.html', list: 'stconn.projects.v1', auto: 'stconn.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.SCApp && window.SCApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
   shsheet: {
     // Sheet Pile Wall Design (apps/sheet-pile-wall, 2026-12-31): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/shoring-walls.mjs.
     file: 'apps/sheet-pile-wall/index.html', list: 'spwall.projects.v1', auto: 'spwall.project.current', noRun: true,

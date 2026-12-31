@@ -238,3 +238,9 @@
 - **Before:** no rows. **After:** two rows like the others: links `apps/sheet-pile-wall/index.html` and `apps/soldier-pile-wall/index.html`, log buttons `data-log="sheet-pile-wall"` and `data-log="soldier-pile-wall"`, search words "shoring", "tieback", "waler", "deadman" and others.
 - **Check case:** type "waler" in the filter: only these two tools are left.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool shsheet,shsoldier`.
+
+## 2026-12-31 — PR #2313: https://github.com/mlococo88/All-Structural/pull/2313 — Steel Connection Design: card for the new app   [navigation only]
+- **Where:** `tools.html`, section "Members and connections", after the Steel Beam Design row (anchor `data-log="Steel Beam Design - AISC 15th"`).
+- **Before:** no row. **After:** a row like the others: link `apps/steel-connection/index.html`, name "Steel Connection Design", hint "Shear and moment, in development", log button `data-log="steel-connection"`, search words "shear tab", "double angle", "end plate" and others.
+- **Check case:** type "doubler" in the filter: only this tool is left. Its log button opens `pending/steel-connection.md`.
+- **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool stconn`.
