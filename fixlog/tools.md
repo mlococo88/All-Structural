@@ -248,3 +248,9 @@
 ## 2026-12-31 — PR: claude/upbeat-keller-whft5i — Pile Designer: card opens the folder app (PDFA)   [navigation only]
 - **Where:** `tools.html`, the Pile Designer row. **Before:** `href="Pile%20Designer.html"`, `data-log="Pile Designer"`. **After:** `href="apps/pile-designer/index.html"`, `data-log="pile-designer"`.
 - **Check case:** the card opens the app; its log button opens `pending/pile-designer.md`. **How verified:** `tests/smoke/home-page.mjs`.
+
+## 2026-12-31 — [#2325](https://github.com/mlococo88/All-Structural/pull/2325) — MSE Wall Design: card for the new app   [navigation only]
+- **Where:** `tools.html`, section "Foundations and walls", after the Soldier Pile Wall Design row (anchor `data-log="soldier-pile-wall"`).
+- **Before:** no row. **After:** a row like the others: link `apps/mse-wall/index.html`, name "MSE Wall Design", hint "Strips and geogrids, in development", log button `data-log="mse-wall"`, search words "mechanically stabilized earth", "geogrid", "modular block" and others.
+- **Check case:** type "geotextile" in the filter: only this tool is left. Its log button opens `pending/mse-wall.md`.
+- **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool msewall`.

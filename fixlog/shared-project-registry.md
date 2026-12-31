@@ -139,3 +139,7 @@ Loaded by: see `shared/README.md` (row `project-registry.js`). Tests: `node test
 ## 2026-12-31 — PR: claude/upbeat-keller-whft5i — Pile Designer (`pile-designer`): its page is now the folder app (PDFA)   [link only]
 - **Where:** `TOOLS`, the `pile-designer` entry. **Before:** `href: 'Pile%20Designer.html'`. **After:** `href: 'apps/pile-designer/index.html', def: 'apps/pile-designer/ui/library.js'` (`def` = the file that holds the list's code, read only by the test).
 - **Saved data:** none changed (same key `micropile_lrfd_index_v1`). **Loaded by:** `tools.html`. **Check:** `tests/engine/project-registry.test.mjs`, `tests/smoke/home-projects.mjs`.
+
+## 2026-12-31 — [#2325](https://github.com/mlococo88/All-Structural/pull/2325) — MSE Wall Design (`mse-wall`): entry for the new app   [list only; no existing entry changed]
+- **Where:** `TOOLS`, after the `steel-connection` entry. **Before:** no entry. **After:** `{ tool: 'mse-wall', label: 'MSE Wall Design', name: 'MSE Wall Design', href: 'apps/mse-wall/index.html', def: 'apps/mse-wall/ui/app.js', key: 'msewall.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'mse-wall.project', version: 1, project: i }) }` (the app's own mapStore options and ctx.cloud).
+- **Saved data:** none changed. **Loaded by:** `tools.html` (home page Saved projects). **Check:** a project saved in the app is listed on the home page with the same name and saved time (tests/smoke/home-projects.mjs, home-sync.mjs `--tool msewall`; tests/engine/project-registry.test.mjs).

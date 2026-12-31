@@ -35,6 +35,7 @@ Decisions for the engineer (not clear errors):
   - PMBW-3 Soil on the steps behind the pressure plane is left out. Published Example 1 counts it (983 against 245 lb/ft); counting it would help sliding and eccentricity.
   - PMBW-4 Extreme Event I keeps the vertical part of the thrust for block walls; the mass-concrete wall neglects it.
   - PMBW-5 No published ACI / IBC (factor of safety) example was compared, only the two AASHTO ones and hand calculations.
+  - PMBW-6 Bins, cribs and gabions are prefabricated modular walls too (Art. 11.11). The tool has blocks only. Add them?
 
 Graphics and drawings:
 - RVW-27 Drawing content to consider: drainage, joints and waterstop details; F1 and F2 at full footing width; larger text and scale; subscripts (H_S, D_F).
