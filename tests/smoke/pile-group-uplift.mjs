@@ -27,7 +27,7 @@ export async function openPile(saved) {
   const text = () => p.evaluate(() => document.body.innerText);
   const report = async () => { await p.evaluate(() => window.__pdSetOutTab('report')); await p.waitForSelector('#pd-report-tab .rp-doc .rp-step', { timeout: 120000 }); await p.waitForTimeout(3500);
     return p.evaluate(() => { const d = document.querySelector('#pd-report-tab .rp-doc'); return { t: d.textContent, bad: (d.textContent.match(/\?\?|\[\[|NaN|undefined/g) || []).length }; }); };
-  const tab = async t => { await p.evaluate(x => window.__pdSetOutTab(x), t); await p.waitForTimeout(1200); };
+  const tab = async t => { await p.evaluate(x => window.__pdSetOutTab(x), t); await p.waitForTimeout(300); await p.evaluate(() => window.__pdSetOutSub('all')); await p.waitForTimeout(1200); };   // PDSB: the view All of the tab
   const all = () => p.evaluate(() => document.body.textContent);
   const module = async re => { await p.evaluate(x => { const b = [...document.querySelectorAll('button')].find(q => new RegExp(x).test(q.textContent.trim())); if (!b) throw new Error('no module ' + x); b.click(); }, re.source); await p.waitForTimeout(900); };   // opens a results module
   return { b, p, errs, text, all, report, tab, module, KEY };
