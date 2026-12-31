@@ -17,6 +17,9 @@
   const subs = {}, on = (ev, fn) => { (subs[ev] || (subs[ev] = [])).push(fn); }, emit = (ev, a) => (subs[ev] || []).forEach(f => { try { f(a); } catch (e) { console.error(e); } });
   const inTabs = [], outTabs = [];
   function calc() { if (fresh) return R; fresh = true; try { R = G.run(P); RE = ''; } catch (e) { console.error(e); R = null; RE = e.message || String(e); } return R; }
+  /* every design section with its design: [{ i, name, open, P, r }]; r null when it cannot be worked. The ones not open are worked once per change of theirs */
+  let cache = new Map(); function sections() { const c = new Map(), L = M.sections(P).map(s => { if (s.open) return Object.assign(s, { r: calc() }); const k = JSON.stringify(s.P); let r = cache.get(k); if (r === undefined) { try { r = G.run(s.P); } catch (e) { console.error(e); r = null; } } c.set(k, r); return Object.assign(s, { r }); }); cache = c; return L; }
+  function section(i) { if (P.secs[i] && i !== P.at) { M.openSection(P, i); if (H) H.record(); changed('project'); } }
   function autosave() {
     if (!store) return; const ok = M.save(LS, P);
     if (!ok && !autoFailed) notice('Autosave failed: this browser\'s storage is full or blocked. Use Save or Export JSON to keep the project.', 'err');
@@ -49,7 +52,7 @@
   function shell() {
     $('app').innerHTML = `<header id="hdr"><div class="titleRow"><div><h1>${esc(M.name)}</h1><div class="byline"><span id="byCode"></span> <span id="saveState" aria-live="polite"></span></div><a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a></div>
       <div id="hdrBtns"><span id="hdrUR"><button type="button" id="bUndo" title="Undo the last input change (Ctrl+Z)" disabled>Undo</button><button type="button" id="bRedo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>Redo</button><button type="button" id="bGear" title="Load factors, resistance factors and limits" aria-label="Factors and limits">&#9881;</button></span><input type="file" id="fImport" accept=".json,application/json" hidden></div></div></header>
-      <div id="main"><aside id="dash" aria-label="Check summary"></aside><aside id="inputPanel" aria-label="Inputs"><div class="inTabs" role="tablist" id="inTabs"></div><div id="inPanes"></div></aside>
+      <div id="main"><aside id="dash" aria-label="Check summary"></aside><aside id="inputPanel" aria-label="Inputs"><div id="secBar"></div><div class="inTabs" role="tablist" id="inTabs"></div><div id="inPanes"></div></aside>
       <div id="split" role="separator" aria-orientation="vertical" aria-label="Width of the input and output panels" tabindex="0" title="Drag to change the width of the panels; double-click to reset"></div>
       <main id="outputPanel"><div id="tabBar" role="tablist"></div><div id="issues" role="alert"></div><div id="notices" role="status" aria-live="polite"></div><div id="out"></div></main></div>
       <footer id="appFoot"><span>Units: kip, ft, ksf, in</span><span>Design aid — independent verification by a licensed engineer required</span></footer>`;
@@ -61,11 +64,11 @@
     const mk = (t, b0, host, bk, pk, show) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset[bk] = t.id; b.textContent = t.label; b.onclick = () => show(t.id); b0.appendChild(b); const p = document.createElement('div'); p.dataset[pk] = t.id; p.setAttribute('role', 'tabpanel'); p.hidden = true; host.appendChild(p); t.el = p; };
     inTabs.forEach(t => mk(t, $('inTabs'), $('inPanes'), 'itab', 'pane', showITab)); outTabs.forEach(t => mk(t, $('tabBar'), $('out'), 'otab', 'opane', showOTab)); inTabs.concat(outTabs).forEach(t => t.build && t.build(t.el));
     if (window.SharedProjects) { H = window.SharedProjects.history({ get: () => M.inputsText(P), set: t => { P = M.normalize(JSON.parse(t)); changed('project'); } }); if (window.SharedProjectsUI) window.SharedProjectsUI.undoRedo(H, { undo: $('bUndo'), redo: $('bRedo') }); }
-    document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); const [k, id, st] = a.dataset.go.split('|'); if (k === 'in') showITab(id); else go(id, st); });
+    document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); const [k, id, st, i] = a.dataset.go.split('|'); if (i) section(+i); if (k === 'in') showITab(id); else go(id, st); });
     byline(); emit('ready'); showITab(ui.itab); emit('project'); showOTab(ui.otab); if (H) H.reset();
     if (window.SharedPopout) { window.SharedPopout.tabs({ bar: $('tabBar'), tab: 'button[data-otab]', key: b => b.dataset.otab }); window.SharedPopout.init({ tool: M.name, keys: [M.KEYS.current], hide: '#hdr,#appFoot,#inputPanel,#dash,#split', banner: { before: $('main') } }); }
   }
-  const api = { start, on, emit, update, loadProject, notice, inTab, outTab, showITab, showOTab, go, link, refresh, esc, $, saveUi, setOpen, pb: null, M, kind,
+  const api = { start, on, emit, update, loadProject, sections, section, notice, inTab, outTab, showITab, showOTab, go, link, refresh, esc, $, saveUi, setOpen, pb: null, M, kind,
     get P() { return P; }, get res() { return calc(); }, get resErr() { return RE; }, get ui() { return ui; }, get openName() { return openName; }, get LS() { return LS; }, get store() { return store; } };
   window.SharedShoringApp = api;
 
@@ -85,10 +88,19 @@
   inTab({ id: 'proj', label: 'Project', build: p => {
     el = p; p.innerHTML = `<div class="sec"><div class="secHead">Save and open</div><div class="secBody" id="pbHost"></div></div>
       <div class="sec"><div class="secHead">Title block</div><div class="secBody">${TB.map(([k, l]) => `<div class="fRow"><label for="tb_${k}" style="min-width:110px">${l}</label><input type="text" id="tb_${k}" data-tb="${k}"></div>`).join('')}</div></div>
+      <div class="sec"><div class="secHead">Design sections</div><div class="secBody" id="secHost"></div></div>
       <div class="sec"><div class="secHead">Notes</div><div class="secBody"><textarea id="prjNotes" aria-label="Project notes"></textarea><p class="note">Printed in the Report.</p></div></div>`;
-    p.addEventListener('change', e => { const t = e.target; if (t.dataset.tb) update(q => { q.title[t.dataset.tb] = t.value; }, 'title'); else if (t.id === 'prjNotes') update(q => { q.notes = t.value; }, 'notes'); }); $('fImport').addEventListener('change', onImport);
+    p.addEventListener('change', e => { const t = e.target; if (t.dataset.tb) update(q => { q.title[t.dataset.tb] = t.value; }, 'title'); else if (t.id === 'prjNotes') update(q => { q.notes = t.value; }, 'notes'); else if (t.dataset.secn) { const v = t.value.trim(), q = P.secs[+t.dataset.secn]; t.value = v || q.name; if (v && v !== q.name) update(() => { q.name = v; }, 'section'); } });
+    p.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.secadd) { M.addSection(P); if (H) H.record(); changed('project'); } else if (d.secdel) { M.dropSection(P, +d.secdel); if (H) H.record(); changed('project'); } else if (d.secopen) section(+d.secopen); }); $('fImport').addEventListener('change', onImport);
   } });
-  on('project', fill);
+  /* the design sections: the list on the Project tab, and the choice above the input tabs when there is more than one */
+  const worst = r => (r ? r.checks.reduce((m, c) => (c.ratio != null && c.ratio > m ? c.ratio : m), 0) : null), res = r => { const v = r ? G.verdict(r) : { c: 'fail', t: 'Not worked' }; return `<span class="st st-${v.c}">${{ pass: 'OK', fail: 'NG', open: 'Not entered' }[v.c]}</span>`; };
+  function secs(renamed) {   // renamed: only the names changed, so the list is left as it is and a click or a Tab after the edit is not lost
+    const L = P.secs, n = L.length, bar = $('secBar'); bar.innerHTML = n ? `<label for="secSel">Design section</label><select id="secSel">${L.map((s, i) => `<option value="${i}"${i === P.at ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''; if (n) $('secSel').onchange = e => section(+e.target.value);
+    if (renamed) return; $('secHost').innerHTML = (n ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Name</th><th>Excavation, ft</th><th>Largest D/C</th><th>Result</th><th></th></tr></thead><tbody>${sections().map(s => { const w = worst(s.r); return `<tr${s.open ? ' class="sub"' : ''}><td><input type="text" data-secn="${s.i}" aria-label="Name of section ${s.i + 1}" value="${esc(s.name)}" style="width:100%;min-width:90px"></td><td class="n">${s.P.geom.H.toFixed(1)}</td><td class="n">${w == null ? '' : isFinite(w) ? w.toFixed(2) : 'none'}</td><td>${res(s.r)}</td><td>${s.open ? 'shown' : `<button type="button" data-secopen="${s.i}">Open</button>`} <button type="button" data-secdel="${s.i}">Remove</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="note">One design section. Add another where the depth, the soil or the loads change along the wall.</p>')
+      + `<div class="rowBtns"><button type="button" data-secadd="1">Add a section</button></div>${n ? '<p class="note">Each section has its own excavation, soil, loads, wall, supports and lagging. The design basis, the load and resistance factors, the steel loss, the connections switch, the title block and the notes are the same for all. The step from one section to the next, and corners, are not worked.</p>' : '<p class="note">The new one starts as a copy of this one.</p>'}`;
+  }
+  on('project', () => { fill(); secs(); }); on('change', a => secs(a && a.kind === 'section'));
   on('ready', () => {
     const SP = window.SharedProjects, UI = window.SharedProjectsUI; if (!SP || !UI) return; const ms = SP.mapStore(LS, LIST.key, { time: i => i && i.savedAt || null, sort: 'saved' });
     const cloud = store && window.SharedGitHubSync ? { cloud: LIST.cloud } : {};
@@ -104,7 +116,7 @@
     const r = calc(); $('issues').innerHTML = r && r.issues.length ? `<div class="alert err"><b>The inputs do not agree, so the results are not valid yet.</b> ${r.issues.map(esc).join(' ')}</div>` : ''; if (r && r.cautions.length) $('issues').innerHTML += `<div class="alert warn"><b>Check this.</b> ${r.cautions.map(esc).join(' ')}</div>`;
     const d = $('dash'), coll = !!ui.coll; document.body.classList.toggle('dashColl', coll); const head = `<div class="dHead"><button type="button" id="dashT" aria-expanded="${!coll}" title="${coll ? 'Show' : 'Shrink'} the check summary">${coll ? '»' : '«'}</button><h2>Check summary</h2></div>`;
     if (!r) { d.innerHTML = head + `<div class="dBody"><div class="alert err">Not worked: ${esc(RE)}</div></div>`; return; } const v = G.verdict(r); let g = '';
-    d.innerHTML = head + `<div class="dBody"><div class="verd ${v.c}" style="font-size:9pt;padding:5px 8px">${esc(v.t)}</div>${api.sizeButton ? api.sizeButton(r, 'width:100%;margin:0 0 6px') : ''}${G.rows(r).map(c => { const h = c.group !== g ? `<div class="dGrp">${esc(c.group)}</div>` : ''; g = c.group; return `${h}<a href="#" class="dChip st-${c.st}" data-go="${link(c)}" title="${esc(c.label)}"><span class="dNm">${esc(c.label)}</span><span class="dVal">${ratio(c)}</span></a>`; }).join('')}<p class="note">Ratio = demand / capacity. Click a check to see it worked.</p></div>`;
+    d.innerHTML = head + `<div class="dBody"><div class="verd ${v.c}" style="font-size:9pt;padding:5px 8px">${esc(v.t)}</div>${P.secs.length ? `<div class="dGrp">${esc(P.secs[P.at].name)} is shown. The others</div>${sections().filter(s => !s.open).map(s => { const q = s.r ? G.verdict(s.r) : { c: 'fail', t: 'Not worked' }, w = worst(s.r); return `<a href="#" class="dChip st-${q.c}" data-go="out|sum||${s.i}" title="${esc(q.t)}"><span class="dNm">${esc(s.name)}</span><span class="dVal">${w == null || q.c === 'fail' && w <= 1 ? 'NG' : isFinite(w) ? w.toFixed(2) : 'NG'}</span></a>`; }).join('')}` : ''}${api.sizeButton ? api.sizeButton(r, 'width:100%;margin:0 0 6px') : ''}${G.rows(r).map(c => { const h = c.group !== g ? `<div class="dGrp">${esc(c.group)}</div>` : ''; g = c.group; return `${h}<a href="#" class="dChip st-${c.st}" data-go="${link(c)}" title="${esc(c.label)}"><span class="dNm">${esc(c.label)}</span><span class="dVal">${ratio(c)}</span></a>`; }).join('')}<p class="note">Ratio = demand / capacity. Click a check to see it worked.</p></div>`;
   }
   function split() {
     const s = $('split'), m = $('main'), ip = $('inputPanel'), set = v => { ui.split = v; if (v) m.style.setProperty('--gsIn', v.toFixed(4)); else m.style.removeProperty('--gsIn'); }; if (ui.split > 0.1 && ui.split < 0.8) set(ui.split);

@@ -53,8 +53,21 @@ test('the saved project: a round trip, an old or damaged one, one key family for
   KINDS.forEach(k => { const M = of(k), P = make(k, 'levels'), st = new Map(), LS = { getItem: q => (st.has(q) ? st.get(q) : null), setItem: (q, v) => st.set(q, String(v)), removeItem: q => st.delete(q) }; P.title.name = 'A';
     assert.deepEqual(J(M.normalize(J(P))), J(P)); assert.deepEqual(J(M.fromFile(J(M.toFile(P))).project), J(P)); assert.throws(() => M.fromFile({ format: 'other' })); assert.ok(M.save(LS, P)); assert.deepEqual(J(M.load(LS).project), J(P));
     Object.values(M.KEYS).forEach(q => assert.ok(q.startsWith(k === 'sheet' ? 'spwall.' : 'soldierwall.'), q)); LS.setItem(M.KEYS.current, '{bad'); const r = M.load(LS); assert.equal(r.unreadable, true); assert.equal(st.get(M.KEYS.unreadable), '{bad');
-    assert.deepEqual(J(M.normalize({ geom: { H: 'x' }, sup: 3, soil: null, basis: 'zz' })), J(Object.assign(M.defaults(), { conn: false })));
+    assert.deepEqual(J(M.normalize({ geom: { H: 'x' }, sup: 3, soil: null, basis: 'zz' })), J(Object.assign(M.defaults(), { conn: false, spr: { on: false, ka: 1 } })));
     const old = J(M.defaults()); delete old.conn; old.sup.forEach(q => { delete q.con; delete q.ws.gap; }); const o = M.normalize(old), g = D.run(o), f = D.run(M.defaults()); assert.equal(o.conn, false, 'a project saved before the connections opens with them off'); assert.ok(!g.checks.some(c => /^s1c/.test(c.id)) && f.checks.some(c => /^s1c/.test(c.id))); g.checks.forEach(c => assert.equal(c.ratio, f.checks.find(q => q.id === c.id).ratio, c.id)); const O = of(k === 'sheet' ? 'soldier' : 'sheet'); assert.throws(() => O.fromFile(J(M.toFile(P))), 'a file of the other wall is refused'); });
+});
+
+test('design sections: one project, several walls; each is the same design as on its own', () => {
+  KINDS.forEach(k => {
+    const M = of(k), P = M.defaults(), one = JSON.stringify(M.defaults()), old = J(P); delete old.secs; delete old.at; assert.equal(JSON.stringify(M.normalize(old)), one, 'a project saved before opens as one section'); assert.equal(M.sections(P).length, 1); assert.equal(M.sections(P)[0].P, P);
+    M.addSection(P); assert.deepEqual(J(P.secs.map(s => [s.name, !!s.d])), [['Section 1', true], ['Section 2', false]]); V.clay(P, M); P.geom.H = 24; P.secs[1].name = 'Deep end'; M.addSection(P); V.cantilever(P, M); P.crit.phiP = 0.7; assert.equal(P.at, 2);
+    const own = v => { const Q = M.defaults(); v(Q); Q.crit.phiP = 0.7; return Q; }, alone = [own(() => {}), own(Q => { V.clay(Q, M); Q.geom.H = 24; }), own(Q => { V.clay(Q, M); Q.geom.H = 24; V.cantilever(Q, M); })], num = r => JSON.stringify([r.checks, r.dem.steps, r.em.steps]);
+    const check = (X, at) => M.sections(X).forEach((s, i) => assert.equal(num(D.run(s.P)), num(D.run(alone[i])), `${k} ${at}, ${s.name}`)); check(P, 'as built'); M.openSection(P, 0); assert.equal(P.geom.H, 18); check(P, 'another one open'); const F = M.fromFile(J(M.toFile(P))).project; assert.equal(JSON.stringify(F), JSON.stringify(P), 'file'); check(F, 'from its file');
+    const L = M.sections(P).map(s => ({ ...s, r: D.run(s.P) })), m = R.model(L), d = W.SharedReport.build(m), t = W.SharedReport.text(d); assert.deepEqual(J(d.unresolved), []); assert.deepEqual(J([...d.dup]), []); assert.ok(!/NaN|undefined|\[\[/.test(t)); assert.match(t, /Deep end: Wall analysis/); assert.ok(m.sections.filter(s => /Nomenclature/.test(s.title)).length === 1 && /@1:in:soil/.test(JSON.stringify(m)));
+    const B = W.SharedShoringDraw.build(L, { paper: 'D' }), v = W.SharedDxf.validate(B.D.toDXF()); assert.ok(v.ok, v.errors[0]); assert.equal(B.sheets.length, 9); assert.equal(new Set(B.sheets.map(s => s.id)).size, 9); assert.match(B.D.toDXF(), /DEEP END: ELEVATION/); assert.match(B.D.toDXF(), /SHEET S[PL]W-9 OF 9/);
+    M.dropSection(P, 0); assert.deepEqual(J([P.at, P.geom.H, P.secs.map(s => s.name)]), [0, 24, ['Deep end', 'Section 3']]); M.dropSection(P, 1); assert.deepEqual(J([P.secs, P.at, P.geom.H]), [[], 0, 24]);
+    const bad = M.normalize({ ...J(F), at: 9 }); assert.equal(bad.at, 0); assert.equal(M.normalize({ ...J(F), secs: [{ name: 'A' }, 7, { name: 'B' }] }).secs.length, 0, 'a section with no data is left out');
+  });
 });
 
 test('both pages load the same files, and every file exists', () => {

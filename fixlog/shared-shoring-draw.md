@@ -29,3 +29,13 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** the braces in the section of a stage; the general notes.
 - **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2324: https://github.com/mlococo88/All-Structural/pull/2324 — several design sections in one project
+- **What:** `build` takes one design or a list: three sheets per section, numbered through.
+- **Provision, check case:** no calculation changed. `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2324: https://github.com/mlococo88/All-Structural/pull/2324 — [CALC] deflection on soil springs, stage by stage
+- **What:** `figSprings`; the deflection chart is as deep as the wall.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.

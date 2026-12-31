@@ -63,7 +63,7 @@
     return { sl, Fcr, Pn, Pc, r: c.r, ok: c.ok && sl <= 200, steps: w.steps };
   }
   /* interaction of compression and flexure, AISC 360-16 H1.1 */
-  function interact(pr, mr, pre) { const w = W(pre || 'in'), hi = pr >= 0.2, v = hi ? pr + 8 / 9 * mr : pr / 2 + mr; w.add({ id: 'i', label: 'Compression and flexure together', sym: 'D/C', eq: hi ? '\\frac{P_{r}}{P_{c}} + \\frac{8}{9}\\frac{M_{r}}{M_{c}}' : '\\frac{P_{r}}{2 P_{c}} + \\frac{M_{r}}{M_{c}}', sub: hi ? `${n(pr, 3)} + \\frac{8}{9}(${n(mr, 3)})` : `\\frac{${n(pr, 3)}}{2} + ${n(mr, 3)}`, value: v, unit: '', d: 2, ref: hi ? 'AISC 360-16 Eq. H1-1a' : 'AISC 360-16 Eq. H1-1b', ok: v <= 1 + 1e-9, ratio: true }); return { r: v, ok: v <= 1 + 1e-9, steps: w.steps }; }
+  function interact(pr, mr, pre) { const w = W(pre || 'in'), hi = pr >= 0.2, no = !isFinite(mr), m = no ? '\\infty' : n(mr, 3), v = hi ? pr + 8 / 9 * mr : pr / 2 + mr; w.add({ id: 'i', label: 'Compression and flexure together', sym: 'D/C', eq: hi ? '\\frac{P_{r}}{P_{c}} + \\frac{8}{9}\\frac{M_{r}}{M_{c}}' : '\\frac{P_{r}}{2 P_{c}} + \\frac{M_{r}}{M_{c}}', sub: hi ? `${n(pr, 3)} + \\frac{8}{9}(${m})` : `\\frac{${n(pr, 3)}}{2} + ${m}`, value: v, unit: '', d: 2, ref: hi ? 'AISC 360-16 Eq. H1-1a' : 'AISC 360-16 Eq. H1-1b', ok: v <= 1 + 1e-9, ratio: true, note: no ? 'α P reaches the buckling load P_e1, so B_1 has no limit: the member buckles' : undefined }); return { r: v, ok: v <= 1 + 1e-9, steps: w.steps }; }
 
   /* ---------- wale ---------- */
   /* demands: o.kind 'line' (sheet piles: T kip/ft on the wale, supports L ft apart): M = T L2/10, V = 0.6 T L (continuous over three or more spans);

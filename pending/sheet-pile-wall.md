@@ -18,12 +18,12 @@ Open items, decisions for the engineer and notes from other chats for `apps/shee
 - Check one design by hand or against another program before relying on the app. The home page says "in development" until then.
 - Railroad limits: they are taken from the Caltrans manual's summary of the BNSF/UPRR guidelines (December 2021). Check them against the railroad's current edition before a submittal.
 - Open the DXF in AutoCAD or MicroStation: layers, text sizes and scale.
+- Deflection on soil springs: compare one wall with measurements or another program (p-y) before relying on it next to a track or a building.
 
 ## Open
 
 - **Sheet pile sizes:** PZC and PZ 35 / PZ 40 only. Other makers' shapes are entered by hand (Wall tab).
 - Not designed here (stated in the app): anchor heads and wedges, bolts, splices, the separators between the channels of a wale, bending of a flange under a bracket, an anchor through a wale of one shape or straight on a soldier pile, the deadman's concrete, driving, ground settlement, dewatering, and the slope stability analysis itself (its safety factor is entered).
-- The wall is worked as statically determinate. A beam on soil springs (p-y) is not offered.
 
 ## Notes from other chats
 

@@ -1,6 +1,9 @@
 // shared/shoring-support.js (window.SharedShoringSupport): members and supports, against hand calculations and AISC Manual (15th Ed.) table values.
 import assert from 'node:assert/strict';
-import { test, loadShared } from './harness.mjs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { test, loadShared, ROOT } from './harness.mjs';
+const katex = createRequire(import.meta.url)(path.join(ROOT, 'tests/libs/katex@0.16.9/dist/katex.min.js'));
 
 const C0 = loadShared('steps.js', 'aisc-w.js', 'aisc-hp-c.js', 'shoring-support.js'), U = C0.SharedShoringSupport, WS = n => ({ type: 'W', ...C0.SharedAiscW.get(n) }), HP = n => C0.SharedAiscHpC.get(n);
 const C = { phiF: 0.9, phiB: 0.9, phiV: 1, phiC: 0.9, omB: 1.67, omV: 1.5, omC: 1.67, phiT: 0.8, phiTb: 0.9, fT: 0.6, phiBond: 1, fsBond: 2, test: 1.33, tMax: 0.8, phiP: 0.75, fsP: 1.5 };
@@ -39,6 +42,13 @@ test('deadman, strut, raker', () => {
   const d = clean(U.deadman({ R: 25, z: 4.33, h1: 2, h2: 6, L: 8, sx: 10, x: 40, H: 15, De: 8, g: 120, phi: 30, Ka: 1 / 3, Kp: 3, Fy: 50, d: 1.25, basis: 'asd', C })); near(d.Pc, 27.31, 0.01, 'soil'); near(d.xr, 23 * Math.tan(Math.PI / 6) + 6 * Math.sqrt(3), 1e-9, 'distance'); near(d.off, 0.003, 0.01, 'rod at the middle of the pressure'); near(d.rod, 25 / (50 * 1.2272 / 1.67), 1e-3, 'rod');
   const s = clean(U.strut({ R: 150, len: 30, s: { A: 16.1, r: 4.38, Sx: 48.4 }, w: 0.055, Fy: 42, basis: 'asd', C })); near(s.sl, 82.2, 0.05, 'KL/r'); assert.ok(s.r > 150 / 16.1 / 42 * 1.67, 'more than the crushing ratio');
   const k = clean(U.strut({ R: 60, ang: 45, len: 20, s: { A: 14.4, r: 2.5 }, Fy: 50, basis: 'asd', C, qb: 4 })); near(k.P, 84.85, 0.01, 'raker'); near(k.Ab, 21.2, 0.05, 'block');
+});
+
+test('a strut or wall loaded past its buckling load: not met, and its worked line still reads as an equation', () => {
+  // 30 ft, A 16.1, r 2: Pe1 = pi^2 (29000)(16.1)(2^2)/360^2 = 142 kip, less than the load of 200 kip: B1 has no limit
+  ['lrfd', 'asd'].forEach(basis => { const s = U.strut({ R: 200, len: 30, s: { A: 16.1, r: 2, Sx: 48.4 }, w: 0.055, Fy: 50, basis, C }), i = s.steps.find(q => /i\.i$/.test(q.id)); assert.equal(s.ok, false); assert.equal(s.r, Infinity); assert.equal(i.ok, false); assert.match(i.note, /buckles/);
+    s.steps.forEach(q => [q.sym, q.eq, q.sub].forEach(t => assert.doesNotThrow(() => katex.renderToString(t || '', { ...C0.SharedSteps.katexOpt, throwOnError: true, strict: 'error' }), q.id + ' ' + t))); });
+  const a = U.interact(0.5, 0.4, 'x').steps[0]; assert.equal(a.sub, '0.500 + \\frac{8}{9}(0.400)'); assert.ok(!a.note);
 });
 
 test('lagging: timber, steel, concrete', () => {
