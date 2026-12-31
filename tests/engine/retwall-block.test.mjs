@@ -88,6 +88,13 @@ test('seismic: thrust inclined at δ plus the plane, inertia of blocks, infill a
   near(r.lr.ee1.eLim, 3.5 / 3, 1e-9, 'limit at γ_EQ = 0'); const q = HC({ kh: 0.1, mode: 'ACI' }); assert.ok(q.checks.slidingPE && q.checks.jtSX); near(L(q, 'dPE').H, q.base.S.dPE * cos(q.base.inc), 1e-9, 'ΔP_E,h');
   const e = r.jt.rows[0].cs.find(c => /P_AE \+ 0\.5P_IR/.test(c.k)); assert.equal(e.phi, 1); near(e.lim, r.jt.rows[0].J.b / 3, 1e-9, 'joint limit');
 });
+test('Extreme Event I bearing: with and without the live-load surcharge on the top block, the larger pressure', () => {
+  // five solid courses 54 x 18 x 48 in of 4050 lb, no setback, no friction, no pad: B 4.5 ft, H 7.5 ft, W = 5062.5 lb/ft at 2.25 ft; φ 30°, h_eq 2 ft (240 psf), k_h 0.1, γ_EQ 1
+  // P_A = (1/3)(120)(7.5²)/2 = 1125 at 2.5 ft; LS = 240(7.5)/3 = 600 at 3.75 ft; P_IR = 506.25 at 3.75 ft; M_o = 2812.5 + 2250 + 1898.4 = 6960.9 lb-ft/ft for P_A + P_IR
+  const E = top => ok({ kh: 0.1 }, { G: [T(5, 54, 18, 48, 4050, 0, 0)], dm: 'zero', top }, { ll_surcharge: true, heq: 2, gamma_eq: 1 }).lr.ee1.cs[1];
+  const q = V => { const e = 6960.9375 / V; return V / (4.5 - 2 * e); };   // without: e 1.375, B′ 1.75 ft, q 2893 psf; with 240(4.5) = 1080 lb/ft more: e 1.133, B′ 2.234 ft, q 2750 psf
+  near(q(5062.5), 2892.9, 0.1, 'without'); near(q(6142.5), 2750.1, 0.1, 'with'); near(E(true).q.q, q(5062.5), 0.01, 'the larger'); near(E(false).q.q, q(5062.5), 0.01, 'no surcharge on top');
+});
 test('water: saturated infill and soil, uplift at the base and in the joints below water, vertical part on the plane', () => {
   const G = [T(6, 60, 18, 48, 1800, 12, 1)], r = ok({ water: { on: true, d: 5 } }, { G }), u = L(r, 'WAu'), h = L(r, 'WAh'); near(u.V, -62.4 * 4 * 5, 1e-9, 'base uplift'); near(h.H, 31.2 * 16, 1e-9, 'P_w'); near(h.V, 31.2 * 16 * -5 / 108, 1e-9, 'lifts on a plane that leans into the backfill');
   const j = r.jt.rows[0]; near(L(j.p, 'WAu').V, -62.4 * 2.5 * j.J.b, 1e-9, 'joint uplift'); near(L(r, 'fill').V, 3 * (110 * 3.5 + 130 * 1) + 3 * 0 + 3 * (330 - 3 * 128.33333) + (4 * 130 + 5 * 110) * 2 - (3 * (110 * 3.5 + 130) + 3 * (330 - 385)), 1e-2, 'infill, 4 ft saturated');
