@@ -33,8 +33,10 @@ test('ADDIA: Auto sizes the diaphragm: the shape found passes, the next lighter 
   const P = proj(), R = sized(P, { ...LOCKS, cf: { mode: 'auto' } }), Q = R.Q, q = Q.crossframes.dia, row = R.rows.find(r => r.id === 'cf');
   assert.ok(row, 'a Diaphragms row: ' + JSON.stringify(R.notes)); assert.equal(row.label, 'Diaphragms');
   // hand check: d_g = 36 + flanges, least depth 0.75d = 28.41 in: W27x84 (d = 26.70 in) is short, W30x99 (29.70 in) the lightest deep enough;
-  // its connection: 4 bolts 40.46 kip per bolt > φR_n 25.98 kip (the default, fails), 6 bolts the first count that passes
-  assert.equal(row.value, 'W30x99; 6 bolts per end'); assert.equal(q.shape, 'W30x99'); assert.equal(+q.nb, 6);
+  // SBPSB (2026-12-31): 0.8 of the girder depth is 0.8(37.875) = 30.30 in. W30x99 (29.70 in) is under it: C = 3.6, M_br 381 kip-in; W33x118 (32.90 in) is over it:
+  // C = 2.4, M_br 257 kip-in. The bolt counts are searched first (4, then 5, …): with 5 bolts W30x99 fails (bolt ratio 1.04) and W33x118 is the lightest that
+  // passes. Before (0.8 of the web, 28.80 in: C = 2.4 for both): W30x99 with 6 bolts
+  assert.equal(row.value, 'W33x118; 5 bolts per end'); assert.equal(q.shape, 'W33x118'); assert.equal(+q.nb, 5);
   assert.ok(ok(Q, ['CFD', 'CFE', 'CF10', 'CF11']), 'the design found passes CFD, CFE, CF10, CF11');
   const area = s => 2 * s[2] * s[3] + (s[1] - 2 * s[3]) * s[4], cand = [...XC.CF_CH, ...XC.CF_DIA].sort((a, b) => area(a) - area(b) || a[1] - b[1]);
   const i = cand.findIndex(s => s[0] === q.shape); assert.ok(i >= 0, q.shape);

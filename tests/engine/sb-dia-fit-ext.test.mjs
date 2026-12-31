@@ -21,12 +21,13 @@ const CMP = 'component (see β_T)';
 
 test('SBBG: β_br, β_sec and β_g are components of β_T; β_g below β_T,req (was "Fail") keeps CF8 failing on β_T, governing as before', () => {
   // the built-in project on 3 girders at 9.5 ft, spans × 1.5 (165, 210, 165 ft): β_g = 24(3 − 1)²(114)²(29,000)(37,472)/(3(1,980)³) = 58,219,
-  // β_br = 1,215,375, β_sec = ∞, β_T = (1/1,215,375 + 0 + 1/58,219)⁻¹ = 55,558 < β_T,req = 83,346: ratios β_g 1.432, β_T 1.500
+  // β_br = 1,215,375, β_sec = ∞, β_T = (1/1,215,375 + 0 + 1/58,219)⁻¹ = 55,558 < β_T,req = 83,346/0.80 = 104,182
+  // (SBPSB, 2026-12-31: φ_sb = 0.80; before none): ratios β_g 1.790 (before 1.432), β_T 1.875 (before 1.500)
   const P = M.defaultProject(); P.xs.nb = 3; P.xs.bays = [9.5, 9.5]; P.spans.lengths = P.spans.lengths.map(v => v * 1.5);
   const L = P.spans.lengths.reduce((a, b) => a + b, 0); P.girders.forEach(g => { const s = g.segments, k = L / s[s.length - 1].x1; s.forEach(q => { q.x0 *= k; q.x1 *= k; }); });
   const c = ck(P, 'CF8'), [br, sec, g, T] = c.items;
   for (const it of [br, sec, g]) { assert.equal(it.st, 'na'); assert.equal(it.lbl, CMP); }
-  assert.equal(+g.r.toFixed(3), 1.432); assert.equal(+T.r.toFixed(3), 1.5); assert.equal(T.st, 'fail'); assert.equal(c.status, 'fail'); assert.equal(c.items[c.gov].loc, 'System, β_T');
+  assert.equal(+g.r.toFixed(3), 1.79); assert.equal(+T.r.toFixed(3), 1.875); assert.equal(T.st, 'fail'); assert.equal(c.status, 'fail'); assert.equal(c.items[c.gov].loc, 'System, β_T');
   assert.match(c.note, /β_br, β_sec and β_g are components of β_T \(springs in series, Eq\. 6\.7\.4\.2\.2-6\)/);
   const d = ck(M.defaultProject(), 'CF8'); assert.deepEqual(J(d.items.map(i => [i.st, i.lbl || null])), [['na', CMP], ['na', CMP], ['na', CMP], ['pass', null]]); assert.equal(d.status, 'pass'); assert.equal(d.gov, 3);
 });

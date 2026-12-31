@@ -18895,3 +18895,164 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 -      w.add({ id: `${id}.cope.P`, label: `${lab}: axial F_w = ${n2(D.Fw)} kip on the coped section with the wind moment at the cope (P_r = min(0.95 F_y A_c, 0.80 F_u A_cn) = min(${n2(Q.Pcy)}, ${n2(Q.Pcu)}) = ${n2(Q.Pcr)} kip; A_c = ${n3(P.A)}, A_cn = ${n3(Q.Acn)} in²)`, sym: '', eq: '\\frac{P_{u}}{P_{r}} + \\frac{M_{u}}{\\phi M_{n}} \\le 1.0', sub: `\\frac{${n2(D.Fw)}}{${n2(Q.Pcr)}} + \\frac{${n0(Q.Mb2)}}{${n0(Q.phiMc)}}`, value: Q.iaC, unit: '', d: 3, ref: `${ED} Eqs. 6.8.2.1-1, -2; Art. 6.9.2.2 (linear form, conservative)`, ok: Q.iaC <= 1 + 1e-12 }); }
 +      w.add({ id: `${id}.cope.P`, label: `${lab}: axial ${FwS} = ${n2(D.Fw)} kip on the coped section with the wind moment at the cope (P_r = min(0.95 F_y A_c, 0.80 F_u A_cn) = min(${n2(Q.Pcy)}, ${n2(Q.Pcu)}) = ${n2(Q.Pcr)} kip; A_c = ${n3(P.A)}, A_cn = ${n3(Q.Acn)} in²)`, sym: '', eq: '\\frac{P_{u}}{P_{r}} + \\frac{M_{u}}{\\phi M_{n}} \\le 1.0', sub: `\\frac{${n2(D.Fw)}}{${n2(Q.Pcr)}} + \\frac{${n0(Q.Mb2)}}{${n0(Q.phiMc)}}`, value: Q.iaC, unit: '', d: 3, ref: `${ED} Eqs. 6.8.2.1-1, -2; Art. 6.9.2.2 (linear form, conservative)`, ok: Q.iaC <= 1 + 1e-12 }); }
 ```
+
+## SBPSB (2026-12-31) [CALC]: stability bracing during deck placement: the stiffness check as in AASHTO LRFD 10th Ed. Art. 6.7.4.2.2
+
+**Why (engineer decision, 2026-12-31):** the check was carried over from the archived app, with an AISC Appendix 6 form and a note to "confirm the coefficient with the edition in use". Compared with the printed 10th Edition, five things did not match.
+
+**Governing provisions (AASHTO LRFD 10th Ed., paraphrased):** Art. 6.7.4.2.2, Eqs. 6.7.4.2.2-2 and -3 (p. 6-91): the required stiffness is 2.4 L/(φ_sb n E I_yeff)(M_u/C_b)² for bracing at least 0.8 of the beam or girder depth on full-depth connection plates attached to both flanges, otherwise with 3.6; Art. 6.5.4.2 (p. 6-42): φ_sb = 0.80; Eq. 6.7.4.2.2-12 with its definitions (pp. 6-94, 6-95): β_sec,i = (3.3E/h_i)(D/h_i)²(1.5h_i t_w³/12 + t_s b_s³/12), h_i the distance along the web from the brace to the flange (full-depth plates); C6.7.4.2.2 (p. 6-94): 1/β_sec = Σ 1/β_sec,i; Eqs. 6.7.4.2.2-14 and -15 (p. 6-96): M_br with 2.4 or 3.6.
+
+**Before → after:**
+
+| Item | Before | After |
+|---|---|---|
+| β_T,req, C = 2.4 | 2.4 (no φ_sb): 20 % low | 2.4/0.80 = 3.0 |
+| β_T,req, C = 3.6 | 3.6/0.75 = 4.8: 7 % high | 3.6/0.80 = 4.5 |
+| Depth test for C = 2.4 and β_sec = ∞ | brace depth ≥ 0.8 of the web depth D | ≥ 0.8 of the girder depth D + t_c + t_t |
+| β_sec, shallower bracing | (3.3E/h_o)(1.5h_o t_w³/12 + t_s b_s³/12), one term over the whole depth | Eq. -12 for the web above and the web below the brace, in series |
+| β_sec with the plates set to "Otherwise" | ∞ when deep enough | Eq. -12 (∞ needs the full-depth attached plates) |
+| "Automatic" with a diaphragm | tested the cross-frame depth h | tests the diaphragm's own depth (coped: between the copes) |
+| Equation number of M_br | -14 always | -14 for C = 2.4, -15 for 3.6 |
+| Equation number of β_T,req | -15 | -2 for C = 2.4, -3 for 3.6 |
+
+**What the results do:** M_br, and the bolts and members designed for it, go up by 1.5 where the brace is between 0.8 of the web depth and 0.8 of the girder depth (C 2.4 → 3.6). β_T,req goes up by 1.25 for C = 2.4 and down by 6 % for C = 3.6. β_sec of shallow bracing goes up, often by more than 10 times: the old form took the whole web depth as free to distort, though the brace and its plate hold most of it.
+
+**Assumptions stated in the tool (notes of CF8, CFD, CFE and the new steps):** the brace is centred on the girder depth, as drawn; h_i of a cross-frame runs from its work points (longer than from the member edge, conservative); of a coped diaphragm from the cope; the connection plates are full depth.
+
+**Not changed:** β_br, β_g, I_yeff, the form of M_br, the setting's saved values ('auto', 'yes', 'no'), the wind and all other checks.
+
+**Where:** `engine/crossframes.js`: `PHI_SB`, `webDist()`, `webDistSteps()`, `BSEC`, `bsecSub()`, `stiffNote()` new; `compute()` (`dS`, `deepFrame`, `deep`, `WD`, `bsec`, `phS`, `bReq`; `Cs` removed); `endStiff()` (takes the diaphragm depth and its copes; `WD`, `deep`); `cfDiaChecks()` (item texts, the CFE note); `diaGrpChecks()` (β_T,req added to the group's steps); steps `cf.sb.C`, `cf.sb.Mbr`, `cf.sb.bsec`, `cf.sb.bReq`, `cf.cfe.bsec`, `cf.cfe.bT` reworked, `cf.sb.hT/bsT/hB/bsB` and `cf.cfe.hT/bsT/hB/bsB` new; `project()` ('auto' = full-depth plates, the depth tested in `compute()`). `ui/framing.js`: the wording of the "Automatic" option.
+
+**Check cases (tests/engine/sb-brace-stiffness.test.mjs), the module's built-in inputs:** D = 60 in, t_w = 0.5625, t_c = 0.75, t_t = 1.125 (girder depth 61.875 in, 0.8 of it 49.50), I_yeff = 574.98 in⁴, L = 1,320 in, n = 3, M_u = 24,984 kip-in, C_b = 1.0, connection plate 5 × 1/2 on one side.
+
+- Required: 1,320(24,984)²/(3(29,000)(574.98)) = 16,471. C = 2.4: 2.4(16,471)/0.80 = **49,414 kip-in/rad** (before 39,531). C = 3.6: 3.6(16,471)/0.80 = **74,120** (before 79,062)
+- Depth test: a cross-frame with h = 48 in: 48 < 49.50, C = **3.6**, M_br = 583.8 kip-in (before: 48 ≥ 0.8(60) = 48, C = 2.4, M_br = 389.2)
+- β_sec, W21x44 diaphragm (d = 20.7 in): h_t = (60 + 1.125 − 0.75 − 20.7)/2 = 19.8375 in, h_b = 19.4625 in; t_s b_s³/12 = 5.208
+  - above: 3.3(29,000)/19.8375 = 4,824.2; (60/19.8375)² = 9.148; 1.5(19.8375)(0.178)/12 + 5.208 = 5.650: 249,331
+  - below: 4,917.1(9.504)(5.641) = 263,633; in series **128,141 kip-in/rad** (before 10,309)
+- System: β_br = 6(29,000)(826.2)/114 = 1,261,070, β_g = 471,577: β_T = **93,306** ≥ 74,120: ratio **0.794**, pass (before 10,008 against 79,062: 7.90, fail)
+
+**Other tests changed (the values worked again by hand in each):** `crossframes.test.mjs` (the comparison with the archived app takes the same corrections in its copy of the old text, so everything that follows is still compared; the M_br hand check and the entered-force check), `sb-brace-diagonals`, `sb-skew-braces` (M_br 389.2 → 583.8 at h = 48 in), `sb-dia-end-stiff`, `sb-dia-cope`, `sb-dia-fit-ext`, `xf-bay-depth`, `xf-bsec-pair`, `xf-cf8-bsec` (new hand values), `autodesign-dia` (W30x99 with 6 bolts → W33x118 with 5 bolts: 0.8 of the girder depth is 30.30 in there), `autodesign-joint` (its girder no longer fails CF8; the case now fails D/t_w instead).
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/crossframes.js
+@@ -10 +10 @@
+-       β_T = (1/β_br + 1/β_sec + 1/β_g)⁻¹ ≥ β_T,req (6.7.4.2.2); the member resistances) and checks(R): CF1 single-angle compression
++       β_T = (1/β_br + 1/β_sec + 1/β_g)⁻¹ ≥ β_T,req (6.7.4.2.2; SBPSB 2026-12-31: φ_sb, 0.8 of the girder depth and β_sec of the 10th Ed.); the member resistances) and checks(R): CF1 single-angle compression
+@@ -366,2 +366,3 @@
+-      const deepFrame = hBr >= 0.8 * Dg, C = sb.full === 'yes' && deepFrame ? 2.4 : 3.6, Mbr = C * L / (n * ES * Iyeff) * (Mu / Cb) ** 2 * Lb / (500 * ho);
+-      SB = { Dg, tc, bc, tt, bt, tw, Iyc, Iyt, Iyeff, cD, tD, ho, L, n, Mu, Cb, Lb, C, Mbr, MbrS: Mbr / cth, sk, skE, full: sb.full === 'yes' && deepFrame, fullSet: sb.full === 'yes', deepFrame, hBr };
++      const dS = Dg + tc + tt, deepFrame = hBr >= 0.8 * dS, C = sb.full === 'yes' && deepFrame ? 2.4 : 3.6, Mbr = C * L / (n * ES * Iyeff) * (Mu / Cb) ** 2 * Lb / (500 * ho);
++      // SBPSB (engineer 2026-12-31): the 0.8 test takes the girder depth d_s = D + t_c + t_t of the braced section (Art. 6.7.4.2.2: "beam or girder depth"); before: the web depth D
++      SB = { Dg, dS, tc, bc, tt, bt, tw, Iyc, Iyt, Iyeff, cD, tD, ho, L, n, Mu, Cb, Lb, C, Mbr, MbrS: Mbr / cth, sk, skE, full: sb.full === 'yes' && deepFrame, fullSet: sb.full === 'yes', deepFrame, hBr };
+@@ -373 +374 @@
+-      const cpS = cfCPsize(p, E), deep = hBr >= 0.8 * Dg, bs = cpS.bs, tsp = cpS.tp, pair = !!(cpS.ts && cpS.ts.pair), bsE = pair ? 2 * bs : bs, bsec = deep ? Infinity : 3.3 * ES / ho * (1.5 * ho * tw ** 3 / 12 + tsp * bsE ** 3 / 12);
++      const cpS = cfCPsize(p, E), deep = SB.full, bs = cpS.bs, tsp = cpS.tp, pair = !!(cpS.ts && cpS.ts.pair), bsE = pair ? 2 * bs : bs, dOn_ = cfDiaOn(p) && cfDiaSec(p.dia).d > 0, WD = webDist(SB, dOn_ ? cfDiaSec(p.dia).d : h, CPh && !CPh.bad ? CPh : null, tsp, bsE), bsec = deep ? Infinity : WD.bsec;
+@@ -375,2 +376,2 @@
+-      const Cs = SB.full ? 2.4 : 3.6 / 0.75, bReq = Cs * L * Mu ** 2 / (n * ES * Iyeff * Cb ** 2);
+-      Object.assign(SB, { Rf, Ad, Lc, Ah, isX, bbr, deep, bs, tsp, pair, bsE, cpTs: cpS.ts, bsec, ng, bg, bT, Cs, bReq, Ix: s0.I }); }
++      const phS = PHI_SB, bReq = C * L / (phS * n * ES * Iyeff) * (Mu / Cb) ** 2;   // SBPSB: Eqs. 6.7.4.2.2-2 (C = 2.4), -3 (3.6), φ_sb = 0.80 (6.5.4.2); before: 2.4 and 3.6/0.75
++      Object.assign(SB, { Rf, Ad, Lc, Ah, isX, bbr, deep, bs, tsp, pair, bsE, cpTs: cpS.ts, WD, bsec, ng, bg, bT, phS, bReq, Ix: s0.I }); }
+@@ -443 +444 @@
+-        note: 'Brace stiffness from the diagonal (and, for K frames, the horizontal) area reduced by R = 0.65 for single-angle end-connection eccentricity; X frames taken with both diagonals acting (the compression-diagonal system, Eq. 6.7.4.2.2-8), as in CF7. β_sec is infinite when the cross-frame is at least 0.8 of the web depth. β_g = 24(n_g − 1)²S²EI_x/(n_gL³): if it alone is below the requirement, stiffer cross-frames cannot help. β_br, β_sec and β_g are components of β_T (springs in series, Eq. 6.7.4.2.2-6), each labelled "component (see β_T)" with no verdict of its own; the requirement (β_T)act ≥ (β_T)req is the System row. C = 2.4 for cross-frames at least 0.8 of the girder depth on full-depth connection plates attached to both flanges, otherwise 3.6/φ with φ = 0.75 (AISC Appendix 6 form; confirm the coefficient with the edition in use).' };
++        note: 'Brace stiffness from the diagonal (and, for K frames, the horizontal) area reduced by R = 0.65 for single-angle end-connection eccentricity; X frames taken with both diagonals acting (the compression-diagonal system, Eq. 6.7.4.2.2-8), as in CF7. β_g = 24(n_g − 1)²S²EI_x/(n_gL³): if it alone is below the requirement, stiffer cross-frames cannot help. β_br, β_sec and β_g are components of β_T (springs in series, Eq. 6.7.4.2.2-6), each labelled "component (see β_T)" with no verdict of its own; the requirement (β_T)act ≥ (β_T)req is the System row. ' + stiffNote(false) };
+@@ -511,0 +513,19 @@
++  /* SBPSB (2026-12-31; engineer decision 2026-12-31): the stability bracing stiffness of AASHTO LRFD 10th Ed. Art. 6.7.4.2.2.
++     webDist(SB, hm, CP, ts, bsE): the web distortion stiffness of a brace less than 0.8 of the girder depth (Eq. 6.7.4.2.2-12; C6.7.4.2.2:
++     1/β_sec = Σ 1/β_sec,i): one term for the web above the brace and one below, h_t and h_b the distances along the web from the brace to the
++     flanges. The brace (hm: the depth h of a cross-frame between its work points, the depth d of a diaphragm; CP: its copes) is centred on the
++     girder depth, as drawn: h_t = (D + t_t − t_c − hm)/2 (+ d_ct), h_b = (D + t_c − t_t − hm)/2 (+ d_cb), t_c the top and t_t the bottom flange.
++     A term with no web left (h_i ≤ 0) is infinite. Before: one term, 3.3E/h_o (1.5h_o t_w³/12 + t_s b_s³/12), over the whole depth h_o. */
++  const PHI_SB = 0.80;
++  function webDist(SB, hm, CP, ts, bsE) {
++    const cT = CP ? CP.cT : 0, cB = CP ? CP.cB : 0, hT = (SB.Dg + SB.tt - SB.tc - hm) / 2 + cT, hB = (SB.Dg + SB.tc - SB.tt - hm) / 2 + cB;
++    const f = x => (x > 1e-9 ? 3.3 * ES / x * (SB.Dg / x) ** 2 * (1.5 * x * SB.tw ** 3 / 12 + ts * bsE ** 3 / 12) : Infinity), bsT = f(hT), bsB = f(hB);
++    return { hm, cT, cB, hT, hB, ts, bsE, bsT, bsB, bsec: 1 / (1 / bsT + 1 / bsB) };
++  }
++  /* webDistSteps(w, id, lab, SB, WD, ref): the worked steps of webDist, <id>.hT, .hB, .bsT, .bsB */
++  function webDistSteps(w, id, lab, SB, WD, ref) {
++    [['T', 't', 'above', WD.hT, WD.cT, SB.tt, SB.tc, WD.bsT, 't_{t} - t_{c}', 'd_{ct}'], ['B', 'b', 'below', WD.hB, WD.cB, SB.tc, SB.tt, WD.bsB, 't_{c} - t_{t}', 'd_{cb}']].forEach(([k, s, l, hi, cp, a, b, v, ts, cs]) => {
++      w.add({ id: `${id}.h${k}`, label: `${lab ? `${lab}: d` : 'D'}epth of web ${l} the brace`, sym: `h_{${s}}`, eq: `\\frac{D + ${ts} - h_{m}}{2}${cp > 0 ? ` + ${cs}` : ''}`, sub: `\\frac{${n2(SB.Dg)} + ${n4(a)} - ${n4(b)} - ${n2(WD.hm)}}{2}${cp > 0 ? ` + ${n3(cp)}` : ''}`, value: hi, unit: 'in', d: 2, ref, ...(k === 'T' ? { note: `Assumption: the brace, h_m = ${n2(WD.hm)} in deep, is centred on the girder depth, as drawn; t_c is the top flange and t_t the bottom flange of the girder at the largest deck-placement moment. The connection plates are full depth, so h_i runs from the brace to the flange.` } : {}) });
++      w.add({ id: `${id}.bs${k}`, label: `${lab ? `${lab}: w` : 'W'}eb distortion stiffness ${l} the brace`, sym: `\\beta_{sec,${s}}`, eq: isFinite(v) ? `\\frac{3.3E}{h_{${s}}}\\left(\\frac{D}{h_{${s}}}\\right)^{2}\\left(\\frac{1.5h_{${s}}t_{w}^{3}}{12} + \\frac{t_{s}b_{s}^{3}}{12}\\right)` : '\\infty', sub: isFinite(v) ? `\\frac{3.3(29{,}000)}{${n2(hi)}}\\left(\\frac{${n2(SB.Dg)}}{${n2(hi)}}\\right)^{2}\\left(\\frac{1.5(${n2(hi)})(${n4(SB.tw)})^{3}}{12} + \\frac{${n4(WD.ts)}(${n3(WD.bsE)})^{3}}{12}\\right)` : '', value: isFinite(v) ? v : 'infinite', unit: 'kip-in/rad', d: 0, ref: `${ED} Eq. 6.7.4.2.2-12`, ...(isFinite(v) ? {} : { note: 'The brace reaches the flange: no web is left to distort.' }) }); });
++  }
++  const BSEC = '\\left(\\frac{1}{\\beta_{sec,t}} + \\frac{1}{\\beta_{sec,b}}\\right)^{-1}', bsecSub = WD => `\\left(${[WD.bsT, WD.bsB].map(v => (isFinite(v) ? `\\frac{1}{${n0(v)}}` : '0')).join(' + ')}\\right)^{-1}`;
+@@ -513 +533 @@
+-     supports (CFE) is checked as the intermediate bracing is (CF8 / CFD, AASHTO LRFD 10th Ed. Art. 6.7.4.2.2, Eqs. 6.7.4.2.2-1, -6, -12, -15):
++     supports (CFE) is checked as the intermediate bracing is (CF8 / CFD, AASHTO LRFD 10th Ed. Art. 6.7.4.2.2, Eqs. 6.7.4.2.2-1, -2, -3, -6, -12):
+@@ -515 +535 @@
+-       - β_T,req the intermediate check's own (SB.bReq: the M_u, L, n, C_b, I_yeff and C_s of the span the stability bracing inputs take, the span
++       - β_T,req the intermediate check's own (SB.bReq: the M_u, L, n, C_b, I_yeff and C of the span the stability bracing inputs take, the span
+@@ -518 +538 @@
+-       - β_sec = 3.3E/h_o (1.5h_o t_w³/12 + t_s b_s³/12) with h_o, t_w of the intermediate check, b_s, t_s of the bearing stiffener (cfCP(p, true):
++       - β_sec of Eq. 6.7.4.2.2-12 (webDist, SBPSB) with D, t_w of the intermediate check, b_s, t_s of the bearing stiffener (cfCP(p, true):
+@@ -521 +541 @@
+-         infinite when the end diaphragm depth (h_e when coped) is at least 0.8D, as the intermediate check (full-depth stiffeners);
++         infinite when the end diaphragm depth (h_e when coped) is at least 0.8 of the girder depth, as the intermediate check (full-depth stiffeners);
+@@ -523,5 +543,6 @@
+-     endStiff(SB, cp, EIs, hBr): { bbr, src, bs, tp, pair, bsE, deep, hBr, bsec, bT }. */
+-  function endStiff(SB, cp, EIs, hBr) {
+-    const pair = cp.src === 'bs' ? true : cp.src === 'ts' ? !!(cp.ts && cp.ts.pair) : false, bsE = pair ? 2 * cp.bs : cp.bs, deep = hBr >= 0.8 * SB.Dg - 1e-9;
+-    const bsec = deep ? Infinity : 3.3 * ES / SB.ho * (1.5 * SB.ho * SB.tw ** 3 / 12 + cp.tp * bsE ** 3 / 12), bbr = 6 * EIs;
+-    return { bbr, src: cp.src, bs: cp.bs, tp: cp.tp, pair, bsE, deep, hBr, bsec, bT: 1 / (1 / bbr + (isFinite(bsec) ? 1 / bsec : 0) + 1 / SB.bg) };
++     endStiff(SB, cp, EIs, d, CP): d the diaphragm depth, CP its copes; { bbr, src, bs, tp, pair, bsE, deep, hBr, WD, bsec, bT }. */
++  function endStiff(SB, cp, EIs, d, CP) {
++    const hBr = CP ? CP.he : d;
++    const pair = cp.src === 'bs' ? true : cp.src === 'ts' ? !!(cp.ts && cp.ts.pair) : false, bsE = pair ? 2 * cp.bs : cp.bs, deep = hBr >= 0.8 * SB.dS - 1e-9 && (cp.src === 'bs' || SB.fullSet), WD = webDist(SB, d, CP, cp.tp, bsE);
++    const bsec = deep ? Infinity : WD.bsec, bbr = 6 * EIs;
++    return { bbr, src: cp.src, bs: cp.bs, tp: cp.tp, pair, bsE, deep, hBr, WD, bsec, bT: 1 / (1 / bbr + (isFinite(bsec) ? 1 / bsec : 0) + 1 / SB.bg) };
+@@ -566,0 +588,2 @@
++  /* SBPSB (2026-12-31): the stated assumptions of the stiffness check (CF8, CFD, CFE) */
++  const stiffNote = dia => `Required stiffness (Eqs. 6.7.4.2.2-2, -3): C = 2.4 for ${dia ? 'diaphragms' : 'cross-frames'} at least 0.8 of the girder depth (web and flanges) on full-depth connection plates attached to both flanges, otherwise 3.6, divided by φ_sb = 0.80 (Art. 6.5.4.2). β_sec: infinite in the first case; otherwise Eq. 6.7.4.2.2-12 for the web above and the web below the ${dia ? 'diaphragm' : 'cross-frame (its depth between work points)'}, in series, the ${dia ? 'diaphragm' : 'cross-frame'} centred on the girder depth.`;
+@@ -594 +617 @@
+-     group's C, M_br, β_sec added where they differ from the frame checked's. R.DIA: the group of the frame checked; R.DIAg: every group. */
++     group's C, M_br, β_sec, β_T,req added where they differ from the frame checked's. R.DIA: the group of the frame checked; R.DIAg: every group. */
+@@ -602 +625 @@
+-      if (!end && R.SB && Rg.SB) [['sb.C', 'C'], ['sb.Mbr', 'Mbr'], ['sb.MbrS', 'MbrS'], ['sb.bsec', 'bsec']].forEach(([id, k]) => { if (Rg.SB[k] !== R.SB[k]) { const t = Rg.steps.find(x => x.id === `cf.${id}`);
++      if (!end && R.SB && Rg.SB) [['sb.C', 'C'], ['sb.Mbr', 'Mbr'], ['sb.MbrS', 'MbrS'], ['sb.bsec', 'bsec'], ['sb.bReq', 'bReq']].forEach(([id, k]) => { if (Rg.SB[k] !== R.SB[k]) { const t = Rg.steps.find(x => x.id === `cf.${id}`);
+@@ -697,4 +720,4 @@
+-      it('Torsional brace system stiffness (6.7.4.2.2)', `β_T,req = ${f0(SB.bReq)} kip-in/rad`, `β_T = ${f0(bT)} (β_br = ${f0(bbr)}, β_sec = ${isFinite(SB.bsec) ? f0(SB.bsec) : '∞'}, β_g = ${f0(SB.bg)}; d_dia ${SB.deep ? '≥' : '<'} 0.8 D = ${f2(0.8 * SB.Dg)} in)`, r <= 1 ? 'pass' : 'fail', r, SB.bReq, bT, `cf.${st}.bT`); }
+-      else { ST = endStiff(SB, cfCP(p, true, E), Es * Ix / (skE ? skE.S : S), CP ? CP.he : d); bbr = ST.bbr; bT = ST.bT; const r = SB.bReq / bT;   // SBEST (engineer decision 2026-12-03, "use the intermediate"): the CF8 / CFD torsional brace stiffness check at the supports
+-        it(`Torsional brace system stiffness at the supports (6.7.4.2.2; the intermediate check applied to the end diaphragm, β_sec from the ${ST.src === 'bs' ? 'bearing stiffener' : 'connection plate'})`, `β_T,req = ${f0(SB.bReq)} kip-in/rad`, `β_T = ${f0(bT)} (β_br = ${f0(bbr)}, β_sec = ${isFinite(ST.bsec) ? f0(ST.bsec) : '∞'}, β_g = ${f0(SB.bg)}; h_br ${ST.deep ? '≥' : '<'} 0.8 D = ${f2(0.8 * SB.Dg)} in)`, r <= 1 ? 'pass' : 'fail', r, SB.bReq, bT, `cf.${st}.bT`); tag('est');
+-        c.note += ` Torsional bracing at the supports (engineer decision 2026-12-03: the intermediate check applied, AASHTO LRFD 10th Ed. Art. 6.7.4.2.2, Eqs. 6.7.4.2.2-1, -6, -12): β_T = (1/β_br + 1/β_sec + 1/β_g)⁻¹ ≥ β_T,req, with β_T,req and β_g those of the intermediate check (the M_u, L and n of the span of the stability bracing inputs, the span with the largest deck-placement moment, whose supports these end diaphragms brace); β_br = 6EI_x/S of the end diaphragm, as for the intermediate diaphragm (reverse curvature); β_sec from ${ST.src === 'bs' ? 'the bearing stiffener (the narrowest type used; a pair, b_s = 2 × the plate width; one pair counted where the type has more, conservative)' : ST.src === 'ts' ? `the connection plate (no bearing stiffener${ST.pair ? '; a pair, b_s = 2 × the plate width' : ''})` : 'the plate of the Cross-frames inputs (no bearing stiffener)'}, with h_o and t_w of the intermediate check, infinite when the end diaphragm depth is at least 0.8D.`; } c.note += skNote(R, true, end); }
++      it('Torsional brace system stiffness (6.7.4.2.2)', `β_T,req = ${f0(SB.bReq)} kip-in/rad`, `β_T = ${f0(bT)} (β_br = ${f0(bbr)}, β_sec = ${isFinite(SB.bsec) ? f0(SB.bsec) : '∞'}, β_g = ${f0(SB.bg)}; diaphragm depth ${f2(SB.hBr)} ${SB.deepFrame ? '≥' : '<'} 0.8 × girder depth = ${f2(0.8 * SB.dS)} in)`, r <= 1 ? 'pass' : 'fail', r, SB.bReq, bT, `cf.${st}.bT`); }
++      else { ST = endStiff(SB, cfCP(p, true, E), Es * Ix / (skE ? skE.S : S), d, CP); bbr = ST.bbr; bT = ST.bT; const r = SB.bReq / bT;   // SBEST (engineer decision 2026-12-03, "use the intermediate"): the CF8 / CFD torsional brace stiffness check at the supports
++        it(`Torsional brace system stiffness at the supports (6.7.4.2.2; the intermediate check applied to the end diaphragm, β_sec from the ${ST.src === 'bs' ? 'bearing stiffener' : 'connection plate'})`, `β_T,req = ${f0(SB.bReq)} kip-in/rad`, `β_T = ${f0(bT)} (β_br = ${f0(bbr)}, β_sec = ${isFinite(ST.bsec) ? f0(ST.bsec) : '∞'}, β_g = ${f0(SB.bg)}; diaphragm depth ${f2(ST.hBr)} ${ST.hBr >= 0.8 * SB.dS - 1e-9 ? '≥' : '<'} 0.8 × girder depth = ${f2(0.8 * SB.dS)} in)`, r <= 1 ? 'pass' : 'fail', r, SB.bReq, bT, `cf.${st}.bT`); tag('est');
++        c.note += ` Torsional bracing at the supports (engineer decision 2026-12-03: the intermediate check applied, AASHTO LRFD 10th Ed. Art. 6.7.4.2.2, Eqs. 6.7.4.2.2-1, -2, -3, -6, -12): β_T = (1/β_br + 1/β_sec + 1/β_g)⁻¹ ≥ β_T,req, with β_T,req and β_g those of the intermediate check (the M_u, L and n of the span of the stability bracing inputs, the span with the largest deck-placement moment, whose supports these end diaphragms brace); β_br = 6EI_x/S of the end diaphragm, as for the intermediate diaphragm (reverse curvature); β_sec from ${ST.src === 'bs' ? 'the bearing stiffener (the narrowest type used; a pair, b_s = 2 × the plate width; one pair counted where the type has more, conservative)' : ST.src === 'ts' ? `the connection plate (no bearing stiffener${ST.pair ? '; a pair, b_s = 2 × the plate width' : ''})` : 'the plate of the Cross-frames inputs (no bearing stiffener)'}, with D and t_w of the intermediate check, infinite when the end diaphragm depth is at least 0.8 of the girder depth.`; } c.note += ` ${stiffNote(true)}`; c.note += skNote(R, true, end); }
+@@ -879,2 +902,2 @@
+-      w.add({ id: 'sb.C', label: `Coefficient C (${SB.full ? `${brN} ≥ 0.8 of the web depth on full-depth plates` : 'otherwise'})`, sym: 'C', eq: '', sub: `h_{br} = ${n2(SB.hBr)} ${SB.deepFrame ? '\\ge' : '\\lt'} 0.8D = ${n2(0.8 * SB.Dg)}`, value: SB.C, unit: '', d: 1, ref: `${ED} Art. 6.7.4.2.2` });
+-      w.add({ id: 'sb.Mbr', label: 'Brace moment during deck placement', sym: 'M_{br}', eq: '\\frac{CL}{nEI_{yeff}}\\left(\\frac{M_{u}}{C_{b}}\\right)^{2}\\frac{L_{b}}{500h_{o}}', sub: `\\frac{${SB.C}(${n0(SB.L)})}{${n0(SB.n)}(29{,}000)(${n2(SB.Iyeff)})}\\left(\\frac{${n0(SB.Mu)}}{${n2(SB.Cb)}}\\right)^{2}\\frac{${n2(SB.Lb)}}{500(${n2(SB.ho)})}`, value: SB.Mbr, unit: 'kip-in', d: 1, ref: `${ED} Eq. 6.7.4.2.2-14` });
++      w.add({ id: 'sb.C', label: `Coefficient C (${SB.full ? `${brN} ≥ 0.8 of the girder depth on full-depth plates` : SB.deepFrame ? 'the connection plates set to "otherwise"' : 'otherwise'})`, sym: 'C', eq: '', sub: '', value: SB.C, unit: '', d: 1, ref: `${ED} Art. 6.7.4.2.2`, note: `h_br = ${n2(SB.hBr)} in ${SB.deepFrame ? '≥' : '<'} 0.8(D + t_c + t_t) = 0.8(${n2(SB.dS)}) = ${n2(0.8 * SB.dS)} in. h_br is the depth of the ${dOn ? 'diaphragm (between the copes where it is coped)' : 'cross-frame between its work points'}; the girder depth is that of the section at the largest deck-placement moment.` });
++      w.add({ id: 'sb.Mbr', label: 'Brace moment during deck placement', sym: 'M_{br}', eq: '\\frac{CL}{nEI_{yeff}}\\left(\\frac{M_{u}}{C_{b}}\\right)^{2}\\frac{L_{b}}{500h_{o}}', sub: `\\frac{${SB.C}(${n0(SB.L)})}{${n0(SB.n)}(29{,}000)(${n2(SB.Iyeff)})}\\left(\\frac{${n0(SB.Mu)}}{${n2(SB.Cb)}}\\right)^{2}\\frac{${n2(SB.Lb)}}{500(${n2(SB.ho)})}`, value: SB.Mbr, unit: 'kip-in', d: 1, ref: `${ED} Eq. 6.7.4.2.2-${SB.C === 2.4 ? '14' : '15'}` });
+@@ -889 +912,2 @@
+-      w.add({ id: 'sb.bsec', label: 'Web distortional stiffness (infinite when the bracing is at least 0.8 of the web depth)', sym: '\\beta_{sec}', eq: SB.deep ? '\\infty' : '\\frac{3.3E}{h_{o}}\\left(\\frac{1.5h_{o}t_{w}^{3}}{12} + \\frac{t_{s}b_{s}^{3}}{12}\\right)', sub: SB.deep ? '' : `\\frac{3.3(29{,}000)}{${n2(SB.ho)}}\\left(\\frac{1.5(${n2(SB.ho)})(${n4(SB.tw)})^{3}}{12} + \\frac{${n4(SB.tsp)}(${n3(SB.bsE)})^{3}}{12}\\right)`, value: isFinite(SB.bsec) ? SB.bsec : 'infinite', unit: 'kip-in/rad', d: 0, ref: `${ED} Art. 6.7.4.2.2, Eq. 6.7.4.2.2-12`, note: `Connection plate b_s × t_s = ${n3(SB.bs)} × ${n4(SB.tsp)} in (${SB.cpTs ? `Transverse stiffeners Type ${SB.cpTs.k}` : 'the Cross-frames inputs'}).${SB.pair ? ` The plates are a pair, one on each side of the web: b_s = 2 × ${n3(SB.bs)} = ${n3(SB.bsE)} in, the width of both plates (engineer decision 2026-12-03 for b_s of Eq. 6.7.4.2.2-12; AISC 360-16 App. 6 likewise uses twice the individual width for a pair).` : ' One plate (one side of the web): b_s is its width; a pair of plates (Sides = 2 on the connection-plate type) would take b_s = 2 × the plate width (engineer decision 2026-12-03).'}` });
++      if (!SB.deep) webDistSteps(w, 'sb', '', SB, SB.WD, `${ED} Art. 6.7.4.2.2`);   // SBPSB
++      w.add({ id: 'sb.bsec', label: `Web distortional stiffness (${SB.deep ? 'infinite: the bracing is at least 0.8 of the girder depth on full-depth plates' : 'the web above and below the brace in series'})`, sym: '\\beta_{sec}', eq: SB.deep ? '\\infty' : BSEC, sub: SB.deep ? '' : bsecSub(SB.WD), value: isFinite(SB.bsec) ? SB.bsec : 'infinite', unit: 'kip-in/rad', d: 0, ref: `${ED} Art. 6.7.4.2.2, C6.7.4.2.2`, note: `Connection plate b_s × t_s = ${n3(SB.bs)} × ${n4(SB.tsp)} in (${SB.cpTs ? `Transverse stiffeners Type ${SB.cpTs.k}` : 'the Cross-frames inputs'}).${SB.pair ? ` The plates are a pair, one on each side of the web: b_s = 2 × ${n3(SB.bs)} = ${n3(SB.bsE)} in, the width of both plates (engineer decision 2026-12-03 for b_s of Eq. 6.7.4.2.2-12; AISC 360-16 App. 6 likewise uses twice the individual width for a pair).` : ' One plate (one side of the web): b_s is its width; a pair of plates (Sides = 2 on the connection-plate type) would take b_s = 2 × the plate width (engineer decision 2026-12-03).'}` });
+@@ -892 +916 @@
+-      w.add({ id: 'sb.bReq', label: 'Required torsional brace stiffness', sym: '\\beta_{T,req}', eq: '\\frac{C_{s}LM_{u}^{2}}{nEI_{yeff}C_{b}^{2}}', sub: `\\frac{${n2(SB.Cs)}(${n0(SB.L)})(${n0(SB.Mu)})^{2}}{${n0(SB.n)}(29{,}000)(${n2(SB.Iyeff)})(${n2(SB.Cb)})^{2}}`, value: SB.bReq, unit: 'kip-in/rad', d: 0, ref: `${ED} Eq. 6.7.4.2.2-15`, ok: SB.bT >= SB.bReq }); }
++      w.add({ id: 'sb.bReq', label: 'Required torsional brace stiffness', sym: '\\beta_{T,req}', eq: '\\frac{CL}{\\phi_{sb}nEI_{yeff}}\\left(\\frac{M_{u}}{C_{b}}\\right)^{2}', sub: `\\frac{${SB.C}(${n0(SB.L)})}{${n2(SB.phS)}(${n0(SB.n)})(29{,}000)(${n2(SB.Iyeff)})}\\left(\\frac{${n0(SB.Mu)}}{${n2(SB.Cb)}}\\right)^{2}`, value: SB.bReq, unit: 'kip-in/rad', d: 0, ref: `${ED} Eq. 6.7.4.2.2-${SB.C === 2.4 ? '2' : '3'}; φ_sb Art. 6.5.4.2`, ok: SB.bT >= SB.bReq }); }
+@@ -988,3 +1012,4 @@
+-      w.add({ id: `${id}.bsec`, label: `${lab}: web distortional stiffness at the support (${T.deep ? `h_br = ${n2(T.hBr)} ≥ 0.8D = ${n2(0.8 * S0.Dg)} in: infinite` : `${T.src === 'bs' ? 'the bearing stiffener' : T.src === 'ts' ? 'the connection plate' : 'the Cross-frames inputs plate'}, b_s = ${T.pair ? `2 × ${n3(T.bs)} = ${n3(T.bsE)}` : n3(T.bsE)} in, t_s = ${n4(T.tp)} in`})`, sym: '\\beta_{sec}', eq: T.deep ? '\\infty' : '\\frac{3.3E}{h_{o}}\\left(\\frac{1.5h_{o}t_{w}^{3}}{12} + \\frac{t_{s}b_{s}^{3}}{12}\\right)',
+-        sub: T.deep ? '' : `\\frac{3.3(29{,}000)}{${n2(S0.ho)}}\\left(\\frac{1.5(${n2(S0.ho)})(${n4(S0.tw)})^{3}}{12} + \\frac{${n4(T.tp)}(${n3(T.bsE)})^{3}}{12}\\right)`, value: isFinite(T.bsec) ? T.bsec : 'infinite', unit: 'kip-in/rad', d: 0, ref: `${ref}, Eq. 6.7.4.2.2-12`,
+-        note: `${T.src === 'bs' ? 'The bearing stiffener (the narrowest type used at the bearings) is a pair, one plate each side of the web: b_s = 2 × the plate width; one pair is counted where the type has more (conservative).' : T.src === 'ts' ? `No bearing stiffener: the connection plate${T.pair ? ', a pair: b_s = 2 × the plate width' : ' (one plate)'}.` : 'No bearing stiffener or connection-plate type: the plate of the Cross-frames inputs (one plate).'} h_o and t_w are those of the intermediate check (the girder at the largest deck-placement moment).` });
++      if (!T.deep) webDistSteps(w, id, lab, S0, T.WD, ref);   // SBPSB
++      w.add({ id: `${id}.bsec`, label: `${lab}: web distortional stiffness at the support (${T.deep ? `diaphragm depth ${n2(T.hBr)} ≥ 0.8 × girder depth = ${n2(0.8 * S0.dS)} in: infinite` : `${T.src === 'bs' ? 'the bearing stiffener' : T.src === 'ts' ? 'the connection plate' : 'the Cross-frames inputs plate'}, b_s = ${T.pair ? `2 × ${n3(T.bs)} = ${n3(T.bsE)}` : n3(T.bsE)} in, t_s = ${n4(T.tp)} in`})`, sym: '\\beta_{sec}', eq: T.deep ? '\\infty' : BSEC,
++        sub: T.deep ? '' : bsecSub(T.WD), value: isFinite(T.bsec) ? T.bsec : 'infinite', unit: 'kip-in/rad', d: 0, ref: `${ref}, C6.7.4.2.2`,
++        note: `${T.src === 'bs' ? 'The bearing stiffener (the narrowest type used at the bearings) is a pair, one plate each side of the web: b_s = 2 × the plate width; one pair is counted where the type has more (conservative).' : T.src === 'ts' ? `No bearing stiffener: the connection plate${T.pair ? ', a pair: b_s = 2 × the plate width' : ' (one plate)'}.` : 'No bearing stiffener or connection-plate type: the plate of the Cross-frames inputs (one plate).'} D and t_w are those of the intermediate check (the girder at the largest deck-placement moment).` });
+@@ -992 +1017 @@
+-        note: `Required β_T,req = ${f0(S0.bReq)} kip-in/rad, the intermediate check's (Eq. 6.7.4.2.2-15: the M_u, L and n of the span of the stability bracing inputs, whose supports these end diaphragms brace; worked in the torsional bracing steps). β_g as the intermediate check.` }); }
++        note: `Required β_T,req = ${f0(S0.bReq)} kip-in/rad, the intermediate check's (Eq. 6.7.4.2.2-${S0.C === 2.4 ? '2' : '3'}: the M_u, L and n of the span of the stability bracing inputs, whose supports these end diaphragms brace; worked in the torsional bracing steps). β_g as the intermediate check.` }); }
+@@ -1189,2 +1214,2 @@
+-    p.sb = { on: c.sb.on, full: c.sb.full === 'auto' ? (p.h >= 0.8 * D ? 'yes' : 'no') : c.sb.full, L: r2(sup[k + 1] - sup[k]), n: Math.max(1, nBr), Mu, Cb: +c.sb.Cb || 1, D, tw: s.tw, bc: s.topB, tc: s.topT, bt: s.botB, tt: s.botT, ng: nb, bs: c.sb.bs, tsp: c.sb.tsp };
+-    src.sb = `span ${k + 1}`;
++    p.sb = { on: c.sb.on, full: c.sb.full === 'auto' ? 'yes' : c.sb.full, L: r2(sup[k + 1] - sup[k]), n: Math.max(1, nBr), Mu, Cb: +c.sb.Cb || 1, D, tw: s.tw, bc: s.topB, tc: s.topT, bt: s.botB, tt: s.botT, ng: nb, bs: c.sb.bs, tsp: c.sb.tsp };
++    src.sb = `span ${k + 1}`;   // SBPSB: sb.full 'auto' = 'yes', full-depth plates: compute() takes 2.4 only when the brace (the diaphragm where it is used; before: always the cross-frame h) is at least 0.8 of the girder depth
+@@ -1238 +1263 @@
+-  window.SBDCrossframes = { END_LAT, ES, DEF, GD_GR, BOLT, FUB, PHI, ANGLES, CF_MEM, CF_CH, CF_DIA, angleProps, cfDiaSec, cfDiaOn, cfDiaGap, cfDiaEnd, DIA_G, cfDiaNl, cfDiaG, COPE_R, COPE_CLR, cfDiaCopeOn, diaCope, copePts, cfTypeRec, cfTsCP, cfCPsize, cfBsCP, cfCP, cfDiaFit, bayGroups, grpOf, grpKey, grpShape, diaGroups, DIA_CLR, diaClr, diaFit,
++  window.SBDCrossframes = { END_LAT, ES, PHI_SB, webDist, DEF, GD_GR, BOLT, FUB, PHI, ANGLES, CF_MEM, CF_CH, CF_DIA, angleProps, cfDiaSec, cfDiaOn, cfDiaGap, cfDiaEnd, DIA_G, cfDiaNl, cfDiaG, COPE_R, COPE_CLR, cfDiaCopeOn, diaCope, copePts, cfTypeRec, cfTsCP, cfCPsize, cfBsCP, cfCP, cfDiaFit, bayGroups, grpOf, grpKey, grpShape, diaGroups, DIA_CLR, diaClr, diaFit,
++++ b/apps/steel-bridge/ui/framing.js
+@@ -183 +183 @@
+-      + h.card('Stability bracing during deck placement (6.7.4.2.2)', `${h.sel('crossframes.sb.on', 'Check stability bracing', [['yes', 'Yes'], ['no', 'No']])}${h.sel('crossframes.sb.full', 'Depth and connection plates', [['auto', 'Automatic (h ≥ 0.8D: full depth)'], ['yes', '≥ 0.8 girder depth, full-depth plates (2.4)'], ['no', 'Otherwise (3.6)']])}
++      + h.card('Stability bracing during deck placement (6.7.4.2.2)', `${h.sel('crossframes.sb.on', 'Check stability bracing', [['yes', 'Yes'], ['no', 'No']])}${h.sel('crossframes.sb.full', 'Depth and connection plates', [['auto', 'Automatic (≥ 0.8 girder depth: full depth)'], ['yes', '≥ 0.8 girder depth, full-depth plates (2.4)'], ['no', 'Otherwise (3.6)']])}
+```
