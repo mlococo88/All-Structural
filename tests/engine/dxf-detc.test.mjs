@@ -22,6 +22,8 @@
 // force (C6.7.4.2.2); compared line by line first, nothing else differs; every other drawing identical.
 // SBSKL (2026-12-30): re-recorded; 12 entries change, the cross-frame drawings ("|cf|") of the two skewed projects: the printed governing slenderness ratio and
 // the member lengths of the table, now along the skew (x 1/cos of the angle); compared line by line first, nothing else differs; every other drawing identical.
+// SBSKW (2026-12-31): re-recorded; the same 12 entries change: the printed largest member forces, which now carry F_w/cos θ (compared line by line first: 2, 6
+// or 10 numbers in each drawing, each × 1/cos θ for the chords; nothing else)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

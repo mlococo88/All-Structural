@@ -18745,3 +18745,153 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 -      return { i, e, on: grp === e.k, sec: (R.mem && R.mem[e.k] && R.mem[e.k].name) || '', L: f1(e.L), T: f1(mx.T), C: f1(mx.C) }; });
 +      return { i, e, on: grp === e.k, sec: (R.mem && R.mem[e.k] && R.mem[e.k].name) || '', L: f1(e.Lm), T: f1(mx.T), C: f1(mx.C) }; });
 ```
+
+## SBSKW (2026-12-31) [CALC]: skewed cross-frames and diaphragms: the wind force along the skew, F_w/cos θ
+
+**Why (engineer decision, 2026-12-31):** SBSKB and SBSKL put the stability bracing, the buckling and the slenderness of a skewed brace on its true line; the wind force still acted on the square brace. F_w is square to the girders, so a brace at θ carries F_w/cos θ along its own line (6 % more at 20°, 15 % at 30°).
+
+**Governing provisions (AASHTO LRFD 10th Ed., paraphrased):** Art. 4.6.2.7.1 and Eq. C4.6.2.7.1-4 (p. 4-62): the wind force at a brace point is P_w = W L_b, lateral to the bottom flange, carried to the deck by the frame action of the cross-frame or diaphragm. The article gives no rule for a skewed brace: the 1/cos θ is statics (the component of the brace force square to the girder equals F_w), and the diaphragm moment F_w d/cos θ takes the same form as M_br/cos θ of C6.7.4.2.2. Art. 6.7.4.2.1 (p. 6-87): the part of the force of a skewed end unit along the girder is to be considered.
+
+**Before → after** (θ: the angle from square to the girders, of the framing plan; θ = 0 changes nothing):
+
+| Value | Before | After |
+|---|---|---|
+| Cross-frame member forces, Strength III and V (CF1, CF2, CF4, CF5) | truss S × h under F_w | truss S/cos θ × h under F_w/cos θ |
+| CFD, CFE axial force P | F_w | F_w/cos θ |
+| CFD, CFE wind moment M_w | F_w d | F_w d/cos θ |
+| CFD, CFE wind shear V_w | 2F_w d/S | 2M_w/(S/cos θ) = 2F_w d/S, the same value |
+| CFD, CFE bolts, coped end under wind | from F_w, F_w d | from F_w/cos θ, F_w d/cos θ |
+
+**Which angle (as SBSKL, stated in the tool):** CFD the intermediate diaphragms' θ, CFE the bearing lines' θ; the cross-frame members the larger of the two, because one set of members is used at both.
+
+**Assumption stated in the tool:** the part along the girder, F_w tan θ, goes into the girder and is not included in the girder checks (its value is given in the note of the new steps). Open in `pending/steel-bridge.md`.
+
+**Not changed:** W, F_w itself, the girder flange lateral bending from wind (W L_b²/10), the entered Strength I and construction forces, M_br, β_br, M_oh (still not divided by cos θ).
+
+**Where:** `engine/crossframes.js`: `compute()` (the truss solver is now `truss(kx)`, kx = 1/cos θ stretches it along the skew, `truss(1)` = the square truss as before; `e.unit`); `TAN_NOTE`, `windNote()` new (notes of CF1, CF2); `skNote()` (its sentence on the square wind removed), `lenNote()` (the wind of a diaphragm added); `cfDiaChecks()` (`Fw` along the diaphragm, `FwB` = F_w, `Mw`; item texts); steps `cf.wIII.Fth`, `cf.wV.Fth`, `cf.cfd.Fwt`, `cf.cfe.Fwt` new (only when skewed), `cf.tr*`, `.Mw`, `.ax.Pr`, `.ax.ia`, `.boltw`, `.cope.P`, `.ck.Vw` worded with cos θ when skewed.
+
+**Check case 1, X cross-frame (tests/engine/sb-skew-wind.test.mjs):** the module's built-in inputs: S = 114 in, h = 48 in, the same angle in every member, W = 0.14647 kip/ft, L_b = 25 ft, θ = 20°.
+
+- F_w = 0.14647(25) = 3.662 kip; F_w/cos θ = 3.662/0.939693 = **3.897 kip**
+- S/cos θ = 121.316 in, L_d = √(121.316² + 48²) = 130.467 in. The deck holds the top corners and the girder webs are rigid, so the load F_w/cos θ at one bottom corner goes to the deck through diagonal 1 (stiffness k_d = S_θ²/L_d³ = 0.0066273 per unit EA) and through the bottom chord (k_b = 1/S_θ = 0.0082429) in line with diagonal 2
+- Chord share: k_b k_d/(k_b + k_d) ÷ [k_d + k_b k_d/(k_b + k_d)] = 0.0036737/0.0103010 = 0.35664; diagonal 1 share 0.64336
+- Per kip of F_w: bottom chord 0.35664(1.064178) = **0.3795** (before 0.3594); diagonal 1: 0.64336(1.064178)(130.467/121.316) = **0.7363** (before 0.6951); diagonal 2: 0.3795(1.07543) = **0.4082** (before 0.3899)
+- Shear in the bay: (0.7363 + 0.4082)(48/130.467) = 0.4211 = h/S = 48/114: as square
+- Strength III force of diagonal 1: 0.7363(3.662) = **2.70 kip** (before 2.55)
+
+**Check case 2, diaphragm W21x44, same S, θ and F_w; d = 62.5 in, four bolts at 3 in, e = 3.5 in:**
+
+- M_w = 3.897(62.5) = **243.5 kip-in** (before 228.9); V_w = 2(243.5)/121.316 = 4.015 kip (before 2(228.9)/114 = 4.015)
+- Axial with flexure (6.9.2.2): 3.897/(2(316.6)) + 243.5/2,755 = 0.0062 + 0.0884 = **0.0945** (before 0.0852)
+- Bolts: M = 243.5 + 4.015(3.5) = 257.6 kip-in; Σy² = 45 in²; horizontal 257.6(4.5)/45 + 3.897/4 = 26.73, vertical 4.015/4 = 1.00: **26.75 kip** per bolt (before 25.23)
+
+**Other tests changed:** `sb-skew-braces.test.mjs` (M_w of the skewed diaphragm was asserted equal to the square one: now × 1/cos θ); `sb-skew-length.test.mjs` (the member force per kip of F_w, M_w and the sentence on the square wind were asserted unchanged: removed, covered by the new test). `dxf-detc.test.mjs`: 12 of the 1,362 pinned CAD drawings re-recorded, the cross-frame drawings of the two skewed projects; compared line by line first: only the printed largest member forces change.
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/crossframes.js
+@@ -17 +17 @@
+-       wind M_w = F_w d (4.6.2.7.1), the bolted connection (6.13.2), the connection plate fit (6.13.2.6.6); added in this app (SBDX,
++       wind M_w = F_w d (4.6.2.7.1; SBSKW: F_w/cos θ along a skewed diaphragm), the bolted connection (6.13.2), the connection plate fit (6.13.2.6.6); added in this app (SBDX,
+@@ -318,3 +318,5 @@
+-    const keys = Object.keys(N), idx = Object.fromEntries(keys.map((k, i) => [k, i])), nd = keys.length * 2, K = [...Array(nd)].map(() => new Float64Array(nd));
+-    EL.forEach(e => { const [x1, y1] = N[e.a], [x2, y2] = N[e.b], L = Math.hypot(x2 - x1, y2 - y1), c = (x2 - x1) / L, s = (y2 - y1) / L, EA = ES * (e.k === 'web' ? 1000 : mem[e.k].A);
+-      Object.assign(e, { L, c, s }); const kk = EA / L, m = [[c * c, c * s], [c * s, s * s]], dof = [2 * idx[e.a], 2 * idx[e.a] + 1, 2 * idx[e.b], 2 * idx[e.b] + 1];
++    const keys = Object.keys(N), idx = Object.fromEntries(keys.map((k, i) => [k, i])), nd = keys.length * 2;
++    const truss = kx => {   // SBSKW (engineer 2026-12-31): kx = 1/cos θ stretches the truss along the skew; 1 = the square truss (e.L, e.c, e.s), as before
++    const K = [...Array(nd)].map(() => new Float64Array(nd)), G = [];
++    EL.forEach(e => { const [x1, y1] = N[e.a], [x2, y2] = N[e.b], dx = (x2 - x1) * kx, L = Math.hypot(dx, y2 - y1), c = dx / L, s = (y2 - y1) / L, EA = ES * (e.k === 'web' ? 1000 : mem[e.k].A);
++      G.push({ L, c, s }); if (kx === 1) Object.assign(e, { L, c, s }); const kk = EA / L, m = [[c * c, c * s], [c * s, s * s]], dof = [2 * idx[e.a], 2 * idx[e.a] + 1, 2 * idx[e.b], 2 * idx[e.b] + 1];
+@@ -322 +324 @@
+-    const solve = (fixN, loads) => {   // loads: [[node, fx, fy]]; returns member forces (tension +)
++    return (fixN, loads) => {   // loads: [[node, fx, fy]]; returns member forces (tension +)
+@@ -330,2 +332,3 @@
+-      return EL.map(e => { const EA = ES * (e.k === 'web' ? 1000 : mem[e.k].A), ia = idx[e.a], ib = idx[e.b]; return EA / e.L * ((U[2 * ib] - U[2 * ia]) * e.c + (U[2 * ib + 1] - U[2 * ia + 1]) * e.s); });
+-    };
++      return EL.map((e, i) => { const EA = ES * (e.k === 'web' ? 1000 : mem[e.k].A), ia = idx[e.a], ib = idx[e.b], q = G[i]; return EA / q.L * ((U[2 * ib] - U[2 * ia]) * q.c + (U[2 * ib + 1] - U[2 * ia + 1]) * q.s); });
++    }; };
++    const solve = truss(1);
+@@ -345,0 +349,3 @@
++    // SBSKW (engineer 2026-12-31): F_w acts square to the girders (Art. 4.6.2.7.1), so a frame at θ carries F_w/cos θ along its own line, on the truss of
++    // length S/cos θ (θ of skM); per kip of F_w. The bay shear F_w h/S does not change. Before: the square truss and F_w
++    if (skM) truss(1 / skM.c)(['TL', 'TR'], [['BL', 1 / skM.c, 0]]).forEach((f, i) => EL[i].unit = f);
+@@ -402 +408 @@
+-        note: 'Single angles connected through one leg, with adjacent members on the same side of the gusset. r_x is about the geometric axis parallel to the connected leg. Angle properties from the leg rectangles with the root fillet neglected (within about 1 to 2 % of the AISC tables). Q: the single-angle slender-leg reduction when b/t > 0.45√(E/F_y).' + lenNote(R) };
++        note: 'Single angles connected through one leg, with adjacent members on the same side of the gusset. r_x is about the geometric axis parallel to the connected leg. Angle properties from the leg rectangles with the root fillet neglected (within about 1 to 2 % of the AISC tables). Q: the single-angle slender-leg reduction when b/t > 0.45√(E/F_y).' + lenNote(R) + windNote(R) };
+@@ -405 +411 @@
+-        note: `U for a single angle bolted through one leg: 0.80 with four or more bolts in the line of force, 0.60 with three, 1 − x̄/L with two (Table 6.8.2.2-1). A_n deducts one standard hole plus 1/16 in (${f2(R.dh + 0.0625)} in, 6.8.3).` };
++        note: `U for a single angle bolted through one leg: 0.80 with four or more bolts in the line of force, 0.60 with three, 1 − x̄/L with two (Table 6.8.2.2-1). A_n deducts one standard hole plus 1/16 in (${f2(R.dh + 0.0625)} in, 6.8.3).` + windNote(R) };
+@@ -551 +557 @@
+-    return ` Skew (C6.7.4.2.2): the intermediate ${dia ? 'diaphragms' : 'cross-frames'} are set parallel to a skew, up to θ = ${f2(K.th)}° from square to the girders (the largest of the framing plan, used for all): the brace moment is M_br/cos θ = ${f0(SB.MbrS)} kip-in, β_br takes cos²θ, and S${dia ? ' is' : ' and L_d are'} along the skew (S/cos θ = ${f2(K.S)} in). The bay shear is unchanged: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S. The wind forces take the square spacing S; any bracket torsion M_oh is not divided by cos θ.`;
++    return ` Skew (C6.7.4.2.2): the intermediate ${dia ? 'diaphragms' : 'cross-frames'} are set parallel to a skew, up to θ = ${f2(K.th)}° from square to the girders (the largest of the framing plan, used for all): the brace moment is M_br/cos θ = ${f0(SB.MbrS)} kip-in, β_br takes cos²θ, and S${dia ? ' is' : ' and L_d are'} along the skew (S/cos θ = ${f2(K.S)} in). The bay shear is unchanged: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S. Any bracket torsion M_oh is not divided by cos θ.`;
+@@ -556 +562 @@
+-    if (skL) return ` Skew: the lengths are along the diaphragm, which lies ${end ? 'along the bearing line, up to' : 'parallel to a skew, up to'} θ = ${f2(skL.th)}° from square to the girders: L_b = S/cos θ = ${f2(SL)} in for flexure, and Kℓ = S/cos θ − 2e for the axial force and the slenderness (S = ${f2(R.S)} in square; e along the diaphragm).`;
++    if (skL) return ` Skew: the lengths are along the diaphragm, which lies ${end ? 'along the bearing line, up to' : 'parallel to a skew, up to'} θ = ${f2(skL.th)}° from square to the girders: L_b = S/cos θ = ${f2(SL)} in for flexure, and Kℓ = S/cos θ − 2e for the axial force and the slenderness (S = ${f2(R.S)} in square; e along the diaphragm). Wind (Art. 4.6.2.7.1): F_w acts square to the girders, so the diaphragm carries F_w/cos θ along its own line and the moment F_w d/cos θ; the shear 2M_w/(S/cos θ) = 2F_w d/S does not change. ${TAN_NOTE}`;
+@@ -560,0 +567,7 @@
++  /* SBSKW (2026-12-31, engineer decision): the wind force along a skewed brace. windNote(R): the cross-frame members (CF1, CF2); '' when square or when
++     the wind combinations are not used. The diaphragms: in lenNote */
++  const TAN_NOTE = 'The part along the girder, F_w tan θ, goes into the girder and is not included in the girder checks (Art. 6.7.4.2.1 asks for it to be considered at a skewed end unit).';
++  function windNote(R) {
++    const K = R.skM; if (!K || !R.combos.some(c => c.wind > 0 && !c.off)) return '';
++    return ` Skew, wind (Art. 4.6.2.7.1): F_w acts square to the girders, so a cross-frame at θ = ${f2(K.th)}° carries F_w/cos θ along its own line; the truss model is taken along the skew (S/cos θ = ${f2(K.S)} in) and the bay shear F_w h/S does not change. ${TAN_NOTE}`;
++  }
+@@ -653 +666 @@
+-    const E = R.E || env0(), p = R.p, q0 = p.dia || {}, OT = R.OT; if (q0.on !== 'yes') return; const q = end ? cfDiaEnd(q0) : q0, X = cfDiaSec(q), { chS, d, bf, tf, tw, nm_ } = X, Fy = +q.gr || 50, Es = 29000, S = R.S, SB = R.SB, skL = skOf(p, S, end ? 'thE' : 'th'), SL = skL ? skL.S : S, LbT = skL ? 'S/cos θ' : 'S';   // SBSKL: SL, the length along the diaphragm (S when square)
++    const E = R.E || env0(), p = R.p, q0 = p.dia || {}, OT = R.OT; if (q0.on !== 'yes') return; const q = end ? cfDiaEnd(q0) : q0, X = cfDiaSec(q), { chS, d, bf, tf, tw, nm_ } = X, Fy = +q.gr || 50, Es = 29000, S = R.S, SB = R.SB, skL = skOf(p, S, end ? 'thE' : 'th'), SL = skL ? skL.S : S, LbT = skL ? 'S/cos θ' : 'S', FwT = skL ? 'F_w/cos θ' : 'F_w', FdT = skL ? 'F_w d/cos θ' : 'F_w d', VwT = skL ? '2M_w/(S/cos θ)' : '2M_w/S';   // SBSKL: SL, the length along the diaphragm (S when square)
+@@ -661 +674 @@
+-    const wk = R.W.III.Fw >= R.W.V.Fw ? 'III' : 'V', Fw = R.W[wk].Fw, Mw = Fw * dgT, Vw = 2 * Mw / S;
++    const wk = R.W.III.Fw >= R.W.V.Fw ? 'III' : 'V', FwB = R.W[wk].Fw, Fw = skL ? FwB / skL.c : FwB, Mw = Fw * dgT, Vw = 2 * (FwB * dgT) / S;   // SBSKW: F_w/cos θ along the diaphragm; V_w = 2M_w/(S/cos θ) = 2F_w d/S, as square
+@@ -664 +677 @@
+-      note: `Properties from nominal dimensions (fillets neglected): I_x = ${f0(Ix)} in⁴, S_x = ${f0(Sx)} in³, r_y = ${f2(ry)} in. ${chS ? 'Flexural resistance per 6.12.2.2.5 (channels): the lesser of yielding F_yZ_x and lateral-torsional buckling with L_b = ' + LbT + ', C_b = 1.0 (conservative); J and C_w from thin-walled centerline dimensions.' : 'Flexural resistance per 6.10.8 as a noncomposite rolled I-section braced only at the girders (L_b = ' + LbT + ', C_b = 1.0, conservative).'} The brace stiffness 6EI/S assumes reverse-curvature bending between girders. Wind (Strength ${wk}): the bottom-flange wind force F_w of the exterior girder is carried to the deck through the diaphragm, a torque F_w d resisted by diaphragm bending with shear 2M_w/S, and the axial force P = F_w (either sign), checked in compression (6.9.4.1, K = 1.0, ℓ = ${LbT} − 2e) and tension (6.8.2.1) and combined with M_w per 6.9.2.2.` + (skL ? lenNote(R, skL, SL, end) : '') };
++      note: `Properties from nominal dimensions (fillets neglected): I_x = ${f0(Ix)} in⁴, S_x = ${f0(Sx)} in³, r_y = ${f2(ry)} in. ${chS ? 'Flexural resistance per 6.12.2.2.5 (channels): the lesser of yielding F_yZ_x and lateral-torsional buckling with L_b = ' + LbT + ', C_b = 1.0 (conservative); J and C_w from thin-walled centerline dimensions.' : 'Flexural resistance per 6.10.8 as a noncomposite rolled I-section braced only at the girders (L_b = ' + LbT + ', C_b = 1.0, conservative).'} The brace stiffness 6EI/S assumes reverse-curvature bending between girders. Wind (Strength ${wk}): the bottom-flange wind force F_w of the exterior girder is carried to the deck through the diaphragm, a torque ${FdT} resisted by diaphragm bending with shear ${VwT}, and the axial force P = ${FwT} (either sign), checked in compression (6.9.4.1, K = 1.0, ℓ = ${LbT} − 2e) and tension (6.8.2.1) and combined with M_w per 6.9.2.2.` + (skL ? lenNote(R, skL, SL, end) : '') };
+@@ -720,3 +733,3 @@
+-      it(`Wind, Strength ${wk}: flexure M_w = F_w d (4.6.2.7.1)`, `${f0(Mw)} kip-in (F_w = ${f2(Fw)} kip)`, `φ_f M_n = ${f0(Mn)} kip-in`, rm <= 1 ? 'pass' : 'fail', rm, Mw, Mn, `cf.${st}.Mw`); tag('mn');
+-      it(`Wind, Strength ${wk}: shear 2M_w/S`, `${f2(Vw)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, Vw, Vn);
+-      ck('Vw', { label: `wind shear V_w = 2M_w/S, Strength ${wk}, against the shear resistance`, sym: '\\frac{V_{w}}{\\phi_{v}V_{n}}', eq: '\\frac{2M_{w}/S}{\\phi_{v}V_{n}}', sub: `\\frac{2(${n2(Mw)})/${n2(S)}}{${n2(Vn)}}`, ref: `${ED} Arts. 4.6.2.7.1, 6.10.9` }); }
++      it(`Wind, Strength ${wk}: flexure M_w = ${FdT} (4.6.2.7.1)`, `${f0(Mw)} kip-in (${FwT} = ${f2(Fw)} kip)`, `φ_f M_n = ${f0(Mn)} kip-in`, rm <= 1 ? 'pass' : 'fail', rm, Mw, Mn, `cf.${st}.Mw`); tag('mn');
++      it(`Wind, Strength ${wk}: shear ${VwT}`, `${f2(Vw)} kip`, `φ_v V_n = ${f2(Vn)} kip`, rv <= 1 ? 'pass' : 'fail', rv, Vw, Vn);
++      ck('Vw', { label: `wind shear V_w = ${VwT}, Strength ${wk}, against the shear resistance`, sym: '\\frac{V_{w}}{\\phi_{v}V_{n}}', eq: skL ? '\\frac{2M_{w}/(S/\\cos\\theta)}{\\phi_{v}V_{n}}' : '\\frac{2M_{w}/S}{\\phi_{v}V_{n}}', sub: `\\frac{2(${n2(Mw)})/${n2(SL)}}{${n2(Vn)}}`, ref: `${ED} Arts. 4.6.2.7.1, 6.10.9` }); }
+@@ -726,2 +739,2 @@
+-      it(`Wind, Strength ${wk}: axial compression P = F_w (6.9.4.1, ${AX.F.slender || AX.W.slender ? '6.9.4.2.2 effective area, ' : ''}Kℓ = ${f2(AX.KL)} in; ${AX.mode})`, `${f2(Fw)} kip`, `φ_c P_n = ${f2(AX.Pr)} kip`, rc_ <= 1 ? 'pass' : 'fail', rc_, Fw, AX.Pr, `cf.${st}.ax.Pr`); tag('sbdx');
+-      it(`Wind, Strength ${wk}: axial tension P = F_w (6.8.2.1, yielding and net-section fracture)`, `${f2(Fw)} kip`, `P_r = ${f2(AX.Pt)} kip`, rt_ <= 1 ? 'pass' : 'fail', rt_, Fw, AX.Pt, `cf.${st}.ax.Pt`); tag('sbdx');
++      it(`Wind, Strength ${wk}: axial compression P = ${FwT} (6.9.4.1, ${AX.F.slender || AX.W.slender ? '6.9.4.2.2 effective area, ' : ''}Kℓ = ${f2(AX.KL)} in; ${AX.mode})`, `${f2(Fw)} kip`, `φ_c P_n = ${f2(AX.Pr)} kip`, rc_ <= 1 ? 'pass' : 'fail', rc_, Fw, AX.Pr, `cf.${st}.ax.Pr`); tag('sbdx');
++      it(`Wind, Strength ${wk}: axial tension P = ${FwT} (6.8.2.1, yielding and net-section fracture)`, `${f2(Fw)} kip`, `P_r = ${f2(AX.Pt)} kip`, rt_ <= 1 ? 'pass' : 'fail', rt_, Fw, AX.Pt, `cf.${st}.ax.Pt`); tag('sbdx');
+@@ -741 +754 @@
+-    it(`Bolted connection under wind, Strength ${wk}: V = ${f2(Vw)} kip, M = ${f0(Mc)} kip-in, H = F_w = ${f2(Fw)} kip${nl === 2 ? `; ${bT_}, corner bolt` : ''} (6.13.2)`, `${f2(fw)} kip per bolt`, `${f2(res)} kip`, rw <= 1 ? 'pass' : 'fail', rw, fw, res, `cf.${st}.boltw`);
++    it(`Bolted connection under wind, Strength ${wk}: V = ${f2(Vw)} kip, M = ${f0(Mc)} kip-in, H = ${FwT} = ${f2(Fw)} kip${nl === 2 ? `; ${bT_}, corner bolt` : ''} (6.13.2)`, `${f2(fw)} kip per bolt`, `${f2(res)} kip`, rw <= 1 ? 'pass' : 'fail', rw, fw, res, `cf.${st}.boltw`);
+@@ -767 +780 @@
+-      it(`Coped end under wind, Strength ${wk}: axial F_w on the net coped section with the moment at the cope, P/P_r + M/M_r ≤ 1.0 (6.8.2.1, 6.9.2.2 linear form; SBCOPE)`, `${n3(iaC)}`, '≤ 1.0', iaC <= 1 + 1e-12 ? 'pass' : 'fail', iaC, iaC, 1, `cf.${st}.cope.P`); tag('cope');
++      it(`Coped end under wind, Strength ${wk}: axial ${FwT} on the net coped section with the moment at the cope, P/P_r + M/M_r ≤ 1.0 (6.8.2.1, 6.9.2.2 linear form; SBCOPE)`, `${n3(iaC)}`, '≤ 1.0', iaC <= 1 + 1e-12 ? 'pass' : 'fail', iaC, iaC, 1, `cf.${st}.cope.P`); tag('cope');
+@@ -771 +784 @@
+-    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, Mw, Vw, Mbr: SB ? Mbs : null, ...(sk ? { sk } : {}), ...(skE ? { skE } : {}), ...(skL ? { skL, SL } : {}), ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
++    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, FwB, Mw, Vw, Mbr: SB ? Mbs : null, ...(sk ? { sk } : {}), ...(skE ? { skE } : {}), ...(skL ? { skL, SL } : {}), ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
+@@ -851,2 +864,4 @@
+-      w.add({ id: `w${k}.Fw`, label: `Wind force at the bottom flange per ${brN}, ${l}`, sym: 'F_{w}', eq: 'WL_{b}', sub: `${n4(q.W)}(${n2(R.Lb)})`, value: q.Fw, unit: 'kip', d: 2, ref: `${ED} Art. 4.6.2.7.1` }); });
+-    R.frames.forEach((e, i) => w.add({ id: `tr${i}`, label: `${e.lbl}: force per kip of F_w (truss model, top chord work points held by the deck) and per kip-in of brace moment`, sym: 'f_{w},\\ f_{br}', eq: '', sub: `${n4(e.unit)},\\ ${n4(e.ubr)}`, value: e.unit, unit: 'kip/kip', d: 4, note: `Length ${n2(e.L)} in.${e.k === 'diag' ? ` f_br of a diagonal: ${p.type === 'X' ? '' : '2'}L_d/(S h), from the bay shear 2M_br/S (C6.7.4.2.2)${R.SB && R.SB.sk ? `, per kip-in of M_br/cos θ, S and L_d along the skew (${n2(R.SB.sk.S)}, ${n2(R.SB.Lc)} in)` : ''}.` : ''}` }));
++      w.add({ id: `w${k}.Fw`, label: `Wind force at the bottom flange per ${brN}, ${l}`, sym: 'F_{w}', eq: 'WL_{b}', sub: `${n4(q.W)}(${n2(R.Lb)})`, value: q.Fw, unit: 'kip', d: 2, ref: `${ED} Art. 4.6.2.7.1` });
++      if (R.skM && !dOn) w.add({ id: `w${k}.Fth`, label: `Wind force along a skewed cross-frame, ${l}`, sym: 'F_{w,\\theta}', eq: '\\frac{F_{w}}{\\cos\\theta}', sub: `\\frac{${n2(q.Fw)}}{\\cos(${n2(R.skM.th)}°)}`, value: q.Fw / R.skM.c, unit: 'kip', d: 2, ref: `${ED} Arts. 4.6.2.7.1, 6.7.4.2.1`,   // SBSKW
++        note: `F_w acts square to the girders; θ is the larger angle from square of the intermediate cross-frames and the ones at the bearing lines. The part along the girder, F_w tan θ = ${n2(q.Fw * Math.tan(R.skM.th * Math.PI / 180))} kip, goes into the girder and is not included in the girder checks.` }); });
++    R.frames.forEach((e, i) => w.add({ id: `tr${i}`, label: `${e.lbl}: force per kip of F_w (truss model, top chord work points held by the deck) and per kip-in of brace moment`, sym: 'f_{w},\\ f_{br}', eq: '', sub: `${n4(e.unit)},\\ ${n4(e.ubr)}`, value: e.unit, unit: 'kip/kip', d: 4, note: `Length ${n2(e.Lm)} in.${R.skM ? ` f_w: the truss along the skew (S/cos θ = ${n2(R.skM.S)} in) under F_w/cos θ, given per kip of F_w.` : ''}${e.k === 'diag' ? ` f_br of a diagonal: ${p.type === 'X' ? '' : '2'}L_d/(S h), from the bay shear 2M_br/S (C6.7.4.2.2)${R.SB && R.SB.sk ? `, per kip-in of M_br/cos θ, S and L_d along the skew (${n2(R.SB.sk.S)}, ${n2(R.SB.Lc)} in)` : ''}.` : ''}` }));
+@@ -949 +964,4 @@
+-    w.add({ id: `${id}.Mw`, label: `${lab}: wind moment, Strength ${D.wk}`, sym: 'M_{w}', eq: 'F_{w}d', sub: `${n2(D.Fw)}(${n2(D.Mw / D.Fw)})`, value: D.Mw, unit: 'kip-in', d: 0, ref: `${ED} Art. 4.6.2.7.1`, ok: D.Mw <= D.Mn });
++    const FwS = KL_ ? 'F_w/cos θ' : 'F_w', FwX = KL_ ? 'F_{w,\\theta}' : 'F_{w}';   // SBSKW
++    if (KL_) w.add({ id: `${id}.Fwt`, label: `${lab}: wind force along the skewed diaphragm, Strength ${D.wk}`, sym: 'F_{w,\\theta}', eq: '\\frac{F_{w}}{\\cos\\theta}', sub: `\\frac{${n2(D.FwB)}}{\\cos(${n2(KL_.th)}°)}`, value: D.Fw, unit: 'kip', d: 2, ref: `${ED} Arts. 4.6.2.7.1, 6.7.4.2.1`,
++      note: `F_w acts square to the girders. The part along the girder, F_w tan θ = ${n2(D.FwB * Math.tan(KL_.th * Math.PI / 180))} kip, goes into the girder and is not included in the girder checks. The shear does not change: 2(F_w d/cos θ)/(S/cos θ) = 2F_w d/S = ${n2(D.Vw)} kip.` });
++    w.add({ id: `${id}.Mw`, label: `${lab}: wind moment, Strength ${D.wk}`, sym: 'M_{w}', eq: `${FwX}d`, sub: `${n2(D.Fw)}(${n2(D.Mw / D.Fw)})`, value: D.Mw, unit: 'kip-in', d: 0, ref: `${ED} Art. 4.6.2.7.1`, ok: D.Mw <= D.Mn });
+@@ -962 +980 @@
+-      w.add({ id: `${id}.ax.Pr`, label: `${lab}: factored compressive resistance against P = F_w = ${n2(D.Fw)} kip (Strength ${D.wk})`, sym: '\\phi_{c}P_{n}', eq: '0.95F_{cr}A_{eff}', sub: `0.95(${n3(X.Fcr)})(${n3(X.Aeff)})`, value: X.Pr, unit: 'kip', d: 2, ref: `${ED} Eqs. 6.9.2.1-1, 6.9.4.2.2a-1`, ok: D.Fw <= X.Pr });
++      w.add({ id: `${id}.ax.Pr`, label: `${lab}: factored compressive resistance against P = ${FwS} = ${n2(D.Fw)} kip (Strength ${D.wk})`, sym: '\\phi_{c}P_{n}', eq: '0.95F_{cr}A_{eff}', sub: `0.95(${n3(X.Fcr)})(${n3(X.Aeff)})`, value: X.Pr, unit: 'kip', d: 2, ref: `${ED} Eqs. 6.9.2.1-1, 6.9.4.2.2a-1`, ok: D.Fw <= X.Pr });
+@@ -966 +984 @@
+-      w.add({ id: `${id}.ax.ia`, label: `${lab}: axial force and wind moment (P_u = F_w, M_u = M_w; P_u/P_r = ${n3(X.pr)} ${X.pr < 0.2 ? '< 0.2' : '≥ 0.2'})`, sym: '', eq: X.pr < 0.2 ? '\\frac{P_{u}}{2P_{r}} + \\frac{M_{u}}{M_{r}} \\le 1.0' : '\\frac{P_{u}}{P_{r}} + \\frac{8}{9}\\frac{M_{u}}{M_{r}} \\le 1.0', sub: X.pr < 0.2 ? `\\frac{${n2(D.Fw)}}{2(${n2(X.Pr)})} + \\frac{${n0(D.Mw)}}{${n0(D.Mn)}}` : `\\frac{${n2(D.Fw)}}{${n2(X.Pr)}} + \\frac{8}{9}\\frac{${n0(D.Mw)}}{${n0(D.Mn)}}`, value: X.ia, unit: '', d: 3, ref: `${ED} Eqs. 6.9.2.2-1, -2`, ok: X.ia <= 1 + 1e-12,
++      w.add({ id: `${id}.ax.ia`, label: `${lab}: axial force and wind moment (P_u = ${FwS}, M_u = M_w; P_u/P_r = ${n3(X.pr)} ${X.pr < 0.2 ? '< 0.2' : '≥ 0.2'})`, sym: '', eq: X.pr < 0.2 ? '\\frac{P_{u}}{2P_{r}} + \\frac{M_{u}}{M_{r}} \\le 1.0' : '\\frac{P_{u}}{P_{r}} + \\frac{8}{9}\\frac{M_{u}}{M_{r}} \\le 1.0', sub: X.pr < 0.2 ? `\\frac{${n2(D.Fw)}}{2(${n2(X.Pr)})} + \\frac{${n0(D.Mw)}}{${n0(D.Mn)}}` : `\\frac{${n2(D.Fw)}}{${n2(X.Pr)}} + \\frac{8}{9}\\frac{${n0(D.Mw)}}{${n0(D.Mn)}}`, value: X.ia, unit: '', d: 3, ref: `${ED} Eqs. 6.9.2.2-1, -2`, ok: X.ia <= 1 + 1e-12,
+@@ -983 +1001 @@
+-      w.add({ id: `${id}.boltw`, label: `${lab}: largest bolt force under wind, the corner bolt (M_c = M_w + V_w e_c = ${n0(D.Mw)} + ${n2(D.Vw)}(${n2(D.ec)}) = ${n0(D.Mc)} kip-in)`, sym: 'f_{w}', eq: '\\sqrt{(V_{w}/N + M_{c}x_{max}/J)^{2} + (M_{c}y_{max}/J + F_{w}/N)^{2}}', sub: `\\sqrt{(${n2(D.Vw)}/${D.N} + ${n0(D.Mc)}(${x})/${n2(D.J)})^{2} + (${n0(D.Mc)}(${n2(D.ym)})/${n2(D.J)} + ${n2(D.Fw)}/${D.N})^{2}}`, value: D.fw, unit: 'kip', d: 2, ref: ED2, ok: D.fw <= D.res }); }
++      w.add({ id: `${id}.boltw`, label: `${lab}: largest bolt force under wind, the corner bolt (M_c = M_w + V_w e_c = ${n0(D.Mw)} + ${n2(D.Vw)}(${n2(D.ec)}) = ${n0(D.Mc)} kip-in)`, sym: 'f_{w}', eq: `\\sqrt{(V_{w}/N + M_{c}x_{max}/J)^{2} + (M_{c}y_{max}/J + ${FwX}/N)^{2}}`, sub: `\\sqrt{(${n2(D.Vw)}/${D.N} + ${n0(D.Mc)}(${x})/${n2(D.J)})^{2} + (${n0(D.Mc)}(${n2(D.ym)})/${n2(D.J)} + ${n2(D.Fw)}/${D.N})^{2}}`, value: D.fw, unit: 'kip', d: 2, ref: ED2, ok: D.fw <= D.res }); }
+@@ -985 +1003 @@
+-    if (D.nl !== 2) w.add({ id: `${id}.boltw`, label: `${lab}: largest bolt force under wind`, sym: 'f_{w}', eq: '\\sqrt{(V_{w}/n)^{2} + (M_{c}y_{max}/\\sum y^{2} + F_{w}/n)^{2}}', sub: `\\sqrt{(${n2(D.Vw)}/${D.nb})^{2} + (${n0(D.Mc)}(${n2(D.ym)})/${n2(D.sy2)} + ${n2(D.Fw)}/${D.nb})^{2}}`, value: D.fw, unit: 'kip', d: 2, ref: `${ED} Art. 6.13.2`, ok: D.fw <= D.res });
++    if (D.nl !== 2) w.add({ id: `${id}.boltw`, label: `${lab}: largest bolt force under wind`, sym: 'f_{w}', eq: `\\sqrt{(V_{w}/n)^{2} + (M_{c}y_{max}/\\sum y^{2} + ${FwX}/n)^{2}}`, sub: `\\sqrt{(${n2(D.Vw)}/${D.nb})^{2} + (${n0(D.Mc)}(${n2(D.ym)})/${n2(D.sy2)} + ${n2(D.Fw)}/${D.nb})^{2}}`, value: D.fw, unit: 'kip', d: 2, ref: `${ED} Art. 6.13.2`, ok: D.fw <= D.res });
+@@ -998 +1016 @@
+-      w.add({ id: `${id}.cope.P`, label: `${lab}: axial F_w = ${n2(D.Fw)} kip on the coped section with the wind moment at the cope (P_r = min(0.95 F_y A_c, 0.80 F_u A_cn) = min(${n2(Q.Pcy)}, ${n2(Q.Pcu)}) = ${n2(Q.Pcr)} kip; A_c = ${n3(P.A)}, A_cn = ${n3(Q.Acn)} in²)`, sym: '', eq: '\\frac{P_{u}}{P_{r}} + \\frac{M_{u}}{\\phi M_{n}} \\le 1.0', sub: `\\frac{${n2(D.Fw)}}{${n2(Q.Pcr)}} + \\frac{${n0(Q.Mb2)}}{${n0(Q.phiMc)}}`, value: Q.iaC, unit: '', d: 3, ref: `${ED} Eqs. 6.8.2.1-1, -2; Art. 6.9.2.2 (linear form, conservative)`, ok: Q.iaC <= 1 + 1e-12 }); }
++      w.add({ id: `${id}.cope.P`, label: `${lab}: axial ${FwS} = ${n2(D.Fw)} kip on the coped section with the wind moment at the cope (P_r = min(0.95 F_y A_c, 0.80 F_u A_cn) = min(${n2(Q.Pcy)}, ${n2(Q.Pcu)}) = ${n2(Q.Pcr)} kip; A_c = ${n3(P.A)}, A_cn = ${n3(Q.Acn)} in²)`, sym: '', eq: '\\frac{P_{u}}{P_{r}} + \\frac{M_{u}}{\\phi M_{n}} \\le 1.0', sub: `\\frac{${n2(D.Fw)}}{${n2(Q.Pcr)}} + \\frac{${n0(Q.Mb2)}}{${n0(Q.phiMc)}}`, value: Q.iaC, unit: '', d: 3, ref: `${ED} Eqs. 6.8.2.1-1, -2; Art. 6.9.2.2 (linear form, conservative)`, ok: Q.iaC <= 1 + 1e-12 }); }
+```

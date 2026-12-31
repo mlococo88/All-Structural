@@ -22,11 +22,11 @@ test('SBSKL: hand check, X cross-frame members at θ = 20° (L5x5x3/8, S = 114 i
   near(m.top.KLr, 130.46, 0.01); near(m.top.Pr, 50.30, 0.01); near(q.top.Pr, 52.71, 0.01); near(m.diag.KLr, 136.77, 0.01); near(m.diag.Pr, 46.01, 0.01); near(q.diag.Pr, 49.52, 0.01);
   near(m.top.slC, 122.57, 0.01); near(m.diag.slC, 131.82, 0.01); near(q.diag.slC, 124.97, 0.01);
   const kl = 32 + 1.25 * Math.hypot(114 / Math.cos(Math.PI / 9), 48) / m.diag.rx; near(m.diag.Pr, 0.95 * 0.877 * PI2E * m.diag.A / kl ** 2, 1e-9);
-  // the wind forces and the tension, bolt and weld resistances do not change
-  R.frames.forEach((e, i) => { assert.equal(e.unit, Q.frames[i].unit); assert.equal(e.L, Q.frames[i].L); }); ['Pyr', 'Pur', 'boltR', 'brgR'].forEach(k => assert.equal(m.diag[k], q.diag[k], k));
+  // the tension, bolt and weld resistances do not change (the wind forces: sb-skew-wind.test.mjs, SBSKW)
+  R.frames.forEach((e, i) => assert.equal(e.L, Q.frames[i].L)); ['Pyr', 'Pur', 'boltR', 'brgR'].forEach(k => assert.equal(m.diag[k], q.diag[k], k));
   near(ck(C, 'CF1').items[2].capacity, 46.01, 0.01); near(ck(C, 'CF3').items[2].demand, 131.82, 0.01);
   near(st(R, 'cf.diag.L').value, 130.467, 0.001); near(st(R, 'cf.top.L').value, 121.316, 0.001); assert.equal(st(R, 'cf.top.L').sub, '\\frac{114.00}{\\cos(20.00°)}');
-  ['CF1', 'CF3'].forEach(id => assert.match(ck(C, id).note, /S\/cos θ = 121\.32 in/)); assert.ok(!/member lengths of the other checks/.test(ck(C, 'CF7').note)); assert.match(ck(C, 'CF7').note, /wind forces take the square spacing S/);
+  ['CF1', 'CF3'].forEach(id => assert.match(ck(C, id).note, /S\/cos θ = 121\.32 in/)); assert.ok(!/member lengths of the other checks/.test(ck(C, 'CF7').note));
 });
 
 test('SBSKL: K-frames: half the skewed spacing in the split chord and the diagonals', () => {
@@ -42,7 +42,7 @@ test('SBSKL: hand check, W21x44 diaphragm at θ = 20°: L_b = 121.32 in, Kℓ = 
   const D = run(dia('W21x44'), 20).R, D0 = run(dia('W21x44')).R; ['i', 'e'].forEach(k => { const d = D.DIA[k], q = D0.DIA[k];
     near(d.Fnc, 34.514, 0.001, k); near(q.Fnc, 35.944, 0.001, k); near(d.Mn, 2755.2, 0.1, k); near(q.Mn, 2869.4, 0.1, k); near(d.Fnc, (1 - 0.5 * (121.3163 - d.lt.Lp) / (d.lt.Lr - d.lt.Lp)) * 50, 1e-4);
     near(d.AX.KL, 114.316, 0.001); near(q.AX.KL, 107, 1e-9); near(d.AX.sl, 89.89, 0.01); near(q.AX.sl, 84.14, 0.01); near(d.AX.Pey, 452.66, 0.01); near(d.AX.Pr, 316.55, 0.01); near(q.AX.Pr, 335.83, 0.01);
-    assert.equal(d.Vn, q.Vn); assert.equal(d.Mw, q.Mw); assert.equal(d.Vw, q.Vw); assert.equal(d.AX.Pt, q.AX.Pt); });
+    assert.equal(d.Vn, q.Vn); assert.equal(d.Vw, q.Vw); assert.equal(d.AX.Pt, q.AX.Pt); });
   ['cfd', 'cfe'].forEach(k => { near(st(D, `cf.${k}.Lb`).value, 121.316, 0.001); near(st(D, `cf.${k}.ax.L`).value, 114.316, 0.001); assert.equal(st(D, `cf.${k}.ax.L`).sub, '1.0(121.32 - 2(3.50))'); assert.match(st(D, `cf.${k}.Mn`).label, /L_b = S\/cos θ = 121\.32 in/); assert.equal(st(D0, `cf.${k}.Lb`), undefined); });
 });
 
