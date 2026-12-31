@@ -80,3 +80,12 @@ The strengths compared agree within about 1.5 % (a few read from charts or round
 - `home-page.mjs`, `home-projects.mjs`, `home-sync.mjs` with the new app.
 
 **Open items:** `pending/steel-connection.md`.
+
+## 2026-12-31 — PR #2314: https://github.com/mlococo88/All-Structural/pull/2314 — note on the welds of double angles to the support   [notes only; no computed value changes]
+**Engineer decision (2026-12-31):** keep the elastic strength for double angles welded to the support, and say so in a note. Closes question 1 of the pending log.
+- **Where:** `engine/notes.js`, `of()`, the `c.ang.out === 'weld'` line of the weld notes; `ui/inputs.js`, tab "Plates & bolts", after `wd('@ang.wo', 'Fillet weld, support')`.
+- **Before:** one note on the Welds tab and in the Report: "The welds of the support legs are a vertical line at each toe … Their strength is elastic: … The method of the instantaneous center of rotation gives up to about 30 % more …". Nothing beside the input.
+- **After:** two notes. The first says that the elastic strength is used, that the instantaneous center method gives 2 to 30 % more for common sizes, and the values of Example A-2A (318 and 212 kips there; 279 and 186 here). The second says how the welds are taken to turn, and that the bearing of the angles on the beam web is not counted in a load row with an axial force (the old note left that out; the calculation is unchanged). Beside the weld size: "The support weld uses the elastic strength, lower than in the AISC Design Examples v16.0", with a link to the worked strength.
+- **Governing provision:** AISC 360-16 Section J2.4; AISC Manual 15th Ed. Parts 8 and 10.
+- **Check case:** check case 3 above, unchanged: 278.9 kips (LRFD), 185.9 kips (ASD).
+- **How verified:** `node tests/engine/run.mjs steelconn` (new: the note, and the ratio of the two methods for lengths of 5.5 to 35.5 in and legs of 2.5 to 6 in); `node tests/smoke/steel-connection.mjs` (the note's link).
