@@ -41,7 +41,13 @@ function gd() {
   // reference gets the same one line, so that everything that follows from it (members, bolts, checks) is still compared; the force itself is checked by
   // hand in tests/engine/sb-brace-diagonals.test.mjs
   const cfTxt = gdBlock('GM.cf = {', '\n};\n') + '\n};', ubrLn = "[['TL', 1 / h, 0], ['BL', -1 / h, 0]]).forEach((f, i) => EL[i].ubr = f);"; assert.equal(cfTxt.split(ubrLn).length, 2, 'GirderDetail: the brace moment line');
-  run(c => vm.runInContext(cfTxt.replace(ubrLn, ubrLn + " EL.forEach(e => { if (e.k === 'diag') e.ubr = (p.type === 'X' ? 1 : 2) * e.L / (S * h); });") + TAG, c, { filename: 'Steel Bridge Design.html (GM.cf)' }));
+  // SBPSB (2026-12-31, engineer approval): the stiffness check of Art. 6.7.4.2.2 (φ_sb = 0.80, 0.8 of the girder depth, β_sec of Eq. -12) is corrected in this
+  // app; the reference gets the same three lines, so that what follows (C, M_br, bolts, checks) is still compared; the values by hand: sb-brace-stiffness.test.mjs
+  const SBP = [['const deepFrame = hBr >= 0.8 * Dg,', 'const deepFrame = hBr >= 0.8 * (Dg + tc + tt),'], ['deep = hBr >= 0.8 * Dg,', 'deep = SB.full,'],
+    ['bsec = deep ? Infinity : 3.3 * ES / ho * (1.5 * ho * tw ** 3 / 12 + tsp * bs ** 3 / 12);', 'wF = x => (x > 1e-9 ? 3.3 * ES / x * (Dg / x) ** 2 * (1.5 * x * tw ** 3 / 12 + tsp * bs ** 3 / 12) : Infinity), bsec = deep ? Infinity : 1 / (1 / wF((Dg + tt - tc - hBr) / 2) + 1 / wF((Dg + tc - tt - hBr) / 2));'],
+    ['const Cs = SB.full ? 2.4 : 3.6 / 0.75, bReq = Cs * L * Mu ** 2 / (n * ES * Iyeff * Cb ** 2);', 'const Cs = C, bReq = C * L / (0.8 * n * ES * Iyeff) * (Mu / Cb) ** 2;']];
+  const cfTx2 = SBP.reduce((s, [a, b]) => { assert.equal(s.split(a).length, 2, `GirderDetail: ${a}`); return s.replace(a, b); }, cfTxt);
+  run(c => vm.runInContext(cfTx2.replace(ubrLn, ubrLn + " EL.forEach(e => { if (e.k === 'diag') e.ubr = (p.type === 'X' ? 1 : 2) * e.L / (S * h); });") + TAG, c, { filename: 'Steel Bridge Design.html (GM.cf)' }));
   const setP = P => { ctx.P = { cf: J(P.cf || {}), ts: J(P.ts || {}), bs: J(P.bs || {}), df: { bridge: J(P.dfBridge || {}), dl: J(P.dl || {}) } }; };
   GD = { ctx, run, setP,
     cf: P => { setP(P); return run(c => { const R = c.GM.cf.compute(c.P.cf); return { R, C: R.errors && R.errors.length ? null : c.GM.cf.checks(R) }; }); },
@@ -69,7 +75,7 @@ function cmp(list, where) {
   }
 }
 const MEMK = ['A', 'rx', 'rz', 'xbar', 'L', 'Tu', 'Cu', 'cT', 'cC', 'lrx', 'KLr', 'bt', 'lim', 'Q', 'Po', 'Pe', 'Pn', 'Pr', 'Pyr', 'An', 'Lc', 'U', 'Pur', 'slC', 'Fmax', 'phRb', 'boltR', 'brgA', 'brgG', 'brgR', 'gage', 'edge', 'dP', 'df', 'name'];
-const SBK = ['Dg', 'Iyc', 'Iyt', 'Iyeff', 'cD', 'tD', 'ho', 'L', 'n', 'Mu', 'Cb', 'Lb', 'C', 'Mbr', 'full', 'deepFrame', 'hBr', 'Ad', 'Lc', 'Ah', 'bbr', 'deep', 'bs', 'tsp', 'bsec', 'ng', 'bg', 'bT', 'Cs', 'bReq', 'Ix'];
+const SBK = ['Dg', 'Iyc', 'Iyt', 'Iyeff', 'cD', 'tD', 'ho', 'L', 'n', 'Mu', 'Cb', 'Lb', 'C', 'Mbr', 'full', 'deepFrame', 'hBr', 'Ad', 'Lc', 'Ah', 'bbr', 'deep', 'bs', 'tsp', 'bsec', 'ng', 'bg', 'bT', 'bReq', 'Ix'];
 const DIAK = ['d', 'Mn', 'Fnc', 'Vn', 'C', 'Fw', 'Mw', 'Vw', 'Mbr', 'nb', 's', 'ecc', 'sy2', 'ym', 'V', 'Vt', 'M', 'fmax', 'Mc', 'fw', 'res', 'phiRs', 'phiRb'];
 function compareCF(P, where) {
   const g = gd().cf(P), R = CF.compute(J(P.cf), envOf(P));
@@ -175,8 +181,9 @@ test('Hand check: GirderDetail built-in cross-frame, L5x5x3/8 single angles, X-f
   assert.ok(Math.abs(d.boltR - 51.95232) < 1e-9);
   // Stability bracing (CF7): I_yc = 0.75(16³)/12 = 256, I_yt = 1.125(16³)/12 = 384 in⁴; h_o = 60 + (0.75 + 1.125)/2 = 60.9375 in
   assert.ok(Math.abs(R.SB.Iyc - 256) < 1e-12 && Math.abs(R.SB.Iyt - 384) < 1e-12 && Math.abs(R.SB.ho - 60.9375) < 1e-12);
-  // M_br = 2.4(1320)/(3(29,000)I_yeff)(24,984/1.0)²(300/(500(60.9375))), with I_yeff = 256 + (t/c)384; the step carries the value used
-  const S = R.SB, Mbr = 2.4 * 1320 / (3 * 29000 * S.Iyeff) * (2082 * 12) ** 2 * 300 / (500 * 60.9375);
+  // (SBPSB, 2026-12-31: h = 48 in is less than 0.8 of the girder depth, 49.50 in, so C = 3.6; before 2.4)
+  // M_br = 3.6(1320)/(3(29,000)I_yeff)(24,984/1.0)²(300/(500(60.9375))), with I_yeff = 256 + (t/c)384; the step carries the value used
+  const S = R.SB, Mbr = 3.6 * 1320 / (3 * 29000 * S.Iyeff) * (2082 * 12) ** 2 * 300 / (500 * 60.9375);
   assert.ok(Math.abs(S.Mbr - Mbr) < 1e-9); assert.equal(R.steps.find(s => s.id === 'cf.sb.Mbr').value, S.Mbr);
 });
 
@@ -212,25 +219,25 @@ test('Entered member forces: "Add to computed" (default, absent in older project
   const A0 = run(() => {}), A1 = run(p => { p.userMode = { StrI: 'add', Con: 'add' }; });
   assert.deepEqual(strip(A1.R.mem), strip(A0.R.mem)); assert.deepEqual(strip(A1.R.combos), strip(A0.R.combos)); assert.deepEqual(strip(A1.C), strip(A0.C));
   assert.deepEqual(J(CF.userModes({})), { StrI: 'add', Con: 'add' }); assert.deepEqual(J(CF.defaults().userMode), { StrI: 'add', Con: 'add' });
-  // 2. Constructibility, hand check (GirderDetail's built-in inputs): h = 48 in, f_br = 1/h = 0.0208333 per kip-in, M_br = 389.226 kip-in
-  //    top chord: |f_br M_br| = 389.226/48 = 8.1089 kip; add: T = 2 + 8.1089 = 10.109, C = −(2 − 8.1089) = 6.109 kip; replace: T = 2, C = 0
+  // 2. Constructibility, hand check (GirderDetail's built-in inputs): h = 48 in, f_br = 1/h = 0.0208333 per kip-in, M_br = 583.839 kip-in (SBPSB, 2026-12-31: h = 48 in is less than 0.8 of the girder depth, 49.50 in, so C = 3.6; before 2.4)
+  //    top chord: |f_br M_br| = 583.839/48 = 12.1633 kip; add: T = 2 + 12.1633 = 14.163, C = −(2 − 12.1633) = 10.163 kip; replace: T = 2, C = 0
   const Rc = run(p => { p.userMode = { StrI: 'add', Con: 'replace' }; });
   const top = R => R.combos.find(c => c.id === 'Con').f.find(q => q.e.k === 'top');
-  assert.ok(Math.abs(A0.R.SB.Mbr - 389.2263) < 1e-3); assert.ok(Math.abs(top(A0.R).T - (2 + A0.R.SB.Mbr / 48)) < 1e-9 && Math.abs(top(A0.R).Cc - (A0.R.SB.Mbr / 48 - 2)) < 1e-9);
+  assert.ok(Math.abs(A0.R.SB.Mbr - 583.8394) < 1e-3); assert.ok(Math.abs(top(A0.R).T - (2 + A0.R.SB.Mbr / 48)) < 1e-9 && Math.abs(top(A0.R).Cc - (A0.R.SB.Mbr / 48 - 2)) < 1e-9);
   assert.equal(top(Rc.R).T, 2); assert.equal(top(Rc.R).Cc, 0);
-  // top chord demands: add Tu 10.109 (Con), Cu 6.109 (Con); replace Tu 6 (Strength I), Cu 0; CF1 top 6.109/52.71 = 0.1159 → 0
-  assert.ok(Math.abs(A0.R.mem.top.Tu - 10.109) < 1e-3 && A0.R.mem.top.cT === 'Con'); assert.equal(Rc.R.mem.top.Tu, 6); assert.equal(Rc.R.mem.top.cT, 'StrI'); assert.equal(Rc.R.mem.top.Cu, 0);
+  // top chord demands: add Tu 14.163 (Con), Cu 10.163 (Con); replace Tu 6 (Strength I), Cu 0; CF1 top 10.163/52.71 = 0.1928 → 0
+  assert.ok(Math.abs(A0.R.mem.top.Tu - 14.163) < 1e-3 && A0.R.mem.top.cT === 'Con'); assert.equal(Rc.R.mem.top.Tu, 6); assert.equal(Rc.R.mem.top.cT, 'StrI'); assert.equal(Rc.R.mem.top.Cu, 0);
   const cf = (C, id) => C.find(c => c.id === id);
-  assert.ok(Math.abs(cf(A0.C, 'CF1').items[0].r - 0.1159) < 1e-4); assert.equal(cf(Rc.C, 'CF1').items[0].r, 0);
+  assert.ok(Math.abs(cf(A0.C, 'CF1').items[0].r - 0.1928) < 1e-4); assert.equal(cf(Rc.C, 'CF1').items[0].r, 0);
   assert.ok(!cf(A0.C, 'CF7').naWhy && /Replace computed/.test(cf(Rc.C, 'CF7').naWhy) && cf(Rc.C, 'CF7').items.length === 0);
   assert.deepEqual(strip(cf(Rc.C, 'CF8')), strip(cf(A0.C, 'CF8')), 'CF8 (stiffness) unchanged');
   // 3. Strength, replace: the Strength III and V wind cases are not used; diagonal, Strength III: add |−0.69511 × 3.6617| = 2.545 kip; replace 0. The largest
-  //    compression is Constructibility's either way (SBXDG, 2026-12-30): F_br L_d/S = 8.1089(123.693)/114 = 8.7984 kip, less the entered +3: 5.798 kip
+  //    compression is Constructibility's either way (SBXDG, 2026-12-30): F_br L_d/S = 12.1633(123.693)/114 = 13.1975 kip, less the entered +3: 10.198 kip; the tension 3 + 13.198 = 16.198 kip governs over Strength I's 12
   const Rs = run(p => { p.userMode = { StrI: 'replace', Con: 'add' }; });
   assert.ok(Rs.R.combos.filter(c => c.off).map(c => c.id).join() === 'StrIII,StrV' && Rs.R.combos.filter(c => c.off).every(c => c.f.every(q => q.T === 0 && q.Cc === 0)));
   const dg = (R, id) => Math.max(...R.combos.find(c => c.id === id).f.filter(q => q.e.k === 'diag').map(q => q.Cc)); assert.ok(Math.abs(dg(A0.R, 'StrIII') - 0.69511 * 3.6617) < 2e-4); assert.equal(dg(Rs.R, 'StrIII'), 0);
-  [A0, Rs].forEach(q => assert.ok(Math.abs(q.R.mem.diag.Cu - (A0.R.SB.Mbr / 48 * Math.sqrt(15300) / 114 - 3)) < 1e-9 && Math.abs(q.R.mem.diag.Cu - 5.798) < 1e-3 && q.R.mem.diag.cC === 'Con'));
-  assert.equal(Rs.R.mem.diag.Tu, 12); assert.deepEqual(strip(Rs.R.mem.top), strip(A0.R.mem.top), 'top chord: Constructibility governs either way');
+  [A0, Rs].forEach(q => assert.ok(Math.abs(q.R.mem.diag.Cu - (A0.R.SB.Mbr / 48 * Math.sqrt(15300) / 114 - 3)) < 1e-9 && Math.abs(q.R.mem.diag.Cu - 10.198) < 1e-3 && q.R.mem.diag.cC === 'Con'));
+  assert.ok(Math.abs(Rs.R.mem.diag.Tu - 16.198) < 1e-3); assert.deepEqual(strip(Rs.R.mem.top), strip(A0.R.mem.top), 'top chord: Constructibility governs either way');
   // 4. worked steps: which mode applies; none added where nothing is entered and the mode is the default
   const st = R => R.steps.filter(s => /^cf\.user\./.test(s.id));
   assert.deepEqual(J(st(A0.R).map(s => s.id)), ['cf.user.StrI', 'cf.user.Con']); assert.ok(st(A0.R).every(s => /Add to computed/.test(s.label)));

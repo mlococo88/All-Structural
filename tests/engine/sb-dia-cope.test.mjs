@@ -36,23 +36,24 @@ test('2. hand check: web 22 in, flanges 14 × 2 in (d_g = 26 in): no section fit
   assert.equal(P.cL, 6); assert.equal(P.cR, 0.5);
   // coped section: web 19.70 × 0.35: S = 0.35(19.70²)/6 = 22.64 in³
   near(P.S, 0.35 * 19.7 ** 2 / 6, 1e-9, 'S'); near(P.S, 22.64, 5e-3, 'S');
-  // V = 2M_br/S = 2(621.25)/114 = 10.90 kip; shear: min(1.0(0.58)(50)(6.895), 0.80(0.58)(65)((19.70 − 4(0.9375))0.35)) = min(199.96, 168.37) = 168.37 kip
-  near(Q.Vb, 10.899, 1e-3, 'V'); near(Q.Rv, 168.37, 5e-3, 'shear'); near(Q.Vb / Q.Rv, 0.065, 1e-3, 'shear ratio');
+  // SBPSB (2026-12-31): h_e = 19.70 < 0.8(26) = 20.80 in, so C = 3.6 and M_br = 1.5(621.25) = 931.88 kip-in (before: 0.8 of the web, 17.60 in, C = 2.4)
+  // V = 2M_br/S = 2(931.88)/114 = 16.35 kip; shear: min(1.0(0.58)(50)(6.895), 0.80(0.58)(65)((19.70 − 4(0.9375))0.35)) = min(199.96, 168.37) = 168.37 kip
+  near(Q.Vb, 16.349, 1e-3, 'V'); near(Q.Rv, 168.37, 5e-3, 'shear'); near(Q.Vb / Q.Rv, 0.097, 1e-3, 'shear ratio');
   // block shear (one line, U_bs = 1): L_ev = 20.70/2 − 0.50 − 4.5 = 5.35; A_vg = (5.35 + 9)(0.35) = 5.0225; A_vn = 5.0225 − 3.5(0.9375)(0.35) = 3.8741;
   // A_tn = (1.5 − 0.5(0.9375))(0.35) = 0.3609; 0.80 min(0.58(65)(3.8741) + 65(0.3609), 0.58(50)(5.0225) + 65(0.3609)) = 0.80 min(169.51, 169.11) = 135.29 kip
-  near(Q.Lev, 5.35, 1e-9, 'L_ev'); near(Q.Rbs, 135.29, 5e-3, 'block shear'); near(Q.Vb / Q.Rbs, 0.081, 1e-3, 'block shear ratio');
-  // flexure at the cope: M = 621.25 + 10.899(2.0 + 6.0) = 708.44 kip-in; λ = 19.7√50/(10(0.35)√(475 + 280(19.7/6)²)) = 0.673 ≤ 0.7: Q = 1; φ_f M_n = 1.00(50)(22.64) = 1131.9; ratio 0.626
-  // (SBCOPEPHI, engineer decision 2026-11-21: φ_f = 1.00, AASHTO LRFD 10th Ed. Art. 6.5.4.2; before φ = 0.9: 1018.7, ratio 0.695)
-  near(Q.Mcp, 708.44, 0.01, 'M at the cope'); near(Q.lamC, 0.6734, 1e-4, 'λ'); assert.equal(Q.Q, 1); near(Q.phiMc, 1131.93, 0.01, 'φM_n'); near(Q.Mcp / Q.phiMc, 0.626, 1e-3, 'flexure ratio');
+  near(Q.Lev, 5.35, 1e-9, 'L_ev'); near(Q.Rbs, 135.29, 5e-3, 'block shear'); near(Q.Vb / Q.Rbs, 0.121, 1e-3, 'block shear ratio');
+  // flexure at the cope: M = 931.88 + 16.349(2.0 + 6.0) = 1,062.67 kip-in; λ = 19.7√50/(10(0.35)√(475 + 280(19.7/6)²)) = 0.673 ≤ 0.7: Q = 1; φ_f M_n = 1.00(50)(22.64) = 1131.9; ratio 0.939
+  // (SBCOPEPHI, engineer decision 2026-11-21: φ_f = 1.00, AASHTO LRFD 10th Ed. Art. 6.5.4.2)
+  near(Q.Mcp, 1062.67, 0.01, 'M at the cope'); near(Q.lamC, 0.6734, 1e-4, 'λ'); assert.equal(Q.Q, 1); near(Q.phiMc, 1131.93, 0.01, 'φM_n'); near(Q.Mcp / Q.phiMc, 0.939, 1e-3, 'flexure ratio');
   // wind at the cope: F_w/P_r + M_w/φ_f M_n = 1.523/290.29 + 45.16/1131.93 = 0.0052 + 0.0399 = 0.045 (before, φ = 0.9: 0.0052 + 0.0443 = 0.050)
   near(Q.iaC, 1.5232533 / 290.29 + 45.163125 / 1131.929, 1e-5, 'wind at the cope'); near(Q.iaC, 0.045, 1e-3, 'wind at the cope');
   { const st = k.R.steps.find(t => t.id === 'cf.cfd.cope.M'); assert.match(st.sub, /^1\.00\(50\)/); assert.match(st.ref, /6\.5\.4\.2 \(engineer decision 2026-11-21\)/); assert.match(st.note, /φ_f = 1\.00/); }
   // every coped item passes; the fit on h_e passes (19.70 ≤ 20.00)
   const cp = k.d.items.filter(i => i.cope); assert.equal(cp.length, 8); assert.deepEqual(J(cp.filter(i => i.st !== 'pass').map(i => i.loc)), []);
-  assert.equal(k.R.SB.hBr, 19.7, 'the 0.8D test takes h_e');
+  assert.equal(k.R.SB.hBr, 19.7, 'the 0.8 test takes h_e');
   const o2 = k.c10.items.find(i => /^Option: coped ends/.test(i.loc)); assert.equal(o2.cells[3], 'in use (Coped ends on)');
-  // bolts: 2 lines of 4 at 3 in, g = 3 in, A325-X: f = 30.14 kip < 32.33 kip
-  const b = run(frame(22, 2, p => { p.conn.thr = 'excl'; }), { shape: 'W21x44', cope: 'yes', nl: 2, g: 3 }); near(b.D.fmax, 30.14, 5e-3, 'bolt'); near(b.D.fmax / b.D.res, 0.932, 1e-3, 'bolt ratio');
+  // bolts: 2 lines of 4 at 3 in, g = 3 in, A325-X: f = 1.5(30.14) = 45.21 kip > 32.33 kip: fails (before SBPSB: 30.14, ratio 0.932)
+  const b = run(frame(22, 2, p => { p.conn.thr = 'excl'; }), { shape: 'W21x44', cope: 'yes', nl: 2, g: 3 }); near(b.D.fmax, 45.21, 0.01, 'bolt'); near(b.D.fmax / b.D.res, 1.398, 1e-3, 'bolt ratio');
   near(b.D.CQ.Rbs, 144.68, 5e-3, 'block shear, two lines (U_bs = 0.5)');
   // the work: equation → values → result, each item linked to its step
   ['cT', 'cB', 'he', 'full', 'cL', 'S', 'Lev', 'V', 'bs', 'Q', 'M', 'P'].forEach(s => assert.ok(k.R.steps.some(t => t.id === `cf.cfd.cope.${s}`), s));

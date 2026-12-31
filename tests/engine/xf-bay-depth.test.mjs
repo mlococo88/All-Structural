@@ -5,7 +5,7 @@
 //    bays: false is the before), only p.dW / p.xfBay and the worked steps added.
 // 3. Exterior 6 in shallower than Interior (the hand check of the PR): bays G1–G2 and G4–G5 D = 54 in, G2–G4 60 in; the governing bay
 //    G1–G2: h = round(max(54 − 8, 0.75 × 54)) = 46 in (was 52), d = 54 + 0.875 + 1 = 55.88 in (was 61.88); with Interior reported the
-//    deck-placement bracing: h = 46 < 0.8 × 60 = 48 → C = 3.6 (was 2.4), M_br × 1.5, chord forces M_br / h; the frame weights per bay
+//    deck-placement bracing: h = 46 < 0.8 × 61.875 = 49.5 (the girder depth, SBPSB; before 0.8 × 60) → C = 3.6 (was 2.4), M_br × 1.5, chord forces M_br / h; the frame weights per bay
 //    (h = 46, 52, 52, 46); the wind on the reported girder as before.
 // 4. Exterior 6 in deeper: Interior reported unchanged; Exterior reported h = 52 (Interior's D = 60), d = 61.88, d_W = 67.88 (wind unchanged).
 // 5. A line with no type: the other girder; two types on one line: the shallower. 6. CF10 with an owner's web-depth rule (CTDOT): the bay D.
@@ -58,7 +58,7 @@ test('Exterior 6 in shallower: the governing bay G1–G2, h = 46 in, d = 55.88 i
   const a = run(P, 0), b = run(P, 0, false), p = a.I.p;
   assert.equal(p.h, 46); assert.equal(b.I.p.h, 52); assert.equal(p.dg, 55.88); assert.equal(b.I.p.dg, 61.88); assert.equal(p.dW, 55.88, 'SB-20: the wind on the exterior girder (Exterior, d = 55.88 in)'); assert.equal(b.I.p.dW, undefined);
   assert.ok(Math.abs(a.R.W.III.Fw / b.R.W.III.Fw - 55.88 / 61.88) < 1e-12, 'SB-20: F_w ∝ d_W');
-  assert.equal(p.sb.D, 60); assert.equal(p.sb.full, 'no'); assert.equal(b.I.p.sb.full, 'yes'); assert.equal(a.R.SB.C, 3.6); assert.equal(b.R.SB.C, 2.4);
+  assert.equal(p.sb.D, 60); assert.equal(a.R.SB.full, false); assert.equal(b.R.SB.full, true); assert.equal(a.R.SB.C, 3.6); assert.equal(b.R.SB.C, 2.4);
   assert.ok(Math.abs(a.R.SB.Mbr / b.R.SB.Mbr - 1.5) < 1e-12, 'M_br ∝ C');
   const top = R => R.combos.find(c => c.id === 'Con').f.find(q => q.e.k === 'top').br;
   assert.ok(Math.abs(top(a.R) - a.R.SB.Mbr / 46) < 1e-9 && Math.abs(top(b.R) - b.R.SB.Mbr / 52) < 1e-9, 'chord force = M_br / h');
@@ -84,7 +84,7 @@ test('Exterior 6 in deeper: Interior reported as before; Exterior reported takes
     assert.equal(a.R.SB.Mbr, b.R.SB.Mbr); assert.equal(a.R.SB.bT, b.R.SB.bT); }
   const a = run(P, 1), b = run(P, 1, false);
   assert.equal(b.I.p.h, 58); assert.equal(a.I.p.h, 52); assert.equal(b.I.p.dg, 67.88); assert.equal(a.I.p.dg, 61.88); assert.equal(a.I.p.dW, 67.88);
-  assert.equal(a.R.W.III.Fw, b.R.W.III.Fw); assert.equal(a.I.p.sb.D, 66); assert.equal(a.I.p.sb.full, 'no', 'h = 52 < 0.8 × 66 = 52.8'); assert.equal(a.I.p.xfBay.vary, true);
+  assert.equal(a.R.W.III.Fw, b.R.W.III.Fw); assert.equal(a.I.p.sb.D, 66); assert.equal(a.R.SB.full, false, 'h = 52 < 0.8 × (66 + 1.875) = 54.3'); assert.equal(a.I.p.xfBay.vary, true);
   assert.deepEqual(J(CF.pointLoads(P, 0).X.hb), [52, 52, 52, 52]);
 });
 
