@@ -1,0 +1,55 @@
+# Fix log — apps/soldier-pile-wall/ (Soldier Pile Wall Design)
+
+A folder app (engineer request 2026-12-31). Its page is `apps/soldier-pile-wall/index.html`. The engine and the screens are in `shared/shoring-*.js`,
+used by the Sheet Pile Wall and the Soldier Pile Wall apps, each with its own log (`fixlog/shared-shoring-<file>.md`).
+Classic scripts, opens from `file://`. Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0.
+Tests: `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs soldier`.
+
+## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — [CALC] the app (new files)
+**Engineer decisions (2026-12-31):**
+- Design basis: a switch between AASHTO LRFD 10th Ed. and allowable stress with safety factors.
+- Use: temporary or permanent, chosen per project. Permanent adds steel loss, the earthquake, anchor protection and a permanent facing.
+- Supports: none (cantilever), tiebacks on wales, deadmen with tie rods, struts, rakers.
+- Lagging: timber, precast concrete, cast-in-place facing, steel plate or sheeting.
+- Layout and formatting: as the Steel Bridge app.
+
+### What it does
+- **Pressures**, **Wall analysis** (every construction stage), **Soldier piles**, **Supports**, **Lagging**, **Stability**: each value worked.
+- **Find sizes that pass**: tries larger parts through the whole design and shows the changes before they are made.
+- **3D view**, **Drawings** (DXF, print), **Report**, **Nomenclature**, results windows, GitHub sync.
+
+### Governing provisions
+| Item | Provision |
+|---|---|
+| Load and resistance factors, Strength I, Service I, Extreme Event I | AASHTO LRFD 10th Ed. (2024) Tables 3.4.1-1, 3.4.1-2, 11.5.7-1 (each one an input) |
+| Active and passive pressure | Arts. 3.11.5.3, 3.11.5.4 (Rankine by default, Coulomb by choice, or entered) |
+| Single piles: 3b passive, 1.5b left out in clay | Art. 3.11.5.6; 9 s_u limit: Broms (1964) |
+| Apparent pressure behind several supports | Art. 3.11.5.7; FHWA-IF-99-015 (GEC 4) |
+| Surcharges | Arts. 3.11.6.1, 3.11.6.2 |
+| Nongravity cantilevered walls, simplified method, D = 1.2 D_0 | Art. 11.8.4.1 |
+| Anchored walls, tendon, bond, unbonded length, tests | Arts. 11.9.4.2, 11.9.8.1 |
+| Earthquake (permanent) | Arts. 11.6.5.3, 11.8.6 (Mononobe-Okabe, increment spread over H) |
+| Steel members, LRFD and ASD | AISC 360-16 Ch. D, E, F, G, H |
+| Timber lagging | NDS 2018 §3.3, §3.4 |
+| Concrete lagging and facing, studs | ACI 318-19 §7.6.1, §21.2, §22, Ch. 17 |
+
+### Saved data (new keys only)
+`soldierwall.project.current`, `soldierwall.projects.v1`, `soldierwall.open`, `soldierwall.ui`, `soldierwall.project.unreadable`. File format `soldier-pile-wall.project`, version 1.
+
+### Check case (by hand, the engine both apps share; `tests/engine/shoring-app.test.mjs` "one tieback, allowable stress, by hand")
+Sheet piles, allowable stress. H = 15 ft, one tieback at 4 ft, 8 ft apart, 15° down. Dry sand φ 30°, γ 120 pcf, no surcharge, passive safety factor 1.5.
+1. K_a = 1/3, so γK_a = 0.04 ksf/ft. K_p / FS = 3 / 1.5 = 2, so 0.24 ksf/ft.
+2. Moments about the tieback, active less passive: 0.02(15 + D)²(⅔(15 + D) − 4) − 0.12D²(11 + ⅔D) = 0. This is 27 + 6.6D − 0.8D² − 0.0667D³ = 0, so **D = 7.698 ft**.
+3. T = 0.02(15 + D)² − 0.12D² = 4.5 + 0.6D − 0.1D² = **3.193 kip/ft**.
+4. Zero shear: 0.02z² = 3.193, z = 12.64 ft. M = 3.193(12.64 − 4) − 0.02(12.64)³/3 = **14.12 kip-ft/ft**.
+5. Wale: T L²/10 = 3.193(8)²/10 = **20.4 kip-ft**. Anchor: 3.193(8)/cos 15° = **26.4 kip**.
+6. The same wall by LRFD (EH 1.5, passive 0.75) has the balance of a passive safety factor of 1.5/0.75 = 2, with T and M 1.5 times as large.
+
+Single piles (`tests/engine/shoring-wall.test.mjs` "cantilever soldier piles"): above the excavation the pressure acts over the pile spacing s; below it the active side acts over b and the passive side over 3b, but not more than s.
+
+### How verified
+- `node tests/engine/run.mjs shoring aisc-hp-c`: hand cases for every pressure, balance and member, 40 projects through the whole design, report and drawings.
+- `node tests/smoke/shoring-walls.mjs`: every tab, choice and link, saving, DXF, 3D view, 390 px.
+- `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
+
+**Open items:** `pending/soldier-pile-wall.md`.

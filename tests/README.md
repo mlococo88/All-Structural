@@ -338,6 +338,10 @@ node tests/smoke/crane-sheets.mjs  # SHOTS=<dir> for screenshots
 # moving with a georeferenced sheet, zone change, save / reload, Site and Report, 390 px. ~1 min
 node tests/smoke/crane-draw.mjs    # SHOTS=<dir> for screenshots
 
+# Sheet Pile Wall and Soldier Pile Wall (apps/sheet-pile-wall, apps/soldier-pile-wall): every tab, choice and link, a bad value, Find sizes
+# that pass, saving, the DXF file, the 3D view, 390 px. Both apps at the same time, or one.
+node tests/smoke/shoring-walls.mjs  # [sheet|soldier]  SHOTS=<dir> for screenshots
+
 # GRS-IBS Abutment Design (apps/grs-ibs): every tab, every link to a worked step, the pull with the Steel Bridge app's own payloads, Undo,
 # a different Abutment 2, save / reload / export, storage keys, DXF, 3D view, 390 px. Engine (the FHWA guide's two worked examples, hand
 # checks, the Report and the drawings): node tests/engine/run.mjs grsibs. ~30 s

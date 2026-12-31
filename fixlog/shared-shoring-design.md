@@ -1,0 +1,11 @@
+# Fix log — shared/shoring-design.js (`window.SharedShoringDesign`)
+
+Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`. A value for the other wall is worked on the same line (`kind` "sheet" or "soldier"), so test both apps after a change.
+
+## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — [CALC] new file
+- **What:** The whole design: construction stages, load cases, checks, worked steps.
+- **Before:** no file. **After:** `shared/shoring-design.js`; its header gives the functions and units. To re-apply, copy the file; no other tool uses it.
+- **Governing provision:** AASHTO LRFD 10th Ed. Arts. 3.4.1, 3.11.5, 11.8, 11.9; AISC 360-16 (ASD) for general shoring.
+- **Check case:** the check case of `fixlog/sheet-pile-wall.md`, through the whole design.
+- **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.
+- **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.

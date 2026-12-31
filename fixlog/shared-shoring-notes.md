@@ -1,0 +1,11 @@
+# Fix log — shared/shoring-notes.js (`window.SharedShoringNotes`)
+
+Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`. A value for the other wall is worked on the same line (`kind` "sheet" or "soldier"), so test both apps after a change.
+
+## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — new file
+- **What:** The assumptions by tab and report section, and the symbols.
+- **Before:** no file. **After:** `shared/shoring-notes.js`; its header gives the functions and units. To re-apply, copy the file; no other tool uses it.
+- **Governing provision:** those of the engine files.
+- **Check case:** no computed result of its own; the design it shows is checked in `fixlog/sheet-pile-wall.md`.
+- **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.
+- **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.

@@ -1,0 +1,11 @@
+# Fix log — shared/shoring-soil.js (`window.SharedShoringSoil`)
+
+Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`. A value for the other wall is worked on the same line (`kind` "sheet" or "soldier"), so test both apps after a change.
+
+## 2026-12-31 — PR: claude/jolly-rubin-jtxpab — [CALC] new file
+- **What:** Earth, water, surcharge and earthquake pressures, all unfactored and kept apart (EH, ES, LS, WA, EQ, PP): `ka`, `kp`, Mononobe-Okabe, clay layers (φ = 0) with their least pressure, seepage, strip / line / point loads by the elastic solution, apparent pressure diagrams.
+- **Before:** no file. **After:** `shared/shoring-soil.js`; its header gives the functions and units. To re-apply, copy the file; no other tool uses it.
+- **Governing provision:** AASHTO LRFD 10th Ed. Arts. 3.11.5.3, 3.11.5.6, 3.11.5.7, 3.11.6.1, 3.11.6.2, 11.6.5.3, 11.8.6; GEC 4.
+- **Check case:** φ 30°: K_a = tan²(45 − 15) = 1/3, K_p = 3. K_AE at φ 30°, k_h 0.15, no wall friction = 0.433.
+- **How verified:** `node tests/engine/run.mjs shoring-soil`; `node tests/smoke/shoring-walls.mjs`.
+- **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.
