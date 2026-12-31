@@ -118,7 +118,7 @@ export async function checkPopout(cfg) {
     }
     if (cfg.after) await cfg.after(w, p);
     // 5
-    assert.deepEqual(errs, [], 'console errors');
+    assert.deepEqual(errs.filter(e => !(cfg.errOk && cfg.errOk.test(e))), [], 'console errors');   // cfg.errOk: a CDN the smokes do not serve (Tailwind: Pile Designer)
     assert.deepEqual([...dialogs, ...wDialogs], [], 'dialogs');
     console.log(`ok  ${cfg.file}: ${pairs.length} output arrows; the "${cfg.tab}" window shows its own tab only, writes nothing, follows an input change; 0 console errors (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   } finally { await b.close(); }

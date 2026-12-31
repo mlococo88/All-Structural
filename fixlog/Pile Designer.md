@@ -25671,3 +25671,148 @@ index cd88cb3..f77b051 100644
 +  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab (stays with an input error: pdNegMain)
 +  React.createElement(PdResCard, { I: I, r: r }),
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDPOP, PDNM, PDRV: pop-out windows, Nomenclature tab, comments on the Report   [display only; no formula, factor, unit or default changed]
+Engineer, 2026-12-31: "Please go ahead" on the layout list (guide: Steel Bridge Design), item 7. Pop-outs: engineer, 2026-12-10, "make that standard across all my apps".
+### What changed and where (anchor text in quotes)
+- **PDPOP, pop-out windows** (`shared/popout.js`, first script of the page): an arrow beside each output tab opens that tab alone in a new window, read only. It reloads when an input, the LPILE import, the p-y depths or a report comment changes in the main window, and writes nothing to storage. `pdPopInit` (called once by `OutTabs` when the tabs are known). No arrows at 640 px and narrower.
+- **`usePdPopRuns`**: P_cr (thrust ramp) and "Run all cases" are run with a button and not saved, and P_cr changes the buckling result. The main window gives both to its pop-out windows (`BroadcastChannel` "pileDesigner.popRuns.v1", this browser only, nothing stored). A window takes them only when its own inputs are the same.
+- **PDNM, Nomenclature tab** (new `shared/nomen.js`; last output tab, id `nomen`): the symbols of the Report's worked steps by module, with description, value, unit and article, and a link to the module; first the entered inputs that enter the equations (`pdNomInputs`). The values are the steps' own (`pdrModel`), always current. A comparison, a ratio or a sum is a check and is not listed. Resistance factors of an Extreme Event case are the ones in use (`r.phiUsed`).
+- **PDRV, comments on the Report** (`shared/report-review.js`): "Markup" beside "Save PDF": a comment on a step, table, note or selected text, a reviewed copy (one .html file), a comments appendix in print, and the contents sidebar (hide, sections only, drag). `pdReviewAttach` after each `SharedReport.mount`. In a narrow output column the contents keep their 170 px until they are resized, so the tables fit as before.
+- **`pdSubReveal`, fix**: a link from another tab to a module of a tab whose view was "Results" and that has no graphics (integral abutment: Modules 13 and 01) opened the tab with the module hidden. The results card of that tab is only on the page while the tab is shown, so the test for it failed. From another tab the view now always changes to "Worked steps". The check summary links had the same fault.
+### Saved data
+New keys, both only per browser, nothing in the project: `piledesigner.reportReview.v1` (comments per job no. and project name), `piledesigner.reportToc` and `piledesigner.reportToc.author` (contents width, last author name). The remembered output tab (`micropile_lrfd_outTab_v1`) can also be `nomen`. No existing key or format changed.
+### Check case
+| Do this | Before | After |
+|---|---|---|
+| Integral abutment pile, Summary tab, click "Geotech axial (tip+skin)" in the check summary | the Geotechnical tab without Module 13 | Module 13 open under Worked steps |
+| Micropile, starting project, buckling basis "Nonlinear P-crit": pop out Structural, then "Compute P_cr" in the main window | — | the same buckling capacity in both windows |
+| Nomenclature, Module 03: A_cas | — | 7.96 in² (OD_r = 6.875 in, ID = 6.094 in: π/4 × (6.875² − 6.094²) = 7.96), as in Module 03 |
+### How checked
+14-case result comparison with main: identical. New smokes `pile-popout` and `pile-nomen-review`, new engine test `nomen.test.mjs`; pile engine tests and the other pile smokes pass.
+### Code
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index f77b051..f8c7b82 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -8,0 +9 @@
++<script src="shared/popout.js"></script>   <!-- PDPOP (2026-12-31): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+@@ -24,0 +26,2 @@
++<script src="shared/report-review.js"></script>   <!-- PDRV (2026-12-31): comments on the Report, reviewed copy, contents sidebar (as Steel Bridge Design) -->
++<script src="shared/nomen.js"></script>   <!-- PDNM (2026-12-31): the Nomenclature output tab -->
+@@ -632,0 +636,6 @@
++  .main-col[data-otab-active="nomen"] > [data-otab]:not([data-otab="nomen"]) { display: none; }   /* PDNM */
++  /* PDPOP: a pop-out window holds its output tab only; report comments are written in the main window */
++  .out-tabs > .spPopBtn { padding: 0 6px 0 2px !important; }
++  @media (max-width: 640px) { .out-tabs > .spPopBtn { display: none !important; } }   /* a phone has no second window */
++  html.spPop .pdsp-grid { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
++  html.spPop :is([data-sbrm], .sbr-panel button, .sbr-panel label) { display: none !important; }
+@@ -17602,0 +17612 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
++      pdReviewAttach(box, I);   // PDRV
+@@ -17615,0 +17626,12 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
++/* PDRV (2026-12-31, as Steel Bridge Design; shared/report-review.js): "Markup" on the Report: comments on a step, a table or selected text,
++   the reviewed copy (one .html file), the comments in print, the contents sidebar. The comments stay in this browser, per job no. and
++   project name; nothing is written into the project. */
++const PD_REVIEW_KEY = "piledesigner.reportReview.v1";
++const PD_REVIEW = window.SharedReportReview ? SharedReportReview.create({ key: PD_REVIEW_KEY, tocKey: "piledesigner.reportToc", title: "Pile Designer" }) : null;
++function pdReviewAttach(box, I) {
++  if (PD_REVIEW && box) try {
++    PD_REVIEW.attach(box, { P: { project: { number: I.projNum, name: I.projName } } });
++    const g = box.querySelector(".rp-body"), nav = box.querySelector(".rp-toc"), grip = box.querySelector(".sbr-grip");   // until the contents are resized: the narrow column's own width (the @container rule of .pd-rpt), so the tables fit
++    if (g && nav && grip && box.clientWidth <= 900 && !localStorage.getItem(PD_REVIEW.TOC_KEY)) { g.style.gridTemplateColumns = ""; grip.style.left = (nav.offsetWidth + 4) + "px"; }
++  } catch (e) { console.error(e); }
++}
+@@ -17630,0 +17653 @@ function pdrBuildNow() {
++  pdReviewAttach(box, c.I);   // PDRV
+@@ -18868,0 +18892 @@ function App() {
++  usePdPopRuns(I, pcr, caseRes, setPcr, setCaseRes);   // PDPOP
+@@ -20390 +20414 @@ function App() {
+-  React.createElement(PdResCard, { I: I, r: r }),
++  React.createElement(PdResCard, { I: I, r: r }), React.createElement(PdNomenTab, { I: I, r: r, pyRes: pyRes, pcr: pcr }),   // PDNM
+@@ -23264 +23288 @@ const OUT_TAB_KEY = "micropile_lrfd_outTab_v1";
+-const OUT_TABS = [["summary", "Summary"], ["geom", "Geometry & limits"], ["geo", "Geotechnical"], ["simp", "Simplified Method"], ["tier2", "Tier 2"], ["lat", "Lateral (p-y)"], ["latgfx", "Lateral graphs"], ["struct", "Structural"], ["cap", "Cap & connection"], ["test", "Load test"], ["group", "Group"], ["report", "Report"]];   // PDRP: Report output tab
++const OUT_TABS = [["summary", "Summary"], ["geom", "Geometry & limits"], ["geo", "Geotechnical"], ["simp", "Simplified Method"], ["tier2", "Tier 2"], ["lat", "Lateral (p-y)"], ["latgfx", "Lateral graphs"], ["struct", "Structural"], ["cap", "Cap & connection"], ["test", "Load test"], ["group", "Group"], ["report", "Report"], ["nomen", "Nomenclature"]];   // PDRP: Report output tab
+@@ -23283 +23307 @@ function pdSubReveal(sec, t) {
+-  if (v !== "all" && v !== need && sec.closest(".main-col").querySelector('[data-otab="' + t + '"].pd-gfx-card, [data-otab="' + t + '"].pd-res-card, [data-otab="' + t + '"][data-gfxm], [data-otab="' + t + '"][data-resm]')) pdSubSet(t, need);
++  if (v !== "all" && v !== need && (PDSUB.tab !== t || sec.closest(".main-col").querySelector('[data-otab="' + t + '"].pd-gfx-card, [data-otab="' + t + '"].pd-res-card, [data-otab="' + t + '"][data-gfxm], [data-otab="' + t + '"][data-resm]'))) pdSubSet(t, need);   // PDNM: from another tab, the results card of tab t is not on the page yet
+@@ -23291,0 +23316,65 @@ function showOutTabOf(sec) {
++/* PDNM (2026-12-31, as the Nomenclature tab of Steel Bridge Design; shared/nomen.js): the symbols of the Report's worked steps, by module, and
++   the inputs that enter them. The values are the steps' own and the entered inputs: nothing is calculated here. */
++const pdPhiIn = (I, r, k) => r.phiUsed && r.phiUsed[k] != null ? r.phiUsed[k] : I[k];   // the factor in use (1.00 or 0.80 for an Extreme Event case)
++function pdNomInputs(I, r) {
++  const G = (tab, rows) => [{ id: "in-" + tab, title: "Entered on the " + tab + " tab", go: null, rows: rows.filter(x => x[2] != null && x[2] !== "" && !(typeof x[2] === "number" && isNaN(x[2]))).map(([sym, label, value, unit, d]) => ({ sym, uses: [{ label, value, unit: unit || "", d: d == null ? 2 : d, ref: "", where: "" }] })) }];
++  const ph = (sym, label, k) => [sym, "Resistance factor: " + label, pdPhiIn(I, r, k)];
++  const load = [["STL", "Axial load per pile, active load case (strength)", I.STL, "kip", 1], ["SVL", "Axial load per pile (service)", I.SVL, "kip", 1], ["P_{lat}", "Lateral load at the pile head, active load case", I.Plat, "kip", 1], ["T_{u}", "Factored uplift demand per pile", r.tension ? r.tension.Tu : I.Tu, "kip", 1]];
++  if (I.pileType === "iab") return G("Abutment", [["DL", "Dead load per pile", I.iabDL, "kip", 1], ["LL", "Live load per pile", I.iabLL, "kip", 1], ["DW", "Wearing surface and utilities per pile", I.iabDW, "kip", 1],
++    ["\\gamma_{DC}", "Load factor, dead load", I.iabGammaDC], ["\\gamma_{DW}", "Load factor, wearing surface and utilities", I.iabGammaDW], ["\\gamma_{LL}", "Load factor, live load", I.iabGammaLL], ["\\eta", "Load modifier (1.3.2)", I.iabEta],
++    ["L", "Total bridge length", I.iabBridgeLength, "ft", 1], ...(I.iabTier2 ? [["\\Delta T", "Uniform temperature range", I.iabTempRange, "\u00b0F", 0]] : [])]);
++  if (I.pileType === "hpile") { const w = I.hpCorrOn ? " (before section loss)" : "";
++    return G("Loads & group", load).concat(G("Pile", [["d", "H-pile depth" + w, I.hpD, "in", 3], ["b_{f}", "Flange width" + w, I.hpBf, "in", 3], ["t_{f}", "Flange thickness" + w, I.hpTf, "in", 3], ["t_{w}", "Web thickness" + w, I.hpTw, "in", 3],
++      ["F_{y}", "Steel yield strength", I.hpFy, "ksi", 0], ["F_{u}", "Steel tensile strength", I.hpFu, "ksi", 0], ["E", "Modulus of elasticity of steel", I.E, "ksi", 0], ...(I.hpDR > 0 ? [["DR", "Drag load per pile", r.hpile && r.hpile.DR != null ? r.hpile.DR : I.hpDR, "kip", 1]] : []),
++      ph("\\phi_{c}", "axial compression", "hpPhiC"), ph("\\phi_{c,comb}", "axial term of combined axial load and flexure", "hpPhiCcomb"), ph("\\phi_{f}", "flexure", "hpPhiF"), ph("\\phi_{v}", "shear", "hpPhiV"), ph("\\phi_{ty}", "tension, yield", "hpPhiTy"), ph("\\phi_{tu}", "tension, fracture", "hpPhiTu"),
++      ph("\\phi_{up}", "uplift, side resistance", "hpPhiUp")])); }
++  return G("Loads & group", load).concat(G("Pile", [["OD", "Casing outside diameter", I.OD, "in", 3], ["t", "Casing wall thickness", I.tc, "in", 3], ["A_{b}", "Reinforcing bar area", I.Ab, "in^{2}", 2], ["f_{yb}", "Bar yield strength", I.fyb, "ksi", 0], ["f_{yc}", "Casing yield strength", I.fyc, "ksi", 0],
++    ["f^{\\prime}_{c,grout}", "Grout compressive strength", I.fcGrout, "psi", 0], ["f^{\\prime}_{c,cap}", "Cap concrete compressive strength", I.fc, "psi", 0], ["E", "Modulus of elasticity of steel", I.E, "ksi", 0]]),
++    G("\u03c6", [ph("\\phi_{geo}", "grout-to-ground bond", "phiGeo"), ph("\\phi_{cc}", "compression, cased length", "phiCC"), ph("\\phi_{cu}", "compression, uncased length", "phiCU"), ph("\\phi_{f}", "flexure of the casing", "phiF"), ph("\\phi_{c}", "axial compression of the casing (combined, buckling)", "phiC"),
++      ph("\\phi_{b}", "bearing on the cap concrete", "phiB"), ph("\\phi_{v}", "punching shear of the cap", "phiVpunch"), ph("\\phi_{t}", "tension", "phiT"), ph("\\phi_{up}", "uplift, grout-to-ground bond", "phiUp")]));
++}
++function PdNomenTab({ I, r, pyRes, pcr }) {
++  const e = React.createElement, tab = React.useSyncExternalStore(pdSubSub, () => PDSUB.tab), host = React.useRef(null);
++  React.useEffect(() => {
++    if (tab !== "nomen" || !host.current) return;
++    if (!window.SharedNomen || !window.SharedSteps) { host.current.textContent = "shared/nomen.js or shared/steps.js is not loaded: keep the shared folder next to this file."; return; }
++    let M; try { M = pdrSym(pdrModel(I, r, pyRes, pcr, {}).model); } catch (x) { console.error(x); host.current.textContent = "The list could not be built: " + (x && x.message); return; }
++    const group = (sc, sub) => {   // the module named in the subsection's title, when it is on the page; else the output tab
++      const m = /\(Module (\d+)([a-z]?)[A-Z]?\)/.exec(sub.title) || [], id = m[1] && [m[1] + m[2], m[1], m[1] + "a"].find(x => document.getElementById("module-" + x));
++      const g = /\(Module G\)/.test(sub.title) ? "G" : id;
++      return { id: sub.title, title: sub.title.replace(/ \(Modules? [^)]*\)/, m[1] || g ? "" : "$&"), go: g ? { mod: "module-" + g } : { tab: sc.grp }, goText: g ? "Module " + g : (OUT_TABS.find(x => x[0] === sc.grp) || [0, sc.title])[1] + " tab" }; };
++    const groups = pdNomInputs(I, r).concat(SharedNomen.collect(M, { group, keep: ["KL/r", "KL_{c}/r", "D/t"] })).filter(g => g.rows.length);
++    SharedNomen.render(host.current, { groups, goto: g => { if (g.mod) pdGotoModule(g.mod); else if (window.__pdSetOutTab) window.__pdSetOutTab(g.tab); },
++      note: "The symbols of this pile's calculation, by module: what each one means there, its value for the " + (I.pileType === "iab" ? "project" : "active load case") + ", its unit and the article the step cites. The same letter can mean another quantity in another module. A comparison or a demand / capacity ratio is a check, not a symbol, and is not listed." });
++  }, [tab, I, r, pyRes, pcr]);
++  return e("div", { id: "pd-nomen", "data-otab-fixed": "nomen", style: { order: 999 }, className: "module-card no-print bg-white border border-slate-200 rounded-md" },
++    e("div", { className: "pd-gfx-head" }, e("div", { className: "flex-1 min-w-0" }, e("div", { className: "pd-gfx-title" }, "Nomenclature"))), e("div", { ref: host, className: "pd-gfx-body" }));
++}
++/* PDPOP (2026-12-31, engineer 2026-12-10: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens
++   it in a results-only window (?popout=<tab>), which writes nothing to storage and reloads when the main window saves a changed input. */
++let PD_POP_ON = false;
++function pdPopInit(bar) {
++  if (PD_POP_ON || !bar || !window.SharedPopout || !SharedPopout.tabs) return; PD_POP_ON = true;
++  SharedPopout.tabs({ bar, tab: "button.out-tab", key: t => t.id.replace(/^otab-/, "") });
++  SharedPopout.init({ tool: "Pile Designer", keys: [STORAGE_KEY, LPILE_STORAGE_KEY, PYD_KEY, PD_REVIEW_KEY], hide: ".pd-hdr, aside.input-rail, #pdDashCol, .pd-split, .pd-notes, .pd-foot",
++    banner: { before: document.querySelector(".pdsp-grid") }, scroll: ".main-col" });
++}
++/* PDPOP: the critical buckling load P_cr and "Run all cases" are run with a button and are not saved, so a pop-out window cannot read them:
++   the main window gives them to its pop-out windows (BroadcastChannel, this browser only), and a window takes them only for its own inputs. */
++function usePdPopRuns(I, pcr, caseRes, setPcr, setCaseRes) {
++  const ch = React.useRef(null), hear = React.useRef(null), late = React.useRef(0), SP = window.SharedPopout, on = !!(SP && SP.init && window.BroadcastChannel);
++  const key = React.useMemo(() => on ? JSON.stringify(Object.keys(I).sort().map(k => [k, I[k]])) : "", [I]);
++  const done = x => x && !x.busy ? x : null;
++  const give = () => { if (ch.current) try { ch.current.postMessage({ key, pcr: done(pcr), caseRes: done(caseRes) }); } catch (e) { /* a value that cannot be sent: the window shows its own Run button */ } };
++  hear.current = d => {
++    if (!d) return;
++    if (!SP.active) { if (d.ask) give(); return; }
++    if (d.ask || d.key !== key) return;
++    setPcr(d.pcr); clearTimeout(late.current); late.current = setTimeout(() => setCaseRes(d.caseRes), 60);   // after the effect that clears the case table when P_cr changes
++  };
++  React.useEffect(() => {
++    if (!on) return; const c = new BroadcastChannel("pileDesigner.popRuns.v1"); ch.current = c; c.onmessage = e => hear.current(e.data);
++    if (SP.active) c.postMessage({ ask: true }); return () => { ch.current = null; c.close(); };
++  }, []);
++  React.useEffect(() => { if (on && !SP.active) give(); }, [key, pcr, caseRes]);
++}
+@@ -23323 +23412 @@ function OutTabs({ pileType, I, r }) {
+-    if (now !== "summary" && now !== "latgfx" && now !== "report") {
++    if (now !== "summary" && now !== "latgfx" && now !== "report" && now !== "nomen") {
+@@ -23337,0 +23427,3 @@ function OutTabs({ pileType, I, r }) {
++  /* PDPOP: the arrow beside each tab, or (in a pop-out window) this window's own tab; once, when the tabs are known */
++  const nTabs = present.length;
++  React.useEffect(() => { if (nTabs) pdPopInit(ref.current); }, [nTabs > 0]);
+@@ -23371 +23463 @@ function OutTabs({ pileType, I, r }) {
+-  const tools = cur === "summary" || cur === "report" || cur === "latgfx" ? null : React.createElement("span", { className: "out-tools" },
++  const tools = cur === "summary" || cur === "report" || cur === "latgfx" || cur === "nomen" ? null : React.createElement("span", { className: "out-tools" },
+@@ -23403 +23495 @@ function PdResCard({ I, r }) {
+-  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report") return null;
++  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report" || tab === "nomen") return null;
+```
