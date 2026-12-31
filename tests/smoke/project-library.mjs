@@ -249,6 +249,18 @@ export const TOOLS = {
     ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.GRSApp && window.GRSApp.pb, null, { timeout: 60000 }),
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
   },
+  shsheet: {
+    // Sheet Pile Wall Design (apps/sheet-pile-wall, 2026-12-31): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/shoring-walls.mjs.
+    file: 'apps/sheet-pile-wall/index.html', list: 'spwall.projects.v1', auto: 'spwall.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.SharedShoringApp && window.SharedShoringApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
+  shsoldier: {
+    // Soldier Pile Wall Design (apps/soldier-pile-wall, 2026-12-31): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/shoring-walls.mjs.
+    file: 'apps/soldier-pile-wall/index.html', list: 'soldierwall.projects.v1', auto: 'soldierwall.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.SharedShoringApp && window.SharedShoringApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
   pile: {
     // Pile Designer (STDS-P, 2026-11-06): its list is IndexedDB (tests/smoke/pile-library.mjs tests it); used by github-sync-tools.mjs and
     // home-projects.mjs. Results: the autosaved inputs and LPILE import (the GitHub copy carries no title-block change); save = the

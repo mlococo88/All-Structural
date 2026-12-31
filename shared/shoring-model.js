@@ -57,16 +57,20 @@
   function merge(d, s) {
     if (Array.isArray(d)) return Array.isArray(s) ? s : d;
     if (isObj(d)) { const o = {}; Object.keys(d).forEach(k => { o[k] = isObj(s) && s[k] !== undefined ? merge(d[k], s[k]) : d[k]; }); if (isObj(s)) Object.keys(s).forEach(k => { if (!(k in o)) o[k] = s[k]; }); return o; }
-    if (d === null) return s === undefined ? null : s; if (typeof d === 'number') return typeof s === 'number' && isFinite(s) ? s : s === null ? null : d; return typeof s === typeof d ? s : d;
+    const num = typeof s === 'number' && isFinite(s); if (d === null) return num ? s : null; if (typeof d === 'number') return num ? s : d; return typeof s === typeof d ? s : d;
   }
+  /* the choices: a stored value that is not one of them goes back to the starting one */
+  const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'] },
+    ROW = { sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point'], kind: ['LL', 'DL'] } };
+  const pick = (o, d, L) => { Object.keys(L).forEach(p => { if (!L[p].includes(get(o, p))) set(o, p, get(d, p)); }); return o; };
   const get = (P, p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), P), set = (P, p, v) => { const ks = p.split('.'), last = ks.pop(), o = ks.reduce((a, k) => a[k], P); o[last] = v; };
 
   function of(kind) {
     const A = APPS[kind], KEYS = { current: `${A.pre}.project.current`, unreadable: `${A.pre}.project.unreadable`, projects: `${A.pre}.projects.v1`, ui: `${A.pre}.ui`, open: `${A.pre}.open` };
     function normalize(p) {
       if (!isObj(p)) throw new Error(`not a ${A.name} project`); if (p.schema && p.schema !== A.SCHEMA) throw new Error(`not a ${A.name} project (${p.schema})`); if (p.v > VERSION) throw new Error(`saved by a newer version of this app (format ${p.v})`);
-      const o = merge(defaults(kind), p); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).map(s => merge(support(s && s.type), s)); o.soil.layers = (o.soil.layers || []).map(l => merge(layer(), l)); if (!o.soil.layers.length) o.soil.layers = [layer()];
-      o.sur.local = (o.sur.local || []).map(l => merge(local(), l)); o.schema = A.SCHEMA; o.v = VERSION; o.kind = kind; return o;
+      const d0 = defaults(kind), o = pick(merge(d0, p), d0, ONE), row = (mk, k) => s => pick(merge(mk(), s), mk(), ROW[k]); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).filter(isObj).map(s => row(() => support(ROW.sup.type.includes(s.type) ? s.type : 'tieback'), 'sup')(s)); o.soil.layers = (o.soil.layers || []).filter(isObj).map(row(() => layer(), 'layer')); if (!o.soil.layers.length) o.soil.layers = [layer()];
+      o.sur.local = (o.sur.local || []).filter(isObj).map(row(() => local(), 'local')); o.schema = A.SCHEMA; o.v = VERSION; o.kind = kind; return o;
     }
     const toFile = p => ({ format: A.FORMAT, version: VERSION, project: p });
     function fromFile(f) { if (isObj(f) && f.format === A.FORMAT) return { project: normalize(f.project) }; if (isObj(f) && f.schema === A.SCHEMA) return { project: normalize(f) }; throw new Error(`not a ${A.name} project file`); }

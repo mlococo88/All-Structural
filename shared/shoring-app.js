@@ -71,6 +71,11 @@
 
   /* ---------- the Project tab: "Save and open" (shared/projects-ui.js projectBar, with cloud sync), title block, notes ---------- */
   const TB = [['name', 'Project'], ['number', 'Project no.'], ['location', 'Location'], ['client', 'Client / owner'], ['by', 'Prepared by'], ['checker', 'Checked by'], ['date', 'Date'], ['rev', 'Revision']]; let el = null;
+  /* the saved-project list of each app and its Cloud sync (the home page repeats them: shared/project-registry.js) */
+  const LIST = {
+    sheet: { key: 'spwall.projects.v1', cloud: { tool: 'sheet-pile-wall', label: 'Sheet Pile Wall Design', space: 1, toFile: i => M.toFile(i), fromFile: f => M.fromFile(f).project } },
+    soldier: { key: 'soldierwall.projects.v1', cloud: { tool: 'soldier-pile-wall', label: 'Soldier Pile Wall Design', space: 1, toFile: i => M.toFile(i), fromFile: f => M.fromFile(f).project } }
+  }[kind];
   function exportJSON(name) { window.SharedProjectsUI.download(String(name || P.title.name || M.cloud).replace(/[^\w.-]+/g, '_') + `.${M.ext}.json`, JSON.stringify(M.toFile(P), null, 1)); }
   function onImport(e) {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader();
@@ -85,8 +90,8 @@
   } });
   on('project', fill);
   on('ready', () => {
-    const SP = window.SharedProjects, UI = window.SharedProjectsUI; if (!SP || !UI) return; const ms = SP.mapStore(LS, M.KEYS.projects, { time: i => i && i.savedAt || null, sort: 'saved' });
-    const cloud = store && window.SharedGitHubSync ? { cloud: { tool: M.cloud, label: M.name, space: 1, toFile: i => M.toFile(i), fromFile: f => M.fromFile(f).project } } : {};
+    const SP = window.SharedProjects, UI = window.SharedProjectsUI; if (!SP || !UI) return; const ms = SP.mapStore(LS, LIST.key, { time: i => i && i.savedAt || null, sort: 'saved' });
+    const cloud = store && window.SharedGitHubSync ? { cloud: LIST.cloud } : {};
     api.pb = UI.projectBar(Object.assign({ store: ms, storage: LS, label: M.name, id: 'shLibDlg', omit: ['savedAt'], askUnsaved: 'always', getState: () => P, save: n => { const it = M.copy(P); it.savedAt = new Date().toISOString(); const r = ms.save(n, it); if (r.ok) setOpen(n); return r; },
       open: n => { const it = ms.get(n); if (!it) return false; loadProject(it, n); return true; }, current: () => openName, setCurrent: n => setOpen(n), displayName: () => P.title.name, newProject: () => loadProject(M.newProject(), ''), exportFile: n => exportJSON(n), importFile: () => $('fImport').click(),
       header: $('hdrBtns'), chipBefore: $('hdrUR'), card: true, headerSave: false, chipClick: () => { showITab('proj'); const c = api.pb && api.pb.el.card; if (c && c.isConnected) c.scrollIntoView({ block: 'nearest' }); }, chipHint: 'the Project tab (Save and open)' }, cloud));

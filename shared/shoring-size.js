@@ -33,9 +33,9 @@
   function size(P) {
     let runs = 0; const run = q => { runs++; return G().run(q); }, stuck = new Set(), why = {}, paths = []; let Q = copy(P), r = run(Q); if (r.issues.length) return { issues: r.issues };
     for (let k = 0; k < 60 && runs < 400; k++) {
-      const c = r.checks.filter(x => x.st === 'fail' && !stuck.has(x.id)).sort((a, b) => RANK(a) - RANK(b))[0]; if (!c) break; const Q0 = copy(Q), r0 = r, did = new Set(); let met = false, x = c;
+      const c = r.checks.filter(x => x.st === 'fail' && !stuck.has(x.id)).sort((a, b) => RANK(a) - RANK(b))[0]; if (!c) break; const Q0 = copy(Q), did = new Set(); let met = false, x = c;
       for (let i = 0; i < 40 && !met; i++) { const p = part(Q, r, x); if (!p) break; p.forEach(y => did.add(y)); r = run(Q); x = r.checks.find(y => y.id === c.id); met = !x || x.st !== 'fail'; }
-      if (met) did.forEach(p => { if (!paths.includes(p)) paths.push(p); (why[p] = why[p] || new Set()).add(c.label); }); else { Q = Q0; r = r0; stuck.add(c.id); } }
+      if (met) did.forEach(p => { if (!paths.includes(p)) paths.push(p); (why[p] = why[p] || new Set()).add(c.label); }); else { Q = Q0; r = run(Q); stuck.add(c.id); } }
     const lab = p => { const m = /^sup\.(\d+)\.(.*)$/.exec(p); return m ? [`Support at ${Q.sup[m[1]].z} ft: ${SL[m[2]][0]}`, SL[m[2]][1]] : LAB[p] || [p, '']; };
     const changes = paths.map(path => ({ path, label: lab(path)[0], unit: lab(path)[1], from: get(P, path), to: get(Q, path), why: [...why[path]] })).filter(q => q.from !== q.to);
     return { changes, sheet: P.kind === 'sheet' ? Q.sheet : null, left: r.checks.filter(c => c.st !== 'pass').map(c => ({ id: c.id, label: c.label, group: c.group, st: c.st, tried: stuck.has(c.id) })), res: r, runs };

@@ -97,7 +97,13 @@
     // GRS-IBS Abutment Design (apps/grs-ibs, 2026-12-30): its mapStore over grsibs.projects.v1 (newest first by savedAt); toFile = its own
     // engine/model.js toFile; def: the file with its ctx.cloud
     { tool: 'grs-ibs', label: 'GRS-IBS Abutment Design', name: 'GRS-IBS Abutment Design', href: 'apps/grs-ibs/index.html', def: 'apps/grs-ibs/ui/project.js',
-      key: 'grsibs.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'grs-ibs.project', version: 1, project: i }) }
+      key: 'grsibs.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'grs-ibs.project', version: 1, project: i }) },
+    // Sheet Pile Wall Design and Soldier Pile Wall Design (apps/sheet-pile-wall, apps/soldier-pile-wall, 2026-12-31): their mapStores (newest
+    // first by savedAt); toFile = shared/shoring-model.js toFile; def: the file with their ctx.cloud
+    { tool: 'sheet-pile-wall', label: 'Sheet Pile Wall Design', name: 'Sheet Pile Wall Design', href: 'apps/sheet-pile-wall/index.html', def: 'shared/shoring-app.js',
+      key: 'spwall.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'sheet-pile-wall.project', version: 1, project: i }) },
+    { tool: 'soldier-pile-wall', label: 'Soldier Pile Wall Design', name: 'Soldier Pile Wall Design', href: 'apps/soldier-pile-wall/index.html', def: 'shared/shoring-app.js',
+      key: 'soldierwall.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'soldier-pile-wall.project', version: 1, project: i }) }
   ];
   /* sbd2View(storage): apps/steel-bridge's list (engine/library.js: sbd2.lib.index { schema: 'sbd2.library', items: [{ id, name, saved,
      size }] } + one key sbd2.lib.p.<id> per item, holding the Export JSON text) by name, as the app's own sync (index.html ghStore) sees
