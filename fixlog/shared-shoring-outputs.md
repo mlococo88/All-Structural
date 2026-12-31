@@ -14,3 +14,8 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** yes / no in the list of changed sizes.
 - **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2321: https://github.com/mlococo88/All-Structural/pull/2321 — [CALC] stages where the supports are taken out
+- **What:** a table cell can link to a step.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.

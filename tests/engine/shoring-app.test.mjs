@@ -2,25 +2,12 @@
 // shared/shoring-design.js and what the screens are fed by (shoring-model, -report, -notes, -draw, -size).
 //   1. a wall with one tieback worked by hand, by allowable stress and by LRFD; 2. a wide range of projects: no NaN, no step shown twice, every
 //   check's step on the tab its link opens, every step string valid KaTeX, valid DXF files; 3. the ratios move the right way; 4. the saved
-//   project; 5. the sizes that pass, checked by a new run; 6. both pages load the same files, and every file exists.
+//   project; 5. both pages load the same files, and every file exists. The sizes that pass: shoring-size.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { loadShared, test, ROOT } from './harness.mjs';
-
-const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'dxf.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js', 'shoring-draw.js', 'shoring-notes.js', 'shoring-report.js', 'shoring-size.js');
-const D = W.SharedShoringDesign, R = W.SharedShoringReport, near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`), J = v => JSON.parse(JSON.stringify(v));
-const katex = createRequire(import.meta.url)(path.join(ROOT, 'tests/libs/katex@0.16.9/dist/katex.min.js')), KINDS = ['sheet', 'soldier'], of = k => W.SharedShoringModel.of(k);
-const V = {
-  start: () => {}, cantilever: P => { P.sup = []; P.geom.H = 10; P.De = 14; },
-  clay: (P, M) => { P.soil.layers = [M.layer({ name: 'Clay', kind: 'clay', su: 700, g: 115, gs: 115, t: 30 }), M.layer({ name: 'Clay 2', kind: 'clay', su: 1500, g: 120, gs: 120 })]; P.stab.B = 40; P.stab.Lx = 80; P.soil.clayMin = true; P.sup.push(M.support('tieback', { z: 13, ang: 20, sx: 8 })); },
-  permanent: P => { P.use = 'perm'; P.eq.on = true; P.eq.kv = 0.05; P.lag.type = 'cip'; P.geom.beta = 10; P.vert.PD = 5; P.vert.PL = 3; P.vert.e = 6; P.vert.fs = 1; P.vert.qp = 20; P.stab.gs = 1.6; P.crit.defl = 1; },
-  levels: (P, M) => { P.geom.H = 30; P.De = 20; P.sup = [6, 15, 23].map((z, i) => M.support(['tieback', 'deadman', 'raker'][i], { z, ang: 20, sx: 8 })); P.water = { on: true, zr: 15, zf: null, flow: 'seep' }; P.sur.qD = 100; P.sur.local = [M.local(), Object.assign(M.local(), { type: 'line', Q: 2, x: 6 }), Object.assign(M.local(), { type: 'point', P: 20, x: 8, y: 2 }), M.local({ type: 'rail', S: 22, H1: 1 })]; },
-  asd: P => { P.basis = 'asd'; P.lag.type = 'precast'; P.soil.ka = 'coulomb'; P.soil.kp = 'wall'; P.soil.layers.forEach(l => { l.da = 12; l.dp = 12; }); },
-  asdeq: P => { P.basis = 'asd'; P.use = 'perm'; P.eq.on = true; P.lag.type = 'plate'; P.sup[0].tendon = { type: 'bar', n: 1, A: 1.58, fu: 150 }; }, strut: (P, M) => { P.sup[0] = M.support('strut', { z: 5, sx: 12 }); P.lag.type = 'plate'; P.lag.S = 3; P.method.one = 'app'; }
-};
-const make = (k, v) => { const M = of(k), P = M.defaults(); V[v](P, M); return P; };
+import { test, ROOT } from './harness.mjs';
+import { W, D, R, near, J, katex, KINDS, of, V, make } from './shoring-cases.mjs';
 
 /* H 15 ft, one tieback at 4 ft every 8 ft, sand 30 degrees and 120 pcf, no surcharge, passive safety factor 1.5: Ka 1/3, Kp/FS 2, so 0.04 and 0.24 ksf/ft.
    Moments about the tieback: active above the excavation 4.5 k (arm 6 ft) = 27; below it 0.6 D at 11 + D/2, and the net triangle (0.24 - 0.04)/2 D2
@@ -70,11 +57,6 @@ test('the saved project: a round trip, an old or damaged one, one key family for
     const old = J(M.defaults()); delete old.conn; old.sup.forEach(q => { delete q.con; delete q.ws.gap; }); const o = M.normalize(old), g = D.run(o), f = D.run(M.defaults()); assert.equal(o.conn, false, 'a project saved before the connections opens with them off'); assert.ok(!g.checks.some(c => /^s1c/.test(c.id)) && f.checks.some(c => /^s1c/.test(c.id))); g.checks.forEach(c => assert.equal(c.ratio, f.checks.find(q => q.id === c.id).ratio, c.id)); const O = of(k === 'sheet' ? 'soldier' : 'sheet'); assert.throws(() => O.fromFile(J(M.toFile(P))), 'a file of the other wall is refused'); });
 });
 
-test('sizes that pass: the new project is run again and meets the checks it says it meets', () => {
-  KINDS.forEach(k => Object.keys(V).forEach(v => { const P = make(k, v), b = JSON.stringify(P), z = W.SharedShoringSize.size(P), at = `${k} ${v}`; assert.equal(JSON.stringify(P), b, 'the project is not changed'); const Q = J(P), M = of(k); z.changes.forEach(c => { if (c.path !== 'sheet.name') M.set(Q, c.path, c.to); else Q.sheet = J(z.sheet); });
-    const r = D.run(Q), f = r.checks.filter(c => c.st === 'fail').map(c => c.id).sort(); assert.deepEqual(f, z.left.filter(c => c.st === 'fail').map(c => c.id).sort(), at); }));
-});
-
 test('both pages load the same files, and every file exists', () => {
   const L = KINDS.map(k => { const d = path.join(ROOT, `apps/${k}-pile-wall`), h = fs.readFileSync(path.join(d, 'index.html'), 'utf8'), f = [...h.matchAll(/'(\.\.\/\.\.\/shared\/[\w-]+\.js)'/g)].map(m => m[1]); f.forEach(q => assert.ok(fs.existsSync(path.join(d, q)), q)); assert.match(h, new RegExp(`data-wall="${k}"`)); return f; }); assert.deepEqual(L[0], L[1]); assert.ok(L[0].length > 15);
 });
@@ -101,4 +83,16 @@ test('the wale is drawn as its strength is worked: web level, its depth out from
   [['2C', 'C12X20.7'], ['2C', 'MC18X42.7'], ['W', 'W14X90'], ['HP', 'HP14X73']].forEach(([type, name]) => { const w = wo({ type, name, gap: 8 }), s = w.s, L = w.prof(0, 0), [x, y] = ex(L); near(x, s.d, 1e-9, name + ' depth out from the wall'); near(y, type === '2C' ? 2 * s.bf + 8 : s.bf, 1e-9, name + ' height on the wall');
     // the outline bends about its strong axis under a load out from the wall: its own I about the vertical axis is Ix of the table (fillets left out)
     let I = 0; L.forEach(q => { let a = 0, cx = 0, ix = 0; q.forEach((p, i) => { const r = q[(i + 1) % q.length], c = p[0] * r[1] - r[0] * p[1]; a += c / 2; cx += (p[0] + r[0]) * c / 6; ix += (p[0] * p[0] + p[0] * r[0] + r[0] * r[0]) * c / 12; }); I += Math.abs(ix - cx * cx / a); }); near(I / ((type === '2C' ? 2 : 1) * s.Ix), 1, 0.05, name + ' I'); });
+});
+
+test('taking the supports out: the stages, the loads on what is left, the slabs, and no change without steps', () => {
+  KINDS.forEach(k => {
+    const P = make(k, 'out'), r = D.run(P), P0 = J(P); P0.rem = []; const r0 = D.run(P0); assert.deepEqual(J(r.stages.map(s => [s.H, s.n, !!s.rem])), [[8, 0, false], [16, 1, false], [22, 2, false], [22, 1, true], [22, 0, true]]); assert.equal(r.fin.i, 2); assert.match(r.stages[4].name, /Stage 5: Floor slab in place at 12\.0 ft, support 1 taken out/);
+    near(r.fin.cases.S1.r.D, r0.fin.cases.S1.r.D, 1e-12, 'the stages of the excavation are the same'); near(r.lv[1].T, r0.lv[1].T, 1e-12, 'support 2 is gone in the new stages'); assert.ok(r.lv[0].T > 1.2 * r0.lv[0].T, 'support 1 takes more'); assert.ok(r.dem.M > r0.dem.M && r.defl.y > r0.defl.y);
+    // stage 4: hinges at the slab and the excavation, the full diagram: support 1 by moments about the slab
+    const A = r.fin.app, w = k === 'sheet' ? 1 : P.pile.s, c = P.crit, q = r.stages[3].cases.S1; let M = 0; for (let i = 0; i < 21500; i++) { const z = (i + 0.5) / 1000, s = r.fin.m; M += (c.AEP * W.SharedShoringWall.ordinate(A.pts, z) + c.LS * W.SharedShoringSoil.side(s, z).LS) * w * (21.5 - z) / 1000; } near(q.T[0] / (M / 15.5), 1, 1e-3, 'T1 at stage 4'); assert.equal(q.T[1], undefined);
+    near(r.br[0].T, q.B[0], 1e-12, 'base slab'); near(r.br[1].T, r.stages[4].cases.S1.B[1], 1e-12, 'floor slab'); assert.equal(r.stages[4].cases.S1.B[0], 0, 'the wall leaves the base slab'); const notes = W.SharedShoringDraw.noteList(r).filter(t => /DO NOT TAKE OUT/.test(t)); assert.equal(notes.length, 2); assert.match(notes[0], /LEVEL 2 UNTIL THE BASE SLAB AT EL\. 78\.50/);
+    P.rem[0].z = 22; assert.match(D.run(P).issues.join(), /"Base slab" must be above the bottom of the excavation/); const old = J(of(k).defaults()); delete old.rem; assert.deepEqual(J(of(k).normalize(old).rem), []); assert.deepEqual(J(of(k).normalize({ ...old, rem: [{ z: 9 }, 3] }).rem), [{ name: 'Base slab', z: 9, n: 1 }]);
+    const Q = make(k, 'out0'), qr = D.run(Q); assert.equal(qr.stages.length, 3); near(qr.stages[2].cases.S1.r.D0, D.run(Object.assign(J(Q), { sup: [], rem: [] })).fin.cases.S1.r.D0, 1e-9, 'every support out and no slab: a cantilever');
+  });
 });
