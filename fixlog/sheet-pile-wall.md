@@ -1,0 +1,70 @@
+# Fix log — apps/sheet-pile-wall/ (Sheet Pile Wall Design)
+
+A folder app (engineer request 2026-12-31). Its page is `apps/sheet-pile-wall/index.html`. The engine and the screens are in `shared/shoring-*.js`,
+used by the Sheet Pile Wall and the Soldier Pile Wall apps, each with its own log (`fixlog/shared-shoring-<file>.md`).
+Classic scripts, opens from `file://`. Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0.
+Tests: `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs sheet`.
+
+## 2026-12-31 — PR #2312: https://github.com/mlococo88/All-Structural/pull/2312 — [CALC] the app (new files)
+**Engineer decisions (2026-12-31):**
+- Design basis: a switch between AASHTO LRFD 10th Ed. and allowable stress with safety factors.
+- Use: temporary or permanent, chosen per project. Permanent adds steel loss, the earthquake, anchor protection and a permanent facing.
+- Supports: none (cantilever), tiebacks on wales, deadmen with tie rods, struts, rakers.
+- Several supports: keep the hinge method (AASHTO Fig. C11.9.5.1-2) for the load on the lowest support.
+- Single piles: passive resistance on 0.08φ pile widths, at most 3 (3 in clay), unless a number is entered.
+- Permanent walls by allowable stress: bending not more than 0.55 F_y (FHWA GEC 4). "AISC 360-16 only" can be chosen for an owner who does not follow GEC 4.
+- Tie rod on a deadman: within a sixth of the block's height of the middle of the pressure.
+- Layout and formatting: as the Steel Bridge app.
+
+### What it does
+- **Pressures**, **Wall analysis** (every construction stage), **Sheet piles**, **Supports**, **Stability**: each value worked.
+- **Find sizes that pass**: tries larger parts through the whole design and shows the changes before they are made.
+- **3D view**, **Drawings** (DXF, print), **Report**, **Nomenclature**, results windows, GitHub sync.
+
+### Governing provisions
+| Item | Provision |
+|---|---|
+| Load and resistance factors, Strength I, Service I, Extreme Event I | AASHTO LRFD 10th Ed. (2024) Tables 3.4.1-1, 3.4.1-2, 11.5.7-1 (each one an input) |
+| Active and passive pressure | Arts. 3.11.5.3, 3.11.5.4 (Rankine by default, Coulomb by choice, or entered) |
+| Single piles: passive on 0.08φ widths, at most 3 | Caltrans Trenching and Shoring Manual (2025) Eq. 7-2-1; Art. 3.11.5.6 allows 3 |
+| Single piles in clay: 3 widths, 1.5b left out | Art. 3.11.5.6; 9 s_u limit: Broms (1964) |
+| Permanent wall, allowable stress: F_b = 0.55 F_y | FHWA-IF-99-015 (GEC 4) Sect. 5.4.1; AISC 360-16 where less |
+| Apparent pressure behind several supports | Art. 3.11.5.7: in sand p_a = K_a γ H² / (1.5H − 0.5H_1 − 0.5H_n+1) by LRFD; FHWA-IF-99-015 (GEC 4) Fig. 24, 0.65 K_a γ H² in all, by allowable stress |
+| Support loads, several supports | hinge method, Art. C11.9.5.1 and Fig. C11.9.5.1-2 |
+| Surcharges | Arts. 3.11.6.1, 3.11.6.2 |
+| Nongravity cantilevered walls, simplified method, D = 1.2 D_0 | Art. 11.8.4.1 |
+| Anchored walls, tendon, bond, unbonded length, tests | Arts. 11.9.4.2, 11.9.8.1 |
+| Earthquake (permanent) | Arts. 11.6.5.3, 11.8.6 (Mononobe-Okabe, increment spread over H) |
+| Sheet pile sizes | Gerdau PZC table (2019) and catalogue, `shared/sheet-piles.js` |
+| Steel members, LRFD and ASD | AISC 360-16 Ch. D, E, F, G, H |
+
+### Saved data (new keys only)
+`spwall.project.current`, `spwall.projects.v1`, `spwall.open`, `spwall.ui`, `spwall.project.unreadable`. File format `sheet-pile-wall.project`, version 1.
+
+### Check case (by hand; `tests/engine/shoring-app.test.mjs` "one tieback, allowable stress, by hand")
+Sheet piles, allowable stress. H = 15 ft, one tieback at 4 ft, 8 ft apart, 15° down. Dry sand φ 30°, γ 120 pcf, no surcharge, passive safety factor 1.5.
+1. K_a = 1/3, so γK_a = 0.04 ksf/ft. K_p / FS = 3 / 1.5 = 2, so 0.24 ksf/ft.
+2. Moments about the tieback, active less passive: 0.02(15 + D)²(⅔(15 + D) − 4) − 0.12D²(11 + ⅔D) = 0. This is 27 + 6.6D − 0.8D² − 0.0667D³ = 0, so **D = 7.698 ft**.
+3. T = 0.02(15 + D)² − 0.12D² = 4.5 + 0.6D − 0.1D² = **3.193 kip/ft**.
+4. Zero shear: 0.02z² = 3.193, z = 12.64 ft. M = 3.193(12.64 − 4) − 0.02(12.64)³/3 = **14.12 kip-ft/ft**.
+5. Wale: T L²/10 = 3.193(8)²/10 = **20.4 kip-ft**. Anchor: 3.193(8)/cos 15° = **26.4 kip**.
+6. The same wall by LRFD (EH 1.5, passive 0.75) has the balance of a passive safety factor of 1.5/0.75 = 2, with T and M 1.5 times as large.
+
+Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.mjs` "permanent wall, allowable stress"): PZC 18, F_y 50 ksi: 0.55(50)(33.5)/12 = **76.8 kip-ft/ft**, against 50(33.5)/12/1.67 = 83.6 by AISC. HP14X73: 0.55(50)(107)/12 = **245.2 kip-ft**.
+
+### Published examples (`tests/engine/shoring-published.test.mjs`)
+| Example | Published | Here |
+|---|---|---|
+| Caltrans Bridge Design Practice 11.2.4 (2022), four anchors, LRFD, hinge method | horizontal loads 255.45, 124.20, 166.51, 152.35 kip; embedment 8.19 ft | within 0.5 % |
+| Caltrans Bridge Design Practice 11.2.3, cantilever soldier piles, LRFD | D_0 15.07 ft, moment 654.3 kip-ft, shear 198.6 kip | up to 2 % more: the surcharge is carried on below the excavation |
+| Caltrans Trenching and Shoring Manual (2025) 8-2, four anchors | 163.57, 88.27, 116.24 kip; moment 279.7 kip-ft | within 0.1 % |
+| The same manual, 8-1, one anchor | largest pressure 934 psf, moment 22.49 kip-ft/ft; load 14.39 kip/ft, embedment 6.09 ft | the first two within 0.1 %; load 5 % less and embedment 8 % more, because the wall is hinged at the excavation here |
+| The same manual, 7-2, two layers and water; Table 8-1, strip load | pressures at 5 and 5 depths | within 0.3 %; within 1 psf |
+| FHWA-IF-99-015 (GEC 4) Design Example 1, two anchors | 43.6 kPa, 76 kN-m/m, total load 377 kN/m | within 0.7 % |
+
+### How verified
+- `node tests/engine/run.mjs shoring aisc-hp-c`: the published examples above, hand cases for every pressure, balance and member, 16 varied projects through the whole design, report and drawings.
+- `node tests/smoke/shoring-walls.mjs`: every tab, choice and link, saving, DXF, 3D view, 390 px.
+- `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
+
+**Open items:** `pending/sheet-pile-wall.md`.
