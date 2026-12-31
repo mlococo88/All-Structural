@@ -14,3 +14,8 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** the track in the section.
 - **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2319: https://github.com/mlococo88/All-Structural/pull/2319 — wales drawn the wrong way round
+- **What:** `waleOf`, and its use in `section`, `elevation`, `plan`.
+- **Why, before / after:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.

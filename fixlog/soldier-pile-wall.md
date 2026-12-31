@@ -112,3 +112,11 @@ Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.
 - Checks of one group now stand together in the summary.
 - **How verified:** `node tests/engine/run.mjs shoring` (new: Example 9-1 in `shoring-published.test.mjs`); `node tests/smoke/shoring-walls.mjs` with a track in its cases.
 - **Saved data:** new fields with defaults: `E`, `S`, `H1` of a local load, `crit.rail`. Older projects load unchanged. **Other copies:** none.
+
+## 2026-12-31 — PR #2319: https://github.com/mlococo88/All-Structural/pull/2319 — wales drawn the wrong way round
+- **Problem:** the strength of a wale is worked about its strong axis (Z_x), which needs its web level. The drawings showed the other way: the section, elevation, plan and 3D view drew a double-channel wale with its webs vertical, and the section and elevation did the same with a W or HP wale. Built as drawn, 2-C12X20.7 would have Z_y = 3.47 in³ each in place of Z_x = 25.6 in³. No computed result was wrong, only the figures, the DXF and the 3D view.
+- **Fix:** `shared/shoring-draw.js`, new `waleOf(ws)`: the outline of the wale with its web level, the depth `d` out from the wall, and a height of `2 b_f + gap` for two channels back to back or `b_f` for one shape. The section, elevation and plan use it. The tieback now passes through the middle of the wale. `shared/shoring-view3d.js` follows the same rule.
+- **New input:** the gap between the webs of the two channels (`ws.gap`, 8 in by default, Supports tab). It is used in the drawings only.
+- **Text:** the callout in the section says "WEBS LEVEL"; the notes on the Supports tab and in the report say why.
+- **How verified:** new test in `shoring-app.test.mjs`: the drawn outline has the depth of the shape out from the wall, and its moment of inertia about the vertical axis is I_x of the AISC table within 5 % (fillets left out). Both smoke tests; the section looked at on screen.
+- **Computed results:** unchanged. **Saved data:** `ws.gap` is a new field with a default. **Other copies:** none.
