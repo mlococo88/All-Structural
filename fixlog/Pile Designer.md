@@ -25136,3 +25136,373 @@ No project field, key or format changed. New per-browser key `pd_splitRatio_v1` 
 -        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-primary", onClick: onPrint }, "Print report"))));
 +  return null;
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDSB: Results, Graphics, Worked steps and All on every output tab   [display only; no result, default or saved field changed]
+Engineer, 2026-12-31: "Use the steel bridge app as the app formatting" and "Please go ahead". Second of the layout pull requests: the Structural tab was about eight screens long.
+### What changed and where (anchor text in quotes)
+- **Row of views** under the output tabs (`OutTabs`, `.out-subs`): Results, Graphics, Worked steps, All. A tab shows only the views it has content for; Summary, Lateral graphs and Report have none. The choice is kept per tab (`PDSUB`, `pdSubSet`). A tab opens on Results until another view is chosen.
+- **Results** (`PdResCard`, `pdResRows`): one table per tab with check, demand, capacity, D/C, status, basis and a link to the module that works it. The rows are those of the Report's Summary of results (`pdSumRows`, moved out of `pdrModel` unchanged), then `pdOtherNG`, then the status of a module that has no row (H-pile detailing, CFST that does not qualify). Nothing is calculated there. The Lateral tab also shows the governing-moment block of Module 02 (`data-part="res"`).
+- **Graphics:** the figure cards, and the figures inside modules (`data-part="gfx"`: soil profile, P-M diagrams, CFST diagram, cap plan, group plan, buckling and Tier 2 charts). A module with a figure is opened for this view (`Module` props `gfx`, `res`; `usePdSubView`). **Worked steps:** the modules without the figures; the first one opens when all are closed.
+- **Links** (`jumpToModule`, `showOutTabOf`, `pdSubReveal`) switch to the view that shows their target.
+- **One look for worked steps** on all pile types: a box with a blue edge, its label first (`DerivLine` as `Calc`); same text sizes and pass/fail tags.
+- **Numbers:** an input field shows at most 7 significant digits (`PdNumIn`; 8.207381501496753 shows as 8.207382); the stored value is not changed and is the tooltip. `fmt` writes a value of 1,000,000 or more in full: the CFST stiffness was shown as `1e+6`.
+- `checkNoFor`: "Casing shear at joints" now points to Module 04, where it is worked (it had no module), so its line in the check lists sits next to the casing flexure.
+- `.pd-fld input`: `box-sizing`, 1 px too wide on a phone when the Tailwind CDN is not reachable.
+### Saved data
+No project field, key or format changed. New per-browser key `pd_outSub_v1` ({ tab: view }), written only when a view is chosen or a link changes it.
+### How checked (no result changes)
+- Full result object of 14 cases (micropile, H-pile and integral; both lateral sources; load-case envelope), main against this version: byte for byte the same.
+- Printed report (`page.pdf`), micropile 23 pages and H-pile 15 pages: same text before and after.
+- New smoke `tests/smoke/pile-subtabs.mjs` (9): each view on every output tab of the three pile types, counts against the tab's red dot, links, the kept choice, the rounded field with its stored value.
+- The pile engine tests and the other pile smokes. `openPile().tab` of `pile-group-uplift.mjs` now opens a tab on All. `pile-library` compares the page text with `origin/main`: it differs by the casing shear line until the merge.
+### Before / after
+`git diff -U0` of `Pile Designer.html`:
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index 31a2408..cd88cb3 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -264 +264 @@
+-  .app-shell .pd-fld input[type=text] { width: 100%; font-family: var(--f-ui); font-size: 12.5px; padding: 3px 6px; border: 1px solid #ffffff33; border-radius: 3px; background: #ffffff14; color: #fff; text-align: left; }
++  .app-shell .pd-fld input[type=text] { box-sizing: border-box; width: 100%; font-family: var(--f-ui); font-size: 12.5px; padding: 3px 6px; border: 1px solid #ffffff33; border-radius: 3px; background: #ffffff14; color: #fff; text-align: left; }
+@@ -313,3 +313,5 @@
+-  .app-shell .deriv-line { border-bottom: none !important; padding: 3px 0; }
+-  .app-shell .deriv-lbl { text-transform: none; letter-spacing: 0; font-family: var(--f-ui); font-size: 11.5px; font-weight: 600; color: #6B7A8F; }
+-  .app-shell .deriv-eq { background: #F7F8FA; border-left: 3px solid var(--blue-600); padding: 3px 12px; }
++  /* PDSB: a worked step is one box with a blue edge, its label first, on every pile type (DerivLine here; Calc below), as in the Report */
++  .app-shell .deriv-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; background: #F7F8FA; border-bottom: none !important; border-left: 3px solid var(--blue-600); padding: 3px 12px; margin: 0 0 6px; }
++  .app-shell .deriv-lbl { text-transform: none; letter-spacing: 0; font-family: var(--f-ui); font-size: 12px; font-weight: 400; color: #475569; margin: 0; }
++  .app-shell .deriv-lbl::after { content: ":"; }
++  .app-shell .deriv-eq { min-width: 0; font-size: 13.5px; }
+@@ -459,0 +462,27 @@
++  /* PDSB (2026-12-31): the views of an output tab (Results, Graphics, Worked steps, All), as the Steel Bridge app's sub-tab buttons */
++  .out-subs { position: sticky; top: var(--ot-t, 40px); z-index: 29; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; padding: 0 0 7px; border-bottom: 1px solid var(--pd-line); }
++  .out-subs.is-none { display: none; }
++  .out-sub { font-family: var(--f-ui); font-size: 12.5px; padding: 3px 12px; border: 1px solid #CBD5E1; border-radius: 14px; background: #fff; color: #334155; }
++  .out-sub:hover { background: #F1F5F9; }
++  .out-sub[aria-pressed="true"] { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
++  .out-sub:focus-visible { outline: 2px solid #BFD3F2; outline-offset: 1px; }
++  .out-subs .out-tools { padding: 0; }
++  @media screen {
++    .main-col[data-sub-active="res"] > section[data-module]:not([data-resm]), .main-col[data-sub-active="res"] > .pd-gfx-card, .main-col[data-sub-active="res"] > .pd-m09-link,
++    .main-col[data-sub-active="gfx"] > section[data-module]:not([data-gfxm]), .main-col[data-sub-active="gfx"] > .pd-res-card, .main-col[data-sub-active="gfx"] > .pd-m09-link,
++    .main-col[data-sub-active="steps"] > .pd-gfx-card, .main-col[data-sub-active="steps"] > .pd-res-card, .main-col[data-sub-active="steps"] [data-part="gfx"], .main-col[data-sub-active="steps"] :has(> [data-part="gfx"]:only-child) { display: none; }
++    .main-col[data-sub-active="res"] > section[data-resm] [id^="module-body-"] *:not([data-part="res"], [data-part="res"] *, :has([data-part="res"])),
++    .main-col[data-sub-active="gfx"] > section[data-gfxm] [id^="module-body-"] *:not([data-part="gfx"], [data-part="gfx"] *, :has([data-part="gfx"])) { display: none !important; }
++    .main-col:is([data-sub-active="gfx"], [data-sub-active="steps"]) > section [id^="module-body-"] *:has(> [data-part="gfx"]) { display: block; }
++    .main-col:is([data-sub-active="gfx"], [data-sub-active="res"]) > section > .module-toggle { pointer-events: none; }
++    .main-col:is([data-sub-active="gfx"], [data-sub-active="res"]) > section > .module-toggle .tick { display: none; }
++  }
++  .pd-res-card .pd-gfx-body { overflow-x: auto; }
++  .pd-resT { width: 100%; border-collapse: collapse; font-size: 13.5px; }
++  .pd-resT th { font-family: var(--f-ui); font-size: 12px; font-weight: 600; text-align: left; color: #41546E; border-bottom: 1px solid var(--pd-line); padding: 4px 8px; }
++  .pd-resT td { padding: 5px 8px; border-bottom: 1px solid #EEF2F6; vertical-align: baseline; }
++  .pd-resT .n { text-align: right; white-space: nowrap; }
++  .pd-resT .n.is-txt { white-space: normal; min-width: 120px; }
++  .pd-resT :is(th, td):last-child { white-space: nowrap; }
++  .pd-resT .pd-wkA { font-size: 12.5px; padding: 0; background: none; border: 0; }
++  .pd-resT tr.is-ng td { background: #FEF2F2; }
+@@ -490 +519 @@
+-    .main-col > :is(section, div):not(.out-tabs):not(#pd-report-tab) { font-family: var(--f-serif); }
++    .main-col > :is(section, div):not(.out-tabs):not(.out-subs):not(#pd-report-tab) { font-family: var(--f-serif); }
+@@ -494 +523,12 @@
+-    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *) { font-family: var(--f-ui); }
++    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *, .out-subs *, .deriv-lbl) { font-family: var(--f-ui); }
++    .main-col .deriv-lbl { font-size: 12px; font-weight: 400 !important; color: #475569; }
++    .main-col > section .check-row .pd-pill { font-size: 11px; }
++    .main-col > section .rpt-calc-eq { padding: 3px 12px !important; }
++    .main-col > section .rpt-calc-eq > span { font-size: 13.5px !important; }
++    .main-col > section .rpt-calc-eq > .rpt-calc-lbl { font-size: 12px !important; }
++    .main-col > section .narr { font-size: 13px !important; }
++    .main-col > section .rpt-hT { font-family: var(--f-ui) !important; font-size: 13px !important; }
++    .main-col > section .rpt-mk { display: none; }
++    .main-col > section :is(.rpt-check, .check-row) { padding: 5px 12px !important; margin: 6px 0; border-radius: 6px !important; }
++    .main-col > section :is(.rpt-check-eq, .check-row-eq) { font-size: 13.5px !important; }
++    .main-col > section .rpt-check-st { font-size: 11px !important; padding: 2px 8px !important; }
+@@ -2098 +2138,2 @@ const fmt = (x, d = 2) => {
+-  if (a !== 0 && (a < 1e-3 || a >= 1e6)) return x.toExponential(d);
++  if (a !== 0 && (a < 1e-3 || a >= 1e10)) return x.toExponential(d);
++  if (a >= 1e6) return Math.round(x).toLocaleString();   // PDSB: a stiffness of 1,216,789 was shown as 1e+6
+@@ -7102,0 +7144,4 @@ const PdNumIn = React.forwardRef(function PdNumIn(props, ref) {
++  // PDSB: a stored value with many digits (a load worked elsewhere, 8.207381501496753) is shown with 7 significant digits; the stored value is
++  // not changed (nothing is sent to onChange) and is the tooltip
++  let full = null;
++  if (typeof value === "number" && isFinite(value) && !Number.isInteger(value) && +value.toPrecision(7) !== value) { full = value; value = +value.toPrecision(7); }
+@@ -7105,0 +7151 @@ const PdNumIn = React.forwardRef(function PdNumIn(props, ref) {
++  if (full !== null && !p.title) p.title = "Stored value: " + full;
+@@ -7417,0 +7464 @@ function checkNoFor(name, pileType) {
++  if (/^Casing shear/i.test(n)) return "04";      // PDSB: worked at the end of Module 04
+@@ -7434,0 +7482,12 @@ const MODULE_ORDER = { "G": 5, "01": 10, "02": 20, "03": 30, "04": 40, "05": 50,
++/* PDSB (2026-12-31): parts of a long output tab, as the Steel Bridge app's sub-tab buttons: Results (the tab's checks in one table), Graphics,
++   Worked steps, All. The view of each tab is a per-browser UI key (pd_outSub_v1, { tab: view }); not in the project. PDSUB.view is the view of
++   the tab shown ("" = the tab has no such parts); PDSUB.mods = the output tab of each module. Set by OutTabs. Display only. */
++const PD_SUB_KEY = "pd_outSub_v1";
++const PD_SUBS = [["res", "Results"], ["gfx", "Graphics"], ["steps", "Worked steps"], ["all", "All"]];
++const PDSUB = { want: (() => { try { const v = JSON.parse(window.localStorage.getItem(PD_SUB_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } })(),
++  tab: "", view: "", mods: {}, stat: [], key: "", fns: new Set() };   // stat = the modules of the tab shown that have a status; key changes with any of these
++function pdSubSub(f) { PDSUB.fns.add(f); return () => PDSUB.fns.delete(f); }
++function pdSubCall() { [...PDSUB.fns].forEach(f => f()); }
++function pdSubSet(tab, view) { PDSUB.want = { ...PDSUB.want, [tab]: view }; try { window.localStorage.setItem(PD_SUB_KEY, JSON.stringify(PDSUB.want)); } catch (e) { /* not kept */ } pdSubCall(); }
++/* the view that applies to a module: that of the tab shown when the module is on it */
++function usePdSubView(idx) { return React.useSyncExternalStore(pdSubSub, () => PDSUB.mods[idx] === PDSUB.tab ? PDSUB.view : ""); }
+@@ -7442 +7501 @@ function Module({
+-  open,
++  open: open0,
+@@ -7444 +7503,3 @@ function Module({
+-  icon
++  icon,
++  gfx,
++  res
+@@ -7445,0 +7507,3 @@ function Module({
++  // PDSB: gfx / res = the module has a figure / a results part (data-part="gfx" / "res"); the Graphics and Results views show that part only,
++  // so the module is opened for them whatever its own state
++  const view = usePdSubView(idx), open = open0 || (view === "gfx" && !!gfx) || (view === "res" && !!res);
+@@ -7455,0 +7520,3 @@ function Module({
++    "data-code": typeof code === "string" ? code : undefined,
++    "data-gfxm": gfx ? "1" : undefined,
++    "data-resm": res ? "1" : undefined,
+@@ -7503 +7570 @@ function DerivLine({
+-    tex: tex
++    tex: "\\displaystyle " + String(tex).replace(/\\tfrac/g, "\\dfrac")
+@@ -8726 +8793 @@ function HpResDepthModule({ I, g }) {
+-  return e("div", { className: "mt-2", "data-pdrd": "module" },
++  return e("div", { className: "mt-2", "data-pdrd": "module", "data-part": "gfx" },
+@@ -9193 +9260 @@ function PdPmBlock({ I, r, pcr, caseRes }) {
+-  return e("div", { className: "bg-slate-50 rounded-sm p-3 border border-slate-200 mt-3" },
++  return e("div", { className: "bg-slate-50 rounded-sm p-3 border border-slate-200 mt-3", "data-part": "gfx" },
+@@ -11132,0 +11200 @@ function Calc({
++    className: "rpt-calc-lbl",
+@@ -11193,0 +11262 @@ function RptCheck({
++    className: "rpt-check-eq",
+@@ -11201,0 +11271 @@ function RptCheck({
++    className: "rpt-check-st",
+@@ -11213 +11283 @@ function RptCheck({
+-  }, adv ? "Advisory" : pass ? "✓ OK" : "✗ NG"));
++  }, adv ? "Advisory" : React.createElement(React.Fragment, null, React.createElement("span", { className: "rpt-mk" }, pass ? "✓ " : "✗ "), pass ? "OK" : "NG")));
+@@ -11284 +11354 @@ function RptHeading({
+-    className: m && m.single ? "rpt-sect" : undefined,
++    className: m && m.single ? "rpt-sect" : "rpt-hT",
+@@ -11334,0 +11405 @@ function Narr({
++    className: "narr",
+@@ -11346 +11417 @@ function NarrNL({ lead, items, o }) {
+-  return React.createElement("div", { className: "pdNL", style: { fontSize: "11px", color: "#334155", lineHeight: 1.5, margin: "4px 0 8px", fontFamily: RPT_SERIF } }, pdNL(lead, items, o));
++  return React.createElement("div", { className: "pdNL narr", style: { fontSize: "11px", color: "#334155", lineHeight: 1.5, margin: "4px 0 8px", fontFamily: RPT_SERIF } }, pdNL(lead, items, o));
+@@ -13917,2 +13988,2 @@ function jumpToModule(id) {
+-  const t = s.querySelector(".module-toggle");
+-  if (t && t.getAttribute("aria-expanded") === "false") t.click();
++  const t = s.querySelector(".module-toggle"), openIt = () => { if (t && t.getAttribute("aria-expanded") === "false") t.click(); };
++  openIt();
+@@ -13920 +13991 @@ function jumpToModule(id) {
+-  setTimeout(() => s.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }), 30);
++  setTimeout(() => { openIt(); setTimeout(() => s.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }), 0); }, 30);   // PDSB: openIt again, as a module opened only for the Graphics view closes with it
+@@ -16627,0 +16699 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
++    React.createElement("div", { "data-part": "res" },   // PDSB: what the Results view shows
+@@ -16683 +16755 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-        /*#__PURE__*/React.createElement("sub", null, "max"), "| are ignored so numerical tail-ringing is not mistaken for a reversal; the depth is linearly interpolated between solver nodes.")),
++        /*#__PURE__*/React.createElement("sub", null, "max"), "| are ignored so numerical tail-ringing is not mistaken for a reversal; the depth is linearly interpolated between solver nodes."))),
+@@ -16945,16 +17017,4 @@ function pdrSvgHtml(svg) { let h = svg.outerHTML; const ids = [...svg.querySelec
+-function pdrModel(I, r, pyRes, pcr, sel) {
+-  const root = pdrD11(), isMP = I.pileType === "micropile", isHP = I.pileType === "hpile", isIAB = I.pileType === "iab";
+-  const AA = s => "AASHTO LRFD 10th Ed. " + s;
+-  const secs = {};   // group -> subs
+-  const add = (g, sub) => { if (!sub) return; (secs[g] = secs[g] || []).push(sub); };
+-  const sub = (title, items) => ({ title: pdrTitle(title), items: items.filter(Boolean) });
+-  const note = (text, warn) => ({ type: "note", text, warn: !!warn });
+-  const goto = (tab, txt) => note("[[tab:" + tab + "|On screen: " + txt + "]]");
+-  const nc = !!r.lateralNoConv;
+-  const negE = pdNegCheck(I, r);   // PDNB: invalid inputs -> the Report holds only the input-error list (results withheld)
+-  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
+-    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
+-    note(PD_NEG_NOTE, true), goto("summary", "the input-error list above the results (each entry links to its field)")]) : null;
+-  if (negSub) negSub._neg = true;
+-
+-  /* ---------- results rows (as PrintReport / the Summary of results) ---------- */
++/* The rows of the Summary of results: [check, capacity, unit, demand, pass, basis, report key]. Used by the Report and by the Results cards of
++   the output tabs (PDSB, 2026-12-31: moved out of pdrModel unchanged). */
++function pdSumRows(I, r) {
++  const isHP = I.pileType === "hpile", isIAB = I.pileType === "iab";
+@@ -16989,0 +17050,18 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++  return rows;
++}
++function pdrModel(I, r, pyRes, pcr, sel) {
++  const root = pdrD11(), isMP = I.pileType === "micropile", isHP = I.pileType === "hpile", isIAB = I.pileType === "iab";
++  const AA = s => "AASHTO LRFD 10th Ed. " + s;
++  const secs = {};   // group -> subs
++  const add = (g, sub) => { if (!sub) return; (secs[g] = secs[g] || []).push(sub); };
++  const sub = (title, items) => ({ title: pdrTitle(title), items: items.filter(Boolean) });
++  const note = (text, warn) => ({ type: "note", text, warn: !!warn });
++  const goto = (tab, txt) => note("[[tab:" + tab + "|On screen: " + txt + "]]");
++  const nc = !!r.lateralNoConv;
++  const negE = pdNegCheck(I, r);   // PDNB: invalid inputs -> the Report holds only the input-error list (results withheld)
++  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
++    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
++    note(PD_NEG_NOTE, true), goto("summary", "the input-error list above the results (each entry links to its field)")]) : null;
++  if (negSub) negSub._neg = true;
++
++  const rows = pdSumRows(I, r);   // PDSB: moved to its own function, unchanged
+@@ -20283 +20361 @@ function App() {
+-  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType }),
++  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }), React.createElement(PdResCard, { I: I, r: r }),
+@@ -20289,0 +20368 @@ function App() {
++    gfx: true,
+@@ -20299 +20378 @@ function App() {
+-          /*#__PURE__*/React.createElement("div", { className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
++          /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
+@@ -20327 +20406 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
++    /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
+@@ -20400 +20479 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
++    /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
+@@ -20605,0 +20685 @@ function App() {
++    gfx: !!(r.iab.tier2.nl && r.iab.tier2.nl.ok),
+@@ -20685 +20765 @@ function App() {
+-        /*#__PURE__*/React.createElement("div", { className: "mb-2" },
++        /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mb-2" },
+@@ -20689 +20769 @@ function App() {
+-        t.nlStrong && t.nlStrong.ok && /*#__PURE__*/React.createElement("div", { className: "mb-2 pt-2 border-t border-slate-100" },
++        t.nlStrong && t.nlStrong.ok && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mb-2 pt-2 border-t border-slate-100" },
+@@ -20705 +20785 @@ function App() {
+-      t.nl && t.nl.ok && t.nl.sweep && t.nl.sweep.length > 1 && /*#__PURE__*/React.createElement("div", { className: "mt-3" },
++      t.nl && t.nl.ok && t.nl.sweep && t.nl.sweep.length > 1 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mt-3" },
+@@ -20712 +20792 @@ function App() {
+-      t.nl && t.nl.ok && t.nl.curves && t.nl.curves.length > 0 && /*#__PURE__*/React.createElement("div", { className: "mt-3" },
++      t.nl && t.nl.ok && t.nl.curves && t.nl.curves.length > 0 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mt-3" },
+@@ -20719 +20799 @@ function App() {
+-      t.nl && t.nl.ok && t.nl.mobil && t.nl.mobil.length > 2 && /*#__PURE__*/React.createElement("div", { className: "mt-3" },
++      t.nl && t.nl.ok && t.nl.mobil && t.nl.mobil.length > 2 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mt-3" },
+@@ -20750,0 +20831 @@ function App() {
++    gfx: true,
+@@ -20887,0 +20969 @@ function App() {
++    gfx: !!pdPmPoint(I, r, pcr),
+@@ -21062,0 +21145 @@ function App() {
++    res: I.lateralSource === "py",
+@@ -21568,0 +21652 @@ function App() {
++    gfx: !!pdPmPoint(I, r, pcr),
+@@ -21639,0 +21724 @@ function App() {
++    gfx: !!r.cfst.enable,
+@@ -21732 +21817 @@ function App() {
+-  }, /*#__PURE__*/React.createElement("div", { className: "text-[11px] font-mono-tech text-[var(--blueprint2)] uppercase tracking-wider mb-1" }, "CFST interaction diagram — how to read it"),
++  }, /*#__PURE__*/React.createElement("div", { "data-part": "gfx" }, /*#__PURE__*/React.createElement("div", { className: "text-[11px] font-mono-tech text-[var(--blueprint2)] uppercase tracking-wider mb-1" }, "CFST interaction diagram — how to read it"),
+@@ -21738 +21823 @@ function App() {
+-  /*#__PURE__*/React.createElement(CfstInteractionDiagram, { r: r }),
++  /*#__PURE__*/React.createElement(CfstInteractionDiagram, { r: r })),
+@@ -21747,0 +21833 @@ function App() {
++    gfx: true,
+@@ -21795 +21881,2 @@ function App() {
+-    className: "bg-slate-50 rounded-sm p-2 border border-slate-200"
++    className: "bg-slate-50 rounded-sm p-2 border border-slate-200",
++    "data-part": "gfx"
+@@ -21915,0 +22003 @@ function App() {
++    gfx: !!(r.buckling.enable && pcr && pcr.ok && pcr.hist && pcr.hist.filter(p => !p.diverged && isFinite(p.y0)).length >= 2),
+@@ -22040 +22128 @@ function App() {
+-        pcr.hist && pcr.hist.filter(p => !p.diverged && isFinite(p.y0)).length >= 2 && /*#__PURE__*/React.createElement("div", { className: "space-y-3" },
++        pcr.hist && pcr.hist.filter(p => !p.diverged && isFinite(p.y0)).length >= 2 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "space-y-3" },
+@@ -22107,0 +22196 @@ function App() {
++    gfx: !!(I.groupEnable && r.group.enable),
+@@ -22204 +22293 @@ function App() {
+-        /*#__PURE__*/React.createElement(GroupPlan, { I: I, g: r.group, sets }),
++        /*#__PURE__*/React.createElement("div", { "data-part": "gfx" }, React.createElement(GroupPlan, { I: I, g: r.group, sets })),
+@@ -22217 +22306 @@ function App() {
+-      !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement(GroupPlan, { I: I, g: r.group }), !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement("table", { className: "w-full text-[10px] font-mono-tech mb-1" },
++      !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement("div", { "data-part": "gfx" }, React.createElement(GroupPlan, { I: I, g: r.group })), !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement("table", { className: "w-full text-[10px] font-mono-tech mb-1" },
+@@ -23162,0 +23252,5 @@ function readOutTab() { try { return window.localStorage.getItem(OUT_TAB_KEY) ||
++/* PDSB: a jump to a module or a figure card: the view of its tab changes when the present one hides it */
++function pdSubReveal(sec, t) {
++  const v = PDSUB.want[t], card = sec.classList.contains("pd-gfx-card"), need = card ? "gfx" : "steps";
++  if (v !== "all" && v !== need && sec.closest(".main-col").querySelector('[data-otab="' + t + '"].pd-gfx-card, [data-otab="' + t + '"].pd-res-card, [data-otab="' + t + '"][data-gfxm], [data-otab="' + t + '"][data-resm]')) pdSubSet(t, need);
++}
+@@ -23165,0 +23260 @@ function showOutTabOf(sec) {
++  pdSubReveal(sec, t);   // PDSB
+@@ -23169 +23264 @@ function showOutTabOf(sec) {
+-function OutTabs({ pileType }) {
++function OutTabs({ pileType, I, r }) {
+@@ -23173 +23268,3 @@ function OutTabs({ pileType }) {
+-  const ref = React.useRef(null);
++  const [subs, setSubs] = React.useState("");   // PDSB: "views offered|view shown" of the tab shown
++  React.useSyncExternalStore(pdSubSub, () => PDSUB.want);
++  const ref = React.useRef(null), refS = React.useRef(null);
+@@ -23193,0 +23291,18 @@ function OutTabs({ pileType }) {
++    // PDSB: the parts of the tab shown, and the view
++    const on = [...main.children].filter(c => c.getAttribute("data-otab") === now), mods = {}, avail = [];
++    const stat = on.filter(c => c.hasAttribute("data-module") && /^(ok|ng)$/.test(c.getAttribute("data-status") || "")).map(c => ({ m: c.getAttribute("data-module"), ok: c.getAttribute("data-status") === "ok", title: c.getAttribute("data-title") || "", code: (c.getAttribute("data-code") || "").split(" \u00b7 ")[0] }));
++    [...main.children].forEach(c => { const m = c.getAttribute("data-module"); if (m) mods[m] = c.getAttribute("data-otab"); });
++    if (now !== "summary" && now !== "latgfx" && now !== "report") {
++      if (on.some(c => c.hasAttribute("data-resm")) || (on.some(c => c.hasAttribute("data-module")) && pdResRows(I, r, now, stat).length)) avail.push("res");
++      if (on.some(c => c.classList.contains("pd-gfx-card") || c.hasAttribute("data-gfxm"))) avail.push("gfx");
++      if (on.some(c => c.hasAttribute("data-module"))) avail.push("steps");
++    }
++    const want = PDSUB.want[now], view = avail.length < 2 ? "" : want === "all" || avail.indexOf(want) >= 0 ? want : avail[0];
++    if ((main.getAttribute("data-sub-active") || "") !== view) main.setAttribute("data-sub-active", view);
++    const key = JSON.stringify([now, view, mods, stat]);
++    if (PDSUB.key !== key) {
++      const moved = PDSUB.tab !== now || PDSUB.view !== view;
++      PDSUB.tab = now; PDSUB.view = view; PDSUB.mods = mods; PDSUB.stat = stat; PDSUB.key = key; pdSubCall();
++      if (moved && PDSUB.raf) cancelAnimationFrame(PDSUB.raf); if (moved) PDSUB.raf = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));   // a chart drawn while hidden takes its width now
++    }
++    const k3 = (avail.length < 2 ? "" : avail.join(",")) + "|" + view; setSubs(p => p === k3 ? p : k3);
+@@ -23194,0 +23310,7 @@ function OutTabs({ pileType }) {
++  const [offered, view] = [subs.split("|")[0], subs.split("|")[1] || ""];
++  /* a view chosen: the panel at its top; Worked steps with every module closed opens the first one */
++  const pickSub = v => {
++    const main = ref.current && ref.current.parentElement; pdSubSet(tab, v); const sc = pdPanelOf(main); if (sc) sc.scrollTop = 0;
++    if (v === "steps" && main) setTimeout(() => { const t = [...main.querySelectorAll('section[data-module][data-otab="' + PDSUB.tab + '"] > .module-toggle')]; if (t.length && !t.some(b => b.getAttribute("aria-expanded") === "true")) t[0].click(); }, 40);
++  };
++  React.useEffect(() => { window.__pdSetOutSub = v => pdSubSet(PDSUB.tab, v); return () => { window.__pdSetOutSub = null; }; }, []);   // tests and the figure links
+@@ -23197 +23319,2 @@ function OutTabs({ pileType }) {
+-    const apply = () => document.documentElement.style.setProperty("--ot-h", Math.ceil(el.getBoundingClientRect().height) + "px");
++    const root = document.documentElement.style, bar = refS.current;   // PDSB: --ot-t the tabs, --ot-h the tabs and the row of views under them
++    const apply = () => { const h = Math.ceil(el.getBoundingClientRect().height), b = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0; root.setProperty("--ot-t", h + "px"); root.setProperty("--ot-h", (h + b) + "px"); };
+@@ -23200 +23323 @@ function OutTabs({ pileType }) {
+-    const ro = new ResizeObserver(apply); ro.observe(el); return () => ro.disconnect();
++    const ro = new ResizeObserver(apply); ro.observe(el); if (bar) ro.observe(bar); return () => ro.disconnect();
+@@ -23220 +23343,4 @@ function OutTabs({ pileType }) {
+-  return /*#__PURE__*/React.createElement("div", { ref: ref, className: "out-tabs no-print", role: "tablist", "aria-label": "Output sections" },
++  const tools = cur === "summary" || cur === "report" || cur === "latgfx" ? null : React.createElement("span", { className: "out-tools" },
++    React.createElement("button", { type: "button", onClick: () => pdSetAllModules(true), title: "Open every module on this tab" }, "Expand all"),
++    React.createElement("button", { type: "button", onClick: () => pdSetAllModules(false), title: "Close every module on this tab" }, "Collapse all"));
++  return React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", { ref: ref, className: "out-tabs no-print", role: "tablist", "aria-label": "Output sections" },
+@@ -23226,6 +23352,36 @@ function OutTabs({ pileType }) {
+-    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null)),
+-    cur === "report" || cur === "latgfx" || !present.some(id => id !== "summary" && id !== "report") ? null : /*#__PURE__*/React.createElement("span", { className: "out-tools" },   // PDLY: were in the strip under the header
+-      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(true), title: "Open every module on this tab (on the Summary tab: every module)" }, "Expand all"),
+-      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(false), title: "Close every module on this tab (on the Summary tab: every module)" }, "Collapse all")));
+-}
+-/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, e.g. Summary, on every module). */
++    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null))),
++    // PDSB: the views of the tab shown
++    React.createElement("div", { ref: refS, className: "out-subs no-print" + (offered || tools ? "" : " is-none"), role: "group", "aria-label": "Parts of this tab" },
++      offered ? PD_SUBS.filter(x => x[0] === "all" || offered.split(",").indexOf(x[0]) >= 0).map(([v, lb]) => React.createElement("button", { key: v, type: "button", className: "out-sub", "aria-pressed": view === v ? "true" : "false", onClick: () => pickSub(v) }, lb)) : null,
++      !offered || view === "steps" || view === "all" ? tools : null));
++}
++/* PDSB: the checks of the output tab shown, in one table: the rows of the Report's Summary of results that are worked on this tab, then the
++   checks of the tab with no row there that are not satisfied. Each links to its worked steps. Nothing is calculated here. */
++function pdResRows(I, r, tab, stat) {
++  const tabOf = m => outTabFor({ getAttribute: a => a === "data-module" ? m : null }, I.pileType), ord = m => MODULE_ORDER[m] != null ? MODULE_ORDER[m] : 500;
++  const short = n => n.replace(/^Code limit \u2014 /, "").replace(/^./, c => c.toUpperCase()), val = (v, u, d) => fmt(v, d) + (u ? " " + u : "");
++  const rows = pdSumRows(I, r).map(w => ({ w, m: checkNoFor(w[0], I.pileType) })).filter(x => tabOf(x.m) === tab).map(({ w, m }) => {
++    const [name, cap, unit, dem, pass, ref] = w, dc = name.includes("D/C"), no = /eligibility|stability|geometry consistency/i.test(name);
++    return { m, name: short(name), dem: no ? "\u2014" : val(dem, unit, dc ? 3 : 2), cap: no ? "\u2014" : val(cap, unit, dc ? 2 : 1), res: rptResText(w, I, r).replace(/^D\/C = /, ""), pass, ref };
++  });
++  const ngMods = new Set(rows.filter(x => !x.pass).map(x => x.m));
++  pdOtherNG(r, I, []).forEach(x => { const m = x.to ? x.to.replace("module-", "") : ""; if (m && tabOf(m) === tab && !ngMods.has(m)) rows.push({ m, name: x.label, dem: "\u2014", cap: "\u2014", res: x.txt, pass: false, ref: x.code || "\u2014" }); });
++  const has = new Set(rows.map(x => x.m));   // a module with a status and no row of its own (H-pile detailing, load tests): its title and status
++  (stat || []).forEach(x => { if (!has.has(x.m) && !(x.m === "11" && !r.group.enable)) rows.push({ m: x.m, name: x.title, dem: "\u2014", cap: "\u2014", res: x.m === "05b" && !r.cfst.qualifies ? "does not qualify" : "\u2014", pass: x.ok, ref: x.code || "\u2014" }); });
++  return rows.sort((a, b) => ord(a.m) - ord(b.m));
++}
++function PdResCard({ I, r }) {
++  const e = React.createElement, key = React.useSyncExternalStore(pdSubSub, () => PDSUB.key), tab = PDSUB.tab;
++  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report") return null;
++  const rows = pdResRows(I, r, tab, PDSUB.stat); if (!rows.length) return null;
++  const nNG = rows.filter(x => !x.pass).length;
++  return e("div", { className: "module-card pd-res-card bg-white border border-slate-200 rounded-md overflow-hidden", "data-otab-fixed": tab, "data-otab": tab, style: { order: 1 } },
++    e("div", { className: "pd-gfx-head" }, e("div", { className: "flex-1 min-w-0" }, e("div", { className: "pd-gfx-title" }, "Results \u2014 " + ((OUT_TABS.find(x => x[0] === tab) || ["", ""])[1])),
++      e("div", { className: "pd-gfx-sub" }, nNG ? (rows.length === 1 ? "The check is not satisfied" : nNG + " of " + rows.length + " checks not satisfied") : rows.length === 1 ? "The check is satisfied" : rows.length + " checks, all satisfied", I.pileType === "iab" ? "" : " \u00b7 active load case"))),
++    e("div", { className: "pd-gfx-body" }, e("table", { className: "pd-resT" },
++      e("thead", null, e("tr", null, ["Check", "Demand", "Capacity", "D/C or result", "Status", "Basis", "Worked in"].map((h, i) => e("th", { key: i, className: i >= 1 && i <= 3 ? "n" : undefined }, h)))),
++      e("tbody", null, rows.map((x, i) => e("tr", { key: i, className: x.pass ? undefined : "is-ng" }, e("td", null, gfxSub(x.name)), e("td", { className: "n" }, x.dem), e("td", { className: "n" }, x.cap), e("td", { className: x.res.length > 12 ? "n is-txt" : "n" }, e("b", null, x.res)),
++        e("td", null, e("span", { className: "pd-pill text-[11px] font-bold px-2 py-0.5 " + (x.pass ? "is-ok" : "is-ng") }, x.pass ? "PASS" : "FAIL")), e("td", null, x.ref),
++        e("td", null, e("button", { type: "button", className: "pd-wkA", title: "Show the worked steps", onClick: () => pdGotoModule("module-" + x.m) }, "Module " + x.m)))))) ));
++}
++/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, on every module). */
+```

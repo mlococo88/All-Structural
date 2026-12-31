@@ -34,7 +34,7 @@ try {
   await p.evaluate(() => { document.querySelector('.main-col').scrollTop = 900; }); let a = await sc(); assert.ok(a.over && a.m === 900 && a.r === 0 && a.win === 0 && a.doc, JSON.stringify(a));
   await p.click('#otab-geo'); await sleep(p); a = await sc(); assert.equal(a.m, 0); ok('the outputs scroll on their own, the page does not; another tab opens at its top');
   await p.evaluate(() => [...document.querySelectorAll('#pdDash .pdsp-chip')].find(x => /^Combined \(casing\)/.test(x.textContent)).click()); await sleep(p, 1300);
-  const j = await p.evaluate(() => { const s = document.getElementById('module-05').getBoundingClientRect(), t = document.querySelector('.out-tabs').getBoundingClientRect(); return { tab: document.querySelector('.main-col').getAttribute('data-otab-active'), d: s.top - t.bottom, open: !!document.getElementById('module-body-05') }; });
+  const j = await p.evaluate(() => { const s = document.getElementById('module-05').getBoundingClientRect(), t = document.querySelector('.out-subs').getBoundingClientRect(); return { tab: document.querySelector('.main-col').getAttribute('data-otab-active'), d: s.top - t.bottom, open: !!document.getElementById('module-body-05') }; });
   assert.equal(j.tab, 'struct'); assert.ok(j.open && j.d >= -1 && j.d < 40, JSON.stringify(j)); ok('a check summary line opens its module, right below the tabs');
 
   const wid = () => p.evaluate(() => ({ i: Math.round(document.querySelector('aside.input-rail').getBoundingClientRect().width), o: Math.round(document.querySelector('.main-col').getBoundingClientRect().width), k: localStorage.getItem('pd_splitRatio_v1') }));
