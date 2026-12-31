@@ -3,7 +3,7 @@
      figSection(r, stage) , figElevation(r), figPlan(r)   SVG strings from the same display list as the DXF sheets
      figPressure(r, st, id)   the unfactored pressures of a stage; figVMD(r, st, id): shear, moment and deflection over the depth of a case
      series(r, st, id)        the numbers of figVMD: { P: [{ z, V, M }], Y: [{ z, y }], units } (the hover readout)
-     build(r, { paper })      -> { D, sheets } for shared/dxf.js; noteList(r) the general notes
+     build(r, { paper })      -> { D, sheets } for shared/dxf.js; r one design, or [{ name, r, i }] for the sheets of several design sections; noteList(r) the general notes
    Lengths of the drawings in inches. x = 0 at the excavation face of the wall, + into the soil; y = 0 at the top of the wall. */
 (function () {
   'use strict';
@@ -111,17 +111,17 @@
   function notes(D, L, r, x, y, wch) { const h = D.h; D.text(L.txt, x, y, 1.4 * h, 'GENERAL NOTES'); let yy = y - 2.6 * h; noteList(r).forEach((t, i) => { let ln = `${i + 1}. `; const out = []; t.split(' ').forEach(w => { if ((ln + w).length > wch) { out.push(ln); ln = '    ' + w + ' '; } else ln += w + ' '; }); out.push(ln); out.forEach(s => { D.text(L.txt, x, yy, h, s); yy -= 1.7 * h; }); yy -= 0.4 * h; }); return yy; }
 
   /* ---------- the sheets ---------- */
-  function build(r, o) {
-    o = o || {}; const [pw, ph] = PAPER[o.paper] || PAPER.D, big = pw > 20, tbH = big ? 1.6 : 1.1, P = r.P, D = newD(r), sheets = [], th = big ? 0.125 : 0.09, gap = 2, L0 = layers(D), nm = r.sheet ? 'sheet pile wall' : 'soldier pile wall'; let ox = 0;
-    const defs = [{ id: 'sec', title: 'Section and general notes', draw: (D, L) => { section(D, L, r, null, { title: `SECTION, ${up(nm)}` }); const b = D.bbox(D.i0 || 0); notes(D, L, r, b[0], b[1] - 4 * D.h, big ? 150 : 110); }, links: [['in', 'wall', 'Wall'], ['in', 'sup', 'Supports']] },
+  function build(rs, o) {
+    const all = Array.isArray(rs) ? rs : [{ name: '', r: rs, i: 0 }], r0 = all[0].r; o = o || {}; const [pw, ph] = PAPER[o.paper] || PAPER.D, big = pw > 20, tbH = big ? 1.6 : 1.1, D = newD(r0), sheets = [], th = big ? 0.125 : 0.09, gap = 2, L0 = layers(D), nm = r0.sheet ? 'sheet pile wall' : 'soldier pile wall'; let ox = 0;
+    all.forEach(({ r, name, i: si }, sk) => { const P = r.P, sid = sk ? '@' + si : '', pt = name ? name + ': ' : '', defs = [{ id: 'sec', title: 'Section and general notes', draw: (D, L) => { section(D, L, r, null, { title: `SECTION, ${up(nm)}` }); const b = D.bbox(D.i0 || 0); notes(D, L, r, b[0], b[1] - 4 * D.h, big ? 150 : 110); }, links: [['in', 'wall', 'Wall'], ['in', 'sup', 'Supports']] },
       { id: 'elev', title: 'Elevation and support schedule', draw: (D, L) => { elevation(D, L, r, { title: 'ELEVATION' }); const b = D.bbox(D.i0 || 0); schedule(D, L, r, b[0], b[1] - 6 * D.h); }, links: [['in', 'sup', 'Supports'], ['out', 'sup', 'Support design']] },
       { id: 'plan', title: 'Plan detail', draw: (D, L) => plan(D, L, r, { title: 'PLAN DETAIL' }), links: [['in', 'wall', 'Wall']].concat(r.sheet ? [] : [['in', 'lag', 'Lagging']]) }], tb = P.title;
-    defs.forEach((s, n) => {
+    defs.forEach((s, n0) => { const n = sk * defs.length + n0, tt = pt + s.title;
       let k = SC[SC.length - 1]; const aw = pw - 1.5, ah = ph - tbH - 1.2, size = kk => { const T = newD(r); T.k = kk; T.h = th * kk; s.draw(T, layers(T)); return T.bbox(0); }; for (const kk of SC) { const b = size(kk); if (b[2] - b[0] <= aw * kk && b[3] - b[1] <= ah * kk) { k = kk; break; } }
       D.k = k; D.h = th * k; const W = pw * k, H = ph * k, i0 = D.mark(); D.i0 = i0; s.draw(D, L0); const b = D.bbox(i0); D.move(i0, ox + W / 2 - (b[0] + b[2]) / 2, (tbH + 0.35 + (ph - tbH - 0.35) / 2) * k - (b[1] + b[3]) / 2);
       const l = L0.sheet, e = 0.25 * k, y1 = (0.25 + tbH) * k; S().sheetBorder(D, l, ox, W, H, k); D.line(l, ox + e, y1, ox + W - e, y1); const c = [0.32, 0.68, 0.86].map(q => ox + e + q * (W - 2 * e)); c.forEach(x => D.line(l, x, e, x, y1)); const hh = 0.1 * k * (big ? 1.2 : 0.85), T = (x, q, t, z) => D.text(L0.txt, x + 0.1 * k, y1 - q * (tbH / 4.4) * k, (z || 1) * hh, t);
-      T(ox + e, 1, tb.name || up(nm), 1.4); T(ox + e, 2, [tb.location, tb.client].filter(Boolean).join(', ')); T(ox + e, 3, tb.number ? 'PROJECT NO. ' + tb.number : ''); T(c[0], 1, up(s.title), 1.4); T(c[0], 2, 'DESIGN LAYOUT FOR DRAFTING. NOT FOR CONSTRUCTION.'); T(c[0], 3, r.status === 'pass' ? '' : r.status === 'fail' ? 'DESIGN CHECKS NOT ALL MET. SEE THE CALCULATIONS.' : 'SOME CHECKS NOT ENTERED. SEE THE CALCULATIONS.'); T(c[1], 1, 'DESIGNED: ' + (tb.by || '')); T(c[1], 2, 'CHECKED: ' + (tb.checker || '')); T(c[1], 3, 'DATE: ' + (tb.date || '')); T(c[2], 1, `SHEET ${tag(r)}${n + 1} OF ${defs.length}`, 1.3); T(c[2], 2, 'SCALE: ' + scName(k)); T(c[2], 3, 'REV. ' + (tb.rev || ''));
-      sheets.push({ id: s.id, n: n + 1, title: s.title, links: s.links, i0, i1: D.mark(), ox, W, H, k, scale: scName(k) }); ox += W + gap * k * 6; });
+      T(ox + e, 1, tb.name || up(nm), 1.4); T(ox + e, 2, [tb.location, tb.client].filter(Boolean).join(', ')); T(ox + e, 3, tb.number ? 'PROJECT NO. ' + tb.number : ''); T(c[0], 1, up(tt), 1.4); T(c[0], 2, 'DESIGN LAYOUT FOR DRAFTING. NOT FOR CONSTRUCTION.'); T(c[0], 3, r.status === 'pass' ? '' : r.status === 'fail' ? 'DESIGN CHECKS NOT ALL MET. SEE THE CALCULATIONS.' : 'SOME CHECKS NOT ENTERED. SEE THE CALCULATIONS.'); T(c[1], 1, 'DESIGNED: ' + (tb.by || '')); T(c[1], 2, 'CHECKED: ' + (tb.checker || '')); T(c[1], 3, 'DATE: ' + (tb.date || '')); T(c[2], 1, `SHEET ${tag(r)}${n + 1} OF ${all.length * defs.length}`, 1.3); T(c[2], 2, 'SCALE: ' + scName(k)); T(c[2], 3, 'REV. ' + (tb.rev || ''));
+      sheets.push({ id: s.id + sid, n: n + 1, title: tt, sec: name ? si : null, links: s.links, i0, i1: D.mark(), ox, W, H, k, scale: scName(k) }); ox += W + gap * k * 6; }); });
     return { D, sheets };
   }
   function figure(r, draw, k, th, t) { const D = newD(r), L = layers(D); D.k = k; D.h = th; draw(D, L); return S().toSVG(D, { cls: 'shFig', title: t }); }

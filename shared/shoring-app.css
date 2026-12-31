@@ -24,6 +24,7 @@ body{font-family:var(--font-doc);font-size:11pt;color:var(--ink);background:#efe
 #outputPanel{flex:1 1 60%;min-width:0;display:flex;flex-direction:column;background:var(--paper);}
 #out{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 60px;} #out>div{padding-top:8px;}
 #appFoot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding:3px 14px;border-top:1px solid var(--color-border);background:var(--slate-100);color:#475569;font-family:var(--font-ui);font-size:7.5pt;letter-spacing:.04em;text-transform:uppercase;}
+#secBar:not(:empty){display:flex;align-items:center;gap:8px;margin:-10px -12px 10px;padding:7px 12px;background:var(--slate-100);border-bottom:1px solid var(--color-border);font-size:9.5pt;} #secBar label{font-weight:600;} #secBar select{flex:1;min-width:0;max-width:320px;}
 .inTabs{position:sticky;top:-10px;z-index:12;display:flex;flex-wrap:wrap;gap:2px;margin:-10px -12px 0;padding:8px 12px 0;background:var(--color-bg);border-bottom:2px solid var(--ink);}
 #tabBar{flex:0 0 auto;display:flex;gap:2px;border-bottom:2px solid var(--ink);padding:8px 16px 0;flex-wrap:wrap;background:var(--paper);}
 .inTabs button,#tabBar button{border:1px solid var(--color-border);border-bottom:none;border-radius:6px 6px 0 0;font-size:9pt;font-family:var(--font-ui);padding:5px 10px;background:var(--slate-100);color:#475569;}
