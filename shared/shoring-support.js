@@ -169,5 +169,5 @@
     return { N, Ns, Np, Nc, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok, steps: w.steps };
   }
 
-  window.SharedShoringSupport = { permM, E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, lagTable, timber, plate, concrete, studs };
+  window.SharedShoringSupport = { permM, E, chk, cap, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, lagTable, timber, plate, concrete, studs };
 })();

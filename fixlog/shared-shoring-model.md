@@ -19,3 +19,13 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** fields `E`, `S`, `H1` of a local load, `crit.rail`.
 - **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2319: https://github.com/mlococo88/All-Structural/pull/2319 — wales drawn the wrong way round
+- **What:** field `ws.gap`, 8 in by default.
+- **Why, before / after:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2320: https://github.com/mlococo88/All-Structural/pull/2320 — [CALC] connections of the supports: anchor plates, webs, stiffeners, brackets, welds
+- **What:** `conn`, `con` of a support with its defaults; an older project opens with `conn: false`; the starting project has `ws.gap` 10.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.

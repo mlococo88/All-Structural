@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadShared, test, ROOT } from './harness.mjs';
 
-const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'dxf.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-model.js', 'shoring-design.js', 'shoring-draw.js', 'shoring-notes.js', 'shoring-report.js', 'shoring-size.js');
+const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'dxf.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js', 'shoring-draw.js', 'shoring-notes.js', 'shoring-report.js', 'shoring-size.js');
 const D = W.SharedShoringDesign, R = W.SharedShoringReport, near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`), J = v => JSON.parse(JSON.stringify(v));
 const katex = createRequire(import.meta.url)(path.join(ROOT, 'tests/libs/katex@0.16.9/dist/katex.min.js')), KINDS = ['sheet', 'soldier'], of = k => W.SharedShoringModel.of(k);
 const V = {
@@ -66,7 +66,8 @@ test('the saved project: a round trip, an old or damaged one, one key family for
   KINDS.forEach(k => { const M = of(k), P = make(k, 'levels'), st = new Map(), LS = { getItem: q => (st.has(q) ? st.get(q) : null), setItem: (q, v) => st.set(q, String(v)), removeItem: q => st.delete(q) }; P.title.name = 'A';
     assert.deepEqual(J(M.normalize(J(P))), J(P)); assert.deepEqual(J(M.fromFile(J(M.toFile(P))).project), J(P)); assert.throws(() => M.fromFile({ format: 'other' })); assert.ok(M.save(LS, P)); assert.deepEqual(J(M.load(LS).project), J(P));
     Object.values(M.KEYS).forEach(q => assert.ok(q.startsWith(k === 'sheet' ? 'spwall.' : 'soldierwall.'), q)); LS.setItem(M.KEYS.current, '{bad'); const r = M.load(LS); assert.equal(r.unreadable, true); assert.equal(st.get(M.KEYS.unreadable), '{bad');
-    assert.deepEqual(J(M.normalize({ geom: { H: 'x' }, sup: 3, soil: null, basis: 'zz' })), J(M.normalize(M.defaults()))); const O = of(k === 'sheet' ? 'soldier' : 'sheet'); assert.throws(() => O.fromFile(J(M.toFile(P))), 'a file of the other wall is refused'); });
+    assert.deepEqual(J(M.normalize({ geom: { H: 'x' }, sup: 3, soil: null, basis: 'zz' })), J(Object.assign(M.defaults(), { conn: false })));
+    const old = J(M.defaults()); delete old.conn; old.sup.forEach(q => { delete q.con; delete q.ws.gap; }); const o = M.normalize(old), g = D.run(o), f = D.run(M.defaults()); assert.equal(o.conn, false, 'a project saved before the connections opens with them off'); assert.ok(!g.checks.some(c => /^s1c/.test(c.id)) && f.checks.some(c => /^s1c/.test(c.id))); g.checks.forEach(c => assert.equal(c.ratio, f.checks.find(q => q.id === c.id).ratio, c.id)); const O = of(k === 'sheet' ? 'soldier' : 'sheet'); assert.throws(() => O.fromFile(J(M.toFile(P))), 'a file of the other wall is refused'); });
 });
 
 test('sizes that pass: the new project is run again and meets the checks it says it meets', () => {
@@ -93,4 +94,11 @@ test('cohesion with a friction angle: a caution, and the load stays; an earthqua
     const q = P => { P.use = 'perm'; P.eq.on = true; P.eq.kh = 0.2; P.geom.beta = 20; }, c = run(q), d = run(P => { q(P); P.eq.Kae = 0.7; });
     assert.match(c.checks[0].label, /^Earthquake: the Mononobe-Okabe formula has no solution/); assert.equal(c.checks[0].ok, false); assert.doesNotMatch(d.checks[0].label, /Earthquake/); assert.ok(!c.press.steps.some(s => typeof s.value === 'number' && Number.isNaN(s.value)));
     assert.ok(!run(P => { P.use = 'perm'; }).press.steps.some(s => s.id === 'pr.th'), 'no earthquake steps when it is off'); }
+});
+
+test('the wale is drawn as its strength is worked: web level, its depth out from the wall', () => {
+  const wo = W.SharedShoringDraw.waleOf, ex = L => { const q = L.flat(); return [0, 1].map(k => Math.max(...q.map(p => p[k])) - Math.min(...q.map(p => p[k]))); };
+  [['2C', 'C12X20.7'], ['2C', 'MC18X42.7'], ['W', 'W14X90'], ['HP', 'HP14X73']].forEach(([type, name]) => { const w = wo({ type, name, gap: 8 }), s = w.s, L = w.prof(0, 0), [x, y] = ex(L); near(x, s.d, 1e-9, name + ' depth out from the wall'); near(y, type === '2C' ? 2 * s.bf + 8 : s.bf, 1e-9, name + ' height on the wall');
+    // the outline bends about its strong axis under a load out from the wall: its own I about the vertical axis is Ix of the table (fillets left out)
+    let I = 0; L.forEach(q => { let a = 0, cx = 0, ix = 0; q.forEach((p, i) => { const r = q[(i + 1) % q.length], c = p[0] * r[1] - r[0] * p[1]; a += c / 2; cx += (p[0] + r[0]) * c / 6; ix += (p[0] * p[0] + p[0] * r[0] + r[0] * r[0]) * c / 12; }); I += Math.abs(ix - cx * cx / a); }); near(I / ((type === '2C' ? 2 : 1) * s.Ix), 1, 0.05, name + ' I'); });
 });

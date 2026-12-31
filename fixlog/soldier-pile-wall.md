@@ -112,3 +112,32 @@ Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.
 - Checks of one group now stand together in the summary.
 - **How verified:** `node tests/engine/run.mjs shoring` (new: Example 9-1 in `shoring-published.test.mjs`); `node tests/smoke/shoring-walls.mjs` with a track in its cases.
 - **Saved data:** new fields with defaults: `E`, `S`, `H1` of a local load, `crit.rail`. Older projects load unchanged. **Other copies:** none.
+
+## 2026-12-31 — PR #2319: https://github.com/mlococo88/All-Structural/pull/2319 — wales drawn the wrong way round
+- **Problem:** the strength of a wale is worked about its strong axis (Z_x), which needs its web level. The drawings showed the other way: the section, elevation, plan and 3D view drew a double-channel wale with its webs vertical, and the section and elevation did the same with a W or HP wale. Built as drawn, 2-C12X20.7 would have Z_y = 3.47 in³ each in place of Z_x = 25.6 in³. No computed result was wrong, only the figures, the DXF and the 3D view.
+- **Fix:** `shared/shoring-draw.js`, new `waleOf(ws)`: the outline of the wale with its web level, the depth `d` out from the wall, and a height of `2 b_f + gap` for two channels back to back or `b_f` for one shape. The section, elevation and plan use it. The tieback now passes through the middle of the wale. `shared/shoring-view3d.js` follows the same rule.
+- **New input:** the gap between the webs of the two channels (`ws.gap`, 8 in by default, Supports tab). It is used in the drawings only.
+- **Text:** the callout in the section says "WEBS LEVEL"; the notes on the Supports tab and in the report say why.
+- **How verified:** new test in `shoring-app.test.mjs`: the drawn outline has the depth of the shape out from the wall, and its moment of inertia about the vertical axis is I_x of the AISC table within 5 % (fillets left out). Both smoke tests; the section looked at on screen.
+- **Computed results:** unchanged. **Saved data:** `ws.gap` is a new field with a default. **Other copies:** none.
+
+## 2026-12-31 — PR #2320: https://github.com/mlococo88/All-Structural/pull/2320 — [CALC] connections of the supports: anchor plates, webs, stiffeners, brackets, welds
+**Engineer decision (2026-12-31):** add the connections of the supports.
+
+- **What:** a new engine file, `shared/shoring-connect.js` (`window.SharedShoringConnect`), called for each support by `connect` in `shared/shoring-design.js`. Results: more checks in the group of each support, a card "Connections" on the Supports tab and in the report, a general note per level on the drawings, and new steps in "Find sizes". **No existing check or result changes.**
+- **Governing provision:** AISC 360-16, both bases, E70 fillets. In each pair below, φ then Ω.
+  - Anchor plate, a simple beam between the webs of a double channel: `S = g + t_w`, `M = T(S/4 − d_n/8)`, `M_n = F_y (b_e − d_h) t²/4` with `b_e = d_n + S ≤ b` (F11; 0.90, 1.67); shear `0.6 F_y A` (J4.2; 1.00, 1.50); its height past both fillets, `g + 2k`; its weld to the wale for `R tan α`.
+  - Gap the anchor needs: `d_t/cos α + d tan α`.
+  - Webs of the wale and the soldier pile: yielding J10.2 (1.00, 1.50), crippling J10.3 (0.75, 2.00), buckling of the wale web at a soldier pile J10.5 (0.90, 1.67). Upper channel at a tieback: `k1 = 1/2 + d tan α/(2S)` of the load.
+  - Stiffeners, for the load over the strength of the web (J10.8): column 0.75h long with 25 t_w of the web (E3, J4.4; 0.90, 1.67), with the moment `P e` where there is one on the open side of a channel; end bearing 1.8 F_y A (J7; 0.75, 2.00); weld; b/t of Table B4.1a.
+  - Wale bracket: `V = n_s V_s + w s_b` (1.25 w in LRFD), `(V/V_c)² + (M/M_c)²` with F11 (lateral buckling over the depth of the wale) and J4.2; weld `r_v = V/(2nd)`, `r_b = 3M/(nd²)` (J2.4; 0.75, 2.00); base metal J4.2(b); least weld, Table J2.4.
+  - End weld of a strut or raker for its vertical part. Deadman plate: bearing J8 (0.65, 2.31), bending F11.
+- **Assumptions, stated in the app (Supports tab, report):** the anchor passes through the middle of the wale, so its bracket load acts `d/2` from the wall; a strut or raker acts at `d`. No friction. Separators between the two channels by default: the moment they carry is given, they are not sized. Permanent wall: the steel loss is taken off both faces of plates and off weld legs; the 0.55 F_y limit of GEC 4 is not applied to plates.
+- **Not worked, the check stays open:** an anchor through a wale of one W or HP shape, and an anchor straight on a soldier pile.
+- **Check case (LRFD):** tieback at 20°, R = 60 kip, 2-C12X20.7 with the webs 10 in apart, HP14X73 at 8 ft. Gap 4.5/cos 20° + 12 tan 20° = 9.16 in. S = 10.28 in, T = 63.85 kip, M = 63.85(10.28/4 − 5/8) = 124.2 kip-in; plate 14 × 14 × 1 1/2, F_y 50: 0.9(50)(10.5)(1.5²)/4 = 265.8; D/C 0.467. Upper web 0.712(60) = 42.7 kip. Bracket V = 21.84 + 0.41 = 22.25 kip, M = 133.5 kip-in.
+- **Check case, web:** W14X90 (F_y 50), 200 kip over 8 in: yielding 320.1 kip, crippling 435.0 kip, buckling 216.3 kip nominal; D/C = 200/(0.9 × 216.3) = 1.03.
+- **Check case, bracket:** 2 plates 1/2 × 10 in, F_y 36, V = 40 kip, M = 240 kip-in, 5/16 in fillets: M_n = 814 kip-in; (40/216)² + (240/732.6)² = 0.142; weld 3.74 kip/in against 6.53 (base metal): 0.573.
+- **Saved data:** new fields with defaults: `conn`, and `con` of each support. **A project saved before this opens with `conn: false`**, so its checks are the same as before; switch it on at the top of the Supports tab. The starting project now has the channels 10 in apart, so that its 20° anchor fits.
+- **Drawings:** the section shows the bracket, and the anchor plate at its size.
+- **How verified:** new `tests/engine/shoring-connect.test.mjs` (hand cases above and more); `node tests/engine/run.mjs shoring`; both smoke tests; an old project gives the same ratios.
+- **Other copies:** none.
