@@ -23429,7 +23429,7 @@ Engineer, 2026-12-24: "go with your recommendations on all three" (the two quest
 - This page redraws a field shortly after a key: without the hold in the script (`hold()`), `1 3/4` came out as 13/4 = 3.25.
 - No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
 
-## 2026-12-31 — PR: claude/upbeat-keller-whft5i (#PRNO) — Lateral analysis: linear estimate, scour ground line, fixity layer, LPILE soil read-out
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i ([#2326](https://github.com/mlococo88/All-Structural/pull/2326)) — Lateral analysis: linear estimate, scour ground line, fixity layer, LPILE soil read-out
 
 Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes, with the scour default proposed there). Provisions are AASHTO LRFD 10th Ed.; FHWA GEC 9 is FHWA-HIF-18-031. Tests: `tests/engine/pile-lateral-basis.test.mjs`, `tests/smoke/pile-lateral-basis.mjs`. Results of a project on the p-y analysis without scour do not change (one new note for a group with p-multiplier 1.00).
 
