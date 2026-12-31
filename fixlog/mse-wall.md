@@ -5,7 +5,7 @@ Its page is `apps/mse-wall/index.html`; `engine/` (no DOM), `report/`, `ui/`. Cl
 Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs msewall`; `node tests/smoke/mse-wall.mjs`.
 
-## 2026-12-31 — branch claude/charming-babbage-u3igpx — [CALC] the app (new files)
+## 2026-12-31 — [#2325](https://github.com/mlococo88/All-Structural/pull/2325) — [CALC] the app (new files)
 
 ### What it does
 - **Reinforcement:** ribbed steel strips, bar mats or grids, two-wire strips, geogrid or geotextile, geostrips. Up to one type per layer.
@@ -85,7 +85,7 @@ Older rules, all by the Simplified Method. Where a rule has changed, the test gi
 | E4: 25.64 ft, live load, bar mats | external stability; 10 layers | within 0.5 percent |
 | E6: barrier impact on E4 | tension and pullout of the two top layers | within 0.5 percent |
 | E7: earthquake on E4 | α 1.0245, K_AE 0.4782, P_AE 19.65 kip/ft, inertia, forces and moments at the base, rupture | within 0.5 percent |
-| Caltrans Bridge Design Practice 11.2.5.3 and .4 (October 2022): 25.6 ft, wire mats | external stability; tension, rupture, pullout of 11 layers; panel bending and shear | within 1 percent |
+| Caltrans Bridge Design Practice 11.2.5.3 and .4 (October 2022): 25.6 ft, wire mats | external stability; tension, rupture, pullout of 11 layers; panel bending and shear | within 1 percent, but for the eccentricity (3.86 against 3.8 ft) and the moment of the live load thrust (26.2 against 25.6 kip-ft/ft), which the example works from rounded forces |
 
 **Two corrections came from this comparison:**
 - *Groundwater factor on bearing* (`external.js`, `qn`): `max(0, s.zw) / (1.5 * P.geom.L)` became `/ (1.5 * Lp)`, the effective width L − 2e (AASHTO Art. 10.6.1.3, Table 10.6.3.1.2a-2). Check (E2): water 10 ft below the base, L − 2e = 12.46 ft: C_w = 0.5 + 0.5(10)/(1.5(12.46)) = 0.77. Before, with L = 18 ft: 0.69.
