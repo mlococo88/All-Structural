@@ -9,3 +9,18 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **Check case:** no computed result of its own; the design it shows is checked in `fixlog/sheet-pile-wall.md`.
 - **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.
 - **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.
+
+## 2026-12-31 — PR #2317: https://github.com/mlococo88/All-Structural/pull/2317 — [CALC] least active pressure for sand with cohesion; earthquake message on a steep slope
+- **What:** cautions under Result; the entered K_AE.
+- **Before / after, provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2318: https://github.com/mlococo88/All-Structural/pull/2318 — [CALC] railroad surcharge (Cooper E80) and the BNSF/UPRR limits
+- **What:** the card "Railroad limits"; the track in the inputs.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2319: https://github.com/mlococo88/All-Structural/pull/2319 — wales drawn the wrong way round
+- **What:** the gap in the inputs.
+- **Why, before / after:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.

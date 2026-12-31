@@ -16,7 +16,7 @@ const V = {
   start: () => {}, cantilever: P => { P.sup = []; P.geom.H = 10; P.De = 14; },
   clay: (P, M) => { P.soil.layers = [M.layer({ name: 'Clay', kind: 'clay', su: 700, g: 115, gs: 115, t: 30 }), M.layer({ name: 'Clay 2', kind: 'clay', su: 1500, g: 120, gs: 120 })]; P.stab.B = 40; P.stab.Lx = 80; P.soil.clayMin = true; P.sup.push(M.support('tieback', { z: 13, ang: 20, sx: 8 })); },
   permanent: P => { P.use = 'perm'; P.eq.on = true; P.eq.kv = 0.05; P.lag.type = 'cip'; P.geom.beta = 10; P.vert.PD = 5; P.vert.PL = 3; P.vert.e = 6; P.vert.fs = 1; P.vert.qp = 20; P.stab.gs = 1.6; P.crit.defl = 1; },
-  levels: (P, M) => { P.geom.H = 30; P.De = 20; P.sup = [6, 15, 23].map((z, i) => M.support(['tieback', 'deadman', 'raker'][i], { z, ang: 20, sx: 8 })); P.water = { on: true, zr: 15, zf: null, flow: 'seep' }; P.sur.qD = 100; P.sur.local = [M.local(), Object.assign(M.local(), { type: 'line', Q: 2, x: 6 }), Object.assign(M.local(), { type: 'point', P: 20, x: 8, y: 2 })]; },
+  levels: (P, M) => { P.geom.H = 30; P.De = 20; P.sup = [6, 15, 23].map((z, i) => M.support(['tieback', 'deadman', 'raker'][i], { z, ang: 20, sx: 8 })); P.water = { on: true, zr: 15, zf: null, flow: 'seep' }; P.sur.qD = 100; P.sur.local = [M.local(), Object.assign(M.local(), { type: 'line', Q: 2, x: 6 }), Object.assign(M.local(), { type: 'point', P: 20, x: 8, y: 2 }), M.local({ type: 'rail', S: 22, H1: 1 })]; },
   asd: P => { P.basis = 'asd'; P.lag.type = 'precast'; P.soil.ka = 'coulomb'; P.soil.kp = 'wall'; P.soil.layers.forEach(l => { l.da = 12; l.dp = 12; }); },
   asdeq: P => { P.basis = 'asd'; P.use = 'perm'; P.eq.on = true; P.lag.type = 'plate'; P.sup[0].tendon = { type: 'bar', n: 1, A: 1.58, fu: 150 }; }, strut: (P, M) => { P.sup[0] = M.support('strut', { z: 5, sx: 12 }); P.lag.type = 'plate'; P.lag.S = 3; P.method.one = 'app'; }
 };
@@ -85,4 +85,19 @@ test('permanent wall, allowable stress: 0.55 Fy, or AISC when chosen; no change 
   const a = cap('sheet'), b = cap('sheet', P => { P.crit.fbPerm = 'aisc'; }); near(a.M, 76.77, 0.01, 'PZC 18, 0.55 Fy'); near(b.M, 83.58, 0.01, 'PZC 18, AISC'); near(a.r / b.r, 83.58 / 76.77, 1e-3, 'ratio');
   const c = cap('soldier'), d = cap('soldier', P => { P.crit.fbPerm = 'aisc'; }); near(c.M, 245.2, 0.1, 'HP14X73, 0.55 Fy'); assert.ok(d.M > c.M && !d.b && c.b);
   assert.ok(!cap('sheet', P => { P.use = 'temp'; }).b && !cap('sheet', P => { P.basis = 'lrfd'; }).b); near(cap('sheet', P => { P.crit.omB = 2; }).M, 50 * 33.5 / 24, 1e-6, 'the smaller governs');
+});
+
+test('cohesion with a friction angle: a caution, and the load stays; an earthquake with no Mononobe-Okabe solution says so', () => {
+  for (const k of KINDS) { const M = of(k), run = f => { const P = M.defaults(); f(P); return D.run(P); }, a = run(() => {}), b = run(P => P.soil.layers.forEach(l => { l.c = 2000; }));
+    assert.equal(a.cautions.length, 0); assert.match(b.cautions[0], /cohesion/); assert.ok(b.lv[0].R > 0.7 * a.lv[0].R, `${k}: ${b.lv[0].R} vs ${a.lv[0].R}`);
+    const q = P => { P.use = 'perm'; P.eq.on = true; P.eq.kh = 0.2; P.geom.beta = 20; }, c = run(q), d = run(P => { q(P); P.eq.Kae = 0.7; });
+    assert.match(c.checks[0].label, /^Earthquake: the Mononobe-Okabe formula has no solution/); assert.equal(c.checks[0].ok, false); assert.doesNotMatch(d.checks[0].label, /Earthquake/); assert.ok(!c.press.steps.some(s => typeof s.value === 'number' && Number.isNaN(s.value)));
+    assert.ok(!run(P => { P.use = 'perm'; }).press.steps.some(s => s.id === 'pr.th'), 'no earthquake steps when it is off'); }
+});
+
+test('the wale is drawn as its strength is worked: web level, its depth out from the wall', () => {
+  const wo = W.SharedShoringDraw.waleOf, ex = L => { const q = L.flat(); return [0, 1].map(k => Math.max(...q.map(p => p[k])) - Math.min(...q.map(p => p[k]))); };
+  [['2C', 'C12X20.7'], ['2C', 'MC18X42.7'], ['W', 'W14X90'], ['HP', 'HP14X73']].forEach(([type, name]) => { const w = wo({ type, name, gap: 8 }), s = w.s, L = w.prof(0, 0), [x, y] = ex(L); near(x, s.d, 1e-9, name + ' depth out from the wall'); near(y, type === '2C' ? 2 * s.bf + 8 : s.bf, 1e-9, name + ' height on the wall');
+    // the outline bends about its strong axis under a load out from the wall: its own I about the vertical axis is Ix of the table (fillets left out)
+    let I = 0; L.forEach(q => { let a = 0, cx = 0, ix = 0; q.forEach((p, i) => { const r = q[(i + 1) % q.length], c = p[0] * r[1] - r[0] * p[1]; a += c / 2; cx += (p[0] + r[0]) * c / 6; ix += (p[0] * p[0] + p[0] * r[0] + r[0] * r[0]) * c / 12; }); I += Math.abs(ix - cx * cx / a); }); near(I / ((type === '2C' ? 2 : 1) * s.Ix), 1, 0.05, name + ' I'); });
 });

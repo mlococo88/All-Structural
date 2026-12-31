@@ -9,3 +9,13 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **Check case:** the check case of `fixlog/sheet-pile-wall.md`, through the whole design.
 - **How verified:** `node tests/engine/run.mjs shoring-app`; `node tests/smoke/shoring-walls.mjs`.
 - **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.
+
+## 2026-12-31 — PR #2317: https://github.com/mlococo88/All-Structural/pull/2317 — [CALC] least active pressure for sand with cohesion; earthquake message on a steep slope
+- **What:** `run`: `cautions`, the earthquake message, no earthquake model when it is off; `pressures`: the least pressure as its own steps.
+- **Before / after, provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2318: https://github.com/mlococo88/All-Structural/pull/2318 — [CALC] railroad surcharge (Cooper E80) and the BNSF/UPRR limits
+- **What:** `railLimits` and its checks, the worked steps of a track, a caution on wall friction beside a track; checks of one group stand together.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.

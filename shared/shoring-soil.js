@@ -80,17 +80,22 @@
   function line(Q, x, z) { return z > 0 && x > 0 ? 4 * Q / Math.PI * x * x * z / sq(x * x + z * z) : 0; }
   /* point: P kip at x behind the wall, y along it: P/(pi R2) (3 z x2/R3 - R(1 - 2nu)/(R + z)), Eq. 3.11.6.2-2; not less than zero */
   function point(P, x, y, z, nu) { if (!(z > 0) || !(x > 0)) return 0; const R = Math.sqrt(x * x + y * y + z * z), n = nu == null ? 0.5 : nu; return Math.max(0, P / (Math.PI * R * R) * (3 * z * x * x / (R * R * R) - R * (1 - 2 * n) / (R + z))); }
-  /* one(s, z): the pressure of one local surcharge { type 'strip' | 'line' | 'point', q | Q | P, x1, x2 | x, y } */
-  const one = (s, z) => (s.type === 'strip' ? strip(s.q / 1000, s.x1, s.x2, z) : s.type === 'line' ? line(s.Q, s.x, z) : s.type === 'point' ? point(s.P, s.x, s.y || 0, z, s.nu) : 0);
+  /* rail(s): one track parallel to the wall as a strip at the top of the wall. s = { E (Cooper rating, the axle load in kip), S (wall to the centerline of
+     the track, ft), H1 (bottom of the ties above the top of the wall, ft) } -> { W, q (psf), x1, x2 }: the axle load over the 5 ft axle spacing and the 9 ft
+     tie, made H1 wider (one horizontal to two vertical, each side). BNSF/UPRR Guidelines for Temporary Shoring, Caltrans T&S Manual (2025) Eq. 9-4-1 */
+  function rail(s) { const w = 9 + Math.max(0, s.H1 || 0); return { W: w, q: 1000 * s.E / (5 * w), x1: s.S - w / 2, x2: s.S + w / 2 }; }
+  /* one(s, z): the pressure of one local surcharge { type 'strip' | 'line' | 'point' | 'rail', q | Q | P, x1, x2 | x, y | E, S, H1 } */
+  const one = (s, z) => (s.type === 'rail' ? (t => strip(t.q / 1000, Math.max(0, t.x1), t.x2, z))(rail(s)) : s.type === 'strip' ? strip(s.q / 1000, s.x1, s.x2, z) : s.type === 'line' ? line(s.Q, s.x, z) : s.type === 'point' ? point(s.P, s.x, s.y || 0, z, s.nu) : 0);
 
   /* ---------- the pressures at a depth ---------- */
   /* side(m, z, up): every unfactored horizontal pressure (ksf per foot of wall) at depth z, m = the model of model() below */
   function side(m, z, up) {
     const q = layerAt(m.T, z, up), L = q.L, k = m.K[q.i], clay = L.kind === 'clay', W = m.W, uR = W.uR(z), uF = W.uF(z), below = z > m.H + 1e-9 || (!up && z >= m.H - 1e-9);
     const s = sv(m.T, z, 0, W.zr), e = Math.max(0, s - uR), o = { EH: 0, ES: 0, LS: 0, WA: 0, EQ: 0, PP: 0, uR: clay ? 0 : uR, uF: 0, sv: s, sve: e, layer: q.i };
-    /* the least active pressure of a clay (AASHTO Art. 3.11.5.6): 0.25 of the effective overburden, and 0.035 ksf per foot of depth */
-    if (clay) { const a = s - 2 * L.su / 1000, mn = m.clayMin === false ? 0 : Math.max(0.25 * e, 0.035 * z); o.EH = Math.max(a, mn); o.minA = a < mn; }
-    else o.EH = Math.max(0, k.Ka * e - 2 * (L.c || 0) / 1000 * Math.sqrt(k.Ka));
+    /* the least active pressure of a clay (AASHTO Art. 3.11.5.6): 0.25 of the effective overburden, and 0.035 ksf per foot of depth. A drained layer
+       with cohesion keeps to the same least pressure, but not more than Ka sve, its pressure without the cohesion. raw, mn: before and least */
+    const coh = !clay && L.c > 0, mn = m.clayMin === false || !(clay || coh) ? 0 : Math.min(Math.max(0.25 * e, 0.035 * z), clay ? Infinity : k.Ka * e); o.raw = clay ? s - 2 * L.su / 1000 : k.Ka * e - 2 * (L.c || 0) / 1000 * Math.sqrt(k.Ka);
+    o.mn = mn; o.EH = Math.max(0, o.raw, mn); o.minA = o.raw < mn;
     o.ES = k.Ka * (m.qD || 0); o.LS = k.Ka * (m.qL || 0);
     m.local.forEach(t => { o[t.kind === 'LL' ? 'LS' : 'ES'] += one(t, z); });
     if (m.eq && !clay && !below) o.EQ = m.eq.dP / m.eq.h;   // over the excavated height only
@@ -100,11 +105,12 @@
   }
   /* model(o): the model of one stage. o = { layers, H, zt (tip), water, qD, qL (uniform surcharges, ksf), local: [surcharge], opt: { ka, kp, beta },
      clayMin, eq: { kh, kv } }. The earthquake increment dP = (Kae (1 - kv) - Ka) gamma H2/2, spread evenly over H (AASHTO Art. 11.8.6), with
-     the coefficients and unit weight averaged over the drained layers above the excavation. */
+     the coefficients and unit weight averaged over the drained layers above the excavation. eq.Kae: the coefficient from another analysis,
+     used in place of Mononobe-Okabe, which has no solution where phi < theta + beta (m.eq.ok false). */
   function model(o) {
     const T = tops(o.layers), K = o.layers.map(L => coefs(L, o.opt)), m = { T, K, H: o.H, zt: o.zt, W: water(o.water, o.H, o.zt), qD: o.qD || 0, qL: o.qL || 0, local: o.local || [], clayMin: o.clayMin, opt: o.opt || {} };
     if (o.eq && o.eq.kh > 0) { let g = 0, dk = 0, h = 0; const b = (o.opt && o.opt.beta) || 0; T.forEach((q, i) => { const t = Math.min(q.b, o.H) - Math.min(q.a, o.H); if (!(t > 0) || q.L.kind === 'clay') return; const d = o.opt && o.opt.ka === 'coulomb' ? q.L.da || 0 : 0;
-        const Ks = kae(q.L.phi, d, b, 0, 0) * cos(d * D2R), Ke = kae(q.L.phi, d, b, o.eq.kh, o.eq.kv) * (1 - (o.eq.kv || 0)) * cos(d * D2R); dk += (Ke - Ks) * t; g += q.L.g / 1000 * t; h += t; });
+        const Ks = kae(q.L.phi, d, b, 0, 0) * cos(d * D2R), Ke = (o.eq.Kae > 0 ? o.eq.Kae : kae(q.L.phi, d, b, o.eq.kh, o.eq.kv) * cos(d * D2R)) * (1 - (o.eq.kv || 0)); dk += (Ke - Ks) * t; g += q.L.g / 1000 * t; h += t; });
       m.eq = h > 0 ? { h: o.H, dK: dk / h, g: g / h, dP: Math.max(0, dk / h) * g / h * o.H * o.H / 2, ok: isFinite(dk) } : null; }
     return m;
   }
@@ -131,5 +137,5 @@
     return { kind: o.soil, p, pts: [[0, 0], [a, p], [H - b, p], [H, 0]], TL: p * eff, eff, ref: o.soil === 'stiff' ? 'AASHTO LRFD 10th Ed. Art. 3.11.5.7.2a' : o.k ? 'AASHTO LRFD 10th Ed. Eqs. 3.11.5.7.1-1, -2' : 'FHWA-IF-99-015 Fig. 24' };
   }
 
-  window.SharedShoringSoil = { GW, kaRankine, kaCoulomb, kpRankine, kpWall, kae, coefs, tops, layerAt, water, sv, strip, line, point, one, side, model, profile, apparent };
+  window.SharedShoringSoil = { rail, GW, kaRankine, kaCoulomb, kpRankine, kpWall, kae, coefs, tops, layerAt, water, sv, strip, line, point, one, side, model, profile, apparent };
 })();

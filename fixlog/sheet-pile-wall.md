@@ -68,3 +68,49 @@ Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.
 - `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
 
 **Open items:** `pending/sheet-pile-wall.md`.
+
+## 2026-12-31 — PR #2317: https://github.com/mlococo88/All-Structural/pull/2317 — [CALC] least active pressure for sand with cohesion; earthquake message on a steep slope
+**Engineer decision (2026-12-31):** a drained layer with cohesion gets the least active pressure of clay, with a warning on screen.
+
+### 1. Drained layer with cohesion (`shared/shoring-soil.js`, `side`)
+- **Problem:** cohesion could take away nearly the whole active pressure with no warning. Start example of the sheet pile app with c = 500 psf: anchor load 17.2 kip, embedment 0.56 ft, against 79.1 kip and 9.35 ft with no cohesion.
+- **Before:** `EH = max(0, K_a σ'v − 2c√K_a)`.
+- **After:** `EH = max(0, K_a σ'v − 2c√K_a, p_min)` with `p_min = min(max(0.25σ'v, 0.035z), K_a σ'v)`. The least pressure is not taken above the pressure with no cohesion. The switch on the Soil tab (`soil.clayMin`) now covers these layers too.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.11.5.6 gives the least pressure for clay. Using it for a drained layer with cohesion is the engineer's decision.
+- **Check case:** φ 30°, γ 120 pcf, c 500 psf, at 10 ft: σ'v = 1.2 ksf; 0.333(1.2) − 2(0.5)(0.577) = −0.177; p_min = max(0.300, 0.350) = 0.350 ≤ 0.400. **Before 0, after 0.350 ksf.** The start example with c = 500 psf: anchor 17.2 → 62.1 kip, embedment 0.56 → 4.18 ft. With c = 0 nothing changes.
+- A caution names the layers and their cohesion, above every result tab and in the report. It does not change the result of the checks.
+- The Pressures tab now works the formula, the least pressure and the value used as three steps (clay as well).
+
+### 2. Earthquake with no Mononobe-Okabe solution (`shared/shoring-design.js`, `run`, `pressures`)
+- **Problem:** where φ < θ + β the formula has no solution. The wall failed, as it should, but with "The passive resistance never balances the load". The steps showed no number.
+- **After:** "Earthquake: the Mononobe-Okabe formula has no solution, because a friction angle is less than θ + β". A coefficient K_AE from a limit equilibrium analysis can be entered (Loads tab, new field `eq.Kae`, blank by default): ΔK = K_AE(1 − k_v) − K_A cos δ.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 11.6.5.3 and Appendix A11.
+- **Check case:** k_h 0.2, slope 20°: θ = arctan 0.2 = 11.3°, θ + β = 31.3° > φ = 30°. With K_AE = 0.7 entered: ΔK = 0.7 − K_A(θ = 0).
+
+### 3. Earthquake steps when it is off
+- **Problem:** the Pressures tab showed the earthquake steps with k_h = 0.1 while the earthquake was switched off. They were not used in any result.
+- **After:** the steps are shown only when the earthquake is on.
+
+**How verified:** `node tests/engine/run.mjs shoring` (new tests in `shoring-soil.test.mjs` and `shoring-app.test.mjs`; the published examples have no cohesion and did not change); `node tests/smoke/shoring-walls.mjs`.
+**Saved data:** one new field with a default, `eq.Kae` (null). Older projects load unchanged. **Other copies:** none.
+
+## 2026-12-31 — PR #2318: https://github.com/mlococo88/All-Structural/pull/2318 — [CALC] railroad surcharge (Cooper E80) and the BNSF/UPRR limits
+**Engineer decision (2026-12-31):** add a railroad surcharge preset.
+
+- **What:** a new type of local load, "Railroad track" (Loads tab), and the railroads' limits for a wall beside a track. No existing load or result changes.
+- **Load** (`shared/shoring-soil.js`, `rail`, `one`): `W = 9 + H1` ft, `p = P_axle / (5 W)`, a live strip load centered on the track that starts at the top of the wall, with the strip formula already in the app: `Δp = (2p/π)(δ − sin δ cos(δ + 2α))`. No impact. Tracks add up in full.
+- **Limits** (`shared/shoring-design.js`, `railLimits`; the switch is `crit.rail`, on by default, Loads tab): 15 ft from the wall to the centerline of the track; a cantilever wall 10 ft deep at most (sheet piles) or 8 ft (soldier piles); a safety factor of 1.5 on the passive resistance (allowable stress); deflection 3/8 in under 18 ft from the track, 1/2 in under 25 ft, then 1 % of the depth. The wall counts as inside Zone A.
+- **Governing provision:** AASHTO LRFD 10th Ed. Eq. 3.11.6.2-1 (strip load). BNSF/UPRR Guidelines for Temporary Shoring (December 2021), as given in the Caltrans Trenching and Shoring Manual, July 2025, Chapter 9: Eq. 9-4-1, Sections 9-2 and 9-3, Figure 9-4. The guidelines themselves could not be opened from here, so check the current edition.
+- **Check case:** Caltrans Example 9-1, E80, centerline 14 ft from the wall, ties level with its top. W = 9 ft, p = 80/(5 × 9) = 1.778 ksf, from 9.5 to 18.5 ft. At 5 ft deep: α = arctan(9.5/5) = 1.0863, δ = arctan(18.5/5) − α = 0.2204, Δp = 2(1.778)/π (0.2204 − sin 0.2204 cos 2.3931) = 0.431 ksf (published 431 psf). At 10, 15, 30 and 32 ft: 449, 326, 98 and 85 psf, as published.
+- **Largest moment of that example:** 883 kip-ft here. The manual reports 1,044.9, which is the driving moment only: its Eq. 9-4-44 also works a resisting moment that is not taken off. The net by its own numbers is 835. The rest of the difference is its straight lines between points 5 ft apart. An independent sum of the pressures gives 883.
+- Checks of one group now stand together in the summary.
+- **How verified:** `node tests/engine/run.mjs shoring` (new: Example 9-1 in `shoring-published.test.mjs`); `node tests/smoke/shoring-walls.mjs` with a track in its cases.
+- **Saved data:** new fields with defaults: `E`, `S`, `H1` of a local load, `crit.rail`. Older projects load unchanged. **Other copies:** none.
+
+## 2026-12-31 — PR #2319: https://github.com/mlococo88/All-Structural/pull/2319 — wales drawn the wrong way round
+- **Problem:** the strength of a wale is worked about its strong axis (Z_x), which needs its web level. The drawings showed the other way: the section, elevation, plan and 3D view drew a double-channel wale with its webs vertical, and the section and elevation did the same with a W or HP wale. Built as drawn, 2-C12X20.7 would have Z_y = 3.47 in³ each in place of Z_x = 25.6 in³. No computed result was wrong, only the figures, the DXF and the 3D view.
+- **Fix:** `shared/shoring-draw.js`, new `waleOf(ws)`: the outline of the wale with its web level, the depth `d` out from the wall, and a height of `2 b_f + gap` for two channels back to back or `b_f` for one shape. The section, elevation and plan use it. The tieback now passes through the middle of the wale. `shared/shoring-view3d.js` follows the same rule.
+- **New input:** the gap between the webs of the two channels (`ws.gap`, 8 in by default, Supports tab). It is used in the drawings only.
+- **Text:** the callout in the section says "WEBS LEVEL"; the notes on the Supports tab and in the report say why.
+- **How verified:** new test in `shoring-app.test.mjs`: the drawn outline has the depth of the shape out from the wall, and its moment of inertia about the vertical axis is I_x of the AISC table within 5 % (fillets left out). Both smoke tests; the section looked at on screen.
+- **Computed results:** unchanged. **Saved data:** `ws.gap` is a new field with a default. **Other copies:** none.
