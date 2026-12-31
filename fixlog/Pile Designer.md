@@ -25506,3 +25506,168 @@ index 31a2408..cd88cb3 100644
 +}
 +/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, on every module). */
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDBL: a blank input withholds the results and is named as on screen   [input check; no formula, factor, unit or default changed]
+Engineer, 2026-12-31: "Please go ahead" on the layout list, item 6. Before: with a blank field only the results that used it read "—" or NG, the other checks still showed PASS, and the message gave the stored name ("blank or invalid input LbProvided").
+### What changed and where (anchor text in quotes)
+- **`pdNegCheck`**: a blank (stored as NaN) in a field of `PD_NEG_RULES`, or of the new `PD_BLANK_MORE` (Stickup / free length), is an input error with rule `"blank"`, when the field is in use for the project (`when`, as for a negative value). Message: "Pile geometry › Bond length is blank: enter a value." The check summary, output tabs, Report, print and pile results hand-off are withheld, as for a negative value (PDNB). `PD_BLANK_OK`: the y₀ limit, where a blank means 0.25.
+- **`pdNegMain`**: while the only errors are blanks, the output of the last complete input stays in place but hidden (`.main-col.is-held`), with the list of inputs over it. A field that is cleared and typed again leaves the open tab, the open modules and the scroll position as they were. A negative value behaves as before.
+- **`PdNotesBar`**: from 1024 px wide a blank is listed in the output panel only, so the page does not jump while a field is retyped; narrower, it is at the top as before.
+- **`SoilProfilePanel`**: the drawing in the inputs waits for the value (it was drawn with "NaN" coordinates). **`PrintReport`** is not built while results are withheld; its print holds the list.
+- **0 for a blank** where the field states that 0 = none, or is a load: Drag load DR, Group uplift demand, Factored uplift demand Tu, and Lateral load / Head moment in Module 02 (as the load case table already does). The field then shows 0.
+- **`mergeSavedInputs`**: a project saved with a blank opened with the app's default in its place (Bond length 27 ft) and a note. A blank that the project needs now stays blank; one that it does not need still takes its default and is named by its label.
+### Saved data
+No key or format changed; a blank is still saved as `null`. Only the reading of a `null` changed, as described above.
+### Check case (micropile, starting project with P_u = 86 kip on the active case; open the page, clear the field, read the check summary)
+| Input cleared | Before | After |
+|---|---|---|
+| none | 5 FAIL / 1 WARN / 8 PASS | the same |
+| Stickup / free length (3 ft) | 2 FAIL / 10 PASS: fewer failures than with the value | INPUT NEEDED, results withheld: "Pile geometry › Stickup / free length is blank: enter a value." |
+| Bond length (27 ft) | 13 FAIL / 5 PASS, "blank or invalid input LbProvided"; after a reload 27 ft again, 5 FAIL / 1 WARN / 8 PASS | INPUT NEEDED, results withheld; still blank after a reload |
+| value typed back | — | the same check summary as at the start |
+### How checked
+- Every number field of the input panel cleared in turn, eight set-ups (micropile with each lateral source, H-pile static and dynamic, integral with layered and MassDOT soil): each one withholds the results by its name, or shows the 0 or the default it takes.
+- Full result object of 14 cases without blanks, main against this version: byte for byte the same.
+- New smoke `tests/smoke/pile-blanks.mjs` (8). Pile engine tests (69) and the other pile smokes.
+### Before / after
+`git diff -U0` of `Pile Designer.html`:
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index cd88cb3..f77b051 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -442,0 +443,8 @@
++  /* PDBL: results withheld while a field is blank */
++  @media screen {
++    .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab), .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab) * { visibility: hidden !important; }
++    .main-col.is-held .out-tab-dot { display: none; }
++    @media (min-width: 1024px) { .pd-negTop.is-blank, .pd-notes:has(> .pd-negTop.is-blank:only-child) { display: none; } }
++    .main-col.is-held > #pdNegBlock { position: sticky; top: calc(var(--ot-h, 40px) + 8px); z-index: 27; }
++    .main-col.is-held[data-otab-active="report"] > #pdNegBlock { display: none; }
++  }
+@@ -2147 +2155 @@ const fmt = (x, d = 2) => {
+-const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s " : " ") + keys.join(", ") + ". Results that use " + (keys.length > 1 ? "them" : "it") + " are not valid (shown as \u2014 or NG) until a number is entered; the field" + (keys.length > 1 ? "s are" : " is") + " marked \u201center a value\u201d in the inputs.";
++const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s " : " ") + keys.map(k => (PD_NEG_RULES.concat(PD_BLANK_MORE).find(x => x[0] === k) || [k, k])[1]).join(", ") + ". Results that use " + (keys.length > 1 ? "them" : "it") + " are not valid (shown as \u2014 or NG) until a number is entered; the field" + (keys.length > 1 ? "s are" : " is") + " marked \u201center a value\u201d in the inputs.";
+@@ -2153,2 +2161,2 @@ const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s
+-   value is never changed: a saved project holding such a value opens and shows the error. Rule "gt": > 0; "ge": >= 0. A blank (NaN)
+-   or unset (null) value is not checked here (F54 reports blanks). `when` mirrors where the field is shown. PDRL (2026-11-12,
++   value is never changed: a saved project holding such a value opens and shows the error. Rule "gt": > 0; "ge": >= 0. A blank (NaN) is
++   an error on any of them (PDBL, below); an unset (null) value is not checked. `when` mirrors where the field is shown. PDRL (2026-11-12,
+@@ -2264,0 +2273,6 @@ function pdNegLayerKeys(ly, I, i) {
++/* PDBL (2026-12-31, engineer: "Please go ahead" on the layout list): a blank number field (stored as NaN) that is in use on the project's pile
++   type is an input error too: before, only the results that used it read "—" or NG, other checks still showed PASS, and the message gave the
++   stored name (LbProvided). PD_BLANK_MORE = the fields that may be blank but have no sign rule; PD_BLANK_OK = a blank has a meaning there
++   (y0 limit: 0.25). The other number fields never store a blank: they go to 0 or to their default, and show it. */
++const PD_BLANK_MORE = [["solverFree", "Pile geometry › Stickup / free length", "ft", "any", I => !pdIAB(I)]], PD_BLANK_OK = ["pyDeflWarnD"];
++const pdBlank = v => typeof v === "number" && isNaN(v);
+@@ -2266,2 +2280,2 @@ function pdNegCheck(I, r) {
+-  const out = [], bad = (v, rule) => typeof v === "number" && (rule === "gt" ? v <= 0 : v < 0);   // NaN, null, "" not checked
+-  PD_NEG_RULES.forEach(([k, label, unit, rule, when]) => { if (when(I, r) && bad(I[k], rule)) out.push({ ck: k, label, unit, rule, v: I[k] }); });
++  const out = [], bad = (v, rule) => typeof v === "number" && (rule === "gt" ? v <= 0 : rule === "ge" && v < 0);   // null, "" not checked
++  PD_NEG_RULES.concat(PD_BLANK_MORE).forEach(([k, label, unit, rule, when]) => { const v = I[k], b = pdBlank(v) && !PD_BLANK_OK.includes(k); if ((b || bad(v, rule)) && when(I, r)) out.push({ ck: k, label, unit, rule: b ? "blank" : rule, v }); });
+@@ -2276,3 +2290,5 @@ function pdNegCheck(I, r) {
+-const pdNegRuleTxt = rule => rule === "gt" ? "must be greater than 0" : "must not be negative";
+-const pdNegMsg = e => e.label + " " + pdNegRuleTxt(e.rule) + " (entered " + fmt(e.v, 3) + (e.unit ? " " + e.unit : "") + ").";
+-const PD_NEG_NOTE = "Results are withheld while an input is invalid: the check summary, the output tabs, the overall status, the Report and the pile results hand-off show again once every listed input is corrected. Saved values are kept as entered.";
++const pdNegRuleTxt = rule => rule === "blank" ? "is blank: enter a value" : rule === "gt" ? "must be greater than 0" : "must not be negative";
++const pdNegMsg = e => e.label + " " + pdNegRuleTxt(e.rule) + (e.rule === "blank" ? "." : " (entered " + fmt(e.v, 3) + (e.unit ? " " + e.unit : "") + ").");
++const pdNegAllBlank = errs => errs.length > 0 && errs.every(x => x.rule === "blank");
++const pdNegHead = errs => pdNegAllBlank(errs) ? "Input needed" : "Input error" + (errs.length > 1 ? "s" : "");
++const PD_NEG_NOTE = "Results are withheld while an input is invalid or blank: the check summary, the output tabs, the overall status, the Report and the pile results hand-off show again once every listed input is corrected. Saved values are kept as entered.";
+@@ -4644 +4660 @@ function computeAll(I, opts = {}) {
+-    if (typeof v === "number" && isNaN(v)) blankInputs.push(k);
++    if (typeof v === "number" && isNaN(v) && k !== "pyDeflWarnD") blankInputs.push(k);   // PDBL: a blank y0 limit is 0.25 (stated at the field)
+@@ -7197,2 +7213,2 @@ function Field({
+-  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
+-    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
++  }), bad && !ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
++    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, ng.rule === "blank" ? "\u26a0 Enter a value; results withheld" : "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
+@@ -8954 +8970,2 @@ function SoilProfilePanel({ I, set, r, pyRes }) {
+-      e("div", { className: "pd-soilprof-fig" }, e(SoilPileProfile, { I, r, pyRes })),
++      e("div", { className: "pd-soilprof-fig" }, Object.values(React.useContext(PdNegCtx)).some(x => x.rule === "blank") ? e("p", { className: "text-[11px] text-slate-500 p-2" }, "The drawing shows again once every blank input has a value.")   // PDBL
++        : e(SoilPileProfile, { I, r, pyRes })),
+@@ -10780 +10797 @@ function mergeSavedInputs(parsed) {
+-    if (v === null && typeof DEFAULT_INPUTS[k] === "number") { restored.push(k); continue; }
++    if (v === null && typeof DEFAULT_INPUTS[k] === "number") { restored.push(k); out[k] = NaN; continue; }
+@@ -10783 +10800,5 @@ function mergeSavedInputs(parsed) {
+-  if (restored.length) notes.push("Blank field(s) in the loaded data were restored to their defaults: " + restored.join(", ") + ". Check these inputs.");
++  // PDBL: a field in use that was saved blank stays blank (the results wait for its value; the default was filled in before); one that is not
++  // needed for this project goes back to its default, named
++  const usedB = new Set(pdNegCheck(out, { group: { enable: !!out.groupEnable }, buckling: { enable: !!out.bucklingEnable, lfOverrideActive: !!out.bklLfOverride } }).filter(x => x.rule === "blank").map(x => x.ck)), defB = restored.filter(k => !usedB.has(k));
++  defB.forEach(k => { out[k] = DEFAULT_INPUTS[k]; });
++  if (defB.length) notes.push("Blank fields whose value this project does not need were set to their defaults: " + defB.map(k => (PD_NEG_RULES.concat(PD_BLANK_MORE).find(x => x[0] === k) || [k, k])[1] + " = " + DEFAULT_INPUTS[k]).join(", ") + ".");
+@@ -13905 +13926 @@ const pdRowVal = x => pdRowHasDc(x) ? fmt(x.dcr, 2) : x.zeroCap ? "cap 0 \u2014
+-function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
++function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk, negErr }) {
+@@ -13912,2 +13933,2 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-    head(e("span", { className: "pdsp-cnt is-ng" }, "input error")),
+-    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, "INPUT ERROR"), " results withheld"));
++    head(e("span", { className: "pdsp-cnt is-ng" }, pdNegHead(negErr).toLowerCase())),
++    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, pdNegHead(negErr).toUpperCase()), " results withheld"));
+@@ -16787 +16808 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-          /*#__PURE__*/React.createElement(Field, { label: "Lateral load", unit: "kip", sub: "⇐ active load case", value: I.Plat, onChange: v => setLoad('Plat', v) }),
++          /*#__PURE__*/React.createElement(Field, { label: "Lateral load", unit: "kip", sub: "⇐ active load case", value: I.Plat, onChange: v => setLoad('Plat', isNaN(v) ? 0 : v) }),
+@@ -16789 +16810 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-          /*#__PURE__*/React.createElement(Field, { label: "Head moment", unit: "kip\u00b7ft", sub: I.solverHead === "fixed" ? "ignored (fixed head)" : "⇐ active load case", value: I.pyMhead, onChange: v => setLoad('Mhead', v) }),
++          /*#__PURE__*/React.createElement(Field, { label: "Head moment", unit: "kip\u00b7ft", sub: I.solverHead === "fixed" ? "ignored (fixed head)" : "⇐ active load case", value: I.pyMhead, onChange: v => setLoad('Mhead', isNaN(v) ? 0 : v) }),
+@@ -17062,2 +17083,2 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
+-    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
++  const negSub = negE.length ? sub(pdNegHead(negE) + " \u2014 results withheld", [
++    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: x.rule === "blank" ? "blank" : fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "blank" ? "a value" : x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
+@@ -17642 +17663 @@ function PdNegBanner({ errs, go }) {
+-    e("b", null, "\u26a0 Input error" + (errs.length > 1 ? "s" : "") + " \u2014 results withheld: "),
++    e("b", null, "\u26a0 " + pdNegHead(errs) + " \u2014 results withheld: "),
+@@ -17681,2 +17702,2 @@ function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
+-    negBlk && e(PdNegBanner, { errs: negErr, go: goNeg }),
+-    r.blankInputs && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
++    negBlk && e("div", { className: "pd-negTop" + (pdNegAllBlank(negErr) ? " is-blank" : "") }, e(PdNegBanner, { errs: negErr, go: goNeg })),   // PDBL: a blank is listed in the output panel (wide) or here (narrow)
++    r.blankInputs && !negBlk && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
+@@ -17688 +17709,2 @@ function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
+-function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
++let PD_LAST_OUT = null;   // PDBL: { pt, rest }: the output of the last complete input of that pile type
++function pdNegMain(blk, errs, go, pt, props, outTabs, rptTab, ...rest) {
+@@ -17690,6 +17712,9 @@ function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
+-  if (!blk) return e("main", props, outTabs, rptTab, ...rest);
+-  return e("main", props, outTabs,
+-    e("div", { id: "pdNegBlock", "data-otab-fixed": "summary", className: "bg-white border rounded-md card-sh px-4 py-3", style: { borderColor: "rgba(178,59,59,0.45)" } },
+-      e("div", { className: "font-mono-tech text-[11px] tracking-wider mb-1", style: { color: "#8a2a2a" } }, "RESULTS WITHHELD \u2014 INPUT ERROR"),
+-      e(PdNegBanner, { errs, go })),
+-    rptTab);
++  if (!blk) { PD_LAST_OUT = { pt, rest }; return e("main", props, outTabs, null, rptTab, ...rest); }
++  const held = pdNegAllBlank(errs) && !!PD_LAST_OUT && PD_LAST_OUT.pt === pt;
++  const card = e("div", Object.assign({ id: "pdNegBlock", key: "neg", className: "bg-white border rounded-md card-sh px-4 py-3", style: { borderColor: "rgba(178,59,59,0.45)" } }, held ? {} : { "data-otab-fixed": "summary" }),
++      e("div", { className: "font-mono-tech text-[11px] tracking-wider mb-1", style: { color: "#8a2a2a" } }, "RESULTS WITHHELD \u2014 " + pdNegHead(errs).toUpperCase()),
++      e(PdNegBanner, { errs, go }));
++  // PDBL: a field that is only blank may be one that is being retyped: the output of the last complete input stays in place, not shown (.is-held),
++  // so that the open tab, the open modules and the scroll position are the same when the value is back. Nothing is drawn from the blank value.
++  if (held) return e("main", Object.assign({}, props, { className: props.className + " is-held" }), outTabs, card, rptTab, ...PD_LAST_OUT.rest);
++  return e("main", props, outTabs, card, rptTab);
+@@ -19438 +19463,2 @@ function App() {
+-  }, /*#__PURE__*/React.createElement(PrintReport, {
++  }, negBlk ? /*#__PURE__*/React.createElement("div", { className: "print-only" },   // PDBL: the print without the Report (no internet for its files) withholds the results too
++    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PrintReport, {
+@@ -19486 +19512 @@ function App() {
+-  }, React.createElement(PdDashCol, { negBlk: negBlk, r: r, I: I, pyRes: pyRes, coll: pdspColl, setColl: setPdspColl, caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null }),   // PDSP
++  }, React.createElement(PdDashCol, { negBlk: negBlk, negErr: negErr, r: r, I: I, pyRes: pyRes, coll: pdspColl, setColl: setPdspColl, caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null }),   // PDSP
+@@ -19802,0 +19829 @@ function App() {
++    ck: "solverFree",
+@@ -19988 +20015 @@ function App() {
+-    /*#__PURE__*/React.createElement(Field, { ck: "hpDR", label: "Drag load DR", sub: "per pile; 0 = none (3.11.8)", unit: "kip", value: I.hpDR || 0, bx: [I, 'hpDR'], onChange: v => set('hpDR', v) }),
++    /*#__PURE__*/React.createElement(Field, { ck: "hpDR", label: "Drag load DR", sub: "per pile; 0 = none (3.11.8)", unit: "kip", value: I.hpDR || 0, bx: [I, 'hpDR'], onChange: v => set('hpDR', isNaN(v) ? 0 : v) }),
+@@ -20198 +20225 @@ function App() {
+-      /*#__PURE__*/React.createElement(Field, { ck: "hpGrpTu", label: "Group uplift demand", sub: "factored, net on the group; 0 = n \u00d7 T\u1d64", unit: "kip", value: I.hpGrpTu || 0, onChange: v => set('hpGrpTu', v) }),
++      /*#__PURE__*/React.createElement(Field, { ck: "hpGrpTu", label: "Group uplift demand", sub: "factored, net on the group; 0 = n \u00d7 T\u1d64", unit: "kip", value: I.hpGrpTu || 0, onChange: v => set('hpGrpTu', isNaN(v) ? 0 : v) }),
+@@ -20254 +20281 @@ function App() {
+-    onChange: v => set('Tu', v)
++    onChange: v => set('Tu', isNaN(v) ? 0 : v)
+@@ -20358 +20385 @@ function App() {
+-    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
++    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, I.pileType, {
+@@ -20361,2 +20388,3 @@ function App() {
+-  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }), React.createElement(PdResCard, { I: I, r: r }),
+-  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab
++  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }),
++  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab (stays with an input error: pdNegMain)
++  React.createElement(PdResCard, { I: I, r: r }),
+```

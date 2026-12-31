@@ -440,6 +440,14 @@
   /* notes above the panels: one line each, opened by a click */
   .pd-notes { padding: 5px 14px; border-bottom: 1px solid var(--pd-line); background: #fff; font-family: var(--f-ui); font-size: 12px; line-height: 1.4; max-height: 38vh; overflow-y: auto; }
   .pd-notes > * + * { margin-top: 4px; }
+  /* PDBL: results withheld while a field is blank */
+  @media screen {
+    .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab), .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab) * { visibility: hidden !important; }
+    .main-col.is-held .out-tab-dot { display: none; }
+    @media (min-width: 1024px) { .pd-negTop.is-blank, .pd-notes:has(> .pd-negTop.is-blank:only-child) { display: none; } }
+    .main-col.is-held > #pdNegBlock { position: sticky; top: calc(var(--ot-h, 40px) + 8px); z-index: 27; }
+    .main-col.is-held[data-otab-active="report"] > #pdNegBlock { display: none; }
+  }
   .pd-noteErr { background: #FEF2F2; border: 1px solid #F1A8A8; border-left: 4px solid var(--no); border-radius: 4px; padding: 3px 8px; color: #7F1D1D; }
   .pd-noteRow { display: flex; align-items: flex-start; gap: 8px; background: #FFFBEB; border: 1px solid #F0DDB0; border-left: 4px solid var(--warn); border-radius: 4px; padding: 3px 8px; color: #5F3A08; }
   .pd-noteRow details { flex: 1 1 auto; min-width: 0; }
@@ -2144,14 +2152,14 @@ const fmt = (x, d = 2) => {
 };
 
 // F54 (O13): banner text for blank / invalid numeric inputs (input keys as stored)
-const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s " : " ") + keys.join(", ") + ". Results that use " + (keys.length > 1 ? "them" : "it") + " are not valid (shown as \u2014 or NG) until a number is entered; the field" + (keys.length > 1 ? "s are" : " is") + " marked \u201center a value\u201d in the inputs.";
+const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s " : " ") + keys.map(k => (PD_NEG_RULES.concat(PD_BLANK_MORE).find(x => x[0] === k) || [k, k])[1]).join(", ") + ". Results that use " + (keys.length > 1 ? "them" : "it") + " are not valid (shown as \u2014 or NG) until a number is entered; the field" + (keys.length > 1 ? "s are" : " is") + " marked \u201center a value\u201d in the inputs.";
 
 /* PDNB (2026-11-12, engineer decision): input check of the number fields where a negative value (and, for rule "gt", zero) is
    physically invalid and whose handler has no clamp (category 3 of the DECE entry, PR #1430). A value that breaks its rule is an
    input error: the field is marked (red border; Field also prints the rule), the error is listed in the input-error banner, and the
    results (check summary column, output tabs, status, Report, the pile results hand-off) are withheld until it is fixed. The stored
-   value is never changed: a saved project holding such a value opens and shows the error. Rule "gt": > 0; "ge": >= 0. A blank (NaN)
-   or unset (null) value is not checked here (F54 reports blanks). `when` mirrors where the field is shown. PDRL (2026-11-12,
+   value is never changed: a saved project holding such a value opens and shows the error. Rule "gt": > 0; "ge": >= 0. A blank (NaN) is
+   an error on any of them (PDBL, below); an unset (null) value is not checked. `when` mirrors where the field is shown. PDRL (2026-11-12,
    engineer decision): the Module 02 / Buckling-module inputs that sat in the output column (withholding the output would have
    hidden them) moved to the input rail and are checked here too (Lateral analysis panel; Buckling panel L_f override). */
 const pdMP = I => I.pileType !== "hpile" && I.pileType !== "iab", pdHP = I => I.pileType === "hpile", pdIAB = I => I.pileType === "iab";
@@ -2262,9 +2270,15 @@ function pdNegLayerKeys(ly, I, i) {
   }
   return out;
 }
+/* PDBL (2026-12-31, engineer: "Please go ahead" on the layout list): a blank number field (stored as NaN) that is in use on the project's pile
+   type is an input error too: before, only the results that used it read "—" or NG, other checks still showed PASS, and the message gave the
+   stored name (LbProvided). PD_BLANK_MORE = the fields that may be blank but have no sign rule; PD_BLANK_OK = a blank has a meaning there
+   (y0 limit: 0.25). The other number fields never store a blank: they go to 0 or to their default, and show it. */
+const PD_BLANK_MORE = [["solverFree", "Pile geometry › Stickup / free length", "ft", "any", I => !pdIAB(I)]], PD_BLANK_OK = ["pyDeflWarnD"];
+const pdBlank = v => typeof v === "number" && isNaN(v);
 function pdNegCheck(I, r) {
-  const out = [], bad = (v, rule) => typeof v === "number" && (rule === "gt" ? v <= 0 : v < 0);   // NaN, null, "" not checked
-  PD_NEG_RULES.forEach(([k, label, unit, rule, when]) => { if (when(I, r) && bad(I[k], rule)) out.push({ ck: k, label, unit, rule, v: I[k] }); });
+  const out = [], bad = (v, rule) => typeof v === "number" && (rule === "gt" ? v <= 0 : rule === "ge" && v < 0);   // null, "" not checked
+  PD_NEG_RULES.concat(PD_BLANK_MORE).forEach(([k, label, unit, rule, when]) => { const v = I[k], b = pdBlank(v) && !PD_BLANK_OK.includes(k); if ((b || bad(v, rule)) && when(I, r)) out.push({ ck: k, label, unit, rule: b ? "blank" : rule, v }); });
   if (Array.isArray(I.soilLayers)) I.soilLayers.forEach((ly, i) => { if (ly && typeof ly === "object") pdNegLayerKeys(ly, I, i).forEach(([k, l, u]) => {
     if (bad(ly[k], "ge")) out.push({ ck: "soilLayers." + i + "." + k, label: "Soil profile › layer " + (i + 1) + " " + l, unit: u, rule: "ge", v: ly[k] }); }); });
   // PDRL: linear-estimate layer table (Lateral analysis panel): n_h (sand) or k_h (other types), the cell shown; rule >= 0
@@ -2273,9 +2287,11 @@ function pdNegCheck(I, r) {
     if (bad(ly[k], "ge")) out.push({ ck: "soilLayers." + i + "." + k, label: "Lateral analysis › linear-estimate layer " + (i + 1) + " " + (k === "nh" ? "n_h" : "k_h"), unit: k === "nh" ? "kip/ft³" : "kip/ft²", rule: "ge", v: ly[k] }); } });
   return out;
 }
-const pdNegRuleTxt = rule => rule === "gt" ? "must be greater than 0" : "must not be negative";
-const pdNegMsg = e => e.label + " " + pdNegRuleTxt(e.rule) + " (entered " + fmt(e.v, 3) + (e.unit ? " " + e.unit : "") + ").";
-const PD_NEG_NOTE = "Results are withheld while an input is invalid: the check summary, the output tabs, the overall status, the Report and the pile results hand-off show again once every listed input is corrected. Saved values are kept as entered.";
+const pdNegRuleTxt = rule => rule === "blank" ? "is blank: enter a value" : rule === "gt" ? "must be greater than 0" : "must not be negative";
+const pdNegMsg = e => e.label + " " + pdNegRuleTxt(e.rule) + (e.rule === "blank" ? "." : " (entered " + fmt(e.v, 3) + (e.unit ? " " + e.unit : "") + ").");
+const pdNegAllBlank = errs => errs.length > 0 && errs.every(x => x.rule === "blank");
+const pdNegHead = errs => pdNegAllBlank(errs) ? "Input needed" : "Input error" + (errs.length > 1 ? "s" : "");
+const PD_NEG_NOTE = "Results are withheld while an input is invalid or blank: the check summary, the output tabs, the overall status, the Report and the pile results hand-off show again once every listed input is corrected. Saved values are kept as entered.";
 const PdNegCtx = React.createContext(null);   // App provides { ck: entry } of the current input errors
 const pdNegAt = (map, ck) => (map && ck && map[ck]) || null;
 
@@ -4641,7 +4657,7 @@ function computeAll(I, opts = {}) {
   const blankInputs = [];
   for (const k of Object.keys(I)) {
     const v = I[k];
-    if (typeof v === "number" && isNaN(v)) blankInputs.push(k);
+    if (typeof v === "number" && isNaN(v) && k !== "pyDeflWarnD") blankInputs.push(k);   // PDBL: a blank y0 limit is 0.25 (stated at the field)
     else if (Array.isArray(v)) v.forEach((o, i) => { if (o && typeof o === "object") for (const kk of Object.keys(o)) if (typeof o[kk] === "number" && isNaN(o[kk])) blankInputs.push(k + "[" + (i + 1) + "]." + kk); });
   }
   if (blankInputs.length) R.blankInputs = blankInputs;
@@ -7194,8 +7210,8 @@ function Field({
     style: bad ? { borderColor: "#b23b3b" } : undefined,
     title: mk ? PileFoundationXfer.mkTip(bx[0], bx[1]) : undefined,
     className: "pd-f-i bg-white border rounded-sm outline-none transition " + (disabled ? "opacity-50 border-slate-200 " : "border-slate-300 focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]") + mk
-  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
-    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
+  }), bad && !ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
+    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, ng.rule === "blank" ? "\u26a0 Enter a value; results withheld" : "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
 }
 function TextField({
   label,
@@ -8951,7 +8967,8 @@ function SoilProfilePanel({ I, set, r, pyRes }) {
   const e = React.createElement;
   return e("div", { "data-rtab-fixed": "soilprof", id: "pd-soilprof" },
     e(Panel, { title: "Soil profile", sub: I.pileType === "iab" ? ((I.iabTier2 && I.iabNlSoilSource === "layered") ? "layers for the Tier 2 nonlinear p-y check" : "") + ((I.iabTier2 && I.iabNlSoilSource === "layered") && I.iabGeoOn ? " and " : "") + (I.iabGeoOn ? "layers for the geotechnical axial resistance (Module 13)" : "") + "; depths below the bottom of the cap" : "layers used by the p-y analysis" + (I.pileType === "hpile" ? " and the static axial capacity" : "") },
-      e("div", { className: "pd-soilprof-fig" }, e(SoilPileProfile, { I, r, pyRes })),
+      e("div", { className: "pd-soilprof-fig" }, Object.values(React.useContext(PdNegCtx)).some(x => x.rule === "blank") ? e("p", { className: "text-[11px] text-slate-500 p-2" }, "The drawing shows again once every blank input has a value.")   // PDBL
+        : e(SoilPileProfile, { I, r, pyRes })),
       e("p", { className: "text-[10px] text-slate-500 leading-snug mt-3 mb-2" }, "Define the soil profile top-down: each row starts at its top depth (ft below grade) and continues to the next row; the last layer continues to the end of the model. The drawing above updates as you edit; hover a layer for its values."),
       e(PyLayerTable, { I, set }),
       e("div", { className: "mt-3 flex items-center gap-2 text-[10px] font-mono-tech" },
@@ -10777,10 +10794,14 @@ function mergeSavedInputs(parsed) {
   const restored = [], notes = [];
   for (const k of Object.keys(parsed || {})) {
     const v = parsed[k];
-    if (v === null && typeof DEFAULT_INPUTS[k] === "number") { restored.push(k); continue; }
+    if (v === null && typeof DEFAULT_INPUTS[k] === "number") { restored.push(k); out[k] = NaN; continue; }
     out[k] = v;
   }
-  if (restored.length) notes.push("Blank field(s) in the loaded data were restored to their defaults: " + restored.join(", ") + ". Check these inputs.");
+  // PDBL: a field in use that was saved blank stays blank (the results wait for its value; the default was filled in before); one that is not
+  // needed for this project goes back to its default, named
+  const usedB = new Set(pdNegCheck(out, { group: { enable: !!out.groupEnable }, buckling: { enable: !!out.bucklingEnable, lfOverrideActive: !!out.bklLfOverride } }).filter(x => x.rule === "blank").map(x => x.ck)), defB = restored.filter(k => !usedB.has(k));
+  defB.forEach(k => { out[k] = DEFAULT_INPUTS[k]; });
+  if (defB.length) notes.push("Blank fields whose value this project does not need were set to their defaults: " + defB.map(k => (PD_NEG_RULES.concat(PD_BLANK_MORE).find(x => x[0] === k) || [k, k])[1] + " = " + DEFAULT_INPUTS[k]).join(", ") + ".");
   if (parsed && parsed.hpPhiRev == null) {
     const LEGACY = { hpPhiC: [0.53, 0.60], hpPhiGeo: [0.45, 0.30], hpPhiUp: [0.35, 0.25] };
     const changed = [];
@@ -13902,15 +13923,15 @@ function pdVerdict(rows, r) {
   return { fail: nNG > 0 || !r.allPass, nNG, nOK: rows.length - nNG, max: dc.length ? Math.max(...dc) : null, gov: rows.find(x => !x.pass) || rows[0] || null };
 }
 const pdRowVal = x => pdRowHasDc(x) ? fmt(x.dcr, 2) : x.zeroCap ? "cap 0 \u2014 NG" : x.pass ? "OK" : "NG";
-function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk, negErr }) {
   const e = React.createElement, cls = "pdsp-col no-print" + (coll ? " is-coll" : "");
   const tgl = e("button", { type: "button", id: "pdDashTgl", "aria-controls": "pdDash", "aria-expanded": coll ? "false" : "true",
     title: coll ? "Show the check summary" : "Hide the check summary",
     onClick: () => { const v = !coll; setColl(v); try { window.localStorage.setItem(PDSP_KEY, v ? "1" : "0"); } catch (x) {} } }, coll ? "»" : "«");
   const head = kids => e("div", { className: "pdsp-head" }, tgl, e("h2", { className: "pdsp-ttl" }, "Check summary"), e("span", { className: "pdsp-cnts" }, kids));
   if (negBlk) return e("aside", { id: "pdDashCol", className: cls, "aria-label": "Check summary" },   // PDNB: withheld
-    head(e("span", { className: "pdsp-cnt is-ng" }, "input error")),
-    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, "INPUT ERROR"), " results withheld"));
+    head(e("span", { className: "pdsp-cnt is-ng" }, pdNegHead(negErr).toLowerCase())),
+    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, pdNegHead(negErr).toUpperCase()), " results withheld"));
   const rows = pdUtilRows(r, I), v = pdVerdict(rows, r);
   const dw = (I.pileType !== "iab" && I.lateralSource === "py" && pyRes && pyRes.ok) ? pyDeflWarnOfRes(pyRes, I) : null, nW = dw && dw.warn ? 1 : 0;
   const target = x => x.to || moduleForCheck(x.label, I.pileType);
@@ -16784,9 +16805,9 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2, 
           "Uncased zone below the casing tip uses grout+bar EI = ", fmt(EI_uncased_kipin2 / 1e6, 2), "\u00d710\u2076 kip\u00b7in\u00b2. Composite EI is valid while the section is uncracked; LPILE-style moment-curvature softening is not modeled \u2014 if M", /*#__PURE__*/React.createElement("sub", null, "max"), " approaches the cracking moment, prefer the AASHTO EIeff basis (6.9.6.3.2).")),
         // loads/head row
         /*#__PURE__*/React.createElement("div", { className: "grid grid-cols-2 gap-2 mb-2" },
-          /*#__PURE__*/React.createElement(Field, { label: "Lateral load", unit: "kip", sub: "⇐ active load case", value: I.Plat, onChange: v => setLoad('Plat', v) }),
+          /*#__PURE__*/React.createElement(Field, { label: "Lateral load", unit: "kip", sub: "⇐ active load case", value: I.Plat, onChange: v => setLoad('Plat', isNaN(v) ? 0 : v) }),
           /*#__PURE__*/React.createElement(GeoMirror, { label: "Stickup", val: I.solverFree, unit: "ft" }),
-          /*#__PURE__*/React.createElement(Field, { label: "Head moment", unit: "kip\u00b7ft", sub: I.solverHead === "fixed" ? "ignored (fixed head)" : "⇐ active load case", value: I.pyMhead, onChange: v => setLoad('Mhead', v) }),
+          /*#__PURE__*/React.createElement(Field, { label: "Head moment", unit: "kip\u00b7ft", sub: I.solverHead === "fixed" ? "ignored (fixed head)" : "⇐ active load case", value: I.pyMhead, onChange: v => setLoad('Mhead', isNaN(v) ? 0 : v) }),
           /*#__PURE__*/React.createElement("div", { className: "col-span-2" },   // PDRL: p- / y-multiplier are entered in the input rail
             /*#__PURE__*/React.createElement(InputsUsed, { tab: "soil", setTab: setRailTab, panelTitle: "Lateral analysis",
               items: [["p-multiplier", groupPmAutoOn(I) ? "not used (per row: row f\u2098 \u00d7 modifier, Module 11)" : fmt(I.pyPM, 2), ""], ["y-multiplier", fmt(I.pyYM, 2), ""]] }))),
@@ -17059,8 +17080,8 @@ function pdrModel(I, r, pyRes, pcr, sel) {
   const goto = (tab, txt) => note("[[tab:" + tab + "|On screen: " + txt + "]]");
   const nc = !!r.lateralNoConv;
   const negE = pdNegCheck(I, r);   // PDNB: invalid inputs -> the Report holds only the input-error list (results withheld)
-  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
-    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
+  const negSub = negE.length ? sub(pdNegHead(negE) + " \u2014 results withheld", [
+    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: x.rule === "blank" ? "blank" : fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "blank" ? "a value" : x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
     note(PD_NEG_NOTE, true), goto("summary", "the input-error list above the results (each entry links to its field)")]) : null;
   if (negSub) negSub._neg = true;
 
@@ -17639,7 +17660,7 @@ window.addEventListener("beforeprint", () => {
 function PdNegBanner({ errs, go }) {
   const e = React.createElement, sty = { background: "rgba(178,59,59,0.10)", color: "#8a2a2a", border: "1px solid rgba(178,59,59,0.35)" };
   return e("div", { id: "pdNegBanner", className: "pd-neg-banner text-[11px] px-2 py-1 mb-1 rounded-sm", style: sty, role: "alert" },
-    e("b", null, "\u26a0 Input error" + (errs.length > 1 ? "s" : "") + " \u2014 results withheld: "),
+    e("b", null, "\u26a0 " + pdNegHead(errs) + " \u2014 results withheld: "),
     e("ul", { className: "pl-4 my-0.5", style: { listStyle: "disc" } }, errs.map(x => e("li", { key: x.ck },
       go ? e("button", { type: "button", className: "underline text-left", "data-pdneg-go": x.ck, onClick: () => go(x.ck), title: "Show this input" }, pdNegMsg(x)) : pdNegMsg(x)))),
     e("div", { className: "pd-neg-note text-[10px] leading-snug" }, PD_NEG_NOTE));
@@ -17678,21 +17699,25 @@ function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
       e("summary", { title: "Show or hide the full text" }, e("b", null, "\u26a0 " + lead + " "), e("span", { className: "pd-note1" }, list[0])),
       list.length > 1 ? e("ul", null, list.map((m, i) => e("li", { key: i }, m))) : null), btn);
   return e("div", { className: "pd-notes no-print" },
-    negBlk && e(PdNegBanner, { errs: negErr, go: goNeg }),
-    r.blankInputs && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
+    negBlk && e("div", { className: "pd-negTop" + (pdNegAllBlank(negErr) ? " is-blank" : "") }, e(PdNegBanner, { errs: negErr, go: goNeg })),   // PDBL: a blank is listed in the output panel (wide) or here (narrow)
+    r.blankInputs && !negBlk && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
     errs.map((m, i) => e("div", { key: "e" + i, className: "pd-noteErr" }, e("b", null, "\u26a0 Input error: "), m)),
     notes.length ? fold("inputs", notes.length > 1 ? notes.length + " notes on the inputs:" : "Note:", notes) : null,
     loadNotes.length ? fold("load", loadNotes.length > 1 ? loadNotes.length + " notes from opening this project:" : "From opening this project:", loadNotes,
       e("button", { type: "button", onClick: dismiss, title: "Hide the notes from opening this project" }, "Dismiss")) : null);
 }
-function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
+let PD_LAST_OUT = null;   // PDBL: { pt, rest }: the output of the last complete input of that pile type
+function pdNegMain(blk, errs, go, pt, props, outTabs, rptTab, ...rest) {
   const e = React.createElement;
-  if (!blk) return e("main", props, outTabs, rptTab, ...rest);
-  return e("main", props, outTabs,
-    e("div", { id: "pdNegBlock", "data-otab-fixed": "summary", className: "bg-white border rounded-md card-sh px-4 py-3", style: { borderColor: "rgba(178,59,59,0.45)" } },
-      e("div", { className: "font-mono-tech text-[11px] tracking-wider mb-1", style: { color: "#8a2a2a" } }, "RESULTS WITHHELD \u2014 INPUT ERROR"),
-      e(PdNegBanner, { errs, go })),
-    rptTab);
+  if (!blk) { PD_LAST_OUT = { pt, rest }; return e("main", props, outTabs, null, rptTab, ...rest); }
+  const held = pdNegAllBlank(errs) && !!PD_LAST_OUT && PD_LAST_OUT.pt === pt;
+  const card = e("div", Object.assign({ id: "pdNegBlock", key: "neg", className: "bg-white border rounded-md card-sh px-4 py-3", style: { borderColor: "rgba(178,59,59,0.45)" } }, held ? {} : { "data-otab-fixed": "summary" }),
+      e("div", { className: "font-mono-tech text-[11px] tracking-wider mb-1", style: { color: "#8a2a2a" } }, "RESULTS WITHHELD \u2014 " + pdNegHead(errs).toUpperCase()),
+      e(PdNegBanner, { errs, go }));
+  // PDBL: a field that is only blank may be one that is being retyped: the output of the last complete input stays in place, not shown (.is-held),
+  // so that the open tab, the open modules and the scroll position are the same when the value is back. Nothing is drawn from the blank value.
+  if (held) return e("main", Object.assign({}, props, { className: props.className + " is-held" }), outTabs, card, rptTab, ...PD_LAST_OUT.rest);
+  return e("main", props, outTabs, card, rptTab);
 }
 
 function App() {
@@ -19435,7 +19460,8 @@ function App() {
   React.useEffect(() => { if (window.PileResultsXfer) PileResultsXfer.note({ I, r, pyRes, caseRes, cases, blocked: negBlk }); });
   return React.createElement(PdNegCtx.Provider, { value: negMap }, /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen text-[var(--ink)]"
-  }, /*#__PURE__*/React.createElement(PrintReport, {
+  }, negBlk ? /*#__PURE__*/React.createElement("div", { className: "print-only" },   // PDBL: the print without the Report (no internet for its files) withholds the results too
+    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PrintReport, {
     I: I,
     r: r,
     caseRes: caseRes,
@@ -19483,7 +19509,7 @@ function App() {
     title: "How this tool checks the pile: methodology and code path"
   }, "Methodology & code path")))))), /*#__PURE__*/React.createElement(PdProseFold, null), /*#__PURE__*/React.createElement(PdNotesBar, { negBlk: negBlk, negErr: negErr, goNeg: goNeg, r: r, loadNotes: loadNotes, dismiss: () => setLoadNotes([]) }), /*#__PURE__*/React.createElement("div", {
     className: "pdsp-grid" + (pdspColl ? " pdsp-coll" : ""), ref: pdFrame
-  }, React.createElement(PdDashCol, { negBlk: negBlk, r: r, I: I, pyRes: pyRes, coll: pdspColl, setColl: setPdspColl, caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null }),   // PDSP
+  }, React.createElement(PdDashCol, { negBlk: negBlk, negErr: negErr, r: r, I: I, pyRes: pyRes, coll: pdspColl, setColl: setPdspColl, caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null }),   // PDSP
   /*#__PURE__*/React.createElement("aside", {
     className: "input-rail no-print", "aria-label": "Inputs"
   }, /*#__PURE__*/React.createElement(RailTabs, { tab: railTab, setTab: setRailTab, pileType: I.pileType }), /*#__PURE__*/React.createElement(PdTypeCard, { I: I, set: set }), /*#__PURE__*/React.createElement("div", { "data-rtab-fixed": "project", id: "pdPrjBlock" }, /*#__PURE__*/React.createElement(Panel, {   // STDS-P (2026-11-06): the standard "Save and open" card (PDLIB); was "Project file" and "Project library" further down
@@ -19800,6 +19826,7 @@ function App() {
     onChange: v => set('Lplunge', v),
     ck: "Lplunge"
   }), /*#__PURE__*/React.createElement(Field, {
+    ck: "solverFree",
     label: "Stickup / free length",
     sub: I.solverFree < 0 ? "NEGATIVE = head below grade (buried cap)" : "+ above grade / soft zone",
     unit: "ft",
@@ -19985,7 +20012,7 @@ function App() {
     /*#__PURE__*/React.createElement(Field, { ck: "hpPhiC", label: "\u03c6c axial", value: I.hpPhiC, bx: [I, 'hpPhiC'], onChange: v => { set('hpPhiC', v); set('hpDriveCond', v === 0.60 ? "good" : v === 0.50 ? "severe" : "static_generic"); } }),
     /*#__PURE__*/React.createElement(Field, { ck: "hpPhiCcomb", label: "\u03c6c combined", sub: "axial term, P-M", value: I.hpPhiCcomb, onChange: v => set('hpPhiCcomb', v) }),
     // ABPX2: drag load at the neutral plane (structural strength only)
-    /*#__PURE__*/React.createElement(Field, { ck: "hpDR", label: "Drag load DR", sub: "per pile; 0 = none (3.11.8)", unit: "kip", value: I.hpDR || 0, bx: [I, 'hpDR'], onChange: v => set('hpDR', v) }),
+    /*#__PURE__*/React.createElement(Field, { ck: "hpDR", label: "Drag load DR", sub: "per pile; 0 = none (3.11.8)", unit: "kip", value: I.hpDR || 0, bx: [I, 'hpDR'], onChange: v => set('hpDR', isNaN(v) ? 0 : v) }),
     /*#__PURE__*/React.createElement(Field, { ck: "hpGammaDR", label: "\u03b3DR structural", sub: "geotechnical 0.00 (T.3.4.1-1 note)", value: I.hpGammaDR != null ? I.hpGammaDR : 1.10, bx: [I, 'hpGammaDR'], onChange: v => set('hpGammaDR', v) }),
     hpNPBlock(I, set, r),   // PDNP (2026-12-22): neutral plane and drag load, optional
     // PDHW (2026-12-24): the pile's own weight in the axial demand on the soil, optional
@@ -20195,7 +20222,7 @@ function App() {
       /*#__PURE__*/React.createElement("input", { type: "checkbox", "aria-label": "Check group uplift", checked: !!I.hpGrpUpl, onChange: e => set('hpGrpUpl', e.target.checked) }),
       "check group uplift (10.7.3.11)"),
     I.pileType === "hpile" && I.hpGrpUpl && /*#__PURE__*/React.createElement("div", { className: "mt-2 grid grid-cols-2 gap-3" },
-      /*#__PURE__*/React.createElement(Field, { ck: "hpGrpTu", label: "Group uplift demand", sub: "factored, net on the group; 0 = n \u00d7 T\u1d64", unit: "kip", value: I.hpGrpTu || 0, onChange: v => set('hpGrpTu', v) }),
+      /*#__PURE__*/React.createElement(Field, { ck: "hpGrpTu", label: "Group uplift demand", sub: "factored, net on the group; 0 = n \u00d7 T\u1d64", unit: "kip", value: I.hpGrpTu || 0, onChange: v => set('hpGrpTu', isNaN(v) ? 0 : v) }),
       /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", { className: "text-[10px] text-slate-500 mb-0.5" }, "Unit weight of the soil block"),
         /*#__PURE__*/React.createElement("select", { "aria-label": "Unit weight of the soil block", className: "w-full text-[10px] px-1 py-1 rounded-sm border border-slate-300 bg-white", value: I.hpGrpGam === "sub" ? "sub" : "eff", onChange: e => set('hpGrpGam', e.target.value) },
           /*#__PURE__*/React.createElement("option", { value: "eff" }, "Layer \u03b3 as entered (effective below water)"),
@@ -20251,7 +20278,7 @@ function App() {
     sub: r.tension.tensionDemandSource === "case" ? "from load cases (max tension) — edit cases in the Loads & group tab" : "standalone input; a tension load case overrides this if larger",
     unit: "kip",
     value: I.Tu,
-    onChange: v => set('Tu', v)
+    onChange: v => set('Tu', isNaN(v) ? 0 : v)
   }),
   // F42 (O2): casing threaded-joint tension efficiency (default 0 % = casing neglected in tension)
   /*#__PURE__*/React.createElement("div", { className: "mt-3" }, /*#__PURE__*/React.createElement(Field, {
@@ -20355,11 +20382,12 @@ function App() {
     className: "w-full font-mono-tech text-[11px] tracking-wider py-2 rounded-sm border border-[var(--blueprint2)] text-[var(--blueprint2)] hover:bg-slate-50 transition"
   }, "↓ Download user manual (theory + methodology)"))), /*#__PURE__*/React.createElement("div", { className: "pd-split no-print", role: "separator", "aria-orientation": "vertical", tabIndex: 0,
     "aria-label": "Width of the input and output panels (arrow keys move it, Home / End to the limits, double-click or Enter resets)",
-    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
+    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, I.pileType, {
     className: "main-col"
   },
-  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }), React.createElement(PdResCard, { I: I, r: r }),
-  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab
+  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }),
+  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab (stays with an input error: pdNegMain)
+  React.createElement(PdResCard, { I: I, r: r }),
   /*#__PURE__*/(I.pileType !== "iab") && /*#__PURE__*/React.createElement(LoadCasesCard, { variant: "summary", cases: cases, updCases: updCases, applyCase: applyCase, runAllCases: runAllCases, caseRes: caseRes, I: I, activeIdx: activeIdx, setActive: i => set('activeCase', i), onEdit: () => gotoLoadsTab(setRailTab, "cases") }),
   /*#__PURE__*/React.createElement(UtilizationDashboard, { r: r, I: I, pyRes: pyRes }),
   /*#__PURE__*/React.createElement(Module, {
