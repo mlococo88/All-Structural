@@ -40,6 +40,11 @@ for (const method of ['LRFD', 'ASD']) test(`Steel Connection: the report and the
   r.conns.forEach(d => { const ids = new Set(d.checks.flatMap(k => k.steps.map(s => s.id))); d.checks.forEach(k => k.steps.forEach(s => (String(s.note || '').match(/§[a-z]\w*\.\w+/g) || []).forEach(x => assert.ok(ids.has(x.slice(1)), `${d.c.mark} ${s.id} names ${x}`)))); assert.equal(new Set(d.checks.map(k => k.id)).size, d.checks.length); });
   assert.ok(method === 'LRFD' ? /ϕ|φ/.test(t) && !/Method: ASD/.test(t) : /Method: ASD/.test(t)); r.conns.forEach(d => Object.values(W.SCNotes.of(d.c, d)).flat().forEach(x => assert.ok(x.length > 20 && !/undefined|NaN|pending/.test(x), x)));
 });
+test('Steel Connection: the note on the support welds of double angles', () => {   // the elastic strength is used; the instantaneous center method gives 2 to 30 % more
+  const of = (o, L) => { const c = M.connection('da', { ang: o }); c.loads = L || c.loads; return W.SCNotes.of(c, R.design(c, 'LRFD')).weld.join(' '); }, E1 = /elastic strength, not the instantaneous center strength/;
+  assert.match(of({ out: 'weld' }), E1); assert.match(of({ out: 'weld', web: 'weld' }), E1); assert.doesNotMatch(of({ out: 'bolt' }), E1); assert.doesNotMatch(of({ out: 'weld' }), /axial/); assert.match(of({ out: 'weld' }, [M.load('x', { V: 30, N: 10 })]), /this bearing is not counted/);
+  for (const l of [5.5, 8.5, 14.5, 23.5, 35.5]) for (const e of [2.5, 4, 6]) { const r = W.SCGroups.welds([[0, 0, 0, l]], 0, 1, e) / (l * W.SCGroups.F16 / Math.sqrt(1 + 12.96 * e * e / (l * l))); assert.ok(r > 1.02 && r < 1.3, `${l} ${e} ${r}`); }
+});
 test('Steel Connection: the detail sheets are valid DXF, on both papers', () => {
   const r = R.run(all()), S = W.SharedDxf; for (const paper of ['B', 'D']) { const b = W.SCDrawings.build(r, { paper }); assert.equal(b.sheets.length, r.conns.length); const v = S.validate(b.D.toDXF()); assert.ok(v.ok, v.errors && v.errors.slice(0, 3).join('; ')); }
   r.conns.forEach(d => { const s = W.SCDrawings.figure(d); assert.ok(/^<svg/.test(s) && !/NaN|undefined|Infinity/.test(s), d.c.mark); const Q = W.SCParts.parts(d); Q.solids.forEach(q => assert.ok(q.z1 > q.z0 && q.poly.length >= 4, `${d.c.mark} ${q.k} ${q.n}`)); });
