@@ -93,3 +93,16 @@ Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.
 
 **How verified:** `node tests/engine/run.mjs shoring` (new tests in `shoring-soil.test.mjs` and `shoring-app.test.mjs`; the published examples have no cohesion and did not change); `node tests/smoke/shoring-walls.mjs`.
 **Saved data:** one new field with a default, `eq.Kae` (null). Older projects load unchanged. **Other copies:** none.
+
+## 2026-12-31 — PR #2318: https://github.com/mlococo88/All-Structural/pull/2318 — [CALC] railroad surcharge (Cooper E80) and the BNSF/UPRR limits
+**Engineer decision (2026-12-31):** add a railroad surcharge preset.
+
+- **What:** a new type of local load, "Railroad track" (Loads tab), and the railroads' limits for a wall beside a track. No existing load or result changes.
+- **Load** (`shared/shoring-soil.js`, `rail`, `one`): `W = 9 + H1` ft, `p = P_axle / (5 W)`, a live strip load centered on the track that starts at the top of the wall, with the strip formula already in the app: `Δp = (2p/π)(δ − sin δ cos(δ + 2α))`. No impact. Tracks add up in full.
+- **Limits** (`shared/shoring-design.js`, `railLimits`; the switch is `crit.rail`, on by default, Loads tab): 15 ft from the wall to the centerline of the track; a cantilever wall 10 ft deep at most (sheet piles) or 8 ft (soldier piles); a safety factor of 1.5 on the passive resistance (allowable stress); deflection 3/8 in under 18 ft from the track, 1/2 in under 25 ft, then 1 % of the depth. The wall counts as inside Zone A.
+- **Governing provision:** AASHTO LRFD 10th Ed. Eq. 3.11.6.2-1 (strip load). BNSF/UPRR Guidelines for Temporary Shoring (December 2021), as given in the Caltrans Trenching and Shoring Manual, July 2025, Chapter 9: Eq. 9-4-1, Sections 9-2 and 9-3, Figure 9-4. The guidelines themselves could not be opened from here, so check the current edition.
+- **Check case:** Caltrans Example 9-1, E80, centerline 14 ft from the wall, ties level with its top. W = 9 ft, p = 80/(5 × 9) = 1.778 ksf, from 9.5 to 18.5 ft. At 5 ft deep: α = arctan(9.5/5) = 1.0863, δ = arctan(18.5/5) − α = 0.2204, Δp = 2(1.778)/π (0.2204 − sin 0.2204 cos 2.3931) = 0.431 ksf (published 431 psf). At 10, 15, 30 and 32 ft: 449, 326, 98 and 85 psf, as published.
+- **Largest moment of that example:** 883 kip-ft here. The manual reports 1,044.9, which is the driving moment only: its Eq. 9-4-44 also works a resisting moment that is not taken off. The net by its own numbers is 835. The rest of the difference is its straight lines between points 5 ft apart. An independent sum of the pressures gives 883.
+- Checks of one group now stand together in the summary.
+- **How verified:** `node tests/engine/run.mjs shoring` (new: Example 9-1 in `shoring-published.test.mjs`); `node tests/smoke/shoring-walls.mjs` with a track in its cases.
+- **Saved data:** new fields with defaults: `E`, `S`, `H1` of a local load, `crit.rail`. Older projects load unchanged. **Other copies:** none.
