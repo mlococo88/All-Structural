@@ -244,3 +244,9 @@
 - **Before:** no row. **After:** a row like the others: link `apps/steel-connection/index.html`, name "Steel Connection Design", hint "Shear and moment, in development", log button `data-log="steel-connection"`, search words "shear tab", "double angle", "end plate" and others.
 - **Check case:** type "doubler" in the filter: only this tool is left. Its log button opens `pending/steel-connection.md`.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool stconn`.
+
+## 2026-12-31 — branch claude/charming-babbage-u3igpx — MSE Wall Design: card for the new app   [navigation only]
+- **Where:** `tools.html`, section "Foundations and walls", after the Soldier Pile Wall Design row (anchor `data-log="soldier-pile-wall"`).
+- **Before:** no row. **After:** a row like the others: link `apps/mse-wall/index.html`, name "MSE Wall Design", hint "Strips and geogrids, in development", log button `data-log="mse-wall"`, search words "mechanically stabilized earth", "geogrid", "modular block" and others.
+- **Check case:** type "geotextile" in the filter: only this tool is left. Its log button opens `pending/mse-wall.md`.
+- **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool msewall`.

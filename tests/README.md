@@ -342,6 +342,10 @@ node tests/smoke/crane-draw.mjs    # SHOTS=<dir> for screenshots
 # that pass, saving, the DXF file, the 3D view, 390 px. Both apps at the same time, or one.
 node tests/smoke/shoring-walls.mjs  # [sheet|soldier]  SHOTS=<dir> for screenshots
 
+# MSE Wall Design (apps/mse-wall): every tab, choice and link, a bad value, the layer table, Find sizes that pass, saving, the DXF file, the
+# 3D view, 390 px. ~50 s. Engine (the FHWA GEC 11 examples, hand checks): node tests/engine/run.mjs msewall
+node tests/smoke/mse-wall.mjs       # SHOTS=<dir> for screenshots
+
 # Steel Connection Design (apps/steel-connection): every connection type, tab and link, change of type, copes, pasted loads, fractions, ASD,
 # Find sizes that pass, Undo, the DXF file, the 3D view, saving and storage keys, 390 px, the HSS joints. Engine (the AISC design examples, hand
 # checks, the HSS yield lines by virtual work, the Report and the drawings): node tests/engine/run.mjs steelconn. ~40 s

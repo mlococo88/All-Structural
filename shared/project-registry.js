@@ -107,7 +107,11 @@
     // Steel Connection Design (apps/steel-connection, 2026-12-31): its mapStore over stconn.projects.v1 (newest first by savedAt); toFile = its
     // own engine/model.js toFile; def: the file with its ctx.cloud
     { tool: 'steel-connection', label: 'Steel Connection Design', name: 'Steel Connection Design', href: 'apps/steel-connection/index.html', def: 'apps/steel-connection/ui/project.js',
-      key: 'stconn.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'steel-connection.project', version: 1, project: i }) }
+      key: 'stconn.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'steel-connection.project', version: 1, project: i }) },
+    // MSE Wall Design (apps/mse-wall, 2026-12-31): its mapStore over msewall.projects.v1 (newest first by savedAt); toFile = its own
+    // engine/model.js toFile; def: the file with its ctx.cloud
+    { tool: 'mse-wall', label: 'MSE Wall Design', name: 'MSE Wall Design', href: 'apps/mse-wall/index.html', def: 'apps/mse-wall/ui/app.js',
+      key: 'msewall.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'mse-wall.project', version: 1, project: i }) }
   ];
   /* sbd2View(storage): apps/steel-bridge's list (engine/library.js: sbd2.lib.index { schema: 'sbd2.library', items: [{ id, name, saved,
      size }] } + one key sbd2.lib.p.<id> per item, holding the Export JSON text) by name, as the app's own sync (index.html ghStore) sees
