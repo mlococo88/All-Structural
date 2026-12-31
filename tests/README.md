@@ -342,6 +342,11 @@ node tests/smoke/crane-draw.mjs    # SHOTS=<dir> for screenshots
 # that pass, saving, the DXF file, the 3D view, 390 px. Both apps at the same time, or one.
 node tests/smoke/shoring-walls.mjs  # [sheet|soldier]  SHOTS=<dir> for screenshots
 
+# Steel Connection Design (apps/steel-connection): every connection type, tab and link, change of type, copes, pasted loads, fractions, ASD,
+# Find sizes that pass, Undo, the DXF file, the 3D view, saving and storage keys, 390 px. Engine (the AISC design examples, hand checks, the
+# Report and the drawings): node tests/engine/run.mjs steelconn. ~30 s
+node tests/smoke/steel-connection.mjs  # SHOTS=<dir> for screenshots
+
 # GRS-IBS Abutment Design (apps/grs-ibs): every tab, every link to a worked step, the pull with the Steel Bridge app's own payloads, Undo,
 # a different Abutment 2, save / reload / export, storage keys, DXF, 3D view, 390 px. Engine (the FHWA guide's two worked examples, hand
 # checks, the Report and the drawings): node tests/engine/run.mjs grsibs. ~30 s
