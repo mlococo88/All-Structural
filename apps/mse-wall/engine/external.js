@@ -12,7 +12,7 @@
   function Nf(ph) { const t = LD().tan(ph), Nq = exp(PI * t) * LD().tan(45 + ph / 2) ** 2; return { Nq, Nc: ph < 0.01 ? 5.14 : (Nq - 1) / t, Ng: 2 * (Nq + 1) * t }; }
   /* the nominal bearing resistance for an effective width */
   function qn(P, Lp, ec) { const s = P.soil.f; if (s.qn != null) return { q: s.qn, entered: true };
-    const k = s.local ? 0.67 : 1, ph = s.local ? LD().atan(0.67 * LD().tan(s.phi)) : s.phi, c = k * s.c / 1000, N = Nf(ph), Cw = s.zw == null ? 1 : 0.5 + 0.5 * min(1, max(0, s.zw) / (1.5 * P.geom.L)), g = s.g / 1000; return { q: c * N.Nc + 0.5 * Lp * g * N.Ng * Cw, ph, c, N, Cw, g, Lp }; }
+    const k = s.local ? 0.67 : 1, ph = s.local ? LD().atan(0.67 * LD().tan(s.phi)) : s.phi, c = k * s.c / 1000, N = Nf(ph), Cw = s.zw == null ? 1 : 0.5 + 0.5 * min(1, max(0, s.zw) / (1.5 * Lp)), g = s.g / 1000; return { q: c * N.Nc + 0.5 * Lp * g * N.Ng * Cw, ph, c, N, Cw, g, Lp }; }
   const smin = P => ['strip', 'twowire', 'grid', 'geostrip'].includes(P.rein.cls) ? null : LD().atan(2 / 3 * LD().tan(min(P.soil.r.phi, P.soil.f.phi)));
 
   function external(R) {
@@ -48,7 +48,7 @@
     w.add({ id: 'bs', label: 'Factored bearing pressure over the effective width', sym: '\\sigma_{V}', eq: '\\frac{\\sum V}{L - 2e_{b}}', sub: `\\frac{${n(gq.Va, 2)}}{${n(L, 2)} - 2(${n(gq.eb, 2)})}`, value: gq.sv, unit: 'ksf', ref: `${G11} Eqs. 48, 50, 52` });
     if (q.entered) w.add({ id: 'bn', label: 'Nominal bearing resistance, entered', sym: 'q_{n}', eq: '', sub: '', value: q.q, unit: 'ksf', ref: 'Soil tab' });
     else { if (f.local) w.add({ id: 'bph', label: 'Reduced friction angle for local or punching shear', sym: '\\phi^{*}', eq: '\\text{atan}(0.67\\,\\tan\\,\\phi_{f})', sub: `\\text{atan}(0.67\\,\\tan\\,${n(f.phi, 1)}^{\\circ})`, value: q.ph, unit: '°', d: 1, ref: `${A10} Art. 10.6.3.1.2b`, note: 'The cohesion is also taken at 0.67 of its value.' });
-      if (f.zw != null) w.add({ id: 'bw', label: 'Groundwater factor', sym: 'C_{w\\gamma}', eq: '0.5 + 0.5\\,\\text{min}(1, \\frac{z_{w}}{1.5L})', sub: `0.5 + 0.5\\,\\text{min}(1, \\frac{${n(f.zw, 1)}}{1.5(${n(L, 1)})})`, value: q.Cw, unit: '', ref: `${A10} Table 10.6.3.1.2a-2` });
+      if (f.zw != null) w.add({ id: 'bw', label: 'Groundwater factor', sym: 'C_{w\\gamma}', eq: '0.5 + 0.5\\,\\text{min}(1, \\frac{z_{w}}{1.5(L - 2e_{b})})', sub: `0.5 + 0.5\\,\\text{min}(1, \\frac{${n(f.zw, 1)}}{1.5(${n(q.Lp, 2)})})`, value: q.Cw, unit: '', ref: `${A10} Table 10.6.3.1.2a-2, Art. 10.6.1.3` });
       w.add({ id: 'bn', label: 'Nominal bearing resistance', sym: 'q_{n}', eq: 'cN_{c} + 0.5(L - 2e_{b})\\gamma_{f}N_{\\gamma}' + (f.zw != null ? 'C_{w\\gamma}' : ''), sub: `${n(q.c, 3)}(${n(q.N.Nc, 1)}) + 0.5(${n(gq.Lp, 2)})(${n(q.g, 3)})(${n(q.N.Ng, 1)})${f.zw != null ? `(${n(q.Cw, 2)})` : ''}`, value: q.q, unit: 'ksf', ref: `${G11} Eq. 54; ${A10} Table 10.6.3.1.2a-1`, note: sl ? 'This equation is for level ground in front of the wall. The ground here slopes, so enter the bearing resistance on the Soil tab.' : 'The embedment is not counted.' }); }
     w.add({ id: 'br', label: 'Factored bearing resistance', sym: 'q_{r}', eq: '\\phi_{br}q_{n}', sub: `${n(cr.phiB, 2)}(${n(q.q, 2)})`, value: gq.qr, unit: 'ksf', ref: `${A10} Table 11.5.7-1` });
     w.add({ id: 'b', label: 'Bearing, demand / capacity', sym: '\\sigma_{V}/q_{r}', eq: '', sub: `\\frac{${n(gq.sv, 2)}}{${n(gq.qr, 2)}}`, value: gq.rb, unit: '', ok: gq.rb <= 1 + 1e-9, ratio: true, ref: '' });

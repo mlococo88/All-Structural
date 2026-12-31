@@ -60,7 +60,7 @@ H = 20 ft, L = 15 ft, level ground, 250 psf live. Fill 125 pcf, φ 34°. Soil be
 7. Layer 8, z = 18.75 ft: K = 0.441 − (0.441 − 0.283)(18.75)/20 = 0.293. σ_v = (1.35(35.16) + 1.5(2.14) + 1.75(4.23))/(15 − 1.42) = 4.28 ksf. T = 0.293(4.28)(2.5) = 3.13 kip/ft. Strength 0.75(2)(12.09)/5 = 3.63. **3.13/3.63 = 0.86**.
 8. Pullout of layer 8: L_e = 15 − 0.6(1.25) = 14.25 ft, F* = 0.745, R_c = 4/60. P_r = 0.90(2)(0.745)(2.344)(0.0667)(14.25) = 2.99 kip/ft. T with no live load above = 2.76. **2.76/2.99 = 0.92**.
 
-### Published examples (`tests/engine/msewall-published.test.mjs`)
+### Published examples, FHWA 2023 (`tests/engine/msewall-published.test.mjs`)
 | Example of GEC 11, Appendix C | Compared | Here |
 |---|---|---|
 | C1, 30 ft wall, level, live load | forces, sliding, eccentricity, bearing; 12 layers of strips by both methods; geogrid by the Stiffness Method | as published, within rounding |
@@ -74,8 +74,35 @@ Where the printed C2 results do not follow the manual's own equations, the app f
 
 C1 also puts 1.2 on the live load for soil failure, where the manual's text gives 1.0. The app starts with 1.0 (an input).
 
+### Published examples, FHWA 2009 and Caltrans (`tests/engine/msewall-published2.test.mjs`)
+Older rules, all by the Simplified Method. Where a rule has changed, the test gives the engine the rule of the example.
+
+| Example | Compared | Agreement |
+|---|---|---|
+| FHWA-NHI-10-025 (2009) E1: 20 ft of blocks, broken 2H:1V slope, geogrid | external stability; tension, rupture, pullout of 11 layers | within 0.5 percent, pullout within 1 percent |
+| E2: bearing | q_n 17.44 ksf; with groundwater C_w 0.77, 13.43 ksf | within 0.5 percent |
+| E3: 30 ft, 2H:1V slope, steel strips | external stability; 12 layers | within 0.5 percent |
+| E4: 25.64 ft, live load, bar mats | external stability; 10 layers | within 0.5 percent |
+| E6: barrier impact on E4 | tension and pullout of the two top layers | within 0.5 percent |
+| E7: earthquake on E4 | α 1.0245, K_AE 0.4782, P_AE 19.65 kip/ft, inertia, forces and moments at the base, rupture | within 0.5 percent |
+| Caltrans Bridge Design Practice 11.2.5.3 and .4 (October 2022): 25.6 ft, wire mats | external stability; tension, rupture, pullout of 11 layers; panel bending and shear | within 1 percent |
+
+**Two corrections came from this comparison:**
+- *Groundwater factor on bearing* (`external.js`, `qn`): `max(0, s.zw) / (1.5 * P.geom.L)` became `/ (1.5 * Lp)`, the effective width L − 2e (AASHTO Art. 10.6.1.3, Table 10.6.3.1.2a-2). Check (E2): water 10 ft below the base, L − 2e = 12.46 ft: C_w = 0.5 + 0.5(10)/(1.5(12.46)) = 0.77. Before, with L = 18 ft: 0.69.
+- *Height factor α on the seismic coefficient* (`extreme.js`, `coeff`): the limit α ≤ 1 is taken out. GEC 11 Eq. 160 has none. Check (E7): H 25.64 ft, k_h0 0.206, S_1 0.177, site B: α = 1.2(1 + 0.2564(0.5(0.177)/0.206 − 1)) = 1.0245. Before: 1.0.
+
+**Rules that differ, as the app has them (GEC 11, 2023):**
+- friction on the back of the block 2/3 φ (2009: along the slope; Caltrans: none);
+- tension from the stress at the layer (2009: the average over its height). E4, top layer: 6.8 against 6.25 kip per panel;
+- F* measured from where the failure surface meets the slope (2009: from the top of the wall), which gives less resistance;
+- Simplified Method, live load above the wall: 1.35 (Caltrans: 1.75, `pending/mse-wall.md` question 5);
+- impact: 1.0 on the soil and 0.5 on the live load (2009: 1.35 on both); grids 0.85 (2009: 1.0);
+- pullout with the earthquake: 1.0 (2009: 1.2); the inertia is shared by the resisting lengths (2009: in equal parts).
+
+Not compared: E5 and the 2023 Example C3 (a bridge footing on the wall, which the app does not cover); WSDOT's design examples (only totals, by an older method with safety factors).
+
 ### How verified
-- `node tests/engine/run.mjs msewall`: the published examples; hand cases for the earthquake, the barrier impact, the panel, a block connection and the layout rules; 14 varied projects through the whole design, report and drawings.
+- `node tests/engine/run.mjs msewall`: the published examples (20 tests); hand cases for the earthquake, the barrier impact, the panel, a block connection and the layout rules; 14 varied projects through the whole design, report and drawings.
 - `node tests/smoke/mse-wall.mjs`: every tab, choice and link, the layer table, saving, DXF, 3D view, 390 px.
 - `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
 - The equation, table and section numbers of GEC 11 quoted in the steps were compared with the manual.
