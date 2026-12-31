@@ -8,7 +8,7 @@
   const ALL = ['rpt', 'dwg'], NOCON = ['proj', 'cons'];   // tabs about the whole project
   const conText = d => (d.err ? 'enter' : f2(d.ratio)), cls = d => (d.status === 'open' ? 'open' : d.status);
   const mark = d => `<span class="st st-${cls(d)}">${d.err ? 'Not worked' : d.status === 'pass' ? 'OK' : 'NG'}</span>`;
-  const opts = r => r.conns.map((d, i) => `<option value="${i}"${i === A.ci ? ' selected' : ''}>${esc(d.c.mark)}, ${esc(window.SCModel.KINDS[d.c.kind].short.toLowerCase())}</option>`).join('');
+  const opts = r => r.conns.map((d, i) => `<option value="${i}"${i === A.ci ? ' selected' : ''}>${esc(d.c.mark)}, ${esc(window.SCModel.KINDS[d.c.kind].short.replace(/^(?!HSS).*/, s => s.toLowerCase()))}</option>`).join('');
   function bars() {
     const r = A.res, d = A.d, i = A.$('inCon'), o = A.$('gBar'); i.hidden = NOCON.includes(A.ui.itab); o.hidden = ALL.includes(A.ui.otab);
     i.innerHTML = `<label for="icSel">Connection</label><select id="icSel" data-con>${opts(r)}</select><a href="#" data-go="in|cons">All connections</a>`;

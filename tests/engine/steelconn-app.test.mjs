@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 
-const E = path.join(ROOT, 'apps/steel-connection'), ENG = ['model', 'groups', 'checks', 'shear', 'column', 'moment', 'run', 'notes', 'parts', 'drawings'].map(f => path.join(E, 'engine', f + '.js'));
-const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'dxf.js', ...ENG, path.join(E, 'report/builders.js')), M = W.SCModel, R = W.SCRun;
+const E = path.join(ROOT, 'apps/steel-connection'), ENG = ['model', 'groups', 'checks', 'shear', 'column', 'moment', 'hss', 'run', 'notes', 'parts', 'hss-drawings', 'drawings'].map(f => path.join(E, 'engine', f + '.js'));
+const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'aisc-hss.js', 'dxf.js', ...ENG, path.join(E, 'report/builders.js')), M = W.SCModel, R = W.SCRun;
 const st = (d, id) => { for (const k of d.checks) { const s = k.steps.find(x => x.id === id); if (s) return s.value; } throw new Error('no step ' + id); }, near = (a, b, m) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.abs(b), `${m}: ${a} vs ${b}`);
 /* one project with every type and the variants that draw or report something else */
 function all(method) {
@@ -33,11 +33,11 @@ test('Steel Connection: larger bolts are tried when the bolts entered do not wor
   const w = M.connection('da', { ang: { web: 'weld', out: 'weld', L: 8.5, wo: 3 } }); w.loads = [M.load('x', { V: 110 })]; assert.equal(R.design(w, 'LRFD').status, 'fail'); const z = R.size(w, 'LRFD'); assert.ok(z.length && z[0].c.ang.L >= 8.5);
 });
 test('Steel Connection: the worked dimensions are the ones the checks use', () => {
-  all().conns.forEach(c => { const d = R.design(c, 'LRFD'); assert.equal(d.err, ''); const S = R.dims(d); assert.ok(S.length >= 4, c.mark); S.forEach(s => { assert.ok(isFinite(s.value), s.id); const x = String(s.sub).replace(/\\frac\{(.*?)\}\{(.*?)\}/, '($1)/($2)').replace(/\\text\{min\}/, 'Math.min').replace(/\\times/g, '*'); assert.ok(Math.abs(eval(x) - s.value) < 0.0021, `${c.mark} ${s.id}: ${x} vs ${s.value}`); }); });
+  all().conns.forEach(c => { const d = R.design(c, 'LRFD'); assert.equal(d.err, ''); const S = R.dims(d); assert.ok(S.length >= (c.kind === 'hs' ? 1 : 4), c.mark); S.forEach(s => { assert.ok(isFinite(s.value), s.id); if (!s.sub) return; let x = String(s.sub).replace(/\\left|\\right/g, '').replace(/\\text\{min\}/, 'Math.min').replace(/\\times/g, '*'); while (/\\frac/.test(x)) x = x.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/, '(($1)/($2))'); const v = eval(x); assert.ok(/^Held to/.test(s.note) ? v > s.value : Math.abs(v - s.value) < (M.KINDS[c.kind].fam === 'hss' ? 0.006 : 0.0021), `${c.mark} ${s.id}: ${x} vs ${s.value}`); }); });
 });
 for (const method of ['LRFD', 'ASD']) test(`Steel Connection: the report and the links of the notes, ${method}`, () => {
   const r = R.run(all(method)), doc = W.SharedReport.build(W.SCReport.model(r)), t = W.SharedReport.text(doc); assert.equal(doc.unresolved.length, 0, JSON.stringify(doc.unresolved)); assert.ok(!/NaN|undefined|Infinity|§\?|\[\[/.test(t), (/.{60}(NaN|undefined|Infinity|§\?|\[\[).{20}/.exec(t) || [])[0]);
-  r.conns.forEach(d => { const ids = new Set(d.checks.flatMap(k => k.steps.map(s => s.id))); d.checks.forEach(k => k.steps.forEach(s => (String(s.note || '').match(/§[a-z]\w*\.\w+/g) || []).forEach(x => assert.ok(ids.has(x.slice(1)), `${d.c.mark} ${s.id} names ${x}`)))); assert.equal(new Set(d.checks.map(k => k.id)).size, d.checks.length); });
+  r.conns.forEach(d => { const ids = new Set(d.checks.flatMap(k => k.steps).concat(R.dims(d)).map(s => s.id)); d.checks.forEach(k => k.steps.forEach(s => (String(s.note || '').match(/§[a-z]\w*\.\w+/g) || []).forEach(x => assert.ok(ids.has(x.slice(1)), `${d.c.mark} ${s.id} names ${x}`)))); assert.equal(new Set(d.checks.map(k => k.id)).size, d.checks.length); });
   assert.ok(method === 'LRFD' ? /ϕ|φ/.test(t) && !/Method: ASD/.test(t) : /Method: ASD/.test(t)); r.conns.forEach(d => Object.values(W.SCNotes.of(d.c, d)).flat().forEach(x => assert.ok(x.length > 20 && !/undefined|NaN|pending/.test(x), x)));
 });
 test('Steel Connection: the note on the support welds of double angles', () => {   // the elastic strength is used; the instantaneous center method gives 2 to 30 % more

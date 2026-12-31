@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   function parts(d) {
+    if (d.g.fam === 'hss') return window.SCHssDraw.parts(d);
     const { c, g } = d, s = g.s, p = g.p, b = c.bolts, m = c.beam, su = c.sup, S = [], B = [], W = [], box = (k, x0, x1, y0, y1, z0, z1, n) => S.push({ k, n, poly: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1 }), H = s.d, tw = s.tw, mom = g.fam === 'moment';
     const xb = c.kind === 'ep' ? c.plate.t : c.kind === 'eep' ? c.epm.t : m.sb, reach = Math.max(1.05 * H, (g.a || 0) + ((g.nc || 1) - 1) * b.sh + 8, c.kind === 'bfp' ? g.Lf + 6 : 0, (Math.max(m.ct, m.cb) || 0) + 10), xe = reach;
     /* the beam, with its copes */

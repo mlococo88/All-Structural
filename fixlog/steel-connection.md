@@ -1,7 +1,7 @@
 # Fix log — apps/steel-connection/ (Steel Connection Design)
 
 A folder app (engineer request 2026-12-31: an app like RAM Connection or RISAConnection, laid out like the Steel Bridge app): beam shear and beam moment
-connections to steel columns and girders. Classic scripts, opens from `file://`. Libraries (already used here, same versions): KaTeX 0.16.9 (cdnjs);
+connections to steel columns and girders; HSS to HSS welded joints since PR #2315. Classic scripts, opens from `file://`. Libraries (already used here, same versions): KaTeX 0.16.9 (cdnjs);
 three.js r128 (cdnjs) and OrbitControls 0.128.0 (jsDelivr), loaded when the 3D view is first opened.
 Tests: `node tests/engine/run.mjs steelconn`; `node tests/smoke/steel-connection.mjs`.
 
@@ -89,3 +89,69 @@ The strengths compared agree within about 1.5 % (a few read from charts or round
 - **Governing provision:** AISC 360-16 Section J2.4; AISC Manual 15th Ed. Parts 8 and 10.
 - **Check case:** check case 3 above, unchanged: 278.9 kips (LRFD), 185.9 kips (ASD).
 - **How verified:** `node tests/engine/run.mjs steelconn` (new: the note, and the ratio of the two methods for lengths of 5.5 to 35.5 in and legs of 2.5 to 6 in); `node tests/smoke/steel-connection.mjs` (the note's link).
+
+## 2026-12-31 — PR #2315: https://github.com/mlococo88/All-Structural/pull/2315 — [CALC] HSS to HSS welded joints (new types; the six W-shape types are unchanged)
+**Engineer decisions (2026-12-31):** HSS beams butt welded to an HSS with fillet and groove welds, under shears, moments, axial force and torsion; end-to-end
+splices; T, Y and cross joints, also with moment; K and N joints with a gap or overlapped. Square and rectangular HSS only. Both ways to size the welds, as a
+switch. Go ahead without AISC Design Guide 24.
+
+### What it does
+Four new types in the Connections list, group "HSS to HSS, welded":
+| Type | Loads | Checks |
+|---|---|---|
+| **HSS beam butt welded to an HSS** (column or girder) | V, Vh, M, Mh, N, T; Po, Mc in the support | beam walls; welds; support: face or side walls for N, M, Mh, all together, distortion, wall around the beam for all six forces, side walls in shear |
+| **HSS splice, end to end** (partial or full penetration, or fillets to a plate) | V, Vh, M, Mh, N, T | walls of both members; welds |
+| **HSS T, Y or cross joint** | N, M, Mh; Po, Mc in the chord | branch walls; welds; chord as above |
+| **HSS K or N joint** (gap or overlap) | N1, N2; Po, Mc in the chord | each branch as a K joint, the unbalanced part as a Y or a cross joint; welds; chord |
+
+### Where
+- **New files:** `engine/hss.js` (the checks, limits, worked dimensions, sizes), `engine/hss-drawings.js` (solids and views), `ui/inputs-hss.js` (Members and Welds tabs); tests `tests/engine/steelconn-hss.test.mjs`. Reads `shared/aisc-hss.js` (not changed).
+- **`engine/model.js`:** four `KINDS` with `fam: 'hss'`; `FAMS`, `HSUP`, `HMATS`, `matOf()`; the `hs` block of a connection and its defaults; load fields `Vh, Mh, T, N2, Po, Mc`; `rehss()` for a change of type; `stamp()`.
+- **`engine/run.js`:** `eng(c)` sends an HSS type to `SCHss`; `tabs(c)` and `group(c, tab)` give the tabs of a type and their names; `LOADS`, the loads of each HSS type.
+- **`engine/notes.js`:** `ofHss()`, the assumptions; `basis(P)`: the "Not covered" line now says round HSS and HSS to W-shapes, and two HSS notes appear when the project has an HSS joint.
+- **`engine/parts.js`, `engine/drawings.js`, `report/builders.js`, `ui/inputs.js`, `ui/outputs.js`, `ui/size.js`, `ui/dash.js`, `ui/view3d.js`, `index.html`:** one branch each to the HSS code; tabs that a type does not use are hidden.
+
+### Governing provisions
+| Item | Provision |
+|---|---|
+| Branch wide not more than 0.85 of the chord: yield lines | AISC 360-16 Commentary K1.2, K4; equations 360-10 K2-13, K3-11, K3-15 (φ 1.00, Ω 1.50) |
+| Wider branch: side walls yield, cripple, buckle | Section J10.2, J10.3, J10.5 with k = 1.5t; 360-10 K3-12, K3-16 for moments |
+| Shear of the chord wall around the branch | Eq. J4-3, J4-4, Bep of Eq. K3-17 (φ 0.95 and 0.75, Ω 1.58 and 2.00) |
+| Uneven load of the branch walls | Eq. K1-1; 360-10 K2-18, K3-13, K3-17 (φ 0.95, Ω 1.58) |
+| Chord distortion | Eq. K4-7 |
+| Axial force and moments together | Eq. K4-8, K4-9 |
+| Chord stress | Qf: Eq. K2-4, K3-14, K3-15 |
+| K joint with a gap; overlapped | Eq. K3-7 to K3-9 and G4; Eq. K3-10 to K3-13; unbalanced part: Commentary K1 |
+| Welds by effective lengths | Section K5, Table K5.1 (no increase for the direction of the load) |
+| Welds that develop the branch | Commentary K5: throat of 1.1 times the branch wall, Fy up to 50 ksi |
+| Weld metal and base metal | Table J2.5, Eq. J4-4; flare-bevel throat Table J2.2 with R = 2t |
+| Walls of the member | Sections D2, E7, F7, G4, H3.1; all forces Eq. H3-6 |
+| Limits of the equations | Tables K3.2A, K4.2A |
+
+### Assumptions (stated in the app on each tab and in the Report)
+- The equations of 360-10 stand in for the limit states that 360-16 names without an equation. They are checked by virtual work, not against a printed example.
+- The worst inch of a weld takes all the forces: axial force and moments across it, shears and torsion along it. Each shear is carried by the two lines along it; the torsion flows as T/2A.
+- The wall around the beam: the lines yield over their effective length for N, M and Mh; the shears and the torsion combine with them as squares.
+- Side walls of the support in shear: the moment is two forces 2Z/A apart. The shear of the column above and below is not counted.
+- A shear across the support acts half its depth from its axis and adds to the distortion moment.
+- Bending in the plane, chord face: the printed equation is used. A pattern with twisted side strips gives less when Hb > 1.7(B − Bb): 2 % in check case 1, 28 % at the most (β = 0.85, Hb = 2Bb). The tab states it for each joint (`SCHss.twist`); the engineer decides (pending log).
+- Where two weld types are used around one member, the weaker one counts all round.
+
+### Saved data
+No key and no existing field changes. A connection gains `hs` and the load rows gain `Vh, Mh, T, N2, Po, Mc`, with defaults when a file does not have them. A project that holds an HSS joint is written as `v: 2`, so an earlier copy of the app refuses it with a message instead of misreading it. All other projects stay `v: 1`. The file format stays `steel-connection.project`, version 1.
+
+### Check cases (by hand, LRFD; before: not available in the app)
+**1. HSS beam on a column** (the app's first joint of this type). HSS8x4x3/8 on HSS8x8x1/2, A500 Gr. C, 3/8 in fillets; V 20, Vh 3, N 10 kip; M 15, Mh 4, T 3 kip-ft. B = 8, t = 0.465, Bb = 4, Hb = 8, tb = 0.349 in; β = 0.5, η = 1.
+1. Yield lines: Pn = 50(0.465)²(2/0.5 + 4/√0.5) = **104.4 kip**; Mn,ip = 50(0.465)²(8)(0.5 + 2/√0.5 + 1/0.5) = **460.9 kip-in**; Mn,op = 50(0.465)²(0.5(8)(1.5)/0.5 + √(2(8)(4)(1.5)/0.5)) = **279.5 kip-in**.
+2. Together: 10/104.4 + 180/460.9 + 48/279.5 = **0.658**.
+3. Weld: Be = 2.0 in (held to Bb/2); le = 20 in; Sip = 64/3 + 16 = 37.33 in², Sop = 32 + 16/3 − 8/12 = 36.67 in². Across: 10/20 + 180/37.33 + 48/36.67 = 6.63 kip/in. Along: 20/16 + 36/64 = 1.81 kip/in. Strength 0.75(0.60)(70)(0.265) = 8.35 kip/in. Ratio √(6.63² + 1.81²)/8.35 = **0.823**.
+4. Column wall: rv = 0.75(0.60)(62)(0.465) = 12.97 kip/in, Bep = 10(0.465)/8(4) = 2.325 in; lengths and moduli 20.65 in, 50.60 and 38.60 in²; √((10/267.9 + 180/656.4 + 48/500.8)² + (1.81/12.97)²) = **0.431**.
+
+**2. Splice.** HSS8x6x3/8, partial penetration E = 1/4 in all around; V 25, Vh 4, N 20 kip; M 25, Mh 5, T 5 kip-ft. Lines 7.75 × 5.75 in: length 27.0 in, moduli 64.58 and 55.58 in². Across 20/27 + 300/64.58 + 60/55.58 = 6.47 kip/in; along 25/15.5 + 60/(2(7.75)(5.75)) = 2.29 kip/in. Strengths 0.80(0.60)(70)(0.25) = 8.40 and 0.75(0.60)(62)(0.25) = 6.98 kip/in. Ratio √((6.47/8.40)² + (2.29/6.98)²) = **0.837**.
+
+**3. K joint, 2 in gap.** Two HSS5x5x1/4 at 45° on HSS8x8x3/8, 70 kip tension and compression, chord −100 kip. γ = 8/0.698 = 11.46, βeff = 0.625, U = 100/(50)(10.4) = 0.192, Qf = 1.0. Pn = 50(0.349)²(9.8)(0.625)√11.46/0.7071 = 178.6 kip; 0.90 Pn = **160.7 kip**, ratio **0.44**. Weld 1/4 in: le = 2(4.72)/0.7071 + 2(4.72) = 22.79 in, 3.07/5.57 = **0.55**.
+
+### How verified
+- `node tests/engine/run.mjs steelconn`: hand cases in LRFD and ASD for each type; the yield-line equations against least work of folded-plate mechanisms (axial and in the plane equal within 0.02 %; out of the plane the printed equation is 0.3 to 0.7 % above the least work); the weld and wall moduli by integration; a column and a girder of the same size give the same joint; 1500 random joints; more load never helps; sizes that pass do pass.
+- 900 random W-shape connections, before and after this change: every ratio, step, limit, figure and report is the same, but for the "Not covered" line.
+- `node tests/smoke/steel-connection.mjs`: the four types in the browser.
