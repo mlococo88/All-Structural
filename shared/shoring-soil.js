@@ -80,8 +80,12 @@
   function line(Q, x, z) { return z > 0 && x > 0 ? 4 * Q / Math.PI * x * x * z / sq(x * x + z * z) : 0; }
   /* point: P kip at x behind the wall, y along it: P/(pi R2) (3 z x2/R3 - R(1 - 2nu)/(R + z)), Eq. 3.11.6.2-2; not less than zero */
   function point(P, x, y, z, nu) { if (!(z > 0) || !(x > 0)) return 0; const R = Math.sqrt(x * x + y * y + z * z), n = nu == null ? 0.5 : nu; return Math.max(0, P / (Math.PI * R * R) * (3 * z * x * x / (R * R * R) - R * (1 - 2 * n) / (R + z))); }
-  /* one(s, z): the pressure of one local surcharge { type 'strip' | 'line' | 'point', q | Q | P, x1, x2 | x, y } */
-  const one = (s, z) => (s.type === 'strip' ? strip(s.q / 1000, s.x1, s.x2, z) : s.type === 'line' ? line(s.Q, s.x, z) : s.type === 'point' ? point(s.P, s.x, s.y || 0, z, s.nu) : 0);
+  /* rail(s): one track parallel to the wall as a strip at the top of the wall. s = { E (Cooper rating, the axle load in kip), S (wall to the centerline of
+     the track, ft), H1 (bottom of the ties above the top of the wall, ft) } -> { W, q (psf), x1, x2 }: the axle load over the 5 ft axle spacing and the 9 ft
+     tie, made H1 wider (one horizontal to two vertical, each side). BNSF/UPRR Guidelines for Temporary Shoring, Caltrans T&S Manual (2025) Eq. 9-4-1 */
+  function rail(s) { const w = 9 + Math.max(0, s.H1 || 0); return { W: w, q: 1000 * s.E / (5 * w), x1: s.S - w / 2, x2: s.S + w / 2 }; }
+  /* one(s, z): the pressure of one local surcharge { type 'strip' | 'line' | 'point' | 'rail', q | Q | P, x1, x2 | x, y | E, S, H1 } */
+  const one = (s, z) => (s.type === 'rail' ? (t => strip(t.q / 1000, Math.max(0, t.x1), t.x2, z))(rail(s)) : s.type === 'strip' ? strip(s.q / 1000, s.x1, s.x2, z) : s.type === 'line' ? line(s.Q, s.x, z) : s.type === 'point' ? point(s.P, s.x, s.y || 0, z, s.nu) : 0);
 
   /* ---------- the pressures at a depth ---------- */
   /* side(m, z, up): every unfactored horizontal pressure (ksf per foot of wall) at depth z, m = the model of model() below */
@@ -133,5 +137,5 @@
     return { kind: o.soil, p, pts: [[0, 0], [a, p], [H - b, p], [H, 0]], TL: p * eff, eff, ref: o.soil === 'stiff' ? 'AASHTO LRFD 10th Ed. Art. 3.11.5.7.2a' : o.k ? 'AASHTO LRFD 10th Ed. Eqs. 3.11.5.7.1-1, -2' : 'FHWA-IF-99-015 Fig. 24' };
   }
 
-  window.SharedShoringSoil = { GW, kaRankine, kaCoulomb, kpRankine, kpWall, kae, coefs, tops, layerAt, water, sv, strip, line, point, one, side, model, profile, apparent };
+  window.SharedShoringSoil = { rail, GW, kaRankine, kaCoulomb, kpRankine, kpWall, kae, coefs, tops, layerAt, water, sv, strip, line, point, one, side, model, profile, apparent };
 })();

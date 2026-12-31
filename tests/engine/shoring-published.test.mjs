@@ -1,5 +1,6 @@
 // The excavation wall engine (shared/shoring-soil.js, shoring-wall.js, shoring-support.js) and shared/sheet-piles.js against published examples:
 //   Caltrans Trenching and Shoring Manual (July 2025), Examples 7-1B, 7-2, 8-1 (one anchor, sheet piles) and 8-2 (four anchors, soldier piles);
+//   and 9-1 (a cantilever wall beside a Cooper E80 track);
 //   Caltrans Bridge Design Practice 11.2 (October 2022), Sections 11.2.3 and 11.2.4 (AASHTO LRFD, soldier piles);
 //   FHWA-IF-99-015 (GEC 4, 1999), Appendix A Design Example 1 (two anchors), Tables 9 and 12.
 // Only the inputs and the results are used here, with their equation numbers.
@@ -74,4 +75,21 @@ test('sheet piles: the maker table, and its own weights, areas and moduli agree'
   assert.equal(SP.get('PZC 26').S, 48.4); assert.equal(SP.get('PZC 18').I, 255.5); assert.equal(SP.get('PZ 22'), null); assert.equal(SP.pick('PZC 18', 40).name, 'PZC 25'); assert.equal(SP.pick('PZC 25', 48.8).name, 'PZC 28'); assert.equal(SP.pick('PZ 40', 70), null);
   const P = C.SharedShoringModel.of('sheet').defaults(), s = SP.get(P.sheet.name); Object.keys(s).forEach(k => assert.equal(P.sheet[k], s[k], `starting section, ${k}`));
   Object.assign(P.sheet, SP.get('PZC 12')); P.geom.H = 30; P.De = 20; P.sup[0].z = 10; const z = C.SharedShoringSize.size(P), q = z.changes.find(x => x.path === 'sheet.name'); assert.ok(q && z.sheet.name === q.to && z.sheet.S === SP.get(q.to).S, JSON.stringify(z.changes));
+});
+
+test('Caltrans Example 9-1: a cantilever soldier pile wall 15 ft deep, Cooper E80 track 14 ft away', () => {
+  const M = C.SharedShoringModel.of('soldier'), P = M.defaults(), t = M.local({ type: 'rail', S: 14 }), q = S.rail(t); pct(q.q, 1778, 0.1, 'strip (9-4-1), psf'); assert.deepEqual([q.x1, q.x2], [9.5, 18.5]);
+  [[0, 0], [5, 431], [10, 449], [15, 326], [30, 98], [32, 85]].forEach(([z, p]) => assert.ok(Math.abs(1000 * S.one(t, z) - p) < 0.6, `Table 9-1 at ${z} ft: ${1000 * S.one(t, z)} vs ${p}`));
+  pct(S.rail({ E: 80, S: 20, H1: 3 }).q, 80000 / (5 * 12), 1e-9, 'ties 3 ft above the wall');
+  P.basis = 'asd'; P.geom.H = 15; P.sup = []; P.De = 24; P.soil.layers = [M.layer({ t: 100, g: 125, gs: 130, phi: 35 })]; P.sur.qL = 0; P.sur.local = [t]; Object.assign(P.pile, { type: 'W', name: 'W12X336', s: 8, hole: 24, Fy: 36 });
+  const r = D.run(P), v = r.fin.cases.SV.r; pct(v.dg.zM - 15, 8.35, 0.5, 'point of zero shear below the excavation, ft (9-4-43)');
+  // (9-4-44) gives a driving moment of 1044.921 kip-ft and a resisting one, and reports the first. The net with its y of 7.946 ft is 1044.921 - 1.257625 (7.946)^3 / 3 = 834.6: the
+  // example joins the surcharge by straight lines between points 5 ft apart (41.72 kip above the excavation), the engine takes the curve (44.13 kip): 5.8 % more moment.
+  assert.ok(v.dg.M > 834.6 && v.dg.M < 1.06 * 834.6, v.dg.M);
+  // the same moment from the pressures alone, summed here
+  const ka = Math.tan(27.5 * Math.PI / 180) ** 2, p = z => (z < 15 ? 8 : 2) * (ka * 0.125 * z + S.strip(80 / 45, 9.5, 18.5, z)) - (z < 15 ? 0 : 5.6 / ka * 0.125 * (z - 15)), y = v.dg.zM; let m = 0; for (let i = 0; i < 20000; i++) { const z = (i + 0.5) * y / 20000; m += p(z) * (y - z) * y / 20000; } pct(v.dg.M, m, 0.05, 'moment');
+  assert.ok(v.D > 18.12 && v.D < 1.1 * 18.12, `embedment ${v.D} (9-4-35: 18.12 by the rigorous method)`);
+  // the railroad's limits: 15 ft from the track, a cantilever soldier pile wall not over 8 ft, 3/8 in
+  const c = id => r.checks.find(x => x.step === id); assert.equal(c('rr.s').ok, false); pct(c('rr.h').ratio, 15 / 8, 1e-6, 'depth'); assert.equal(c('rr.f').ok, true); pct(c('de.rl').ratio, r.defl.y / 0.375, 1e-6, 'deflection'); P.crit.rail = false; assert.ok(!D.run(P).checks.some(x => x.group === 'Railroad'));
+  P.crit.rail = true; [[16, 0.375], [18, 0.5], [24.9, 0.5], [25, 1.8]].forEach(([d, y]) => { t.S = d; pct(D.run(P).rail.defl, y, 1e-6, `limit at ${d} ft`); });
 });
