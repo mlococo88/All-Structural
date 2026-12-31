@@ -93,7 +93,7 @@ Older rules, all by the Simplified Method. Where a rule has changed, the test gi
 
 **Rules that differ, as the app has them (GEC 11, 2023):**
 - friction on the back of the block 2/3 φ (2009: along the slope; Caltrans: none);
-- tension from the stress at the layer (2009: the average over its height). E4, top layer: 6.8 against 6.25 kip per panel;
+- tension from the stress at the layer (2009: the average over its height). E4, top layer: 6.85 against 6.25 kip per panel;
 - F* measured from where the failure surface meets the slope (2009: from the top of the wall), which gives less resistance;
 - Simplified Method, live load above the wall: 1.35 (Caltrans: 1.75, `pending/mse-wall.md` question 5);
 - impact: 1.0 on the soil and 0.5 on the live load (2009: 1.35 on both); grids 0.85 (2009: 1.0);
