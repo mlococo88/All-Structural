@@ -22,8 +22,10 @@ test('lockD: the type\'s copies at D_c, the D variable locked, the other types k
 });
 
 // QUICK=1 (run.mjs quick mode): skipped (one joint Refine run, the file's 200 s); full mode runs it.
-test('jointRun (Refine): Exterior 54 in, Interior 60 in → Interior fails CF8 as set (the 46 in frames of G1–G2), D_c = 54 in for both; converged; applyJoint writes both, Undo puts both back', async () => {
-  const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = 54; }); const t0 = JSON.stringify(P);
+// SBPSB (2026-12-31): the case was Interior 60 in, which failed CF8 with the 46 in frames of G1–G2; with β_sec by Eq. 6.7.4.2.2-12 it passes (both types then get
+// D_c = 60 in). Interior is now 76 × 1/2 in with the web thickness locked: D/t_w = 152 > 150 (Art. 6.10.2.1.1), no candidate as set; at 54 in, 108
+test('jointRun (Refine): Exterior 54 in, Interior 76 × 1/2 in → Interior fails D/t_w ≤ 150 as set, D_c = 54 in for both; converged; applyJoint writes both, Undo puts both back', async () => {
+  const P = M.newProject(); P.girders[1].segments.forEach(s => { s.D = 54; }); P.girders[0].segments.forEach(s => { s.D = 76; s.tw = 0.5; }); P.autodesign = { ...(P.autodesign || {}), vars: { ...((P.autodesign || {}).vars || {}), tw: { mode: 'lock' } } }; const t0 = JSON.stringify(P);
   const msgs = []; const Jr = await AD.jointRun(P, p => msgs.push(p.msg), null, { runOpt: RO, maxIt: 3 });
   assert.equal(JSON.stringify(P), t0, 'P not changed');
   assert.deepEqual(J(Jr.D0), [null, 54]); assert.equal(Jr.Dc, 54);

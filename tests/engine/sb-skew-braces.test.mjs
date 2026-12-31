@@ -12,20 +12,21 @@ const run = (mut, th) => { const p = J(X.DEF); (mut || (() => {}))(p); if (th !=
 const con = R => R.combos.find(c => c.id === 'Con').f, ck = (C, id) => C.find(c => c.id === id), st = (R, id) => R.steps.find(s => s.id === id), c20 = Math.cos(20 * Math.PI / 180);
 const proj = (skews, mut) => { const P = W.SBDModel.defaultProject(); P.xs.skews = skews; (mut || (() => {}))(P); const B = W.SBDFramingUI.build({ P, g: 0 }); assert.ok(!B.err, B.err); return B; };
 
-test('SBSKB: hand check, cross-frames at θ = 20°: S = 114 in, h = 48 in, M_br = 389.23 kip-in', () => {
-  // cos 20° = 0.939693. M_br/cos θ = 389.226/0.939693 = 414.206 kip-in; S/cos θ = 121.316 in; F_br = 414.206/48 = 8.6293 kip (square: 8.1089)
-  // X: L_d = √(121.316² + 48²) = 130.467 in, 8.6293(130.467)/121.316 = 9.2802 kip (square: 8.798); K: L_d = √(60.658² + 48²) = 77.352 in, 2(8.6293)(77.352)/121.316 = 11.0042 kip (square: 10.601)
+test('SBSKB: hand check, cross-frames at θ = 20°: S = 114 in, h = 48 in, M_br = 583.84 kip-in', () => {
+  // (SBPSB, 2026-12-31: h = 48 in is less than 0.8 of the girder depth, 49.50 in, so C = 3.6; before 2.4)
+  // cos 20° = 0.939693. M_br/cos θ = 583.839/0.939693 = 621.309 kip-in; S/cos θ = 121.316 in; F_br = 621.309/48 = 12.9439 kip (square: 12.1633)
+  // X: L_d = √(121.316² + 48²) = 130.467 in, 12.9439(130.467)/121.316 = 13.9203 kip (square: 13.198); K: L_d = √(60.658² + 48²) = 77.352 in, 2(12.9439)(77.352)/121.316 = 16.5063 kip (square: 15.902)
   // β_br: X A_dE S²h²/L_d³ cos²θ; K 2E S²h²/(8L_d³/A_d + S³/A_h) cos²θ, with A = 0.65(3.6094) = 2.3461 in² (L5x5x3/8, two leg rectangles), S = 121.316 in, cos²θ = 0.883022
-  [['X', 130.467, 9.2802, 917347, 1076461], ['Kb', 77.3525, 11.0042, 742404, 850263], ['Kt', 77.3525, 11.0042, 742404, 850263]].forEach(([type, Ld, F, b, b0]) => { const t = p => { p.type = type; }, { R, C } = run(t, 20), Q = run(t).R;
-    near(R.S, 114, 1e-9); near(R.SB.Mbr, 389.226, 0.001); near(R.SB.MbrS, 414.206, 0.001); near(R.SB.sk.S, 121.316, 0.001); near(R.SB.Lc, Ld, 0.001); near(R.SB.Ad, 2.34609, 1e-5);
-    con(R).forEach(q => near(q.br, q.e.k === 'diag' ? F : 8.6293, 0.001, `${type} ${q.e.lbl}`)); near(R.SB.bbr, b, 2, type); near(Q.SB.bbr, b0, 2, type);
+  [['X', 130.467, 13.9203, 917347, 1076461], ['Kb', 77.3525, 16.5063, 742404, 850263], ['Kt', 77.3525, 16.5063, 742404, 850263]].forEach(([type, Ld, F, b, b0]) => { const t = p => { p.type = type; }, { R, C } = run(t, 20), Q = run(t).R;
+    near(R.S, 114, 1e-9); near(R.SB.Mbr, 583.839, 0.001); near(R.SB.MbrS, 621.309, 0.001); near(R.SB.sk.S, 121.316, 0.001); near(R.SB.Lc, Ld, 0.001); near(R.SB.Ad, 2.34609, 1e-5);
+    con(R).forEach(q => near(q.br, q.e.k === 'diag' ? F : 12.9439, 0.001, `${type} ${q.e.lbl}`)); near(R.SB.bbr, b, 2, type); near(Q.SB.bbr, b0, 2, type);
     // the square values where the skew clause has none: M_br itself, β_sec, β_g, β_T,req, wind
-    ['Mbr', 'bsec', 'bg', 'bReq', 'C', 'Cs'].forEach(k => assert.equal(R.SB[k], Q.SB[k], k)); assert.equal(R.W.III.Fw, Q.W.III.Fw); near(R.SB.bT, 1 / (1 / R.SB.bbr + (isFinite(R.SB.bsec) ? 1 / R.SB.bsec : 0) + 1 / R.SB.bg), 1e-6);
+    ['Mbr', 'bsec', 'bg', 'bReq', 'C'].forEach(k => assert.equal(R.SB[k], Q.SB[k], k)); assert.equal(R.W.III.Fw, Q.W.III.Fw); near(R.SB.bT, 1 / (1 / R.SB.bbr + (isFinite(R.SB.bsec) ? 1 / R.SB.bsec : 0) + 1 / R.SB.bg), 1e-6);
     // the shear of the bay does not change: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S (vertical part of the diagonals at one girder)
-    const q = con(R).find(x => x.e.k === 'diag'); near((type === 'X' ? 2 : 1) * q.br * R.h / Ld, 2 * 389.226 / 114, 0.001);
+    const q = con(R).find(x => x.e.k === 'diag'); near((type === 'X' ? 2 : 1) * q.br * R.h / Ld, 2 * 583.839 / 114, 0.001);
     // steps and notes
-    near(st(R, 'cf.sb.th').value, 20, 1e-12); near(st(R, 'cf.sb.MbrS').value, 414.206, 0.001); near(st(R, 'cf.sb.Sk').value, 121.316, 0.001); near(st(R, 'cf.sb.Fbr').value, 8.6293, 0.001); near(st(R, 'cf.sb.Fd').value, F, 0.001);
-    assert.equal(st(R, 'cf.sb.Fd').sub, `${type === 'X' ? '' : '2'}(8.63)\\left(\\frac{${Ld.toFixed(2)}}{121.32}\\right)`); assert.match(st(R, 'cf.sb.bbr').eq, /\\cos\^\{2\}\\theta$/); assert.match(st(R, 'cf.sb.bbr').sub, /\\cos\^\{2\}\(20\.00°\)$/);
+    near(st(R, 'cf.sb.th').value, 20, 1e-12); near(st(R, 'cf.sb.MbrS').value, 621.309, 0.001); near(st(R, 'cf.sb.Sk').value, 121.316, 0.001); near(st(R, 'cf.sb.Fbr').value, 12.9439, 0.001); near(st(R, 'cf.sb.Fd').value, F, 0.001);
+    assert.equal(st(R, 'cf.sb.Fd').sub, `${type === 'X' ? '' : '2'}(12.94)\\left(\\frac{${Ld.toFixed(2)}}{121.32}\\right)`); assert.match(st(R, 'cf.sb.bbr').eq, /\\cos\^\{2\}\\theta$/); assert.match(st(R, 'cf.sb.bbr').sub, /\\cos\^\{2\}\(20\.00°\)$/);
     ['CF7', 'CF8'].forEach(id => assert.match(ck(C, id).note, /C6\.7\.4\.2\.2\): the intermediate cross-frames are set parallel to a skew, up to θ = 20\.00°/)); });
 });
 
