@@ -34,7 +34,7 @@ body{font-family:var(--font-doc);font-size:11pt;color:var(--ink);background:#efe
 .sec>.secBody{padding:8px 10px;}
 #out .sec[data-fk]>.secHead{cursor:pointer;user-select:none;justify-content:flex-start;} #out .sec[data-fk]>.secHead::before{content:'\25BE';display:inline-block;width:.8em;color:#64748b;} #out .sec>.secHead>a{margin-left:auto;}
 #out .sec.secCol>.secHead::before{content:'\25B8';} #out .sec.secCol>.secHead{border-bottom:0;} #out .sec.secCol>:not(.secHead){display:none!important;} #out .sec>.secHead:focus-visible{outline:2px solid var(--color-ring);outline-offset:-2px;}
-.fRow{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap;} .fRow label{font-size:10pt;} .fRow>label:first-child{flex:0 1 auto;min-width:190px;max-width:calc(100% - 160px);}
+.fRow{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap;} .fRow label{font-size:10pt;} .fRow>label:first-child{flex:0 1 auto;min-width:min(190px,calc(100% - 175px));max-width:calc(100% - 175px);}
 .fRow.chk>label:first-child{max-width:100%;} .fRow>input[type=number]{width:92px;} .fRow>input[type=text]{flex:1 1 140px;min-width:0;} .fRow>select{flex:0 1 auto;max-width:100%;}
 .fRow>.val{font-variant-numeric:tabular-nums;font-weight:600;}
 .fGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px 10px;margin:6px 0;} .fGrid label{display:flex;flex-direction:column;gap:2px;font-size:8.5pt;color:#475569;min-width:0;justify-content:flex-end;} .fGrid input,.fGrid select{width:100%;min-width:0;} .fGrid .wide{grid-column:span 2;}
