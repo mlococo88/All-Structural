@@ -957,6 +957,8 @@ body.rwDashColl #rwDash { display: none; }
 <script src="shared/steps.js"></script>
 <script src="shared/report.js"></script>
 <script src="shared/report-pdf.js"></script>   <!-- RWPDF (2026-12-08): "Save PDF" on the Report tab, a bookmarked PDF of the report (jsPDF, svg2pdf, MathJax and the fonts loaded on first use), as Steel / PS Bridge -->
+<script src="apps/retaining-wall/block.js"></script>   <!-- PMBW (2026-12-31): prefabricated modular block wall: courses, joints, leveling pad -->
+<script src="apps/retaining-wall/block-ui.js"></script>   <!-- PMBW: its inputs and calculation cards -->
 <script src="apps/retaining-wall/gravity.js"></script>   <!-- GRAV (2026-12-22): mass-concrete gravity wall, calculation -->
 <script src="apps/retaining-wall/gravity-draw.js"></script>   <!-- GRAVD (2026-12-23): its drawings, Analysis diagram and 3D view -->
 <script src="apps/retaining-wall/gravity-ui.js"></script>   <!-- GRAV: its inputs, tabs and report -->
@@ -1181,6 +1183,7 @@ body.rwDashColl #rwDash { display: none; }
       <select id="wall_type">
         <option value="cantilever" selected>Cantilever, reinforced concrete</option>
         <option value="gravity">Gravity, mass concrete</option>
+        <option value="block">Prefabricated modular block</option>
       </select></div>
     <div class="ig full grav-only"><label for="grav_use">New or existing wall</label>
       <select id="grav_use">
@@ -1220,6 +1223,150 @@ body.rwDashColl #rwDash { display: none; }
     <div class="ig"><label for="grav_loss">Section loss, front face</label>
       <div class="iw"><input type="number" id="grav_loss" value="0" min="0" step="0.5"><span class="iw-unit">in</span></div></div>
     <div class="hint">Section loss reduces the concrete strength sections only, not the weight.</div>
+  </div>
+<!-- PMBW (2026-12-31): prefabricated modular block wall (apps/retaining-wall/block.js, block-ui.js). Every field is saved only when changed from its default. -->
+<button type="button" class="sec-hd blk-only" data-target="sec-blk" aria-expanded="true"><span class="sec-hd-label">Blocks</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body blk-only" id="sec-blk">
+    <div class="ig full"><label for="pmb_ng">Number of block types, bottom to top</label>
+      <select id="pmb_ng">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+      </select></div>
+    <div class="rw-pmbt" id="grp_pmb_t1">
+    <div class="rw-pmbh">Block type 1, at the bottom</div>
+    <div class="ig"><label for="pmb_n1">Number of courses</label>
+      <div class="iw"><input type="number" id="pmb_n1" value="5" min="1" step="1"><span class="iw-unit">—</span></div></div>
+    <div class="ig"><label for="pmb_w1">Width w (front to back)</label>
+      <div class="iw"><input type="number" id="pmb_w1" value="42" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_h1">Height h</label>
+      <div class="iw"><input type="number" id="pmb_h1" value="18" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_L1">Length L (along the wall)</label>
+      <div class="iw"><input type="number" id="pmb_L1" value="48" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_W1">Weight W of one block</label>
+      <div class="iw"><input type="number" id="pmb_W1" value="3000" min="0" step="50"><span class="iw-unit">lb</span></div></div>
+    <div class="ig"><label for="pmb_V1">Infill volume V<sub>i</sub></label>
+      <div class="iw"><input type="number" id="pmb_V1" value="0" min="0" step="0.5"><span class="iw-unit">ft³</span></div></div>
+    <div class="ig"><label for="pmb_s1">Setback of the next course s</label>
+      <div class="iw"><input type="number" id="pmb_s1" value="1" min="0" step="0.125"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xc1">Concrete centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xc1" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xi1">Infill centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xi1" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    </div>
+    <div class="rw-pmbt" id="grp_pmb_t2" style="display:none">
+    <div class="rw-pmbh">Block type 2, on type 1</div>
+    <div class="ig"><label for="pmb_n2">Number of courses</label>
+      <div class="iw"><input type="number" id="pmb_n2" value="2" min="1" step="1"><span class="iw-unit">—</span></div></div>
+    <div class="ig"><label for="pmb_w2">Width w (front to back)</label>
+      <div class="iw"><input type="number" id="pmb_w2" value="28" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_h2">Height h</label>
+      <div class="iw"><input type="number" id="pmb_h2" value="18" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_L2">Length L (along the wall)</label>
+      <div class="iw"><input type="number" id="pmb_L2" value="48" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_W2">Weight W of one block</label>
+      <div class="iw"><input type="number" id="pmb_W2" value="2000" min="0" step="50"><span class="iw-unit">lb</span></div></div>
+    <div class="ig"><label for="pmb_V2">Infill volume V<sub>i</sub></label>
+      <div class="iw"><input type="number" id="pmb_V2" value="0" min="0" step="0.5"><span class="iw-unit">ft³</span></div></div>
+    <div class="ig"><label for="pmb_s2">Setback of the next course s</label>
+      <div class="iw"><input type="number" id="pmb_s2" value="1" min="0" step="0.125"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xc2">Concrete centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xc2" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xi2">Infill centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xi2" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    </div>
+    <div class="rw-pmbt" id="grp_pmb_t3" style="display:none">
+    <div class="rw-pmbh">Block type 3, on type 2</div>
+    <div class="ig"><label for="pmb_n3">Number of courses</label>
+      <div class="iw"><input type="number" id="pmb_n3" value="2" min="1" step="1"><span class="iw-unit">—</span></div></div>
+    <div class="ig"><label for="pmb_w3">Width w (front to back)</label>
+      <div class="iw"><input type="number" id="pmb_w3" value="28" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_h3">Height h</label>
+      <div class="iw"><input type="number" id="pmb_h3" value="18" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_L3">Length L (along the wall)</label>
+      <div class="iw"><input type="number" id="pmb_L3" value="48" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_W3">Weight W of one block</label>
+      <div class="iw"><input type="number" id="pmb_W3" value="2000" min="0" step="50"><span class="iw-unit">lb</span></div></div>
+    <div class="ig"><label for="pmb_V3">Infill volume V<sub>i</sub></label>
+      <div class="iw"><input type="number" id="pmb_V3" value="0" min="0" step="0.5"><span class="iw-unit">ft³</span></div></div>
+    <div class="ig"><label for="pmb_s3">Setback of the next course s</label>
+      <div class="iw"><input type="number" id="pmb_s3" value="1" min="0" step="0.125"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xc3">Concrete centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xc3" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xi3">Infill centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xi3" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    </div>
+    <div class="rw-pmbt" id="grp_pmb_t4" style="display:none">
+    <div class="rw-pmbh">Block type 4, on type 3</div>
+    <div class="ig"><label for="pmb_n4">Number of courses</label>
+      <div class="iw"><input type="number" id="pmb_n4" value="2" min="1" step="1"><span class="iw-unit">—</span></div></div>
+    <div class="ig"><label for="pmb_w4">Width w (front to back)</label>
+      <div class="iw"><input type="number" id="pmb_w4" value="28" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_h4">Height h</label>
+      <div class="iw"><input type="number" id="pmb_h4" value="18" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_L4">Length L (along the wall)</label>
+      <div class="iw"><input type="number" id="pmb_L4" value="48" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_W4">Weight W of one block</label>
+      <div class="iw"><input type="number" id="pmb_W4" value="2000" min="0" step="50"><span class="iw-unit">lb</span></div></div>
+    <div class="ig"><label for="pmb_V4">Infill volume V<sub>i</sub></label>
+      <div class="iw"><input type="number" id="pmb_V4" value="0" min="0" step="0.5"><span class="iw-unit">ft³</span></div></div>
+    <div class="ig"><label for="pmb_s4">Setback of the next course s</label>
+      <div class="iw"><input type="number" id="pmb_s4" value="1" min="0" step="0.125"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xc4">Concrete centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xc4" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_xi4">Infill centroid from the front</label>
+      <div class="iw"><input type="number" id="pmb_xi4" value="" min="0" step="0.5" placeholder="middle"><span class="iw-unit">in</span></div></div>
+    </div>
+    <div class="hint" id="hint_pmb_H" style="grid-column:1/-1"></div>
+    <div class="hint">Take the weight, the infill volume and the centroids from the manufacturer's block data. For a solid block enter 0 for the infill volume. Leave a centroid blank to use the middle of the width.</div>
+    <div class="ig"><label for="pmb_Df">Embedment in front D<sub>f</sub></label>
+      <div class="iw"><input type="number" id="pmb_Df" value="1" min="0" step="0.25"><span class="iw-unit">ft</span></div></div>
+  </div>
+<button type="button" class="sec-hd blk-only" data-target="sec-blki" aria-expanded="true"><span class="sec-hd-label">Infill</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body blk-only" id="sec-blki">
+    <div class="ig"><label for="pmb_gi">Unit weight γ<sub>i</sub></label>
+      <div class="iw"><input type="number" id="pmb_gi" value="110" min="0" step="5"><span class="iw-unit">pcf</span></div></div>
+    <div class="ig"><label for="pmb_gis">Saturated unit weight γ<sub>i,sat</sub></label>
+      <div class="iw"><input type="number" id="pmb_gis" value="125" min="0" step="5"><span class="iw-unit">pcf</span></div></div>
+    <div class="ig"><label for="pmb_phii">Friction angle φ<sub>i</sub></label>
+      <div class="iw"><input type="number" id="pmb_phii" value="34" min="0" step="1"><span class="iw-unit">°</span></div></div>
+    <div class="ig"><label for="pmb_share">Share that resists overturning</label>
+      <div class="iw"><input type="number" id="pmb_share" value="80" min="0" step="5"><span class="iw-unit">%</span></div></div>
+    <div class="hint">Used where a block type has an infill volume. AASHTO LRFD Art. 11.11.4.4 counts 80 % of the infill weight against overturning.</div>
+  </div>
+<button type="button" class="sec-hd blk-only" data-target="sec-blkj" aria-expanded="true"><span class="sec-hd-label">Joints between the blocks</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body blk-only" id="sec-blkj">
+    <div class="ig"><label for="pmb_au">Interface shear a<sub>u</sub></label>
+      <div class="iw"><input type="number" id="pmb_au" value="0" min="0" step="50"><span class="iw-unit">lb/ft</span></div></div>
+    <div class="ig"><label for="pmb_lam">Interface friction λ<sub>u</sub></label>
+      <div class="iw"><input type="number" id="pmb_lam" value="30" min="0" step="1"><span class="iw-unit">°</span></div></div>
+    <div class="ig"><label for="pmb_vmax">Largest interface shear V<sub>max</sub></label>
+      <div class="iw"><input type="number" id="pmb_vmax" value="0" min="0" step="500" placeholder="0 = no limit"><span class="iw-unit">lb/ft</span></div></div>
+    <div class="ig"><label for="pmb_ins">Toppling edge, set in from the front</label>
+      <div class="iw"><input type="number" id="pmb_ins" value="1" min="0" step="0.25"><span class="iw-unit">in</span></div></div>
+    <div class="hint">Interface shear is a<sub>u</sub> + N tan λ<sub>u</sub>, from the manufacturer's ASTM D6916 test report. The values shown are placeholders. Enter 0 for V<sub>max</sub> if the report gives no limit.</div>
+    <div class="ig aashto-only" id="grp_pmb_phit"><label for="pmb_phit">φ<sub>τ</sub>, block on block and on pad</label>
+      <div class="iw"><input type="number" id="pmb_phit" value="0.9" min="0" step="0.05"><span class="iw-unit">—</span></div></div>
+  </div>
+<button type="button" class="sec-hd blk-only" data-target="sec-blkp" aria-expanded="true"><span class="sec-hd-label">Leveling pad</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body blk-only" id="sec-blkp">
+    <div class="ig full"><label for="pmb_pad">Pad material</label>
+      <select id="pmb_pad">
+        <option value="agg" selected>Compacted aggregate</option>
+        <option value="conc">Concrete</option>
+      </select></div>
+    <div class="ig"><label for="pmb_tp">Thickness t<sub>p</sub></label>
+      <div class="iw"><input type="number" id="pmb_tp" value="6" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_pj">Projection past the block</label>
+      <div class="iw"><input type="number" id="pmb_pj" value="6" min="0" step="1"><span class="iw-unit">in</span></div></div>
+    <div class="ig"><label for="pmb_gp">Unit weight γ<sub>p</sub></label>
+      <div class="iw"><input type="number" id="pmb_gp" value="130" min="0" step="5"><span class="iw-unit">pcf</span></div></div>
+    <div class="ig" id="grp_pmb_phip"><label for="pmb_phip">Friction angle φ<sub>p</sub></label>
+      <div class="iw"><input type="number" id="pmb_phip" value="38" min="0" step="1"><span class="iw-unit">°</span></div></div>
+    <div class="ig" id="grp_pmb_muc"><label for="pmb_muc">Friction, block on concrete μ<sub>c</sub></label>
+      <div class="iw"><input type="number" id="pmb_muc" value="0.6" min="0" step="0.05"><span class="iw-unit">—</span></div></div>
+    <div class="hint">The base friction for the soil (Design tab) is used between the pad and the soil. For an aggregate pad the full soil friction angle is the usual choice there, because soil slides on soil. Plain concrete weighs about 145 pcf.</div>
   </div>
 <button type="button" class="sec-hd" data-target="sec-geom" aria-expanded="true"><span class="sec-hd-label">Geometry</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div class="sec-body" id="sec-geom">
@@ -1373,7 +1520,7 @@ body.rwDashColl #rwDash { display: none; }
       <div class="iw"><input type="number" id="q_sur" value="0" min="0" max="5000" step="50"><span class="iw-unit">psf</span></div></div>
     <div class="ig"><label for="gamma_sat">Sat. Unit Wt γ<sub>sat</sub></label>
       <div class="iw"><input type="number" id="gamma_sat" value="130" min="90" max="175" step="5"><span class="iw-unit">pcf</span></div></div>
-    <div class="hint">q<sub>s</sub> is a uniform load on the backfill. Its lateral pressure K<sub>a</sub>q<sub>s</sub> acts behind the wall; its weight on the heel counts in the bearing check, not in the resistance to sliding and overturning. γ<sub>sat</sub> is used below the water table.</div>
+    <div class="hint">q<sub>s</sub> is a uniform load on the backfill. Its lateral pressure K<sub>a</sub>q<sub>s</sub> acts behind the wall; its weight on the <span class="mass-only">heel</span><span class="blk-only">top block</span> counts in the bearing check, not in the resistance to sliding and overturning. γ<sub>sat</sub> is used below the water table.</div>
     </div>
 <button type="button" class="sec-hd" data-target="sec-gw" aria-expanded="true"><span class="sec-hd-label">Groundwater</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div class="sec-body" id="sec-gw">
@@ -1412,6 +1559,24 @@ body.rwDashColl #rwDash { display: none; }
     <div class="ig" id="grp_grav_delta" style="display:none"><label for="grav_delta">Wall friction δ</label>
       <div class="iw"><input type="number" id="grav_delta" value="20" min="0" step="1"><span class="iw-unit">°</span></div></div>
     <div class="hint">Use at-rest pressure where the wall cannot move, such as on rock.</div>
+  </div>
+<button type="button" class="sec-hd blk-only" data-target="sec-blke" aria-expanded="true"><span class="sec-hd-label">Earth pressure</span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="sec-body blk-only" id="sec-blke">
+    <div class="ig full"><label for="pmb_dm">Friction between the wall and the backfill</label>
+      <select id="pmb_dm">
+        <option value="auto" selected>AASHTO table: 0.5φ or 0.75φ</option>
+        <option value="half">0.5φ at every section</option>
+        <option value="tq">0.75φ at every section</option>
+        <option value="zero">None</option>
+        <option value="manual">Manual</option>
+      </select></div>
+    <div class="ig" id="grp_pmb_delta"><label for="pmb_delta">Wall friction δ</label>
+      <div class="iw"><input type="number" id="pmb_delta" value="15" min="0" step="1"><span class="iw-unit">°</span></div></div>
+    <div class="ck-row">
+      <input type="checkbox" id="pmb_top" checked>
+      <label for="pmb_top">Surcharge also acts on the top block</label>
+    </div>
+    <div class="hint">Coulomb active pressure acts on the plane from the bottom back corner of the lowest block to the top back corner of the top block (AASHTO LRFD Art. 3.11.5.9). The table gives 0.5φ<sub>f</sub> where the blocks above the section have one width and 0.75φ<sub>f</sub> where the width changes. Use φ<sub>f</sub> above 34° only with test data for the backfill.</div>
   </div>
 <button type="button" class="sec-hd aashto-only" data-target="sec-ep" style="display:none" aria-expanded="true"><span class="sec-hd-label">Earth pressure <span class="sec-tag">AASHTO</span></span><svg class="sec-hd-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div class="sec-body aashto-only" id="sec-ep" style="display:none"><div class="ig full"><label for="aashto_ep_method">Earth Pressure Method</label>
@@ -12224,7 +12389,7 @@ const RWMAN_PARTS = [
     'Foundation: a **spread footing on soil** (default) or a **pile-supported footing** with 2 to 4 rows of vertical piles ([[go:man:piles|piles part]]).',
     'Optional column / beam line loads on the stem, a traffic barrier on top of the stem (AASHTO mode), and a variable-height wall segment (MassDOT rule, both modes).',
     'Two code modes: **ACI 318-19 / IBC 2018** (allowable-stress stability, strength design of the concrete) and **AASHTO LRFD 10th Ed. (2024)** (limit states throughout). The mode is chosen with the Code switch at the top of the input panel and is kept with the project.' ] },
-  { p: 'The design strip is one foot of a long wall: end effects, wall corners, joints and the wall length are not modelled (the collision load and the pile schedule use the joint spacing only to spread or count). Counterfort, MSE, sheet-pile and soldier-pile walls are outside the scope. A mass-concrete gravity wall is a separate wall type ([[go:man:gravity|gravity part]]).' } ] },
+  { p: 'The design strip is one foot of a long wall: end effects, wall corners, joints and the wall length are not modelled (the collision load and the pile schedule use the joint spacing only to spread or count). Counterfort, MSE, sheet-pile and soldier-pile walls are outside the scope. A mass-concrete gravity wall ([[go:man:gravity|gravity part]]) and a prefabricated modular block wall ([[go:man:block|block part]]) are separate wall types.' } ] },
 
 { id: 'gravity', title: 'Gravity wall, mass concrete', go: [['inp:wall_type', 'Wall type']], blocks: [
   { p: 'Choose **Gravity, mass concrete** under Wall type on the Wall tab, for a new design or an existing wall, in either code mode. The other parts of this manual describe the cantilever wall.' },
@@ -12236,6 +12401,18 @@ const RWMAN_PARTS = [
     '**Drawings, Analysis diagram, 3D model:** three 11 × 17 sheets (section with dimensions, loads and base pressure, elevation and notes), with Print and Download DXF as for the cantilever wall. The numbers of the loads are those of the load table on the Stability tab. The base pressure drawn is that of the governing bearing combination; in the 3D model another combination can be chosen. The wall length, and the barrier width when only its weight is entered, are nominal.',   // GRAVD (2026-12-23)
     '**Existing walls:** enter measured dimensions, the concrete strength from cores or records, and any section loss. Choose No tension for unbonded lift joints or deteriorated concrete.',
     '**Not checked:** global stability, settlement, barrier strength, and temperature and shrinkage joints. Every assumption used is listed on the Overview tab and in the Report.' ] } ] },
+
+{ id: 'block', title: 'Prefabricated modular block wall', go: [['inp:wall_type', 'Wall type']], blocks: [   // PMBW (2026-12-31)
+  { p: 'Choose **Prefabricated modular block** under Wall type on the Wall tab, in either code mode. The wall is a gravity wall of dry-stacked precast blocks without geogrid or other soil reinforcement.' },
+  { ul: [
+    '**Blocks:** up to four block types from the bottom to the top, each with its number of courses, width, height, length along the wall, weight, infill volume and setback. Take these from the manufacturer\'s block data. Use separate types for a wall that gets narrower toward the top, and for a top block with another weight.',
+    '**Earth pressure:** Coulomb active pressure on the straight plane from the bottom back corner of the lowest block to the top back corner of the top block (AASHTO LRFD Art. 3.11.5.9). The soil between the blocks and the plane counts as weight. Wall friction follows Table C3.11.5.9-1 unless another value is chosen.',
+    '**Infill:** 80 % of the infill inside the blocks counts against overturning (Art. 11.11.4.4). Sliding and bearing use its full weight.',
+    '**Leveling pad:** sliding is checked for the blocks on the pad and for the pad on the soil. Bearing is checked at the bottom of the pad, with the load spread through it.',
+    '**Joints:** every joint between courses is checked for sliding and for overturning or eccentricity. The interface shear is a_u + N tan λ_u from the manufacturer\'s ASTM D6916 tests. The defaults a_u = 0 and λ_u = 30° are placeholders, and a warning shows until they are replaced.',
+    '**Code modes:** AASHTO mode checks Strength I and Extreme Event I (Art. 11.11). IBC 2018 has no rules for this wall, so ACI / IBC mode uses the same analysis with service loads and the factors of safety of §1807.2.3.',
+    '**Drawings, Analysis diagram, 3D model, Report:** as for the mass-concrete gravity wall ([[go:man:gravity|gravity part]]), with the blocks, the pad and an elevation in running bond.',
+    '**Not checked:** global stability, settlement, block strength and handling, frost depth, drainage, corners and curves, and barriers, railings or vehicle collision. For a wall with geogrid use an MSE wall design.' ] } ] },
 
 { id: 'screen', title: 'The screen: inputs, results, check summary, phone', go: [['tab:overview', 'Overview tab']], blocks: [
   { h: 'Input panel' },
@@ -12527,7 +12704,7 @@ const RWMAN_PARTS = [
     '**The footing on piles under Extreme Event I / II** (the EE pile reactions are not applied to the heel and toe; a note asks for a hand check).',
     'Crack control of S4 (front face), K1 (key) and the heel bottom face; S4 is not designed in ACI mode.',
     'Cohesion (input shown only), frost depth, drainage (weep holes, drains, filters), joints and the wall length, corners and wall ends, construction stages, durability (exposure classes and cover requirements beyond the input covers), the barrier and its anchorage (only its yield-line capacity is checked).',
-    'Counterfort, MSE, sheet-pile and soldier-pile walls; gravity walls other than mass concrete (stone masonry, gabion, modular block); SI units.',
+    'Counterfort, MSE, sheet-pile and soldier-pile walls; gravity walls other than mass concrete and modular block (stone masonry, gabion); modular block walls with geogrid; SI units.',
     'The MassDOT provisions used (variable-height rule, collision on walls, heel top-steel rule) are cited by section from the MassDOT LRFD Bridge Manual, Hundredth Anniversary Edition.' ] } ] },
 
 { id: 'decisions', title: 'Appendix: design decisions and assumptions', go: [], blocks: [
