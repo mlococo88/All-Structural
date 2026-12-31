@@ -13,7 +13,7 @@ let o = await openPile(G);
 try {
   const app = () => o.p.evaluate(() => document.querySelector('#root').textContent), expand = async () => { await o.p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(q => /^Expand all$/.test(q.textContent.trim())); if (b) b.click(); }); await o.p.waitForTimeout(1000); };
   let t = await app(); assert.match(t, /Group ▦ S1 · P5/); assert.match(t, /Group ▦ S1 · P1 \(uplift\)/); ok('one case, two rows: compression and uplift');
-  await expand(); t = await app();
+  t = ''; for (const id of ['geo', 'struct', 'cap', 'group']) { await o.tab(id); await expand(); t += await app(); }   // PDSP: each on its own tab (the hidden print report that held them all is no longer on the page)
   assert.match(t, /5 listed piles, outer piles 6\.00 × 4\.00 ft apart \(x × y\), smallest spacing = 5\.1× .*\(36\.0 in, P1–P2\)/); assert.match(t, /Listed piles: the axial group checks use/); assert.match(t, /max\(30 in, 3D\).* provided 36\.0 in\./); assert.match(t, /most uplifted pile P1 \(-77\.5 kip\) in a second row/); ok('Module 11: listed layout, notes');
   assert.match(t, /Shear depth: h and de are the concrete above the pile head/); assert.match(t, /Ls = pile head above grade \+ design scour/); ok('Modules 05b and 07: assumptions stated');
   const r = await o.report(); assert.equal(r.bad, 0); assert.match(r.t, /5 listed piles, outer piles/); assert.match(r.t, /most uplifted pile P1/); assert.match(r.t, /Concrete above the pile head/); assert.match(r.t, /Column length\. /); assert.match(r.t, /Euler load/); assert.match(r.t, /Slenderness KL\/r \(unsupported length\)/); ok('Report: the same, worked');

@@ -25816,3 +25816,223 @@ index f77b051..f8c7b82 100644
 -  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report") return null;
 +  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report" || tab === "nomen") return null;
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDSP: faster input changes; chart height in the Report; 3D view in frame   [no formula, factor, unit or default changed; no computed result changes]
+Engineer, 2026-12-31: "Please go ahead" on the speed list.
+### What changed and where (anchor text in quotes)
+- **Numbers:** `pdNF(d)` keeps one `Intl.NumberFormat` per count of decimals, used by `fmt` and `latFmt`. `toLocaleString` made a new one at every call. Same text.
+- **Print report:** `PdPrintHost` puts the hidden `PrintReport` on the page only while the Report tab is shown or a print is being prepared (`pdrHold`, called by `pdrPrintPrep`; released at "afterprint"). Its two numbering effects are layout effects, so that a print prepared in one go has them.
+- **Charts:** `Plot` draws a chart on a hidden tab when the tab is shown (`late`, run by its ResizeObserver). The print report's charts are always drawn.
+- **Report chart height** (`pdrPlotImages`): a chart whose layout has no height was made 320 px high; it takes the height it is drawn at on the page (460 px for deflection, moment and shear).
+- **3D view** (`Group3D`, `pdThree`): three.js is loaded when a view is first opened (the head tag is gone; same address and version). Drawn on a change, a drag and a new width, no loop. The angle is kept when an input changes. Listeners are removed with the view. The camera distance is the bounding sphere's radius / sin 21° (half of the 42° field of view), so that nothing is cut off. Before: 1.15 × the largest side.
+- **p-y solver** (`pyDense`, `pyRowBegs`, `solvePyPile`): the first nonzero column of each row is known, so rows that are zero in the column being eliminated are passed over. Same pivots, order and operations. One matrix is cleared and used again.
+- **Reese sand** (`reeseTrig`, `reesePuTheory`): the angle terms are worked once per friction angle.
+- **Integral pile, Tier 2** (`iabNonlinearSolve`): the last 6 solves are kept by everything the solve reads (stiffness, width, displacement, length, scour, axial load, soil at every node). `iabNonlinearSolveRun` is the solve as before. The pushover curve (`sweep`) is solved when first read.
+### Check case
+| | Before | After |
+|---|---|---|
+| Input change to updated page: micropile / H-pile / integral abutment | 206–267 / 205–226 / 514–572 ms | 32–53 / 31–93 / 116–126 ms |
+| Elements on the page, micropile | 17,094 | 2,781 |
+| Starting micropile, Lateral graphs: y₀, M_max, V | 3.162 in, 53.4 kip·ft, −13.1 kip | the same |
+| Report, chart of deflection, moment and shear | 700 × 320 px | 700 × 460 px |
+### How checked
+120 random p-y cases, 14 full projects, and the Report and printed text of 7 projects, main against branch: identical (but for generated pattern ids, and in one project the on-screen section check boxes, which are not printed). New engine test `pile-solver-exact.test.mjs`, new smoke `pile-speed.mjs`; pile engine tests and pile smokes pass. `pile-group-cap` and `pile-library` adapted: they read the hidden print report.
+### Code
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index f8c7b82..c5a5710 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -16 +15,0 @@
+-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+@@ -1888 +1887,17 @@ function iabLayeredSoilAt(I, D_in, scour_in) {
+-function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_kip, soilAtOverride, Ipile, Dpy }) {
++/* PDSP (2026-12-31): the last solves are kept: an input that does not enter the solve (a name, a load factor of another check, the hand-off)
++   gives the same result without solving again. The key is all that the solve reads: the numbers it is given and the soil at every node and
++   at the depths of the p-y curves. The kept result is only read by the app. */
++const IAB_NL_KEPT = new Map();
++function iabNonlinearSolve(q) {
++  let key = null;
++  try {
++    const D = q.Dpy != null ? q.Dpy : q.sect.d, L = Math.max(q.pileLen_ft, 10) * 12, sc = Math.max(q.scour_ft || 0, 0) * 12, at = q.soilAtOverride || iabNonlinearSoil(q.soil, D, sc), Z = [];
++    for (let i = 0; i <= 150; i++) Z.push(at(i * (L / 150))); [1, 2.5, 5, 10, 20].forEach(m => Z.push(at(m * (D / 12) * 12)));
++    key = JSON.stringify([q.Ipile != null ? q.Ipile : q.sect.Iy, D, q.deltaT_in, q.pileLen_ft, q.scour_ft, q.axial_kip, Z], (k, v) => typeof v === "number" && !isFinite(v) ? String(v) : v);
++  } catch (e) { key = null; }
++  if (key != null && IAB_NL_KEPT.has(key)) return IAB_NL_KEPT.get(key);
++  const res = iabNonlinearSolveRun(q);
++  if (key != null) { IAB_NL_KEPT.set(key, res); if (IAB_NL_KEPT.size > 6) IAB_NL_KEPT.delete(IAB_NL_KEPT.keys().next().value); }
++  return res;
++}
++function iabNonlinearSolveRun({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_kip, soilAtOverride, Ipile, Dpy }) {
+@@ -1937 +1952 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  const sweep = (() => {
++  let swp = null; const sweepRun = () => {   // PDSP: 12 more solves, run when the curve is first read (its figure, the print report)
+@@ -1947 +1962 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  })();
++  };
+@@ -1972 +1987 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  return { ok: true, z, y: yv, M, V, p, pEq, Mmax_kipft: Mmax, Vmax_kip: Vmax, pmax_kipft: pmax, zMmax, zVmax, zDecay, yHead_in: best.y[0], Qhead_kip: Qfinal / 1000, D, sweep, curves, mobil };
++  return { ok: true, z, y: yv, M, V, p, pEq, Mmax_kipft: Mmax, Vmax_kip: Vmax, pmax_kipft: pmax, zMmax, zVmax, zDecay, yHead_in: best.y[0], Qhead_kip: Qfinal / 1000, D, get sweep() { return swp || (swp = sweepRun()); }, curves, mobil };
+@@ -2065 +2080 @@ function Plot({
+-  const ref = useRef(null);
++  const ref = useRef(null), late = useRef(null);
+@@ -2072,0 +2088,2 @@ function Plot({
++      // PDSP: a chart on a hidden tab is drawn when the tab is shown (the ResizeObserver below); the charts of the print report always
++      late.current = null; if (window.ResizeObserver && !ref.current.offsetParent && !ref.current.closest(".print-only")) { late.current = draw; return; }
+@@ -2087 +2104 @@ function Plot({
+-    const ro = new ResizeObserver(() => { const w = el.clientWidth; if (!(w > 0) || Math.abs(w - w0) < 1) return; w0 = w; cancelAnimationFrame(raf);
++    const ro = new ResizeObserver(() => { const w = el.clientWidth; if (w > 0 && late.current) late.current(); if (!(w > 0) || Math.abs(w - w0) < 1) return; w0 = w; cancelAnimationFrame(raf);
+@@ -2150,0 +2168,3 @@ const CLAY_KH_PRESETS = [{
++/* PDSP (2026-12-31): one number formatter per count of decimals, kept (toLocaleString makes a new one at every call: half the time of an input change) */
++const PD_NF = {};
++const pdNF = d => PD_NF[d] || (PD_NF[d] = new Intl.NumberFormat(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+@@ -2157,4 +2177 @@ const fmt = (x, d = 2) => {
+-  return x.toLocaleString(undefined, {
+-    minimumFractionDigits: d,
+-    maximumFractionDigits: d
+-  });
++  return pdNF(d).format(x);
+@@ -2577,0 +2595,7 @@ function reeseInterp(tab, zb) {
++const REESE_TRIG = new Map();   // PDSP (2026-12-31): the angle terms of a friction angle, worked once (same values: they were worked again at every node and iteration)
++function reeseTrig(phi) {
++  let t = REESE_TRIG.get(phi); if (t) return t;
++  const rad = phi * Math.PI / 180, alpha = rad / 2, beta = Math.PI / 4 + rad / 2, tb = Math.tan(beta);
++  t = { Ka: Math.pow(Math.tan(Math.PI / 4 - rad / 2), 2), tb, tbmf: Math.tan(beta - rad), tr: Math.tan(rad), sb: Math.sin(beta), ca: Math.cos(alpha), ta: Math.tan(alpha), tb8: Math.pow(tb, 8), tb4: Math.pow(tb, 4) };
++  if (REESE_TRIG.size > 200) REESE_TRIG.clear(); REESE_TRIG.set(phi, t); return t;
++}
+@@ -2581,4 +2605 @@ function reesePuTheory(ze, prm) {
+-  const rad = phi * Math.PI / 180;
+-  const alpha = rad / 2, beta = Math.PI / 4 + rad / 2;
+-  const K0 = 0.4, Ka = Math.pow(Math.tan(Math.PI / 4 - rad / 2), 2);
+-  const tb = Math.tan(beta), tbmf = Math.tan(beta - rad);
++  const K0 = 0.4, { Ka, tb, tbmf, tr, sb, ca, ta, tb8, tb4 } = reeseTrig(phi);   // alpha = phi/2, beta = 45 deg + phi/2: tr = tan(phi), sb = sin(beta), ca = cos(alpha), ta = tan(alpha), tb = tan(beta), tbmf = tan(beta - phi)
+@@ -2586,3 +2607,3 @@ function reesePuTheory(ze, prm) {
+-    (K0 * ze * Math.tan(rad) * Math.sin(beta)) / (tbmf * Math.cos(alpha)) +
+-    (tb / tbmf) * (D + ze * tb * Math.tan(alpha)) +
+-    K0 * ze * tb * (Math.tan(rad) * Math.sin(beta) - Math.tan(alpha))
++    (K0 * ze * tr * sb) / (tbmf * ca) +
++    (tb / tbmf) * (D + ze * tb * ta) +
++    K0 * ze * tb * (tr * sb - ta)
+@@ -2590 +2611 @@ function reesePuTheory(ze, prm) {
+-  const pd = Ka * D * gamma * ze * (Math.pow(tb, 8) - 1) + K0 * D * gamma * ze * Math.tan(rad) * Math.pow(tb, 4);
++  const pd = Ka * D * gamma * ze * (tb8 - 1) + K0 * D * gamma * ze * tr * tb4;
+@@ -2801 +2822,8 @@ function pyRowEnds(A) {
+-function pyDense(A, b) {
++/* PDSP (2026-12-31): the first nonzero column of each row too. A row that starts right of the column being eliminated has a zero there, so it
++   is passed over without being read; act: the rows below the pivot that are not. Same pivots, same order, same operations: identical results. */
++function pyRowBegs(A) {
++  const n = A.length, B = new Int32Array(n);
++  for (let r = 0; r < n; r++) { const a = A[r]; let c = 0; while (c < n && a[c] === 0) c++; B[r] = c; }
++  return B;
++}
++function pyDense(A, b, span) {   // span: { beg, end } of the rows when the caller knows them (they are changed here)
+@@ -2803 +2831 @@ function pyDense(A, b) {
+-  const end = pyRowEnds(A);
++  const end = span ? span.end : pyRowEnds(A), beg = span ? span.beg : pyRowBegs(A), act = new Int32Array(n);
+@@ -2805,2 +2833,2 @@ function pyDense(A, b) {
+-    let piv = col, mx = A[col][col]; if (mx < 0) mx = -mx;
+-    for (let r = col + 1; r < n; r++) { let v = A[r][col]; if (v === 0) continue; if (v < 0) v = -v; if (v > mx) { mx = v; piv = r; } }
++    let piv = col, mx = A[col][col], k = 0; if (mx < 0) mx = -mx;
++    for (let r = col + 1; r < n; r++) { if (beg[r] > col) continue; act[k++] = r; let v = A[r][col]; if (v === 0) continue; if (v < 0) v = -v; if (v > mx) { mx = v; piv = r; } }
+@@ -2808,4 +2836,4 @@ function pyDense(A, b) {
+-    if (piv !== col) { [A[piv], A[col]] = [A[col], A[piv]]; [b[piv], b[col]] = [b[col], b[piv]]; [end[piv], end[col]] = [end[col], end[piv]]; }
+-    const d = A[col][col], pr = A[col], e = end[col];
+-    for (let r = col + 1; r < n; r++) {
+-      const f = A[r][col] / d;
++    if (piv !== col) { [A[piv], A[col]] = [A[col], A[piv]]; [b[piv], b[col]] = [b[col], b[piv]]; [end[piv], end[col]] = [end[col], end[piv]]; [beg[piv], beg[col]] = [beg[col], beg[piv]]; }
++    const d = A[col][col], pr = A[col], e = end[col], bc = b[col];
++    for (let q = 0; q < k; q++) {
++      const r = act[q], Ar = A[r], f = Ar[col] / d;
+@@ -2813 +2840,0 @@ function pyDense(A, b) {
+-      const Ar = A[r];
+@@ -2816 +2843 @@ function pyDense(A, b) {
+-      b[r] -= f * b[col];
++      b[r] -= f * bc;
+@@ -2821,3 +2848,3 @@ function pyDense(A, b) {
+-    let s = b[r];
+-    for (let c = r + 1; c <= end[r]; c++) s -= A[r][c] * x[c];
+-    x[r] = s / A[r][r];
++    let s = b[r]; const Ar = A[r];
++    for (let c = r + 1, e = end[r]; c <= e; c++) s -= Ar[c] * x[c];
++    x[r] = s / Ar[r];
+@@ -3669 +3696,3 @@ function solvePyPile(input) {
+-  const history = [];
++  const history = [], AW = Array.from({ length: N }, () => new Float64Array(N)), h4 = Math.pow(h, 4);   // PDSP: one matrix, cleared for each iteration
++  // PDSP: first and last column of each row as filled below: node i (columns i to i + 4), then head rotation, head shear, tip moment, tip shear
++  const BEG = Int32Array.from({ length: N }, (q, r) => r <= n ? r : [1, 0, n + 1, n][r - n - 1]), END = Int32Array.from({ length: N }, (q, r) => r <= n ? r + 4 : [3, 4, n + 3, n + 4][r - n - 1]);
+@@ -3678 +3707 @@ function solvePyPile(input) {
+-      const A = Array.from({ length: N }, () => new Array(N).fill(0));
++      const A = AW; for (let r = 0; r < N; r++) A[r].fill(0);
+@@ -3685 +3714 @@ function solvePyPile(input) {
+-        A[row][IX(i)] += (a + 4 * c + e) - 2 * Qh2 + Es[i] * Math.pow(h, 4);
++        A[row][IX(i)] += (a + 4 * c + e) - 2 * Qh2 + Es[i] * h4;
+@@ -3717 +3746 @@ function solvePyPile(input) {
+-      const ySol = pyDense(A, b);
++      const ySol = pyDense(A, b, { beg: BEG.slice(), end: END.slice() });
+@@ -11592 +11621 @@ function PrintReport({
+-  useEffect(() => {
++  React.useLayoutEffect(() => {   // PDSP: layout effects, so that a print prepared in one go (pdrHold) has them
+@@ -11601 +11630 @@ function PrintReport({
+-  useEffect(() => {
++  React.useLayoutEffect(() => {
+@@ -14077 +14106 @@ function latFmt(x, d = 2) {
+-  return (r === 0 ? 0 : r).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
++  return pdNF(d).format(r === 0 ? 0 : r);
+@@ -14987,0 +15017,7 @@ function GroupCasesTable({ I }) {
++/* PDSP: three.js is loaded when a 3D view is first shown (it was loaded with the page, every time) */
++const PD_THREE = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
++let PD_THREE_P = null;
++function pdThree() {
++  if (window.THREE) return Promise.resolve(true);
++  return PD_THREE_P || (PD_THREE_P = new Promise(done => { const s = document.createElement("script"); s.src = PD_THREE; s.onload = () => done(!!window.THREE); s.onerror = () => { PD_THREE_P = null; s.remove(); done(false); }; document.head.appendChild(s); }));
++}
+@@ -14989 +15025,3 @@ function Group3D({ cap, g, I }) {
+-  const ref = React.useRef(null);
++  const ref = React.useRef(null), view = React.useRef({ az: Math.PI * 0.25, el: Math.PI * 0.30 });   // PDSP: the angle of view is kept when an input changes
++  const [lib, setLib] = React.useState(window.THREE ? 1 : 0);   // 0 loading, 1 ready, -1 not available
++  React.useEffect(() => { if (lib) return; let on = true; pdThree().then(ok => { if (on) setLib(ok ? 1 : -1); }); return () => { on = false; }; }, []);
+@@ -15120,2 +15158,3 @@ function Group3D({ cap, g, I }) {
+-    const fitR = Math.max(bsize.x, bsize.y, bsize.z, 1) * 1.15;
+-    let rot = { az: Math.PI * 0.25, el: Math.PI * 0.30 }, R2 = fitR;
++    // PDSP: far enough that the whole assembly is in view at every angle (its bounding sphere in the 42 deg field of view); before: 1.15 x the largest side, which cut off the cap and the near piles
++    const fitR = Math.max(bsize.length() / 2, 0.5) / Math.sin(21 * Math.PI / 180) / Math.min(1, W / H);
++    const rot = view.current, R2 = fitR;
+@@ -15134,7 +15173,9 @@ function Group3D({ cap, g, I }) {
+-    window.addEventListener("pointerup", () => { drag = false; dom.style.cursor = "grab"; });
+-    window.addEventListener("pointermove", e => { if (!drag) return; rot.az -= (e.clientX - lx) * 0.01; rot.el = Math.max(0.05, Math.min(1.4, rot.el + (e.clientY - ly) * 0.01)); lx = e.clientX; ly = e.clientY; place(); renderer.render(scene, cam); });
+-    let raf; function loop() { renderer.render(scene, cam); raf = requestAnimationFrame(loop); }
+-    loop();
+-    return () => { cancelAnimationFrame(raf); renderer.dispose(); if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement); };
+-  }, [cap, g, I && I.capL, I && I.capW, I && I.capThk, I && I.capCx, I && I.capCy, I && I.stemEnable, I && I.stemWx, I && I.stemWy, I && I.stemH, I && I.stemX, I && I.stemY, I && I.dlFactor]);
+-  if (typeof THREE === "undefined") return /*#__PURE__*/React.createElement("div", { className: "text-[10px] text-slate-400 p-4" }, "3D view requires WebGL (three.js).");
++    const gone = new AbortController(), sig = { signal: gone.signal };   // PDSP: removed with the view
++    window.addEventListener("pointerup", () => { drag = false; dom.style.cursor = "grab"; }, sig);
++    window.addEventListener("pointermove", e => { if (!drag) return; rot.az -= (e.clientX - lx) * 0.01; rot.el = Math.max(0.05, Math.min(1.4, rot.el + (e.clientY - ly) * 0.01)); lx = e.clientX; ly = e.clientY; place(); renderer.render(scene, cam); }, sig);
++    // PDSP: drawn once, on a drag, and when the view takes another width or is shown again (it was drawn 60 times a second, also while hidden)
++    let w0 = W; renderer.render(scene, cam);
++    const ro = window.ResizeObserver ? new ResizeObserver(() => { const w = host.clientWidth; if (!(w > 0)) return; if (w !== w0) { w0 = w; cam.aspect = w / H; cam.updateProjectionMatrix(); renderer.setSize(w, H); } renderer.render(scene, cam); }) : null; if (ro) ro.observe(host);
++    return () => { gone.abort(); if (ro) ro.disconnect(); renderer.dispose(); if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement); };
++  }, [cap, g, I && I.capL, I && I.capW, I && I.capThk, I && I.capCx, I && I.capCy, I && I.stemEnable, I && I.stemWx, I && I.stemWy, I && I.stemH, I && I.stemX, I && I.stemY, I && I.dlFactor, lib]);
++  if (typeof THREE === "undefined") return /*#__PURE__*/React.createElement("div", { className: "text-[10px] text-slate-400 p-4" }, lib < 0 ? "The 3D view needs three.js (internet access) and WebGL." : "Loading the 3D view\u2026");
+@@ -17015,0 +17057,8 @@ function pdrItem(scope, list, opt) {
++/* PDSP (2026-12-31): the hidden PrintReport (up to three quarters of the page's elements) is on the page only while the Report tab is shown or a
++   print is being prepared (pdrHold); it was built again at every input change on every tab. */
++const PDRH = { want: false, subs: new Set() }, pdrHoldSub = f => { PDRH.subs.add(f); return () => PDRH.subs.delete(f); };
++function pdrHold(on) { if (PDRH.want === on) return; PDRH.want = on; const f = () => PDRH.subs.forEach(g => g()); if (on) ReactDOM.flushSync(f); else f(); }
++function PdPrintHost(props) {
++  const tab = React.useSyncExternalStore(pdSubSub, () => PDSUB.tab), want = React.useSyncExternalStore(pdrHoldSub, () => PDRH.want);
++  return want || tab === "report" ? React.createElement(PrintReport, props) : null;
++}
+@@ -17516 +17565 @@ async function pdrPlotImages(root) {
+-  for (let i = 0; i < ds.length; i++) { const d = ds[i]; try { if (d.data && d.layout) out[i] = await Plotly.toImage({ data: d.data, layout: Object.assign({}, d.layout, { width: 700 }) }, { format: "svg", width: 700, height: (d.layout && d.layout.height) || 320 }); } catch (e) { /* chart left out */ } }
++  for (let i = 0; i < ds.length; i++) { const d = ds[i]; try { if (d.data && d.layout) out[i] = await Plotly.toImage({ data: d.data, layout: Object.assign({}, d.layout, { width: 700 }) }, { format: "svg", width: 700, height: (d.layout && d.layout.height) || parseFloat(d.style.height) || 320 }); } catch (e) { /* chart left out */ } }
+@@ -17658 +17707 @@ function pdrPrintPrep() {
+-  const act = main.getAttribute("data-otab-active");
++  const act = main.getAttribute("data-otab-active"); pdrHold(true);   // PDSP
+@@ -17671 +17720 @@ async function pdrPrintAny() {
+-window.addEventListener("afterprint", () => { const b = PDRP.back; PDRP.back = null; const main = document.querySelector(".app-shell .main-col"); if (b && main) main.setAttribute("data-otab-active", b); });
++window.addEventListener("afterprint", () => { pdrHold(false); const b = PDRP.back; PDRP.back = null; const main = document.querySelector(".app-shell .main-col"); if (b && main) main.setAttribute("data-otab-active", b); });
+@@ -19488 +19537 @@ function App() {
+-    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PrintReport, {
++    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PdPrintHost, {   // PDSP
+```
