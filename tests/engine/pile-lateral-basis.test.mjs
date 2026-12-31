@@ -103,7 +103,7 @@ test('PDPW: a close pile group solved with a p-multiplier of 1.00 gives a note; 
 });
 
 test('Notes: load notes of an older project, the case-table basis', () => {
-  const N = o => { P.mergeSavedInputs(JSON.parse(JSON.stringify({ pdaRev: 9, hpPhiRev: 2, ...o }))); return [...P.notes()].filter(t => /2026-12-31/.test(t)); };
+  const N = o => { P.mergeSavedInputs(JSON.parse(JSON.stringify({ pdaRev: 9, hpPhiRev: 2, ...o }))); return [...P.notes()].filter(t => /2026-12-31/.test(t) && /^(Linear estimate|Design scour|"Run all cases")/.test(t)); };
   assert.equal(N({ lateralSource: 'solver', Mmax: 17.5 }).length, 1); assert.match(N({ lateralSource: 'solver', Mmax: 17.5 })[0], /typed M_max \(17\.5 kip/); assert.equal(N({ lateralSource: 'py', scourDepth: 5 }).length, 1);
   assert.equal(N({ lateralSource: 'py' }).length, 0); assert.equal(N({ lateralSource: 'solver', pdaRev: 10 }).length, 0); assert.equal(N({ lateralSource: 'input', loadCases: [{ name: 'a', type: 'service', STL: 1 }] }).length, 1);
   assert.match(P.caseBasisNote({ lateralSource: 'input', Mmax: 44 }, [{ type: 'service' }]), /service cases are not checked/); assert.equal(P.caseBasisNote({ lateralSource: 'py' }, [{ type: 'service' }]), ''); assert.match(P.caseBasisNote({ lateralSource: 'py' }, [{ type: 'strength' }]), /No service case/);
