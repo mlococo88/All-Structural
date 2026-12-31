@@ -86,3 +86,11 @@ test('permanent wall, allowable stress: 0.55 Fy, or AISC when chosen; no change 
   const c = cap('soldier'), d = cap('soldier', P => { P.crit.fbPerm = 'aisc'; }); near(c.M, 245.2, 0.1, 'HP14X73, 0.55 Fy'); assert.ok(d.M > c.M && !d.b && c.b);
   assert.ok(!cap('sheet', P => { P.use = 'temp'; }).b && !cap('sheet', P => { P.basis = 'lrfd'; }).b); near(cap('sheet', P => { P.crit.omB = 2; }).M, 50 * 33.5 / 24, 1e-6, 'the smaller governs');
 });
+
+test('cohesion with a friction angle: a caution, and the load stays; an earthquake with no Mononobe-Okabe solution says so', () => {
+  for (const k of KINDS) { const M = of(k), run = f => { const P = M.defaults(); f(P); return D.run(P); }, a = run(() => {}), b = run(P => P.soil.layers.forEach(l => { l.c = 2000; }));
+    assert.equal(a.cautions.length, 0); assert.match(b.cautions[0], /cohesion/); assert.ok(b.lv[0].R > 0.7 * a.lv[0].R, `${k}: ${b.lv[0].R} vs ${a.lv[0].R}`);
+    const q = P => { P.use = 'perm'; P.eq.on = true; P.eq.kh = 0.2; P.geom.beta = 20; }, c = run(q), d = run(P => { q(P); P.eq.Kae = 0.7; });
+    assert.match(c.checks[0].label, /^Earthquake: the Mononobe-Okabe formula has no solution/); assert.equal(c.checks[0].ok, false); assert.doesNotMatch(d.checks[0].label, /Earthquake/); assert.ok(!c.press.steps.some(s => typeof s.value === 'number' && Number.isNaN(s.value)));
+    assert.ok(!run(P => { P.use = 'perm'; }).press.steps.some(s => s.id === 'pr.th'), 'no earthquake steps when it is off'); }
+});
