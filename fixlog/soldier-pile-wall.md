@@ -74,3 +74,28 @@ Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.
 - `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
 
 **Open items:** `pending/soldier-pile-wall.md`.
+
+## 2026-12-31 — PR #2317: https://github.com/mlococo88/All-Structural/pull/2317 — [CALC] least active pressure for sand with cohesion; earthquake message on a steep slope
+**Engineer decision (2026-12-31):** a drained layer with cohesion gets the least active pressure of clay, with a warning on screen.
+
+### 1. Drained layer with cohesion (`shared/shoring-soil.js`, `side`)
+- **Problem:** cohesion could take away nearly the whole active pressure with no warning. Start example of the sheet pile app with c = 500 psf: anchor load 17.2 kip, embedment 0.56 ft, against 79.1 kip and 9.35 ft with no cohesion.
+- **Before:** `EH = max(0, K_a σ'v − 2c√K_a)`.
+- **After:** `EH = max(0, K_a σ'v − 2c√K_a, p_min)` with `p_min = min(max(0.25σ'v, 0.035z), K_a σ'v)`. The least pressure is not taken above the pressure with no cohesion. The switch on the Soil tab (`soil.clayMin`) now covers these layers too.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 3.11.5.6 gives the least pressure for clay. Using it for a drained layer with cohesion is the engineer's decision.
+- **Check case:** φ 30°, γ 120 pcf, c 500 psf, at 10 ft: σ'v = 1.2 ksf; 0.333(1.2) − 2(0.5)(0.577) = −0.177; p_min = max(0.300, 0.350) = 0.350 ≤ 0.400. **Before 0, after 0.350 ksf.** The start example with c = 500 psf: anchor 17.2 → 62.1 kip, embedment 0.56 → 4.18 ft. With c = 0 nothing changes.
+- A caution names the layers and their cohesion, above every result tab and in the report. It does not change the result of the checks.
+- The Pressures tab now works the formula, the least pressure and the value used as three steps (clay as well).
+
+### 2. Earthquake with no Mononobe-Okabe solution (`shared/shoring-design.js`, `run`, `pressures`)
+- **Problem:** where φ < θ + β the formula has no solution. The wall failed, as it should, but with "The passive resistance never balances the load". The steps showed no number.
+- **After:** "Earthquake: the Mononobe-Okabe formula has no solution, because a friction angle is less than θ + β". A coefficient K_AE from a limit equilibrium analysis can be entered (Loads tab, new field `eq.Kae`, blank by default): ΔK = K_AE(1 − k_v) − K_A cos δ.
+- **Governing provision:** AASHTO LRFD 10th Ed. Art. 11.6.5.3 and Appendix A11.
+- **Check case:** k_h 0.2, slope 20°: θ = arctan 0.2 = 11.3°, θ + β = 31.3° > φ = 30°. With K_AE = 0.7 entered: ΔK = 0.7 − K_A(θ = 0).
+
+### 3. Earthquake steps when it is off
+- **Problem:** the Pressures tab showed the earthquake steps with k_h = 0.1 while the earthquake was switched off. They were not used in any result.
+- **After:** the steps are shown only when the earthquake is on.
+
+**How verified:** `node tests/engine/run.mjs shoring` (new tests in `shoring-soil.test.mjs` and `shoring-app.test.mjs`; the published examples have no cohesion and did not change); `node tests/smoke/shoring-walls.mjs`.
+**Saved data:** one new field with a default, `eq.Kae` (null). Older projects load unchanged. **Other copies:** none.

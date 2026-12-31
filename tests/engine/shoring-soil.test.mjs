@@ -63,3 +63,15 @@ test('apparent pressure: the areas and the ordinates', () => {
 test('earthquake: the increment over the static active pressure, spread over H', () => {
   const m = S.model({ layers: [sand(50, 30, 120, 125)], H: 20, zt: 40, eq: { kh: 0.2, kv: 0 } }); near(total(S.profile(m), 'EQ')[0], (0.4733 - 1 / 3) * 0.12 * 400 / 2, 0.005, 'dP = 3.36 kip/ft'); near(S.side(m, 21).EQ, 0, 1e-12, 'none below the excavation');
 });
+
+test('least active pressure of a drained layer with cohesion: as clay, but not above Ka sv', () => {
+  // phi 30, 120 pcf, c 500 at 10 ft: sv 1.2, raw 0.4 - 2(0.5)(0.5774) = -0.1774; least max(0.25 x 1.2, 0.035 x 10) = 0.35, under Ka sv = 0.4: 0.35 is used
+  const L = c => [{ name: 's', t: 50, kind: 'sand', g: 120, gs: 125, phi: 30, c, su: 0, da: 0, dp: 0, Ka: null, Kp: null }], at = (c, on) => S.side(S.model({ layers: L(c), H: 20, zt: 30, clayMin: on }), 10, true);
+  near(at(500).raw, -0.17735, 1e-5, 'raw'); near(at(500).EH, 0.35, 1e-9, 'least'); near(at(500, false).EH, 0, 1e-9, 'switched off'); near(at(10).EH, 0.4 - 0.02 * Math.sqrt(1 / 3), 1e-9, 'a little cohesion: the formula'); near(at(0).EH, 0.4, 1e-9, 'none');
+  const d = [{ ...L(5)[0], phi: 40 }], q = S.side(S.model({ layers: d, H: 20, zt: 30 }), 10, true); near(q.EH, S.kaRankine(40) * 1.2, 1e-9, 'never above the pressure without cohesion');
+});
+
+test('earthquake: a coefficient from another analysis in place of Mononobe-Okabe', () => {
+  const o = { layers: [{ name: 's', t: 50, kind: 'sand', g: 120, gs: 125, phi: 30, c: 0, su: 0, da: 0, dp: 0, Ka: null, Kp: null }], H: 20, zt: 30, opt: { beta: 20 } }, a = S.model({ ...o, eq: { kh: 0.2, kv: 0 } }), b = S.model({ ...o, eq: { kh: 0.2, kv: 0, Kae: 0.7 } });
+  assert.ok(!a.eq.ok && b.eq.ok); near(b.eq.dK, 0.7 - S.kae(30, 0, 20, 0, 0), 1e-9, 'dK'); near(b.eq.dP, b.eq.dK * 0.12 * 400 / 2, 1e-9, 'dP');
+});

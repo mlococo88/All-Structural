@@ -35,7 +35,7 @@
       soil: { layers: [layer({ name: 'Fill, medium sand', t: 8, g: 120, gs: 125, phi: 30 }), layer({ name: 'Dense sand', t: 40, g: 125, gs: 130, phi: 34 })], ka: 'rankine', kp: 'rankine', clayMin: true, ign: 0 },
       water: { on: false, zr: 12, zf: null, flow: 'none' },
       sur: { qD: 0, qL: 250, local: [] },
-      eq: { on: false, kh: 0.1, kv: 0 },
+      eq: { on: false, kh: 0.1, kv: 0, Kae: null },   // Kae: horizontal active coefficient with the earthquake from another analysis, null: Mononobe-Okabe
       method: { one: 'free', app: 'auto', coef: 0.3, sub: null, d: 0, inc: 1.2, inc1: 1.0 },   // one support: 'free' | 'app' (apparent pressure); app: soil of the apparent diagram 'auto' | 'sand' | 'stiff' | 'soft'
       sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20 })],
       De: 10,                              // embedment provided (ft)
