@@ -23428,3 +23428,2611 @@ Engineer, 2026-12-24: "go with your recommendations on all three" (the two quest
 - **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
 - This page redraws a field shortly after a key: without the hold in the script (`hold()`), `1 3/4` came out as 13/4 = 3.25.
 - No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i ([#2326](https://github.com/mlococo88/All-Structural/pull/2326)) — Lateral analysis: linear estimate, scour ground line, fixity layer, LPILE soil read-out
+
+Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes, with the scour default proposed there). Provisions are AASHTO LRFD 10th Ed.; FHWA GEC 9 is FHWA-HIF-18-031. Tests: `tests/engine/pile-lateral-basis.test.mjs`, `tests/smoke/pile-lateral-basis.mjs`. Results of a project on the p-y analysis without scour do not change (one new note for a group with p-multiplier 1.00).
+
+**PDLE — "Linear estimate": the checks use the moment it calculates**   [calc change] [MORE conservative in most cases]
+- **Where:** `solveLateral`, `linSolve` / `solved` / `analysisDepth` / `linEIft` (App), `rOptsFor` (`pyMmax`, `linear`), `runAllCases` (`useLin`), `belowTipDemand`, `caseBasisNote`, `linNote`.
+- **Before:** the checks used the typed M_max (default 17.5 kip·ft); the calculated one needed the button "Use … as Mmax". "Run all cases" gave every row the typed moment and no deflection, so each service row passed. The solution started at grade: the deflection was the one at grade, a fixed head sat at grade whatever the stickup, the head moment of the load case and K_θ were left out. An H-pile was solved with the EI of the micropile casing. The uncased check never read the linear profile (`Array.isArray` of a Float64Array is false) and used the moment at the tip.
+- **After:** M_max, V_max, the head deflection and the moment below the casing tip of the linear solution go into the checks. Each case is solved at its own V and M_head. The model starts at the pile head (ghost nodes: free, spring or fixed head), uses the H-pile's own EI about the selected axis, and runs 10 characteristic lengths of the soil at the scour line, not below the toe. The first soil node counts for the part of it below the ground line. Not in it: P-Δ, soil yielding, group p-multipliers (stated in Module 02, the case table, the report and the hand-off).
+- **Typed M_max:** a service row is "not checked" instead of PASS, because a typed moment gives no deflection. The case table says that the same moment is used in every case, and says so when no service case is listed.
+- **Provision:** 10.7.2.4 (lateral analysis of piles), 10.5.2.1 (service limit state deflection); beam on elastic foundation, closed forms of Hetényi.
+- **Check case:** HP12×53 strong axis, EI = 29000(393.0)/144 = 79,146 kip·ft², clay k_h 150 kip/ft², fixed head, V 20 kip, P 100 kip. λ = (150/(4 × 79146))^¼ = 0.1475 /ft. M = V/(2λ) = 20/0.2951 = **67.8 kip·ft** (tool 67.77); y_0 = Vλ/k = 20(0.1475)/150 = 0.0197 ft = **0.236 in** (tool 0.236). M used by the checks: **17.5 → 67.8 kip·ft**; combined ratio **0.25 → 0.43**.
+
+**PDSL — design scour lowers the ground line of the lateral analysis**   [calc change, only with a design scour] [MORE conservative]
+- **Where:** `scourDatumFt`, `scourNote`; `buildPySetup` (`zGL`); `subgradeAt` / `solveLateral` (`datum`); check box "Local scour only: keep the overburden in the lateral analysis" under the scour depth (`scourKeepOB`, saved only when set).
+- **Before:** the springs above the scour depth were removed, but the soil below kept the depth and overburden of the original grade. **After:** the layers above the scour line are dropped and the depths of the p-y curves (and n_h z) start at the scour line. Box ticked: as before, for a narrow local scour hole.
+- **Provision:** 2.6.4.4.2 (streambed material above the total scour line is taken as removed), 10.7.3.6; GEC 9 Sec. 6.7.5.
+- **Check case:** HP12×53, sand φ 32°, k 60 pci, γ 60 pcf, scour 10 ft, embedment 70 ft, P 100 kip. It has to equal the same pile with a 10 ft stickup and 60 ft of embedment. Free head, V 5 kip: **60.2 → 80.0 kip·ft** (stickup model 80.0). Fixed head, V 10 kip: **74.5 → 99.3 kip·ft** (stickup model 99.3).
+- Not changed: the axial resistance (no side resistance above the scour line, as before; C_N of the SPT method stays at the overburden of the boring), the integral-abutment mode.
+- Also: soil above the first layer top (a profile that does not start at 0) takes the first layer; before, the last one.
+
+**PDSL — Davisson depth to fixity: the soil at the scour line**   [calc change, only with scour or an added unsupported length] [either way]
+- **Where:** `computeAll`, Module 10 (`zBr`, `bklLyr`, `soilLayerAt`). **Before:** the top layer, also when the scour removes it. **After:** the layer at the depth where the soil starts to brace the pile, named in the module and the report.
+- **Provision:** 10.7.3.13.4, Eqs. C10.7.3.13.4-1 and -2.
+- **Check case:** HP14×89, scour 10 ft through dense sand (n_h 100) onto soft clay S_u 0.40 ksf: E_s = 0.465(0.40)(144) = 26.8 kip/ft² instead of n_h: φP_n **280 → 196 kip**, KL/r 118 → 142 (> 120, not satisfied).
+
+**PDLS — "Update app inputs to match LPILE run": the soil strengths are read too**   [calc change on that button] [either way]
+- **Where:** `extractLpileInputs` (`soilFull`), `lpMapLayers`, `parseLP13O(text, soilOnly)`, `syncAllLpileFields`. **Before:** only the type and top of each layer were set; every strength fell back to a default (s_u 1000 psf, φ 32°, 120 pcf), and the depth was counted from the pile head. **After:** unit weight, strength, k and ε50 of the report, depth from the ground surface. When they can't be read, or a layer has a model this tool lacks, the soil is not changed and the panel says so. The rows it sets are listed under the button.
+- The LPILE file import had a related fault: a skipped layer moved every layer below it up. Fixed in `lpMapLayers`.
+- **Check case:** soft clay s_u 400 psf, P 60 kip, V 4 kip: M 37.3 kip·ft. After the button: before **24.0** (s_u 1000), now **37.3 kip·ft**.
+
+**PDE5 — ε50 when the LPILE file has 0**   [calc change on import] [MORE conservative for soft clay]
+- **Where:** `eps50Default`, `parseLP12D`, `parseLP13O`. **Before:** 0.005 for every clay (0.01 for soft clay in the .lp12d reader). **After:** 0.02 for s_u < 500 psf, 0.01 < 1000, 0.007 < 2000, 0.005 < 4000, else 0.004, with the value stated in the import list.
+- **Provision:** Matlock (1970), Reese et al. (1975); GEC 9 Table A-2 for stiff clays (0.007, 0.005, 0.004) and its example with 0.02 for s_u 300 psf.
+- **Check case:** s_u 400 psf, D 12 in: y_50 = 2.5 ε50 D = 2.5(0.005)(12) = 0.15 in → 2.5(0.02)(12) = 0.60 in.
+
+**PDPW — note for a close group solved with p-multiplier 1.00**   [message only]
+- `computeAll`: a group with s/B < 8, p-y analysis, automatic row factors off and the p-multiplier at 1.00 gets a note with the row factors of 10.7.2.4. Example: 3B: 0.80, 0.40, 0.30.
+
+- **Saved data:** one optional field, `scourKeepOB`. `pdaRev` 10 marks that the load notes for older projects (linear estimate, scour, typed M_max with service cases) were shown. Hand-off `bridgeSuite.v1` pile results: `py.source` can be `"linear"`, `checks.pass` can be `null` (HANDOFF.md §4.10); both receivers read neither as an error.
+- **How verified:** the hand cases above in Node and on the live page; the full result object of ten p-y and typed-M_max cases against the version before (p-y: identical but for the new note and labels); the pile engine and smoke tests.
+- **Other copies:** none.
+- **Exact code** (`git diff -U0`; "-" before, "+" after):
+
+```diff
+@@ -1474,0 +1475,2 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
++    if(I.lateralSource==='solver') out.warn.push('The per-case moments and deflections are from the linear estimate (no axial load effect, no soil yielding, no group p-multipliers), not from the p-y analysis.');   // PDLE
++    if(I.lateralSource==='input') out.warn.push('The per-case moment is the typed M_max ('+rn(I.Mmax,1)+' kip-ft), the same in every case.');
+@@ -1478 +1480 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        py:{ source:py? 'p-y' : 'entered', ok:!x.noConv && isNum(x.Mmax), Mmax:rn(x.Mmax), zMmax:rn(x.zMmax), y0:rn(x.y0,4), rot0:rn(x.rot0,6), zFix:rn(x.zFix),
++        py:{ source:py? 'p-y' : I.lateralSource==='solver'? 'linear' : 'entered', ok:!x.noConv && isNum(x.Mmax), Mmax:rn(x.Mmax), zMmax:rn(x.zMmax), y0:rn(x.y0,4), rot0:rn(x.rot0,6), zFix:rn(x.zFix),
+@@ -1480 +1482 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        checks:{ geo:rn(x.geoR,4), flex:rn(x.flexR,4), comb:rn(x.combR,4), buck:rn(x.buckR,4), ten:rn(x.tenR,4), svc:rn(x.svcR,4), pass:!!x.pass } }); });
++        checks:{ geo:rn(x.geoR,4), flex:rn(x.flexR,4), comb:rn(x.combR,4), buck:rn(x.buckR,4), ten:rn(x.tenR,4), svc:rn(x.svcR,4), pass:x.pass==null? null : !!x.pass } }); });   // PDLE: null = not checked
+@@ -1509,0 +1512 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
++        (I.lateralSource==='solver'? 'Per-case lateral results are from the linear estimate (py.source "linear"); the p-y wording below does not apply to them. ' : I.lateralSource==='input'? 'The per-case M_max is the typed value (py.source "entered"); the p-y wording below does not apply to it. ' : '')+   // PDLE
+@@ -4481 +4484 @@ function belowTipDemand(I, pyR, solved, lp) {
+-  if (solved && Array.isArray(solved.M) && solved.M.length && solved.dz > 0) {
++  if (solved && solved.M && solved.M.length && solved.dz > 0) {   // PDLE: solved.M is a Float64Array (Array.isArray was never true: the tip moment was used)
+@@ -4483 +4486 @@ function belowTipDemand(I, pyR, solved, lp) {
+-    const i0 = Math.min(Math.max(Math.round(tipBelow / solved.dz), 0), solved.M.length - 1);
++    const i0 = Math.min(Math.max(Math.round((tipBelow - (solved.z ? solved.z[0] : 0)) / solved.dz), 0), solved.M.length - 1);
+@@ -4746 +4749,2 @@ function computeAll(I, opts = {}) {
+-  // that mode is active (opts.pyMmax); otherwise the input (LPILE) value.
++  // that mode is active (opts.pyMmax), and the linear estimate's in that mode (PDLE, 2026-12-31;
++  // before: the typed Mmax was used there); otherwise the input (LPILE) value.
+@@ -4749 +4753 @@ function computeAll(I, opts = {}) {
+-  R.MmaxSource = (opts.pyMmax != null && isFinite(opts.pyMmax)) ? "py" : (I.lateralSource === "input" ? "input" : "linear");
++  R.MmaxSource = I.lateralSource === "solver" ? "linear" : (opts.pyMmax != null && isFinite(opts.pyMmax)) ? "py" : (I.lateralSource === "input" ? "input" : "linear");   // PDLE: pyMmax also carries the linear estimate's moment
+@@ -4753,0 +4758,7 @@ function computeAll(I, opts = {}) {
++  R.linear = opts.linear || null;   // PDLE: the linear estimate's own results (display and report)
++  // PDPW (2026-12-31): pile group solved with no group reduction of the p-y curves (AASHTO LRFD 10th Ed. 10.7.2.4)
++  if (I.groupEnable && I.pileType !== "iab" && I.lateralSource === "py" && !groupPmAutoOn(I) && (I.pyPM || 1) > 0.999) {
++    const pt = groupPmTable(I);
++    if (pt.s_dia < 8 && pt.rows.some(q => q.fm < 0.995)) inputNotes.push("Pile group at " + fmt(pt.s_dia, 1) + "B: the p-y analysis uses the p-multiplier 1.00, so the moment and deflection are those of a single pile. The group p-multipliers here are "
++      + pt.rows.slice(0, 4).map(q => fmt(q.fm, 2)).join(", ") + (pt.rows.length > 4 ? ", \u2026" : "") + " (row 1 first; AASHTO LRFD 10th Ed. 10.7.2.4). Tick \"Apply group p-multipliers automatically\" in Module 02, or enter your own p-multiplier.");
++  }
+@@ -5286 +5297 @@ function computeAll(I, opts = {}) {
+-  let bklSoilIsSand, bklStiff, bklSoilSrc, bklSu = null, bklKhLayer = null;
++  let bklSoilIsSand, bklStiff, bklSoilSrc, bklSu = null, bklKhLayer = null, bklLyr = "top layer";
+@@ -5289 +5300,5 @@ function computeAll(I, opts = {}) {
+-    const top = [...bklLayers].sort((a, b) => (a.topDepth || 0) - (b.topDepth || 0))[0];
++    // PDSL (2026-12-31): the layer that starts to brace the pile: at the design scour, or at the bottom of an added unsupported length below grade.
++    // Before: always the top layer, also when the scour removes it.
++    const zBr = Math.max(I.scourDepth || 0, (I.LuFree || 0) - Math.max(I.solverFree || 0, 0), 0);
++    const top = soilLayerAt(bklLayers, zBr);
++    bklLyr = zBr > 0 ? "layer at " + fmt(zBr, 1) + " ft below grade" : "top layer";
+@@ -5292 +5307 @@ function computeAll(I, opts = {}) {
+-    bklSoilSrc = "layered profile (top layer: " + (top.type || "sand") + ")";
++    bklSoilSrc = "layered profile (" + bklLyr + ": " + (top.type || "sand") + ")";
+@@ -5303,2 +5318,2 @@ function computeAll(I, opts = {}) {
+-      bklSoilSrc += " \u2014 \u26a0 top layer has no " + (bklSoilIsSand ? "n_h" : "k_h") + "; default " + bklStiff + " used";
+-      inputNotes.push("Davisson fixity: the top soil layer has no " + (bklSoilIsSand ? "n_h" : "k_h") + " value, so the default " + (bklSoilIsSand ? "n_h = 60" : "k_h = 150") + " was used. Re-enter it in the soil profile if the buckling check matters.");
++      bklSoilSrc += " \u2014 \u26a0 " + bklLyr + " has no " + (bklSoilIsSand ? "n_h" : "k_h") + "; default " + bklStiff + " used";
++      inputNotes.push("Davisson fixity: the " + bklLyr + " of the soil profile has no " + (bklSoilIsSand ? "n_h" : "k_h") + " value, so the default " + (bklSoilIsSand ? "n_h = 60" : "k_h = 150") + " was used. Re-enter it in the soil profile if the buckling check matters.");
+@@ -5600 +5615 @@ function computeAll(I, opts = {}) {
+-    bklSoilSrc,
++    bklSoilSrc, bklLyr,
+@@ -6765 +6780 @@ function gaussSolve(A, b, N) {
+-function subgradeAt(d, layers, fallback) {
++function subgradeAt(d, layers, fallback, datum = 0) {   // PDSL: datum = the depth n_h z starts from
+@@ -6767 +6782 @@ function subgradeAt(d, layers, fallback) {
+-    return fallback.soilType === "cohesionless" ? fallback.nh * d : fallback.kh;
++    return fallback.soilType === "cohesionless" ? fallback.nh * Math.max(d - datum, 0) : fallback.kh;
+@@ -6774 +6789,29 @@ function subgradeAt(d, layers, fallback) {
+-  return L.type === "sand" ? (L.nh || 0) * d : L.kh || 0;
++  return L.type === "sand" ? (L.nh || 0) * Math.max(d - datum, 0) : L.kh || 0;
++}
++// PDSL (2026-12-31): the soil layer at depth d below the original grade (the top layer above every layer top)
++function soilLayerAt(layers, d) {
++  const s = [...layers].sort((a, b) => (a.topDepth || 0) - (b.topDepth || 0));
++  let L = s[0];
++  for (const t of s) { if ((t.topDepth || 0) <= d + 1e-9) L = t; else break; }
++  return L;
++}
++// PDSL: the toe below grade (ft), as the p-y model has it: H-pile = the embedded length; micropile = casing + bond below the head, less the stickup
++function pileToeFt(I) {
++  const e = I.solverFree || 0;
++  return (I.pileType === "hpile" ? Math.max(Math.max(I.solverLembed || 30, 5) + e, 5) : Math.max((I.Lcased - I.Lplunge) + I.LbProvided, I.Lcased + 1)) - e;
++}
++// PDSL: with a design scour the ground line is lowered to the scour depth (soil depths and overburden start there), unless the saved box keeps the
++// overburden (narrow local scour). Returns the depth of the ground line below the original grade (ft).
++function scourDatumFt(I) { return I.scourKeepOB ? 0 : Math.max(I.scourDepth || 0, 0); }
++function scourNote(I) {
++  const s = Math.max(I.scourDepth || 0, 0);
++  if (!(s > 0) || I.pileType === "iab") return "";
++  if (I.lateralSource === "input") return "Design scour " + fmt(s, 1) + " ft: the typed M_max has to come from an LPILE model with the ground line at the scour depth.";
++  return "Design scour " + fmt(s, 1) + " ft: " + (I.scourKeepOB
++    ? "the soil above the scour line gives no resistance, but the soil depths and overburden below it are still measured from the original grade (box ticked: narrow local scour hole)."
++    : "the ground line of the lateral analysis is lowered to the scour depth. The soil above it is taken as removed: it gives no resistance, and the soil depths and overburden below are measured from the scour line (AASHTO LRFD 10th Ed. 2.6.4.4.2; FHWA-HIF-18-031 Sec. 6.7.5).");
++}
++// PDLE: the assumptions of the linear estimate (Module 02 and the report)
++function linNote(I) {
++  return "Linear estimate: beam on linear springs (" + (I.solverLayered ? "n_h z or k_h of each layer" : I.solverSoil === "cohesionless" ? "n_h z" : "k_h") + "), elastic section. Its maximum moment and head deflection go into the checks. Not in it: the axial load (P-\u0394), soil yielding"
++    + (I.groupEnable ? ", and the group p-multipliers (the pile is solved as a single pile)" : "") + ". It is for preliminary sizing: use the p-y analysis or LPILE for the final design.";
+@@ -6778,0 +6822,2 @@ function solveLateral({
++  Mh = 0,       // PDLE: applied moment at the pile head (kip-ft), same sense as P*e
++  Krot = 0,     // PDLE: rotational spring at a free head (kip-ft/rad)
+@@ -6788 +6833,2 @@ function solveLateral({
+-  scour = 0   // PDA-D12: no subgrade reaction above this depth below the mudline (ft)
++  scour = 0,   // PDA-D12: no subgrade reaction above this depth below the mudline (ft)
++  datum = 0    // PDSL: depth below the original grade that n_h z is measured from (the scour line, or 0)
+@@ -6790 +6836,3 @@ function solveLateral({
+-  // All units: kip, ft.  z = 0 at mudline, increasing downward (embedded only).
++  // All units: kip, ft.  z = 0 at mudline, increasing downward. PDLE (2026-12-31): the model starts at the PILE HEAD (z = -e; a buried head
++  // e < 0 starts below grade), so the head deflection, the case's head moment and a head fixed above grade are in the solution. Before: it started
++  // at grade with M0 = P*e, so y0 was the deflection at grade and a fixed head sat at grade whatever the stickup.
+@@ -6796,4 +6844,5 @@ function solveLateral({
+-  //   "free"  : free-head — mudline M(0)=P*e (applied moment from stickup), V(0)=P.
+-  //   "fixed" : fixed/guided head — head rotation = 0 (slope 0), V(0)=P.
+-  // Tip BCs (long pile): M=0, V=0.
+-  const dz = Lembed / n,
++  //   "free"  : free-head — M = Mh + Krot*y' at the head, V = P.
++  //   "fixed" : fixed/guided head — head rotation = 0 (slope 0), V = P.
++  // Tip BCs: M=0, V=0.
++  const zHead = -(e || 0);
++  const dz = (Lembed - zHead) / n,
+@@ -6803 +6852 @@ function solveLateral({
+-  }, (_, i) => i * dz);
++  }, (_, i) => zHead + i * dz);
+@@ -6809 +6858,3 @@ function solveLateral({
+-  const kArr = z.map(d => (scour > 0 && d < scour) ? 0 : subgradeAt(d, layers, fallback));   // PDA-D12
++  // PDA-D12, PDSL: no reaction above the ground line / scour line; the node whose length straddles that line counts for the part of it below
++  const zSoil = Math.max(scour, 0);
++  const kArr = z.map(d => { const w = zHead >= zSoil ? 1 : Math.min(Math.max((d + dz / 2 - zSoil) / dz, 0), 1); return w > 0 ? w * subgradeAt(Math.max(d, zSoil), layers, fallback, datum) : 0; });
+@@ -6836,30 +6887,15 @@ function solveLateral({
+-
+-  if (headFixity === "fixed") {
+-    // Fixed/guided head: slope y'(0)=0 ; shear V(0)=P (= -EI y''').
+-    // y'(0)=0 (central/forward): (-3y0+4y1-y2)/(2dz)=0 -> 3y0 -4y1 + y2 = 0
+-    A[0][0] = 3;
+-    A[0][1] = -4;
+-    A[0][2] = 1;
+-    b[0] = 0;
+-    // shear at head: EI y'''(0) = -V0 ; y''' forward (-y0+3y1-3y2+y3)/dz^3
+-    A[1][0] = -1;
+-    A[1][1] = 3;
+-    A[1][2] = -3;
+-    A[1][3] = 1;
+-    b[1] = -V0 * Math.pow(dz, 3) / EI0;
+-  } else {
+-    // Free head: applied mudline moment M0=P*e AND shear V0=P act in the SAME
+-    // rotational sense. Ghost-node elimination uses the head-region EI0.
+-    const M0 = P * e;
+-    const gM = M0 * dz * dz / EI0,
+-      gV = 2 * V0 * Math.pow(dz, 3) / EI0;
+-    A[0][0] = 2 * c + kArr[0];
+-    A[0][1] = -4 * c;
+-    A[0][2] = 2 * c;
+-    b[0] = -c * (-2 * gM - gV);
+-    A[1][0] = -2 * c;
+-    A[1][1] = 5 * c + kArr[1];
+-    A[1][2] = -4 * c;
+-    A[1][3] = c;
+-    b[1] = -c * gM;
+-  }
++  // Head: ghost nodes y[-1], y[-2] with the head-region EI0. EI y'''(0) = P (P and Mh turn the head the same way), and
++  //   free : EI y''(0) = Mh + Krot y'(0)   ->  y[-1] = (gM + 2 y0 - (1 - q) y1)/(1 + q),  gM = Mh dz^2/EI0, q = Krot dz/(2 EI0)
++  //   fixed: y'(0) = 0                      ->  y[-1] = y1
++  const fixedHd = headFixity === "fixed";
++  const gM = fixedHd ? 0 : Mh * dz * dz / EI0, qk = Math.max(Krot || 0, 0) * dz / (2 * EI0), gV = 2 * V0 * Math.pow(dz, 3) / EI0;
++  const g0 = fixedHd ? 0 : gM / (1 + qk), g1 = fixedHd ? 0 : 2 / (1 + qk), g2 = fixedHd ? 1 : -(1 - qk) / (1 + qk);   // y[-1] = g0 + g1 y0 + g2 y1
++  A[0][0] = (6 - 2 * g1) * c + kArr[0];
++  A[0][1] = -(6 + 2 * g2) * c;
++  A[0][2] = 2 * c;
++  b[0] = c * (gV + 2 * g0);
++  A[1][0] = (g1 - 4) * c;
++  A[1][1] = (6 + g2) * c + kArr[1];
++  A[1][2] = -4 * c;
++  A[1][3] = c;
++  b[1] = -c * g0;
+@@ -6880,2 +6916,2 @@ function solveLateral({
+-  // mudline moment: applied (free) or computed reaction (fixed)
+-  M[0] = headFixity === "fixed" ? EIarr[0] * (y[0] - 2 * y[1] + y[2]) / (dz * dz) : P * e;
++  // moment at the pile head: applied (free, less the spring) or the reaction (fixed)
++  M[0] = EI0 * (g0 + g1 * y[0] + g2 * y[1] - 2 * y[0] + y[1]) / (dz * dz);
+@@ -6882,0 +6919,5 @@ function solveLateral({
++  // moment and deflection at grade (linear between nodes)
++  const atGrade = v => { if (zHead >= 0) return v[0]; const q = -zHead / dz, i0 = Math.min(Math.floor(q), N - 2); return v[i0] + (q - i0) * (v[i0 + 1] - v[i0]); };
++  // the largest shear and its depth (slope of the moment diagram)
++  let Vmax = 0, zVmax = null;
++  for (let i = 1; i < N; i++) { const v = Math.abs(M[i] - M[i - 1]) / dz; if (v > Vmax) { Vmax = v; zVmax = z[i] - dz / 2; } }
+@@ -6892 +6933 @@ function solveLateral({
+-  // also report the mudline (head) moment explicitly
++  // also report the pile-head moment explicitly
+@@ -6893,0 +6935 @@ function solveLateral({
++  const iG = Math.max(z.findIndex(d => d >= -1e-9), 0);   // first node at or below grade
+@@ -6897 +6939 @@ function solveLateral({
+-  const _mzc = momentZeroCrossings(z, M);
++  const _mzc = momentZeroCrossings(z.slice(iG), Array.from(M).slice(iG));
+@@ -6935,0 +6978 @@ function solveLateral({
++    k: kArr,
+@@ -6936,0 +6980,4 @@ function solveLateral({
++    Mgrade: atGrade(M),
++    yGrade_in: atGrade(y) * 12,
++    Vmax, zVmax,
++    scour, datum,
+@@ -8331 +8377,0 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-  const fallback = { soilType: I.solverSoil, nh: I.solverNh, kh: I.solverKh };
+@@ -8333 +8379 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-  const dToe = solved.z[n];
++  const dToe = solved.z[n], dTop = Math.max(solved.z[0], solved.scour || 0, 0);
+@@ -8336 +8382 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-  const auto = gfxAutoDepths(rows, 0, dBot, pileWidth(I) / 12, solved.zMmax);
++  const auto = gfxAutoDepths(rows, dTop, dBot, dTop + pileWidth(I) / 12, solved.zMmax);
+@@ -8340 +8386 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-    const i = Math.min(Math.max(Math.round(q.d / dz), 0), n);
++    const i = Math.min(Math.max(Math.round((q.d - solved.z[0]) / dz), 0), n);
+@@ -8343 +8389 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-    const kft = subgradeAt(solved.z[i], activeLayers, fallback);   // kip/ft per ft of deflection (the solver's k)
++    const kft = solved.k[i];   // kip/ft per ft of deflection (the solver's k)
+@@ -8347 +8393 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-    curves.push({ i, d: solved.z[i], dReq: q.d, why: q.why, model: "linear", Es, kft, yMob, pSolver, pOnCurve: Es * yMob, spring: isSand ? "E_s = n_h·z" : "E_s = k_h" });
++    curves.push({ i, d: solved.z[i], dReq: q.d, why: q.why, model: "linear", Es, kft, yMob, pSolver, pOnCurve: Es * yMob, spring: isSand ? (solved.datum > 0 ? "E_s = n_h·(z − " + fmt(solved.datum, 1) + ")" : "E_s = n_h·z") : "E_s = k_h" });
+@@ -9303 +9348,0 @@ function LateralDiagram({
+-  const P = I.Plat; // kip
+@@ -9305 +9350 @@ function LateralDiagram({
+-  const zb = Array.from(solved.z); // embedded z (ft, 0 at mudline)
++  const zb = Array.from(solved.z); // z from the pile head (ft, 0 at mudline)
+@@ -9310,26 +9355,4 @@ function LateralDiagram({
+-  // Above-grade portion: the exposed column carries shear P over lever arm.
+-  // Moment varies linearly from 0 at the head to M0 = solver head moment at grade,
+-  // matching the embedded curve's value and sign at the mudline (continuous).
+-  const dz = solved.dz;
+-  const slope0 = (yb[1] - yb[0]) / dz; // ft/ft at mudline
+-  const y0 = yb[0];
+-  const Mgrade = solved.Mhead; // signed moment at mudline from solver
+-  // sample the above-grade length
+-  const nUp = 24;
+-  const zUp = [],
+-    yUp = [],
+-    mUp = [];
+-  for (let i = nUp; i >= 1; i--) {
+-    const s = e * i / nUp; // height above mudline (s=e at head, 0 at grade)
+-    const z = -s;
+-    zUp.push(z);
+-    // deflection: base translation + base rotation + cantilever bending under tip shear
+-    yUp.push((y0 - slope0 * s + P * (3 * e * s * s - s * s * s) / (6 * (solved.EIft || 1e9))) * 12); // inches
+-    // moment: linear 0 (head) -> Mgrade (mudline), same sign as embedded curve
+-    mUp.push(Mgrade * (1 - s / e));
+-  }
+-  // convert embedded deflection to inches
+-  const yIn = yb.map(v => v * 12);
+-  const zAll = [...zUp, ...zb];
+-  const yAll = [...yUp, ...yIn];
+-  const mAll = [...mUp, ...Mb];
++  // PDLE: the solution starts at the pile head, so the length above grade is part of it (it was rebuilt here from the grade values before)
++  const zAll = zb;
++  const yAll = yb.map(v => v * 12);   // in
++  const mAll = Mb;
+@@ -9348 +9371 @@ function LateralDiagram({
+-      y0: 0,
++      y0: Math.max(solved.scour || 0, 0),   // PDSL: soil below the design scour only
+@@ -9402 +9425 @@ function LateralDiagram({
+-    text: zAll.map((z, i) => `depth ${fmt(z, 1)} ft below grade<br>y=${fmt(yAll[i], 3)} in`),
++    text: zAll.map((z, i) => `${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>y=${fmt(yAll[i], 3)} in`),
+@@ -9430 +9453 @@ function LateralDiagram({
+-    text: [` P=${fmt(P, 0)}k`],
++    text: [` P=${fmt(I.Plat, 0)}k`],
+@@ -9451 +9474 @@ function LateralDiagram({
+-    text: zAll.map((z, i) => `depth ${fmt(z, 1)} ft below grade<br>M=${fmt(mAll[i], 1)} kip·ft`),
++    text: zAll.map((z, i) => `${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>M=${fmt(mAll[i], 1)} kip·ft`),
+@@ -9486 +9509 @@ function LateralDiagram({
+-    text: ovZ.map((z, i) => `LPILE<br>depth ${fmt(z, 1)} ft below grade<br>y=${fmt(ovY[i], 3)} in`),
++    text: ovZ.map((z, i) => `LPILE<br>${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>y=${fmt(ovY[i], 3)} in`),
+@@ -9500 +9523 @@ function LateralDiagram({
+-    text: ovZ.map((z, i) => `LPILE<br>depth ${fmt(z, 1)} ft below grade<br>M=${fmt(ovM[i], 1)} kip·ft`),
++    text: ovZ.map((z, i) => `LPILE<br>${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>M=${fmt(ovM[i], 1)} kip·ft`),
+@@ -10050 +10073 @@ const DEFAULT_INPUTS = {
+-  pdaRev: 9,           // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07)
++  pdaRev: 10,          // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07), 10 = PDLE / PDSL notes (2026-12-31)
+@@ -10561,0 +10585,7 @@ function extractLpileInputs(raw) {
++  // PDLS (2026-12-31): the full layer properties (weights, strengths, k, eps50), for "Update app inputs"
++  const full = parseLP13O(raw, true);
++  if (full.ok) {
++    const rows = lpMapLayers(full.data), num = v => typeof v === "number" && isFinite(v);
++    if (rows.every(q => num(q.topDepth) && num(q.gamma) && (q.type === "sand" ? num(q.phi) && num(q.k) : q.type === "weakrock" ? num(q.qu) : num(q.su))) && full.data.layers.length === layers.length) inp.soilFull = rows;
++    inp.soilNotes = full.warn.filter(w => /^Layer \d/.test(w));
++  }
+@@ -10563,0 +10594,25 @@ function extractLpileInputs(raw) {
++// PDLS: LPILE layers -> soil rows of this tool. Depths from the top of the first LPILE layer (the ground surface). A layer this tool cannot model
++// leaves its depth range to the layer above it. (Before: the thicknesses were added up, so a skipped layer moved every layer below it up.)
++function lpMapLayers(data) {
++  const x0 = data.xTop != null ? data.xTop : data.layers[0].xt;
++  return data.layers.map((ly, i) => {
++    const row = {
++      topDepth: i === 0 ? 0 : parseFloat((ly.xt - x0).toFixed(2)), type: ly.type, nh: 60, kh: 150,
++      gamma: ly.prm.gamma != null ? ly.prm.gamma : 120,
++      phi: ly.prm.phi != null ? ly.prm.phi : 32,
++      k: ly.prm.k != null ? ly.prm.k : 90,
++      su: ly.prm.su != null ? ly.prm.su : 1000,
++      eps50: ly.prm.eps50 != null ? ly.prm.eps50 : 0.02
++    };
++    if (ly.type === 'weakrock') {
++      row.qu = ly.prm.qu != null ? ly.prm.qu : 1.0;      // ksi
++      row.Em = ly.prm.Em != null ? ly.prm.Em : 300;      // ksi
++      row.rqd = ly.prm.rqd != null ? ly.prm.rqd : 50;
++      row.krm = ly.prm.krm != null ? ly.prm.krm : 0.0005;
++    }
++    return row;
++  });
++}
++// PDE5 (2026-12-31): strain at 50 % strength when the LPILE file has 0 (LPILE then picks it from the strength): 0.02 below 500 psf, 0.01 below
++// 1000, 0.007 below 2000, 0.005 below 4000, else 0.004 (Reese et al. 1975; FHWA-HIF-18-031 Table A-2 for the stiff clays)
++function eps50Default(su) { return su < 500 ? 0.02 : su < 1000 ? 0.01 : su < 2000 ? 0.007 : su < 4000 ? 0.005 : 0.004; }
+@@ -10669,0 +10725,9 @@ function mergeSavedInputs(parsed) {
++  // PDLE / PDSL (2026-12-31): one-time notes for a project saved before them (pdaRev < 10). No input is changed.
++  if (parsed && typeof parsed === "object" && !(parsed.pdaRev >= 10)) {
++    if (out.pileType !== "iab") {
++      if (out.lateralSource === "solver") notes.push("Linear estimate (Module 02, 2026-12-31): the checks now use the moment it calculates, starting at the pile head and with the H-pile's own EI. Before, they used the typed M_max (" + fmt(out.Mmax, 1) + " kip\u00b7ft). Results change: review them.");
++      if ((out.scourDepth || 0) > 0) notes.push("Design scour (2026-12-31): " + (out.lateralSource === "input" ? "" : "the lateral analysis now lowers the ground line to the scour depth (AASHTO 2.6.4.4.2), which raises the moment and the deflection; a box under the scour depth keeps the overburden for a narrow local scour hole. ") + "The Davisson fixity depth uses the soil at the scour line. Results change: review them.");
++      if (out.lateralSource === "input" && Array.isArray(out.loadCases) && out.loadCases.some(c => c && c.type === "service")) notes.push("\"Run all cases\" with a typed M_max (2026-12-31): the service cases are now shown as not checked. Before, they passed without a head deflection.");
++    }
++    out.pdaRev = 10;
++  }
+@@ -11724 +11788,2 @@ function PrintReport({
+-      ["Analysis depth", I.pyCurveDepth, "ft", "auto \u2248 10\u00d7 char. length"]
++      ["Depth of the linear model below grade", r.linear ? r.linear.L : null, "ft", "10 characteristic lengths, not below the toe"],   // PDLE: it printed the p-y curve probe depth
++      ["Design scour", (I.scourDepth || 0) > 0 ? fmt(I.scourDepth, 1) + " ft" + (I.lateralSource === "input" ? "" : I.scourKeepOB ? ": overburden kept (local scour)" : ": ground line lowered") : null, "", ""]   // PDSL
+@@ -12146 +12211,2 @@ function PrintReport({
+-    : /*#__PURE__*/React.createElement(NarrNL, { lead: "The maximum bending moment is computed by a finite-difference beam-on-elastic-foundation analysis using a linear subgrade modulus.", items: [["Reports", "the depth to fixity (the first zero crossing of the moment below the maximum moment) as a reference figure only — it is not used in the structural checks."]], o: { act: ["This first-order result is to be verified against a project-specific LPILE analysis prior to sealing."] } }),
++    : /*#__PURE__*/React.createElement(NarrNL, { lead: "The maximum bending moment is computed by a finite-difference beam-on-elastic-foundation analysis using a linear subgrade modulus.", items: [["Basis:", linNote(I)], ["Reports", "the depth to fixity (the first zero crossing of the moment below the maximum moment) as a reference figure only — it is not used in the structural checks."]], o: { act: ["This first-order result is to be verified against a project-specific LPILE analysis prior to sealing."] } }),
++  scourNote(I) && /*#__PURE__*/React.createElement(Narr, null, gfxSub(scourNote(I))),   // PDSL
+@@ -12872 +12938 @@ function PrintReport({
+-      "LRFD LOAD-CASE ENVELOPE (each case: own p-y analysis and \u03c6 set; Extreme Event \u03c6=1.0, uplift 0.8, AASHTO 10.5.5.3)"),
++      "LRFD LOAD-CASE ENVELOPE (each case: " + (I.lateralSource === "py" ? "own p-y analysis" : I.lateralSource === "solver" ? "own linear estimate" : "the typed M\u2098\u2090\u2093") + " and \u03c6 set; Extreme Event \u03c6=1.0, uplift 0.8, AASHTO 10.5.5.3)"),
+@@ -12886 +12952,2 @@ function PrintReport({
+-        /*#__PURE__*/React.createElement("td", { style: { padding: "2px 4px", fontWeight: 700, color: r0.pass ? "#2f6f3e" : "#B91C1C" } }, r0.pass ? "PASS" : "FAIL"))))),
++        /*#__PURE__*/React.createElement("td", { style: { padding: "2px 4px", fontWeight: 700, color: r0.pass ? "#2f6f3e" : r0.pass == null ? "#7a4d15" : "#B91C1C" } }, r0.pass ? "PASS" : r0.pass == null ? "NOT CHECKED" : "FAIL"))))),
++    caseBasisNote(I, caseRes.rows) && /*#__PURE__*/React.createElement("div", { style: { fontSize: "8px", color: "#7a4d15", marginTop: "2px" } }, gfxSub(caseBasisNote(I, caseRes.rows))),
+@@ -13071,0 +13139 @@ function parseLP12D(text) {
++    if (out.xTop == null && isFinite(xt)) out.xTop = xt;
+@@ -13072,0 +13141 @@ function parseLP12D(text) {
++    const e50 = v => { if (v > 0) return v; const e = eps50Default(rowTop[1]); warn.push('Layer ' + (n + 1) + ': \u03b550 = 0 in the file (LPILE default); taken as ' + e + ' for s_u = ' + rowTop[1] + ' psf \u2014 verify.'); return e; };   // PDE5
+@@ -13088 +13157 @@ function parseLP12D(text) {
+-      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: rowTop[2] || 0.005 };
++      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: e50(rowTop[2]) };
+@@ -13090 +13159 @@ function parseLP12D(text) {
+-      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: rowTop[2] || 0.005 };
++      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: e50(rowTop[2]) };
+@@ -13093 +13162 @@ function parseLP12D(text) {
+-      type = 'clay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: rowTop[2] || 0.01 };
++      type = 'clay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: e50(rowTop[2]) };
+@@ -13151 +13220 @@ function parseLP12D(text) {
+-function parseLP13O(text) {
++function parseLP13O(text, soilOnly) {   // PDLS: soilOnly = the layers are enough (no pile section needed)
+@@ -13209 +13278 @@ function parseLP13O(text) {
+-  if (!isFinite(out.secLen) || !isFinite(out.Din)) return { ok: false, err: 'Could not read pile section length / diameter from the report.' };
++  if (!soilOnly && (!isFinite(out.secLen) || !isFinite(out.Din))) return { ok: false, err: 'Could not read pile section length / diameter from the report.' };
+@@ -13234,0 +13304,2 @@ function parseLP13O(text) {
++    if (out.xTop == null) out.xTop = xt;
++    const e50Def = su => { const e = eps50Default(su); warn.push('Layer ' + (h + 1) + ': Epsilon-50 = 0 in the report (LPILE default); taken as ' + e + ' for s_u = ' + su + ' psf \u2014 verify against the layer\u2019s p-y curve block.'); return e; };   // PDE5
+@@ -13273 +13344 @@ function parseLP13O(text) {
+-      if (!isFinite(e50) || e50 <= 0) { e50 = 0.005; warn.push(nlbl + ': Epsilon-50 = 0 in the report (LPILE default); assumed 0.005 — verify against the layer\u2019s p-y curve block.'); }
++      if (!isFinite(e50) || e50 <= 0) e50 = e50Def(su);
+@@ -13281 +13352 @@ function parseLP13O(text) {
+-      if (!isFinite(e50) || e50 <= 0) e50 = 0.005;
++      if (!isFinite(e50) || e50 <= 0) e50 = e50Def(su);
+@@ -13288 +13359 @@ function parseLP13O(text) {
+-      if (!isFinite(e50) || e50 <= 0) { e50 = 0.005; warn.push(nlbl + ': Epsilon-50 = 0 in the report (LPILE default); assumed 0.005 — verify against the layer\u2019s p-y curve block.'); }
++      if (!isFinite(e50) || e50 <= 0) e50 = e50Def(su);
+@@ -13407,0 +13479,8 @@ function BarSelect({ I, set, areaKey, setGrade, label }) {
++// PDLE (2026-12-31): what the lateral demand of the "Run all cases" rows is, when it is not the p-y analysis of each case, and a missing service case
++function caseBasisNote(I, rr) {
++  const out = [];
++  if (I.lateralSource === "solver") out.push("Lateral basis: linear estimate. Each case is solved at its own lateral load and head moment; the axial load (P-\u0394) and the group p-multipliers are not in it.");
++  if (I.lateralSource === "input") out.push("Lateral basis: typed M_max. The same " + fmt(I.Mmax, 1) + " kip\u00b7ft is used in every case, whatever its loads" + (rr.some(r0 => r0.type === "service") ? ", and the service cases are not checked: a typed moment gives no head deflection. Compare it with the limit from the LPILE run, or use the p-y analysis." : "."));
++  if (!rr.some(r0 => r0.type === "service")) out.push("No service case in the table: the head deflection is not checked against the " + fmt(I.deflLimit || 1, 2) + " in limit.");
++  return out.join(" ");
++}
+@@ -13416 +13495 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-  const nFail = rr ? rr.filter(r0 => !r0.pass).length : 0;
++  const nFail = rr ? rr.filter(r0 => r0.pass === false).length : 0, nOpen = rr ? rr.filter(r0 => r0.pass == null).length : 0;
+@@ -13467 +13546 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-        ["“Run all”", "solves each case with its own p-y analysis and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3; service rows check head deflection against the limit above; tension rows feed the uplift checks."],
++        ["“Run all”", "solves each case with its own " + (I.lateralSource === "solver" ? "linear estimate" : I.lateralSource === "input" ? "loads, the typed Mmax" : "p-y analysis") + " and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3; service rows check head deflection against the limit above; tension rows feed the uplift checks."],
+@@ -13471 +13550 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-        ["“Run all”", "solves each case with its own p-y analysis and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3."],
++        ["“Run all”", "solves each case with its own " + (I.lateralSource === "solver" ? "linear estimate" : I.lateralSource === "input" ? "loads, the typed Mmax" : "p-y analysis") + " and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3."],
+@@ -13477 +13556 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-      "Envelope: ", rr.length, " case", rr.length === 1 ? "" : "s", " run \u00b7 ", nFail ? nFail + " not satisfied" : "all satisfied", " \u2014 ",
++      "Envelope: ", rr.length, " case", rr.length === 1 ? "" : "s", " run \u00b7 ", nFail ? nFail + " not satisfied" : nOpen ? (rr.length - nOpen) + " satisfied" : "all satisfied", nOpen ? " \u00b7 " + nOpen + " not checked" : "", " \u2014 ",
+@@ -13491 +13570,2 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-        /*#__PURE__*/React.createElement("td", { className: "py-0.5", style: { color: r0.pass ? "#2f6f3e" : "#b23b3b" } }, r0.pass ? "✓" : "✗"))))),
++        /*#__PURE__*/React.createElement("td", { className: "py-0.5", style: { color: r0.pass ? "#2f6f3e" : r0.pass == null ? "#7a4d15" : "#b23b3b" } }, r0.pass ? "✓" : r0.pass == null ? "not checked" : "✗"))))),
++    ro && rr && caseBasisNote(I, rr) && /*#__PURE__*/React.createElement("p", { className: "text-[9px] mt-1 leading-snug", style: { color: "#7a4d15" }, "data-pdle": "cases" }, gfxSub(caseBasisNote(I, rr))),
+@@ -16018 +16098 @@ function BucklingTabs({ b, I, set, pcr, computePcr, setRailTab }) {
+-        b.bklLayerCount > 1 ? [" \u2014 ", b.bklLayerCount, " layers defined; the closed form uses only the TOP layer, since it assumes uniform soil. Where layering matters, use the deflection-matched or P-crit tab, which run on the full profile."] : ""),
++        b.bklLayerCount > 1 ? [" \u2014 ", b.bklLayerCount, " layers defined; the closed form uses one layer only (the " + b.bklLyr + ", where the soil starts to brace the pile), since it assumes uniform soil. Where layering matters, use the deflection-matched or P-crit tab, which run on the full profile."] : ""),
+@@ -16023 +16103 @@ function BucklingTabs({ b, I, set, pcr, computePcr, setRailTab }) {
+-        note: ((b.bklSu != null ? "Clay: E_s from the top layer's undrained strength (the smaller S_u entered), used as k_h below" + (b.bklKhLayer > 0 ? "; the layer's p-y k_h = " + fmt(b.bklKhLayer, 0) + " kip/ft\u00b2 is not used here" : "") + "." : "") + (b.bklGrpF < 1 ? (b.bklSu != null ? " " : "") + "Group: the spacing reduction is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : "")) || null
++        note: ((b.bklSu != null ? "Clay: E_s from the undrained strength (the smaller S_u entered) of the " + b.bklLyr + ", used as k_h below" + (b.bklKhLayer > 0 ? "; the layer's p-y k_h = " + fmt(b.bklKhLayer, 0) + " kip/ft\u00b2 is not used here" : "") + "." : "") + (b.bklGrpF < 1 ? (b.bklSu != null ? " " : "") + "Group: the spacing reduction is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : "")) || null
+@@ -16206,19 +16286 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-    let d = 0;
+-    return lpd.data.layers.map(ly => {
+-      const row = {
+-        topDepth: parseFloat(d.toFixed(2)), type: ly.type, nh: 60, kh: 150,
+-        gamma: ly.prm.gamma != null ? ly.prm.gamma : 120,
+-        phi: ly.prm.phi != null ? ly.prm.phi : 32,
+-        k: ly.prm.k != null ? ly.prm.k : 90,
+-        su: ly.prm.su != null ? ly.prm.su : 1000,
+-        eps50: ly.prm.eps50 != null ? ly.prm.eps50 : 0.02
+-      };
+-      if (ly.type === 'weakrock') {
+-        row.qu = ly.prm.qu != null ? ly.prm.qu : 1.0;      // ksi
+-        row.Em = ly.prm.Em != null ? ly.prm.Em : 300;      // ksi
+-        row.rqd = ly.prm.rqd != null ? ly.prm.rqd : 50;
+-        row.krm = ly.prm.krm != null ? ly.prm.krm : 0.0005;
+-      }
+-      d += (ly.xb - ly.xt);
+-      return row;
+-    });
++    return lpMapLayers(lpd.data);
+@@ -16917 +16979 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-    add("lat", sub("02 Lateral analysis", [pdrItem("lat", [{ title: "Lateral demand", steps: lat }])]));
++    add("lat", sub("02 Lateral analysis", [pdrItem("lat", [{ title: "Lateral demand", steps: lat }]), I.lateralSource === "input" && scourNote(I) ? note(scourNote(I)) : null].filter(Boolean)));
+@@ -17010 +17072 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      ...(K.bklSu != null || K.bklGrpF < 1 ? [note((K.bklSu != null ? "Clay: E_s = 0.465 S_u from the top layer's undrained strength; with both S_u entries of the layer, the smaller is used. " : "") + (K.bklGrpF < 1 ? "Group: the spacing reduction of C10.7.3.13.4 is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : ""))] : []),
++      ...(K.bklSu != null || K.bklGrpF < 1 ? [note((K.bklSu != null ? "Clay: E_s = 0.465 S_u from the undrained strength of the " + K.bklLyr + "; with both S_u entries of the layer, the smaller is used. " : "") + (K.bklGrpF < 1 ? "Group: the spacing reduction of C10.7.3.13.4 is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : ""))] : []),
+@@ -17013,0 +17076,8 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++  /* ---------- lateral results (linear estimate) ---------- */
++  if (!isIAB && r.linear) { const q = r.linear, fx = q.head === "fixed";   // PDLE
++    add("lat", sub("02R Lateral analysis \u2014 linear estimate", [pdrItem("lat", [{ title: "Beam on linear springs, active case (" + (fx ? "fixed" : "free") + " head)", ref: "finite differences, 400 lengths", steps: [
++      pdrS("EI", "Flexural stiffness" + (isHP ? " (H-pile, " + (I.hpAxis === "weak" ? "weak" : "strong") + " axis)" : q.EIun != null ? " (casing; grout and bar below the casing tip: " + fmt(q.EIun, 0) + " kip-ft\u00b2)" : " (casing)"), "EI", "", "", q.EI, "kip-ft^{2}", 0),
++      pdrS("L", "Depth of the model below grade: 10 characteristic lengths, not below the pile toe", "L", "", "", q.L, "ft", 1),
++      pdrS("Mg", fx ? "Moment at the fixed head (reaction)" : "Moment at grade: head moment + lateral load \u00d7 stickup" + (q.Krot > 0 ? ", less the head spring" : ""), fx ? "M_{head}" : "M_{0}", fx || q.Krot > 0 ? "" : "M_{h} + P e", fx || q.Krot > 0 ? "" : pdrN(q.Mh, 1) + " + " + pdrN(q.P, 1) + "(" + pdrN(q.e, 1) + ")", fx ? q.Mhead : q.Mgrade, "kip-ft", 1),
++      pdrS("Mmax", "Maximum moment (flows to all structural checks), at " + fmt(Math.abs(q.zMmax), 1) + " ft " + (q.zMmax < 0 ? "above" : "below") + " grade", "M_{max}", "", "EI\\,y'''' + k(z)\\,y = 0", q.Mmax, "kip-ft", 1),
++      pdrS("y0", "Pile-head deflection", "y_{0}", "", "", q.y0, "in", 3)] }], { see: "lat" }), note(linNote(I)), scourNote(I) ? note(scourNote(I)) : null, goto("latgfx", "Lateral graphs tab")].filter(Boolean))); }
+@@ -17023 +17093 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrInputs(root, "Model setup \u00b7 as solved"), pdrFig(root, "Figure F-4"), goto("latgfx", "Lateral graphs tab (deflection, moment, shear and soil reaction profiles)")]));
++      scourNote(I) ? note(scourNote(I)) : null, pdrInputs(root, "Model setup \u00b7 as solved"), pdrFig(root, "Figure F-4"), goto("latgfx", "Lateral graphs tab (deflection, moment, shear and soil reaction profiles)")]));
+@@ -17643 +17713,2 @@ function App() {
+-    // sync soil layers too if present
++    // PDLS (2026-12-31): the soil layers with their unit weights and strengths, depths from the ground surface; not changed when they cannot be read.
++    // Before: only the type and top of each layer were set, and every strength fell back to a default (su 1000 psf, phi 32, 120 pcf).
+@@ -17645,8 +17716,2 @@ function App() {
+-    if (L && Array.isArray(L.soilLayers) && L.soilLayers.length) {
+-      const layers = L.soilLayers.map(ly => ({
+-        topDepth: ly.top,
+-        type: ly.type === "clay" ? "clay" : "sand",
+-        nh: ly.type === "clay" ? 60 : 60,
+-        kh: ly.type === "clay" ? 150 : 150
+-      }));
+-      set('soilLayers', layers);
++    if (L && Array.isArray(L.soilFull) && L.soilFull.length) {
++      set('soilLayers', L.soilFull.map(ly => ({ ...ly })));
+@@ -17729,0 +17795,9 @@ function App() {
++  // PDLE (2026-12-31): EI of the linear estimate: the H-pile's own section about the selected axis (before: the micropile casing EI in every mode)
++  const linEIft = useMemo(() => {
++    if (I.pileType !== "hpile") return EI_kipft2;
++    const hp = hpileSection({ d: I.hpD, bf: I.hpBf, tf: I.hpTf, tw: I.hpTw, Fy: I.hpFy, E: I.E || 29000, shape: I.hpShape });
++    return (I.E || 29000) * (I.hpAxis === "weak" ? hp.Iy : hp.Ix) / 144;
++  }, [EI_kipft2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpShape, I.hpAxis, I.E]);
++  const linEIprof = I.pileType === "hpile" ? null : EIprofile;
++  const scourFt = Math.max(I.scourDepth || 0, 0), pileToe = pileToeFt(I);
++  // Depth of the model below grade: 10 characteristic lengths of the soil at the scour line, not below the pile toe (PDLE; before: 10 lengths of the top layer)
+@@ -17733 +17807 @@ function App() {
+-      const top = activeLayers[0];
++      const top = soilLayerAt(activeLayers, scourFt);
+@@ -17740,7 +17814,9 @@ function App() {
+-    const Lchar = isSand ? Math.pow(EI_kipft2 / Math.max(stiff, 1e-6), 1 / 5) : Math.pow(EI_kipft2 / Math.max(stiff, 1e-6), 1 / 4);
+-    return Math.min(Math.max(10 * Lchar, 20), 400);
+-  }, [EI_kipft2, I.solverSoil, I.solverNh, I.solverKh, activeLayers]);
+-  const solved = useMemo(() => solveLateral({
+-    P: I.Plat,
+-    e: I.solverFree,
+-    EI: EI_kipft2,
++    const Lchar = Math.pow(linEIft / Math.max(stiff || 0, 1e-6), isSand ? 1 / 5 : 1 / 4);
++    const L10 = scourFt + Math.min(Math.max(10 * Lchar, 20), 400);
++    return isFinite(pileToe) && pileToe > scourFt + 1 ? Math.min(L10, pileToe) : L10;
++  }, [linEIft, I.solverSoil, I.solverNh, I.solverKh, activeLayers, scourFt, pileToe]);
++  // PDLE: the linear estimate for any head shear V (kip) and head moment Mh (kip-ft); "Run all cases" and the fixed-head cap moments make the same call
++  const linSolve = (V, Mh, head = I.solverHead, n = 400) => solveLateral({
++    P: V || 0, Mh: head === "fixed" ? 0 : (Mh || 0), Krot: head === "fixed" ? 0 : (I.pyKrot || 0) / 12,
++    e: I.solverFree || 0,
++    EI: linEIft,
+@@ -17751,2 +17827,2 @@ function App() {
+-    n: 400,
+-    headFixity: I.solverHead,
++    n,
++    headFixity: head,
+@@ -17754,3 +17830,5 @@ function App() {
+-    EIprofile,
+-    scour: Math.max(I.scourDepth || 0, 0)   // PDA-D12
+-  }), [I.Plat, I.solverFree, I.solverSoil, I.solverNh, I.solverKh, EI_kipft2, analysisDepth, I.solverHead, activeLayers, EIprofile, I.scourDepth]);
++    EIprofile: linEIprof,
++    scour: scourFt,   // PDA-D12
++    datum: scourDatumFt(I)   // PDSL
++  });
++  const solved = useMemo(() => linSolve(I.Plat, I.pyMhead), [I.Plat, I.pyMhead, I.pyKrot, I.solverFree, I.solverSoil, I.solverNh, I.solverKh, linEIft, analysisDepth, I.solverHead, activeLayers, linEIprof, scourFt, I.scourKeepOB]);
+@@ -17788,0 +17867,3 @@ function App() {
++      // PDSL (2026-12-31): with a design scour the ground line is the scour line: a layer above it is dropped, one it cuts starts at it, and the depths
++      // of the p-y curves (zTop, Georgiadis) start there. Before: only the springs were removed and the full overburden stayed on the soil below.
++      const zGL = scourDatumFt(I) * 12;
+@@ -17791,2 +17872,2 @@ function App() {
+-        const z0 = Math.max(ly.topDepth, 0) * 12;
+-        const z1 = (i + 1 < rows.length ? Math.max(rows[i + 1].topDepth, 0) * 12 : embed_in + 120);
++        const z0 = Math.max(ly.topDepth, zGL / 12, 0) * 12;
++        const z1 = (i + 1 < rows.length ? Math.max(rows[i + 1].topDepth, 0) * 12 : Math.max(embed_in, zGL) + 120);
+@@ -17850,3 +17931 @@ function App() {
+-        const zs = z - stick_in;   // layer datum stays the mudline: the layers are still
+-                                   // where they are; we are only removing their resistance
+-                                   // over the scoured/void depth.
++        const zs = z - stick_in;   // z0 / z1 of the layers are depths below the original grade
+@@ -17854 +17933 @@ function App() {
+-        let rec = set[set.length - 1];
++        let rec = zs < set[0].z0 ? set[0] : set[set.length - 1];   // PDSL: above the first layer top: the first layer (before: the last)
+@@ -18085 +18164 @@ function App() {
+-  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, pmAutoOn]);
++  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, I.scourKeepOB, pmAutoOn]);
+@@ -18115 +18194 @@ function App() {
+-        if (I.lateralSource === "solver") return Math.abs(solveLateral({ P: V, e: I.solverFree, EI: EI_kipft2, nh: I.solverNh, kh: I.solverKh, soilType: I.solverSoil, Lembed: analysisDepth, n: 200, headFixity: "fixed", layers: activeLayers, EIprofile, scour: Math.max(I.scourDepth || 0, 0) }).M[0]);
++        if (I.lateralSource === "solver") return Math.abs(linSolve(V, 0, "fixed").M[0]);
+@@ -18200 +18279 @@ function App() {
+-  React.useEffect(() => { setPcr(null); }, [I.pileType, JSON.stringify(I.soilLayers), I.solverSoil, I.solverNh, I.solverKh, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.fyc, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.E, I.STL, I.Plat, I.pyMhead, I.solverHead, I.pyKrot, I.pyCyclic, I.solverFree, I.solverLembed, I.LuFree, I.scourDepth, I.Kb, I.bklCapMult, I.pyEIvar, I.pyEIBasis, I.pyPM, I.pyYM, JSON.stringify(I.loadCases), I.bucklingEnable, I.Lcased, I.Lplunge, I.LbProvided, I.Ab, I.fyb, I.fcGrout, I.fc, I.phiC, I.hpPhiC, pcrGPM, pcrAx]);
++  React.useEffect(() => { setPcr(null); }, [I.pileType, JSON.stringify(I.soilLayers), I.solverSoil, I.solverNh, I.solverKh, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.fyc, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.E, I.STL, I.Plat, I.pyMhead, I.solverHead, I.pyKrot, I.pyCyclic, I.solverFree, I.solverLembed, I.LuFree, I.scourDepth, I.scourKeepOB, I.Kb, I.bklCapMult, I.pyEIvar, I.pyEIBasis, I.pyPM, I.pyYM, JSON.stringify(I.loadCases), I.bucklingEnable, I.Lcased, I.Lplunge, I.LbProvided, I.Ab, I.fyb, I.fcGrout, I.fc, I.phiC, I.hpPhiC, pcrGPM, pcrAx]);
+@@ -18242 +18321 @@ function App() {
+-  }, [I.hpGroupWebDir, actAxOv, I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, pmAutoOn, pmRowKey, I.groupNcols, !!actBiax, actDirX, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn]);
++  }, [I.hpGroupWebDir, actAxOv, I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, I.scourKeepOB, pmAutoOn, pmRowKey, I.groupNcols, !!actBiax, actDirX, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn]);
+@@ -18257 +18336 @@ function App() {
+-  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, pmAutoOn, pmRowKey, I.groupNcols, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn, actBiax && actBiax.Vx, actBiax && actBiax.Vy, I.hpGroupWebDir]);
++  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, I.scourKeepOB, pmAutoOn, pmRowKey, I.groupNcols, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn, actBiax && actBiax.Vx, actBiax && actBiax.Vy, I.hpGroupWebDir]);
+@@ -18276 +18355 @@ function App() {
+-        const usePy = I.lateralSource === "py";
++        const usePy = I.lateralSource === "py", useLin = I.lateralSource === "solver";
+@@ -18332,0 +18412,11 @@ function App() {
++          // PDLE (2026-12-31): linear estimate: each case solved at its own head shear and head moment. Before: the typed Mmax in every row, and no
++          // head deflection, so every service row passed.
++          let Lin = null, tipLin = null;
++          if (useLin) {
++            Lin = linSolve(Vc, c.Mhead);
++            Mx = Lin.Mmax_kft; y0 = Lin.headDefl_in; zMx = Lin.zMmax; zFx = Lin.zFix2; fixR = Lin.depthFixity; decay = Lin.zMomentDecay;
++            rot0 = (Lin.y[1] - Lin.y[0]) / Lin.dz; vMx = { V: Lin.Vmax, z: Lin.zVmax };
++            tipLin = Math.abs(Lin.M[Math.min(Math.max(Math.round((Math.max((I.Lcased || 0) - (I.solverFree || 0), 0) - Lin.z[0]) / Lin.dz), 0), Lin.M.length - 1)]);
++            var prof = { d: [], m: [] };
++            for (let i2 = 0; i2 < Lin.z.length; i2 += 4) { prof.d.push(Lin.z[i2]); prof.m.push(Lin.M[i2]); }
++          }
+@@ -18341 +18431 @@ function App() {
+-          const MbC = belowTipDemand(I2, (usePy && rsBelow) ? rsBelow : null, null, lpileParse);
++          const MbC = belowTipDemand(I2, (usePy && rsBelow) ? rsBelow : null, Lin, lpileParse);
+@@ -18346 +18436 @@ function App() {
+-            Mbelow: MbC.M, zMbelow: MbC.z, MbelowSrc: MbC.src,
++            Mbelow: MbC.M, zMbelow: MbC.z, MbelowSrc: MbC.src, ...(tipLin != null ? { Mtip: tipLin } : {}),
+@@ -18366 +18456,2 @@ function App() {
+-            pass: noConv ? false : (c.type === "service" ? (y0 == null || Math.abs(y0) <= (I.deflLimit || 1)) : R2.allPass),
++            // PDLE: a service row with no head deflection (typed-in moment) is not checked (null), not PASS
++            pass: noConv ? false : (c.type === "service" ? (y0 == null ? null : Math.abs(y0) <= (I.deflLimit || 1)) : R2.allPass),
+@@ -18920 +19011 @@ function App() {
+-    const idx = Math.min(Math.max(Math.round(tipBelow / solved.dz), 0), solved.M.length - 1);
++    const idx = Math.min(Math.max(Math.round((tipBelow - solved.z[0]) / solved.dz), 0), solved.M.length - 1);
+@@ -18922 +19013 @@ function App() {
+-    const pyOK = pyRes && pyRes.ok;
++    const pyOK = pyRes && pyRes.ok, linOn = I.lateralSource === "solver";
+@@ -18932 +19023 @@ function App() {
+-      else if (I.lateralSource === "solver" && solved.M) for (let k = 1; k < solved.M.length; k++) { const v = Math.abs(solved.M[k] - solved.M[k - 1]) / solved.dz; if (o.pyVmax == null || v > o.pyVmax) { o.pyVmax = v; o.zVmax = (k - 0.5) * solved.dz; } }
++      else if (linOn) { o.pyVmax = solved.Vmax; o.zVmax = solved.zVmax; }
+@@ -18948 +19039,4 @@ function App() {
+-      pyMmax: pyOK ? pyRes.Mmax_kft : null,
++      // PDLE (2026-12-31): the linear estimate's own moment feeds the checks. Before: null, so they used the typed Mmax (default 17.5 kip-ft).
++      pyMmax: pyOK ? pyRes.Mmax_kft : linOn ? solved.Mmax_kft : null,
++      linear: linOn ? { EI: linEIft, EIun: linEIprof ? EI_uncased_kipin2 / 144 : null, L: analysisDepth, P: Iv.Plat || 0, Mh: I.pyMhead || 0, Krot: I.pyKrot || 0, e: I.solverFree || 0, head: I.solverHead,
++        Mhead: solved.Mhead, Mgrade: solved.Mgrade, Mmax: solved.Mmax_kft, zMmax: solved.zMmax, y0: solved.headDefl_in } : null,
+@@ -19501 +19595,4 @@ function App() {
+-  }), I.pileType !== "hpile" && /*#__PURE__*/React.createElement(Field, {
++  }), (I.scourDepth || 0) > 0 && /*#__PURE__*/React.createElement("label", { className: "col-span-2 flex items-start gap-1.5 text-[12px] text-slate-600 cursor-pointer" },   // PDSL
++    /*#__PURE__*/React.createElement("input", { type: "checkbox", className: "mt-0.5", "aria-label": "Keep the overburden above the scour line", checked: !!I.scourKeepOB, onChange: ev => set('scourKeepOB', ev.target.checked) }),
++    /*#__PURE__*/React.createElement("span", null, "Local scour only: keep the overburden in the lateral analysis",
++      /*#__PURE__*/React.createElement("span", { className: "block text-[10px] text-slate-500 leading-snug", "data-pdsl": "in" }, gfxSub(scourNote(I))))), I.pileType !== "hpile" && /*#__PURE__*/React.createElement(Field, {
+@@ -20850 +20947 @@ function App() {
+-    code: "p-y / LPILE · free-head",
++    code: (I.lateralSource === "py" ? "p-y" : I.lateralSource === "solver" ? "linear estimate" : "LPILE") + (I.lateralSource === "input" ? "" : I.solverHead === "fixed" ? " · fixed head" : " · free head"),
+@@ -20861 +20958 @@ function App() {
+-    ["Linear estimate", "is a preliminary closed form."], [["Input M", /*#__PURE__*/React.createElement("sub", { key: "s" }, "max")], "takes the value directly from an external LPILE run."],
++    ["Linear estimate", "solves the pile on linear springs, for preliminary sizing."], [["Input M", /*#__PURE__*/React.createElement("sub", { key: "s" }, "max")], "takes the value directly from an external LPILE run."],
+@@ -20872,0 +20970 @@ function App() {
++  scourNote(I) && /*#__PURE__*/React.createElement("p", { className: "text-[10px] text-slate-600 leading-snug mb-2", "data-pdsl": "02" }, gfxSub(scourNote(I))),   // PDSL
+@@ -21075 +21173,7 @@ function App() {
+-      }, "⟲ Update app inputs to match LPILE run (incl. soil layers)"), /*#__PURE__*/React.createElement("p", {
++      }, lpileParse.inputs && lpileParse.inputs.soilFull ? "⟲ Update app inputs to match LPILE run (incl. soil layers)" : "⟲ Update app inputs to match LPILE run (soil not changed)"),
++      lpileParse.inputs && /*#__PURE__*/React.createElement("p", { className: "text-[9px] text-slate-500 mt-1 leading-snug", "data-pdls": "1" },   // PDLS
++        lpileParse.inputs.soilFull ? "Soil rows it sets: " + lpileParse.inputs.soilFull.map(q => fmt(q.topDepth, 1) + " ft " + (q.type === "sand" ? "sand γ " + fmt(q.gamma, 0) + " φ " + fmt(q.phi, 0) + "° k " + fmt(q.k, 0) : q.type === "weakrock" ? "weak rock q_u " + fmt(q.qu, 2) + " ksi" : (q.type === "stiffclay" ? "stiff clay" : "soft clay") + " γ " + fmt(q.gamma, 0) + " s_u " + fmt(q.su, 0) + " ε50 " + q.eps50)).join(" · ")
++            + ". They replace the present rows, also the N60 and S_u columns of the static resistance: enter those again."
++            + (lpileParse.inputs.soilNotes && lpileParse.inputs.soilNotes.length ? " " + lpileParse.inputs.soilNotes.join(" ") : "")
++          : lpileParse.inputs.soilLayers && lpileParse.inputs.soilLayers.length ? "The unit weights and strengths of the soil layers could not be read from this run, so the soil profile is not changed. Load the full LPILE output report again, or enter the layers by hand." : ""),
++      /*#__PURE__*//*#__PURE__*/React.createElement("p", {
+@@ -21108 +21212 @@ function App() {
+-  }, "auto (≈10·char. length)"), /*#__PURE__*/React.createElement("div", {
++  }, "auto (10·char. length, not below the toe)"), /*#__PURE__*/React.createElement("div", {
+@@ -21114 +21218 @@ function App() {
+-  }, "Head condition"), /*#__PURE__*/React.createElement("div", {
++  }, "Head condition"), /*#__PURE__*/React.createElement("span", { className: "text-[10px] text-slate-500 ml-2" }, I.solverHead === "fixed" ? "" : "head moment M_h = " + fmt(I.pyMhead || 0, 1) + " kip\u00b7ft (active load case)"), /*#__PURE__*/React.createElement("div", {
+@@ -21119 +21223 @@ function App() {
+-  }, "\u21d0 Set on the Pile Geometry input panel. Free: head rotates, mudline moment = P·e (single pile, no cap restraint). Fixed: head rotation restrained by the cap (moment develops as a reaction).")), /*#__PURE__*/React.createElement("div", {
++  }, "\u21d0 Set on the Pile Geometry input panel. Free: the head rotates; the load case's head moment, and the spring K\u03b8 if entered, act on it. Fixed: the cap restrains the head rotation, and the head moment is a reaction.")), /*#__PURE__*/React.createElement("div", {
+@@ -21135 +21239 @@ function App() {
+-    tex: I.solverVarEI ? `EI_{cased}=${fmt(EI_kipft2, 0)},\\;EI_{uncased}=${fmt(EI_uncased_kipin2 / 144, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2` : `EI=${fmt(EI_kipft2, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2`
++    tex: linEIprof ? `EI_{cased}=${fmt(linEIft, 0)},\\;EI_{uncased}=${fmt(EI_uncased_kipin2 / 144, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2` : `EI=${fmt(linEIft, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2`
+@@ -21138,2 +21242,2 @@ function App() {
+-    tex: I.solverVarEI ? `\\big(EI(z)\\,y''\\big)''+k(z)\\,y=0` : `EI\\,y''''+k(z)\\,y=0,\\quad k=${I.solverLayered ? "k(z)\\;\\text{per layer}" : I.solverSoil === "cohesionless" ? "n_h\\,z\\;(\\text{sand})" : "k_h\\;(\\text{clay})"}`
+-  }), I.solverVarEI && /*#__PURE__*/React.createElement(DerivLine, {
++    tex: linEIprof ? `\\big(EI(z)\\,y''\\big)''+k(z)\\,y=0` : `EI\\,y''''+k(z)\\,y=0,\\quad k=${I.solverLayered ? "k(z)\\;\\text{per layer}" : I.solverSoil === "cohesionless" ? (solved.datum > 0 ? `n_h(z-${fmt(solved.datum, 1)})` : "n_h\\,z") + "\\;(\\text{sand})" : "k_h\\;(\\text{clay})"}`
++  }), linEIprof && /*#__PURE__*/React.createElement(DerivLine, {
+@@ -21144 +21248 @@ function App() {
+-    tex: `\\text{${(activeLayers || []).length}\\ layers; }k(z)\\text{ looked up by depth, }z\\text{ from surface}`
++    tex: `\\text{${(activeLayers || []).length}\\ layers; }k(z)\\text{ looked up by depth, }${solved.datum > 0 ? `n_h\\,(z-${fmt(solved.datum, 1)})\\text{ from the scour line}` : "z\\text{ from grade}"}`
+@@ -21146,2 +21250,2 @@ function App() {
+-    label: I.solverHead === "fixed" ? "Head BCs (fixed)" : "Mudline BCs (free)",
+-    tex: I.solverHead === "fixed" ? `\\theta_0=0,\\;V_0=P=${fmt(I.Plat, 1)}\\text{ kip}` : `V_0=P=${fmt(I.Plat, 1)}\\text{ kip},\\;M_0=P\\,e=${fmt(I.Plat, 1)}\\!\\times\\!${fmt(I.solverFree, 1)}=${fmt(I.Plat * I.solverFree, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
++    label: I.solverHead === "fixed" ? "At the pile head (fixed)" : "At the pile head (free)",
++    tex: I.solverHead === "fixed" ? `\\theta_0=0,\\;V_0=P=${fmt(I.Plat, 1)}\\text{ kip}` : `V_0=P=${fmt(I.Plat, 1)}\\text{ kip},\\;M_h=${fmt(solved.Mhead, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}${(I.pyKrot || 0) > 0 ? "\\;(\\text{applied moment less }K_\\theta\\theta_0)" : ""}`
+@@ -21149,2 +21253,2 @@ function App() {
+-    label: "Head (mudline) moment",
+-    tex: `M_{head}=${fmt(solved.Mhead, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
++    label: I.solverHead === "fixed" ? "Head moment (reaction)" : "Moment at grade",
++    tex: I.solverHead === "fixed" ? `M_{head}=${fmt(solved.Mhead, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}` : `M_0=M_h+P\\,e=${fmt(solved.Mhead, 1)}+${fmt(I.Plat, 1)}(${fmt(I.solverFree, 1)})=${fmt(solved.Mgrade, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
+@@ -21153 +21257 @@ function App() {
+-    tex: `M_{max}=${fmt(solved.Mmax_signed, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}\\;@\\;z=${fmt(solved.zMmax, 1)}\\text{ ft }${solved.zMmax < 0.05 ? "(\\text{at head})" : "(\\text{below grade})"}`
++    tex: `M_{max}=${fmt(solved.Mmax_signed, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}\\;@\\;z=${fmt(Math.abs(solved.zMmax), 1)}\\text{ ft }${solved.zMmax < -0.05 ? "(\\text{above grade})" : "(\\text{below grade})"}`
+@@ -21205 +21309 @@ function App() {
+-  }, "← Use ", fmt(solved.Mmax_kft, 1), " kip·ft as Mmax (|M|)"), solved.Mmax_signed < 0 && Math.abs(solved.zMmax) > 0.05 && /*#__PURE__*/React.createElement("p", {
++  }, "Keep ", fmt(solved.Mmax_kft, 1), " kip·ft as a typed Mmax"), solved.Mmax_signed < 0 && Math.abs(solved.zMmax) > 0.05 && /*#__PURE__*/React.createElement("p", {
+@@ -21212 +21316 @@ function App() {
+-  }, pdNL("Finite-difference beam on linear elastic foundation.", [["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Fixed head:", "the fixed-head model restrains rotation at grade."]], { act: ["Validate against a full nonlinear p-y (LPILE) run before sealing."] })))), /*#__PURE__*/React.createElement("div", {
++  }, pdNL("M_max above goes into the checks.", [["Not in it:", "the axial load (P-Δ), soil yielding" + (I.groupEnable ? " and the group p-multipliers (solved as a single pile)." : ".")], ["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Model depth:", "10 characteristic lengths, not below the pile toe."]], { act: ["For preliminary sizing: use the p-y analysis or LPILE for the final design."] })))), /*#__PURE__*/React.createElement("div", {
+```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i ([#2327](https://github.com/mlococo88/All-Structural/pull/2327)) — Axial, group and cap: both sides of a group case, listed piles, punching depth, KL/r and head fixity in the status, CFST column length
+
+Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes). Provisions are AASHTO LRFD 10th Ed. unless stated. Tests: `tests/engine/pile-group-cap.test.mjs`, `tests/smoke/pile-group-cap.mjs`.
+
+**PDGB — a group case checks its most compressed and its most uplifted pile**   [calc change: new rows] [MORE conservative]
+- **Where:** `capOther`, `pdgbCompRow`, `capPairNote` (new), `pupUpliftRow`, `computeCapDist`, `groupCasesEmitted`, `pdCapNote`.
+- **Before:** a case gave one row, for its pile with the largest |axial|. An uplift row was added only when the cap or stem weight was included. With the weight off (the default) a pile in uplift was not checked, and a case governed by uplift never had its most compressed pile checked. A case entered as type "uplift" was checked on its largest |axial|, so a compression was checked as a tension.
+- **After:** a second row for the most loaded pile of the other sense: "(uplift)" for a Strength case, "(compression)" for a case governed by uplift (γ_DC at its maximum when the weight is included; Extreme Event and Service 1.00). The new rows come after the existing ones. A case entered as "uplift" is checked on its most uplifted pile, or in compression when no pile is in uplift. Module 11 and the report name the pile of the second row.
+- **Provision:** 10.5.5.2.3 / 10.5.5.2.5 and 10.7.3.10 / 10.9.3.7 (uplift resistance), 3.4.1 (load factors that give the extreme effect).
+- **Check case:** 3 × 3 piles at 3 ft, no cap weight, P = 270 kip, M_y = 1200 kip·ft. Σx² = 6(3²) = 54 ft². P/n ± M x/Σx² = 30 ± 1200(3)/54 = 30 ± 66.67 = **+96.7 / −36.7 kip**. Before: one row, 96.7 kip compression. After: that row and "Group ▦ S1 · P1 (uplift)", T_u = **36.7 kip**. With P = −90 kip: −76.7 / +56.7 kip; the compression row of **56.7 kip** is new.
+
+**PDLP — listed piles: the axial group checks use the list**   [calc change, only with listed piles] [either way]
+- **Where:** `groupListed`, `groupLayTxt`, `PDLP_NOTE` (new), `computeAll` (`lst`, `nPiles`, `sA_in`, `sEta_dia`, `Bx`, `By`, `R.group`), `hpGroupAashto` call, hand-off `group()`.
+- **Before:** the efficiency, the block and the group demand used rows × columns and the spacing field, whatever the list held. **After:** the number of listed piles, the rectangle around them (outer piles plus one pile width) and the smallest spacing between two of them. The lateral p-multipliers still use the rows and spacing of the grid; the note says so, and that an L-shaped or ragged layout needs a hand check of the block.
+- **Provision:** 10.7.3.9, 10.9.3.6 (group resistance), 10.7.3.11 / 10.9.3.8 (uplift).
+- **Check case:** H-pile 12 in, 40 ft in clay S_u 1 ksf, 12 piles listed as 2 × 6 at 36 in, spacing field left at 60 in. Block: before 26 × 6 ft, φR_block **2270 kip**; after 5(3) + 1 = 16 ft × 1(3) + 1 = 4 ft, **1262 kip**, the same as the grid at 36 in. Five piles listed in one line: demand 5 × 40 = **200 kip** (before 12 × 40 = 480).
+
+**PDPD — punching at the pile head: shear depth from the concrete above the pile**   [calc change, micropile] [MORE conservative]
+- **Where:** `computeAll`, `he`, `de_p`, `dv`; the shear-depth line of Module 07 and both reports; `PDPD_NOTE`.
+- **Before:** d_v = max(0.9 d_e, 0.72 t_cap) with d_e = t_cap − h_e and the full cap thickness in the second term, so d_v could be larger than the concrete above the pile. h_e was min(h_e1, h_e2), and h_e2 (1.0 ft) has no field, so an embedment above 1 ft had no effect. **After:** h = d_e = t_cap − h_e in both terms, h_e = the entered embedment.
+- **Provision:** 5.7.2.8 (d_v ≥ 0.9 d_e and 0.72 h), 5.12.8.6.3 (Eq. 5.12.8.6.3-1).
+- **Check case:** defaults: t_cap 32 in, h_e 12 in, OD 7 in, f′c 4 ksi, d_edge 13.0 in. h = 20 in. d_v = max(0.9(32−12), 0.72(32)) = 23.04 → max(18.0, 14.4) = **18.0 in**. b_o = π(7 + 18)/4 + 2(13.0) = 45.6 in. φV_n = 0.9(0.126)√4(45.6)(18.0) = **186.3 kip** (before **259.2**). Embedment 1.5 ft: h = 14 in, d_v 12.6 in, φV_n **118.3 kip** (before 259.2).
+
+**PDKL — micropile: KL/r above 120 and a fixed head without the embedment for it make the status NG**   [status change] [MORE conservative]
+- **Where:** `computeAll` (`R.allPass`), Module 02 and 10 status, `pdOtherNG`, both report summaries, `checkNoFor`. The H-pile already had both.
+- **Before:** Module 10 printed ">120 NG" and Module 02 showed a warning, but the overall status passed. **After:** both are listed as not satisfied and fail the overall status. Both reports list KL/r.
+- **Provision:** 6.9.3 (KL/r ≤ 120, primary compression members); the embedment rule is the tool's detailing rule, max(k × OD, 6 in).
+- **Check case:** 7 in casing, stickup 15 ft, STL 20 kip: KL/r = **217.7 > 120**, overall PASS → **NG**. Fixed head, 6 in embedment, 2 × 7 = 14 in needed: overall PASS → **NG**; with 14 in: PASS.
+
+**PDCF — CFST check: the column length includes the pile above grade and the scour**   [calc change, only with the CFST check on and a stickup or scour] [MORE conservative]
+- **Where:** `computeAll` (`Lsc_cfst`, `Ls_cfst`, `L_cfst`), `pdcfNote`, Module 05b, both reports (the length and the Euler load are now worked there).
+- **Before:** L = L_f + the hidden field `cfstScour` (0). **After:** L = L_f + L_s. With the solver's depth to fixity (measured from the original grade) L_s = stickup; with the closed form L_s = stickup + design scour.
+- **Provision:** 10.9.3.10.2 and 10.7.3.13.4 (L = L_u + L_f), Eq. 6.9.6.3.2-5.
+- **Check case:** EI_eff = 1,339,353 kip·in², K 1.2, L_f 5.67 ft, stickup 10 ft, scour 10 ft. L = 5.67 → **25.67 ft**. P_e = π²(1,339,353)/(1.2 × 25.67 × 12)² = 1983 → **96.7 kip**. P_o = 870.9, P_o/P_e = 9.0 > 2.25: P_n = 0.877(96.7) = 84.8 kip, φP_n = **652 → 76.4 kip**.
+
+**Notes**   [messages only; no value changes]
+- PDMS: micropile group: minimum spacing max(30 in, 3D) with the provided spacing (FHWA NHI-05-039 Sec. 5.5.1, AASHTO 10.9.1.2). A recommendation, not in the status.
+- PDSG2: fewer than five driven piles and the 0.80 factor not ticked (C10.5.5.2.3). The box and the report said "≤ 5 piles"; now "fewer than 5".
+- PDAF: a clay layer without an α uses 0.50 at any S_u.
+- PDEM: two different cap embedments entered for a micropile. Not shown while both are the defaults.
+- PDGB: a design pile picked by hand that is not the most loaded one of its sense.
+- Summary: the micropile's group uplift row (10.9.3.8), before only in Module 11 and the reports.
+
+- **Saved data:** no new field. `pdaRev` 11 marks that the one-time load notes for older projects were shown. Hand-off `bridgeSuite.v1` pile results: with listed piles `group.nPiles` and `group.spacing` follow the list; a group case can send two rows (HANDOFF.md §4.10).
+- **How verified:** the hand cases above in Node and on the live page; the full result object of 14 cases against the version before (only the values above differ); the pile engine and smoke tests. `pile-library` and `pile-fdx-picker` compare with `origin/main`: before the merge they differ by `pdaRev` 10 → 11 and the new text only.
+- **Other copies:** none.
+- **Exact code** (`git diff -U0`; "-" before, "+" after):
+
+```diff
+@@ -1439 +1439 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-    return { nPiles:n, nRows:g.nRows, nCols:g.nCols, spacing:rn(g.s_in,3), B:rn(g.dh_in,3), eta:nr(eta), etaBasis:g.aashto? (g.aashto.etaCase||'AASHTO 10.7.3.9') : 'FHWA',
++    return { nPiles:n, nRows:g.nRows, nCols:g.nCols, spacing:rn(g.sA_in!=null? g.sA_in : g.s_in,3), B:rn(g.dh_in,3), eta:nr(eta), etaBasis:g.aashto? (g.aashto.etaCase||'AASHTO 10.7.3.9') : 'FHWA',
+@@ -4443,0 +4444,26 @@ function groupB(I) {
++/* PDLP (2026-12-31): the listed piles of the group (I.groupPiles, ft), for the axial group checks: number, distance between the outermost piles along x and y
++   (in) and the smallest c/c spacing (in; null for one pile). null = no list, the rows x columns grid is used. */
++function groupListed(I) {
++  const a = Array.isArray(I.groupPiles) ? I.groupPiles.filter(p => p && isFinite(p.x) && isFinite(p.y)) : [];
++  if (!a.length) return null;
++  const xs = a.map(p => +p.x), ys = a.map(p => +p.y);
++  let s = Infinity, pair = null;
++  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { const d = Math.hypot(xs[i] - xs[j], ys[i] - ys[j]); if (d < s) { s = d; pair = [i + 1, j + 1]; } }
++  return { n: a.length, Lx: (Math.max(...xs) - Math.min(...xs)) * 12, Ly: (Math.max(...ys) - Math.min(...ys)) * 12, sMin: isFinite(s) ? s * 12 : null, pair };
++}
++// PDLP: the layout of the axial group checks in words (Module 11 and both reports)
++function groupLayTxt(g) {
++  const L = g.listed;
++  return L ? g.nPiles + " listed piles, outer piles " + fmt(L.Lx / 12, 2) + " \u00d7 " + fmt(L.Ly / 12, 2) + " ft apart (x \u00d7 y)" + (L.sMin != null ? ", smallest spacing = " + fmt(g.sA_dia, 1) + "\u00d7 " + g.Blbl + " (" + fmt(g.sA_in, 1) + " in, P" + L.pair[0] + "\u2013P" + L.pair[1] + ")" : "")
++    : g.nPiles + " piles (" + g.nRows + "\u00d7" + g.nCols + "), spacing = " + fmt(g.s_dia, 1) + "\u00d7 " + g.Blbl + " (" + fmt(g.s_in, 1) + " in)";
++}
++/* PDMS (2026-12-31): recommended minimum micropile spacing, the larger of 30 in and 3 pile diameters (the larger of the casing OD and d_h). A note, not a check. */
++function mpMinSpacing(I, g) {
++  if (!g || !g.enable || !(g.nPiles > 1) || I.pileType === "hpile" || I.pileType === "iab") return null;
++  const D = Math.max(pileWidth(I), g.dEta_in), req = Math.max(30, 3 * D);
++  return { s: g.sA_in, D, req, ok: g.sA_in >= req - 1e-6 };
++}
++function mpMinSpTxt(m) {
++  return "Minimum spacing (FHWA NHI-05-039 Sec. 5.5.1, AASHTO LRFD 10th Ed. 10.9.1.2): max(30 in, 3D) = max(30, 3 \u00d7 " + fmt(m.D, 2) + ") = " + fmt(m.req, 1) + " in; provided " + fmt(m.s, 1) + " in" + (m.ok ? "." : ": below the recommended minimum. This is a recommendation, not in the pass/fail status.");
++}
++const PDLP_NOTE = "Listed piles: the axial group checks use the number of piles in the list, the rectangle around them (outer piles plus one pile width) and their smallest spacing. For an L-shaped or ragged layout that rectangle is larger than the pile group, so check the block by hand. The lateral p-multipliers still use the rows and the spacing entered for the grid.";
+@@ -4940,2 +4966,5 @@ function computeAll(I, opts = {}) {
+-  const Ls_cfst = I.cfstScour; // scour depth ft
+-  const L_cfst = Lf_cfst + Ls_cfst;
++  // PDCF (2026-12-31): the unsupported length above the fixity point is part of the column (10.9.3.10.2, 10.7.3.13.4: L = L_u + L_f). The solver's
++  // depth to fixity is measured from the original grade (it includes the scour), the closed form from the scour line. Before: stickup and scour left out.
++  const Lsc_cfst = Math.max(I.scourDepth || 0, I.cfstScour || 0, 0);
++  const Ls_cfst = useSolvedFixity ? (I.solverFree || 0) : Math.max((I.solverFree || 0) + Lsc_cfst, 0);   // ft, head to where L_f starts (< 0: head below grade)
++  const L_cfst = Math.max(Lf_cfst + Ls_cfst, 0.5);
+@@ -5112 +5141 @@ function computeAll(I, opts = {}) {
+-  const he = Math.min(he1, he2) * 12;
++  const he = (isFinite(he1) && he1 != null ? he1 : he2 || 0) * 12;   // PDPD (2026-12-31): the entered embedment. Before: min(he1, he2), and he2 (1.0 ft, no field) capped it.
+@@ -5139,2 +5168,4 @@ function computeAll(I, opts = {}) {
+-  const de_p = tcap - he;
+-  const dv = Math.max(0.9 * de_p, 0.72 * tcap);
++  // PDPD (2026-12-31): the pile bears on the concrete above its head, so h and d_e of 5.7.2.8 are both t_cap - h_e. Before: 0.72 x the full cap thickness,
++  // which gave a shear depth larger than the concrete above the pile. The depth to the reinforcement is not deducted (stated in Module 07 and the reports).
++  const de_p = Math.max(tcap - he, 0);
++  const dv = Math.max(0.9 * de_p, 0.72 * de_p);
+@@ -5771 +5802,4 @@ function computeAll(I, opts = {}) {
+-  const nPiles = nRows*nCols;
++  // PDLP (2026-12-31): listed piles (typed or from an abutment): their number, extents and smallest spacing are used by the axial group checks.
++  // Before: rows x columns and the spacing field, whatever the list held.
++  const lst = groupListed(I);
++  const nPiles = lst ? lst.n : nRows*nCols;
+@@ -5781,0 +5816 @@ function computeAll(I, opts = {}) {
++  const sA_in = lst && lst.sMin != null ? lst.sMin : s_in;  // PDLP: c/c spacing of the axial checks (s_in: the rows of the lateral p-multipliers)
+@@ -5793 +5828 @@ function computeAll(I, opts = {}) {
+-  const sEta_dia = s_in/Math.max(dEta_in,1e-6);
++  const sEta_dia = sA_in/Math.max(dEta_in,1e-6);
+@@ -5796 +5831 @@ function computeAll(I, opts = {}) {
+-  const thetaDeg = Math.atan(dEta_in/Math.max(s_in,1e-6))*180/PI;
++  const thetaDeg = Math.atan(dEta_in/Math.max(sA_in,1e-6))*180/PI;
+@@ -5818,2 +5853,2 @@ function computeAll(I, opts = {}) {
+-  const Bx = (nCols-1)*s_in + Bblk_in;       // block width (in)
+-  const By = (nRows-1)*s_in + Bblk_in;       // block length (in)
++  const Bx = (lst ? lst.Lx : (nCols-1)*s_in) + Bblk_in;       // block width (in)
++  const By = (lst ? lst.Ly : (nRows-1)*s_in) + Bblk_in;       // block length (in)
+@@ -5835,0 +5871 @@ function computeAll(I, opts = {}) {
++    listed: lst, sA_in, sA_dia: sA_in/Math.max(dh_in,1e-6), // PDLP
+@@ -5921,0 +5958,5 @@ function computeAll(I, opts = {}) {
++  { const ms = mpMinSpacing(I, R.group); if (ms) { R.group.minSp = ms; if (!ms.ok) inputNotes.push(mpMinSpTxt(ms)); } }   // PDMS
++  // PDSG2 (2026-12-31): driven piles, fewer than five in the group and the 20 % reduction not ticked
++  if (grpOn && I.pileType === "hpile" && nPiles < 5 && !I.hpSmallGroup && !xPhi) inputNotes.push("The group has " + nPiles + " pile" + (nPiles === 1 ? "" : "s") + ". For fewer than five driven piles AASHTO LRFD 10th Ed. C10.5.5.2.3 recommends geotechnical resistance factors 20 percent lower. Tick \"Small pile-group \u03c6 reduction (\u00d70.80)\" in the soil profile, unless the owner's criteria say otherwise.");
++  // PDEM (2026-12-31): the micropile head embedment is entered twice (figures and head fixity in inches; bearing and punching in feet); no note while both are untouched defaults
++  if (I.pileType !== "hpile" && I.pileType !== "iab" && isFinite(I.capEmbed) && I.capEmbed != null && Math.abs(I.capEmbed - he) > 0.05 && !(I.capEmbed === DEFAULT_INPUTS.capEmbed && I.he1 === DEFAULT_INPUTS.he1)) inputNotes.push("Two different cap embedments are entered: " + fmt(I.capEmbed, 1) + " in under Pile geometry (head fixity and figures) and " + fmt(he, 1) + " in under Cap geometry, \"Head embed\" (bearing and punching). Enter the same value in both.");
+@@ -5938,0 +5980,5 @@ function computeAll(I, opts = {}) {
++  // PDGB: a design pile picked by hand that is not the most loaded one of its sense
++  if (grpOn && R.capDist && R.capDist.enable && R.capDist.picked && R.capDist.sel) {
++    const c = R.capDist, q = capOther(c, c.sel.axial < -1e-6 ? -1 : 1);
++    if (q && q.selId !== c.selId && Math.abs(q.axial) > Math.abs(c.sel.axial) * 1.001) inputNotes.push("Pile P" + c.selId + " (" + fmt(c.sel.axial, 1) + " kip) is picked as the design pile, but P" + q.selId + " carries more (" + fmt(q.axial, 1) + " kip) and is not checked. Set the design pile to \"auto (governing)\" in the group workspace to check it.");
++  }
+@@ -6079,0 +6126,6 @@ function computeAll(I, opts = {}) {
++    // PDAF (2026-12-31): a clay layer on the pile with no adhesion factor entered uses alpha = 0.50 at any S_u. Note only, no value changes.
++    {
++      const sl = (Array.isArray(I.soilLayers) ? I.soilLayers : []).slice().sort((a, b) => a.topDepth - b.topDepth);
++      const da = (geo.rows || []).filter(q => q.type === "clay" && sl[q.i] && sl[q.i].alpha == null && (sl[q.i].Su || 0) > 0).map(q => "layer " + (q.i + 1) + " (S_u " + fmt(sl[q.i].Su, 2) + " ksf)");
++      if (da.length) inputNotes.push("Clay side resistance: \u03b1 is not entered for " + da.join(", ") + ", so the default \u03b1 = 0.50 is used. \u03b1 falls as S_u rises (AASHTO LRFD 10th Ed. 10.7.3.8.6b, Tomlinson curves), so 0.50 can be too high in stiff clay. Enter \u03b1 for each clay layer in the soil profile.");
++    }
+@@ -6120 +6172 @@ function computeAll(I, opts = {}) {
+-        s_dia: g.s_dia, capContact: I.hpCapContact !== false });   // optional saved field hpCapContact; missing = true (in contact)
++        s_dia: g.sA_dia, capContact: I.hpCapContact !== false });   // optional saved field hpCapContact; missing = true (in contact); PDLP: the smallest spacing of listed piles
+@@ -6679 +6731,2 @@ function computeAll(I, opts = {}) {
+-    R.allPass = R.geoChecks.pass && R.geo.pass && R.axial.cased_pass && R.axial.ucased_pass && R.flex.pass && R.comb.pass && R.bearing.pass && R.punch.pass && R.tests.verf_pass && R.tests.proof_pass && (!enableTension || geoUp_pass && strUp_pass) && (!enableBuckling || buck_pass) && (!I.cfstEnable || R.cfst.pass) && R.casingExt.pass && (!R.tfx || R.tfx.pass) && (!R.casShear || R.casShear.pass) && (!grpOn || (R.group.geoGroup_pass && (R.group.blockComputed === false || R.group.block_pass) && (!R.group.upl || R.group.upl.pass))) && R.stability.pass;   // PDA-D7; PDA-M6a group uplift
++    R.allPass = R.geoChecks.pass && R.geo.pass && R.axial.cased_pass && R.axial.ucased_pass && R.flex.pass && R.comb.pass && R.bearing.pass && R.punch.pass && R.tests.verf_pass && R.tests.proof_pass && (!enableTension || geoUp_pass && strUp_pass) && (!enableBuckling || buck_pass) && (!I.cfstEnable || R.cfst.pass) && R.casingExt.pass && (!R.tfx || R.tfx.pass) && (!R.casShear || R.casShear.pass) && (!grpOn || (R.group.geoGroup_pass && (R.group.blockComputed === false || R.group.block_pass) && (!R.group.upl || R.group.upl.pass))) && R.stability.pass
++      && (!enableBuckling || R.buckling.slender_ok) && !(R.headFix && R.headFix.warn);   // PDA-D7; PDA-M6a group uplift; PDKL (2026-12-31): KL/r and an undeveloped fixed head, as for the H-pile
+@@ -7331 +7384 @@ function checkNoFor(name, pileType) {
+-  if (/Buckling/i.test(n)) return "10";
++  if (/Buckling|^Slenderness/i.test(n)) return "10";
+@@ -9243,0 +9297 @@ function CfstInteractionDiagram({
++const PDPD_NOTE = "Shear depth: h and d_e are the concrete above the pile head (t_cap \u2212 h_e), the thickness the pile pushes on (AASHTO LRFD 10th Ed. 5.7.2.8, 5.12.8.6.3). The bottom mat is assumed to rest on the pile head; where it sits higher, enter a smaller cap thickness.";   // PDPD
+@@ -10073 +10127 @@ const DEFAULT_INPUTS = {
+-  pdaRev: 10,          // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07), 10 = PDLE / PDSL notes (2026-12-31)
++  pdaRev: 11,          // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07), 10 = PDLE / PDSL notes (2026-12-31)
+@@ -10733,0 +10788,12 @@ function mergeSavedInputs(parsed) {
++  // PDGB / PDLP / PDPD / PDKL / PDCF (2026-12-31): one-time notes for a project saved before them (pdaRev < 11). No input is changed.
++  if (parsed && typeof parsed === "object" && !(parsed.pdaRev >= 11)) {
++    const mp = out.pileType !== "hpile" && out.pileType !== "iab", grp = !!out.groupEnable && out.pileType !== "iab", L = grp ? groupListed(out) : null;
++    const fxReq = Math.max((out.capEmbedK || 2) * out.OD, 6);
++    if (mp) notes.push("Punching at the pile head (Module 07, 2026-12-31): the shear depth is now taken from the concrete above the pile head, t_cap \u2212 h_e, instead of the full cap thickness, so \u03c6V_n is lower." + (out.he1 > out.he2 ? " The entered cap embedment of " + fmt(out.he1, 2) + " ft is now used; before, it was limited to " + fmt(out.he2, 2) + " ft, which can also change the head bearing check." : "") + " Results change: review Modules 06 and 07.");
++    if (mp && out.solverHead === "fixed" && (out.capEmbed || 0) < fxReq - 1e-9) notes.push("Head fixity (2026-12-31): the head is set to fixed, and the cap embedment of " + fmt(out.capEmbed || 0, 1) + " in is less than the " + fmt(fxReq, 1) + " in needed to develop it. The overall status is now NG; before, this was only a warning.");
++    if (mp && bklAutoOn(out)) notes.push("Slenderness (Module 10, 2026-12-31): KL/r above 120 over the unsupported length now makes the overall status NG for a micropile, as it already did for an H-pile.");
++    if (L && (L.n !== (out.groupNrows || 0) * (out.groupNcols || 0) || Array.isArray(out.groupPiles))) notes.push("Pile group (Module 11, 2026-12-31): with listed piles, the group efficiency, the block and the group demand now use the " + L.n + " piles in the list, their extents and their smallest spacing. Before, they used the rows, columns and spacing of the grid. Results can change: review the group checks.");
++    if (grp && Array.isArray(out.groupCases) && out.groupCases.length) notes.push("Group load cases (2026-12-31): a case that puts some piles in compression and others in uplift now has two rows, one for each. Before, the second pile was missing when the cap weight was not included, or when the uplifted pile governed. New rows can appear in the load case table.");
++    if (mp && out.cfstEnable) notes.push("Composite (CFST) check (Module 05b, 2026-12-31): the column length now includes the pile above grade and the design scour. Results change: review it.");
++    out.pdaRev = 11;
++  }
+@@ -11277 +11343,2 @@ function RptGroupChecks({ I, r }) {
+-    line(g.nPiles + " piles (" + g.nRows + "×" + g.nCols + "), spacing = " + fmt(g.s_dia, 1) + "× " + g.Blbl + " (" + fmt(g.s_in, 1) + " in), " + g.Blbl + " = " + fmt(g.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(g.sEta_dia, 2) + " (d_h = " + fmt(g.dEta_in, 2) + " in, bond zone)")),
++    line(groupLayTxt(g) + ", " + g.Blbl + " = " + fmt(g.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(g.sEta_dia, 2) + " (d_h = " + fmt(g.dEta_in, 2) + " in, bond zone)")),
++    g.listed ? note(PDLP_NOTE) : null, g.minSp ? note(mpMinSpTxt(g.minSp)) : null,   // PDLP, PDMS
+@@ -11472 +11539 @@ function PrintReport({
+-  })() : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5"], ["Structural axial — cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a"], ["Structural axial — uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b"], ["Casing flexure at joints", r.flex.phiMn, "kip·ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip·ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3"]] : []), ...(r.buckling.enable ? [["Buckling — unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y"]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity — cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "×D)"]] : []), ["Load test — verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039"], ["Load test — proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039"]];
++  })() : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5"], ["Structural axial — cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a"], ["Structural axial — uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b"], ["Casing flexure at joints", r.flex.phiMn, "kip·ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip·ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3"]] : []), ...(r.buckling.enable ? [["Buckling — unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4"], ["Slenderness KL/r (unsupported length)", 120, "", r.buckling.slender_b, r.buckling.slender_ok, "AASHTO 6.9.3"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y"]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity — cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "×D)"]] : []), ["Load test — verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039"], ["Load test — proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039"]];
+@@ -11695 +11762 @@ function PrintReport({
+-      ["Small group (\u2264 5 piles)", I.hpSmallGroup ? "yes" : "no", "", "affects \u03c6 selection"],
++      ["Small group (fewer than 5 piles)", I.hpSmallGroup ? "yes" : "no", "", "affects \u03c6 selection"],
+@@ -12404,0 +12472,5 @@ function PrintReport({
++  }), /*#__PURE__*/React.createElement(Calc, {
++    label: "Column length",
++    eq: `L = L_f + L_s = ${fmt(r.cfst.Lf_cfst, 2)} + (${fmt(r.cfst.Ls_cfst, 2)}) = ${fmt(r.cfst.L_cfst, 2)}\\ \\text{ft},\\quad P_e = \\dfrac{\\pi^2 EI_{eff}}{(KL)^2} = ${fmt(r.cfst.Pe_cfst, 0)}\\ \\text{kip}`,
++    note: pdcfNote(r.cfst),
++    cite: "Eq. 6.9.6.3.2-5"
+@@ -12452 +12524 @@ function PrintReport({
+-    eq: `d_v = \\max(0.9d_e,\\,0.72t) = \\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.bearing.tcap, 1)}))`,
++    eq: `d_e = h = t_{cap}-h_e = ${fmt(r.bearing.tcap, 1)}-${fmt(r.bearing.he, 1)} = ${fmt(r.punch.de_p, 1)}\\ \\text{in},\\quad d_v = \\max(0.9d_e,\\,0.72h) = \\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.punch.de_p, 1)}))`,
+@@ -12466 +12538 @@ function PrintReport({
+-  }), r.punch.pass && /*#__PURE__*/React.createElement(Narr, null, "The factored punching resistance exceeds the demand; a bearing plate is not required for compression load transfer.")), /*#__PURE__*/React.createElement("div", {
++  }), React.createElement(Narr, null, PDPD_NOTE), r.punch.pass && /*#__PURE__*/React.createElement(Narr, null, "The factored punching resistance exceeds the demand; a bearing plate is not required for compression load transfer.")), /*#__PURE__*/React.createElement("div", {
+@@ -13707,0 +13780,2 @@ function pdOtherNG(r, I, rows) {
++    if (r.buckling && r.buckling.enable && !r.buckling.slender_ok) put("Slenderness KL/r", "module-10", fmt(r.buckling.slender_b, 0) + ", limit 120", "6.9.3");   // PDKL
++    if (r.headFix && r.headFix.warn) put("Head fixity embedment", "module-02", "provided " + fmt(r.headFix.capEmbed_in, 1) + " in, required " + fmt(r.headFix.embedReq_in, 1) + " in", "detailing");   // PDKL
+@@ -13846 +13920 @@ function grpRows(r, I) {
+-  if (r.group.upl && r.group.upl.hp) out.push(["Group uplift", r.group.upl.phiR, r.group.upl.demand, r.group.upl.pass, "AASHTO 10.7.3.11"]);   // PDHU
++  if (r.group.upl) out.push(["Group uplift", r.group.upl.phiR, r.group.upl.demand, r.group.upl.pass, r.group.upl.hp ? "AASHTO 10.7.3.11" : "AASHTO 10.9.3.8"]);   // PDHU; PDGB: the micropile's row too (it was only in Module 11 and the reports)
+@@ -14375,0 +14450,5 @@ function pdFrameLine(id) {
++// PDCF: how the CFST column length is taken (Module 05b and both reports)
++function pdcfNote(c) {
++  return c.Lf_cfst_basis === "layered solver" ? "L_f = depth to fixity below the original grade from the lateral analysis; L_s = pile head above grade (negative: below grade)."
++    : "L_f = closed-form depth to fixity below the scour line; L_s = pile head above grade + design scour.";
++}
+@@ -14385 +14464,2 @@ function pdCapNote(I, cd) {
+-    + "V\u00b7z is taken about the pile heads (bottom of the cap): for a load at the cap top enter z = the cap thickness." + (cd && cd.unresM > 1e-3 ? " Warning: the piles are in one line, so " + fmt(cd.unresM, 1) + " kip\u00b7ft about that line can't be carried by axial loads and is NOT in the pile loads." : "");
++    + "V\u00b7z is taken about the pile heads (bottom of the cap): for a load at the cap top enter z = the cap thickness." + (cd && cd.unresM > 1e-3 ? " Warning: the piles are in one line, so " + fmt(cd.unresM, 1) + " kip\u00b7ft about that line can't be carried by axial loads and is NOT in the pile loads." : "")
++    + capPairNote(cd);   // PDGB
+@@ -14410,0 +14491,24 @@ function caseIsZero(gcase) {
++/* PDGB (2026-12-31): a group case loads piles on both sides. Its governing pile (largest |axial|) has the case's own row; the most loaded pile of the
++   other sense gets a second row: uplift (pupUpliftRow) or compression (pdgbCompRow). capOther: the most uplifted (sense -1) or most compressed (+1) pile
++   of a distribution, null when no pile has that sense. Before: with no cap / stem weight a compression case had no uplift row, and an uplift-governed
++   case never had a compression row. */
++function capOther(cd, sense) {
++  if (!cd || !cd.piles || !cd.piles.length) return null;
++  const q = cd.piles.reduce((a, x) => sense * x.axial > sense * a.axial ? x : a, cd.piles[0]);
++  if (!(sense * q.axial > 1e-6)) return null;
++  const v = cd.vMax || q;
++  return { basis: cd.dlBasis, dlFactor: cd.dlFactor, wt: !!(cd.capWt_incl || cd.stemWt_incl), selId: q.id, axial: q.axial, Vx: v.Vx, Vy: v.Vy, Vres: v.Vres };
++}
++function pdgbCompRow(gc, cd) {
++  const a = cd && cd.cmpAlt; if (!a) return null;
++  const bt = (gc && gc.type) || "strength";
++  return { name: "Group \u25a6 " + (gc ? (gc.name || "case") + " \u00b7 " : "pile ") + "P" + a.selId + " (compression" + (a.wt ? ", \u03b3DC " + fmt(a.dlFactor, 2) : "") + ")",
++    type: bt === "tension" ? "strength" : bt, STL: a.axial, Plat: a.Vres || 0, Mhead: 0, _fromGroup: true, _groupCaseId: gc ? gc.id : undefined, _pileId: a.selId, _Vx: a.Vx, _Vy: a.Vy };
++}
++// PDGB: the second row in words (Module 11 and both reports, after the distribution's assumptions)
++function capPairNote(cd) {
++  if (!cd || !cd.enable) return "";
++  const u = cd.upAlt || (cd.dlBasis === "max" ? cd.dlAlt : null), c = cd.cmpAlt;
++  return u && u.axial < -1e-6 ? " Both sides of the case are checked: the design pile in its own Group row, and the most uplifted pile P" + u.selId + " (" + fmt(u.axial, 1) + " kip" + (u.basis === "min" ? ", \u03b3DC 0.90" : "") + ") in a second row."
++    : c ? " Both sides of the case are checked: the uplifted pile in its own Group row, and the most compressed pile P" + c.selId + " (" + fmt(c.axial, 1) + " kip" + (c.wt ? ", \u03b3DC " + fmt(c.dlFactor, 2) : "") + ") in a second row." : "";
++}
+@@ -14422 +14525,0 @@ function pupUpliftRow(gc, cd) {
+-  if (!cd || cd.dlBasis !== "max" || !cd.dlAlt || !(cd.dlAlt.axial < -1e-6)) return null;
+@@ -14423,0 +14527,4 @@ function pupUpliftRow(gc, cd) {
++  if (cd && cd.upAlt) { const a = cd.upAlt;   // PDGB: no cap / stem weight in the case, so no \u03b3DC
++    return { name: "Group \u25a6 " + (gc ? (gc.name || "case") + " \u00b7 " : "pile ") + "P" + a.selId + " (uplift)", type: "tension",
++      STL: Math.abs(a.axial), Plat: a.Vres || 0, Mhead: 0, _fromGroup: true, _groupCaseId: gc ? gc.id : undefined, _pileId: a.selId, _Vx: a.Vx, _Vy: a.Vy }; }
++  if (!cd || cd.dlBasis !== "max" || !cd.dlAlt || !(cd.dlAlt.axial < -1e-6)) return null;
+@@ -14454,4 +14561,13 @@ function computeCapDist(I, grp, loadListOverride) {
+-  if (t === "extreme") return computeCapDistAt(I, grp, loadListOverride, 1.00, "ee");
+-  if (t === "service") return computeCapDistAt(I, grp, loadListOverride, 1.00, "svc");
+-  if (t === "tension") return computeCapDistAt(I, grp, loadListOverride, 0.90, "min");
+-  if (!(I.capIncludeWeight || I.stemEnable)) return computeCapDistAt(I, grp, loadListOverride, null, "max");
++  const isUp = cd => !!(cd && cd.sel && cd.sel.axial < -1e-6), pair = (cd, src) => { if (isUp(cd)) { const c = capOther(src || cd, 1); if (c) cd.cmpAlt = c; } return cd; };   // PDGB
++  if (t === "extreme") return pair(computeCapDistAt(I, grp, loadListOverride, 1.00, "ee"));
++  if (t === "service") return pair(computeCapDistAt(I, grp, loadListOverride, 1.00, "svc"));
++  if (t === "tension") {   // PDGB: a case entered as uplift is checked on its most uplifted pile (before: on the largest |axial|, so a compression was checked as a tension)
++    const cd = computeCapDistAt(I, grp, loadListOverride, 0.90, "min"), q = capOther(cd, -1);
++    if (q && !cd.picked && q.selId !== cd.selId) { cd.sel = cd.piles.find(p => p.id === q.selId); cd.selId = q.selId; cd.vRow = cd.vMax || cd.sel; }
++    return pair(cd, computeCapDistAt(I, grp, loadListOverride, null, "max"));
++  }
++  if (!(I.capIncludeWeight || I.stemEnable)) {
++    const cd = pair(computeCapDistAt(I, grp, loadListOverride, null, "max"));
++    if (!isUp(cd)) { const u = capOther(cd, -1); if (u) cd.upAlt = u; }
++    return cd;
++  }
+@@ -14466 +14582 @@ function computeCapDist(I, grp, loadListOverride) {
+-  return use;
++  return pair(use, dMax);
+@@ -15895 +16011 @@ function PyLayerTable({ I, set }) {
+-        "Small pile-group φ reduction (×0.80)")),
++        "Small pile-group φ reduction (×0.80), fewer than 5 piles")),
+@@ -16828 +16944 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-    : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5", "geo/dc"], ["Structural axial \u2014 cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a", "ax/cdc"], ["Structural axial \u2014 uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b", "ax/udc"], ["Casing flexure at joints", r.flex.phiMn, "kip\u00b7ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3", "fl/dc"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1", "cb/dc"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2", "cf/ax"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip\u00b7ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4", "cf/pm"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5", "cap/brg"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3", "pun/dc"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5", "ten/geo"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3", "ten/str"]] : []), ...(r.buckling.enable ? [["Buckling \u2014 unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4", "bk/dc"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y", null]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039", "lat/cx"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity \u2014 cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "\u00d7D)", null]] : []), ["Load test \u2014 verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039", "lt/verf"], ["Load test \u2014 proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039", "lt/proof"]];
++    : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5", "geo/dc"], ["Structural axial \u2014 cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a", "ax/cdc"], ["Structural axial \u2014 uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b", "ax/udc"], ["Casing flexure at joints", r.flex.phiMn, "kip\u00b7ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3", "fl/dc"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1", "cb/dc"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2", "cf/ax"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip\u00b7ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4", "cf/pm"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5", "cap/brg"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3", "pun/dc"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5", "ten/geo"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3", "ten/str"]] : []), ...(r.buckling.enable ? [["Buckling \u2014 unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4", "bk/dc"], ["Slenderness KL/r (unsupported length)", 120, "", r.buckling.slender_b, r.buckling.slender_ok, "AASHTO 6.9.3", r.buckling.rampGov ? null : "bk/sl"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y", null]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039", "lat/cx"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity \u2014 cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "\u00d7D)", null]] : []), ["Load test \u2014 verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039", "lt/verf"], ["Load test \u2014 proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039", "lt/proof"]];
+@@ -17026,0 +17143,2 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++        pdrS("L", "Column length. " + pdcfNote(CF), "L", "L_{f} + L_{s}", pdrN(CF.Lf_cfst, 2) + " + (" + pdrN(CF.Ls_cfst, 2) + ")", CF.L_cfst, "ft", 2, { ref: AA("Art. 10.9.3.10.2, 10.7.3.13.4") }),
++        pdrS("Pe", "Euler load (K = " + fmt(CF.K_cfst, 2) + ")", "P_{e}", "\\frac{\\pi^{2}EI_{eff}}{(KL)^{2}}", "\\frac{\\pi^{2}(" + pdrN(CF.EIeff, 0) + ")}{(" + pdrN(CF.K_cfst, 2) + "\\times " + pdrN(CF.L_cfst, 2) + "\\times 12)^{2}}", CF.Pe_cfst, "kip", 0, { ref: AA("Eq. 6.9.6.3.2-5") }),
+@@ -17039 +17157,2 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("dv", "Effective shear depth", "d_{v}", "\\max(0.9d_{e},\\, 0.72t)", "\\max(0.9(" + pdrN(P.de_p, 1) + "),\\, 0.72(" + pdrN(B.tcap, 1) + "))", P.dv, "in", 1),
++      pdrS("de", "Concrete above the pile head", "d_{e} = h", "t_{cap} \\minus h_{e}", pdrN(B.tcap, 1) + " \\minus " + pdrN(B.he, 1), P.de_p, "in", 1),
++      pdrS("dv", "Effective shear depth", "d_{v}", "\\max(0.9d_{e},\\, 0.72h)", "\\max(0.9(" + pdrN(P.de_p, 1) + "),\\, 0.72(" + pdrN(P.de_p, 1) + "))", P.dv, "in", 1, { ref: AA("Art. 5.7.2.8") }),
+@@ -17042 +17161 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("dc", "Punching: \u03c6_v V_n \u2265 STL", "\\frac{STL}{\\phi_{v}V_{n}}", "", "\\frac{" + pdrN(I.STL, 0) + "}{" + pdrN(P.phi_v, 2) + "(" + pdrN(P.Vn, 1) + ")}", P.phiVn > 0 ? I.STL / P.phiVn : Infinity, "", 3, { ok: !!P.pass })] }]), goto("cap", "Cap & connection tab")]));
++      pdrS("dc", "Punching: \u03c6_v V_n \u2265 STL", "\\frac{STL}{\\phi_{v}V_{n}}", "", "\\frac{" + pdrN(I.STL, 0) + "}{" + pdrN(P.phi_v, 2) + "(" + pdrN(P.Vn, 1) + ")}", P.phiVn > 0 ? I.STL / P.phiVn : Infinity, "", 3, { ok: !!P.pass })] }]), note(PDPD_NOTE), goto("cap", "Cap & connection tab")]));
+@@ -17098 +17217 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("eta", "Axial group efficiency used", "\\eta", "", "", g.eta, "", 3, { note: g.nPiles + " piles (" + g.nRows + "\u00d7" + g.nCols + "), spacing " + fmt(g.s_dia, 1) + "\u00d7 " + g.Blbl + " (" + fmt(g.s_in, 1) + " in); \u03b7 override " + (I.groupEtaOverride ? "on" : "off") }),
++      pdrS("eta", "Axial group efficiency used", "\\eta", "", "", g.eta, "", 3, { note: groupLayTxt(g) + "; \u03b7 override " + (I.groupEtaOverride ? "on" : "off") }),
+@@ -17118,0 +17238 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++      ...(g.listed ? [note(PDLP_NOTE)] : []), ...(g.minSp ? [note(mpMinSpTxt(g.minSp), !g.minSp.ok)] : []), ...(r.capDist && capPairNote(r.capDist) ? [note(capPairNote(r.capDist).trim())] : []),   // PDLP, PDMS, PDGB
+@@ -18211 +18331 @@ function App() {
+-      const out = [], upl = [];
++      const out = [], upl = [], cmp = [];
+@@ -18219 +18339,2 @@ function App() {
+-        // tension check regardless (so uplift is never missed).
++        // tension check regardless (so uplift is never missed). PDGB: a case entered as
++        // uplift with no uplifted pile is checked in compression.
+@@ -18221 +18342 @@ function App() {
+-        const type = uplift ? "tension" : baseType;
++        const type = uplift ? "tension" : baseType === "tension" ? "strength" : baseType;
+@@ -18232,0 +18354 @@ function App() {
++        const cr = pdgbCompRow(gc, cd); if (cr) cmp.push(cr);   // PDGB
+@@ -18234 +18356 @@ function App() {
+-      return out.concat(upl);   // PUP: uplift rows after every main row (the main rows keep their positions)
++      return out.concat(upl, cmp);   // PUP: uplift rows after every main row (the main rows keep their positions); PDGB: then the compression rows
+@@ -18240 +18362 @@ function App() {
+-    const urL = pupUpliftRow(null, cd);   // PUP
++    const urL = pupUpliftRow(null, cd) || pdgbCompRow(null, cd);   // PUP, PDGB
+@@ -20948 +21070 @@ function App() {
+-    status: r.lateralNoConv ? false : undefined, // F22 (O33): p-y did not converge -> NG
++    status: r.lateralNoConv || (I.pileType === "micropile" && r.headFix && r.headFix.warn) ? false : undefined, // F22 (O33): p-y did not converge -> NG; PDKL: a fixed head that the embedment can't develop
+@@ -21583,2 +21705,2 @@ function App() {
+-    tex: r.cfst.Lf_cfst_basis === "layered solver" ? `L_f=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft (from layered lateral solver)};\\;L=L_f+L_s=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}` : `L_f=1.8(EI_{eff}/n_h)^{0.2}=1.8(${fmt(r.cfst.EIeff_ft, 0)}/${fmt(r.cfst.nh_cfst, 1)})^{0.2}=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft};\\;L=L_f+L_s=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}`
+-  }), /*#__PURE__*/React.createElement(DerivLine, {
++    tex: r.cfst.Lf_cfst_basis === "layered solver" ? `L_f=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft (from layered lateral solver)};\\;L=L_f+L_s=${fmt(r.cfst.Lf_cfst, 2)}+(${fmt(r.cfst.Ls_cfst, 2)})=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}` : `L_f=1.8(EI_{eff}/n_h)^{0.2}=1.8(${fmt(r.cfst.EIeff_ft, 0)}/${fmt(r.cfst.nh_cfst, 1)})^{0.2}=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft};\\;L=L_f+L_s=${fmt(r.cfst.Lf_cfst, 2)}+(${fmt(r.cfst.Ls_cfst, 2)})=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}`
++  }), React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mb-2", "data-pdcf": "1" }, gfxSub(pdcfNote(r.cfst))), /*#__PURE__*/React.createElement(DerivLine, {
+@@ -21642 +21764 @@ function App() {
+-         ["h_e", "pile head embedment into the cap", fmt(Math.min(I.he1, I.he2), 2) + " ft"],
++         ["h_e", "pile head embedment into the cap", fmt(r.bearing.he / 12, 2) + " ft"],
+@@ -21691 +21813 @@ function App() {
+-    tex: `d_v=\\max(0.9d_e,\\,0.72t)=\\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.bearing.tcap, 1)}))=${fmt(r.punch.dv, 1)}\\text{ in}`
++    tex: `d_e=h=t_{cap}-h_e=${fmt(r.bearing.tcap, 1)}-${fmt(r.bearing.he, 1)}=${fmt(r.punch.de_p, 1)}\\text{ in},\\quad d_v=\\max(0.9d_e,\\,0.72h)=\\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.punch.de_p, 1)}))=${fmt(r.punch.dv, 1)}\\text{ in}`
+@@ -21704 +21826 @@ function App() {
+-  }))), /*#__PURE__*/(I.pileType === "micropile") && React.createElement(Module, {
++  })), React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mt-2", "data-pdpd": "1" }, gfxSub(PDPD_NOTE))), /*#__PURE__*/(I.pileType === "micropile") && React.createElement(Module, {
+@@ -21801 +21923 @@ function App() {
+-    status: !r.buckling.enable ? undefined : r.buckling.buck_pass,
++    status: !r.buckling.enable ? undefined : r.buckling.buck_pass && (I.pileType === "hpile" || r.buckling.slender_ok),   // PDKL (H-pile: KL/r is in Module 03)
+@@ -22017 +22139,3 @@ function App() {
+-    }, r.group.nPiles + " piles (" + r.group.nRows + "×" + r.group.nCols + "), spacing = " + fmt(r.group.s_dia, 1) + "× " + r.group.Blbl + " (" + fmt(r.group.s_in, 1) + " in), " + r.group.Blbl + " = " + fmt(r.group.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(r.group.sEta_dia, 2) + " (d_h = " + fmt(r.group.dEta_in, 2) + " in, bond zone)")),
++    }, groupLayTxt(r.group) + ", " + r.group.Blbl + " = " + fmt(r.group.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(r.group.sEta_dia, 2) + " (d_h = " + fmt(r.group.dEta_in, 2) + " in, bond zone)")),
++    (r.group.listed || r.group.minSp) && React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mb-3", "data-pdlp": "1" },   // PDLP, PDMS
++      r.group.listed ? React.createElement("div", { className: "mb-1" }, PDLP_NOTE) : null, r.group.minSp ? React.createElement("div", { style: r.group.minSp.ok ? null : { color: "#8a5a1f" } }, mpMinSpTxt(r.group.minSp)) : null),
+```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDLY: page frame of the Steel Bridge app   [display only; no result, default, saved field or report text changed]
+Engineer, 2026-12-31: "suggest improvements to the formatting … Use the steel bridge app as the app formatting" and "Please go ahead". First of the layout pull requests.
+### What changed and where (anchor text in quotes)
+- **Header:** title "Pile Designer", one line with the pile type and code (`pdTypeName`, `pdCodeLine`), "← All tools". The tile row (`Stat`, `.pd-stats`) and the OVERALL pill are gone: they repeated the check summary.
+- **One status:** `PdDashCol` (left column) starts with FAIL / PASS and the largest D/C, a link to the governing check, the active case, and counts of FAIL, WARN and PASS. `pdVerdict(rows, r)` picks the governing check by the rule the Summary tab already used, and `UtilizationDashboard` now calls the same function.
+- **Module chips strip** ("01", "05b", …): `CheckIndex` retired. `PdProseFold` keeps its other job (long paragraphs folded). "Expand all" and "Collapse all" moved to the right end of the output tabs (`.out-tools`, `pdSetAllModules`).
+- **Pile type:** three buttons in the first card of the Pile tab (`PdTypeCard`; the Abutment tab in integral mode).
+- **Notes:** `PdNotesBar`. Input errors stay in full. Input notes, and the notes shown after opening an older project, are one line each: click to read them, "Dismiss" to close.
+- **Frame** (CSS block "PAGE FRAME (PDLY"): from 1024 px wide the page fills the window; inputs and outputs scroll on their own; a grab bar between them (`shared/splitter.js`, own key `pd_splitRatio_v1`); footer bar. Below 1024 px the page scrolls as one, as before. `pdPanelOf(el)` returns the panel that scrolls; every "go to" uses it.
+- **Inputs:** `Field` puts the label at the left and the box with its unit at the right (stacked in dialogs). Card titles are flat bars without numbers. The report, print and manual buttons are on the Project tab only (they were repeated under every input tab). The two buttons "Save scenario" and "Load scenario" are gone: they did the same as "Export JSON" and "Import JSON" in the "Save and open" card, which reads every file they wrote.
+- **Outputs:** text in the cards in Times, as the Steel Bridge app and the printed report; at least 13 px.
+### Saved data
+No project field, key or format changed. New per-browser key `pd_splitRatio_v1` (panel share), written only after the bar is moved.
+### How checked (no result changes)
+- Full result object of 14 cases (micropile, H-pile and integral; both lateral sources; load-case envelope), main against this version: byte for byte the same.
+- Printed report (`page.pdf`, default micropile): 23 pages, same text before and after.
+- New smoke `tests/smoke/pile-layout.mjs` (9): header, one status and the same governing check on the Summary tab, notes, scrolling, jump to a module, grab bar, pile type, 390 px, input error.
+- The pile engine tests and the other pile smokes. `pile-library` compares the page text with `origin/main`: it differs by the new header until the merge.
+### Before / after
+`git diff -U0` of `Pile Designer.html`:
+```diff
+@@ -6 +6 @@
+-<title>Micropile LRFD — AASHTO Drilled Micropile Designer</title>
++<title>Pile Designer — AASHTO LRFD</title>
+@@ -8,0 +9 @@
++<script src="shared/splitter.js"></script>   <!-- PDLY (2026-12-31): the grab bar between the input and output panels -->
+@@ -126 +127 @@
+-    --ci-h: 56px;
++    --ci-h: 0px;                /* PDLY: height of a bar pinned above the panels (none since the check strip was retired) */
+@@ -159,28 +159,0 @@
+-  .hero-byline { font-family: var(--f-serif); font-style: italic; color: #bcd2e2; font-size: 15px; margin-top: 6px; }
+-
+-  /* sticky check index */
+-  .check-index { position: sticky; top: 0; z-index: 40; background: rgba(250,250,248,0.96);
+-    border-bottom: 1px solid #d9dee4; box-shadow: 0 6px 14px -12px rgba(20,48,74,0.5); }
+-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+-    .check-index { background: rgba(250,250,248,0.86); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+-  }
+-  .check-index-inner { min-height: 56px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+-  .ci-pile { font-family: var(--f-serif); font-weight: 700; font-size: 16px; color: var(--blueprint); white-space: nowrap; }
+-  .ci-status { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+-  .ci-status.is-ok { color: var(--ok); background: rgba(47,107,69,0.09); }
+-  .ci-status.is-ng { color: var(--no); background: rgba(168,50,50,0.08); }
+-  .ci-list { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; flex: 1 1 auto; }
+-  .ci-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums;
+-    padding: 3px 7px; border-radius: 3px; border: 1px solid #cbd5e1; color: var(--ink); background: #fff; text-decoration: none; line-height: 1.2; }
+-  .ci-chip:hover { border-color: var(--blueprint); }
+-  .ci-chip.st-ok .ci-mark { color: var(--ok); }
+-  .ci-chip.st-ng { border-color: rgba(168,50,50,0.55); background: rgba(168,50,50,0.07); }
+-  .ci-chip.st-ng .ci-mark { color: var(--no); font-weight: 700; }
+-  .ci-chip.st-na .ci-mark { color: #94a3b8; }
+-  .ci-chip[aria-current="true"] { background: var(--blueprint); border-color: var(--blueprint); color: #fff; }
+-  .ci-chip[aria-current="true"] .ci-mark { color: #fff; }
+-  .ci-idx { font-weight: 600; }
+-  .ci-actions { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+-  .ci-case { font-size: 12.5px; color: #475569; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+-  .ci-case b { color: var(--ink); font-weight: 600; }
+-  .ci-btn-quiet { border-color: #cbd5e1; color: #475569; }
+@@ -238,4 +210,0 @@
+-  .ci-btn { font-size: 12.5px; padding: 5px 10px; border-radius: 3px; border: 1px solid var(--blueprint); color: var(--blueprint); background: #fff; white-space: nowrap; }
+-  .ci-btn:hover { background: #f1f5f9; }
+-  .ci-btn-primary { background: var(--blueprint); color: #fff; }
+-  .ci-btn-primary:hover { background: var(--blueprint2); }
+@@ -243 +211,0 @@
+-  @media (max-width: 1023px) { .ci-actions { margin-left: 0; } }
+@@ -277 +245 @@
+-  .pd-hdr-in { padding: 8px 24px 8px; }
++  .pd-hdr-in { padding: 7px 14px 6px; }
+@@ -281,3 +249,2 @@
+-  .app-shell .pd-byline { font-size: 12.5px; color: #C7D4E4; margin-top: 2px; line-height: 1.35; max-width: 980px; }
+-  .pd-basis { font-size: 12px; color: #B9C8DB; margin-top: 3px; display: flex; gap: 2px 7px; flex-wrap: wrap; align-items: baseline; }
+-  .pd-alltools { color: #C7D4E4; text-decoration: none; margin-right: 8px; }
++  .app-shell .pd-byline { font-size: 12px; color: #C7D4E4; margin-top: 1px; line-height: 1.35; }
++  .pd-alltools { font-size: 11.5px; line-height: 1.3; color: #C7D4E4; text-decoration: none; margin-right: 8px; }
+@@ -285 +251,0 @@
+-  .pd-sep { opacity: .6; }
+@@ -295,4 +260,0 @@
+-  .pd-stats { display: flex; flex-wrap: wrap; gap: 3px 14px; align-items: center; justify-content: flex-end; font-size: 12px; }
+-  .app-shell .pd-stats .text-\[\#9fc0d8\] { color: #B9C8DB; font-size: 12px; }
+-  .pd-overall { display: flex; align-items: center; gap: 6px; }
+-  .pd-overall-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #B9C8DB; }
+@@ -333,22 +294,0 @@
+-  /* summary strip (the sticky check index) */
+-  .check-index { background: #F1F3F5; border-bottom: 1px solid #D5DBE2; box-shadow: none; font-family: var(--f-ui);
+-    -webkit-backdrop-filter: none; backdrop-filter: none; }
+-  .check-index:has(.ci-status.is-ok) { background: #EAF6EE; border-bottom-color: #9ED3B0; }
+-  .check-index:has(.ci-status.is-ng) { background: #FBEAEA; border-bottom-color: #E2A2A2; }
+-  .check-index-inner { min-height: 44px; gap: 6px 12px; padding-top: 6px; padding-bottom: 6px; }
+-  .ci-pile { font-family: var(--f-ui); font-size: 14px; font-weight: 600; color: var(--navy-900); }
+-  .ci-status { font-weight: 700; letter-spacing: .3px; background: rgba(0,0,0,.06); border-radius: 4px; }
+-  .ci-status.is-ok { color: var(--ok); background: rgba(0,0,0,.05); }
+-  .ci-status.is-ng { color: var(--no); background: rgba(0,0,0,.05); }
+-  .ci-case { color: #5A6B80; }
+-  .ci-chip { border: 1.5px solid #CBD5E1; border-radius: 5px; font-family: var(--f-ui); padding: 2px 7px; }
+-  .ci-chip.st-ok { border-color: #9CD6BC; }
+-  .ci-chip.st-ng { border-color: #F1A8A8; background: #FDF3F3; }
+-  .ci-chip.st-na { color: #64748B; }
+-  .ci-chip[aria-current="true"] { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
+-  .ci-btn { font-family: var(--f-ui); font-size: 12px; padding: 4px 10px; border-radius: 4px; border-color: var(--navy-800); color: var(--navy-800); }
+-  .ci-btn:hover { background: #EFF4FA; }
+-  .ci-btn-primary { background: var(--navy-800); color: #fff; }
+-  .ci-btn-primary:hover { background: var(--navy-900); }
+-  .ci-btn-quiet { border-color: #C6CFDA; color: #41546E; }
+-
+@@ -361 +300,0 @@
+-  aside.input-rail { counter-reset: pdsec; }
+@@ -365 +303,0 @@
+-  aside.input-rail .panel-title::before { counter-increment: pdsec; content: counter(pdsec) ". "; }
+@@ -399 +336,0 @@
+-    .pd-stats { justify-content: flex-start; }
+@@ -402 +338,0 @@
+-    .check-index { position: static; }
+@@ -440,2 +376,37 @@
+-  /* PDSP (2026-11-08): the check summary as a left column from 1200 px (240 px to 1499 px, 280 px above; 42 px shrunk); display only */
+-  .pdsp-col { display: none; }
++  /* ==========================================================
++     PAGE FRAME (PDLY, 2026-12-31, presentation only; engineer: the Steel Bridge app as the format)
++     ----------------------------------------------------------
++     Slim header; the check summary column (240 px, 42 px shrunk), the inputs and the outputs side by side, each scrolling on its own, a
++     grab bar between the last two (--pdIn: the inputs' share of the width beside the column, set only after a drag), a footer bar.
++     Below 1200 px the summary is one block above the panels (its list hidden); below 1024 px everything stacks and the page scrolls.
++  ========================================================== */
++  .pdsp-col { display: flex; flex-wrap: wrap; gap: 3px 16px; align-items: baseline; background: #F8FAFC; border-bottom: 1px solid var(--pd-line); padding: 7px 14px; font-family: var(--f-ui); font-size: 12.5px; color: var(--ink); }
++  .pdsp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
++  .pdsp-ttl { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--navy-800); }
++  .pdsp-cnts { display: inline-flex; flex-wrap: wrap; gap: 3px; }
++  .pdsp-cnt { font-size: 10.5px; font-weight: 700; padding: 0 5px; border: 1px solid; border-radius: 3px; white-space: nowrap; line-height: 1.5; }
++  .pdsp-cnt.is-ng { color: #991B1B; background: #FEF2F2; border-color: var(--no); } .pdsp-cnt.is-ok { color: #065F46; background: #ECFDF5; border-color: var(--ok); } .pdsp-cnt.is-warn { color: #92400E; background: #FFFBEB; border-color: var(--warn); }
++  .pdsp-verd { font-size: 13px; } .pdsp-verd b { display: inline-block; padding: 0 6px; border-radius: 3px; color: #fff; background: var(--ok); } .pdsp-verd b.is-ng { background: var(--no); }
++  .pdsp-gov, .pdsp-sub { font-size: 11.5px; line-height: 1.35; color: #334155; }
++  .pdsp-gov button { color: var(--blue-600); text-decoration: underline; text-align: left; }
++  #pdDashTgl, #pdDash, .pdsp-col .pdsp-note { display: none; }
++  aside.input-rail { background: #F8FAFC; padding: 0 12px 24px; font-family: var(--f-ui); }
++  aside.input-rail > * + *, aside.input-rail > [data-rtab] > .panel + .panel { margin-top: 10px; }
++  .main-col { background: #fff; padding: 0 12px 24px; gap: 12px; }
++  .pd-split { display: none; }
++  .pd-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 3px 14px; border-top: 1px solid var(--pd-line); background: #F1F3F5; color: #475569; font-family: var(--f-ui); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
++  @media screen { body { margin: 0; } .pdsp-grid > * { box-sizing: border-box; } aside.input-rail, .main-col { position: relative; } }
++  @media screen and (min-width: 1024px) {
++    html, body { height: 100%; overflow: hidden; }
++    .app-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
++    .app-shell > * { flex: 0 0 auto; }
++    .pdsp-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: calc(100% * var(--pdIn, .37)) 7px minmax(0, 1fr); }
++    .pdsp-col { grid-column: 1 / -1; }
++    aside.input-rail, .main-col { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 60px; }
++    .main-col { padding-left: 14px; padding-right: 16px; }
++    .pd-split { display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; background: #F1F3F5; border-left: 1px solid var(--pd-line); border-right: 1px solid var(--pd-line); }
++    .pd-split::before { content: ""; width: 3px; height: 36px; background: radial-gradient(circle, #94A3B8 1px, transparent 1.3px) 0 0 / 3px 6px repeat-y; }
++    .pd-split:hover, .spSplitDrag .pd-split { background: #DBEAFE; }
++    .pd-split:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; background: #DBEAFE; }
++    .spSplitDrag, .spSplitDrag * { cursor: col-resize !important; user-select: none !important; }
++  }
+@@ -443,6 +414,7 @@
+-    .pdsp-grid { grid-template-columns: 280px minmax(300px, 1fr) minmax(0, 2fr) !important; }
+-    .pdsp-grid.pdsp-coll { grid-template-columns: 42px minmax(300px, 1fr) minmax(0, 2fr) !important; }
+-    .pdsp-col { display: block; position: sticky; top: calc(var(--ci-h, 56px) + 8px); align-self: start; max-height: calc(100vh - var(--ci-h, 56px) - 1rem); overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; font-family: var(--f-ui, sans-serif); }
+-    .pdsp-col.is-coll { padding: 4px 2px; text-align: center; }
+-    .pdsp-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+-    #pdDashTgl { flex: 0 0 auto; width: 26px; height: 22px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: var(--blueprint); font-weight: 700; line-height: 1; }
++    .pdsp-grid { grid-template-rows: minmax(0, 1fr); grid-template-columns: 240px calc((100% - 240px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
++    .pdsp-grid.pdsp-coll { grid-template-columns: 42px calc((100% - 42px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
++    .pdsp-verd { margin: 6px 0 1px; } .pdsp-gov, .pdsp-sub { margin: 2px 0; }
++    .pdsp-col { display: block; grid-column: auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border-bottom: 0; border-right: 1px solid var(--pd-line); padding: 8px 9px 40px; }
++    #pdDash, .pdsp-col .pdsp-note { display: block; }
++    #pdDash { margin-top: 7px; }
++    #pdDashTgl { display: inline-block; flex: 0 0 auto; width: 24px; height: 22px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: var(--navy-800); font-weight: 700; line-height: 1; }
+@@ -450,24 +422,79 @@
+-    .pdsp-ttl { flex: 1; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--blueprint); }
+-    .pdsp-cnt { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+-    .pdsp-cnt.is-ng { background: rgba(178,59,59,0.12); color: #b23b3b; }
+-    .pdsp-cnt.is-ok { background: rgba(47,125,79,0.12); color: #2f6f3e; }
+-    .pdsp-col.is-coll .pdsp-cnt { display: inline-block; margin-top: 6px; writing-mode: vertical-rl; transform: rotate(180deg); padding: 6px 1px; }
+-    .pdsp-vt { writing-mode: vertical-rl; transform: rotate(180deg); margin: 10px auto 0; font-size: 12px; font-weight: 700; color: var(--blueprint); }
+-    .pdsp-sub { font-size: 11px; color: #64748b; margin: 0 0 6px; line-height: 1.3; }
+-    .pdsp-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 6px; align-items: baseline; width: 100%; text-align: left; padding: 3px 6px; margin: 0 0 3px; border: 1px solid; border-radius: 3px; font-size: 11.5px; line-height: 1.3; }
+-    button.pdsp-chip { cursor: pointer; }
+-    button.pdsp-chip:hover { filter: brightness(0.96); }
+-    .pdsp-chip.is-ok { border-color: rgba(47,125,79,0.45); background: rgba(47,125,79,0.06); }
+-    .pdsp-chip.is-ng { border-color: rgba(178,59,59,0.6); background: rgba(178,59,59,0.08); }
+-    .pdsp-chip.is-warn { border-color: rgba(183,121,31,0.6); background: rgba(183,121,31,0.10); }
+-    .pdsp-n { font-weight: 700; color: #1e293b; overflow-wrap: anywhere; }
+-    .pdsp-v { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; white-space: nowrap; }
+-    .pdsp-s { font-size: 10px; font-weight: 700; }
+-    .pdsp-chip.is-ok .pdsp-s, .pdsp-chip.is-ok .pdsp-v { color: #2f6f3e; }
+-    .pdsp-chip.is-ng .pdsp-s, .pdsp-chip.is-ng .pdsp-v { color: #b23b3b; }
+-    .pdsp-chip.is-warn .pdsp-s, .pdsp-chip.is-warn .pdsp-v { color: #7a4d15; }
+-  }
+-  @media screen and (min-width: 1200px) and (max-width: 1499.98px) {
+-    .pdsp-grid { grid-template-columns: 240px minmax(300px, 1fr) minmax(0, 2fr) !important; column-gap: 16px !important; }
+-    .pdsp-grid.pdsp-coll { grid-template-columns: 42px minmax(300px, 1fr) minmax(0, 2fr) !important; }
+-  }
++    .pdsp-col .pdsp-cnts { flex-basis: 100%; }
++    .pdsp-col.is-coll { padding: 8px 2px; }
++    .pdsp-col.is-coll .pdsp-head { flex-direction: column; } .pdsp-col.is-coll .pdsp-ttl { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 6px 0; }
++    .pdsp-col.is-coll .pdsp-cnts { flex-direction: column; } .pdsp-col.is-coll .pdsp-cnt { font-size: 9.5px; white-space: normal; text-align: center; width: 36px; padding: 1px 2px; }
++    .pdsp-col.is-coll > :not(.pdsp-head) { display: none; }
++    .pdsp-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 6px; align-items: baseline; width: 100%; text-align: left; padding: 3px 5px 3px 7px; margin: 0 0 4px; border: 1px solid var(--pd-line); border-left: 4px solid #94A3B8; border-radius: 4px; background: #fff; font-size: 12px; line-height: 1.3; color: var(--ink); }
++    button.pdsp-chip:hover .pdsp-n { text-decoration: underline; }
++    .pdsp-chip.is-ok { border-left-color: var(--ok); } .pdsp-chip.is-ng { border-left-color: var(--no); background: #FEF2F2; } .pdsp-chip.is-warn { border-left-color: var(--warn); background: #FFFBEB; }
++    .pdsp-n { font-weight: 600; overflow-wrap: anywhere; }
++    .pdsp-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
++    .pdsp-s { font-size: 10px; font-weight: 700; } .pdsp-chip.is-ok .pdsp-s { color: #065F46; } .pdsp-chip.is-ng .pdsp-s { color: #991B1B; } .pdsp-chip.is-warn .pdsp-s { color: #92400E; }
++    .pdsp-col .pdsp-note { font-size: 11px; line-height: 1.35; color: #64748b; margin-top: 7px; }
++  }
++  @media screen and (min-width: 1500px) {
++    .pdsp-grid { grid-template-columns: 280px calc((100% - 280px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
++  }
++  /* notes above the panels: one line each, opened by a click */
++  .pd-notes { padding: 5px 14px; border-bottom: 1px solid var(--pd-line); background: #fff; font-family: var(--f-ui); font-size: 12px; line-height: 1.4; max-height: 38vh; overflow-y: auto; }
++  .pd-notes > * + * { margin-top: 4px; }
++  .pd-noteErr { background: #FEF2F2; border: 1px solid #F1A8A8; border-left: 4px solid var(--no); border-radius: 4px; padding: 3px 8px; color: #7F1D1D; }
++  .pd-noteRow { display: flex; align-items: flex-start; gap: 8px; background: #FFFBEB; border: 1px solid #F0DDB0; border-left: 4px solid var(--warn); border-radius: 4px; padding: 3px 8px; color: #5F3A08; }
++  .pd-noteRow details { flex: 1 1 auto; min-width: 0; }
++  .pd-noteRow summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++  .pd-noteRow summary::before { content: "\25B8"; display: inline-block; width: 12px; color: #92400E; }
++  .pd-noteRow details[open] > summary::before { content: "\25BE"; }
++  .pd-noteRow details[open]:not(.is-list) > summary { white-space: normal; }
++  .pd-noteRow details[open].is-list .pd-note1 { display: none; }
++  .pd-noteRow ul { list-style: disc; margin: 3px 0 2px; padding-left: 28px; } .pd-noteRow li { margin: 2px 0; }
++  .pd-noteRow > button { flex: none; font-size: 11.5px; padding: 0 8px; border: 1px solid #D9B96B; border-radius: 3px; background: #fff; color: #5F3A08; }
++  /* tabs of both panels, as the Steel Bridge app's */
++  .rail-tabs, .out-tabs { gap: 2px; padding: 8px 0 0; border-bottom: 2px solid var(--navy-900); }
++  .rail-tabs { background: #F8FAFC; margin-bottom: 0; }
++  .out-tabs { background: #fff; }
++  .rail-tab, .out-tab { font-size: 12px; padding: 5px 10px; border: 1px solid var(--pd-line); border-bottom: none; border-radius: 6px 6px 0 0; background: #F1F3F5; color: #475569; }
++  .rail-tab.is-active, .out-tab[aria-selected="true"] { background: #fff; border-color: var(--pd-line); color: var(--navy-800); font-weight: 600; box-shadow: inset 0 3px 0 var(--blue-600); }
++  .out-tools { display: inline-flex; gap: 4px; margin-left: auto; padding: 0 0 4px 8px; align-self: center; }
++  .out-tools button { font-family: var(--f-ui); font-size: 11.5px; padding: 2px 8px; border: 1px solid #C6CFDA; border-radius: 4px; background: #fff; color: #41546E; }
++  .out-tools button:hover { background: #EFF4FA; }
++  /* one number field (Field): stacked in a dialog; label left, input and unit right in the input panel */
++  .pd-f { display: grid; grid-template: "l u" "s s" "i i" "m m" / minmax(0, 1fr) auto; column-gap: 7px; align-items: baseline; }
++  .pd-f-l { grid-area: l; font-size: 12.5px; line-height: 1.25; color: var(--navy-800); font-weight: 500; }
++  .pd-f-u { grid-area: u; font-size: 11.5px; color: #64748B; }
++  .pd-f-s { grid-area: s; font-size: 11px; line-height: 1.25; color: #64748B; }
++  .pd-f-i { grid-area: i; width: 100%; margin-top: 3px; padding: 4px 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
++  .pd-f-m { grid-area: m; font-size: 11px; line-height: 1.3; color: #991B1B; margin-top: 2px; }
++  aside.input-rail .panel { container-type: inline-size; }
++  aside.input-rail .pd-f { grid-template: "l i u" "s i u" "m m m" / minmax(0, 1fr) 96px 34px; align-items: center; }
++  aside.input-rail .pd-f:not(:has(> .pd-f-s)) { grid-template: "l i u" "m m m" / minmax(0, 1fr) 96px 34px; }
++  aside.input-rail .pd-f-i { margin-top: 0; padding: 3px 6px; }
++  aside.input-rail .grid:has(> .pd-f) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
++  @container (max-width: 619.98px) { aside.input-rail .grid:has(> .pd-f) > * { grid-column: auto; } }
++  @container (min-width: 620px) { aside.input-rail .grid:has(> .pd-f) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; } }
++  /* the fields written out by hand (a small label over a control): the same row */
++  aside.input-rail .grid-cols-2:has(> div > .mb-0\.5:first-child + :is(input, select):last-child) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
++  aside.input-rail .panel div:not(.grid-cols-3 > *):has(> .mb-0\.5:first-child + :is(input, select):last-child) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 46%); gap: 0 7px; align-items: center; }
++  aside.input-rail .panel div:not(.grid-cols-3 > *) > .mb-0\.5:first-child:has(+ :is(input, select):last-child) { margin: 0; color: var(--navy-800); font-weight: 500; line-height: 1.25; }
++  .pd-abRow { display: grid; gap: 8px; }
++  .pd-phis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin-top: 8px; }
++  .pd-phi { display: flex; align-items: center; gap: 5px; } .pd-phi > button { flex: none; }
++  aside.input-rail .pd-phi .pd-f:not(:has(> .pd-f-s)) { flex: 1 1 auto; grid-template: "l i" "m m" / minmax(0, 1fr) 72px; }
++  aside.input-rail p { font-family: var(--f-ui); }
++  /* cards of both panels: the fold arrow at the left, a flat title bar */
++  .app-shell .panel > .panel-head, .app-shell .module-toggle, .pd-gfx-head { background: #F1F3F5 !important; background-image: none !important; }
++  .app-shell .panel .panel-title, .app-shell .module-title, .pd-gfx-title { font-size: 13px; }
++  .panel-head .panel-caret, .module-toggle .tick { order: -1; color: #475569; }
++  .main-col > * { flex: 0 0 auto; margin-top: 0 !important; margin-bottom: 0 !important; }
++  /* output text as the Steel Bridge app's (and the printed report's): Times in the cards, the UI font for tabs, titles, buttons, badges and figures */
++  @media screen {
++    .main-col > :is(section, div):not(.out-tabs):not(#pd-report-tab) { font-family: var(--f-serif); }
++    .main-col :is(p, td, th, li, .font-mono-tech, .deriv-lbl, .util-row *) { font-family: inherit; }
++    .main-col .text-\[7\.5px\], .main-col .text-\[8px\], .main-col .text-\[8\.5px\], .main-col .text-\[9px\], .main-col .text-\[9\.5px\], .main-col .text-\[10px\] { font-size: 13px; }
++    .main-col .text-\[11px\], .main-col .text-\[12px\], .main-col .text-\[13px\] { font-size: 13.5px; }
++    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *) { font-family: var(--f-ui); }
++  }
++  /* the pile type choice (first card of the Pile tab) */
++  .pd-typeBtns { display: flex; flex-wrap: wrap; border: 1px solid var(--navy-800); border-radius: 4px; overflow: hidden; }
++  .pd-typeBtns button { flex: 1 1 auto; font-size: 12px; padding: 5px 9px; background: #fff; color: var(--navy-800); }
++  .pd-typeBtns button + button { border-left: 1px solid var(--navy-800); }
++  .pd-typeBtns button:hover { background: #EFF4FA; } .pd-typeBtns button[aria-pressed="true"] { background: var(--navy-800); color: #fff; }
+@@ -7103,0 +7131 @@ function Field({
++  // PDLY: label, unit, small text and input are placed by CSS (.pd-f): label left, input right in the input panel; stacked in a dialog
+@@ -7105,3 +7133 @@ function Field({
+-    className: "block"
+-  }, /*#__PURE__*/React.createElement("div", {
+-    className: "flex items-baseline justify-between gap-2"
++    className: "pd-f"
+@@ -7109 +7135 @@ function Field({
+-    className: "text-[12px] text-[var(--blueprint)] font-medium leading-tight"
++    className: "pd-f-l"
+@@ -7111,3 +7137,3 @@ function Field({
+-    className: "text-[10px] font-mono-tech text-slate-400"
+-  }, unit)), sub && /*#__PURE__*/React.createElement("div", {
+-    className: "text-[10px] text-slate-400 leading-tight mb-1"
++    className: "pd-f-u"
++  }, unit), sub && /*#__PURE__*/React.createElement("span", {
++    className: "pd-f-s"
+@@ -7124,3 +7150,3 @@ function Field({
+-    className: "mt-1 w-full font-mono-tech text-[13px] px-2 py-1.5 bg-white border rounded-sm outline-none transition " + (disabled ? "opacity-50 border-slate-200 " : "border-slate-300 focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]") + mk
+-  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad text-[10px] mt-0.5 leading-tight", style: { color: "#b23b3b" } }, "enter a value"),
+-    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg text-[10px] mt-0.5 leading-tight", style: { color: "#b23b3b" } }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
++    className: "pd-f-i bg-white border rounded-sm outline-none transition " + (disabled ? "opacity-50 border-slate-200 " : "border-slate-300 focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]") + mk
++  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
++    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
+@@ -7152,2 +7178,2 @@ function pdGoTitleBlock(setRailTab) {
+-    const rail = blk.closest("aside.input-rail");
+-    if (rail && getComputedStyle(rail).position === "sticky") rail.scrollTop = 0;
++    const rail = pdPanelOf(blk);   // PDLY
++    if (rail) rail.scrollTop = 0;
+@@ -7420,2 +7446,2 @@ function Module({
+-  // UI: section carries data-* hooks for the sticky check index (scrollspy +
+-  // status chips); the toggle exposes aria-expanded/aria-controls and the title
++  // UI: section carries data-* hooks for the output tabs (tab, status dot) and
++  // the check summary's links; the toggle exposes aria-expanded/aria-controls and the title
+@@ -13798,0 +13825,9 @@ function pdspRead() { try { return window.localStorage.getItem(PDSP_KEY) === "1"
++/* PDLY (2026-12-31): the overall result, from the check rows, for the check summary column and the Summary tab card. max = the largest D/C of
++   the rows that have one (a stability, no-convergence, capacity 0, eligibility or limit row has none); gov = the first row not satisfied
++   (rows are sorted by D/C), or the highest D/C when all are satisfied. */
++const pdRowHasDc = x => !(x.isStab || x.nc || x.zeroCap || x.isElig || x.isLim);
++function pdVerdict(rows, r) {
++  const nNG = rows.filter(x => !x.pass).length, dc = rows.filter(pdRowHasDc).map(x => x.dcr);
++  return { fail: nNG > 0 || !r.allPass, nNG, nOK: rows.length - nNG, max: dc.length ? Math.max(...dc) : null, gov: rows.find(x => !x.pass) || rows[0] || null };
++}
++const pdRowVal = x => pdRowHasDc(x) ? fmt(x.dcr, 2) : x.zeroCap ? "cap 0 \u2014 NG" : x.pass ? "OK" : "NG";
+@@ -13800,6 +13835 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-  const e = React.createElement;
+-  if (negBlk) return e("aside", { id: "pdDashCol", className: "pdsp-col no-print" + (coll ? " is-coll" : ""), "aria-label": "Check summary" },   // PDNB: withheld
+-    coll ? e("div", { className: "pdsp-vt" }, "Input error") : e("div", { className: "pdsp-head" }, e("h2", { className: "pdsp-ttl" }, "Check summary"), e("span", { className: "pdsp-cnt is-ng" }, "input error")),
+-    coll ? null : e("div", { className: "pdsp-sub" }, PD_NEG_NOTE));
+-  const rows = pdUtilRows(r, I), nNG = rows.filter(x => !x.pass).length;
+-  const dw = (I.pileType !== "iab" && I.lateralSource === "py" && pyRes && pyRes.ok) ? pyDeflWarnOfRes(pyRes, I) : null;
++  const e = React.createElement, cls = "pdsp-col no-print" + (coll ? " is-coll" : "");
+@@ -13809,2 +13839,7 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-  const badge = e("span", { className: "pdsp-cnt " + (nNG ? "is-ng" : "is-ok") }, nNG ? nNG + " NG" : "all OK");
+-  if (coll) return e("aside", { id: "pdDashCol", className: "pdsp-col is-coll no-print", "aria-label": "Check summary" }, tgl, e("div", { className: "pdsp-vt" }, "Check summary"), badge);
++  const head = kids => e("div", { className: "pdsp-head" }, tgl, e("h2", { className: "pdsp-ttl" }, "Check summary"), e("span", { className: "pdsp-cnts" }, kids));
++  if (negBlk) return e("aside", { id: "pdDashCol", className: cls, "aria-label": "Check summary" },   // PDNB: withheld
++    head(e("span", { className: "pdsp-cnt is-ng" }, "input error")),
++    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, "INPUT ERROR"), " results withheld"));
++  const rows = pdUtilRows(r, I), v = pdVerdict(rows, r);
++  const dw = (I.pileType !== "iab" && I.lateralSource === "py" && pyRes && pyRes.ok) ? pyDeflWarnOfRes(pyRes, I) : null, nW = dw && dw.warn ? 1 : 0;
++  const target = x => x.to || moduleForCheck(x.label, I.pileType);
+@@ -13812,2 +13847 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-    const t = x.to || moduleForCheck(x.label, I.pileType);
+-    const val = (x.isStab || x.nc || x.isElig || x.isLim) ? (x.pass ? "OK" : "NG") : x.zeroCap ? "cap 0 — NG" : fmt(x.dcr, 2);
++    const t = target(x);
+@@ -13816 +13850 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-      e("span", { className: "pdsp-n" }, x.label), e("span", { className: "pdsp-v" }, val), e("span", { className: "pdsp-s" }, x.pass ? "PASS" : "FAIL"));
++      e("span", { className: "pdsp-n" }, x.label), e("span", { className: "pdsp-v" }, pdRowVal(x)), e("span", { className: "pdsp-s" }, x.pass ? "PASS" : "FAIL"));
+@@ -13818,3 +13852,7 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-  return e("aside", { id: "pdDashCol", className: "pdsp-col no-print", "aria-label": "Check summary" },
+-    e("div", { className: "pdsp-head" }, tgl, e("h2", { className: "pdsp-ttl" }, "Check summary"), badge),
+-    e("div", { className: "pdsp-sub" }, caseLabel ? "Active case: " + caseLabel + " · D/C" : "D/C"),
++  const g = v.gov, gt = g && target(g), gTxt = g && g.label + (pdRowHasDc(g) ? ": D/C " + fmt(g.dcr, 2) : ": " + (g.isLim ? g.txt : g.isElig ? iabEligText(I, g.pass) : pdRowVal(g)));
++  return e("aside", { id: "pdDashCol", className: cls, "aria-label": "Check summary" },
++    head([v.nNG ? e("span", { key: "f", className: "pdsp-cnt is-ng" }, v.nNG + " FAIL") : null, nW ? e("span", { key: "w", className: "pdsp-cnt is-warn" }, nW + " WARN") : null,
++      e("span", { key: "p", className: "pdsp-cnt is-ok" }, v.nOK + " PASS")]),
++    e("div", { className: "pdsp-verd", role: "status" }, e("b", { className: v.fail ? "is-ng" : "is-ok" }, v.fail ? "FAIL" : "PASS"), v.max != null ? " \u00b7 max D/C " + fmt(v.max, 2) : ""),
++    g ? e("div", { className: "pdsp-gov" }, "Governing: ", gt ? e("button", { type: "button", onClick: () => jumpToModule(gt), title: "Show the full calculation" }, gTxt) : gTxt) : null,
++    caseLabel ? e("div", { className: "pdsp-sub", title: "Every result on this page is for the active load case" }, "Active case: ", e("b", null, caseLabel)) : null,
+@@ -13822 +13860 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-      dw && dw.warn ? e("button", { type: "button", className: "pdsp-chip is-warn", onClick: () => jumpToModule("module-02"), title: "Large head deflection (warning only, not a check) — show Module 02" },
++      nW ? e("button", { type: "button", className: "pdsp-chip is-warn", onClick: () => jumpToModule("module-02"), title: "Large head deflection (warning only, not a check) — show Module 02" },
+@@ -13824 +13862,2 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-      rows.length ? rows.map(chip) : e("div", { className: "pdsp-sub" }, "No checks.")));
++      rows.length ? rows.map(chip) : e("div", { className: "pdsp-sub" }, "No checks."),
++      e("div", { className: "pdsp-note" }, "Each line: demand \u00f7 capacity for the active case (OK \u2264 1.0). Click it for the full calculation.")));
+@@ -13832 +13871 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-  const gov = rows.length ? rows[0] : null;
++  const gov = pdVerdict(rows, r).gov;   // PDLY: the same governing check as the check summary column
+@@ -13838 +13877 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-        "governs: ", /*#__PURE__*/React.createElement("b", null, gov.label), gov.isStab ? (gov.pass ? " \u00b7 stable" : " \u00b7 UNSTABLE") : gov.nc ? " \u00b7 p-y did not converge" : gov.zeroCap ? " \u00b7 capacity 0 \u2014 NG" : gov.isElig ? " \u00b7 " + iabEligText(I, gov.pass) : " @ " + fmt(gov.dcr, 2))),
++        "governs: ", /*#__PURE__*/React.createElement("b", null, gov.label), gov.isStab ? (gov.pass ? " \u00b7 stable" : " \u00b7 UNSTABLE") : gov.nc ? " \u00b7 p-y did not converge" : gov.zeroCap ? " \u00b7 capacity 0 \u2014 NG" : gov.isElig ? " \u00b7 " + iabEligText(I, gov.pass) : gov.isLim ? " \u00b7 " + gov.txt : " @ " + fmt(gov.dcr, 2))),
+@@ -13857 +13896 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-        /*#__PURE__*/React.createElement("div", { className: "text-[9.5px] text-slate-600 text-right", style: { width: "108px", flexShrink: 0 } }, x.label),
++        /*#__PURE__*/React.createElement("div", { className: "text-[9.5px] text-slate-600 text-right", style: { width: "168px", flexShrink: 0 } }, x.label),
+@@ -13864 +13903 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-        /*#__PURE__*/React.createElement("div", { className: "util-code text-[9px] text-slate-400 font-mono-tech", style: { width: "92px", flexShrink: 0 } }, x.code || ""));
++        /*#__PURE__*/React.createElement("div", { className: "util-code text-[9px] text-slate-400 font-mono-tech", style: { width: "112px", flexShrink: 0 } }, x.code || ""));
+@@ -13874 +13913 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-   index bar and the summary-of-checks rows. Presentation-only. */
++   summary column and the summary-of-checks rows. Presentation-only. */
+@@ -17462 +17501 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
+-      const api = SharedReport.mount(box, M.model, { closed: PDRP.closed, controls: chips, stick: (() => { const cs = getComputedStyle(document.documentElement); return (parseFloat(cs.getPropertyValue("--ci-h")) || 0) + (parseFloat(cs.getPropertyValue("--ot-h")) || 0); })(), onGoto: name => { if (window.__pdSetOutTab) window.__pdSetOutTab(name); window.scrollTo({ top: Math.max(0, main.getBoundingClientRect().top + window.scrollY - 60), behavior: "auto" }); } });
++      const api = SharedReport.mount(box, M.model, { closed: PDRP.closed, controls: chips, stick: (() => { const cs = getComputedStyle(document.documentElement); return (parseFloat(cs.getPropertyValue("--ci-h")) || 0) + (parseFloat(cs.getPropertyValue("--ot-h")) || 0); })(), onGoto: name => { if (window.__pdSetOutTab) window.__pdSetOutTab(name); const sc = pdPanelOf(main); if (sc) sc.scrollTop = 0; else window.scrollTo({ top: Math.max(0, main.getBoundingClientRect().top + window.scrollY - 60), behavior: "auto" }); } });
+@@ -17532 +17571,40 @@ function PdNegBanner({ errs, go }) {
+-function pdNegMain(blk, errs, go, props, card, outTabs, rptTab, ...rest) {
++/* PDLY (2026-12-31, engineer: the Steel Bridge app as the format): the page frame. Display only, no result changes.
++   Header = title, code line, project chip, Undo / Redo, Methodology. The status is in one place, the check summary column (PdDashCol).
++   From 1024 px wide the inputs and the outputs are two panels that scroll on their own, with a grab bar between them (shared/splitter.js,
++   key pd_splitRatio_v1); narrower, the page scrolls as one, as before. */
++const PD_TYPES = [["micropile", "Drilled Micropile / CFST"], ["hpile", "Driven Steel H-Pile"], ["iab", "Integral Abutment (MassDOT)"]];
++const pdTypeName = I => I.pileType === "iab" ? "Integral abutment pile" : I.pileType === "hpile" ? "Driven steel H-pile" : "Drilled micropile";
++const pdCodeLine = I => "AASHTO LRFD 10th Ed. (2024) \u00b7 " + (I.pileType === "iab" ? "MassDOT Bridge Manual Part I \u00a73.10" : I.pileType === "hpile" ? "FHWA-NHI-16-009" : "FHWA NHI-05-039");
++/* the panel that scrolls el, or null when the page itself scrolls (narrow screens) */
++function pdPanelOf(el) { const p = el && el.closest("aside.input-rail, .main-col"); return p && /auto|scroll/.test(getComputedStyle(p).overflowY) ? p : null; }
++function PdTypeCard({ I, set }) {
++  const e = React.createElement;
++  return e("div", { "data-rtab-fixed": "pile", id: "pdTypeCard" }, e(Panel, { title: "Pile type", collapsible: false },
++    e("div", { className: "pd-typeBtns", role: "group", "aria-label": "Pile type" }, PD_TYPES.map(([key, lbl]) =>
++      e("button", { key, type: "button", "aria-pressed": I.pileType === key, onClick: () => set('pileType', key) }, lbl))),
++    I.pileType === "hpile" && e("div", { className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL" },
++      pdNL("Driven steel H-pile mode.", [["Carried over:", "soil profile, pile group, load cases, and geometry carry over."], ["Checks:", "structural/geotechnical checks use elastic section modulus (Sx) and the resistance factors entered in the Pile Section panel (defaults from AASHTO 6.5.4.2 and Table 10.5.5.2.3-1)."]])),
++    // F56 (O21): verification note
++    I.pileType === "hpile" && e("div", { className: "pd-verify-chip text-[10px] rounded-sm px-2 py-0.5 mt-1.5", style: { background: "rgba(138,109,59,0.15)", color: "#8a6d3b" } },
++      "Resistance factors: defaults from AASHTO LRFD 10th Ed. Art. 6.5.4.2 and Table 10.5.5.2.3-1. Confirm them for your edition and driving conditions."),
++    I.pileType === "iab" && e("div", { className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL" },
++      pdNL("Integral abutment pile mode \u2014 MassDOT Bridge Manual Part I \u00a73.10 Simplified Method.", [["Piles:", "single row of vertical H-piles (HP10\u00d757 or HP12\u00d784, Grade 50), webs parallel to the abutment, bending about the weak axis under thermal movement."], ["Capacity", "is read from MassDOT's pre-computed tables (thermal + skew effects already embedded) \u2014 no p-y analysis required for the non-scour case."]]))));
++}
++/* what needs attention on the open project, above the panels: input errors in full; the notes on the inputs and the notes from opening the
++   project one line each, opened by a click (they were stacked in full and could fill half the screen) */
++function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
++  const e = React.createElement, errs = r.inputErrors || [], notes = r.inputNotes || [];
++  if (!negBlk && !r.blankInputs && !errs.length && !notes.length && !loadNotes.length) return null;
++  const fold = (id, lead, list, btn) => e("div", { key: id, className: "pd-noteRow" },
++    e("details", { "data-pdnotes": id, className: list.length > 1 ? "is-list" : undefined },
++      e("summary", { title: "Show or hide the full text" }, e("b", null, "\u26a0 " + lead + " "), e("span", { className: "pd-note1" }, list[0])),
++      list.length > 1 ? e("ul", null, list.map((m, i) => e("li", { key: i }, m))) : null), btn);
++  return e("div", { className: "pd-notes no-print" },
++    negBlk && e(PdNegBanner, { errs: negErr, go: goNeg }),
++    r.blankInputs && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
++    errs.map((m, i) => e("div", { key: "e" + i, className: "pd-noteErr" }, e("b", null, "\u26a0 Input error: "), m)),
++    notes.length ? fold("inputs", notes.length > 1 ? notes.length + " notes on the inputs:" : "Note:", notes) : null,
++    loadNotes.length ? fold("load", loadNotes.length > 1 ? loadNotes.length + " notes from opening this project:" : "From opening this project:", loadNotes,
++      e("button", { type: "button", onClick: dismiss, title: "Hide the notes from opening this project" }, "Dismiss")) : null);
++}
++function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
+@@ -17534,2 +17612,2 @@ function pdNegMain(blk, errs, go, props, card, outTabs, rptTab, ...rest) {
+-  if (!blk) return e("main", props, card, outTabs, rptTab, ...rest);
+-  return e("main", props, card, outTabs,
++  if (!blk) return e("main", props, outTabs, rptTab, ...rest);
++  return e("main", props, outTabs,
+@@ -17561,0 +17640,6 @@ function App() {
++  const pdFrame = React.useRef(null);   // PDLY: the panels; the grab bar between the inputs and the outputs (shared/splitter.js)
++  React.useEffect(() => {
++    const m = pdFrame.current; if (!m || !window.SharedSplitter) return;
++    SharedSplitter.init({ bar: m.querySelector(".pd-split"), main: m, input: m.querySelector("aside.input-rail"), output: m.querySelector(".main-col"), dash: m.querySelector("#pdDashCol"),
++      cssVar: "--pdIn", key: "pd_splitRatio_v1", mq: "(min-width:1024px)", minIn: 320, minOut: 460 });
++  }, []);
+@@ -17590,18 +17673,0 @@ function App() {
+-  // ---- Scenario save/load: export/import the full input set as a JSON file ----
+-  // Works in any browser incl. the sandbox (unlike localStorage). Portable files
+-  // you can keep alongside a project ("Pier 3 - strength.micropile.json").
+-  const fileInputRef = React.useRef(null);
+-  // ONE save path. The bottom "Save scenario" button used to write inputs only
+-  // (_format "micropile-designer-scenario"), silently dropping the parsed LPILE
+-  // import that the Project File "Save .json" (exportProject) carries. Both
+-  // buttons now call exportProject, so every saved file is complete.
+-  function saveScenario() { exportProject(); }
+-  // ONE load path: importProject accepts every file either button ever wrote
+-  // (project files, older scenario files, raw inputs) and also restores a saved
+-  // LPILE import, which this loader previously ignored.
+-  function loadScenarioFile(ev) {
+-    const f = ev.target.files && ev.target.files[0];
+-    if (f) importProject(f);
+-    ev.target.value = "";
+-  }
+-
+@@ -19307 +19373 @@ function App() {
+-    className: "pd-hdr-in max-w-[1920px] mx-auto"
++    className: "pd-hdr-in"
+@@ -19314 +19380 @@ function App() {
+-  }, I.pileType === "iab" ? "Integral Abutment Pile" : I.pileType === "hpile" ? "Driven Steel H-Pile" : "Drilled Micropile", " \u2014 LRFD"), /*#__PURE__*/React.createElement("div", {
++  }, "Pile Designer"), /*#__PURE__*/React.createElement("div", {   // PDLY (2026-12-31): one code line, as Steel Bridge Design; the status is in the check summary only
+@@ -19316,3 +19382 @@ function App() {
+-  }, I.pileType === "iab" ? "MassDOT Simplified Method check for integral abutment H-piles \u2014 eligibility, tabulated gravity capacity with skew, section and geometry limits, with optional p-y verification. Every equation is shown for an engineer to verify and seal." : I.pileType === "hpile" ? "A full design check for driven steel H-piles \u2014 static geotechnical capacity, structural axial and buckling, flexure, combined loading, shear, head fixity, lateral p-y, and group effects. Every equation is shown for an engineer to verify and seal." : "A full design check for cased drilled micropiles — geotechnical bond, structural axial, casing flexure, combined loading, head bearing, punching shear, and load-test bars. Every equation is shown for an engineer to verify and seal."), /*#__PURE__*/React.createElement("div", {
+-    className: "pd-basis"
+-  }, /*#__PURE__*/React.createElement("a", {
++  }, pdTypeName(I), " \u00b7 ", pdCodeLine(I)), /*#__PURE__*/React.createElement("a", {
+@@ -19323,5 +19387 @@ function App() {
+-  }, "\u2190 All tools"), /*#__PURE__*/React.createElement("span", null, "AASHTO LRFD BDS 10th Ed."), /*#__PURE__*/React.createElement("span", {
+-    className: "pd-sep"
+-  }, "\u00b7"), /*#__PURE__*/React.createElement("span", null, I.pileType === "iab" ? "MassDOT Bridge Manual Part I \u00a73.10" : I.pileType === "hpile" ? "FHWA-NHI-16-009 driven piles" : "FHWA NHI-05-039"), /*#__PURE__*/React.createElement("span", {
+-    className: "pd-sep"
+-  }, "\u00b7"), /*#__PURE__*/React.createElement("span", null, "by Mario Lococo"))), /*#__PURE__*/React.createElement("div", {
++  }, "\u2190 All tools")), /*#__PURE__*/React.createElement("div", {
+@@ -19346,38 +19406,2 @@ function App() {
+-  }, "Methodology & code path")), /*#__PURE__*/React.createElement("div", {
+-    className: "pd-stats"
+-  }, ...(I.pileType === "iab" ? [
+-    /*#__PURE__*/React.createElement(Stat, { key: "s1", label: "Section", v: I.iabSection === "HP12X84" ? "HP12\u00d784" : "HP10\u00d757" }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s2", label: "Skew", v: `${fmt(I.iabSkew || 0, 0)}\u00b0` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s3", label: "Bridge L", v: `${fmt(I.iabBridgeLength, 0)} ft` })
+-  ] : I.pileType === "hpile" ? [
+-    /*#__PURE__*/React.createElement(Stat, { key: "s1", label: "STL", v: `${fmt(I.STL, 0)} kip` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s2", label: "Section", v: `${fmt(I.hpD, 1)}\u00d7${fmt(I.hpBf, 1)} in` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s3", label: "Fy", v: `${fmt(I.hpFy, 0)} ksi` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s4", label: "Axis", v: I.hpAxis === "weak" ? "weak" : "strong" })
+-  ] : [
+-    /*#__PURE__*/React.createElement(Stat, { key: "s1", label: "STL", v: `${fmt(I.STL, 0)} kip` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s2", label: "OD", v: `${fmt(I.OD, 1)} in` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s3", label: "Bond β", v: I.betaUnit === "psi" ? `${fmt(I.beta * 1000 / 144, 0)} psi` : `${fmt(I.beta, 1)} ksf` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s4", label: "Lb", v: `${fmt(I.LbProvided, 0)} ft` })
+-  ]), /*#__PURE__*/React.createElement("div", {
+-    className: "pd-overall"
+-  }, /*#__PURE__*/React.createElement("span", {
+-    className: "pd-overall-lbl"
+-  }, "Overall"), /*#__PURE__*/React.createElement(StatusPill, {
+-    pass: r.allPass && !negBlk,
+-    label: negBlk ? "INPUT ERROR" : r.allPass ? "ALL CHECKS OK" : "CHECK REQUIRED"
+-  }))))))), /*#__PURE__*/React.createElement(CheckIndex, {
+-    pileLabel: I.pileType === "iab" ? "Integral abutment pile" : I.pileType === "hpile" ? "Driven H-pile" : "Drilled micropile",
+-    allPass: r.allPass && !negBlk,
+-    negBlk: negBlk,
+-    onSave: exportProject,
+-    onPreview: () => { if (window.__pdSetOutTab) window.__pdSetOutTab("report"); },
+-    onPrint: printReport,
+-    caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null
+-  }), (negBlk || (r.inputErrors && r.inputErrors.length) || (r.inputNotes && r.inputNotes.length) || loadNotes.length || r.blankInputs) ? /*#__PURE__*/React.createElement("div", {
+-    className: "max-w-[1920px] mx-auto px-6 pt-3 no-print"
+-  }, negBlk && React.createElement(PdNegBanner, { errs: negErr, go: goNeg }), r.blankInputs && /*#__PURE__*/React.createElement("div", { className: "pd-blank-banner text-[11px] px-2 py-1 mb-1 rounded-sm", style: { background: "rgba(178,59,59,0.10)", color: "#8a2a2a", border: "1px solid rgba(178,59,59,0.35)" } }, /*#__PURE__*/React.createElement("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
+-    (r.inputErrors || []).map((m, i) => /*#__PURE__*/React.createElement("div", { key: "e" + i, className: "text-[11px] px-2 py-1 mb-1 rounded-sm", style: { background: "rgba(178,59,59,0.10)", color: "#8a2a2a", border: "1px solid rgba(178,59,59,0.35)" } }, /*#__PURE__*/React.createElement("b", null, "\u26a0 Input error: "), m)),
+-    (r.inputNotes || []).concat(loadNotes).map((m, i) => /*#__PURE__*/React.createElement("div", { key: "n" + i, className: "text-[11px] px-2 py-1 mb-1 rounded-sm", style: { background: "rgba(201,98,46,0.10)", color: "#7a4d15", border: "1px solid rgba(201,98,46,0.30)" } }, /*#__PURE__*/React.createElement("b", null, "\u26a0 Note: "), m)),
+-    loadNotes.length > 0 && /*#__PURE__*/React.createElement("button", { onClick: () => setLoadNotes([]), className: "text-[10px] text-slate-500 underline" }, "dismiss load notes")) : null, /*#__PURE__*/React.createElement("div", {
+-    className: "max-w-[1920px] mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6 pdsp-grid" + (pdspColl ? " pdsp-coll" : "")
++  }, "Methodology & code path")))))), /*#__PURE__*/React.createElement(PdProseFold, null), /*#__PURE__*/React.createElement(PdNotesBar, { negBlk: negBlk, negErr: negErr, goNeg: goNeg, r: r, loadNotes: loadNotes, dismiss: () => setLoadNotes([]) }), /*#__PURE__*/React.createElement("div", {
++    className: "pdsp-grid" + (pdspColl ? " pdsp-coll" : ""), ref: pdFrame
+@@ -19386,7 +19410,2 @@ function App() {
+-    className: "input-rail space-y-4 lg:sticky lg:self-start no-print",
+-    style: {
+-      top: "calc(var(--ci-h, 56px) + 8px)",
+-      maxHeight: "calc(100vh - var(--ci-h, 56px) - 1rem)",
+-      overflowY: "auto"
+-    }
+-  }, /*#__PURE__*/React.createElement(RailTabs, { tab: railTab, setTab: setRailTab, pileType: I.pileType }), /*#__PURE__*/React.createElement("div", { "data-rtab-fixed": "project", id: "pdPrjBlock" }, /*#__PURE__*/React.createElement(Panel, {   // STDS-P (2026-11-06): the standard "Save and open" card (PDLIB); was "Project file" and "Project library" further down
++    className: "input-rail no-print", "aria-label": "Inputs"
++  }, /*#__PURE__*/React.createElement(RailTabs, { tab: railTab, setTab: setRailTab, pileType: I.pileType }), /*#__PURE__*/React.createElement(PdTypeCard, { I: I, set: set }), /*#__PURE__*/React.createElement("div", { "data-rtab-fixed": "project", id: "pdPrjBlock" }, /*#__PURE__*/React.createElement(Panel, {   // STDS-P (2026-11-06): the standard "Save and open" card (PDLIB); was "Project file" and "Project library" further down
+@@ -19998 +20017 @@ function App() {
+-    className: "grid grid-cols-2 gap-3"
++    className: "pd-abRow"
+@@ -20066 +20085 @@ function App() {
+-    className: "grid grid-cols-3 gap-2"
++    className: "pd-phis"
+@@ -20068 +20087 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { key: key, className: "relative" },
++    /*#__PURE__*/React.createElement("div", { key: key, className: "pd-phi" },
+@@ -20071 +20090 @@ function App() {
+-        className: "absolute top-0 right-0 text-[9px] w-4 h-4 flex items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-[var(--blueprint2)] hover:text-[var(--blueprint2)]" }, "\u24d8")))),
++        className: "text-[9px] w-4 h-4 flex items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-[var(--blueprint2)] hover:text-[var(--blueprint2)]" }, "\u24d8")))),
+@@ -20137 +20156 @@ function App() {
+-        "Override the fixity depth L\u1da0 manually (method ", r.buckling.bklTab === "deflmatch" ? "2 \u00b7 deflection-matched" : "1 \u00b7 Davisson", ", Module 10)"),
++        /*#__PURE__*/React.createElement("span", null, "Override the fixity depth L\u1da0 manually (method ", r.buckling.bklTab === "deflmatch" ? "2 \u00b7 deflection-matched" : "1 \u00b7 Davisson", ", Module 10)")),
+@@ -20246 +20265 @@ function App() {
+-    className: "space-y-2"
++    className: "space-y-2", "data-rtab-fixed": "project"   // PDLY: in the Project tab only (it was repeated under every input tab)
+@@ -20259,7 +20278,4 @@ function App() {
+-  }, "↓ Download user manual (theory + methodology)"), /*#__PURE__*/React.createElement("div", { className: "flex gap-2" },
+-    /*#__PURE__*/React.createElement("button", { onClick: saveScenario, className: "flex-1 font-mono-tech text-[10px] tracking-wider py-2 rounded-sm border border-slate-300 text-slate-600 hover:bg-slate-50 transition" }, "↓ Save scenario"),
+-    /*#__PURE__*/React.createElement("button", { onClick: () => fileInputRef.current && fileInputRef.current.click(), className: "flex-1 font-mono-tech text-[10px] tracking-wider py-2 rounded-sm border border-slate-300 text-slate-600 hover:bg-slate-50 transition" }, "↑ Load scenario"),
+-    /*#__PURE__*/React.createElement("input", { ref: fileInputRef, type: "file", accept: ".json,application/json", onChange: loadScenarioFile, style: { display: "none" } })))), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
+-    className: "main-col space-y-4"
+-  }, /*#__PURE__*/React.createElement("div", {
+-    className: "bg-white border border-slate-200 rounded-md card-sh px-4 py-3"
++  }, "↓ Download user manual (theory + methodology)"))), /*#__PURE__*/React.createElement("div", { className: "pd-split no-print", role: "separator", "aria-orientation": "vertical", tabIndex: 0,
++    "aria-label": "Width of the input and output panels (arrow keys move it, Home / End to the limits, double-click or Enter resets)",
++    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
++    className: "main-col"
+@@ -20267,22 +20282,0 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-3 flex-wrap" },
+-      /*#__PURE__*/React.createElement("span", { className: "font-mono-tech text-[11px] tracking-wider text-slate-500" }, "PILE TYPE"),
+-      /*#__PURE__*/React.createElement("div", { className: "inline-flex rounded-sm overflow-hidden border border-[var(--blueprint)]" },
+-        [["micropile", "Drilled Micropile / CFST"], ["hpile", "Driven Steel H-Pile"], ["iab", "Integral Abutment (MassDOT)"]].map(([key, lbl]) =>
+-          /*#__PURE__*/React.createElement("button", {
+-            key: key,
+-            onClick: () => set('pileType', key),
+-            className: "font-mono-tech text-[11px] tracking-wider px-3 py-1.5 transition " +
+-              (I.pileType === key ? "text-white" : "text-[var(--blueprint)] hover:bg-slate-50"),
+-            style: I.pileType === key ? { background: "var(--blueprint)" } : {}
+-          }, lbl))),
+-      // F56 (O21): verification note in the tool's amber "verify" chip style (as "PDF — verify")
+-      I.pileType === "hpile" && /*#__PURE__*/React.createElement("span", {
+-        className: "pd-verify-chip font-mono-tech text-[10px] rounded-sm px-2 py-0.5",
+-        style: { background: "rgba(138,109,59,0.15)", color: "#8a6d3b" }
+-      }, "Resistance factors: defaults from AASHTO LRFD 10th Ed. Art. 6.5.4.2 and Table 10.5.5.2.3-1. Confirm them for your edition and driving conditions.")),
+-    I.pileType === "hpile" && /*#__PURE__*/React.createElement("div", {
+-      className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL"
+-    }, pdNL("Driven steel H-pile mode.", [["Carried over:", "soil profile, pile group, load cases, and geometry carry over."], ["Checks:", "structural/geotechnical checks use elastic section modulus (Sx) and the resistance factors entered in the Pile Section panel (defaults from AASHTO 6.5.4.2 and Table 10.5.5.2.3-1)."]])),
+-    I.pileType === "iab" && /*#__PURE__*/React.createElement("div", {
+-      className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL"
+-    }, pdNL("Integral abutment pile mode — MassDOT Bridge Manual Part I §3.10 Simplified Method.", [["Piles:", "single row of vertical H-piles (HP10×57 or HP12×84, Grade 50), webs parallel to the abutment, bending about the weak axis under thermal movement."], ["Capacity", "is read from MassDOT's pre-computed tables (thermal + skew effects already embedded) — no p-y analysis required for the non-scour case."]]))),
+@@ -22311 +22305,3 @@ function App() {
+-  }, I.pileType === "iab" ? "Computed checks mirror the MassDOT Bridge Manual Part I \u00a73.10 Simplified Method and AASHTO LRFD. This tool is a design aid only \u2014 results must be independently verified and sealed by a licensed Professional Engineer. Tabulated Pu values are MassDOT's published table values; the Tier-2 p-y solves are supplementary and should be verified against a project-specific LPILE analysis before sealing." : "Computed checks mirror AASHTO LRFD BDS 10th Ed. and FHWA NHI-05-039 methodology. This tool is a design aid only — results must be independently verified and sealed by a licensed Professional Engineer. Bond values shown are preliminary (Table C10.9.3.5.2-1) and must be confirmed by load testing.")))), /*#__PURE__*/React.createElement(DocsModal, {
++  }, I.pileType === "iab" ? "Computed checks mirror the MassDOT Bridge Manual Part I \u00a73.10 Simplified Method and AASHTO LRFD. This tool is a design aid only \u2014 results must be independently verified and sealed by a licensed Professional Engineer. Tabulated Pu values are MassDOT's published table values; the Tier-2 p-y solves are supplementary and should be verified against a project-specific LPILE analysis before sealing." : "Computed checks mirror AASHTO LRFD BDS 10th Ed. and FHWA NHI-05-039 methodology. This tool is a design aid only — results must be independently verified and sealed by a licensed Professional Engineer. Bond values shown are preliminary (Table C10.9.3.5.2-1) and must be confirmed by load testing."))), /*#__PURE__*/React.createElement("div", { className: "pd-foot no-print" },   // PDLY: as the Steel Bridge app's footer bar
++    /*#__PURE__*/React.createElement("span", null, "Pile Designer \u00b7 ", pdCodeLine(I), " \u00b7 units: kip, ft, in, ksi \u00b7 by Mario Lococo"),
++    /*#__PURE__*/React.createElement("span", null, "Design aid \u2014 independent verification by a licensed engineer required"))), /*#__PURE__*/React.createElement(DocsModal, {
+@@ -22328,14 +22323,0 @@ function App() {
+-function Stat({
+-  label,
+-  v
+-}) {
+-  return /*#__PURE__*/React.createElement("div", {
+-    className: "flex items-baseline gap-1.5"
+-  }, /*#__PURE__*/React.createElement("span", {
+-    // sentence case: text-transform uppercase turned "Bond β" into "BOND Β" (Greek
+-    // capital beta, visually a Latin B) -- the symbol was being misread.
+-    className: "text-[#9fc0d8] text-[11px]"
+-  }, label), /*#__PURE__*/React.createElement("span", {
+-    className: "text-white font-semibold"
+-  }, v));
+-}
+@@ -23158 +23140 @@ function LatGraphsCard({ I, set, pyRes, solved, activeLayers, pyDepths, setPyDep
+-   check index, the report badges and the scroll targets read them); the
++   tab dots, the report badges and the scroll targets read them); the
+@@ -23160 +23142 @@ function LatGraphsCard({ I, set, pyRes, solved, activeLayers, pyDepths, setPyDep
+-   Anything that jumps to a module (check-index chips, summary rows, "apply
++   Anything that jumps to a module (check summary, summary rows, "apply
+@@ -23184 +23165,0 @@ function showOutTabOf(sec) {
+-  if (main.getAttribute("data-otab-active") !== t) main.setAttribute("data-otab-active", t);
+@@ -23185,0 +23167 @@ function showOutTabOf(sec) {
++  if (main.getAttribute("data-otab-active") !== t) main.setAttribute("data-otab-active", t);
+@@ -23192 +23174,4 @@ function OutTabs({ pileType }) {
+-  const choose = React.useCallback(t => { setTab(t); try { window.localStorage.setItem(OUT_TAB_KEY, t); } catch (e) {} }, []);
++  const choose = React.useCallback(t => {
++    const main = ref.current && ref.current.parentElement, sc = pdPanelOf(main);
++    if (sc && main.getAttribute("data-otab-active") !== t) sc.scrollTop = 0;   // PDLY: another tab opens at its top
++    setTab(t); try { window.localStorage.setItem(OUT_TAB_KEY, t); } catch (e) {} }, []);
+@@ -23220,7 +23205,3 @@ function OutTabs({ pileType }) {
+-    const strip = ref.current;
+-    // if the page is scrolled past the top of the tabs, bring the new tab's top into view
+-    if (strip && strip.previousElementSibling) {
+-      const top = parseFloat(getComputedStyle(strip).top) || 0;
+-      const y = strip.previousElementSibling.getBoundingClientRect().bottom + window.scrollY - top;
+-      if (window.scrollY > y) window.scrollTo({ top: y, behavior: "auto" });
+-    }
++    const main = ref.current && ref.current.parentElement;
++    // narrow screens (the page scrolls): if it is scrolled past the top of the tabs, bring the new tab's top into view
++    if (main && !pdPanelOf(main)) { const y = main.getBoundingClientRect().top + window.scrollY; if (window.scrollY > y) window.scrollTo({ top: y, behavior: "auto" }); }
+@@ -23245 +23226,10 @@ function OutTabs({ pileType }) {
+-    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null)));
++    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null)),
++    cur === "report" || cur === "latgfx" || !present.some(id => id !== "summary" && id !== "report") ? null : /*#__PURE__*/React.createElement("span", { className: "out-tools" },   // PDLY: were in the strip under the header
++      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(true), title: "Open every module on this tab (on the Summary tab: every module)" }, "Expand all"),
++      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(false), title: "Close every module on this tab (on the Summary tab: every module)" }, "Collapse all")));
++}
++/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, e.g. Summary, on every module). */
++function pdSetAllModules(wantOpen) {
++  const main = document.querySelector(".app-shell .main-col"), act = main && main.getAttribute("data-otab-active");
++  const secs = [...document.querySelectorAll(".app-shell section[data-module]")], onTab = secs.filter(s => s.getAttribute("data-otab") === act);
++  (onTab.length ? onTab : secs).forEach(s => { const t = s.querySelector(".module-toggle"); if (t && (t.getAttribute("aria-expanded") === "true") !== wantOpen) t.click(); });
+@@ -23250,37 +23240,4 @@ function OutTabs({ pileType }) {
+-/* ============================================================
+-   CHECK INDEX -- sticky strip under the title block (UI only)
+-   ------------------------------------------------------------
+-   Lists every design module with its OK / NG status, highlights the one in
+-   view (scrollspy via IntersectionObserver, mirrored to aria-current per the
+-   modern-web-guidance scrollspy guide -- native scroll-target-group is not
+-   yet widely supported), and jumps to a module on click, opening it if it is
+-   collapsed. Reads the rendered <section data-module> hooks, so it follows
+-   whatever modules the active pile type renders; it never touches calc state.
+-============================================================ */
+-function CheckIndex({ pileLabel, allPass, negBlk, onSave, onPreview, onPrint, caseLabel }) {
+-  // Expand / Collapse all act on the modules of the open output tab (on a tab
+-  // with no modules, e.g. Summary, on every module).
+-  const setAll = (wantOpen) => {
+-    const main = document.querySelector(".app-shell .main-col");
+-    const act = main && main.getAttribute("data-otab-active");
+-    const secs = [...document.querySelectorAll(".app-shell section[data-module]")];
+-    const onTab = secs.filter(s => s.getAttribute("data-otab") === act);
+-    (onTab.length ? onTab : secs).forEach(s => {
+-      const t = s.querySelector(".module-toggle");
+-      if (t && (t.getAttribute("aria-expanded") === "true") !== wantOpen) t.click();
+-    });
+-  };
+-  const [items, setItems] = React.useState([]);
+-  const [active, setActive] = React.useState(null);
+-  // re-scan after every render of the app (cheap: ~15 nodes)
+-  React.useEffect(() => {
+-    const secs = [...document.querySelectorAll(".app-shell section[data-module]")];
+-    secs.sort((a, b) => (+a.getAttribute("data-order") || 500) - (+b.getAttribute("data-order") || 500));
+-    const next = secs.map(s => ({
+-      id: s.id, idx: s.getAttribute("data-module"),
+-      title: s.getAttribute("data-title") || "",
+-      status: s.getAttribute("data-status") || "na"
+-    }));
+-    const key = JSON.stringify(next);
+-    setItems(prev => JSON.stringify(prev) === key ? prev : next);
+-  });
++/* PDLY (2026-12-31): the strip with the module chips under the header (CheckIndex) is retired: its status, active case and counts are in the
++   check summary column, Expand / Collapse all in the output tabs' row, Save .json in the Project tab, Report and Print in the Report tab.
++   What it did besides stays here. */
++function PdProseFold() {
+@@ -23320,46 +23277 @@ function CheckIndex({ pileLabel, allPass, negBlk, onSave, onPreview, onPrint, ca
+-  const idsKey = items.map(i => i.id).join("|");
+-  React.useEffect(() => {
+-    if (!("IntersectionObserver" in window)) return;
+-    const secs = items.map(i => document.getElementById(i.id)).filter(Boolean);
+-    const io = new IntersectionObserver(entries => {
+-      entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); });
+-    }, { rootMargin: "-120px 0px -65% 0px", threshold: 0 });
+-    secs.forEach(s => io.observe(s));
+-    return () => io.disconnect();
+-  }, [idsKey]);
+-  const go = (id) => { if (jumpToModule(id)) setActive(id); };
+-  const nNG = items.filter(i => i.status === "ng").length;
+-  // keep --ci-h equal to the bar's real height (it wraps on narrower screens) so
+-  // the sticky input rail and module scroll offsets never tuck under it
+-  const navRef = React.useRef(null);
+-  React.useEffect(() => {
+-    const el = navRef.current; if (!el) return;
+-    const apply = () => document.documentElement.style.setProperty("--ci-h", Math.ceil(el.getBoundingClientRect().height) + "px");
+-    apply();
+-    if (!("ResizeObserver" in window)) { window.addEventListener("resize", apply); return () => window.removeEventListener("resize", apply); }
+-    const ro = new ResizeObserver(apply); ro.observe(el); return () => ro.disconnect();
+-  }, []);
+-  return /*#__PURE__*/React.createElement("nav", { ref: navRef, className: "check-index no-print", "aria-label": "Design checks" },
+-    /*#__PURE__*/React.createElement("div", { className: "check-index-inner max-w-[1920px] mx-auto px-6" },
+-      /*#__PURE__*/React.createElement("div", { className: "ci-pile" }, pileLabel),
+-      /*#__PURE__*/React.createElement("div", { className: "ci-status " + (allPass ? "is-ok" : "is-ng") },
+-        negBlk ? "Input error: results withheld" : allPass ? "All checks OK" : (nNG ? nNG + " module" + (nNG === 1 ? "" : "s") + " not satisfied" : "Not all checks satisfied")),
+-      caseLabel && /*#__PURE__*/React.createElement("div", { className: "ci-case", title: "Every result on this page is for the active load case" }, "Active case: ", /*#__PURE__*/React.createElement("b", null, caseLabel)),
+-      /*#__PURE__*/React.createElement("ol", { className: "ci-list" },
+-        items.map(it => /*#__PURE__*/React.createElement("li", { key: it.id },
+-          /*#__PURE__*/React.createElement("a", {
+-            href: "#" + it.id,
+-            className: "ci-chip st-" + it.status,
+-            "aria-current": active === it.id ? "true" : undefined,
+-            title: it.title + (it.status === "ok" ? " \u2014 OK" : it.status === "ng" ? " \u2014 not satisfied" : ""),
+-            onClick: (e) => { e.preventDefault(); go(it.id); }
+-          },
+-            /*#__PURE__*/React.createElement("span", { className: "ci-idx" }, it.idx),
+-            /*#__PURE__*/React.createElement("span", { className: "ci-mark", "aria-hidden": true }, it.status === "ok" ? "\u2713" : it.status === "ng" ? "\u2717" : "\u2022"),
+-            /*#__PURE__*/React.createElement("span", { className: "sr-only" }, it.title + (it.status === "ok" ? ", OK" : it.status === "ng" ? ", not satisfied" : "")))))),
+-      /*#__PURE__*/React.createElement("div", { className: "ci-actions" },
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-quiet", onClick: () => setAll(true), title: "Open every module on the open output tab (on the Summary tab: every module)" }, "Expand all"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-quiet", onClick: () => setAll(false), title: "Close every module on the open output tab (on the Summary tab: every module)" }, "Collapse all"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn", onClick: onSave }, "Save .json"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn", onClick: onPreview, title: "Open the Report tab" }, "Report"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-primary", onClick: onPrint }, "Print report"))));
++  return null;
+```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDSB: Results, Graphics, Worked steps and All on every output tab   [display only; no result, default or saved field changed]
+Engineer, 2026-12-31: "Use the steel bridge app as the app formatting" and "Please go ahead". Second of the layout pull requests: the Structural tab was about eight screens long.
+### What changed and where (anchor text in quotes)
+- **Row of views** under the output tabs (`OutTabs`, `.out-subs`): Results, Graphics, Worked steps, All. A tab shows only the views it has content for; Summary, Lateral graphs and Report have none. The choice is kept per tab (`PDSUB`, `pdSubSet`). A tab opens on Results until another view is chosen.
+- **Results** (`PdResCard`, `pdResRows`): one table per tab with check, demand, capacity, D/C, status, basis and a link to the module that works it. The rows are those of the Report's Summary of results (`pdSumRows`, moved out of `pdrModel` unchanged), then `pdOtherNG`, then the status of a module that has no row (H-pile detailing, CFST that does not qualify). Nothing is calculated there. The Lateral tab also shows the governing-moment block of Module 02 (`data-part="res"`).
+- **Graphics:** the figure cards, and the figures inside modules (`data-part="gfx"`: soil profile, P-M diagrams, CFST diagram, cap plan, group plan, buckling and Tier 2 charts). A module with a figure is opened for this view (`Module` props `gfx`, `res`; `usePdSubView`). **Worked steps:** the modules without the figures; the first one opens when all are closed.
+- **Links** (`jumpToModule`, `showOutTabOf`, `pdSubReveal`) switch to the view that shows their target.
+- **One look for worked steps** on all pile types: a box with a blue edge, its label first (`DerivLine` as `Calc`); same text sizes and pass/fail tags.
+- **Numbers:** an input field shows at most 7 significant digits (`PdNumIn`; 8.207381501496753 shows as 8.207382); the stored value is not changed and is the tooltip. `fmt` writes a value of 1,000,000 or more in full: the CFST stiffness was shown as `1e+6`.
+- `checkNoFor`: "Casing shear at joints" now points to Module 04, where it is worked (it had no module), so its line in the check lists sits next to the casing flexure.
+- `.pd-fld input`: `box-sizing`, 1 px too wide on a phone when the Tailwind CDN is not reachable.
+### Saved data
+No project field, key or format changed. New per-browser key `pd_outSub_v1` ({ tab: view }), written only when a view is chosen or a link changes it.
+### How checked (no result changes)
+- Full result object of 14 cases (micropile, H-pile and integral; both lateral sources; load-case envelope), main against this version: byte for byte the same.
+- Printed report (`page.pdf`), micropile 23 pages and H-pile 15 pages: same text before and after.
+- New smoke `tests/smoke/pile-subtabs.mjs` (9): each view on every output tab of the three pile types, counts against the tab's red dot, links, the kept choice, the rounded field with its stored value.
+- The pile engine tests and the other pile smokes. `openPile().tab` of `pile-group-uplift.mjs` now opens a tab on All. `pile-library` compares the page text with `origin/main`: it differs by the casing shear line until the merge.
+### Before / after
+`git diff -U0` of `Pile Designer.html`:
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index 31a2408..cd88cb3 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -264 +264 @@
+-  .app-shell .pd-fld input[type=text] { width: 100%; font-family: var(--f-ui); font-size: 12.5px; padding: 3px 6px; border: 1px solid #ffffff33; border-radius: 3px; background: #ffffff14; color: #fff; text-align: left; }
++  .app-shell .pd-fld input[type=text] { box-sizing: border-box; width: 100%; font-family: var(--f-ui); font-size: 12.5px; padding: 3px 6px; border: 1px solid #ffffff33; border-radius: 3px; background: #ffffff14; color: #fff; text-align: left; }
+@@ -313,3 +313,5 @@
+-  .app-shell .deriv-line { border-bottom: none !important; padding: 3px 0; }
+-  .app-shell .deriv-lbl { text-transform: none; letter-spacing: 0; font-family: var(--f-ui); font-size: 11.5px; font-weight: 600; color: #6B7A8F; }
+-  .app-shell .deriv-eq { background: #F7F8FA; border-left: 3px solid var(--blue-600); padding: 3px 12px; }
++  /* PDSB: a worked step is one box with a blue edge, its label first, on every pile type (DerivLine here; Calc below), as in the Report */
++  .app-shell .deriv-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; background: #F7F8FA; border-bottom: none !important; border-left: 3px solid var(--blue-600); padding: 3px 12px; margin: 0 0 6px; }
++  .app-shell .deriv-lbl { text-transform: none; letter-spacing: 0; font-family: var(--f-ui); font-size: 12px; font-weight: 400; color: #475569; margin: 0; }
++  .app-shell .deriv-lbl::after { content: ":"; }
++  .app-shell .deriv-eq { min-width: 0; font-size: 13.5px; }
+@@ -459,0 +462,27 @@
++  /* PDSB (2026-12-31): the views of an output tab (Results, Graphics, Worked steps, All), as the Steel Bridge app's sub-tab buttons */
++  .out-subs { position: sticky; top: var(--ot-t, 40px); z-index: 29; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; padding: 0 0 7px; border-bottom: 1px solid var(--pd-line); }
++  .out-subs.is-none { display: none; }
++  .out-sub { font-family: var(--f-ui); font-size: 12.5px; padding: 3px 12px; border: 1px solid #CBD5E1; border-radius: 14px; background: #fff; color: #334155; }
++  .out-sub:hover { background: #F1F5F9; }
++  .out-sub[aria-pressed="true"] { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
++  .out-sub:focus-visible { outline: 2px solid #BFD3F2; outline-offset: 1px; }
++  .out-subs .out-tools { padding: 0; }
++  @media screen {
++    .main-col[data-sub-active="res"] > section[data-module]:not([data-resm]), .main-col[data-sub-active="res"] > .pd-gfx-card, .main-col[data-sub-active="res"] > .pd-m09-link,
++    .main-col[data-sub-active="gfx"] > section[data-module]:not([data-gfxm]), .main-col[data-sub-active="gfx"] > .pd-res-card, .main-col[data-sub-active="gfx"] > .pd-m09-link,
++    .main-col[data-sub-active="steps"] > .pd-gfx-card, .main-col[data-sub-active="steps"] > .pd-res-card, .main-col[data-sub-active="steps"] [data-part="gfx"], .main-col[data-sub-active="steps"] :has(> [data-part="gfx"]:only-child) { display: none; }
++    .main-col[data-sub-active="res"] > section[data-resm] [id^="module-body-"] *:not([data-part="res"], [data-part="res"] *, :has([data-part="res"])),
++    .main-col[data-sub-active="gfx"] > section[data-gfxm] [id^="module-body-"] *:not([data-part="gfx"], [data-part="gfx"] *, :has([data-part="gfx"])) { display: none !important; }
++    .main-col:is([data-sub-active="gfx"], [data-sub-active="steps"]) > section [id^="module-body-"] *:has(> [data-part="gfx"]) { display: block; }
++    .main-col:is([data-sub-active="gfx"], [data-sub-active="res"]) > section > .module-toggle { pointer-events: none; }
++    .main-col:is([data-sub-active="gfx"], [data-sub-active="res"]) > section > .module-toggle .tick { display: none; }
++  }
++  .pd-res-card .pd-gfx-body { overflow-x: auto; }
++  .pd-resT { width: 100%; border-collapse: collapse; font-size: 13.5px; }
++  .pd-resT th { font-family: var(--f-ui); font-size: 12px; font-weight: 600; text-align: left; color: #41546E; border-bottom: 1px solid var(--pd-line); padding: 4px 8px; }
++  .pd-resT td { padding: 5px 8px; border-bottom: 1px solid #EEF2F6; vertical-align: baseline; }
++  .pd-resT .n { text-align: right; white-space: nowrap; }
++  .pd-resT .n.is-txt { white-space: normal; min-width: 120px; }
++  .pd-resT :is(th, td):last-child { white-space: nowrap; }
++  .pd-resT .pd-wkA { font-size: 12.5px; padding: 0; background: none; border: 0; }
++  .pd-resT tr.is-ng td { background: #FEF2F2; }
+@@ -490 +519 @@
+-    .main-col > :is(section, div):not(.out-tabs):not(#pd-report-tab) { font-family: var(--f-serif); }
++    .main-col > :is(section, div):not(.out-tabs):not(.out-subs):not(#pd-report-tab) { font-family: var(--f-serif); }
+@@ -494 +523,12 @@
+-    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *) { font-family: var(--f-ui); }
++    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *, .out-subs *, .deriv-lbl) { font-family: var(--f-ui); }
++    .main-col .deriv-lbl { font-size: 12px; font-weight: 400 !important; color: #475569; }
++    .main-col > section .check-row .pd-pill { font-size: 11px; }
++    .main-col > section .rpt-calc-eq { padding: 3px 12px !important; }
++    .main-col > section .rpt-calc-eq > span { font-size: 13.5px !important; }
++    .main-col > section .rpt-calc-eq > .rpt-calc-lbl { font-size: 12px !important; }
++    .main-col > section .narr { font-size: 13px !important; }
++    .main-col > section .rpt-hT { font-family: var(--f-ui) !important; font-size: 13px !important; }
++    .main-col > section .rpt-mk { display: none; }
++    .main-col > section :is(.rpt-check, .check-row) { padding: 5px 12px !important; margin: 6px 0; border-radius: 6px !important; }
++    .main-col > section :is(.rpt-check-eq, .check-row-eq) { font-size: 13.5px !important; }
++    .main-col > section .rpt-check-st { font-size: 11px !important; padding: 2px 8px !important; }
+@@ -2098 +2138,2 @@ const fmt = (x, d = 2) => {
+-  if (a !== 0 && (a < 1e-3 || a >= 1e6)) return x.toExponential(d);
++  if (a !== 0 && (a < 1e-3 || a >= 1e10)) return x.toExponential(d);
++  if (a >= 1e6) return Math.round(x).toLocaleString();   // PDSB: a stiffness of 1,216,789 was shown as 1e+6
+@@ -7102,0 +7144,4 @@ const PdNumIn = React.forwardRef(function PdNumIn(props, ref) {
++  // PDSB: a stored value with many digits (a load worked elsewhere, 8.207381501496753) is shown with 7 significant digits; the stored value is
++  // not changed (nothing is sent to onChange) and is the tooltip
++  let full = null;
++  if (typeof value === "number" && isFinite(value) && !Number.isInteger(value) && +value.toPrecision(7) !== value) { full = value; value = +value.toPrecision(7); }
+@@ -7105,0 +7151 @@ const PdNumIn = React.forwardRef(function PdNumIn(props, ref) {
++  if (full !== null && !p.title) p.title = "Stored value: " + full;
+@@ -7417,0 +7464 @@ function checkNoFor(name, pileType) {
++  if (/^Casing shear/i.test(n)) return "04";      // PDSB: worked at the end of Module 04
+@@ -7434,0 +7482,12 @@ const MODULE_ORDER = { "G": 5, "01": 10, "02": 20, "03": 30, "04": 40, "05": 50,
++/* PDSB (2026-12-31): parts of a long output tab, as the Steel Bridge app's sub-tab buttons: Results (the tab's checks in one table), Graphics,
++   Worked steps, All. The view of each tab is a per-browser UI key (pd_outSub_v1, { tab: view }); not in the project. PDSUB.view is the view of
++   the tab shown ("" = the tab has no such parts); PDSUB.mods = the output tab of each module. Set by OutTabs. Display only. */
++const PD_SUB_KEY = "pd_outSub_v1";
++const PD_SUBS = [["res", "Results"], ["gfx", "Graphics"], ["steps", "Worked steps"], ["all", "All"]];
++const PDSUB = { want: (() => { try { const v = JSON.parse(window.localStorage.getItem(PD_SUB_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } })(),
++  tab: "", view: "", mods: {}, stat: [], key: "", fns: new Set() };   // stat = the modules of the tab shown that have a status; key changes with any of these
++function pdSubSub(f) { PDSUB.fns.add(f); return () => PDSUB.fns.delete(f); }
++function pdSubCall() { [...PDSUB.fns].forEach(f => f()); }
++function pdSubSet(tab, view) { PDSUB.want = { ...PDSUB.want, [tab]: view }; try { window.localStorage.setItem(PD_SUB_KEY, JSON.stringify(PDSUB.want)); } catch (e) { /* not kept */ } pdSubCall(); }
++/* the view that applies to a module: that of the tab shown when the module is on it */
++function usePdSubView(idx) { return React.useSyncExternalStore(pdSubSub, () => PDSUB.mods[idx] === PDSUB.tab ? PDSUB.view : ""); }
+@@ -7442 +7501 @@ function Module({
+-  open,
++  open: open0,
+@@ -7444 +7503,3 @@ function Module({
+-  icon
++  icon,
++  gfx,
++  res
+@@ -7445,0 +7507,3 @@ function Module({
++  // PDSB: gfx / res = the module has a figure / a results part (data-part="gfx" / "res"); the Graphics and Results views show that part only,
++  // so the module is opened for them whatever its own state
++  const view = usePdSubView(idx), open = open0 || (view === "gfx" && !!gfx) || (view === "res" && !!res);
+@@ -7455,0 +7520,3 @@ function Module({
++    "data-code": typeof code === "string" ? code : undefined,
++    "data-gfxm": gfx ? "1" : undefined,
++    "data-resm": res ? "1" : undefined,
+@@ -7503 +7570 @@ function DerivLine({
+-    tex: tex
++    tex: "\\displaystyle " + String(tex).replace(/\\tfrac/g, "\\dfrac")
+@@ -8726 +8793 @@ function HpResDepthModule({ I, g }) {
+-  return e("div", { className: "mt-2", "data-pdrd": "module" },
++  return e("div", { className: "mt-2", "data-pdrd": "module", "data-part": "gfx" },
+@@ -9193 +9260 @@ function PdPmBlock({ I, r, pcr, caseRes }) {
+-  return e("div", { className: "bg-slate-50 rounded-sm p-3 border border-slate-200 mt-3" },
++  return e("div", { className: "bg-slate-50 rounded-sm p-3 border border-slate-200 mt-3", "data-part": "gfx" },
+@@ -11132,0 +11200 @@ function Calc({
++    className: "rpt-calc-lbl",
+@@ -11193,0 +11262 @@ function RptCheck({
++    className: "rpt-check-eq",
+@@ -11201,0 +11271 @@ function RptCheck({
++    className: "rpt-check-st",
+@@ -11213 +11283 @@ function RptCheck({
+-  }, adv ? "Advisory" : pass ? "✓ OK" : "✗ NG"));
++  }, adv ? "Advisory" : React.createElement(React.Fragment, null, React.createElement("span", { className: "rpt-mk" }, pass ? "✓ " : "✗ "), pass ? "OK" : "NG")));
+@@ -11284 +11354 @@ function RptHeading({
+-    className: m && m.single ? "rpt-sect" : undefined,
++    className: m && m.single ? "rpt-sect" : "rpt-hT",
+@@ -11334,0 +11405 @@ function Narr({
++    className: "narr",
+@@ -11346 +11417 @@ function NarrNL({ lead, items, o }) {
+-  return React.createElement("div", { className: "pdNL", style: { fontSize: "11px", color: "#334155", lineHeight: 1.5, margin: "4px 0 8px", fontFamily: RPT_SERIF } }, pdNL(lead, items, o));
++  return React.createElement("div", { className: "pdNL narr", style: { fontSize: "11px", color: "#334155", lineHeight: 1.5, margin: "4px 0 8px", fontFamily: RPT_SERIF } }, pdNL(lead, items, o));
+@@ -13917,2 +13988,2 @@ function jumpToModule(id) {
+-  const t = s.querySelector(".module-toggle");
+-  if (t && t.getAttribute("aria-expanded") === "false") t.click();
++  const t = s.querySelector(".module-toggle"), openIt = () => { if (t && t.getAttribute("aria-expanded") === "false") t.click(); };
++  openIt();
+@@ -13920 +13991 @@ function jumpToModule(id) {
+-  setTimeout(() => s.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }), 30);
++  setTimeout(() => { openIt(); setTimeout(() => s.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }), 0); }, 30);   // PDSB: openIt again, as a module opened only for the Graphics view closes with it
+@@ -16627,0 +16699 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
++    React.createElement("div", { "data-part": "res" },   // PDSB: what the Results view shows
+@@ -16683 +16755 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-        /*#__PURE__*/React.createElement("sub", null, "max"), "| are ignored so numerical tail-ringing is not mistaken for a reversal; the depth is linearly interpolated between solver nodes.")),
++        /*#__PURE__*/React.createElement("sub", null, "max"), "| are ignored so numerical tail-ringing is not mistaken for a reversal; the depth is linearly interpolated between solver nodes."))),
+@@ -16945,16 +17017,4 @@ function pdrSvgHtml(svg) { let h = svg.outerHTML; const ids = [...svg.querySelec
+-function pdrModel(I, r, pyRes, pcr, sel) {
+-  const root = pdrD11(), isMP = I.pileType === "micropile", isHP = I.pileType === "hpile", isIAB = I.pileType === "iab";
+-  const AA = s => "AASHTO LRFD 10th Ed. " + s;
+-  const secs = {};   // group -> subs
+-  const add = (g, sub) => { if (!sub) return; (secs[g] = secs[g] || []).push(sub); };
+-  const sub = (title, items) => ({ title: pdrTitle(title), items: items.filter(Boolean) });
+-  const note = (text, warn) => ({ type: "note", text, warn: !!warn });
+-  const goto = (tab, txt) => note("[[tab:" + tab + "|On screen: " + txt + "]]");
+-  const nc = !!r.lateralNoConv;
+-  const negE = pdNegCheck(I, r);   // PDNB: invalid inputs -> the Report holds only the input-error list (results withheld)
+-  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
+-    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
+-    note(PD_NEG_NOTE, true), goto("summary", "the input-error list above the results (each entry links to its field)")]) : null;
+-  if (negSub) negSub._neg = true;
+-
+-  /* ---------- results rows (as PrintReport / the Summary of results) ---------- */
++/* The rows of the Summary of results: [check, capacity, unit, demand, pass, basis, report key]. Used by the Report and by the Results cards of
++   the output tabs (PDSB, 2026-12-31: moved out of pdrModel unchanged). */
++function pdSumRows(I, r) {
++  const isHP = I.pileType === "hpile", isIAB = I.pileType === "iab";
+@@ -16989,0 +17050,18 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++  return rows;
++}
++function pdrModel(I, r, pyRes, pcr, sel) {
++  const root = pdrD11(), isMP = I.pileType === "micropile", isHP = I.pileType === "hpile", isIAB = I.pileType === "iab";
++  const AA = s => "AASHTO LRFD 10th Ed. " + s;
++  const secs = {};   // group -> subs
++  const add = (g, sub) => { if (!sub) return; (secs[g] = secs[g] || []).push(sub); };
++  const sub = (title, items) => ({ title: pdrTitle(title), items: items.filter(Boolean) });
++  const note = (text, warn) => ({ type: "note", text, warn: !!warn });
++  const goto = (tab, txt) => note("[[tab:" + tab + "|On screen: " + txt + "]]");
++  const nc = !!r.lateralNoConv;
++  const negE = pdNegCheck(I, r);   // PDNB: invalid inputs -> the Report holds only the input-error list (results withheld)
++  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
++    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
++    note(PD_NEG_NOTE, true), goto("summary", "the input-error list above the results (each entry links to its field)")]) : null;
++  if (negSub) negSub._neg = true;
++
++  const rows = pdSumRows(I, r);   // PDSB: moved to its own function, unchanged
+@@ -20283 +20361 @@ function App() {
+-  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType }),
++  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }), React.createElement(PdResCard, { I: I, r: r }),
+@@ -20289,0 +20368 @@ function App() {
++    gfx: true,
+@@ -20299 +20378 @@ function App() {
+-          /*#__PURE__*/React.createElement("div", { className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
++          /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
+@@ -20327 +20406 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
++    /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
+@@ -20400 +20479 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
++    /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "bg-slate-50 rounded-sm p-2 border border-slate-200 overflow-hidden" },
+@@ -20605,0 +20685 @@ function App() {
++    gfx: !!(r.iab.tier2.nl && r.iab.tier2.nl.ok),
+@@ -20685 +20765 @@ function App() {
+-        /*#__PURE__*/React.createElement("div", { className: "mb-2" },
++        /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mb-2" },
+@@ -20689 +20769 @@ function App() {
+-        t.nlStrong && t.nlStrong.ok && /*#__PURE__*/React.createElement("div", { className: "mb-2 pt-2 border-t border-slate-100" },
++        t.nlStrong && t.nlStrong.ok && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mb-2 pt-2 border-t border-slate-100" },
+@@ -20705 +20785 @@ function App() {
+-      t.nl && t.nl.ok && t.nl.sweep && t.nl.sweep.length > 1 && /*#__PURE__*/React.createElement("div", { className: "mt-3" },
++      t.nl && t.nl.ok && t.nl.sweep && t.nl.sweep.length > 1 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mt-3" },
+@@ -20712 +20792 @@ function App() {
+-      t.nl && t.nl.ok && t.nl.curves && t.nl.curves.length > 0 && /*#__PURE__*/React.createElement("div", { className: "mt-3" },
++      t.nl && t.nl.ok && t.nl.curves && t.nl.curves.length > 0 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mt-3" },
+@@ -20719 +20799 @@ function App() {
+-      t.nl && t.nl.ok && t.nl.mobil && t.nl.mobil.length > 2 && /*#__PURE__*/React.createElement("div", { className: "mt-3" },
++      t.nl && t.nl.ok && t.nl.mobil && t.nl.mobil.length > 2 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "mt-3" },
+@@ -20750,0 +20831 @@ function App() {
++    gfx: true,
+@@ -20887,0 +20969 @@ function App() {
++    gfx: !!pdPmPoint(I, r, pcr),
+@@ -21062,0 +21145 @@ function App() {
++    res: I.lateralSource === "py",
+@@ -21568,0 +21652 @@ function App() {
++    gfx: !!pdPmPoint(I, r, pcr),
+@@ -21639,0 +21724 @@ function App() {
++    gfx: !!r.cfst.enable,
+@@ -21732 +21817 @@ function App() {
+-  }, /*#__PURE__*/React.createElement("div", { className: "text-[11px] font-mono-tech text-[var(--blueprint2)] uppercase tracking-wider mb-1" }, "CFST interaction diagram — how to read it"),
++  }, /*#__PURE__*/React.createElement("div", { "data-part": "gfx" }, /*#__PURE__*/React.createElement("div", { className: "text-[11px] font-mono-tech text-[var(--blueprint2)] uppercase tracking-wider mb-1" }, "CFST interaction diagram — how to read it"),
+@@ -21738 +21823 @@ function App() {
+-  /*#__PURE__*/React.createElement(CfstInteractionDiagram, { r: r }),
++  /*#__PURE__*/React.createElement(CfstInteractionDiagram, { r: r })),
+@@ -21747,0 +21833 @@ function App() {
++    gfx: true,
+@@ -21795 +21881,2 @@ function App() {
+-    className: "bg-slate-50 rounded-sm p-2 border border-slate-200"
++    className: "bg-slate-50 rounded-sm p-2 border border-slate-200",
++    "data-part": "gfx"
+@@ -21915,0 +22003 @@ function App() {
++    gfx: !!(r.buckling.enable && pcr && pcr.ok && pcr.hist && pcr.hist.filter(p => !p.diverged && isFinite(p.y0)).length >= 2),
+@@ -22040 +22128 @@ function App() {
+-        pcr.hist && pcr.hist.filter(p => !p.diverged && isFinite(p.y0)).length >= 2 && /*#__PURE__*/React.createElement("div", { className: "space-y-3" },
++        pcr.hist && pcr.hist.filter(p => !p.diverged && isFinite(p.y0)).length >= 2 && /*#__PURE__*/React.createElement("div", { "data-part": "gfx", className: "space-y-3" },
+@@ -22107,0 +22196 @@ function App() {
++    gfx: !!(I.groupEnable && r.group.enable),
+@@ -22204 +22293 @@ function App() {
+-        /*#__PURE__*/React.createElement(GroupPlan, { I: I, g: r.group, sets }),
++        /*#__PURE__*/React.createElement("div", { "data-part": "gfx" }, React.createElement(GroupPlan, { I: I, g: r.group, sets })),
+@@ -22217 +22306 @@ function App() {
+-      !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement(GroupPlan, { I: I, g: r.group }), !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement("table", { className: "w-full text-[10px] font-mono-tech mb-1" },
++      !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement("div", { "data-part": "gfx" }, React.createElement(GroupPlan, { I: I, g: r.group })), !(r.group.pmAuto && pyRes && pmViewSets(pyRes.pmAuto)) && /*#__PURE__*/React.createElement("table", { className: "w-full text-[10px] font-mono-tech mb-1" },
+@@ -23162,0 +23252,5 @@ function readOutTab() { try { return window.localStorage.getItem(OUT_TAB_KEY) ||
++/* PDSB: a jump to a module or a figure card: the view of its tab changes when the present one hides it */
++function pdSubReveal(sec, t) {
++  const v = PDSUB.want[t], card = sec.classList.contains("pd-gfx-card"), need = card ? "gfx" : "steps";
++  if (v !== "all" && v !== need && sec.closest(".main-col").querySelector('[data-otab="' + t + '"].pd-gfx-card, [data-otab="' + t + '"].pd-res-card, [data-otab="' + t + '"][data-gfxm], [data-otab="' + t + '"][data-resm]')) pdSubSet(t, need);
++}
+@@ -23165,0 +23260 @@ function showOutTabOf(sec) {
++  pdSubReveal(sec, t);   // PDSB
+@@ -23169 +23264 @@ function showOutTabOf(sec) {
+-function OutTabs({ pileType }) {
++function OutTabs({ pileType, I, r }) {
+@@ -23173 +23268,3 @@ function OutTabs({ pileType }) {
+-  const ref = React.useRef(null);
++  const [subs, setSubs] = React.useState("");   // PDSB: "views offered|view shown" of the tab shown
++  React.useSyncExternalStore(pdSubSub, () => PDSUB.want);
++  const ref = React.useRef(null), refS = React.useRef(null);
+@@ -23193,0 +23291,18 @@ function OutTabs({ pileType }) {
++    // PDSB: the parts of the tab shown, and the view
++    const on = [...main.children].filter(c => c.getAttribute("data-otab") === now), mods = {}, avail = [];
++    const stat = on.filter(c => c.hasAttribute("data-module") && /^(ok|ng)$/.test(c.getAttribute("data-status") || "")).map(c => ({ m: c.getAttribute("data-module"), ok: c.getAttribute("data-status") === "ok", title: c.getAttribute("data-title") || "", code: (c.getAttribute("data-code") || "").split(" \u00b7 ")[0] }));
++    [...main.children].forEach(c => { const m = c.getAttribute("data-module"); if (m) mods[m] = c.getAttribute("data-otab"); });
++    if (now !== "summary" && now !== "latgfx" && now !== "report") {
++      if (on.some(c => c.hasAttribute("data-resm")) || (on.some(c => c.hasAttribute("data-module")) && pdResRows(I, r, now, stat).length)) avail.push("res");
++      if (on.some(c => c.classList.contains("pd-gfx-card") || c.hasAttribute("data-gfxm"))) avail.push("gfx");
++      if (on.some(c => c.hasAttribute("data-module"))) avail.push("steps");
++    }
++    const want = PDSUB.want[now], view = avail.length < 2 ? "" : want === "all" || avail.indexOf(want) >= 0 ? want : avail[0];
++    if ((main.getAttribute("data-sub-active") || "") !== view) main.setAttribute("data-sub-active", view);
++    const key = JSON.stringify([now, view, mods, stat]);
++    if (PDSUB.key !== key) {
++      const moved = PDSUB.tab !== now || PDSUB.view !== view;
++      PDSUB.tab = now; PDSUB.view = view; PDSUB.mods = mods; PDSUB.stat = stat; PDSUB.key = key; pdSubCall();
++      if (moved && PDSUB.raf) cancelAnimationFrame(PDSUB.raf); if (moved) PDSUB.raf = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));   // a chart drawn while hidden takes its width now
++    }
++    const k3 = (avail.length < 2 ? "" : avail.join(",")) + "|" + view; setSubs(p => p === k3 ? p : k3);
+@@ -23194,0 +23310,7 @@ function OutTabs({ pileType }) {
++  const [offered, view] = [subs.split("|")[0], subs.split("|")[1] || ""];
++  /* a view chosen: the panel at its top; Worked steps with every module closed opens the first one */
++  const pickSub = v => {
++    const main = ref.current && ref.current.parentElement; pdSubSet(tab, v); const sc = pdPanelOf(main); if (sc) sc.scrollTop = 0;
++    if (v === "steps" && main) setTimeout(() => { const t = [...main.querySelectorAll('section[data-module][data-otab="' + PDSUB.tab + '"] > .module-toggle')]; if (t.length && !t.some(b => b.getAttribute("aria-expanded") === "true")) t[0].click(); }, 40);
++  };
++  React.useEffect(() => { window.__pdSetOutSub = v => pdSubSet(PDSUB.tab, v); return () => { window.__pdSetOutSub = null; }; }, []);   // tests and the figure links
+@@ -23197 +23319,2 @@ function OutTabs({ pileType }) {
+-    const apply = () => document.documentElement.style.setProperty("--ot-h", Math.ceil(el.getBoundingClientRect().height) + "px");
++    const root = document.documentElement.style, bar = refS.current;   // PDSB: --ot-t the tabs, --ot-h the tabs and the row of views under them
++    const apply = () => { const h = Math.ceil(el.getBoundingClientRect().height), b = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0; root.setProperty("--ot-t", h + "px"); root.setProperty("--ot-h", (h + b) + "px"); };
+@@ -23200 +23323 @@ function OutTabs({ pileType }) {
+-    const ro = new ResizeObserver(apply); ro.observe(el); return () => ro.disconnect();
++    const ro = new ResizeObserver(apply); ro.observe(el); if (bar) ro.observe(bar); return () => ro.disconnect();
+@@ -23220 +23343,4 @@ function OutTabs({ pileType }) {
+-  return /*#__PURE__*/React.createElement("div", { ref: ref, className: "out-tabs no-print", role: "tablist", "aria-label": "Output sections" },
++  const tools = cur === "summary" || cur === "report" || cur === "latgfx" ? null : React.createElement("span", { className: "out-tools" },
++    React.createElement("button", { type: "button", onClick: () => pdSetAllModules(true), title: "Open every module on this tab" }, "Expand all"),
++    React.createElement("button", { type: "button", onClick: () => pdSetAllModules(false), title: "Close every module on this tab" }, "Collapse all"));
++  return React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", { ref: ref, className: "out-tabs no-print", role: "tablist", "aria-label": "Output sections" },
+@@ -23226,6 +23352,36 @@ function OutTabs({ pileType }) {
+-    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null)),
+-    cur === "report" || cur === "latgfx" || !present.some(id => id !== "summary" && id !== "report") ? null : /*#__PURE__*/React.createElement("span", { className: "out-tools" },   // PDLY: were in the strip under the header
+-      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(true), title: "Open every module on this tab (on the Summary tab: every module)" }, "Expand all"),
+-      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(false), title: "Close every module on this tab (on the Summary tab: every module)" }, "Collapse all")));
+-}
+-/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, e.g. Summary, on every module). */
++    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null))),
++    // PDSB: the views of the tab shown
++    React.createElement("div", { ref: refS, className: "out-subs no-print" + (offered || tools ? "" : " is-none"), role: "group", "aria-label": "Parts of this tab" },
++      offered ? PD_SUBS.filter(x => x[0] === "all" || offered.split(",").indexOf(x[0]) >= 0).map(([v, lb]) => React.createElement("button", { key: v, type: "button", className: "out-sub", "aria-pressed": view === v ? "true" : "false", onClick: () => pickSub(v) }, lb)) : null,
++      !offered || view === "steps" || view === "all" ? tools : null));
++}
++/* PDSB: the checks of the output tab shown, in one table: the rows of the Report's Summary of results that are worked on this tab, then the
++   checks of the tab with no row there that are not satisfied. Each links to its worked steps. Nothing is calculated here. */
++function pdResRows(I, r, tab, stat) {
++  const tabOf = m => outTabFor({ getAttribute: a => a === "data-module" ? m : null }, I.pileType), ord = m => MODULE_ORDER[m] != null ? MODULE_ORDER[m] : 500;
++  const short = n => n.replace(/^Code limit \u2014 /, "").replace(/^./, c => c.toUpperCase()), val = (v, u, d) => fmt(v, d) + (u ? " " + u : "");
++  const rows = pdSumRows(I, r).map(w => ({ w, m: checkNoFor(w[0], I.pileType) })).filter(x => tabOf(x.m) === tab).map(({ w, m }) => {
++    const [name, cap, unit, dem, pass, ref] = w, dc = name.includes("D/C"), no = /eligibility|stability|geometry consistency/i.test(name);
++    return { m, name: short(name), dem: no ? "\u2014" : val(dem, unit, dc ? 3 : 2), cap: no ? "\u2014" : val(cap, unit, dc ? 2 : 1), res: rptResText(w, I, r).replace(/^D\/C = /, ""), pass, ref };
++  });
++  const ngMods = new Set(rows.filter(x => !x.pass).map(x => x.m));
++  pdOtherNG(r, I, []).forEach(x => { const m = x.to ? x.to.replace("module-", "") : ""; if (m && tabOf(m) === tab && !ngMods.has(m)) rows.push({ m, name: x.label, dem: "\u2014", cap: "\u2014", res: x.txt, pass: false, ref: x.code || "\u2014" }); });
++  const has = new Set(rows.map(x => x.m));   // a module with a status and no row of its own (H-pile detailing, load tests): its title and status
++  (stat || []).forEach(x => { if (!has.has(x.m) && !(x.m === "11" && !r.group.enable)) rows.push({ m: x.m, name: x.title, dem: "\u2014", cap: "\u2014", res: x.m === "05b" && !r.cfst.qualifies ? "does not qualify" : "\u2014", pass: x.ok, ref: x.code || "\u2014" }); });
++  return rows.sort((a, b) => ord(a.m) - ord(b.m));
++}
++function PdResCard({ I, r }) {
++  const e = React.createElement, key = React.useSyncExternalStore(pdSubSub, () => PDSUB.key), tab = PDSUB.tab;
++  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report") return null;
++  const rows = pdResRows(I, r, tab, PDSUB.stat); if (!rows.length) return null;
++  const nNG = rows.filter(x => !x.pass).length;
++  return e("div", { className: "module-card pd-res-card bg-white border border-slate-200 rounded-md overflow-hidden", "data-otab-fixed": tab, "data-otab": tab, style: { order: 1 } },
++    e("div", { className: "pd-gfx-head" }, e("div", { className: "flex-1 min-w-0" }, e("div", { className: "pd-gfx-title" }, "Results \u2014 " + ((OUT_TABS.find(x => x[0] === tab) || ["", ""])[1])),
++      e("div", { className: "pd-gfx-sub" }, nNG ? (rows.length === 1 ? "The check is not satisfied" : nNG + " of " + rows.length + " checks not satisfied") : rows.length === 1 ? "The check is satisfied" : rows.length + " checks, all satisfied", I.pileType === "iab" ? "" : " \u00b7 active load case"))),
++    e("div", { className: "pd-gfx-body" }, e("table", { className: "pd-resT" },
++      e("thead", null, e("tr", null, ["Check", "Demand", "Capacity", "D/C or result", "Status", "Basis", "Worked in"].map((h, i) => e("th", { key: i, className: i >= 1 && i <= 3 ? "n" : undefined }, h)))),
++      e("tbody", null, rows.map((x, i) => e("tr", { key: i, className: x.pass ? undefined : "is-ng" }, e("td", null, gfxSub(x.name)), e("td", { className: "n" }, x.dem), e("td", { className: "n" }, x.cap), e("td", { className: x.res.length > 12 ? "n is-txt" : "n" }, e("b", null, x.res)),
++        e("td", null, e("span", { className: "pd-pill text-[11px] font-bold px-2 py-0.5 " + (x.pass ? "is-ok" : "is-ng") }, x.pass ? "PASS" : "FAIL")), e("td", null, x.ref),
++        e("td", null, e("button", { type: "button", className: "pd-wkA", title: "Show the worked steps", onClick: () => pdGotoModule("module-" + x.m) }, "Module " + x.m)))))) ));
++}
++/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, on every module). */
+```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDBL: a blank input withholds the results and is named as on screen   [input check; no formula, factor, unit or default changed]
+Engineer, 2026-12-31: "Please go ahead" on the layout list, item 6. Before: with a blank field only the results that used it read "—" or NG, the other checks still showed PASS, and the message gave the stored name ("blank or invalid input LbProvided").
+### What changed and where (anchor text in quotes)
+- **`pdNegCheck`**: a blank (stored as NaN) in a field of `PD_NEG_RULES`, or of the new `PD_BLANK_MORE` (Stickup / free length), is an input error with rule `"blank"`, when the field is in use for the project (`when`, as for a negative value). Message: "Pile geometry › Bond length is blank: enter a value." The check summary, output tabs, Report, print and pile results hand-off are withheld, as for a negative value (PDNB). `PD_BLANK_OK`: the y₀ limit, where a blank means 0.25.
+- **`pdNegMain`**: while the only errors are blanks, the output of the last complete input stays in place but hidden (`.main-col.is-held`), with the list of inputs over it. A field that is cleared and typed again leaves the open tab, the open modules and the scroll position as they were. A negative value behaves as before.
+- **`PdNotesBar`**: from 1024 px wide a blank is listed in the output panel only, so the page does not jump while a field is retyped; narrower, it is at the top as before.
+- **`SoilProfilePanel`**: the drawing in the inputs waits for the value (it was drawn with "NaN" coordinates). **`PrintReport`** is not built while results are withheld; its print holds the list.
+- **0 for a blank** where the field states that 0 = none, or is a load: Drag load DR, Group uplift demand, Factored uplift demand Tu, and Lateral load / Head moment in Module 02 (as the load case table already does). The field then shows 0.
+- **`mergeSavedInputs`**: a project saved with a blank opened with the app's default in its place (Bond length 27 ft) and a note. A blank that the project needs now stays blank; one that it does not need still takes its default and is named by its label.
+### Saved data
+No key or format changed; a blank is still saved as `null`. Only the reading of a `null` changed, as described above.
+### Check case (micropile, starting project with P_u = 86 kip on the active case; open the page, clear the field, read the check summary)
+| Input cleared | Before | After |
+|---|---|---|
+| none | 5 FAIL / 1 WARN / 8 PASS | the same |
+| Stickup / free length (3 ft) | 2 FAIL / 10 PASS: fewer failures than with the value | INPUT NEEDED, results withheld: "Pile geometry › Stickup / free length is blank: enter a value." |
+| Bond length (27 ft) | 13 FAIL / 5 PASS, "blank or invalid input LbProvided"; after a reload 27 ft again, 5 FAIL / 1 WARN / 8 PASS | INPUT NEEDED, results withheld; still blank after a reload |
+| value typed back | — | the same check summary as at the start |
+### How checked
+- Every number field of the input panel cleared in turn, eight set-ups (micropile with each lateral source, H-pile static and dynamic, integral with layered and MassDOT soil): each one withholds the results by its name, or shows the 0 or the default it takes.
+- Full result object of 14 cases without blanks, main against this version: byte for byte the same.
+- New smoke `tests/smoke/pile-blanks.mjs` (8). Pile engine tests (69) and the other pile smokes.
+### Before / after
+`git diff -U0` of `Pile Designer.html`:
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index cd88cb3..f77b051 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -442,0 +443,8 @@
++  /* PDBL: results withheld while a field is blank */
++  @media screen {
++    .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab), .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab) * { visibility: hidden !important; }
++    .main-col.is-held .out-tab-dot { display: none; }
++    @media (min-width: 1024px) { .pd-negTop.is-blank, .pd-notes:has(> .pd-negTop.is-blank:only-child) { display: none; } }
++    .main-col.is-held > #pdNegBlock { position: sticky; top: calc(var(--ot-h, 40px) + 8px); z-index: 27; }
++    .main-col.is-held[data-otab-active="report"] > #pdNegBlock { display: none; }
++  }
+@@ -2147 +2155 @@ const fmt = (x, d = 2) => {
+-const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s " : " ") + keys.join(", ") + ". Results that use " + (keys.length > 1 ? "them" : "it") + " are not valid (shown as \u2014 or NG) until a number is entered; the field" + (keys.length > 1 ? "s are" : " is") + " marked \u201center a value\u201d in the inputs.";
++const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s " : " ") + keys.map(k => (PD_NEG_RULES.concat(PD_BLANK_MORE).find(x => x[0] === k) || [k, k])[1]).join(", ") + ". Results that use " + (keys.length > 1 ? "them" : "it") + " are not valid (shown as \u2014 or NG) until a number is entered; the field" + (keys.length > 1 ? "s are" : " is") + " marked \u201center a value\u201d in the inputs.";
+@@ -2153,2 +2161,2 @@ const blankInputsMsg = keys => "blank or invalid input" + (keys.length > 1 ? "s
+-   value is never changed: a saved project holding such a value opens and shows the error. Rule "gt": > 0; "ge": >= 0. A blank (NaN)
+-   or unset (null) value is not checked here (F54 reports blanks). `when` mirrors where the field is shown. PDRL (2026-11-12,
++   value is never changed: a saved project holding such a value opens and shows the error. Rule "gt": > 0; "ge": >= 0. A blank (NaN) is
++   an error on any of them (PDBL, below); an unset (null) value is not checked. `when` mirrors where the field is shown. PDRL (2026-11-12,
+@@ -2264,0 +2273,6 @@ function pdNegLayerKeys(ly, I, i) {
++/* PDBL (2026-12-31, engineer: "Please go ahead" on the layout list): a blank number field (stored as NaN) that is in use on the project's pile
++   type is an input error too: before, only the results that used it read "—" or NG, other checks still showed PASS, and the message gave the
++   stored name (LbProvided). PD_BLANK_MORE = the fields that may be blank but have no sign rule; PD_BLANK_OK = a blank has a meaning there
++   (y0 limit: 0.25). The other number fields never store a blank: they go to 0 or to their default, and show it. */
++const PD_BLANK_MORE = [["solverFree", "Pile geometry › Stickup / free length", "ft", "any", I => !pdIAB(I)]], PD_BLANK_OK = ["pyDeflWarnD"];
++const pdBlank = v => typeof v === "number" && isNaN(v);
+@@ -2266,2 +2280,2 @@ function pdNegCheck(I, r) {
+-  const out = [], bad = (v, rule) => typeof v === "number" && (rule === "gt" ? v <= 0 : v < 0);   // NaN, null, "" not checked
+-  PD_NEG_RULES.forEach(([k, label, unit, rule, when]) => { if (when(I, r) && bad(I[k], rule)) out.push({ ck: k, label, unit, rule, v: I[k] }); });
++  const out = [], bad = (v, rule) => typeof v === "number" && (rule === "gt" ? v <= 0 : rule === "ge" && v < 0);   // null, "" not checked
++  PD_NEG_RULES.concat(PD_BLANK_MORE).forEach(([k, label, unit, rule, when]) => { const v = I[k], b = pdBlank(v) && !PD_BLANK_OK.includes(k); if ((b || bad(v, rule)) && when(I, r)) out.push({ ck: k, label, unit, rule: b ? "blank" : rule, v }); });
+@@ -2276,3 +2290,5 @@ function pdNegCheck(I, r) {
+-const pdNegRuleTxt = rule => rule === "gt" ? "must be greater than 0" : "must not be negative";
+-const pdNegMsg = e => e.label + " " + pdNegRuleTxt(e.rule) + " (entered " + fmt(e.v, 3) + (e.unit ? " " + e.unit : "") + ").";
+-const PD_NEG_NOTE = "Results are withheld while an input is invalid: the check summary, the output tabs, the overall status, the Report and the pile results hand-off show again once every listed input is corrected. Saved values are kept as entered.";
++const pdNegRuleTxt = rule => rule === "blank" ? "is blank: enter a value" : rule === "gt" ? "must be greater than 0" : "must not be negative";
++const pdNegMsg = e => e.label + " " + pdNegRuleTxt(e.rule) + (e.rule === "blank" ? "." : " (entered " + fmt(e.v, 3) + (e.unit ? " " + e.unit : "") + ").");
++const pdNegAllBlank = errs => errs.length > 0 && errs.every(x => x.rule === "blank");
++const pdNegHead = errs => pdNegAllBlank(errs) ? "Input needed" : "Input error" + (errs.length > 1 ? "s" : "");
++const PD_NEG_NOTE = "Results are withheld while an input is invalid or blank: the check summary, the output tabs, the overall status, the Report and the pile results hand-off show again once every listed input is corrected. Saved values are kept as entered.";
+@@ -4644 +4660 @@ function computeAll(I, opts = {}) {
+-    if (typeof v === "number" && isNaN(v)) blankInputs.push(k);
++    if (typeof v === "number" && isNaN(v) && k !== "pyDeflWarnD") blankInputs.push(k);   // PDBL: a blank y0 limit is 0.25 (stated at the field)
+@@ -7197,2 +7213,2 @@ function Field({
+-  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
+-    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
++  }), bad && !ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
++    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, ng.rule === "blank" ? "\u26a0 Enter a value; results withheld" : "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
+@@ -8954 +8970,2 @@ function SoilProfilePanel({ I, set, r, pyRes }) {
+-      e("div", { className: "pd-soilprof-fig" }, e(SoilPileProfile, { I, r, pyRes })),
++      e("div", { className: "pd-soilprof-fig" }, Object.values(React.useContext(PdNegCtx)).some(x => x.rule === "blank") ? e("p", { className: "text-[11px] text-slate-500 p-2" }, "The drawing shows again once every blank input has a value.")   // PDBL
++        : e(SoilPileProfile, { I, r, pyRes })),
+@@ -10780 +10797 @@ function mergeSavedInputs(parsed) {
+-    if (v === null && typeof DEFAULT_INPUTS[k] === "number") { restored.push(k); continue; }
++    if (v === null && typeof DEFAULT_INPUTS[k] === "number") { restored.push(k); out[k] = NaN; continue; }
+@@ -10783 +10800,5 @@ function mergeSavedInputs(parsed) {
+-  if (restored.length) notes.push("Blank field(s) in the loaded data were restored to their defaults: " + restored.join(", ") + ". Check these inputs.");
++  // PDBL: a field in use that was saved blank stays blank (the results wait for its value; the default was filled in before); one that is not
++  // needed for this project goes back to its default, named
++  const usedB = new Set(pdNegCheck(out, { group: { enable: !!out.groupEnable }, buckling: { enable: !!out.bucklingEnable, lfOverrideActive: !!out.bklLfOverride } }).filter(x => x.rule === "blank").map(x => x.ck)), defB = restored.filter(k => !usedB.has(k));
++  defB.forEach(k => { out[k] = DEFAULT_INPUTS[k]; });
++  if (defB.length) notes.push("Blank fields whose value this project does not need were set to their defaults: " + defB.map(k => (PD_NEG_RULES.concat(PD_BLANK_MORE).find(x => x[0] === k) || [k, k])[1] + " = " + DEFAULT_INPUTS[k]).join(", ") + ".");
+@@ -13905 +13926 @@ const pdRowVal = x => pdRowHasDc(x) ? fmt(x.dcr, 2) : x.zeroCap ? "cap 0 \u2014
+-function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
++function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk, negErr }) {
+@@ -13912,2 +13933,2 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-    head(e("span", { className: "pdsp-cnt is-ng" }, "input error")),
+-    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, "INPUT ERROR"), " results withheld"));
++    head(e("span", { className: "pdsp-cnt is-ng" }, pdNegHead(negErr).toLowerCase())),
++    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, pdNegHead(negErr).toUpperCase()), " results withheld"));
+@@ -16787 +16808 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-          /*#__PURE__*/React.createElement(Field, { label: "Lateral load", unit: "kip", sub: "⇐ active load case", value: I.Plat, onChange: v => setLoad('Plat', v) }),
++          /*#__PURE__*/React.createElement(Field, { label: "Lateral load", unit: "kip", sub: "⇐ active load case", value: I.Plat, onChange: v => setLoad('Plat', isNaN(v) ? 0 : v) }),
+@@ -16789 +16810 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-          /*#__PURE__*/React.createElement(Field, { label: "Head moment", unit: "kip\u00b7ft", sub: I.solverHead === "fixed" ? "ignored (fixed head)" : "⇐ active load case", value: I.pyMhead, onChange: v => setLoad('Mhead', v) }),
++          /*#__PURE__*/React.createElement(Field, { label: "Head moment", unit: "kip\u00b7ft", sub: I.solverHead === "fixed" ? "ignored (fixed head)" : "⇐ active load case", value: I.pyMhead, onChange: v => setLoad('Mhead', isNaN(v) ? 0 : v) }),
+@@ -17062,2 +17083,2 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-  const negSub = negE.length ? sub("Input error" + (negE.length > 1 ? "s" : "") + " \u2014 results withheld", [
+-    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
++  const negSub = negE.length ? sub(pdNegHead(negE) + " \u2014 results withheld", [
++    { type: "table", wide: true, head: ["Input", "Entered", "Rule"], rows: negE.map(x => ({ cells: [x.label, { t: x.rule === "blank" ? "blank" : fmt(x.v, 3) + (x.unit ? " " + x.unit : ""), n: true }, { t: x.rule === "blank" ? "a value" : x.rule === "gt" ? "> 0" : "\u2265 0", cls: "ng" }], cls: "gov" })) },
+@@ -17642 +17663 @@ function PdNegBanner({ errs, go }) {
+-    e("b", null, "\u26a0 Input error" + (errs.length > 1 ? "s" : "") + " \u2014 results withheld: "),
++    e("b", null, "\u26a0 " + pdNegHead(errs) + " \u2014 results withheld: "),
+@@ -17681,2 +17702,2 @@ function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
+-    negBlk && e(PdNegBanner, { errs: negErr, go: goNeg }),
+-    r.blankInputs && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
++    negBlk && e("div", { className: "pd-negTop" + (pdNegAllBlank(negErr) ? " is-blank" : "") }, e(PdNegBanner, { errs: negErr, go: goNeg })),   // PDBL: a blank is listed in the output panel (wide) or here (narrow)
++    r.blankInputs && !negBlk && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
+@@ -17688 +17709,2 @@ function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
+-function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
++let PD_LAST_OUT = null;   // PDBL: { pt, rest }: the output of the last complete input of that pile type
++function pdNegMain(blk, errs, go, pt, props, outTabs, rptTab, ...rest) {
+@@ -17690,6 +17712,9 @@ function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
+-  if (!blk) return e("main", props, outTabs, rptTab, ...rest);
+-  return e("main", props, outTabs,
+-    e("div", { id: "pdNegBlock", "data-otab-fixed": "summary", className: "bg-white border rounded-md card-sh px-4 py-3", style: { borderColor: "rgba(178,59,59,0.45)" } },
+-      e("div", { className: "font-mono-tech text-[11px] tracking-wider mb-1", style: { color: "#8a2a2a" } }, "RESULTS WITHHELD \u2014 INPUT ERROR"),
+-      e(PdNegBanner, { errs, go })),
+-    rptTab);
++  if (!blk) { PD_LAST_OUT = { pt, rest }; return e("main", props, outTabs, null, rptTab, ...rest); }
++  const held = pdNegAllBlank(errs) && !!PD_LAST_OUT && PD_LAST_OUT.pt === pt;
++  const card = e("div", Object.assign({ id: "pdNegBlock", key: "neg", className: "bg-white border rounded-md card-sh px-4 py-3", style: { borderColor: "rgba(178,59,59,0.45)" } }, held ? {} : { "data-otab-fixed": "summary" }),
++      e("div", { className: "font-mono-tech text-[11px] tracking-wider mb-1", style: { color: "#8a2a2a" } }, "RESULTS WITHHELD \u2014 " + pdNegHead(errs).toUpperCase()),
++      e(PdNegBanner, { errs, go }));
++  // PDBL: a field that is only blank may be one that is being retyped: the output of the last complete input stays in place, not shown (.is-held),
++  // so that the open tab, the open modules and the scroll position are the same when the value is back. Nothing is drawn from the blank value.
++  if (held) return e("main", Object.assign({}, props, { className: props.className + " is-held" }), outTabs, card, rptTab, ...PD_LAST_OUT.rest);
++  return e("main", props, outTabs, card, rptTab);
+@@ -19438 +19463,2 @@ function App() {
+-  }, /*#__PURE__*/React.createElement(PrintReport, {
++  }, negBlk ? /*#__PURE__*/React.createElement("div", { className: "print-only" },   // PDBL: the print without the Report (no internet for its files) withholds the results too
++    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PrintReport, {
+@@ -19486 +19512 @@ function App() {
+-  }, React.createElement(PdDashCol, { negBlk: negBlk, r: r, I: I, pyRes: pyRes, coll: pdspColl, setColl: setPdspColl, caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null }),   // PDSP
++  }, React.createElement(PdDashCol, { negBlk: negBlk, negErr: negErr, r: r, I: I, pyRes: pyRes, coll: pdspColl, setColl: setPdspColl, caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null }),   // PDSP
+@@ -19802,0 +19829 @@ function App() {
++    ck: "solverFree",
+@@ -19988 +20015 @@ function App() {
+-    /*#__PURE__*/React.createElement(Field, { ck: "hpDR", label: "Drag load DR", sub: "per pile; 0 = none (3.11.8)", unit: "kip", value: I.hpDR || 0, bx: [I, 'hpDR'], onChange: v => set('hpDR', v) }),
++    /*#__PURE__*/React.createElement(Field, { ck: "hpDR", label: "Drag load DR", sub: "per pile; 0 = none (3.11.8)", unit: "kip", value: I.hpDR || 0, bx: [I, 'hpDR'], onChange: v => set('hpDR', isNaN(v) ? 0 : v) }),
+@@ -20198 +20225 @@ function App() {
+-      /*#__PURE__*/React.createElement(Field, { ck: "hpGrpTu", label: "Group uplift demand", sub: "factored, net on the group; 0 = n \u00d7 T\u1d64", unit: "kip", value: I.hpGrpTu || 0, onChange: v => set('hpGrpTu', v) }),
++      /*#__PURE__*/React.createElement(Field, { ck: "hpGrpTu", label: "Group uplift demand", sub: "factored, net on the group; 0 = n \u00d7 T\u1d64", unit: "kip", value: I.hpGrpTu || 0, onChange: v => set('hpGrpTu', isNaN(v) ? 0 : v) }),
+@@ -20254 +20281 @@ function App() {
+-    onChange: v => set('Tu', v)
++    onChange: v => set('Tu', isNaN(v) ? 0 : v)
+@@ -20358 +20385 @@ function App() {
+-    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
++    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, I.pileType, {
+@@ -20361,2 +20388,3 @@ function App() {
+-  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }), React.createElement(PdResCard, { I: I, r: r }),
+-  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab
++  /*#__PURE__*/React.createElement(OutTabs, { pileType: I.pileType, I: I, r: r }),
++  /*#__PURE__*/React.createElement(PdReportTab, { I: I, r: r, pyRes: pyRes, pcr: pcr, sel: rptSel, setSel: setRptSel }),   // PDRP: Report output tab (stays with an input error: pdNegMain)
++  React.createElement(PdResCard, { I: I, r: r }),
+```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDPOP, PDNM, PDRV: pop-out windows, Nomenclature tab, comments on the Report   [display only; no formula, factor, unit or default changed]
+Engineer, 2026-12-31: "Please go ahead" on the layout list (guide: Steel Bridge Design), item 7. Pop-outs: engineer, 2026-12-10, "make that standard across all my apps".
+### What changed and where (anchor text in quotes)
+- **PDPOP, pop-out windows** (`shared/popout.js`, first script of the page): an arrow beside each output tab opens that tab alone in a new window, read only. It reloads when an input, the LPILE import, the p-y depths or a report comment changes in the main window, and writes nothing to storage. `pdPopInit` (called once by `OutTabs` when the tabs are known). No arrows at 640 px and narrower.
+- **`usePdPopRuns`**: P_cr (thrust ramp) and "Run all cases" are run with a button and not saved, and P_cr changes the buckling result. The main window gives both to its pop-out windows (`BroadcastChannel` "pileDesigner.popRuns.v1", this browser only, nothing stored). A window takes them only when its own inputs are the same.
+- **PDNM, Nomenclature tab** (new `shared/nomen.js`; last output tab, id `nomen`): the symbols of the Report's worked steps by module, with description, value, unit and article, and a link to the module; first the entered inputs that enter the equations (`pdNomInputs`). The values are the steps' own (`pdrModel`), always current. A comparison, a ratio or a sum is a check and is not listed. Resistance factors of an Extreme Event case are the ones in use (`r.phiUsed`).
+- **PDRV, comments on the Report** (`shared/report-review.js`): "Markup" beside "Save PDF": a comment on a step, table, note or selected text, a reviewed copy (one .html file), a comments appendix in print, and the contents sidebar (hide, sections only, drag). `pdReviewAttach` after each `SharedReport.mount`. In a narrow output column the contents keep their 170 px until they are resized, so the tables fit as before.
+- **`pdSubReveal`, fix**: a link from another tab to a module of a tab whose view was "Results" and that has no graphics (integral abutment: Modules 13 and 01) opened the tab with the module hidden. The results card of that tab is only on the page while the tab is shown, so the test for it failed. From another tab the view now always changes to "Worked steps". The check summary links had the same fault.
+### Saved data
+New keys, both only per browser, nothing in the project: `piledesigner.reportReview.v1` (comments per job no. and project name), `piledesigner.reportToc` and `piledesigner.reportToc.author` (contents width, last author name). The remembered output tab (`micropile_lrfd_outTab_v1`) can also be `nomen`. No existing key or format changed.
+### Check case
+| Do this | Before | After |
+|---|---|---|
+| Integral abutment pile, Summary tab, click "Geotech axial (tip+skin)" in the check summary | the Geotechnical tab without Module 13 | Module 13 open under Worked steps |
+| Micropile, starting project, buckling basis "Nonlinear P-crit": pop out Structural, then "Compute P_cr" in the main window | — | the same buckling capacity in both windows |
+| Nomenclature, Module 03: A_cas | — | 7.96 in² (OD_r = 6.875 in, ID = 6.094 in: π/4 × (6.875² − 6.094²) = 7.96), as in Module 03 |
+### How checked
+14-case result comparison with main: identical. New smokes `pile-popout` and `pile-nomen-review`, new engine test `nomen.test.mjs`; pile engine tests and the other pile smokes pass.
+### Code
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index f77b051..f8c7b82 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -8,0 +9 @@
++<script src="shared/popout.js"></script>   <!-- PDPOP (2026-12-31): output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window -->
+@@ -24,0 +26,2 @@
++<script src="shared/report-review.js"></script>   <!-- PDRV (2026-12-31): comments on the Report, reviewed copy, contents sidebar (as Steel Bridge Design) -->
++<script src="shared/nomen.js"></script>   <!-- PDNM (2026-12-31): the Nomenclature output tab -->
+@@ -632,0 +636,6 @@
++  .main-col[data-otab-active="nomen"] > [data-otab]:not([data-otab="nomen"]) { display: none; }   /* PDNM */
++  /* PDPOP: a pop-out window holds its output tab only; report comments are written in the main window */
++  .out-tabs > .spPopBtn { padding: 0 6px 0 2px !important; }
++  @media (max-width: 640px) { .out-tabs > .spPopBtn { display: none !important; } }   /* a phone has no second window */
++  html.spPop .pdsp-grid { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
++  html.spPop :is([data-sbrm], .sbr-panel button, .sbr-panel label) { display: none !important; }
+@@ -17602,0 +17612 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
++      pdReviewAttach(box, I);   // PDRV
+@@ -17615,0 +17626,12 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
++/* PDRV (2026-12-31, as Steel Bridge Design; shared/report-review.js): "Markup" on the Report: comments on a step, a table or selected text,
++   the reviewed copy (one .html file), the comments in print, the contents sidebar. The comments stay in this browser, per job no. and
++   project name; nothing is written into the project. */
++const PD_REVIEW_KEY = "piledesigner.reportReview.v1";
++const PD_REVIEW = window.SharedReportReview ? SharedReportReview.create({ key: PD_REVIEW_KEY, tocKey: "piledesigner.reportToc", title: "Pile Designer" }) : null;
++function pdReviewAttach(box, I) {
++  if (PD_REVIEW && box) try {
++    PD_REVIEW.attach(box, { P: { project: { number: I.projNum, name: I.projName } } });
++    const g = box.querySelector(".rp-body"), nav = box.querySelector(".rp-toc"), grip = box.querySelector(".sbr-grip");   // until the contents are resized: the narrow column's own width (the @container rule of .pd-rpt), so the tables fit
++    if (g && nav && grip && box.clientWidth <= 900 && !localStorage.getItem(PD_REVIEW.TOC_KEY)) { g.style.gridTemplateColumns = ""; grip.style.left = (nav.offsetWidth + 4) + "px"; }
++  } catch (e) { console.error(e); }
++}
+@@ -17630,0 +17653 @@ function pdrBuildNow() {
++  pdReviewAttach(box, c.I);   // PDRV
+@@ -18868,0 +18892 @@ function App() {
++  usePdPopRuns(I, pcr, caseRes, setPcr, setCaseRes);   // PDPOP
+@@ -20390 +20414 @@ function App() {
+-  React.createElement(PdResCard, { I: I, r: r }),
++  React.createElement(PdResCard, { I: I, r: r }), React.createElement(PdNomenTab, { I: I, r: r, pyRes: pyRes, pcr: pcr }),   // PDNM
+@@ -23264 +23288 @@ const OUT_TAB_KEY = "micropile_lrfd_outTab_v1";
+-const OUT_TABS = [["summary", "Summary"], ["geom", "Geometry & limits"], ["geo", "Geotechnical"], ["simp", "Simplified Method"], ["tier2", "Tier 2"], ["lat", "Lateral (p-y)"], ["latgfx", "Lateral graphs"], ["struct", "Structural"], ["cap", "Cap & connection"], ["test", "Load test"], ["group", "Group"], ["report", "Report"]];   // PDRP: Report output tab
++const OUT_TABS = [["summary", "Summary"], ["geom", "Geometry & limits"], ["geo", "Geotechnical"], ["simp", "Simplified Method"], ["tier2", "Tier 2"], ["lat", "Lateral (p-y)"], ["latgfx", "Lateral graphs"], ["struct", "Structural"], ["cap", "Cap & connection"], ["test", "Load test"], ["group", "Group"], ["report", "Report"], ["nomen", "Nomenclature"]];   // PDRP: Report output tab
+@@ -23283 +23307 @@ function pdSubReveal(sec, t) {
+-  if (v !== "all" && v !== need && sec.closest(".main-col").querySelector('[data-otab="' + t + '"].pd-gfx-card, [data-otab="' + t + '"].pd-res-card, [data-otab="' + t + '"][data-gfxm], [data-otab="' + t + '"][data-resm]')) pdSubSet(t, need);
++  if (v !== "all" && v !== need && (PDSUB.tab !== t || sec.closest(".main-col").querySelector('[data-otab="' + t + '"].pd-gfx-card, [data-otab="' + t + '"].pd-res-card, [data-otab="' + t + '"][data-gfxm], [data-otab="' + t + '"][data-resm]'))) pdSubSet(t, need);   // PDNM: from another tab, the results card of tab t is not on the page yet
+@@ -23291,0 +23316,65 @@ function showOutTabOf(sec) {
++/* PDNM (2026-12-31, as the Nomenclature tab of Steel Bridge Design; shared/nomen.js): the symbols of the Report's worked steps, by module, and
++   the inputs that enter them. The values are the steps' own and the entered inputs: nothing is calculated here. */
++const pdPhiIn = (I, r, k) => r.phiUsed && r.phiUsed[k] != null ? r.phiUsed[k] : I[k];   // the factor in use (1.00 or 0.80 for an Extreme Event case)
++function pdNomInputs(I, r) {
++  const G = (tab, rows) => [{ id: "in-" + tab, title: "Entered on the " + tab + " tab", go: null, rows: rows.filter(x => x[2] != null && x[2] !== "" && !(typeof x[2] === "number" && isNaN(x[2]))).map(([sym, label, value, unit, d]) => ({ sym, uses: [{ label, value, unit: unit || "", d: d == null ? 2 : d, ref: "", where: "" }] })) }];
++  const ph = (sym, label, k) => [sym, "Resistance factor: " + label, pdPhiIn(I, r, k)];
++  const load = [["STL", "Axial load per pile, active load case (strength)", I.STL, "kip", 1], ["SVL", "Axial load per pile (service)", I.SVL, "kip", 1], ["P_{lat}", "Lateral load at the pile head, active load case", I.Plat, "kip", 1], ["T_{u}", "Factored uplift demand per pile", r.tension ? r.tension.Tu : I.Tu, "kip", 1]];
++  if (I.pileType === "iab") return G("Abutment", [["DL", "Dead load per pile", I.iabDL, "kip", 1], ["LL", "Live load per pile", I.iabLL, "kip", 1], ["DW", "Wearing surface and utilities per pile", I.iabDW, "kip", 1],
++    ["\\gamma_{DC}", "Load factor, dead load", I.iabGammaDC], ["\\gamma_{DW}", "Load factor, wearing surface and utilities", I.iabGammaDW], ["\\gamma_{LL}", "Load factor, live load", I.iabGammaLL], ["\\eta", "Load modifier (1.3.2)", I.iabEta],
++    ["L", "Total bridge length", I.iabBridgeLength, "ft", 1], ...(I.iabTier2 ? [["\\Delta T", "Uniform temperature range", I.iabTempRange, "\u00b0F", 0]] : [])]);
++  if (I.pileType === "hpile") { const w = I.hpCorrOn ? " (before section loss)" : "";
++    return G("Loads & group", load).concat(G("Pile", [["d", "H-pile depth" + w, I.hpD, "in", 3], ["b_{f}", "Flange width" + w, I.hpBf, "in", 3], ["t_{f}", "Flange thickness" + w, I.hpTf, "in", 3], ["t_{w}", "Web thickness" + w, I.hpTw, "in", 3],
++      ["F_{y}", "Steel yield strength", I.hpFy, "ksi", 0], ["F_{u}", "Steel tensile strength", I.hpFu, "ksi", 0], ["E", "Modulus of elasticity of steel", I.E, "ksi", 0], ...(I.hpDR > 0 ? [["DR", "Drag load per pile", r.hpile && r.hpile.DR != null ? r.hpile.DR : I.hpDR, "kip", 1]] : []),
++      ph("\\phi_{c}", "axial compression", "hpPhiC"), ph("\\phi_{c,comb}", "axial term of combined axial load and flexure", "hpPhiCcomb"), ph("\\phi_{f}", "flexure", "hpPhiF"), ph("\\phi_{v}", "shear", "hpPhiV"), ph("\\phi_{ty}", "tension, yield", "hpPhiTy"), ph("\\phi_{tu}", "tension, fracture", "hpPhiTu"),
++      ph("\\phi_{up}", "uplift, side resistance", "hpPhiUp")])); }
++  return G("Loads & group", load).concat(G("Pile", [["OD", "Casing outside diameter", I.OD, "in", 3], ["t", "Casing wall thickness", I.tc, "in", 3], ["A_{b}", "Reinforcing bar area", I.Ab, "in^{2}", 2], ["f_{yb}", "Bar yield strength", I.fyb, "ksi", 0], ["f_{yc}", "Casing yield strength", I.fyc, "ksi", 0],
++    ["f^{\\prime}_{c,grout}", "Grout compressive strength", I.fcGrout, "psi", 0], ["f^{\\prime}_{c,cap}", "Cap concrete compressive strength", I.fc, "psi", 0], ["E", "Modulus of elasticity of steel", I.E, "ksi", 0]]),
++    G("\u03c6", [ph("\\phi_{geo}", "grout-to-ground bond", "phiGeo"), ph("\\phi_{cc}", "compression, cased length", "phiCC"), ph("\\phi_{cu}", "compression, uncased length", "phiCU"), ph("\\phi_{f}", "flexure of the casing", "phiF"), ph("\\phi_{c}", "axial compression of the casing (combined, buckling)", "phiC"),
++      ph("\\phi_{b}", "bearing on the cap concrete", "phiB"), ph("\\phi_{v}", "punching shear of the cap", "phiVpunch"), ph("\\phi_{t}", "tension", "phiT"), ph("\\phi_{up}", "uplift, grout-to-ground bond", "phiUp")]));
++}
++function PdNomenTab({ I, r, pyRes, pcr }) {
++  const e = React.createElement, tab = React.useSyncExternalStore(pdSubSub, () => PDSUB.tab), host = React.useRef(null);
++  React.useEffect(() => {
++    if (tab !== "nomen" || !host.current) return;
++    if (!window.SharedNomen || !window.SharedSteps) { host.current.textContent = "shared/nomen.js or shared/steps.js is not loaded: keep the shared folder next to this file."; return; }
++    let M; try { M = pdrSym(pdrModel(I, r, pyRes, pcr, {}).model); } catch (x) { console.error(x); host.current.textContent = "The list could not be built: " + (x && x.message); return; }
++    const group = (sc, sub) => {   // the module named in the subsection's title, when it is on the page; else the output tab
++      const m = /\(Module (\d+)([a-z]?)[A-Z]?\)/.exec(sub.title) || [], id = m[1] && [m[1] + m[2], m[1], m[1] + "a"].find(x => document.getElementById("module-" + x));
++      const g = /\(Module G\)/.test(sub.title) ? "G" : id;
++      return { id: sub.title, title: sub.title.replace(/ \(Modules? [^)]*\)/, m[1] || g ? "" : "$&"), go: g ? { mod: "module-" + g } : { tab: sc.grp }, goText: g ? "Module " + g : (OUT_TABS.find(x => x[0] === sc.grp) || [0, sc.title])[1] + " tab" }; };
++    const groups = pdNomInputs(I, r).concat(SharedNomen.collect(M, { group, keep: ["KL/r", "KL_{c}/r", "D/t"] })).filter(g => g.rows.length);
++    SharedNomen.render(host.current, { groups, goto: g => { if (g.mod) pdGotoModule(g.mod); else if (window.__pdSetOutTab) window.__pdSetOutTab(g.tab); },
++      note: "The symbols of this pile's calculation, by module: what each one means there, its value for the " + (I.pileType === "iab" ? "project" : "active load case") + ", its unit and the article the step cites. The same letter can mean another quantity in another module. A comparison or a demand / capacity ratio is a check, not a symbol, and is not listed." });
++  }, [tab, I, r, pyRes, pcr]);
++  return e("div", { id: "pd-nomen", "data-otab-fixed": "nomen", style: { order: 999 }, className: "module-card no-print bg-white border border-slate-200 rounded-md" },
++    e("div", { className: "pd-gfx-head" }, e("div", { className: "flex-1 min-w-0" }, e("div", { className: "pd-gfx-title" }, "Nomenclature"))), e("div", { ref: host, className: "pd-gfx-body" }));
++}
++/* PDPOP (2026-12-31, engineer 2026-12-10: "make that standard across all my apps"; shared/popout.js): the arrow beside each output tab opens
++   it in a results-only window (?popout=<tab>), which writes nothing to storage and reloads when the main window saves a changed input. */
++let PD_POP_ON = false;
++function pdPopInit(bar) {
++  if (PD_POP_ON || !bar || !window.SharedPopout || !SharedPopout.tabs) return; PD_POP_ON = true;
++  SharedPopout.tabs({ bar, tab: "button.out-tab", key: t => t.id.replace(/^otab-/, "") });
++  SharedPopout.init({ tool: "Pile Designer", keys: [STORAGE_KEY, LPILE_STORAGE_KEY, PYD_KEY, PD_REVIEW_KEY], hide: ".pd-hdr, aside.input-rail, #pdDashCol, .pd-split, .pd-notes, .pd-foot",
++    banner: { before: document.querySelector(".pdsp-grid") }, scroll: ".main-col" });
++}
++/* PDPOP: the critical buckling load P_cr and "Run all cases" are run with a button and are not saved, so a pop-out window cannot read them:
++   the main window gives them to its pop-out windows (BroadcastChannel, this browser only), and a window takes them only for its own inputs. */
++function usePdPopRuns(I, pcr, caseRes, setPcr, setCaseRes) {
++  const ch = React.useRef(null), hear = React.useRef(null), late = React.useRef(0), SP = window.SharedPopout, on = !!(SP && SP.init && window.BroadcastChannel);
++  const key = React.useMemo(() => on ? JSON.stringify(Object.keys(I).sort().map(k => [k, I[k]])) : "", [I]);
++  const done = x => x && !x.busy ? x : null;
++  const give = () => { if (ch.current) try { ch.current.postMessage({ key, pcr: done(pcr), caseRes: done(caseRes) }); } catch (e) { /* a value that cannot be sent: the window shows its own Run button */ } };
++  hear.current = d => {
++    if (!d) return;
++    if (!SP.active) { if (d.ask) give(); return; }
++    if (d.ask || d.key !== key) return;
++    setPcr(d.pcr); clearTimeout(late.current); late.current = setTimeout(() => setCaseRes(d.caseRes), 60);   // after the effect that clears the case table when P_cr changes
++  };
++  React.useEffect(() => {
++    if (!on) return; const c = new BroadcastChannel("pileDesigner.popRuns.v1"); ch.current = c; c.onmessage = e => hear.current(e.data);
++    if (SP.active) c.postMessage({ ask: true }); return () => { ch.current = null; c.close(); };
++  }, []);
++  React.useEffect(() => { if (on && !SP.active) give(); }, [key, pcr, caseRes]);
++}
+@@ -23323 +23412 @@ function OutTabs({ pileType, I, r }) {
+-    if (now !== "summary" && now !== "latgfx" && now !== "report") {
++    if (now !== "summary" && now !== "latgfx" && now !== "report" && now !== "nomen") {
+@@ -23337,0 +23427,3 @@ function OutTabs({ pileType, I, r }) {
++  /* PDPOP: the arrow beside each tab, or (in a pop-out window) this window's own tab; once, when the tabs are known */
++  const nTabs = present.length;
++  React.useEffect(() => { if (nTabs) pdPopInit(ref.current); }, [nTabs > 0]);
+@@ -23371 +23463 @@ function OutTabs({ pileType, I, r }) {
+-  const tools = cur === "summary" || cur === "report" || cur === "latgfx" ? null : React.createElement("span", { className: "out-tools" },
++  const tools = cur === "summary" || cur === "report" || cur === "latgfx" || cur === "nomen" ? null : React.createElement("span", { className: "out-tools" },
+@@ -23403 +23495 @@ function PdResCard({ I, r }) {
+-  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report") return null;
++  if (!key || !tab || tab === "summary" || tab === "latgfx" || tab === "report" || tab === "nomen") return null;
+```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDSP: faster input changes; chart height in the Report; 3D view in frame   [no formula, factor, unit or default changed; no computed result changes]
+Engineer, 2026-12-31: "Please go ahead" on the speed list.
+### What changed and where (anchor text in quotes)
+- **Numbers:** `pdNF(d)` keeps one `Intl.NumberFormat` per count of decimals, used by `fmt` and `latFmt`. `toLocaleString` made a new one at every call. Same text.
+- **Print report:** `PdPrintHost` puts the hidden `PrintReport` on the page only while the Report tab is shown or a print is being prepared (`pdrHold`, called by `pdrPrintPrep`; released at "afterprint"). Its two numbering effects are layout effects, so that a print prepared in one go has them.
+- **Charts:** `Plot` draws a chart on a hidden tab when the tab is shown (`late`, run by its ResizeObserver). The print report's charts are always drawn.
+- **Report chart height** (`pdrPlotImages`): a chart whose layout has no height was made 320 px high; it takes the height it is drawn at on the page (460 px for deflection, moment and shear).
+- **3D view** (`Group3D`, `pdThree`): three.js is loaded when a view is first opened (the head tag is gone; same address and version). Drawn on a change, a drag and a new width, no loop. The angle is kept when an input changes. Listeners are removed with the view. The camera distance is the bounding sphere's radius / sin 21° (half of the 42° field of view), so that nothing is cut off. Before: 1.15 × the largest side.
+- **p-y solver** (`pyDense`, `pyRowBegs`, `solvePyPile`): the first nonzero column of each row is known, so rows that are zero in the column being eliminated are passed over. Same pivots, order and operations. One matrix is cleared and used again.
+- **Reese sand** (`reeseTrig`, `reesePuTheory`): the angle terms are worked once per friction angle.
+- **Integral pile, Tier 2** (`iabNonlinearSolve`): the last 6 solves are kept by everything the solve reads (stiffness, width, displacement, length, scour, axial load, soil at every node). `iabNonlinearSolveRun` is the solve as before. The pushover curve (`sweep`) is solved when first read.
+### Check case
+| | Before | After |
+|---|---|---|
+| Input change to updated page: micropile / H-pile / integral abutment | 206–267 / 205–226 / 514–572 ms | 32–53 / 31–93 / 116–126 ms |
+| Elements on the page, micropile | 17,094 | 2,781 |
+| Starting micropile, Lateral graphs: y₀, M_max, V | 3.162 in, 53.4 kip·ft, −13.1 kip | the same |
+| Report, chart of deflection, moment and shear | 700 × 320 px | 700 × 460 px |
+### How checked
+120 random p-y cases, 14 full projects, and the Report and printed text of 7 projects, main against branch: identical (but for generated pattern ids, and in one project the on-screen section check boxes, which are not printed). New engine test `pile-solver-exact.test.mjs`, new smoke `pile-speed.mjs`; pile engine tests and pile smokes pass. `pile-group-cap` and `pile-library` adapted: they read the hidden print report.
+### Code
+```diff
+diff --git a/Pile Designer.html b/Pile Designer.html
+index f8c7b82..c5a5710 100644
+--- a/Pile Designer.html	
++++ b/Pile Designer.html	
+@@ -16 +15,0 @@
+-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+@@ -1888 +1887,17 @@ function iabLayeredSoilAt(I, D_in, scour_in) {
+-function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_kip, soilAtOverride, Ipile, Dpy }) {
++/* PDSP (2026-12-31): the last solves are kept: an input that does not enter the solve (a name, a load factor of another check, the hand-off)
++   gives the same result without solving again. The key is all that the solve reads: the numbers it is given and the soil at every node and
++   at the depths of the p-y curves. The kept result is only read by the app. */
++const IAB_NL_KEPT = new Map();
++function iabNonlinearSolve(q) {
++  let key = null;
++  try {
++    const D = q.Dpy != null ? q.Dpy : q.sect.d, L = Math.max(q.pileLen_ft, 10) * 12, sc = Math.max(q.scour_ft || 0, 0) * 12, at = q.soilAtOverride || iabNonlinearSoil(q.soil, D, sc), Z = [];
++    for (let i = 0; i <= 150; i++) Z.push(at(i * (L / 150))); [1, 2.5, 5, 10, 20].forEach(m => Z.push(at(m * (D / 12) * 12)));
++    key = JSON.stringify([q.Ipile != null ? q.Ipile : q.sect.Iy, D, q.deltaT_in, q.pileLen_ft, q.scour_ft, q.axial_kip, Z], (k, v) => typeof v === "number" && !isFinite(v) ? String(v) : v);
++  } catch (e) { key = null; }
++  if (key != null && IAB_NL_KEPT.has(key)) return IAB_NL_KEPT.get(key);
++  const res = iabNonlinearSolveRun(q);
++  if (key != null) { IAB_NL_KEPT.set(key, res); if (IAB_NL_KEPT.size > 6) IAB_NL_KEPT.delete(IAB_NL_KEPT.keys().next().value); }
++  return res;
++}
++function iabNonlinearSolveRun({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_kip, soilAtOverride, Ipile, Dpy }) {
+@@ -1937 +1952 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  const sweep = (() => {
++  let swp = null; const sweepRun = () => {   // PDSP: 12 more solves, run when the curve is first read (its figure, the print report)
+@@ -1947 +1962 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  })();
++  };
+@@ -1972 +1987 @@ function iabNonlinearSolve({ sect, soil, deltaT_in, pileLen_ft, scour_ft, axial_
+-  return { ok: true, z, y: yv, M, V, p, pEq, Mmax_kipft: Mmax, Vmax_kip: Vmax, pmax_kipft: pmax, zMmax, zVmax, zDecay, yHead_in: best.y[0], Qhead_kip: Qfinal / 1000, D, sweep, curves, mobil };
++  return { ok: true, z, y: yv, M, V, p, pEq, Mmax_kipft: Mmax, Vmax_kip: Vmax, pmax_kipft: pmax, zMmax, zVmax, zDecay, yHead_in: best.y[0], Qhead_kip: Qfinal / 1000, D, get sweep() { return swp || (swp = sweepRun()); }, curves, mobil };
+@@ -2065 +2080 @@ function Plot({
+-  const ref = useRef(null);
++  const ref = useRef(null), late = useRef(null);
+@@ -2072,0 +2088,2 @@ function Plot({
++      // PDSP: a chart on a hidden tab is drawn when the tab is shown (the ResizeObserver below); the charts of the print report always
++      late.current = null; if (window.ResizeObserver && !ref.current.offsetParent && !ref.current.closest(".print-only")) { late.current = draw; return; }
+@@ -2087 +2104 @@ function Plot({
+-    const ro = new ResizeObserver(() => { const w = el.clientWidth; if (!(w > 0) || Math.abs(w - w0) < 1) return; w0 = w; cancelAnimationFrame(raf);
++    const ro = new ResizeObserver(() => { const w = el.clientWidth; if (w > 0 && late.current) late.current(); if (!(w > 0) || Math.abs(w - w0) < 1) return; w0 = w; cancelAnimationFrame(raf);
+@@ -2150,0 +2168,3 @@ const CLAY_KH_PRESETS = [{
++/* PDSP (2026-12-31): one number formatter per count of decimals, kept (toLocaleString makes a new one at every call: half the time of an input change) */
++const PD_NF = {};
++const pdNF = d => PD_NF[d] || (PD_NF[d] = new Intl.NumberFormat(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+@@ -2157,4 +2177 @@ const fmt = (x, d = 2) => {
+-  return x.toLocaleString(undefined, {
+-    minimumFractionDigits: d,
+-    maximumFractionDigits: d
+-  });
++  return pdNF(d).format(x);
+@@ -2577,0 +2595,7 @@ function reeseInterp(tab, zb) {
++const REESE_TRIG = new Map();   // PDSP (2026-12-31): the angle terms of a friction angle, worked once (same values: they were worked again at every node and iteration)
++function reeseTrig(phi) {
++  let t = REESE_TRIG.get(phi); if (t) return t;
++  const rad = phi * Math.PI / 180, alpha = rad / 2, beta = Math.PI / 4 + rad / 2, tb = Math.tan(beta);
++  t = { Ka: Math.pow(Math.tan(Math.PI / 4 - rad / 2), 2), tb, tbmf: Math.tan(beta - rad), tr: Math.tan(rad), sb: Math.sin(beta), ca: Math.cos(alpha), ta: Math.tan(alpha), tb8: Math.pow(tb, 8), tb4: Math.pow(tb, 4) };
++  if (REESE_TRIG.size > 200) REESE_TRIG.clear(); REESE_TRIG.set(phi, t); return t;
++}
+@@ -2581,4 +2605 @@ function reesePuTheory(ze, prm) {
+-  const rad = phi * Math.PI / 180;
+-  const alpha = rad / 2, beta = Math.PI / 4 + rad / 2;
+-  const K0 = 0.4, Ka = Math.pow(Math.tan(Math.PI / 4 - rad / 2), 2);
+-  const tb = Math.tan(beta), tbmf = Math.tan(beta - rad);
++  const K0 = 0.4, { Ka, tb, tbmf, tr, sb, ca, ta, tb8, tb4 } = reeseTrig(phi);   // alpha = phi/2, beta = 45 deg + phi/2: tr = tan(phi), sb = sin(beta), ca = cos(alpha), ta = tan(alpha), tb = tan(beta), tbmf = tan(beta - phi)
+@@ -2586,3 +2607,3 @@ function reesePuTheory(ze, prm) {
+-    (K0 * ze * Math.tan(rad) * Math.sin(beta)) / (tbmf * Math.cos(alpha)) +
+-    (tb / tbmf) * (D + ze * tb * Math.tan(alpha)) +
+-    K0 * ze * tb * (Math.tan(rad) * Math.sin(beta) - Math.tan(alpha))
++    (K0 * ze * tr * sb) / (tbmf * ca) +
++    (tb / tbmf) * (D + ze * tb * ta) +
++    K0 * ze * tb * (tr * sb - ta)
+@@ -2590 +2611 @@ function reesePuTheory(ze, prm) {
+-  const pd = Ka * D * gamma * ze * (Math.pow(tb, 8) - 1) + K0 * D * gamma * ze * Math.tan(rad) * Math.pow(tb, 4);
++  const pd = Ka * D * gamma * ze * (tb8 - 1) + K0 * D * gamma * ze * tr * tb4;
+@@ -2801 +2822,8 @@ function pyRowEnds(A) {
+-function pyDense(A, b) {
++/* PDSP (2026-12-31): the first nonzero column of each row too. A row that starts right of the column being eliminated has a zero there, so it
++   is passed over without being read; act: the rows below the pivot that are not. Same pivots, same order, same operations: identical results. */
++function pyRowBegs(A) {
++  const n = A.length, B = new Int32Array(n);
++  for (let r = 0; r < n; r++) { const a = A[r]; let c = 0; while (c < n && a[c] === 0) c++; B[r] = c; }
++  return B;
++}
++function pyDense(A, b, span) {   // span: { beg, end } of the rows when the caller knows them (they are changed here)
+@@ -2803 +2831 @@ function pyDense(A, b) {
+-  const end = pyRowEnds(A);
++  const end = span ? span.end : pyRowEnds(A), beg = span ? span.beg : pyRowBegs(A), act = new Int32Array(n);
+@@ -2805,2 +2833,2 @@ function pyDense(A, b) {
+-    let piv = col, mx = A[col][col]; if (mx < 0) mx = -mx;
+-    for (let r = col + 1; r < n; r++) { let v = A[r][col]; if (v === 0) continue; if (v < 0) v = -v; if (v > mx) { mx = v; piv = r; } }
++    let piv = col, mx = A[col][col], k = 0; if (mx < 0) mx = -mx;
++    for (let r = col + 1; r < n; r++) { if (beg[r] > col) continue; act[k++] = r; let v = A[r][col]; if (v === 0) continue; if (v < 0) v = -v; if (v > mx) { mx = v; piv = r; } }
+@@ -2808,4 +2836,4 @@ function pyDense(A, b) {
+-    if (piv !== col) { [A[piv], A[col]] = [A[col], A[piv]]; [b[piv], b[col]] = [b[col], b[piv]]; [end[piv], end[col]] = [end[col], end[piv]]; }
+-    const d = A[col][col], pr = A[col], e = end[col];
+-    for (let r = col + 1; r < n; r++) {
+-      const f = A[r][col] / d;
++    if (piv !== col) { [A[piv], A[col]] = [A[col], A[piv]]; [b[piv], b[col]] = [b[col], b[piv]]; [end[piv], end[col]] = [end[col], end[piv]]; [beg[piv], beg[col]] = [beg[col], beg[piv]]; }
++    const d = A[col][col], pr = A[col], e = end[col], bc = b[col];
++    for (let q = 0; q < k; q++) {
++      const r = act[q], Ar = A[r], f = Ar[col] / d;
+@@ -2813 +2840,0 @@ function pyDense(A, b) {
+-      const Ar = A[r];
+@@ -2816 +2843 @@ function pyDense(A, b) {
+-      b[r] -= f * b[col];
++      b[r] -= f * bc;
+@@ -2821,3 +2848,3 @@ function pyDense(A, b) {
+-    let s = b[r];
+-    for (let c = r + 1; c <= end[r]; c++) s -= A[r][c] * x[c];
+-    x[r] = s / A[r][r];
++    let s = b[r]; const Ar = A[r];
++    for (let c = r + 1, e = end[r]; c <= e; c++) s -= Ar[c] * x[c];
++    x[r] = s / Ar[r];
+@@ -3669 +3696,3 @@ function solvePyPile(input) {
+-  const history = [];
++  const history = [], AW = Array.from({ length: N }, () => new Float64Array(N)), h4 = Math.pow(h, 4);   // PDSP: one matrix, cleared for each iteration
++  // PDSP: first and last column of each row as filled below: node i (columns i to i + 4), then head rotation, head shear, tip moment, tip shear
++  const BEG = Int32Array.from({ length: N }, (q, r) => r <= n ? r : [1, 0, n + 1, n][r - n - 1]), END = Int32Array.from({ length: N }, (q, r) => r <= n ? r + 4 : [3, 4, n + 3, n + 4][r - n - 1]);
+@@ -3678 +3707 @@ function solvePyPile(input) {
+-      const A = Array.from({ length: N }, () => new Array(N).fill(0));
++      const A = AW; for (let r = 0; r < N; r++) A[r].fill(0);
+@@ -3685 +3714 @@ function solvePyPile(input) {
+-        A[row][IX(i)] += (a + 4 * c + e) - 2 * Qh2 + Es[i] * Math.pow(h, 4);
++        A[row][IX(i)] += (a + 4 * c + e) - 2 * Qh2 + Es[i] * h4;
+@@ -3717 +3746 @@ function solvePyPile(input) {
+-      const ySol = pyDense(A, b);
++      const ySol = pyDense(A, b, { beg: BEG.slice(), end: END.slice() });
+@@ -11592 +11621 @@ function PrintReport({
+-  useEffect(() => {
++  React.useLayoutEffect(() => {   // PDSP: layout effects, so that a print prepared in one go (pdrHold) has them
+@@ -11601 +11630 @@ function PrintReport({
+-  useEffect(() => {
++  React.useLayoutEffect(() => {
+@@ -14077 +14106 @@ function latFmt(x, d = 2) {
+-  return (r === 0 ? 0 : r).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
++  return pdNF(d).format(r === 0 ? 0 : r);
+@@ -14987,0 +15017,7 @@ function GroupCasesTable({ I }) {
++/* PDSP: three.js is loaded when a 3D view is first shown (it was loaded with the page, every time) */
++const PD_THREE = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
++let PD_THREE_P = null;
++function pdThree() {
++  if (window.THREE) return Promise.resolve(true);
++  return PD_THREE_P || (PD_THREE_P = new Promise(done => { const s = document.createElement("script"); s.src = PD_THREE; s.onload = () => done(!!window.THREE); s.onerror = () => { PD_THREE_P = null; s.remove(); done(false); }; document.head.appendChild(s); }));
++}
+@@ -14989 +15025,3 @@ function Group3D({ cap, g, I }) {
+-  const ref = React.useRef(null);
++  const ref = React.useRef(null), view = React.useRef({ az: Math.PI * 0.25, el: Math.PI * 0.30 });   // PDSP: the angle of view is kept when an input changes
++  const [lib, setLib] = React.useState(window.THREE ? 1 : 0);   // 0 loading, 1 ready, -1 not available
++  React.useEffect(() => { if (lib) return; let on = true; pdThree().then(ok => { if (on) setLib(ok ? 1 : -1); }); return () => { on = false; }; }, []);
+@@ -15120,2 +15158,3 @@ function Group3D({ cap, g, I }) {
+-    const fitR = Math.max(bsize.x, bsize.y, bsize.z, 1) * 1.15;
+-    let rot = { az: Math.PI * 0.25, el: Math.PI * 0.30 }, R2 = fitR;
++    // PDSP: far enough that the whole assembly is in view at every angle (its bounding sphere in the 42 deg field of view); before: 1.15 x the largest side, which cut off the cap and the near piles
++    const fitR = Math.max(bsize.length() / 2, 0.5) / Math.sin(21 * Math.PI / 180) / Math.min(1, W / H);
++    const rot = view.current, R2 = fitR;
+@@ -15134,7 +15173,9 @@ function Group3D({ cap, g, I }) {
+-    window.addEventListener("pointerup", () => { drag = false; dom.style.cursor = "grab"; });
+-    window.addEventListener("pointermove", e => { if (!drag) return; rot.az -= (e.clientX - lx) * 0.01; rot.el = Math.max(0.05, Math.min(1.4, rot.el + (e.clientY - ly) * 0.01)); lx = e.clientX; ly = e.clientY; place(); renderer.render(scene, cam); });
+-    let raf; function loop() { renderer.render(scene, cam); raf = requestAnimationFrame(loop); }
+-    loop();
+-    return () => { cancelAnimationFrame(raf); renderer.dispose(); if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement); };
+-  }, [cap, g, I && I.capL, I && I.capW, I && I.capThk, I && I.capCx, I && I.capCy, I && I.stemEnable, I && I.stemWx, I && I.stemWy, I && I.stemH, I && I.stemX, I && I.stemY, I && I.dlFactor]);
+-  if (typeof THREE === "undefined") return /*#__PURE__*/React.createElement("div", { className: "text-[10px] text-slate-400 p-4" }, "3D view requires WebGL (three.js).");
++    const gone = new AbortController(), sig = { signal: gone.signal };   // PDSP: removed with the view
++    window.addEventListener("pointerup", () => { drag = false; dom.style.cursor = "grab"; }, sig);
++    window.addEventListener("pointermove", e => { if (!drag) return; rot.az -= (e.clientX - lx) * 0.01; rot.el = Math.max(0.05, Math.min(1.4, rot.el + (e.clientY - ly) * 0.01)); lx = e.clientX; ly = e.clientY; place(); renderer.render(scene, cam); }, sig);
++    // PDSP: drawn once, on a drag, and when the view takes another width or is shown again (it was drawn 60 times a second, also while hidden)
++    let w0 = W; renderer.render(scene, cam);
++    const ro = window.ResizeObserver ? new ResizeObserver(() => { const w = host.clientWidth; if (!(w > 0)) return; if (w !== w0) { w0 = w; cam.aspect = w / H; cam.updateProjectionMatrix(); renderer.setSize(w, H); } renderer.render(scene, cam); }) : null; if (ro) ro.observe(host);
++    return () => { gone.abort(); if (ro) ro.disconnect(); renderer.dispose(); if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement); };
++  }, [cap, g, I && I.capL, I && I.capW, I && I.capThk, I && I.capCx, I && I.capCy, I && I.stemEnable, I && I.stemWx, I && I.stemWy, I && I.stemH, I && I.stemX, I && I.stemY, I && I.dlFactor, lib]);
++  if (typeof THREE === "undefined") return /*#__PURE__*/React.createElement("div", { className: "text-[10px] text-slate-400 p-4" }, lib < 0 ? "The 3D view needs three.js (internet access) and WebGL." : "Loading the 3D view\u2026");
+@@ -17015,0 +17057,8 @@ function pdrItem(scope, list, opt) {
++/* PDSP (2026-12-31): the hidden PrintReport (up to three quarters of the page's elements) is on the page only while the Report tab is shown or a
++   print is being prepared (pdrHold); it was built again at every input change on every tab. */
++const PDRH = { want: false, subs: new Set() }, pdrHoldSub = f => { PDRH.subs.add(f); return () => PDRH.subs.delete(f); };
++function pdrHold(on) { if (PDRH.want === on) return; PDRH.want = on; const f = () => PDRH.subs.forEach(g => g()); if (on) ReactDOM.flushSync(f); else f(); }
++function PdPrintHost(props) {
++  const tab = React.useSyncExternalStore(pdSubSub, () => PDSUB.tab), want = React.useSyncExternalStore(pdrHoldSub, () => PDRH.want);
++  return want || tab === "report" ? React.createElement(PrintReport, props) : null;
++}
+@@ -17516 +17565 @@ async function pdrPlotImages(root) {
+-  for (let i = 0; i < ds.length; i++) { const d = ds[i]; try { if (d.data && d.layout) out[i] = await Plotly.toImage({ data: d.data, layout: Object.assign({}, d.layout, { width: 700 }) }, { format: "svg", width: 700, height: (d.layout && d.layout.height) || 320 }); } catch (e) { /* chart left out */ } }
++  for (let i = 0; i < ds.length; i++) { const d = ds[i]; try { if (d.data && d.layout) out[i] = await Plotly.toImage({ data: d.data, layout: Object.assign({}, d.layout, { width: 700 }) }, { format: "svg", width: 700, height: (d.layout && d.layout.height) || parseFloat(d.style.height) || 320 }); } catch (e) { /* chart left out */ } }
+@@ -17658 +17707 @@ function pdrPrintPrep() {
+-  const act = main.getAttribute("data-otab-active");
++  const act = main.getAttribute("data-otab-active"); pdrHold(true);   // PDSP
+@@ -17671 +17720 @@ async function pdrPrintAny() {
+-window.addEventListener("afterprint", () => { const b = PDRP.back; PDRP.back = null; const main = document.querySelector(".app-shell .main-col"); if (b && main) main.setAttribute("data-otab-active", b); });
++window.addEventListener("afterprint", () => { pdrHold(false); const b = PDRP.back; PDRP.back = null; const main = document.querySelector(".app-shell .main-col"); if (b && main) main.setAttribute("data-otab-active", b); });
+@@ -19488 +19537 @@ function App() {
+-    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PrintReport, {
++    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PdPrintHost, {   // PDSP
+```
