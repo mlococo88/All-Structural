@@ -1,0 +1,81 @@
+/* shared/shoring-model.js — the project of the Sheet Pile Wall and Soldier Pile Wall apps: defaults, storage keys, file format
+   (window.SharedShoringModel). Classic script, no DOM. Created 2026-12-31. of(kind) -> the model of one app, kind 'sheet' | 'soldier':
+     { kind, KEYS, SCHEMA, VERSION, FORMAT, defaults, support(type), normalize, newProject, toFile, fromFile, load, save, inputsText, get, set }
+   Storage keys (localStorage): spwall.* (Sheet Pile Wall) and soldierwall.* (Soldier Pile Wall): project.current, projects.v1, ui, open,
+   project.unreadable. Never change them or the fields without a migration (CLAUDE.md §5).
+
+   Units: ft, psf (surcharges), pcf, degrees, ksf (pressures), kip, in for steel sizes. null = not entered (a default is worked, or a check stays open). */
+(function () {
+  'use strict';
+  const APPS = {
+    sheet: { pre: 'spwall', SCHEMA: 'spwall.project', FORMAT: 'sheet-pile-wall.project', ext: 'spwall', name: 'Sheet Pile Wall Design', cloud: 'sheet-pile-wall' },
+    soldier: { pre: 'soldierwall', SCHEMA: 'soldierwall.project', FORMAT: 'soldier-pile-wall.project', ext: 'soldierwall', name: 'Soldier Pile Wall Design', cloud: 'soldier-pile-wall' }
+  };
+  const VERSION = 1, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), copy = o => JSON.parse(JSON.stringify(o));
+
+  const layer = o => Object.assign({ name: 'Sand', t: 20, kind: 'sand', g: 120, gs: 125, phi: 32, c: 0, su: 1000, da: 0, dp: 0, Ka: null, Kp: null }, o || {});
+  const local = o => Object.assign({ type: 'strip', kind: 'LL', q: 500, x1: 5, x2: 15, Q: 2, P: 20, x: 5, y: 0 }, o || {});
+  /* one support level: the fields of every type are kept, so a change of type and back loses nothing */
+  const support = (type, o) => Object.assign({
+    type: type || 'tieback', z: 6, sx: 8, wale: true,                       // depth (ft), horizontal spacing of the supports (ft), on a wale (soldier piles may take one support at each pile)
+    ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null },                 // wale: '2C' double channel | 'W' | 'HP'; Lb null = the support spacing
+    ang: 15, tendon: { type: 'strand', n: 4, A: 0.217, fu: 270, fy: 60 }, dia: 6, tau: 15, q: null, rock: false, Lu: 15, Lb: 25,   // tieback: hole (in), ultimate bond (psi), bond per foot entered (kip/ft)
+    rod: { d: 2, Fy: 50 }, h1: 3, h2: 9, x: 45, dL: 6, dg: 120, dphi: 32,  // deadman: rod root diameter (in), block from h1 to h2 (ft), its distance and length (ft), its soil
+    len: 30, sec: { type: 'W', name: 'W12X65', Fy: 50 }, rang: 45, qb: 4   // strut or raker: length (ft), section, raker angle, bearing under its block (ksf, factored or allowable)
+  }, o || {});
+
+  function defaults(kind) {
+    const sheet = kind === 'sheet';
+    return {
+      schema: APPS[kind].SCHEMA, v: VERSION, kind,
+      title: { name: '', number: '', location: '', client: '', by: '', checker: '', date: '', rev: '' }, notes: '',
+      basis: 'lrfd',                       // 'lrfd' (AASHTO LRFD 10th Ed.) | 'asd' (service loads, safety factors)
+      use: 'temp',                         // 'temp' | 'perm': permanent adds the section loss, the earthquake and the permanent facing
+      geom: { H: 18, L: 100, el: 100, beta: 0, over: 2 },   // depth of the excavation, length of the wall, elevation of its top, slope behind (degrees), excavation below a support before it is set
+      soil: { layers: [layer({ name: 'Fill, medium sand', t: 8, g: 120, gs: 125, phi: 30 }), layer({ name: 'Dense sand', t: 40, g: 125, gs: 130, phi: 34 })], ka: 'rankine', kp: 'rankine', clayMin: true, ign: 0 },
+      water: { on: false, zr: 12, zf: null, flow: 'none' },
+      sur: { qD: 0, qL: 250, local: [] },
+      eq: { on: false, kh: 0.1, kv: 0 },
+      method: { one: 'free', app: 'auto', coef: 0.3, sub: null, d: 0, inc: 1.2, inc1: 1.0 },   // one support: 'free' | 'app' (apparent pressure); app: soil of the apparent diagram 'auto' | 'sand' | 'stiff' | 'soft'
+      sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20 })],
+      De: 10,                              // embedment provided (ft)
+      sheet: { name: 'Entered section', S: 30, I: 180, A: 8, w: 27, h: 12, B: 18, tf: 0.375, tw: 0.375, Fy: 50 },
+      pile: { type: 'HP', name: 'HP14X73', Fy: 50, s: 8, drilled: true, hole: 30, bMode: 'hole', arch: 3, Lb: 0 },
+      loss: 0.0625,                        // steel lost over the service life, each face (in), permanent walls
+      vert: { PD: 0, PL: 0, e: 0, fs: null, qp: null },   // vertical load at the top (kip per pile, or per ft of sheet piles), its eccentricity towards the excavation (in); ultimate side and end resistance (ksf)
+      lag: { type: 'timber', arch: 0.5, t: 4, Fb: 1000, Fv: 180, CD: 1.25, CM: 0.85, CMv: 0.97, CFu: 1.15, Ci: 1, h: 8, d: 5, As: 0.31, fc: 4, fy: 60, tp: 0.5, S: null, Fys: 36, archP: 1,
+        sd: 0.75, shd: 1.25, shef: 6, sv: 12, sg: 6, scap: 65 },   // type 'timber' | 'precast' | 'cip' (over timber lagging) | 'plate'; arch, archP: part of the pressure left on the timber, on the steel; panel or facing: thickness, depth of the bars (in), steel (in2/ft); plate thickness, or section modulus of a sheeting (in3/ft); studs of the facing: shank, head, embedment, spacing down the pile, gauge (in), tensile strength (ksi)
+      stab: { B: null, Lx: null, gs: null, gsMethod: '', gsReq: null, heave: 1.5, pipe: 1.5 },   // width and length of the excavation (basal heave), global stability safety factor entered
+      crit: { EH: 1.5, AEP: 1.35, ES: 1.5, LS: 1.75, WA: 1, phiP: 0.75, DC: 1.25, LL: 1.75,
+        EHx: 1, ESx: 1, LSx: 0.5, WAx: 1, EQx: 1, phiPx: 1,
+        fsP: 1.5, fsPx: 1.2,
+        phiF: 0.9, phiB: 0.9, phiV: 1, phiC: 0.9, phiT: 0.8, phiTb: 0.9, phiBond: 1, phiS: 0.45, omB: 1.67, omV: 1.5, omC: 1.67, fT: 0.6, fsBond: 2, test: 1.33, tMax: 0.8, fsS: 2, defl: null }
+    };
+  }
+
+  /* merge(d, s): the default's shape with the stored values of the same kind; unknown stored fields are kept (a newer version's file) */
+  function merge(d, s) {
+    if (Array.isArray(d)) return Array.isArray(s) ? s : d;
+    if (isObj(d)) { const o = {}; Object.keys(d).forEach(k => { o[k] = isObj(s) && s[k] !== undefined ? merge(d[k], s[k]) : d[k]; }); if (isObj(s)) Object.keys(s).forEach(k => { if (!(k in o)) o[k] = s[k]; }); return o; }
+    if (d === null) return s === undefined ? null : s; if (typeof d === 'number') return typeof s === 'number' && isFinite(s) ? s : s === null ? null : d; return typeof s === typeof d ? s : d;
+  }
+  const get = (P, p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), P), set = (P, p, v) => { const ks = p.split('.'), last = ks.pop(), o = ks.reduce((a, k) => a[k], P); o[last] = v; };
+
+  function of(kind) {
+    const A = APPS[kind], KEYS = { current: `${A.pre}.project.current`, unreadable: `${A.pre}.project.unreadable`, projects: `${A.pre}.projects.v1`, ui: `${A.pre}.ui`, open: `${A.pre}.open` };
+    function normalize(p) {
+      if (!isObj(p)) throw new Error(`not a ${A.name} project`); if (p.schema && p.schema !== A.SCHEMA) throw new Error(`not a ${A.name} project (${p.schema})`); if (p.v > VERSION) throw new Error(`saved by a newer version of this app (format ${p.v})`);
+      const o = merge(defaults(kind), p); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).map(s => merge(support(s && s.type), s)); o.soil.layers = (o.soil.layers || []).map(l => merge(layer(), l)); if (!o.soil.layers.length) o.soil.layers = [layer()];
+      o.sur.local = (o.sur.local || []).map(l => merge(local(), l)); o.schema = A.SCHEMA; o.v = VERSION; o.kind = kind; return o;
+    }
+    const toFile = p => ({ format: A.FORMAT, version: VERSION, project: p });
+    function fromFile(f) { if (isObj(f) && f.format === A.FORMAT) return { project: normalize(f.project) }; if (isObj(f) && f.schema === A.SCHEMA) return { project: normalize(f) }; throw new Error(`not a ${A.name} project file`); }
+    function load(st) {
+      let raw = null; try { raw = st && st.getItem(KEYS.current); } catch (e) { raw = null; } if (!raw) return { project: defaults(kind), source: 'default' };
+      try { return { project: normalize(JSON.parse(raw)), source: 'saved' }; } catch (e) { try { st.setItem(KEYS.unreadable, raw); } catch (x) { /* full */ } return { project: defaults(kind), source: 'default', unreadable: true, error: e.message }; }
+    }
+    const save = (st, p) => { try { st.setItem(KEYS.current, JSON.stringify(p)); return true; } catch (e) { return false; } };
+    return { kind, KEYS, SCHEMA: A.SCHEMA, VERSION, FORMAT: A.FORMAT, name: A.name, ext: A.ext, cloud: A.cloud, defaults: () => defaults(kind), newProject: () => defaults(kind), support, layer, local, normalize, toFile, fromFile, load, save, inputsText: p => JSON.stringify(p), get, set, copy };
+  }
+  window.SharedShoringModel = { of, APPS, layer, local, support };
+})();

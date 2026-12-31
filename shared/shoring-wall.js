@@ -96,7 +96,7 @@
       /* the toe: passive resistance less the active side below the excavation (its own factors), against Rb */
       const lo = net(Q.L.filter(s => s.a >= H - 1e-9), f); let V = Rb, z1 = null; for (const s of lo) { const V1 = V + F(s, s.b - s.a); if (V1 <= 0) { z1 = s.a + bis(t => V + F(s, t), 0, s.b - s.a); break; } V = V1; }
       if (Rb <= 0) z1 = H; if (z1 == null) return { ok: false, type: 'multi', why: 'The passive resistance never balances the reaction at the excavation: no embedment is enough.' };
-      return { ok: true, type: 'multi', D0: z1 - H, inc: 1, D: z1 - H, T: R, Rb, spans: Rs, c: sum(up, f1, 0, H, 0), toe: sum(Q.L, f, H, z1, H), dg, N, Q, A };
+      return { ok: true, type: 'multi', D0: z1 - H, inc: 1, D: z1 - H, T: R, Rb, spans: Rs, c: sum(up, f1, 0, H, 0), toe: sum(Q.L, f, H, z1, H), dg, N, Q, A, up, fu: f1 };
     });
   }
   /* solve(o, f): o = { H, layers, water, qD, qL, local, opt, eq, clayMin, wall, supports: [depths], app (for the apparent method), inc, inc1 } */

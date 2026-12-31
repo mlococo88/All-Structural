@@ -103,8 +103,8 @@
     const Pc = w.add({ id: 'Pc', label: lr ? 'Factored resistance per rod' : 'Allowable resistance per rod', sym: lr ? '\\phi P' : 'P_{all}', eq: lr ? '\\phi P_{n} B' : '\\frac{P_{n} B}{FS}', sub: lr ? `${n(C.phiP)}(${n(p)})(${n(B, 1)})` : `\\frac{${n(p)}(${n(B, 1)})}{${n(C.fsP)}}`, value: k * p * B, unit: 'kip', d: 1, ref: lr ? 'AASHTO LRFD 10th Ed. Table 11.5.7-1' : '' }), c1 = chk(w, 's', 'Deadman, soil', o.R, Pc, 'kip', '');
     const x = w.add({ id: 'x', label: 'Distance behind the wall for the wedges not to meet', sym: 'x_{r}', eq: '(H + D)\\tan(45 \\minus \\phi/2) + h_{2}\\tan(45 + \\phi/2)', sub: `${n(o.H + o.De, 1)}\\tan ${n(45 - o.phi / 2, 1)}^{\\circ} + ${n(o.h2, 1)}\\tan ${n(45 + o.phi / 2, 1)}^{\\circ}`, value: (o.H + o.De) * Math.tan((45 - o.phi / 2) * D2R) + o.h2 * Math.tan((45 + o.phi / 2) * D2R), unit: 'ft', d: 1, note: 'the active wedge from the tip of the wall, the passive wedge from the bottom of the block' }), c2 = chk(w, 'xr', 'Position of the deadman', x, o.x, 'ft', '');
     const A = PI * o.d * o.d / 4, Tn = w.add({ id: 'Tn', label: 'Tie rod, yielding on the root area', sym: 'T_{n}', eq: 'F_{y}\\frac{\\pi d_{r}^{2}}{4}', sub: `${n(o.Fy, 0)}(${n(A)})`, value: o.Fy * A, unit: 'kip', d: 1, ref: 'AISC 360-16 Eq. D2-1' }), Tc = cap(w, 'Tc', 'Design strength of the rod', 'T_{n}', Tn, 0.9, 1.67, o.basis, 'kip', 'AISC 360-16 D2'), c3 = chk(w, 'r', 'Tie rod', o.R, Tc, 'kip', '');
-    const zp = 2 / 3 * (o.h2 ** 3 - o.h1 ** 3) / (o.h2 ** 2 - o.h1 ** 2), off = Math.abs(o.z - zp); w.add({ id: 'e', label: 'Rod from the middle of the pressure on the block', sym: 'e', eq: '\\Big|z \\minus \\frac{2}{3}\\frac{h_{2}^{3} \\minus h_{1}^{3}}{h_{2}^{2} \\minus h_{1}^{2}}\\Big|', sub: `|${n(o.z)} \\minus ${n(zp)}|`, value: off, unit: 'ft', d: 2, note: 'put the rod at the middle of the pressure, or design the block for the moment' });
-    return { p, Pc, xr: x, soil: c1.r, pos: c2.r, rod: c3.r, off, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok, steps: w.steps };
+    const zp = 2 / 3 * (o.h2 ** 3 - o.h1 ** 3) / (o.h2 ** 2 - o.h1 ** 2), off = Math.abs(o.z - zp), offMax = (o.h2 - o.h1) / 6; w.add({ id: 'e', label: 'Rod from the middle of the pressure on the block', sym: 'e', eq: '\\Big|z \\minus \\frac{2}{3}\\frac{h_{2}^{3} \\minus h_{1}^{3}}{h_{2}^{2} \\minus h_{1}^{2}}\\Big|', sub: `|${n(o.z)} \\minus ${n(zp)}|`, value: off, unit: 'ft', d: 2, ok: off <= offMax + 1e-9, note: `${n(offMax)} ft at most, a sixth of the height of the block, so the pressure stays on its full height` });
+    return { p, Pc, xr: x, soil: c1.r, pos: c2.r, rod: c3.r, off, offMax, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok && off <= offMax + 1e-9, steps: w.steps };
   }
 
   /* ---------- strut or raker ---------- */
@@ -144,5 +144,17 @@
     return { p, M, Mc, Am, V, Vc, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok, steps: w.steps };
   }
 
-  window.SharedShoringSupport = { E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, timber, plate, concrete };
+  /* studs: headed studs that hold a cast-in-place face to the soldier piles, a pair of studs every sv down each pile, in tension (the soil pushes the face off):
+     o = { p (ksf, factored), s (pile spacing, ft), sv, sg (gauge of the pair, in), d (shank, in), dh (head, in), hef (embedment in the face, in), fu (ksi), fc (ksi) }. ACI 318-19 Chapter 17, cracked concrete, no
+     supplementary reinforcement; the breakout of a pair is cut at half the distance to the next pair. Factored loads on both bases, as concrete() */
+  function studs(o) {
+    const w = W(o.pre || 'sd'), N = w.add({ id: 'N', label: 'Tension on a pair of studs, first interior pile', sym: 'N_{ua}', eq: '1.1\\, p_{u}\\, s\\, s_{v}', sub: `1.1(${n(o.p, 3)})(${n(o.s, 1)})(${n(o.sv, 0)}/12)`, value: 1.1 * o.p * o.s * o.sv / 12, unit: 'kip', d: 2 });
+    const Ase = PI * o.d * o.d / 4, Ns = w.add({ id: 'Ns', label: 'Steel strength of the pair', sym: '\\phi N_{sa}', eq: '\\phi\\, 2 A_{se} f_{uta}', sub: `0.75(2)(${n(Ase, 3)})(${n(o.fu, 0)})`, value: 0.75 * 2 * Ase * o.fu, unit: 'kip', d: 1, ref: 'ACI 318-19 Eq. 17.6.1.2' }), c1 = chk(w, 's', 'Studs, steel', N, Ns, 'kip', '');
+    const Ab = PI * (o.dh * o.dh - o.d * o.d) / 4, Np = w.add({ id: 'Np', label: 'Pullout strength of the pair', sym: '\\phi N_{pn}', eq: "\\phi\\, 2 (8 A_{brg} f'_{c})", sub: `0.70(2)(8)(${n(Ab, 3)})(${n(o.fc, 1)})`, value: 0.7 * 2 * 8 * Ab * o.fc, unit: 'kip', d: 1, ref: 'ACI 318-19 Eq. 17.6.3.2.2a' }), c2 = chk(w, 'p', 'Studs, pullout', N, Np, 'kip', '');
+    const h3 = 3 * o.hef, An = w.add({ id: 'An', label: 'Breakout area of a pair', sym: 'A_{Nc}', eq: '\\min(3 h_{ef}, s_{v})(3 h_{ef} + g)', sub: `\\min(${n(h3, 1)}, ${n(o.sv, 1)})(${n(h3, 1)} + ${n(o.sg, 1)})`, value: Math.min(h3, o.sv) * (h3 + Math.min(o.sg, h3)), unit: 'in^{2}', d: 0, ref: 'ACI 318-19 §17.6.2.1', note: 'the edges of the face are farther than 1.5 h_ef' });
+    const Nb = w.add({ id: 'Nb', label: 'Basic breakout strength', sym: 'N_{b}', eq: "24\\sqrt{f'_{c}}\\, h_{ef}^{1.5}", sub: `24\\sqrt{${n(1000 * o.fc, 0)}}(${n(o.hef, 1)})^{1.5}/1000`, value: 24 * sq(1000 * o.fc) * o.hef ** 1.5 / 1000, unit: 'kip', d: 1, ref: 'ACI 318-19 Eq. 17.6.2.2.1' }), Nc = w.add({ id: 'Nc', label: 'Breakout strength of the pair', sym: '\\phi N_{cbg}', eq: '\\phi\\,\\frac{A_{Nc}}{9 h_{ef}^{2}}\\, N_{b}', sub: `0.70\\,\\frac{${n(An, 0)}}{9(${n(o.hef, 1)})^{2}}(${n(Nb, 1)})`, value: 0.7 * An / (9 * o.hef * o.hef) * Nb, unit: 'kip', d: 1, ref: 'ACI 318-19 Eq. 17.6.2.1b' }), c3 = chk(w, 'c', 'Studs, concrete breakout', N, Nc, 'kip', '');
+    return { N, Ns, Np, Nc, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok, steps: w.steps };
+  }
+
+  window.SharedShoringSupport = { E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, timber, plate, concrete, studs };
 })();

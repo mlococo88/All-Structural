@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-wall="sheet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>Sheet Pile Wall Design</title>
+<!-- Sheet Pile Wall Design: steel sheet pile retaining walls, cantilever or held by tiebacks on wales, deadmen, struts or rakers.
+     Design by AASHTO LRFD 10th Ed. (2024) or by allowable stress; temporary or permanent.
+     The engine, the screens and the report are the shared/shoring-*.js files, which this app has in common with apps/soldier-pile-wall
+     (<html data-wall> says which wall this is). Plain HTML/JS/CSS, classic scripts, opens from file://, relative paths only. Laid out as
+     apps/steel-bridge. Saved data: localStorage keys spwall.* (shared/shoring-model.js). Log: fixlog/sheet-pile-wall.md. -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<!-- three.js r128 and OrbitControls (the pinned files apps/steel-bridge/index.html uses) are loaded by shared/shoring-view3d.js when the 3D view opens -->
+<script src="../../shared/popout.js"></script>   <!-- first script: it guards storage in a pop-out window -->
+<script src="../../shared/fraction-input.js"></script>
+<!-- the app's files with ?v=<index.html Last-Modified> (as apps/steel-bridge/index.html: parser-blocking classic scripts, in order) -->
+<script>
+(function () {
+  var v = Date.parse(document.lastModified) || Date.now();
+  document.write('<link rel="stylesheet" href="../../shared/shoring-app.css?v=' + v + '">');
+  [
+    '../../shared/steps.js',            // the worked-step format and renderer
+    '../../shared/report.js',           // the calculation report viewer
+    '../../shared/report-pdf.js',       // "Save PDF" on the Report tab
+    '../../shared/projects.js',         // the standard save
+    '../../shared/projects-ui.js',      // projectBar: header chip, "Save and open" card
+    '../../shared/github-sync.js',      // Cloud sync of the saved projects (off until set up; tool 'sheet-pile-wall')
+    '../../shared/subtabs.js',          // the sub-tabs of the output tabs
+    '../../shared/dxf.js',              // the DXF writer, previews and sheet printing
+    '../../shared/aisc-w.js',           // W shapes
+    '../../shared/aisc-hp-c.js',        // HP, C and MC shapes
+    '../../shared/aisc-hss.js',         // HSS shapes
+    '../../shared/shoring-soil.js',     // soil, water, surcharge and earthquake pressures
+    '../../shared/shoring-wall.js',     // embedment, support loads, shear, moment, deflection
+    '../../shared/shoring-support.js',  // piles, wales, anchors, deadman, struts, lagging
+    '../../shared/shoring-model.js',    // the project, its storage keys and file format
+    '../../shared/shoring-design.js',   // the whole design: stages, load cases, checks
+    '../../shared/shoring-size.js',     // sizes that pass, by trials of the whole design
+    '../../shared/shoring-draw.js',     // figures, diagrams and drawing sheets
+    '../../shared/shoring-notes.js',    // the assumptions, by section, and the symbols
+    '../../shared/shoring-report.js',   // the cards and the report model
+    '../../shared/shoring-app.js',      // page controller: project, autosave, undo / redo, tabs, check summary
+    '../../shared/shoring-inputs.js',   // the input tabs
+    '../../shared/shoring-view3d.js',   // 3D view
+    '../../shared/shoring-outputs.js'   // the output tabs
+  ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
+})();
+</script>
+</head>
+<body>
+<div id="app"></div>
+<script>window.SharedShoringApp && window.SharedShoringApp.start();</script>
+</body>
+</html>
