@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html output pop-out windows (PDPOP 2026-12-31, shared/popout.js): the arrow beside each output tab; the Structural tab's window is
+// Pile Designer (apps/pile-designer) output pop-out windows (PDPOP 2026-12-31, shared/popout.js): the arrow beside each output tab; the Structural tab's window is
 // results only (no header, input or check summary column), writes nothing to localStorage and follows a load change made in the main window.
 // Checks: tests/smoke/popout-check.mjs. Then the results run with a button (P_cr, Run all cases) reach the window, for the same inputs only.
 //   node tests/smoke/pile-popout.mjs
@@ -9,7 +9,7 @@ import { openPile } from './pile-group-uplift.mjs';
 
 const SAVED = { pileType: 'micropile', pdaRev: 11, STL: 86, Plat: 6, bucklingEnable: true, lateralSource: 'py' };
 await checkPopout({
-  file: 'Pile Designer.html', tabs: '.out-tabs button.out-tab', keyAttr: 'id', keyPrefix: 'otab-', min: 10, tab: 'struct',
+  file: 'apps/pile-designer/index.html', tabs: '.out-tabs button.out-tab', keyAttr: 'id', keyPrefix: 'otab-', min: 10, tab: 'struct',
   ls: { micropile_lrfd_inputs_v1: JSON.stringify(SAVED) }, ready: '#otab-nomen',
   hide: ['.pd-hdr', 'aside.input-rail', '#pdDashCol', '.pd-split', '.pd-foot'], title: /^Structural — Pile Designer \(results window\)$/,
   shown: k => { const m = document.querySelector('.main-col'); return !!m && m.getAttribute('data-otab-active') === k; },

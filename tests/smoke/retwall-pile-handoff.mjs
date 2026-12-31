@@ -36,7 +36,7 @@ const ppOk = P.cases.every(c => { const cb = R0.comb.find(x => x.key === c.id); 
 check(ppOk, 'pileP of the exact segment: the largest = the wall\'s per-ft P_max (each case)');
 console.log('2. Pile Designer: pull, run, send results');
 const pd = await o.ctx.newPage(); const pdErr = []; pd.on('pageerror', e => pdErr.push(e.message));
-await pd.goto('file://' + path.join(ROOT, 'Pile Designer.html')); await pd.waitForTimeout(4000);
+await pd.goto('file://' + path.join(ROOT, 'apps/pile-designer/index.html')); await pd.waitForTimeout(4000);
 const clickT = t => pd.evaluate(t => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim().startsWith(t)); if (!b) return false; b.click(); return true; }, t);
 await clickT('Loads & group'); await pd.waitForTimeout(500);
 check(await clickT('Pull from Abutment / SubLoads'), 'Pile Designer: "Pull from Abutment / SubLoads" found'); await pd.waitForSelector('#pfxGo', { timeout: 15000 });

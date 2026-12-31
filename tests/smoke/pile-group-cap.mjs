@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, axial, group and cap review of 2026-12-31 (fix log: PDGB, PDLP, PDPD, PDKL, PDCF), on screen and in the Report.
+// Pile Designer (apps/pile-designer), axial, group and cap review of 2026-12-31 (fix log: PDGB, PDLP, PDPD, PDKL, PDCF), on screen and in the Report.
 //   1. a listed group with a compression and an uplift side: two rows for the case, the listed-pile layout, spacing minimum, punching and CFST notes;
 //   2. a fixed head with too little embedment and KL/r above 120: both listed as NG in the summary and the report. 0 console errors, no unresolved text.
 //   node tests/smoke/pile-group-cap.mjs

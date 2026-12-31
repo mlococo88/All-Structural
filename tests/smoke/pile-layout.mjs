@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, PDLY (2026-12-31): the page frame, as the Steel Bridge app's. Display only.
+// Pile Designer (apps/pile-designer), PDLY (2026-12-31): the page frame, as the Steel Bridge app's. Display only.
 //   1. slim header (title, code line, no status), one status: the check summary column (verdict, max D/C, governing link, counts), the same
 //      governing check on the Summary tab; the strip with the module chips is gone; the footer bar;
 //   2. the notes from opening an old project on one line, opened by a click, dismissed;

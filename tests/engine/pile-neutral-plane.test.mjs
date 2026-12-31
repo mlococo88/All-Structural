@@ -1,34 +1,12 @@
-// Pile Designer.html, PDNP (2026-12-22): optional neutral plane and drag load of a driven H-pile, AASHTO LRFD 10th Ed. Arts. 3.11.8, 10.7.1.6.2,
+// Pile Designer (apps/pile-designer), PDNP (2026-12-22): optional neutral plane and drag load of a driven H-pile, AASHTO LRFD 10th Ed. Arts. 3.11.8, 10.7.1.6.2,
 // C10.7.2.3.1 and 10.7.3.7 (gamma_DR 1.10 structural, 0.00 geotechnical, Table 3.4.1-1 note), and its effect on the structural check and on the
 // required driving resistance (CTDOT rule, BDM 02/24: factored load / phi + scour + downdrag). Hand case, an independent bisection on thin
-// strips, and: off by default, nothing changes. The page's main script runs in a vm context as in pile-soft-surface.test.mjs.
+// strips, and: off by default, nothing changes. The app's scripts run in Node (pile-source.mjs).
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { test, ROOT, loadShared } from './harness.mjs';
+import { test } from './harness.mjs';
+import { pilePage } from './pile-source.mjs';
 
-const FILE = path.join(ROOT, 'Pile Designer.html');
-function loadPage() {
-  const lines = fs.readFileSync(FILE, 'utf8').split('\n');
-  let a = -1;
-  for (let j = 0; j < lines.length - 1; j++) if (lines[j].trim() === 'const {' && lines[j + 1].trim() === 'useState,') { a = j; break; }
-  assert.ok(a > 0, 'main script found');
-  let b = a; while (!/^\s*<\/script>/.test(lines[b])) b++;
-  const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? (() => '') : any(), apply: () => any(), construct: () => any() });
-  const store = {};
-  const React = new Proxy({ useState: v => [typeof v === 'function' ? v() : v, () => {}], useEffect() {}, useLayoutEffect() {}, useRef: v => ({ current: v }),
-    useMemo: f => f(), useCallback: f => f, useReducer: (r, v) => [v, () => {}], createElement: () => null, Fragment: 'F', forwardRef: f => f, memo: f => f,
-    createContext: v => ({ Provider: 'P', _v: v }), useContext: c => c && c._v }, { get: (t, k) => k in t ? t[k] : any() });
-  const ctx = loadShared('steps.js');
-  Object.assign(ctx, { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, React, ReactDOM: any(), THREE: any(), Plotly: any(),
-    document: any(), navigator: { userAgent: '' }, addEventListener() {}, removeEventListener() {}, location: { href: 'file:///x', search: '', hash: '' },
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
-    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
-  vm.runInContext(lines.slice(a, b).join('\n') + '\n;globalThis.__pd = { computeAll, hpNeutralPlane, hpNPLines, hpNPNotes, DEFAULT_INPUTS };', ctx, { filename: FILE });
-  return ctx.__pd;
-}
-const P = loadPage();
+const P = pilePage(['computeAll', 'hpNeutralPlane', 'hpNPLines', 'hpNPNotes', 'DEFAULT_INPUTS']);
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a} vs ${b}`);
 const clay = (top, Su, gamma) => ({ topDepth: top, type: 'clay', staticType: 'clay', Su, alpha: 0.8, su: Su * 1000, gamma, eps50: 0.01, k: 100, kh: 150, nh: 60, phi: 0 });
 const sand = (top, N60, gamma) => ({ topDepth: top, type: 'sand', staticType: 'sand', N60, gamma, phi: 30, k: 60, nh: 60, kh: 150, su: 0, eps50: 0.02 });

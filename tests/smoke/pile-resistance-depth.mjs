@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, PDRD (2026-12-22, display only): the resistance-against-depth figure in Module 01 and in the Report (Figure 1-1), and the neutral
+// Pile Designer (apps/pile-designer), PDRD (2026-12-22, display only): the resistance-against-depth figure in Module 01 and in the Report (Figure 1-1), and the neutral
 // plane diagram (Figure 1-2) when the neutral plane is computed. The values are checked by tests/engine/pile-resistance-depth.test.mjs.
 //   node tests/smoke/pile-resistance-depth.mjs [--shot <dir>]
 import assert from 'assert/strict';

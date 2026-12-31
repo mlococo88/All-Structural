@@ -1,6 +1,6 @@
 /* shared/splitter.js: the grab bar between an input panel and an output panel (window.SharedSplitter). Classic script, file:// safe.
    Created 2026-12-31 (PDLY, Pile Designer) from apps/steel-bridge/ui/splitter.js (SBW, 2026-11-09), made general; that app and
-   apps/ps-bridge keep their own copies. Loaded by `Pile Designer.html`. Display only: nothing is calculated here.
+   apps/ps-bridge keep their own copies. Loaded by apps/pile-designer/index.html. Display only: nothing is calculated here.
 
    init(o) -> { apply(), reset(), setPx(px) } or null when a panel is missing. o =
      bar, main, input, output   elements: the bar, the box that holds the panels, the input panel, the output panel
