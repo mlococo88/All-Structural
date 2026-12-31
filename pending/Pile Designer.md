@@ -25,6 +25,18 @@ The tool runs as described until answered; "rec" is the recommendation it follow
   - [CALC] Cyclic p-y curves exist for sand and soft clay only; stiff clay and weak rock stay static with cyclic loading on. The tool says so. Suggested: add the Welch & Reese (1972) cyclic form for stiff clay when a benchmark is available.
   - Projects saved with z typed for loads at the cap top: z is measured from the pile heads (cap bottom), so z = 0 leaves out V × cap thickness. The tool can't tell which was meant; it says how z is measured.
 
+- **From the deep review of 2026-12-31 (fix log, same date), not changed:**
+  - [CALC] Bearing and punching at the cap are checked for a micropile only. An H-pile's head on the cap concrete is not checked.
+  - [CALC] No check that the embedment is long enough for lateral stability (deflection against pile length). The tool shows the depth to fixity only.
+  - [CALC] No upper-bound and lower-bound soil runs. Suggested: one button that solves the active case with the soil stiffness factored up and down.
+  - [CALC] "Nonlinear P-crit" uses the moment-curvature curve at the axial load of the active case, also for the other cases of "Run all cases".
+  - [CALC] Micropile group uplift: a profile with both sand and clay uses one of the two forms (Eq. 10.7.3.11-1 or the block weight), named in Module 11.
+  - [CALC] The verification test bar is sized for the design bond only; the bond above the scour line, which is there during the test, is not added.
+  - [CODE] Integral mode, interaction below P/P_r = 0.2: compare the form used with MassDOT Bridge Manual 3.10.11.3.
+  - [CODE] Soil on the cap is factored with the DC factor of the cap. AASHTO LRFD Table 3.4.1-2 has its own factor for vertical earth load (EV, 1.35 / 1.00).
+  - [CALC] Weak rock (Reese): the peak shear is about 16 % low with the default 120 nodes (11.8 kip; 12.7 at 200 and 14.0 at 400). The moment is not affected.
+  - [UI] The cap embedment of a micropile is entered twice (in under Pile geometry, ft under Cap geometry). The tool notes a difference; one field would be better.
+
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->

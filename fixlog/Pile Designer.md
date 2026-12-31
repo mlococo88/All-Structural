@@ -24093,3 +24093,325 @@ Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes, with th
 -  }, pdNL("Finite-difference beam on linear elastic foundation.", [["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Fixed head:", "the fixed-head model restrains rotation at grade."]], { act: ["Validate against a full nonlinear p-y (LPILE) run before sealing."] })))), /*#__PURE__*/React.createElement("div", {
 +  }, pdNL("M_max above goes into the checks.", [["Not in it:", "the axial load (P-Δ), soil yielding" + (I.groupEnable ? " and the group p-multipliers (solved as a single pile)." : ".")], ["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Model depth:", "10 characteristic lengths, not below the pile toe."]], { act: ["For preliminary sizing: use the p-y analysis or LPILE for the final design."] })))), /*#__PURE__*/React.createElement("div", {
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i ([#2327](https://github.com/mlococo88/All-Structural/pull/2327)) — Axial, group and cap: both sides of a group case, listed piles, punching depth, KL/r and head fixity in the status, CFST column length
+
+Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes). Provisions are AASHTO LRFD 10th Ed. unless stated. Tests: `tests/engine/pile-group-cap.test.mjs`, `tests/smoke/pile-group-cap.mjs`.
+
+**PDGB — a group case checks its most compressed and its most uplifted pile**   [calc change: new rows] [MORE conservative]
+- **Where:** `capOther`, `pdgbCompRow`, `capPairNote` (new), `pupUpliftRow`, `computeCapDist`, `groupCasesEmitted`, `pdCapNote`.
+- **Before:** a case gave one row, for its pile with the largest |axial|. An uplift row was added only when the cap or stem weight was included. With the weight off (the default) a pile in uplift was not checked, and a case governed by uplift never had its most compressed pile checked. A case entered as type "uplift" was checked on its largest |axial|, so a compression was checked as a tension.
+- **After:** a second row for the most loaded pile of the other sense: "(uplift)" for a Strength case, "(compression)" for a case governed by uplift (γ_DC at its maximum when the weight is included; Extreme Event and Service 1.00). The new rows come after the existing ones. A case entered as "uplift" is checked on its most uplifted pile, or in compression when no pile is in uplift. Module 11 and the report name the pile of the second row.
+- **Provision:** 10.5.5.2.3 / 10.5.5.2.5 and 10.7.3.10 / 10.9.3.7 (uplift resistance), 3.4.1 (load factors that give the extreme effect).
+- **Check case:** 3 × 3 piles at 3 ft, no cap weight, P = 270 kip, M_y = 1200 kip·ft. Σx² = 6(3²) = 54 ft². P/n ± M x/Σx² = 30 ± 1200(3)/54 = 30 ± 66.67 = **+96.7 / −36.7 kip**. Before: one row, 96.7 kip compression. After: that row and "Group ▦ S1 · P1 (uplift)", T_u = **36.7 kip**. With P = −90 kip: −76.7 / +56.7 kip; the compression row of **56.7 kip** is new.
+
+**PDLP — listed piles: the axial group checks use the list**   [calc change, only with listed piles] [either way]
+- **Where:** `groupListed`, `groupLayTxt`, `PDLP_NOTE` (new), `computeAll` (`lst`, `nPiles`, `sA_in`, `sEta_dia`, `Bx`, `By`, `R.group`), `hpGroupAashto` call, hand-off `group()`.
+- **Before:** the efficiency, the block and the group demand used rows × columns and the spacing field, whatever the list held. **After:** the number of listed piles, the rectangle around them (outer piles plus one pile width) and the smallest spacing between two of them. The lateral p-multipliers still use the rows and spacing of the grid; the note says so, and that an L-shaped or ragged layout needs a hand check of the block.
+- **Provision:** 10.7.3.9, 10.9.3.6 (group resistance), 10.7.3.11 / 10.9.3.8 (uplift).
+- **Check case:** H-pile 12 in, 40 ft in clay S_u 1 ksf, 12 piles listed as 2 × 6 at 36 in, spacing field left at 60 in. Block: before 26 × 6 ft, φR_block **2270 kip**; after 5(3) + 1 = 16 ft × 1(3) + 1 = 4 ft, **1262 kip**, the same as the grid at 36 in. Five piles listed in one line: demand 5 × 40 = **200 kip** (before 12 × 40 = 480).
+
+**PDPD — punching at the pile head: shear depth from the concrete above the pile**   [calc change, micropile] [MORE conservative]
+- **Where:** `computeAll`, `he`, `de_p`, `dv`; the shear-depth line of Module 07 and both reports; `PDPD_NOTE`.
+- **Before:** d_v = max(0.9 d_e, 0.72 t_cap) with d_e = t_cap − h_e and the full cap thickness in the second term, so d_v could be larger than the concrete above the pile. h_e was min(h_e1, h_e2), and h_e2 (1.0 ft) has no field, so an embedment above 1 ft had no effect. **After:** h = d_e = t_cap − h_e in both terms, h_e = the entered embedment.
+- **Provision:** 5.7.2.8 (d_v ≥ 0.9 d_e and 0.72 h), 5.12.8.6.3 (Eq. 5.12.8.6.3-1).
+- **Check case:** defaults: t_cap 32 in, h_e 12 in, OD 7 in, f′c 4 ksi, d_edge 13.0 in. h = 20 in. d_v = max(0.9(32−12), 0.72(32)) = 23.04 → max(18.0, 14.4) = **18.0 in**. b_o = π(7 + 18)/4 + 2(13.0) = 45.6 in. φV_n = 0.9(0.126)√4(45.6)(18.0) = **186.3 kip** (before **259.2**). Embedment 1.5 ft: h = 14 in, d_v 12.6 in, φV_n **118.3 kip** (before 259.2).
+
+**PDKL — micropile: KL/r above 120 and a fixed head without the embedment for it make the status NG**   [status change] [MORE conservative]
+- **Where:** `computeAll` (`R.allPass`), Module 02 and 10 status, `pdOtherNG`, both report summaries, `checkNoFor`. The H-pile already had both.
+- **Before:** Module 10 printed ">120 NG" and Module 02 showed a warning, but the overall status passed. **After:** both are listed as not satisfied and fail the overall status. Both reports list KL/r.
+- **Provision:** 6.9.3 (KL/r ≤ 120, primary compression members); the embedment rule is the tool's detailing rule, max(k × OD, 6 in).
+- **Check case:** 7 in casing, stickup 15 ft, STL 20 kip: KL/r = **217.7 > 120**, overall PASS → **NG**. Fixed head, 6 in embedment, 2 × 7 = 14 in needed: overall PASS → **NG**; with 14 in: PASS.
+
+**PDCF — CFST check: the column length includes the pile above grade and the scour**   [calc change, only with the CFST check on and a stickup or scour] [MORE conservative]
+- **Where:** `computeAll` (`Lsc_cfst`, `Ls_cfst`, `L_cfst`), `pdcfNote`, Module 05b, both reports (the length and the Euler load are now worked there).
+- **Before:** L = L_f + the hidden field `cfstScour` (0). **After:** L = L_f + L_s. With the solver's depth to fixity (measured from the original grade) L_s = stickup; with the closed form L_s = stickup + design scour.
+- **Provision:** 10.9.3.10.2 and 10.7.3.13.4 (L = L_u + L_f), Eq. 6.9.6.3.2-5.
+- **Check case:** EI_eff = 1,339,353 kip·in², K 1.2, L_f 5.67 ft, stickup 10 ft, scour 10 ft. L = 5.67 → **25.67 ft**. P_e = π²(1,339,353)/(1.2 × 25.67 × 12)² = 1983 → **96.7 kip**. P_o = 870.9, P_o/P_e = 9.0 > 2.25: P_n = 0.877(96.7) = 84.8 kip, φP_n = **652 → 76.4 kip**.
+
+**Notes**   [messages only; no value changes]
+- PDMS: micropile group: minimum spacing max(30 in, 3D) with the provided spacing (FHWA NHI-05-039 Sec. 5.5.1, AASHTO 10.9.1.2). A recommendation, not in the status.
+- PDSG2: fewer than five driven piles and the 0.80 factor not ticked (C10.5.5.2.3). The box and the report said "≤ 5 piles"; now "fewer than 5".
+- PDAF: a clay layer without an α uses 0.50 at any S_u.
+- PDEM: two different cap embedments entered for a micropile. Not shown while both are the defaults.
+- PDGB: a design pile picked by hand that is not the most loaded one of its sense.
+- Summary: the micropile's group uplift row (10.9.3.8), before only in Module 11 and the reports.
+
+- **Saved data:** no new field. `pdaRev` 11 marks that the one-time load notes for older projects were shown. Hand-off `bridgeSuite.v1` pile results: with listed piles `group.nPiles` and `group.spacing` follow the list; a group case can send two rows (HANDOFF.md §4.10).
+- **How verified:** the hand cases above in Node and on the live page; the full result object of 14 cases against the version before (only the values above differ); the pile engine and smoke tests. `pile-library` and `pile-fdx-picker` compare with `origin/main`: before the merge they differ by `pdaRev` 10 → 11 and the new text only.
+- **Other copies:** none.
+- **Exact code** (`git diff -U0`; "-" before, "+" after):
+
+```diff
+@@ -1439 +1439 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-    return { nPiles:n, nRows:g.nRows, nCols:g.nCols, spacing:rn(g.s_in,3), B:rn(g.dh_in,3), eta:nr(eta), etaBasis:g.aashto? (g.aashto.etaCase||'AASHTO 10.7.3.9') : 'FHWA',
++    return { nPiles:n, nRows:g.nRows, nCols:g.nCols, spacing:rn(g.sA_in!=null? g.sA_in : g.s_in,3), B:rn(g.dh_in,3), eta:nr(eta), etaBasis:g.aashto? (g.aashto.etaCase||'AASHTO 10.7.3.9') : 'FHWA',
+@@ -4443,0 +4444,26 @@ function groupB(I) {
++/* PDLP (2026-12-31): the listed piles of the group (I.groupPiles, ft), for the axial group checks: number, distance between the outermost piles along x and y
++   (in) and the smallest c/c spacing (in; null for one pile). null = no list, the rows x columns grid is used. */
++function groupListed(I) {
++  const a = Array.isArray(I.groupPiles) ? I.groupPiles.filter(p => p && isFinite(p.x) && isFinite(p.y)) : [];
++  if (!a.length) return null;
++  const xs = a.map(p => +p.x), ys = a.map(p => +p.y);
++  let s = Infinity, pair = null;
++  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { const d = Math.hypot(xs[i] - xs[j], ys[i] - ys[j]); if (d < s) { s = d; pair = [i + 1, j + 1]; } }
++  return { n: a.length, Lx: (Math.max(...xs) - Math.min(...xs)) * 12, Ly: (Math.max(...ys) - Math.min(...ys)) * 12, sMin: isFinite(s) ? s * 12 : null, pair };
++}
++// PDLP: the layout of the axial group checks in words (Module 11 and both reports)
++function groupLayTxt(g) {
++  const L = g.listed;
++  return L ? g.nPiles + " listed piles, outer piles " + fmt(L.Lx / 12, 2) + " \u00d7 " + fmt(L.Ly / 12, 2) + " ft apart (x \u00d7 y)" + (L.sMin != null ? ", smallest spacing = " + fmt(g.sA_dia, 1) + "\u00d7 " + g.Blbl + " (" + fmt(g.sA_in, 1) + " in, P" + L.pair[0] + "\u2013P" + L.pair[1] + ")" : "")
++    : g.nPiles + " piles (" + g.nRows + "\u00d7" + g.nCols + "), spacing = " + fmt(g.s_dia, 1) + "\u00d7 " + g.Blbl + " (" + fmt(g.s_in, 1) + " in)";
++}
++/* PDMS (2026-12-31): recommended minimum micropile spacing, the larger of 30 in and 3 pile diameters (the larger of the casing OD and d_h). A note, not a check. */
++function mpMinSpacing(I, g) {
++  if (!g || !g.enable || !(g.nPiles > 1) || I.pileType === "hpile" || I.pileType === "iab") return null;
++  const D = Math.max(pileWidth(I), g.dEta_in), req = Math.max(30, 3 * D);
++  return { s: g.sA_in, D, req, ok: g.sA_in >= req - 1e-6 };
++}
++function mpMinSpTxt(m) {
++  return "Minimum spacing (FHWA NHI-05-039 Sec. 5.5.1, AASHTO LRFD 10th Ed. 10.9.1.2): max(30 in, 3D) = max(30, 3 \u00d7 " + fmt(m.D, 2) + ") = " + fmt(m.req, 1) + " in; provided " + fmt(m.s, 1) + " in" + (m.ok ? "." : ": below the recommended minimum. This is a recommendation, not in the pass/fail status.");
++}
++const PDLP_NOTE = "Listed piles: the axial group checks use the number of piles in the list, the rectangle around them (outer piles plus one pile width) and their smallest spacing. For an L-shaped or ragged layout that rectangle is larger than the pile group, so check the block by hand. The lateral p-multipliers still use the rows and the spacing entered for the grid.";
+@@ -4940,2 +4966,5 @@ function computeAll(I, opts = {}) {
+-  const Ls_cfst = I.cfstScour; // scour depth ft
+-  const L_cfst = Lf_cfst + Ls_cfst;
++  // PDCF (2026-12-31): the unsupported length above the fixity point is part of the column (10.9.3.10.2, 10.7.3.13.4: L = L_u + L_f). The solver's
++  // depth to fixity is measured from the original grade (it includes the scour), the closed form from the scour line. Before: stickup and scour left out.
++  const Lsc_cfst = Math.max(I.scourDepth || 0, I.cfstScour || 0, 0);
++  const Ls_cfst = useSolvedFixity ? (I.solverFree || 0) : Math.max((I.solverFree || 0) + Lsc_cfst, 0);   // ft, head to where L_f starts (< 0: head below grade)
++  const L_cfst = Math.max(Lf_cfst + Ls_cfst, 0.5);
+@@ -5112 +5141 @@ function computeAll(I, opts = {}) {
+-  const he = Math.min(he1, he2) * 12;
++  const he = (isFinite(he1) && he1 != null ? he1 : he2 || 0) * 12;   // PDPD (2026-12-31): the entered embedment. Before: min(he1, he2), and he2 (1.0 ft, no field) capped it.
+@@ -5139,2 +5168,4 @@ function computeAll(I, opts = {}) {
+-  const de_p = tcap - he;
+-  const dv = Math.max(0.9 * de_p, 0.72 * tcap);
++  // PDPD (2026-12-31): the pile bears on the concrete above its head, so h and d_e of 5.7.2.8 are both t_cap - h_e. Before: 0.72 x the full cap thickness,
++  // which gave a shear depth larger than the concrete above the pile. The depth to the reinforcement is not deducted (stated in Module 07 and the reports).
++  const de_p = Math.max(tcap - he, 0);
++  const dv = Math.max(0.9 * de_p, 0.72 * de_p);
+@@ -5771 +5802,4 @@ function computeAll(I, opts = {}) {
+-  const nPiles = nRows*nCols;
++  // PDLP (2026-12-31): listed piles (typed or from an abutment): their number, extents and smallest spacing are used by the axial group checks.
++  // Before: rows x columns and the spacing field, whatever the list held.
++  const lst = groupListed(I);
++  const nPiles = lst ? lst.n : nRows*nCols;
+@@ -5781,0 +5816 @@ function computeAll(I, opts = {}) {
++  const sA_in = lst && lst.sMin != null ? lst.sMin : s_in;  // PDLP: c/c spacing of the axial checks (s_in: the rows of the lateral p-multipliers)
+@@ -5793 +5828 @@ function computeAll(I, opts = {}) {
+-  const sEta_dia = s_in/Math.max(dEta_in,1e-6);
++  const sEta_dia = sA_in/Math.max(dEta_in,1e-6);
+@@ -5796 +5831 @@ function computeAll(I, opts = {}) {
+-  const thetaDeg = Math.atan(dEta_in/Math.max(s_in,1e-6))*180/PI;
++  const thetaDeg = Math.atan(dEta_in/Math.max(sA_in,1e-6))*180/PI;
+@@ -5818,2 +5853,2 @@ function computeAll(I, opts = {}) {
+-  const Bx = (nCols-1)*s_in + Bblk_in;       // block width (in)
+-  const By = (nRows-1)*s_in + Bblk_in;       // block length (in)
++  const Bx = (lst ? lst.Lx : (nCols-1)*s_in) + Bblk_in;       // block width (in)
++  const By = (lst ? lst.Ly : (nRows-1)*s_in) + Bblk_in;       // block length (in)
+@@ -5835,0 +5871 @@ function computeAll(I, opts = {}) {
++    listed: lst, sA_in, sA_dia: sA_in/Math.max(dh_in,1e-6), // PDLP
+@@ -5921,0 +5958,5 @@ function computeAll(I, opts = {}) {
++  { const ms = mpMinSpacing(I, R.group); if (ms) { R.group.minSp = ms; if (!ms.ok) inputNotes.push(mpMinSpTxt(ms)); } }   // PDMS
++  // PDSG2 (2026-12-31): driven piles, fewer than five in the group and the 20 % reduction not ticked
++  if (grpOn && I.pileType === "hpile" && nPiles < 5 && !I.hpSmallGroup && !xPhi) inputNotes.push("The group has " + nPiles + " pile" + (nPiles === 1 ? "" : "s") + ". For fewer than five driven piles AASHTO LRFD 10th Ed. C10.5.5.2.3 recommends geotechnical resistance factors 20 percent lower. Tick \"Small pile-group \u03c6 reduction (\u00d70.80)\" in the soil profile, unless the owner's criteria say otherwise.");
++  // PDEM (2026-12-31): the micropile head embedment is entered twice (figures and head fixity in inches; bearing and punching in feet); no note while both are untouched defaults
++  if (I.pileType !== "hpile" && I.pileType !== "iab" && isFinite(I.capEmbed) && I.capEmbed != null && Math.abs(I.capEmbed - he) > 0.05 && !(I.capEmbed === DEFAULT_INPUTS.capEmbed && I.he1 === DEFAULT_INPUTS.he1)) inputNotes.push("Two different cap embedments are entered: " + fmt(I.capEmbed, 1) + " in under Pile geometry (head fixity and figures) and " + fmt(he, 1) + " in under Cap geometry, \"Head embed\" (bearing and punching). Enter the same value in both.");
+@@ -5938,0 +5980,5 @@ function computeAll(I, opts = {}) {
++  // PDGB: a design pile picked by hand that is not the most loaded one of its sense
++  if (grpOn && R.capDist && R.capDist.enable && R.capDist.picked && R.capDist.sel) {
++    const c = R.capDist, q = capOther(c, c.sel.axial < -1e-6 ? -1 : 1);
++    if (q && q.selId !== c.selId && Math.abs(q.axial) > Math.abs(c.sel.axial) * 1.001) inputNotes.push("Pile P" + c.selId + " (" + fmt(c.sel.axial, 1) + " kip) is picked as the design pile, but P" + q.selId + " carries more (" + fmt(q.axial, 1) + " kip) and is not checked. Set the design pile to \"auto (governing)\" in the group workspace to check it.");
++  }
+@@ -6079,0 +6126,6 @@ function computeAll(I, opts = {}) {
++    // PDAF (2026-12-31): a clay layer on the pile with no adhesion factor entered uses alpha = 0.50 at any S_u. Note only, no value changes.
++    {
++      const sl = (Array.isArray(I.soilLayers) ? I.soilLayers : []).slice().sort((a, b) => a.topDepth - b.topDepth);
++      const da = (geo.rows || []).filter(q => q.type === "clay" && sl[q.i] && sl[q.i].alpha == null && (sl[q.i].Su || 0) > 0).map(q => "layer " + (q.i + 1) + " (S_u " + fmt(sl[q.i].Su, 2) + " ksf)");
++      if (da.length) inputNotes.push("Clay side resistance: \u03b1 is not entered for " + da.join(", ") + ", so the default \u03b1 = 0.50 is used. \u03b1 falls as S_u rises (AASHTO LRFD 10th Ed. 10.7.3.8.6b, Tomlinson curves), so 0.50 can be too high in stiff clay. Enter \u03b1 for each clay layer in the soil profile.");
++    }
+@@ -6120 +6172 @@ function computeAll(I, opts = {}) {
+-        s_dia: g.s_dia, capContact: I.hpCapContact !== false });   // optional saved field hpCapContact; missing = true (in contact)
++        s_dia: g.sA_dia, capContact: I.hpCapContact !== false });   // optional saved field hpCapContact; missing = true (in contact); PDLP: the smallest spacing of listed piles
+@@ -6679 +6731,2 @@ function computeAll(I, opts = {}) {
+-    R.allPass = R.geoChecks.pass && R.geo.pass && R.axial.cased_pass && R.axial.ucased_pass && R.flex.pass && R.comb.pass && R.bearing.pass && R.punch.pass && R.tests.verf_pass && R.tests.proof_pass && (!enableTension || geoUp_pass && strUp_pass) && (!enableBuckling || buck_pass) && (!I.cfstEnable || R.cfst.pass) && R.casingExt.pass && (!R.tfx || R.tfx.pass) && (!R.casShear || R.casShear.pass) && (!grpOn || (R.group.geoGroup_pass && (R.group.blockComputed === false || R.group.block_pass) && (!R.group.upl || R.group.upl.pass))) && R.stability.pass;   // PDA-D7; PDA-M6a group uplift
++    R.allPass = R.geoChecks.pass && R.geo.pass && R.axial.cased_pass && R.axial.ucased_pass && R.flex.pass && R.comb.pass && R.bearing.pass && R.punch.pass && R.tests.verf_pass && R.tests.proof_pass && (!enableTension || geoUp_pass && strUp_pass) && (!enableBuckling || buck_pass) && (!I.cfstEnable || R.cfst.pass) && R.casingExt.pass && (!R.tfx || R.tfx.pass) && (!R.casShear || R.casShear.pass) && (!grpOn || (R.group.geoGroup_pass && (R.group.blockComputed === false || R.group.block_pass) && (!R.group.upl || R.group.upl.pass))) && R.stability.pass
++      && (!enableBuckling || R.buckling.slender_ok) && !(R.headFix && R.headFix.warn);   // PDA-D7; PDA-M6a group uplift; PDKL (2026-12-31): KL/r and an undeveloped fixed head, as for the H-pile
+@@ -7331 +7384 @@ function checkNoFor(name, pileType) {
+-  if (/Buckling/i.test(n)) return "10";
++  if (/Buckling|^Slenderness/i.test(n)) return "10";
+@@ -9243,0 +9297 @@ function CfstInteractionDiagram({
++const PDPD_NOTE = "Shear depth: h and d_e are the concrete above the pile head (t_cap \u2212 h_e), the thickness the pile pushes on (AASHTO LRFD 10th Ed. 5.7.2.8, 5.12.8.6.3). The bottom mat is assumed to rest on the pile head; where it sits higher, enter a smaller cap thickness.";   // PDPD
+@@ -10073 +10127 @@ const DEFAULT_INPUTS = {
+-  pdaRev: 10,          // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07), 10 = PDLE / PDSL notes (2026-12-31)
++  pdaRev: 11,          // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07), 10 = PDLE / PDSL notes (2026-12-31)
+@@ -10733,0 +10788,12 @@ function mergeSavedInputs(parsed) {
++  // PDGB / PDLP / PDPD / PDKL / PDCF (2026-12-31): one-time notes for a project saved before them (pdaRev < 11). No input is changed.
++  if (parsed && typeof parsed === "object" && !(parsed.pdaRev >= 11)) {
++    const mp = out.pileType !== "hpile" && out.pileType !== "iab", grp = !!out.groupEnable && out.pileType !== "iab", L = grp ? groupListed(out) : null;
++    const fxReq = Math.max((out.capEmbedK || 2) * out.OD, 6);
++    if (mp) notes.push("Punching at the pile head (Module 07, 2026-12-31): the shear depth is now taken from the concrete above the pile head, t_cap \u2212 h_e, instead of the full cap thickness, so \u03c6V_n is lower." + (out.he1 > out.he2 ? " The entered cap embedment of " + fmt(out.he1, 2) + " ft is now used; before, it was limited to " + fmt(out.he2, 2) + " ft, which can also change the head bearing check." : "") + " Results change: review Modules 06 and 07.");
++    if (mp && out.solverHead === "fixed" && (out.capEmbed || 0) < fxReq - 1e-9) notes.push("Head fixity (2026-12-31): the head is set to fixed, and the cap embedment of " + fmt(out.capEmbed || 0, 1) + " in is less than the " + fmt(fxReq, 1) + " in needed to develop it. The overall status is now NG; before, this was only a warning.");
++    if (mp && bklAutoOn(out)) notes.push("Slenderness (Module 10, 2026-12-31): KL/r above 120 over the unsupported length now makes the overall status NG for a micropile, as it already did for an H-pile.");
++    if (L && (L.n !== (out.groupNrows || 0) * (out.groupNcols || 0) || Array.isArray(out.groupPiles))) notes.push("Pile group (Module 11, 2026-12-31): with listed piles, the group efficiency, the block and the group demand now use the " + L.n + " piles in the list, their extents and their smallest spacing. Before, they used the rows, columns and spacing of the grid. Results can change: review the group checks.");
++    if (grp && Array.isArray(out.groupCases) && out.groupCases.length) notes.push("Group load cases (2026-12-31): a case that puts some piles in compression and others in uplift now has two rows, one for each. Before, the second pile was missing when the cap weight was not included, or when the uplifted pile governed. New rows can appear in the load case table.");
++    if (mp && out.cfstEnable) notes.push("Composite (CFST) check (Module 05b, 2026-12-31): the column length now includes the pile above grade and the design scour. Results change: review it.");
++    out.pdaRev = 11;
++  }
+@@ -11277 +11343,2 @@ function RptGroupChecks({ I, r }) {
+-    line(g.nPiles + " piles (" + g.nRows + "×" + g.nCols + "), spacing = " + fmt(g.s_dia, 1) + "× " + g.Blbl + " (" + fmt(g.s_in, 1) + " in), " + g.Blbl + " = " + fmt(g.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(g.sEta_dia, 2) + " (d_h = " + fmt(g.dEta_in, 2) + " in, bond zone)")),
++    line(groupLayTxt(g) + ", " + g.Blbl + " = " + fmt(g.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(g.sEta_dia, 2) + " (d_h = " + fmt(g.dEta_in, 2) + " in, bond zone)")),
++    g.listed ? note(PDLP_NOTE) : null, g.minSp ? note(mpMinSpTxt(g.minSp)) : null,   // PDLP, PDMS
+@@ -11472 +11539 @@ function PrintReport({
+-  })() : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5"], ["Structural axial — cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a"], ["Structural axial — uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b"], ["Casing flexure at joints", r.flex.phiMn, "kip·ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip·ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3"]] : []), ...(r.buckling.enable ? [["Buckling — unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y"]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity — cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "×D)"]] : []), ["Load test — verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039"], ["Load test — proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039"]];
++  })() : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5"], ["Structural axial — cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a"], ["Structural axial — uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b"], ["Casing flexure at joints", r.flex.phiMn, "kip·ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip·ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3"]] : []), ...(r.buckling.enable ? [["Buckling — unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4"], ["Slenderness KL/r (unsupported length)", 120, "", r.buckling.slender_b, r.buckling.slender_ok, "AASHTO 6.9.3"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y"]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity — cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "×D)"]] : []), ["Load test — verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039"], ["Load test — proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039"]];
+@@ -11695 +11762 @@ function PrintReport({
+-      ["Small group (\u2264 5 piles)", I.hpSmallGroup ? "yes" : "no", "", "affects \u03c6 selection"],
++      ["Small group (fewer than 5 piles)", I.hpSmallGroup ? "yes" : "no", "", "affects \u03c6 selection"],
+@@ -12404,0 +12472,5 @@ function PrintReport({
++  }), /*#__PURE__*/React.createElement(Calc, {
++    label: "Column length",
++    eq: `L = L_f + L_s = ${fmt(r.cfst.Lf_cfst, 2)} + (${fmt(r.cfst.Ls_cfst, 2)}) = ${fmt(r.cfst.L_cfst, 2)}\\ \\text{ft},\\quad P_e = \\dfrac{\\pi^2 EI_{eff}}{(KL)^2} = ${fmt(r.cfst.Pe_cfst, 0)}\\ \\text{kip}`,
++    note: pdcfNote(r.cfst),
++    cite: "Eq. 6.9.6.3.2-5"
+@@ -12452 +12524 @@ function PrintReport({
+-    eq: `d_v = \\max(0.9d_e,\\,0.72t) = \\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.bearing.tcap, 1)}))`,
++    eq: `d_e = h = t_{cap}-h_e = ${fmt(r.bearing.tcap, 1)}-${fmt(r.bearing.he, 1)} = ${fmt(r.punch.de_p, 1)}\\ \\text{in},\\quad d_v = \\max(0.9d_e,\\,0.72h) = \\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.punch.de_p, 1)}))`,
+@@ -12466 +12538 @@ function PrintReport({
+-  }), r.punch.pass && /*#__PURE__*/React.createElement(Narr, null, "The factored punching resistance exceeds the demand; a bearing plate is not required for compression load transfer.")), /*#__PURE__*/React.createElement("div", {
++  }), React.createElement(Narr, null, PDPD_NOTE), r.punch.pass && /*#__PURE__*/React.createElement(Narr, null, "The factored punching resistance exceeds the demand; a bearing plate is not required for compression load transfer.")), /*#__PURE__*/React.createElement("div", {
+@@ -13707,0 +13780,2 @@ function pdOtherNG(r, I, rows) {
++    if (r.buckling && r.buckling.enable && !r.buckling.slender_ok) put("Slenderness KL/r", "module-10", fmt(r.buckling.slender_b, 0) + ", limit 120", "6.9.3");   // PDKL
++    if (r.headFix && r.headFix.warn) put("Head fixity embedment", "module-02", "provided " + fmt(r.headFix.capEmbed_in, 1) + " in, required " + fmt(r.headFix.embedReq_in, 1) + " in", "detailing");   // PDKL
+@@ -13846 +13920 @@ function grpRows(r, I) {
+-  if (r.group.upl && r.group.upl.hp) out.push(["Group uplift", r.group.upl.phiR, r.group.upl.demand, r.group.upl.pass, "AASHTO 10.7.3.11"]);   // PDHU
++  if (r.group.upl) out.push(["Group uplift", r.group.upl.phiR, r.group.upl.demand, r.group.upl.pass, r.group.upl.hp ? "AASHTO 10.7.3.11" : "AASHTO 10.9.3.8"]);   // PDHU; PDGB: the micropile's row too (it was only in Module 11 and the reports)
+@@ -14375,0 +14450,5 @@ function pdFrameLine(id) {
++// PDCF: how the CFST column length is taken (Module 05b and both reports)
++function pdcfNote(c) {
++  return c.Lf_cfst_basis === "layered solver" ? "L_f = depth to fixity below the original grade from the lateral analysis; L_s = pile head above grade (negative: below grade)."
++    : "L_f = closed-form depth to fixity below the scour line; L_s = pile head above grade + design scour.";
++}
+@@ -14385 +14464,2 @@ function pdCapNote(I, cd) {
+-    + "V\u00b7z is taken about the pile heads (bottom of the cap): for a load at the cap top enter z = the cap thickness." + (cd && cd.unresM > 1e-3 ? " Warning: the piles are in one line, so " + fmt(cd.unresM, 1) + " kip\u00b7ft about that line can't be carried by axial loads and is NOT in the pile loads." : "");
++    + "V\u00b7z is taken about the pile heads (bottom of the cap): for a load at the cap top enter z = the cap thickness." + (cd && cd.unresM > 1e-3 ? " Warning: the piles are in one line, so " + fmt(cd.unresM, 1) + " kip\u00b7ft about that line can't be carried by axial loads and is NOT in the pile loads." : "")
++    + capPairNote(cd);   // PDGB
+@@ -14410,0 +14491,24 @@ function caseIsZero(gcase) {
++/* PDGB (2026-12-31): a group case loads piles on both sides. Its governing pile (largest |axial|) has the case's own row; the most loaded pile of the
++   other sense gets a second row: uplift (pupUpliftRow) or compression (pdgbCompRow). capOther: the most uplifted (sense -1) or most compressed (+1) pile
++   of a distribution, null when no pile has that sense. Before: with no cap / stem weight a compression case had no uplift row, and an uplift-governed
++   case never had a compression row. */
++function capOther(cd, sense) {
++  if (!cd || !cd.piles || !cd.piles.length) return null;
++  const q = cd.piles.reduce((a, x) => sense * x.axial > sense * a.axial ? x : a, cd.piles[0]);
++  if (!(sense * q.axial > 1e-6)) return null;
++  const v = cd.vMax || q;
++  return { basis: cd.dlBasis, dlFactor: cd.dlFactor, wt: !!(cd.capWt_incl || cd.stemWt_incl), selId: q.id, axial: q.axial, Vx: v.Vx, Vy: v.Vy, Vres: v.Vres };
++}
++function pdgbCompRow(gc, cd) {
++  const a = cd && cd.cmpAlt; if (!a) return null;
++  const bt = (gc && gc.type) || "strength";
++  return { name: "Group \u25a6 " + (gc ? (gc.name || "case") + " \u00b7 " : "pile ") + "P" + a.selId + " (compression" + (a.wt ? ", \u03b3DC " + fmt(a.dlFactor, 2) : "") + ")",
++    type: bt === "tension" ? "strength" : bt, STL: a.axial, Plat: a.Vres || 0, Mhead: 0, _fromGroup: true, _groupCaseId: gc ? gc.id : undefined, _pileId: a.selId, _Vx: a.Vx, _Vy: a.Vy };
++}
++// PDGB: the second row in words (Module 11 and both reports, after the distribution's assumptions)
++function capPairNote(cd) {
++  if (!cd || !cd.enable) return "";
++  const u = cd.upAlt || (cd.dlBasis === "max" ? cd.dlAlt : null), c = cd.cmpAlt;
++  return u && u.axial < -1e-6 ? " Both sides of the case are checked: the design pile in its own Group row, and the most uplifted pile P" + u.selId + " (" + fmt(u.axial, 1) + " kip" + (u.basis === "min" ? ", \u03b3DC 0.90" : "") + ") in a second row."
++    : c ? " Both sides of the case are checked: the uplifted pile in its own Group row, and the most compressed pile P" + c.selId + " (" + fmt(c.axial, 1) + " kip" + (c.wt ? ", \u03b3DC " + fmt(c.dlFactor, 2) : "") + ") in a second row." : "";
++}
+@@ -14422 +14525,0 @@ function pupUpliftRow(gc, cd) {
+-  if (!cd || cd.dlBasis !== "max" || !cd.dlAlt || !(cd.dlAlt.axial < -1e-6)) return null;
+@@ -14423,0 +14527,4 @@ function pupUpliftRow(gc, cd) {
++  if (cd && cd.upAlt) { const a = cd.upAlt;   // PDGB: no cap / stem weight in the case, so no \u03b3DC
++    return { name: "Group \u25a6 " + (gc ? (gc.name || "case") + " \u00b7 " : "pile ") + "P" + a.selId + " (uplift)", type: "tension",
++      STL: Math.abs(a.axial), Plat: a.Vres || 0, Mhead: 0, _fromGroup: true, _groupCaseId: gc ? gc.id : undefined, _pileId: a.selId, _Vx: a.Vx, _Vy: a.Vy }; }
++  if (!cd || cd.dlBasis !== "max" || !cd.dlAlt || !(cd.dlAlt.axial < -1e-6)) return null;
+@@ -14454,4 +14561,13 @@ function computeCapDist(I, grp, loadListOverride) {
+-  if (t === "extreme") return computeCapDistAt(I, grp, loadListOverride, 1.00, "ee");
+-  if (t === "service") return computeCapDistAt(I, grp, loadListOverride, 1.00, "svc");
+-  if (t === "tension") return computeCapDistAt(I, grp, loadListOverride, 0.90, "min");
+-  if (!(I.capIncludeWeight || I.stemEnable)) return computeCapDistAt(I, grp, loadListOverride, null, "max");
++  const isUp = cd => !!(cd && cd.sel && cd.sel.axial < -1e-6), pair = (cd, src) => { if (isUp(cd)) { const c = capOther(src || cd, 1); if (c) cd.cmpAlt = c; } return cd; };   // PDGB
++  if (t === "extreme") return pair(computeCapDistAt(I, grp, loadListOverride, 1.00, "ee"));
++  if (t === "service") return pair(computeCapDistAt(I, grp, loadListOverride, 1.00, "svc"));
++  if (t === "tension") {   // PDGB: a case entered as uplift is checked on its most uplifted pile (before: on the largest |axial|, so a compression was checked as a tension)
++    const cd = computeCapDistAt(I, grp, loadListOverride, 0.90, "min"), q = capOther(cd, -1);
++    if (q && !cd.picked && q.selId !== cd.selId) { cd.sel = cd.piles.find(p => p.id === q.selId); cd.selId = q.selId; cd.vRow = cd.vMax || cd.sel; }
++    return pair(cd, computeCapDistAt(I, grp, loadListOverride, null, "max"));
++  }
++  if (!(I.capIncludeWeight || I.stemEnable)) {
++    const cd = pair(computeCapDistAt(I, grp, loadListOverride, null, "max"));
++    if (!isUp(cd)) { const u = capOther(cd, -1); if (u) cd.upAlt = u; }
++    return cd;
++  }
+@@ -14466 +14582 @@ function computeCapDist(I, grp, loadListOverride) {
+-  return use;
++  return pair(use, dMax);
+@@ -15895 +16011 @@ function PyLayerTable({ I, set }) {
+-        "Small pile-group φ reduction (×0.80)")),
++        "Small pile-group φ reduction (×0.80), fewer than 5 piles")),
+@@ -16828 +16944 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-    : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5", "geo/dc"], ["Structural axial \u2014 cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a", "ax/cdc"], ["Structural axial \u2014 uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b", "ax/udc"], ["Casing flexure at joints", r.flex.phiMn, "kip\u00b7ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3", "fl/dc"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1", "cb/dc"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2", "cf/ax"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip\u00b7ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4", "cf/pm"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5", "cap/brg"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3", "pun/dc"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5", "ten/geo"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3", "ten/str"]] : []), ...(r.buckling.enable ? [["Buckling \u2014 unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4", "bk/dc"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y", null]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039", "lat/cx"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity \u2014 cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "\u00d7D)", null]] : []), ["Load test \u2014 verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039", "lt/verf"], ["Load test \u2014 proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039", "lt/proof"]];
++    : [["Geotechnical bond resistance", r.geo.phiPn_geo, "kip", r.geo.demand, r.geo.pass, "AASHTO 10.9.3.5", "geo/dc"], ["Structural axial \u2014 cased", r.axial.phiRn_cased, "kip", I.STL, r.axial.cased_pass, "AASHTO 10.9.3.10.2a", "ax/cdc"], ["Structural axial \u2014 uncased", r.axial.phiRn_ucased, "kip", r.axial.Pu_unc != null ? r.axial.Pu_unc : I.STL, r.axial.ucased_pass, "AASHTO 10.9.3.10.2b", "ax/udc"], ["Casing flexure at joints", r.flex.phiMn, "kip\u00b7ft", r.flex.Mmax, r.flex.pass, "AASHTO 6.12.2.2.3", "fl/dc"], ["Combined loading (casing-only D/C)", 1.0, "", r.comb.interaction, r.comb.pass, "AASHTO 6.9.2.2.1", "cb/dc"], ...(r.cfst.enable && r.cfst.qualifies ? [["Combined loading (CFST axial)", r.cfst.Pr_cfst, "kip", r.cfst.Pu_cfst, r.cfst.cfst_axial_pass, "AASHTO 6.9.6.3.2", "cf/ax"], ["Combined loading (CFST P-M)", r.cfst.Mr_cfst, "kip\u00b7ft", r.cfst.Mmax, r.cfst.cfst_pm_pass, "AASHTO 6.9.6.3.4", "cf/pm"]] : []), ["Pile head bearing", r.bearing.phiPn, "kip", I.STL, r.bearing.pass, "AASHTO 5.6.5", "cap/brg"], ["Pile head punching shear", r.punch.phiVn, "kip", I.STL, r.punch.pass, "AASHTO 5.12.8.6.3", "pun/dc"], ...(r.tension.enable ? [["Geotechnical uplift", r.tension.phiPn_up, "kip", r.tension.Tu, r.tension.geoUp_pass, "AASHTO 10.5.5.2.5", "ten/geo"], ["Structural tension", r.tension.phiPn_tension_total, "kip", r.tension.Tu, r.tension.strUp_pass, "AASHTO 10.9.3.10.3", "ten/str"]] : []), ...(r.buckling.enable ? [["Buckling \u2014 unsupported length", r.buckling.phiPn_buck, "kip", I.STL, r.buckling.buck_pass, "AASHTO 6.9.4", "bk/dc"], ["Slenderness KL/r (unsupported length)", 120, "", r.buckling.slender_b, r.buckling.slender_ok, "AASHTO 6.9.3", r.buckling.rampGov ? null : "bk/sl"]] : []), ...(r.stability && r.stability.checked ? [["Combined-loading stability", r.stability.converged ? 1 : 0, "", r.stability.pass ? 0 : 1, r.stability.pass, "AASHTO 6.9.4 / p-y", null]] : []), ...(r.casingExt.checked ? [["Casing past active moment zone", r.casingExt.tipBelowGrade, "ft", r.casingExt.zDecay, r.casingExt.pass, "FHWA NHI-05-039", "lat/cx"]] : []), ...(r.headFix && r.headFix.isFixedHead ? [["Head fixity \u2014 cap embedment", r.headFix.capEmbed_in, "in", r.headFix.embedReq_in, r.headFix.develops, "AASHTO 10.9 / detailing (" + fmt(r.headFix.kFix, 1) + "\u00d7D)", null]] : []), ["Load test \u2014 verification bar", r.tests.Pt_verf, "kip", r.tests.Pn_geo, r.tests.verf_pass, "FHWA NHI-05-039", "lt/verf"], ["Load test \u2014 proof bar", r.tests.Pt_proof, "kip", r.tests.STL, r.tests.proof_pass, "FHWA NHI-05-039", "lt/proof"]];
+@@ -17026,0 +17143,2 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++        pdrS("L", "Column length. " + pdcfNote(CF), "L", "L_{f} + L_{s}", pdrN(CF.Lf_cfst, 2) + " + (" + pdrN(CF.Ls_cfst, 2) + ")", CF.L_cfst, "ft", 2, { ref: AA("Art. 10.9.3.10.2, 10.7.3.13.4") }),
++        pdrS("Pe", "Euler load (K = " + fmt(CF.K_cfst, 2) + ")", "P_{e}", "\\frac{\\pi^{2}EI_{eff}}{(KL)^{2}}", "\\frac{\\pi^{2}(" + pdrN(CF.EIeff, 0) + ")}{(" + pdrN(CF.K_cfst, 2) + "\\times " + pdrN(CF.L_cfst, 2) + "\\times 12)^{2}}", CF.Pe_cfst, "kip", 0, { ref: AA("Eq. 6.9.6.3.2-5") }),
+@@ -17039 +17157,2 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("dv", "Effective shear depth", "d_{v}", "\\max(0.9d_{e},\\, 0.72t)", "\\max(0.9(" + pdrN(P.de_p, 1) + "),\\, 0.72(" + pdrN(B.tcap, 1) + "))", P.dv, "in", 1),
++      pdrS("de", "Concrete above the pile head", "d_{e} = h", "t_{cap} \\minus h_{e}", pdrN(B.tcap, 1) + " \\minus " + pdrN(B.he, 1), P.de_p, "in", 1),
++      pdrS("dv", "Effective shear depth", "d_{v}", "\\max(0.9d_{e},\\, 0.72h)", "\\max(0.9(" + pdrN(P.de_p, 1) + "),\\, 0.72(" + pdrN(P.de_p, 1) + "))", P.dv, "in", 1, { ref: AA("Art. 5.7.2.8") }),
+@@ -17042 +17161 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("dc", "Punching: \u03c6_v V_n \u2265 STL", "\\frac{STL}{\\phi_{v}V_{n}}", "", "\\frac{" + pdrN(I.STL, 0) + "}{" + pdrN(P.phi_v, 2) + "(" + pdrN(P.Vn, 1) + ")}", P.phiVn > 0 ? I.STL / P.phiVn : Infinity, "", 3, { ok: !!P.pass })] }]), goto("cap", "Cap & connection tab")]));
++      pdrS("dc", "Punching: \u03c6_v V_n \u2265 STL", "\\frac{STL}{\\phi_{v}V_{n}}", "", "\\frac{" + pdrN(I.STL, 0) + "}{" + pdrN(P.phi_v, 2) + "(" + pdrN(P.Vn, 1) + ")}", P.phiVn > 0 ? I.STL / P.phiVn : Infinity, "", 3, { ok: !!P.pass })] }]), note(PDPD_NOTE), goto("cap", "Cap & connection tab")]));
+@@ -17098 +17217 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrS("eta", "Axial group efficiency used", "\\eta", "", "", g.eta, "", 3, { note: g.nPiles + " piles (" + g.nRows + "\u00d7" + g.nCols + "), spacing " + fmt(g.s_dia, 1) + "\u00d7 " + g.Blbl + " (" + fmt(g.s_in, 1) + " in); \u03b7 override " + (I.groupEtaOverride ? "on" : "off") }),
++      pdrS("eta", "Axial group efficiency used", "\\eta", "", "", g.eta, "", 3, { note: groupLayTxt(g) + "; \u03b7 override " + (I.groupEtaOverride ? "on" : "off") }),
+@@ -17118,0 +17238 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++      ...(g.listed ? [note(PDLP_NOTE)] : []), ...(g.minSp ? [note(mpMinSpTxt(g.minSp), !g.minSp.ok)] : []), ...(r.capDist && capPairNote(r.capDist) ? [note(capPairNote(r.capDist).trim())] : []),   // PDLP, PDMS, PDGB
+@@ -18211 +18331 @@ function App() {
+-      const out = [], upl = [];
++      const out = [], upl = [], cmp = [];
+@@ -18219 +18339,2 @@ function App() {
+-        // tension check regardless (so uplift is never missed).
++        // tension check regardless (so uplift is never missed). PDGB: a case entered as
++        // uplift with no uplifted pile is checked in compression.
+@@ -18221 +18342 @@ function App() {
+-        const type = uplift ? "tension" : baseType;
++        const type = uplift ? "tension" : baseType === "tension" ? "strength" : baseType;
+@@ -18232,0 +18354 @@ function App() {
++        const cr = pdgbCompRow(gc, cd); if (cr) cmp.push(cr);   // PDGB
+@@ -18234 +18356 @@ function App() {
+-      return out.concat(upl);   // PUP: uplift rows after every main row (the main rows keep their positions)
++      return out.concat(upl, cmp);   // PUP: uplift rows after every main row (the main rows keep their positions); PDGB: then the compression rows
+@@ -18240 +18362 @@ function App() {
+-    const urL = pupUpliftRow(null, cd);   // PUP
++    const urL = pupUpliftRow(null, cd) || pdgbCompRow(null, cd);   // PUP, PDGB
+@@ -20948 +21070 @@ function App() {
+-    status: r.lateralNoConv ? false : undefined, // F22 (O33): p-y did not converge -> NG
++    status: r.lateralNoConv || (I.pileType === "micropile" && r.headFix && r.headFix.warn) ? false : undefined, // F22 (O33): p-y did not converge -> NG; PDKL: a fixed head that the embedment can't develop
+@@ -21583,2 +21705,2 @@ function App() {
+-    tex: r.cfst.Lf_cfst_basis === "layered solver" ? `L_f=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft (from layered lateral solver)};\\;L=L_f+L_s=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}` : `L_f=1.8(EI_{eff}/n_h)^{0.2}=1.8(${fmt(r.cfst.EIeff_ft, 0)}/${fmt(r.cfst.nh_cfst, 1)})^{0.2}=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft};\\;L=L_f+L_s=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}`
+-  }), /*#__PURE__*/React.createElement(DerivLine, {
++    tex: r.cfst.Lf_cfst_basis === "layered solver" ? `L_f=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft (from layered lateral solver)};\\;L=L_f+L_s=${fmt(r.cfst.Lf_cfst, 2)}+(${fmt(r.cfst.Ls_cfst, 2)})=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}` : `L_f=1.8(EI_{eff}/n_h)^{0.2}=1.8(${fmt(r.cfst.EIeff_ft, 0)}/${fmt(r.cfst.nh_cfst, 1)})^{0.2}=${fmt(r.cfst.Lf_cfst, 2)}\\text{ ft};\\;L=L_f+L_s=${fmt(r.cfst.Lf_cfst, 2)}+(${fmt(r.cfst.Ls_cfst, 2)})=${fmt(r.cfst.L_cfst, 2)}\\text{ ft}`
++  }), React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mb-2", "data-pdcf": "1" }, gfxSub(pdcfNote(r.cfst))), /*#__PURE__*/React.createElement(DerivLine, {
+@@ -21642 +21764 @@ function App() {
+-         ["h_e", "pile head embedment into the cap", fmt(Math.min(I.he1, I.he2), 2) + " ft"],
++         ["h_e", "pile head embedment into the cap", fmt(r.bearing.he / 12, 2) + " ft"],
+@@ -21691 +21813 @@ function App() {
+-    tex: `d_v=\\max(0.9d_e,\\,0.72t)=\\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.bearing.tcap, 1)}))=${fmt(r.punch.dv, 1)}\\text{ in}`
++    tex: `d_e=h=t_{cap}-h_e=${fmt(r.bearing.tcap, 1)}-${fmt(r.bearing.he, 1)}=${fmt(r.punch.de_p, 1)}\\text{ in},\\quad d_v=\\max(0.9d_e,\\,0.72h)=\\max(0.9(${fmt(r.punch.de_p, 1)}),0.72(${fmt(r.punch.de_p, 1)}))=${fmt(r.punch.dv, 1)}\\text{ in}`
+@@ -21704 +21826 @@ function App() {
+-  }))), /*#__PURE__*/(I.pileType === "micropile") && React.createElement(Module, {
++  })), React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mt-2", "data-pdpd": "1" }, gfxSub(PDPD_NOTE))), /*#__PURE__*/(I.pileType === "micropile") && React.createElement(Module, {
+@@ -21801 +21923 @@ function App() {
+-    status: !r.buckling.enable ? undefined : r.buckling.buck_pass,
++    status: !r.buckling.enable ? undefined : r.buckling.buck_pass && (I.pileType === "hpile" || r.buckling.slender_ok),   // PDKL (H-pile: KL/r is in Module 03)
+@@ -22017 +22139,3 @@ function App() {
+-    }, r.group.nPiles + " piles (" + r.group.nRows + "×" + r.group.nCols + "), spacing = " + fmt(r.group.s_dia, 1) + "× " + r.group.Blbl + " (" + fmt(r.group.s_in, 1) + " in), " + r.group.Blbl + " = " + fmt(r.group.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(r.group.sEta_dia, 2) + " (d_h = " + fmt(r.group.dEta_in, 2) + " in, bond zone)")),
++    }, groupLayTxt(r.group) + ", " + r.group.Blbl + " = " + fmt(r.group.dh_in, 2) + " in" + (I.pileType === "hpile" ? " (H-pile " + (I.hpAxis === "weak" ? "d, weak-axis" : "b_f, strong-axis") + " bending: the p-y width normal to the load)" : " \u2014 f\u2098: s/B with B = casing OD (p-y width); \u03b7: s/d_h = " + fmt(r.group.sEta_dia, 2) + " (d_h = " + fmt(r.group.dEta_in, 2) + " in, bond zone)")),
++    (r.group.listed || r.group.minSp) && React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mb-3", "data-pdlp": "1" },   // PDLP, PDMS
++      r.group.listed ? React.createElement("div", { className: "mb-1" }, PDLP_NOTE) : null, r.group.minSp ? React.createElement("div", { style: r.group.minSp.ok ? null : { color: "#8a5a1f" } }, mpMinSpTxt(r.group.minSp)) : null),
+```
