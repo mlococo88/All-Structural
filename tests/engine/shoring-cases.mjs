@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadShared, ROOT } from './harness.mjs';
-export const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'dxf.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js', 'shoring-draw.js', 'shoring-notes.js', 'shoring-report.js', 'shoring-size.js');
+export const W = loadShared('steps.js', 'report.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'dxf.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-springs.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js', 'shoring-draw.js', 'shoring-notes.js', 'shoring-report.js', 'shoring-size.js');
 export const D = W.SharedShoringDesign, R = W.SharedShoringReport, near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`), J = v => JSON.parse(JSON.stringify(v));
 export const katex = createRequire(import.meta.url)(path.join(ROOT, 'tests/libs/katex@0.16.9/dist/katex.min.js')), KINDS = ['sheet', 'soldier'], of = k => W.SharedShoringModel.of(k);
 export const V = {

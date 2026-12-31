@@ -19056,3 +19056,127 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 -      + h.card('Stability bracing during deck placement (6.7.4.2.2)', `${h.sel('crossframes.sb.on', 'Check stability bracing', [['yes', 'Yes'], ['no', 'No']])}${h.sel('crossframes.sb.full', 'Depth and connection plates', [['auto', 'Automatic (h ≥ 0.8D: full depth)'], ['yes', '≥ 0.8 girder depth, full-depth plates (2.4)'], ['no', 'Otherwise (3.6)']])}
 +      + h.card('Stability bracing during deck placement (6.7.4.2.2)', `${h.sel('crossframes.sb.on', 'Check stability bracing', [['yes', 'Yes'], ['no', 'No']])}${h.sel('crossframes.sb.full', 'Depth and connection plates', [['auto', 'Automatic (≥ 0.8 girder depth: full depth)'], ['yes', '≥ 0.8 girder depth, full-depth plates (2.4)'], ['no', 'Otherwise (3.6)']])}
 ```
+
+## SBOSK (2026-12-31) [CALC]: skewed braces: the overhang bracket torsion along the skew; the part of the wind force along the girder shown
+
+**Why (engineer: "fix everything that needs to be fixed", 2026-12-31):** the stability moment and the wind force of a skewed cross-frame or diaphragm were already taken along its own line (SBSKB, SBSKW). The torsion M_oh from the deck overhang brackets was not, and the tool said so. It also said that the part of the wind force along the girder was left out, without giving its size.
+
+**Governing provisions (AASHTO LRFD 10th Ed., paraphrased):** C6.10.3.4.1: the effect of the overhang bracket reactions on the cross-frame forces is considered. C6.7.4.2.2: a skewed intermediate brace is designed for M_br/cos θ; the same statics hold for any torque about the girder that the brace resists, because a moment M about the brace's axis has the component M cos θ about the girder. Art. 6.7.4.2.1 (p. 6-87): where the end unit is skewed, the effect of the tangential component of its force on the girder shall be considered.
+
+**Before → after (θ from square to the girders; θ = 0: nothing changes):**
+
+| Value | Before | After |
+|---|---|---|
+| Diaphragm moment and bolts from the brackets (CFD, CFE) | M_oh | M_oh/cos θ (θ of the intermediate diaphragms, or of the bearing lines) |
+| Cross-frame chords (CF1, CF2, CF4, CF5, CF7) | M_oh/h | M_oh/(h cos θ) |
+| Cross-frame diagonals | 1.5M_oh L_d/(S h), L_d square | the same form, L_d along the skew |
+| Bay shear | 1.5M_oh/S | unchanged: 1.5(M_oh/cos θ)/(S/cos θ) |
+| F_w tan θ | stated, "not included" | its value and its stress in the least bottom flange of the girder, worked and stated; still not added to the flexure checks |
+
+**When it applies:** M_oh only where the braces are chosen to carry the bracket torsion (Constructibility tab). The default, temporary ties and struts, is unchanged.
+
+**Assumptions stated in the tool:** cross-frame members take the larger angle of the intermediate frames and those at the bearing lines (the same members are used at both), as for the wind; M_br is not increased at the supports (C6.7.4.2.2 is for intermediate braces); the bottom flange alone takes F_w tan θ (conservative).
+
+**Where:** `engine/crossframes.js`: `compute()` (`e.uoh`, new `TAN`), `cfDiaChecks()` (`Mo0`, `Mos`, `Vcn`, item and step texts, `DIA.Mo0`), `ohtNote()` (new argument K), `skNote()`, `TAN_NOTE` → `tanNote(R)`, new `tanSteps()`, steps `cf.oh.MS`, `cf.oh.MeS`, `cf.tan.F`, `cf.tan.f` new, `cf.oh.Mc`, `cf.oh.Fc`, `cf.oh.Fd` reworked; `inputsOf()` (`p.tanF`, the least bottom flange, only when a brace is skewed).
+
+**Check case (tests/engine/sb-skew-oh.test.mjs):** 60 ft simple span, 5 girders at 8 ft (S = 96 in), web 21 × 1/2, flanges 14 × 1, braces at 20 ft, θ = 20°, M_oh = 749.9 kip-in, M_br = 170.2 kip-in.
+
+- M_oh/cos θ = 749.9/0.939693 = **798.1 kip-in** (before 749.9); with M_br/cos θ = 181.1: **979.1 kip-in** (before 931.0)
+- Shear: (2(170.2) + 1.5(749.9))/96 = 15.26 kip, as before
+- Bolts, 3 at 3 in, e = 3.5 in, Σy² = 18 in²: M = 979.1 + 15.26(3.5) = 1,032.6 kip-in; √((15.26/3)² + (1,032.6(3)/18)²) = **172.2 kip** (before 164.2)
+- X cross-frame, h = 16 in: chord 798.1/16 = **49.88 kip** (before 46.87); L_d = √((96/0.939693)² + 16²) = 103.41 in; diagonal 1.5(749.9)/96 (103.41/16) = **75.73 kip** (before 71.28)
+- F_w tan θ = 0.39 kip on the 14 × 1 in bottom flange: 0.028 ksi
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/crossframes.js
+@@ -353,0 +354,2 @@
++    // SBOSK (2026-12-31): a frame at θ (skM) carries M_oh/cos θ about its own axis (statics, as M_br/cos θ of C6.7.4.2.2): chords M_oh/(h cos θ); the bay shear
++    // 1.5(M_oh/cos θ)/(S/cos θ) does not change and L_d is along the skew. Before: 1/h and the square L_d
+@@ -355 +357 @@
+-    EL.forEach(e => { e.uoh = e.k === 'diag' ? OHV * e.L / (S * h) : 1 / h; });
++    EL.forEach(e => { e.uoh = e.k === 'diag' ? OHV * e.Lm / (S * h) : 1 / (h * (skM ? skM.c : 1)); });
+@@ -400 +402,3 @@
+-    const R = { errors: [], p, N, EL, frames, combos, W, SB, skM, emin: bolt.emin.cut, mem, Fy, Fu, n, s, e0, tg, bolt, Fub, thr, dh, S, h, Lb, dft, FT, gF, gFI, primary: p.primary === 'yes', E, gWS, UM, OT };
++    // SBOSK: the part of the wind force along the girder, F_w tan θ, on the least bottom flange of the girder (p.tanF, inputsOf); null when square
++    const TAN = skM && p.tanF && p.tanF.b * p.tanF.t > 0 ? (Fw => { const F = Fw * Math.tan(skM.th * Math.PI / 180); return { Fw, F, ...p.tanF, f: F / (p.tanF.b * p.tanF.t) }; })(Math.max(W.III.Fw, W.V.Fw)) : null;
++    const R = { errors: [], p, N, EL, frames, combos, W, SB, skM, TAN, emin: bolt.emin.cut, mem, Fy, Fu, n, s, e0, tg, bolt, Fub, thr, dh, S, h, Lb, dft, FT, gF, gFI, primary: p.primary === 'yes', E, gWS, UM, OT };
+@@ -441 +445 @@
+-      if (R.p.ohT && !cfDiaOn(R.p)) c.note += ` ${ohtNote(R.p.ohT, false)}`;   // SBOHB
++      if (R.p.ohT && !cfDiaOn(R.p)) c.note += ` ${ohtNote(R.p.ohT, false, false, R.skM)}`;   // SBOHB
+@@ -578 +582 @@
+-    return ` Skew (C6.7.4.2.2): the intermediate ${dia ? 'diaphragms' : 'cross-frames'} are set parallel to a skew, up to θ = ${f2(K.th)}° from square to the girders (the largest of the framing plan, used for all): the brace moment is M_br/cos θ = ${f0(SB.MbrS)} kip-in, β_br takes cos²θ, and S${dia ? ' is' : ' and L_d are'} along the skew (S/cos θ = ${f2(K.S)} in). The bay shear is unchanged: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S. Any bracket torsion M_oh is not divided by cos θ.`;
++    return ` Skew (C6.7.4.2.2): the intermediate ${dia ? 'diaphragms' : 'cross-frames'} are set parallel to a skew, up to θ = ${f2(K.th)}° from square to the girders (the largest of the framing plan, used for all): the brace moment is M_br/cos θ = ${f0(SB.MbrS)} kip-in, β_br takes cos²θ, and S${dia ? ' is' : ' and L_d are'} along the skew (S/cos θ = ${f2(K.S)} in). The bay shear is unchanged: 2(M_br/cos θ)/(S/cos θ) = 2M_br/S.`;
+@@ -583 +587 @@
+-    if (skL) return ` Skew: the lengths are along the diaphragm, which lies ${end ? 'along the bearing line, up to' : 'parallel to a skew, up to'} θ = ${f2(skL.th)}° from square to the girders: L_b = S/cos θ = ${f2(SL)} in for flexure, and Kℓ = S/cos θ − 2e for the axial force and the slenderness (S = ${f2(R.S)} in square; e along the diaphragm). Wind (Art. 4.6.2.7.1): F_w acts square to the girders, so the diaphragm carries F_w/cos θ along its own line and the moment F_w d/cos θ; the shear 2M_w/(S/cos θ) = 2F_w d/S does not change. ${TAN_NOTE}`;
++    if (skL) return ` Skew: the lengths are along the diaphragm, which lies ${end ? 'along the bearing line, up to' : 'parallel to a skew, up to'} θ = ${f2(skL.th)}° from square to the girders: L_b = S/cos θ = ${f2(SL)} in for flexure, and Kℓ = S/cos θ − 2e for the axial force and the slenderness (S = ${f2(R.S)} in square; e along the diaphragm). Wind (Art. 4.6.2.7.1): F_w acts square to the girders, so the diaphragm carries F_w/cos θ along its own line and the moment F_w d/cos θ; the shear 2M_w/(S/cos θ) = 2F_w d/S does not change. ${tanNote(R)}`;
+@@ -592 +596,8 @@
+-  const TAN_NOTE = 'The part along the girder, F_w tan θ, goes into the girder and is not included in the girder checks (Art. 6.7.4.2.1 asks for it to be considered at a skewed end unit).';
++  // SBOSK (2026-12-31): the part of F_w along the girder with its stress in the girder's least bottom flange (Art. 6.7.4.2.1); before: stated without a value
++  const tanNote = R => `The part along the girder, F_w tan θ${R.TAN ? ` = ${f2(R.TAN.F)} kip` : ''}, goes into the girder. ${R.TAN ? `Art. 6.7.4.2.1 asks for its effect to be considered at a skewed end unit: taken by the bottom flange alone it is ${n3(R.TAN.f)} ksi on the least bottom flange of the girder (${n3(R.TAN.b)} × ${n4(R.TAN.t)} in; worked in the wind steps). It is shown for that review and is not added to the girder's flexure checks.` : 'It is not included in the girder checks (Art. 6.7.4.2.1 asks for it to be considered at a skewed end unit).'}`;
++  /* tanSteps(w, R) (SBOSK): F_w tan θ and its stress in the least bottom flange of the girder; none when square */
++  function tanSteps(w, R) {
++    const T = R.TAN; if (!T) return; const ref = `${ED} Arts. 4.6.2.7.1, 6.7.4.2.1`;
++    w.add({ id: 'tan.F', label: 'Part of the wind force along the girder, from a skewed brace (the larger of Strength III and V)', sym: 'F_{tan}', eq: 'F_{w}\\tan\\theta', sub: `${n2(T.Fw)}\\tan(${n2(R.skM.th)}°)`, value: T.F, unit: 'kip', d: 2, ref, note: 'θ is the larger angle from square of the intermediate braces and the ones at the bearing lines.' });
++    w.add({ id: 'tan.f', label: 'Its stress in the least bottom flange of the girder', sym: 'f_{tan}', eq: '\\frac{F_{tan}}{b_{f}t_{f}}', sub: `\\frac{${n2(T.F)}}{${n3(T.b)}(${n4(T.t)})}`, value: T.f, unit: 'ksi', d: 3, ref, note: 'Assumption: the bottom flange alone takes the force (conservative). Shown for the review that Art. 6.7.4.2.1 asks for at a skewed end unit; not added to the girder\'s flexure checks.' });
++  }
+@@ -595 +606 @@
+-    return ` Skew, wind (Art. 4.6.2.7.1): F_w acts square to the girders, so a cross-frame at θ = ${f2(K.th)}° carries F_w/cos θ along its own line; the truss model is taken along the skew (S/cos θ = ${f2(K.S)} in) and the bay shear F_w h/S does not change. ${TAN_NOTE}`;
++    return ` Skew, wind (Art. 4.6.2.7.1): F_w acts square to the girders, so a cross-frame at θ = ${f2(K.th)}° carries F_w/cos θ along its own line; the truss model is taken along the skew (S/cos θ = ${f2(K.S)} in) and the bay shear F_w h/S does not change. ${tanNote(R)}`;
+@@ -598 +609 @@
+-  function ohtNote(O, dia, end) {
++  function ohtNote(O, dia, end, K) {
+@@ -601 +612 @@
+-    return `Overhang bracket torsion (AASHTO LRFD 10th Ed. C6.10.3.4.1; combined with M_br per C6.7.4.2.2): M_oh = ${f0(M)} kip-in at each brace of the exterior girder, from the bracket loads of the Constructibility tab, factored as for deck placement. Assumptions: the ${br} at the girder takes the load of ${end && O.half ? 'half of the spacing L_b (a bearing line of simple spans)' : 'its tributary length, the largest spacing L_b,'} and the whole finishing machine; the torsional stiffness of the girder between braces and the opposing reaction of the interior deck forms are neglected (conservative); the shear in the bay is 1.5M_oh/S (the far end fixed at the next girder, the upper bound); every bay is checked for it, though the interior bays take less. ${dia ? '' : 'Chords: M_oh/h; diagonals: 1.5M_oh L_d/(S h), one diagonal carrying the bay shear. Leave the bracket torsion out of any entered Constructibility forces, or choose "Replace computed". '}Temporary ties and struts can be chosen on the Constructibility tab instead.`;
++    return `Overhang bracket torsion (AASHTO LRFD 10th Ed. C6.10.3.4.1; combined with M_br per C6.7.4.2.2): M_oh = ${f0(M)} kip-in at each brace of the exterior girder, from the bracket loads of the Constructibility tab, factored as for deck placement. Assumptions: the ${br} at the girder takes the load of ${end && O.half ? 'half of the spacing L_b (a bearing line of simple spans)' : 'its tributary length, the largest spacing L_b,'} and the whole finishing machine; the torsional stiffness of the girder between braces and the opposing reaction of the interior deck forms are neglected (conservative); the shear in the bay is 1.5M_oh/S (the far end fixed at the next girder, the upper bound); every bay is checked for it, though the interior bays take less. ${K ? `Skew: a ${br} at θ = ${f2(K.th)}° from square to the girders carries M_oh/cos θ = ${f0(M / K.c)} kip-in about its own axis (statics, the form C6.7.4.2.2 gives for M_br); the bay shear 1.5(M_oh/cos θ)/(S/cos θ) = 1.5M_oh/S does not change. ` : ''}${dia ? '' : `Chords: ${K ? 'M_oh/(h cos θ)' : 'M_oh/h'}; diagonals: 1.5M_oh L_d/(S h)${K ? ' with L_d along the skew' : ''}, one diagonal carrying the bay shear. Leave the bracket torsion out of any entered Constructibility forces, or choose "Replace computed". `}Temporary ties and struts can be chosen on the Constructibility tab instead.`;
+@@ -695 +706 @@
+-    const Mbs = SB ? (end ? SB.Mbr : SB.MbrS) : 0, Mos = OT ? (end ? OT.Me : OT.M) : 0, Mcn = Mbs + Mos, Vcn = (2 * (SB ? SB.Mbr : 0) + OHV * Mos) / S;   // SBOHB
++    const Mbs = SB ? (end ? SB.Mbr : SB.MbrS) : 0, Mo0 = OT ? (end ? OT.Me : OT.M) : 0, Mos = skL ? Mo0 / skL.c : Mo0, Mcn = Mbs + Mos, Vcn = (2 * (SB ? SB.Mbr : 0) + OHV * Mo0) / S;   // SBOHB; SBOSK (2026-12-31): M_oh/cos θ of a skewed diaphragm, the bay shear as square (before: M_oh)
+@@ -727,2 +738,2 @@
+-    if (SB || OT) { const rm = Mcn / (1.0 * Mn); const mB = sk ? 'M_br/cos θ' : 'M_br', mT = sk ? 'M_{br}/\\cos\\theta' : 'M_{br}'; it(OT ? `Brace moment ${mB}${SB ? '' : ' = 0'} and overhang bracket torsion M_oh (6.7.4.2.2, C6.10.3.4.1)` : `Brace moment ${mB} (6.7.4.2.2)`, `${f0(Mcn)} kip-in`, `φ_f M_n = ${f0(Mn)} kip-in (${MnT})`, rm <= 1 ? 'pass' : 'fail', rm, Mcn, Mn, `cf.${st}.Mn`); tag('mn');
+-      if (OT) ck('Mbr', { label: `brace moment ${mB} and overhang bracket torsion M_oh against the flexural resistance (each worked in its own steps)`, sym: `\\frac{${mT} + M_{oh}}{\\phi_{f}M_{n}}`, eq: '', sub: `\\frac{${n2(Mbs)} + ${n2(Mos)}}{${n2(Mn)}}`, ref: `${ED} Arts. 6.7.4.2.2, C6.10.3.4.1` });
++    if (SB || OT) { const rm = Mcn / (1.0 * Mn); const mB = sk ? 'M_br/cos θ' : 'M_br', mT = sk ? 'M_{br}/\\cos\\theta' : 'M_{br}', oB = skL ? 'M_oh/cos θ' : 'M_oh', oT = skL ? 'M_{oh}/\\cos\\theta' : 'M_{oh}'; it(OT ? `Brace moment ${mB}${SB ? '' : ' = 0'} and overhang bracket torsion ${oB} (6.7.4.2.2, C6.10.3.4.1)` : `Brace moment ${mB} (6.7.4.2.2)`, `${f0(Mcn)} kip-in`, `φ_f M_n = ${f0(Mn)} kip-in (${MnT})`, rm <= 1 ? 'pass' : 'fail', rm, Mcn, Mn, `cf.${st}.Mn`); tag('mn');
++      if (OT) ck('Mbr', { label: `brace moment ${mB} and overhang bracket torsion ${oB} against the flexural resistance (each worked in its own steps)`, sym: `\\frac{${mT} + ${oT}}{\\phi_{f}M_{n}}`, eq: '', sub: `\\frac{${n2(Mbs)} + ${n2(Mos)}}{${n2(Mn)}}`, ref: `${ED} Arts. 6.7.4.2.2, C6.10.3.4.1` });
+@@ -731 +742 @@
+-      if (OT) ck('Vbr', { label: 'shear from the brace moment and the bracket torsion, V = (2M_br + 1.5M_oh)/S, against the shear resistance', sym: '\\frac{V}{\\phi_{v}V_{n}}', eq: '\\frac{(2M_{br} + 1.5M_{oh})/S}{\\phi_{v}V_{n}}', sub: `\\frac{(2(${n2(SB ? SB.Mbr : 0)}) + 1.5(${n2(Mos)}))/${n2(S)}}{${n2(Vn)}}`, ref: `${ED} Arts. 6.7.4.2.2, C6.10.3.4.1, 6.10.9` });
++      if (OT) ck('Vbr', { label: 'shear from the brace moment and the bracket torsion, V = (2M_br + 1.5M_oh)/S, against the shear resistance', sym: '\\frac{V}{\\phi_{v}V_{n}}', eq: '\\frac{(2M_{br} + 1.5M_{oh})/S}{\\phi_{v}V_{n}}', sub: `\\frac{(2(${n2(SB ? SB.Mbr : 0)}) + 1.5(${n2(Mo0)}))/${n2(S)}}{${n2(Vn)}}`, ref: `${ED} Arts. 6.7.4.2.2, C6.10.3.4.1, 6.10.9` });
+@@ -735 +746 @@
+-    if (p.ohT) c.note += ` ${ohtNote(p.ohT, true, end)}`;
++    if (p.ohT) c.note += ` ${ohtNote(p.ohT, true, end, skL)}`;
+@@ -807 +818 @@
+-    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, FwB, Mw, Vw, Mbr: SB ? Mbs : null, ...(sk ? { sk } : {}), ...(skE ? { skE } : {}), ...(skL ? { skL, SL } : {}), ...(OT ? { Moh: Mos, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
++    (R.DIA = R.DIA || {})[end ? 'e' : 'i'] = { nm_, chS, d, bf, tf, tw, hw, A, Ix, Sx, Iy, ry, Mn, Fnc: lt.Fnc, lt, CH, AX, MnI: lt.Fnc * Sx, Fy, Vn, C, lam, wk, Fw, FwB, Mw, Vw, Mbr: SB ? Mbs : null, ...(sk ? { sk } : {}), ...(skE ? { skE } : {}), ...(skL ? { skL, SL } : {}), ...(OT ? { Moh: Mos, Mo0, Mcn } : {}), bbr, bT, est: ST, fit: FT, jack: Rj > 0 ? { Rj, aj } : null, nb, s, db, Ab, thr, ecc: +q.ecc || 0, ys, sy2, ym, V, Vt, M, fmax, Mc, fw, res, phiRs, phiRb, need, avail, cp, G, fD, ...(nl === 2 ? { nl, g: gl, N, xm, sx2, J, ec } : {}), ...(CP ? { CP, CQ } : {}) };
+@@ -889 +900,2 @@
+-        note: `F_w acts square to the girders; θ is the larger angle from square of the intermediate cross-frames and the ones at the bearing lines. The part along the girder, F_w tan θ = ${n2(q.Fw * Math.tan(R.skM.th * Math.PI / 180))} kip, goes into the girder and is not included in the girder checks.` }); });
++        note: `F_w acts square to the girders; θ is the larger angle from square of the intermediate cross-frames and the ones at the bearing lines. The part along the girder, F_w tan θ = ${n2(q.Fw * Math.tan(R.skM.th * Math.PI / 180))} kip, goes into the girder${R.TAN ? ' (its stress is worked below)' : ' and is not included in the girder checks'}.` }); });
++    tanSteps(w, R);   // SBOSK
+@@ -917 +929 @@
+-    if (p.ohT) { const O = p.ohT, L = O.L, OT = R.OT, C1 = `${ED} Art. C6.10.3.4.1`, C2 = `${ED} Art. C6.7.4.2.2`, Mb0 = SB ? SB.Mbr : 0, Mb = SB ? SB.MbrS : 0, D = R.DIA || {};   // SBOHB (2026-12-29): the overhang brackets' torsion
++    if (p.ohT) { const O = p.ohT, L = O.L, OT = R.OT, C1 = `${ED} Art. C6.10.3.4.1`, C2 = `${ED} Art. C6.7.4.2.2`, Mb0 = SB ? SB.Mbr : 0, Mb = SB ? SB.MbrS : 0, D = R.DIA || {}, KO = dOn ? skOf(p, R.S, 'th') : R.skM, KE = dOn ? skOf(p, R.S, 'thE') : null, MoS = KO ? O.M / KO.c : O.M;   // SBOHB (2026-12-29): the overhang brackets' torsion; SBOSK: along the skew
+@@ -921 +933 @@
+-        note: `The same as the couple of the lateral flange forces, (F_ℓ L_b + P_ℓ)h_b, whatever the bracket height h_b. ${ohtNote(O, dOn)}` });
++        note: `The same as the couple of the lateral flange forces, (F_ℓ L_b + P_ℓ)h_b, whatever the bracket height h_b. ${ohtNote(O, dOn, false, KO)}` });
+@@ -923 +935,3 @@
+-      if (OT) w.add({ id: 'oh.Mc', label: 'Brace moment and overhang bracket torsion together', sym: 'M_{c}', eq: SB && SB.sk ? 'M_{br,\\theta} + M_{oh}' : 'M_{br} + M_{oh}', sub: `${n1(Mb)} + ${n1(O.M)}`, value: Mb + O.M, unit: 'kip-in', d: 1, ref: C2 });
++      if (OT && KO) w.add({ id: 'oh.MS', label: `Bracket torsion about the axis of a ${brN} at θ from square to the girders (${dOn ? `the intermediate ${brN}s` : `the larger of the intermediate ${brN}s and those at the bearing lines`})`, sym: 'M_{oh,\\theta}', eq: '\\frac{M_{oh}}{\\cos\\theta}', sub: `\\frac{${n1(O.M)}}{\\cos(${n2(KO.th)}°)}`, value: MoS, unit: 'kip-in', d: 1, ref: C2, note: 'Statics: the brace moment about its own axis has the component M cos θ about the girder. C6.7.4.2.2 gives the same form for M_br.' });
++      if (OT && KE) w.add({ id: 'oh.MeS', label: 'Bracket torsion about the axis of an end diaphragm along the bearing line', sym: 'M_{oh,e,\\theta}', eq: '\\frac{M_{oh,e}}{\\cos\\theta_{e}}', sub: `\\frac{${n1(O.Me)}}{\\cos(${n2(KE.th)}°)}`, value: O.Me / KE.c, unit: 'kip-in', d: 1, ref: C2 });
++      if (OT) w.add({ id: 'oh.Mc', label: 'Brace moment and overhang bracket torsion together', sym: 'M_{c}', eq: `${SB && SB.sk ? 'M_{br,\\theta}' : 'M_{br}'} + ${KO ? 'M_{oh,\\theta}' : 'M_{oh}'}`, sub: `${n1(Mb)} + ${n1(MoS)}`, value: Mb + MoS, unit: 'kip-in', d: 1, ref: C2 });
+@@ -926,2 +940,2 @@
+-        w.add({ id: 'oh.Fc', label: 'Chord force from the bracket torsion', sym: 'F_{oh}', eq: '\\frac{M_{oh}}{h}', sub: `\\frac{${n1(O.M)}}{${n2(R.h)}}`, value: O.M / R.h, unit: 'kip', d: 2, ref: C2 });
+-        w.add({ id: 'oh.Fd', label: 'Diagonal force from the bracket torsion (one diagonal carries the bay shear 1.5M_oh/S)', sym: 'F_{oh,d}', eq: '\\frac{1.5M_{oh}}{S}\\frac{L_{d}}{h}', sub: `\\frac{1.5(${n1(O.M)})}{${n2(R.S)}}\\frac{${n2(e.L)}}{${n2(R.h)}}`, value: e.uoh * O.M, unit: 'kip', d: 2, ref: C2 }); } }
++        w.add({ id: 'oh.Fc', label: 'Chord force from the bracket torsion', sym: 'F_{oh}', eq: KO ? '\\frac{M_{oh,\\theta}}{h}' : '\\frac{M_{oh}}{h}', sub: `\\frac{${n1(MoS)}}{${n2(R.h)}}`, value: MoS / R.h, unit: 'kip', d: 2, ref: C2 });
++        w.add({ id: 'oh.Fd', label: 'Diagonal force from the bracket torsion (one diagonal carries the bay shear 1.5M_oh/S)', sym: 'F_{oh,d}', eq: '\\frac{1.5M_{oh}}{S}\\frac{L_{d}}{h}', sub: `\\frac{1.5(${n1(O.M)})}{${n2(R.S)}}\\frac{${n2(e.Lm)}}{${n2(R.h)}}`, value: e.uoh * O.M, unit: 'kip', d: 2, ref: C2, ...(KO ? { note: 'The bay shear does not change with the skew: 1.5(M_oh/cos θ)/(S/cos θ) = 1.5M_oh/S. L_d is along the skew.' } : {}) }); } }
+@@ -990 +1004 @@
+-      note: `F_w acts square to the girders. The part along the girder, F_w tan θ = ${n2(D.FwB * Math.tan(KL_.th * Math.PI / 180))} kip, goes into the girder and is not included in the girder checks. The shear does not change: 2(F_w d/cos θ)/(S/cos θ) = 2F_w d/S = ${n2(D.Vw)} kip.` });
++      note: `F_w acts square to the girders. The part along the girder, F_w tan θ = ${n2(D.FwB * Math.tan(KL_.th * Math.PI / 180))} kip, goes into the girder${R.TAN ? ' (its stress is worked in the wind steps)' : ' and is not included in the girder checks'}. The shear does not change: 2(F_w d/cos θ)/(S/cos θ) = 2F_w d/S = ${n2(D.Vw)} kip.` });
+@@ -1023 +1037 @@
+-      w.add({ id: `${id}.boltM`, label: `${lab}: moment on the bolt group, eccentricity to its centroid e_c = e + g/2 = ${n2(D.ecc)} + ${n2(D.g)}/2 = ${n2(D.ec)} in (e: girder web to the first line)`, sym: 'M', eq: `M_{br${D.sk ? ',\\theta' : ''}}${D.Moh ? ' + M_{oh}' : ''} + V e_{c}`, sub: `${n0(D.Mbr || 0)}${D.Moh ? ` + ${n0(D.Moh)}` : ''} + ${n2(D.Vt)}(${n2(D.ec)})`, value: D.M, unit: 'kip-in', d: 0, ref: ED2,
++      w.add({ id: `${id}.boltM`, label: `${lab}: moment on the bolt group, eccentricity to its centroid e_c = e + g/2 = ${n2(D.ecc)} + ${n2(D.g)}/2 = ${n2(D.ec)} in (e: girder web to the first line)`, sym: 'M', eq: `M_{br${D.sk ? ',\\theta' : ''}}${D.Moh ? ` + M_{oh${D.skL ? ',\\theta' : ''}}` : ''} + V e_{c}`, sub: `${n0(D.Mbr || 0)}${D.Moh ? ` + ${n0(D.Moh)}` : ''} + ${n2(D.Vt)}(${n2(D.ec)})`, value: D.M, unit: 'kip-in', d: 0, ref: ED2,
+@@ -1027 +1041 @@
+-    else w.add({ id: `${id}.bolt`, label: `${lab}: largest bolt force, ${D.nb} bolts at ${n2(D.s)} in (brace moment${D.Moh ? ', bracket torsion' : ''}${D.jack ? ' and jacking' : ''})`, ...(D.Moh ? { note: `V = (2M_br + 1.5M_oh)/S${D.jack ? ' + R_j' : ''} = ${n2(D.Vt)} kip; M = ${D.sk ? 'M_br/cos θ' : 'M_br'} + M_oh + Ve = ${n0(D.Mbr || 0)} + ${n0(D.Moh)} + ${n2(D.Vt)}(${n2(D.ecc)}) = ${n0(D.M)} kip-in.` } : {}), sym: 'f', eq: '\\sqrt{(V/n)^{2} + (My_{max}/\\sum y^{2})^{2}}', sub: `\\sqrt{(${n2(D.Vt)}/${D.nb})^{2} + (${n0(D.M)}(${n2(D.ym)})/${n2(D.sy2)})^{2}}`, value: D.fmax, unit: 'kip', d: 2, ref: `${ED} Art. 6.13.2`, ok: D.fmax <= D.res });
++    else w.add({ id: `${id}.bolt`, label: `${lab}: largest bolt force, ${D.nb} bolts at ${n2(D.s)} in (brace moment${D.Moh ? ', bracket torsion' : ''}${D.jack ? ' and jacking' : ''})`, ...(D.Moh ? { note: `V = (2M_br + 1.5M_oh)/S${D.jack ? ' + R_j' : ''} = ${n2(D.Vt)} kip; M = ${D.sk ? 'M_br/cos θ' : 'M_br'} + ${D.skL ? 'M_oh/cos θ' : 'M_oh'} + Ve = ${n0(D.Mbr || 0)} + ${n0(D.Moh)} + ${n2(D.Vt)}(${n2(D.ecc)}) = ${n0(D.M)} kip-in.` } : {}), sym: 'f', eq: '\\sqrt{(V/n)^{2} + (My_{max}/\\sum y^{2})^{2}}', sub: `\\sqrt{(${n2(D.Vt)}/${D.nb})^{2} + (${n0(D.M)}(${n2(D.ym)})/${n2(D.sy2)})^{2}}`, value: D.fmax, unit: 'kip', d: 2, ref: `${ED} Art. 6.13.2`, ok: D.fmax <= D.res });
+@@ -1205 +1219 @@
+-    { const K = L && !L.errors.length ? braceSkew(L.FR, bays) : null; if (K) p.skB = K; }   // SBSKB (2026-12-30): the braces' angles from square (none: every value as before)
++    { const K = L && !L.errors.length ? braceSkew(L.FR, bays) : null; if (K) { p.skB = K; const m = G.segments.reduce((a, s) => (s.botB * s.botT < a.botB * a.botT ? s : a)); p.tanF = { b: +m.botB, t: +m.botT }; } }   // SBSKB (2026-12-30): the braces' angles from square (none: every value as before)
+```
