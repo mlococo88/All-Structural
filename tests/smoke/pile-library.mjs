@@ -47,8 +47,9 @@ async function run(file) {
 // PDRL (2026-11-12, engineer decision): the Module 02 inputs and the L_f override moved from the output column to the input rail. While A
 // predates it (A's file has no "PDRL (2026-11-12"), B's new rail blocks (the "Lateral analysis" panel, the Buckling panel's override row)
 // are left out of B's text; every other character must still be identical. With A at or after PDRL: exact.
+// PDSP (2026-12-31): the hidden print report is on the page only for the Report tab and a print, and a chart on a hidden tab is drawn when it is shown: both left out here
 let PDRL_MASK = false;
-const text = p => p.evaluate(mask => { const c = document.body.cloneNode(true); c.querySelectorAll('[data-sp],script,style,#pdPrjBlock,.pd-hdrBtns').forEach(x => x.remove());
+const text = p => p.evaluate(mask => { const c = document.body.cloneNode(true); c.querySelectorAll('[data-sp],script,style,#pdPrjBlock,.pd-hdrBtns,.print-only,.js-plotly-plot').forEach(x => x.remove());
   if (mask) { c.querySelectorAll('aside.input-rail .panel').forEach(x => { if (((x.querySelector('.panel-title') || {}).textContent || '') === 'Lateral analysis') x.remove(); });
     c.querySelectorAll('aside.input-rail label').forEach(x => { if (/^Override the fixity depth L/.test(x.textContent)) x.parentElement.remove(); }); } return c.innerText.replace(/saved to browser|auto-save on/g, '').replace(/Project fileSave \/ load \.json · auto-saves to this browser.Project libraryStored in this browser \(IndexedDB\)./, '')   /* main's two collapsed panels (STDS-P: replaced by the card) */.replace(/\s+/g, ' '); }, PDRL_MASK);
 // PDLB (2026-11-10, engineer): L_b,req = STL/(phi_geo q_b), the pile self-weight no longer added. While A predates it (A's file has no
