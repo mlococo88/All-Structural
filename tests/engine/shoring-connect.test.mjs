@@ -2,7 +2,7 @@
 // (AISC 360-16).   node tests/engine/run.mjs shoring-connect
 import assert from 'node:assert/strict';
 import { loadShared, test } from './harness.mjs';
-const C = loadShared('steps.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js');
+const C = loadShared('steps.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-springs.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js');
 const K = C.SharedShoringConnect, G = C.SharedShoringDesign, near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`), W = () => C.SharedSteps.work(''), sh = (t, n) => G.shape(t, n), val = (w, id) => w.steps.find(s => s.id === id || s.id.endsWith('.' + id)).value;
 
 /* W14X90: d 14.0, tw 0.440, tf 0.710, kdes 1.31, Fy 50, a force of 200 kip over 8 in.

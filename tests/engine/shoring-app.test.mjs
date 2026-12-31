@@ -53,7 +53,7 @@ test('the saved project: a round trip, an old or damaged one, one key family for
   KINDS.forEach(k => { const M = of(k), P = make(k, 'levels'), st = new Map(), LS = { getItem: q => (st.has(q) ? st.get(q) : null), setItem: (q, v) => st.set(q, String(v)), removeItem: q => st.delete(q) }; P.title.name = 'A';
     assert.deepEqual(J(M.normalize(J(P))), J(P)); assert.deepEqual(J(M.fromFile(J(M.toFile(P))).project), J(P)); assert.throws(() => M.fromFile({ format: 'other' })); assert.ok(M.save(LS, P)); assert.deepEqual(J(M.load(LS).project), J(P));
     Object.values(M.KEYS).forEach(q => assert.ok(q.startsWith(k === 'sheet' ? 'spwall.' : 'soldierwall.'), q)); LS.setItem(M.KEYS.current, '{bad'); const r = M.load(LS); assert.equal(r.unreadable, true); assert.equal(st.get(M.KEYS.unreadable), '{bad');
-    assert.deepEqual(J(M.normalize({ geom: { H: 'x' }, sup: 3, soil: null, basis: 'zz' })), J(Object.assign(M.defaults(), { conn: false })));
+    assert.deepEqual(J(M.normalize({ geom: { H: 'x' }, sup: 3, soil: null, basis: 'zz' })), J(Object.assign(M.defaults(), { conn: false, spr: { on: false, ka: 1 } })));
     const old = J(M.defaults()); delete old.conn; old.sup.forEach(q => { delete q.con; delete q.ws.gap; }); const o = M.normalize(old), g = D.run(o), f = D.run(M.defaults()); assert.equal(o.conn, false, 'a project saved before the connections opens with them off'); assert.ok(!g.checks.some(c => /^s1c/.test(c.id)) && f.checks.some(c => /^s1c/.test(c.id))); g.checks.forEach(c => assert.equal(c.ratio, f.checks.find(q => q.id === c.id).ratio, c.id)); const O = of(k === 'sheet' ? 'soldier' : 'sheet'); assert.throws(() => O.fromFile(J(M.toFile(P))), 'a file of the other wall is refused'); });
 });
 

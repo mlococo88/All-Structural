@@ -107,10 +107,10 @@
     });
   }
   /* ---------- one low brace left, the load above it turning the wall over it ---------- */
-  /* the soil behind the wall below the excavation, passive (kip/ft of depth on the unit of wall), and the soil in front, active */
-  function behind(W, m, q) {
-    const L = m.T[q.layer].L, k = m.K[q.layer], c = (L.c || 0) / 1000, clay = L.kind === 'clay', w = widths(W, m.H), pw = pasWidth(W, L), pb = clay ? q.sv + 2 * L.su / 1000 : k.Kp * q.sve + 2 * c * Math.sqrt(k.Kp), af = clay ? q.svf - 2 * L.su / 1000 : k.Ka * q.svfe - 2 * c * Math.sqrt(k.Ka);
-    return { pb: clay && W && W.kind === 'soldier' ? Math.min(pb * pw, 9 * L.su / 1000 * W.b) : pb * pw, af: Math.max(0, af) * w.act };
+  /* the soil behind the wall, passive (kip/ft of depth on the unit of wall), and the soil in front, active; up: above the excavation */
+  function behind(W, m, q, up) {
+    const L = m.T[q.layer].L, k = m.K[q.layer], c = (L.c || 0) / 1000, clay = L.kind === 'clay', w = widths(W, m.H), pw = up ? w.above : pasWidth(W, L), pb = clay ? q.sv + 2 * L.su / 1000 : k.Kp * q.sve + 2 * c * Math.sqrt(k.Kp), af = clay ? q.svf - 2 * L.su / 1000 : k.Ka * q.svfe - 2 * c * Math.sqrt(k.Ka);
+    return { pb: clay && !up && W && W.kind === 'soldier' ? Math.min(pb * pw, 9 * L.su / 1000 * W.b) : pb * pw, af: Math.max(0, af) * w.act };
   }
   /* moments about the brace at hs: the loads above the excavation, and below it RP (passive behind) - EH (active in front), until they balance */
   function over(o, f, hs, inc) {

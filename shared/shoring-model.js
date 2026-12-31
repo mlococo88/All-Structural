@@ -17,11 +17,12 @@
   };
   const VERSION = 1, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), copy = o => JSON.parse(JSON.stringify(o));
 
-  const layer = o => Object.assign({ name: 'Sand', t: 20, kind: 'sand', g: 120, gs: 125, phi: 32, c: 0, su: 1000, da: 0, dp: 0, Ka: null, Kp: null }, o || {});
+  /* ya, yp: movement of the wall that brings active and passive pressure (in), null: the values of shoring-springs.js ref() */
+  const layer = o => Object.assign({ name: 'Sand', t: 20, kind: 'sand', g: 120, gs: 125, phi: 32, c: 0, su: 1000, da: 0, dp: 0, Ka: null, Kp: null, ya: null, yp: null }, o || {});
   const local = o => Object.assign({ type: 'strip', kind: 'LL', q: 500, x1: 5, x2: 15, Q: 2, P: 20, x: 5, y: 0, E: 80, S: 20, H1: 0 }, o || {});   // E, S, H1: a railroad track (shoring-soil.js rail)
   /* one support level: the fields of every type are kept, so a change of type and back loses nothing */
   const support = (type, o) => Object.assign({
-    type: type || 'tieback', z: 6, sx: 8, wale: true,                       // depth (ft), horizontal spacing of the supports (ft), on a wale (soldier piles may take one support at each pile)
+    type: type || 'tieback', z: 6, sx: 8, wale: true, lock: null,           // lock: load at which it is locked off or preloaded, % of its service load (soil springs), null: 75 for a tieback, else 0; depth (ft), horizontal spacing of the supports (ft), on a wale (soldier piles may take one support at each pile)
     ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null, gap: 8 },         // wale, its webs level: '2C' two channels back to back, gap (in) clear between their webs | 'W' | 'HP'; Lb null = the support spacing
     ang: 15, tendon: { type: 'strand', n: 4, A: 0.217, fu: 270, fy: 60 }, dia: 6, tau: 15, q: null, rock: false, Lu: 15, Lb: 25,   // tieback: hole (in), ultimate bond (psi), bond per foot entered (kip/ft)
     rod: { d: 2, Fy: 50 }, h1: 3, h2: 9, x: 45, dL: 6, dg: 120, dphi: 32,  // deadman: rod root diameter (in), block from h1 to h2 (ft), its distance and length (ft), its soil
@@ -46,6 +47,7 @@
       sur: { qD: 0, qL: 250, local: [] },
       eq: { on: false, kh: 0.1, kv: 0, Kae: null },   // Kae: horizontal active coefficient with the earthquake from another analysis, null: Mononobe-Okabe
       secs: [], at: 0,                     // the design sections, and the open one (above)
+      spr: { on: true, ka: 1 },            // deflection by soil springs, stage by stage (shoring-springs.js); ka: the part of the active pressure above the excavation the springs take. A project saved without this field opens with it off
       conn: true,                          // design the connections of the supports; a project saved before 2026-12-31 without this field opens with it off
       method: { one: 'free', app: 'auto', coef: 0.3, sub: null, d: 0, inc: 1.2, inc1: 1.0 },   // one support: 'free' | 'app' (apparent pressure); app: soil of the apparent diagram 'auto' | 'sand' | 'stiff' | 'soft'
       sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20, ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null, gap: 10 } })],
@@ -81,7 +83,7 @@
     const A = APPS[kind], KEYS = { current: `${A.pre}.project.current`, unreadable: `${A.pre}.project.unreadable`, projects: `${A.pre}.projects.v1`, ui: `${A.pre}.ui`, open: `${A.pre}.open` };
     function normalize(p) {
       if (!isObj(p)) throw new Error(`not a ${A.name} project`); if (p.schema && p.schema !== A.SCHEMA) throw new Error(`not a ${A.name} project (${p.schema})`); if (p.v > VERSION) throw new Error(`saved by a newer version of this app (format ${p.v})`);
-      const d0 = defaults(kind), o = pick(merge(d0, p), d0, ONE); if (typeof p.conn !== 'boolean') o.conn = false; const row = (mk, k) => s => pick(merge(mk(), s), mk(), ROW[k]); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).filter(isObj).map(s => row(() => support(ROW.sup.type.includes(s.type) ? s.type : 'tieback'), 'sup')(s)); o.soil.layers = (o.soil.layers || []).filter(isObj).map(row(() => layer(), 'layer')); if (!o.soil.layers.length) o.soil.layers = [layer()];
+      const d0 = defaults(kind), o = pick(merge(d0, p), d0, ONE); if (typeof p.conn !== 'boolean') o.conn = false; if (!isObj(p.spr)) o.spr.on = false; const row = (mk, k) => s => pick(merge(mk(), s), mk(), ROW[k]); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).filter(isObj).map(s => row(() => support(ROW.sup.type.includes(s.type) ? s.type : 'tieback'), 'sup')(s)); o.soil.layers = (o.soil.layers || []).filter(isObj).map(row(() => layer(), 'layer')); if (!o.soil.layers.length) o.soil.layers = [layer()];
       o.rem = (o.rem || []).filter(isObj).map(row(() => step(), 'rem')); o.sur.local = (o.sur.local || []).filter(isObj).map(row(() => local(), 'local')); o.schema = A.SCHEMA; o.v = VERSION; o.kind = kind;
       const L = (Array.isArray(p.secs) ? p.secs : []).filter(isObj), at = Number.isInteger(p.at) && L[p.at] ? p.at : 0, S = L.map((s, i) => ({ name: typeof s.name === 'string' && s.name.trim() ? s.name : `Section ${i + 1}`, on: i === at, d: i === at ? null : isObj(s.d) ? cut(normalize(Object.assign({}, p, cut(defaults(kind)), s.d, { secs: [], at: 0 }))) : 0 })).filter(s => s.d !== 0);
       o.secs = S.length > 1 ? S.map(s => ({ name: s.name, d: s.d })) : []; o.at = o.secs.length ? S.findIndex(s => s.on) : 0; return o;
