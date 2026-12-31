@@ -48,7 +48,7 @@ Sheet piles, allowable stress. H = 15 ft, one tieback at 4 ft, 8 ft apart, 15° 
 Single piles (`tests/engine/shoring-wall.test.mjs` "cantilever soldier piles"): above the excavation the pressure acts over the pile spacing s; below it the active side acts over b and the passive side over 3b, but not more than s.
 
 ### How verified
-- `node tests/engine/run.mjs shoring aisc-hp-c`: hand cases for every pressure, balance and member, 40 projects through the whole design, report and drawings.
+- `node tests/engine/run.mjs shoring aisc-hp-c`: hand cases for every pressure, balance and member, 16 varied projects through the whole design, report and drawings.
 - `node tests/smoke/shoring-walls.mjs`: every tab, choice and link, saving, DXF, 3D view, 390 px.
 - `home-projects.mjs`, `home-sync.mjs`, `home-page.mjs` with the new app.
 
