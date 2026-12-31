@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test, loadShared } from './harness.mjs';
 
-const C = loadShared('steps.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-model.js', 'shoring-design.js', 'shoring-size.js'), S = C.SharedShoringSoil, W = C.SharedShoringWall, U = C.SharedShoringSupport, SP = C.SharedSheetPiles, D = C.SharedShoringDesign;
+const C = loadShared('steps.js', 'aisc-w.js', 'aisc-hp-c.js', 'aisc-hss.js', 'sheet-piles.js', 'shoring-soil.js', 'shoring-wall.js', 'shoring-support.js', 'shoring-connect.js', 'shoring-model.js', 'shoring-design.js', 'shoring-size.js'), S = C.SharedShoringSoil, W = C.SharedShoringWall, U = C.SharedShoringSupport, SP = C.SharedSheetPiles, D = C.SharedShoringDesign;
 const pct = (a, b, t, m) => assert.ok(Math.abs(a / b - 1) <= t / 100, `${m}: ${a} vs published ${b}`), one = { EH: 1, ES: 1, LS: 1, WA: 1, EQ: 1, AEP: 1, RP: 1 };
 const soil = (Ka, Kp, g, phi) => [{ name: 's', t: 300, kind: 'sand', g, gs: g + 5, phi: phi || 35, c: 0, su: 0, da: 0, dp: 0, Ka, Kp }], FT = 3.280839895, KPA = 47.88025898, KNM = 14.59390294;
 

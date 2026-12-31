@@ -21,7 +21,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/sold
 
 ## Open
 
-- Not designed here (stated in the app): connections, bearing plates and anchor heads, the deadman's concrete, driving, ground settlement, dewatering, and the slope stability analysis itself (its safety factor is entered).
+- Not designed here (stated in the app): anchor heads and wedges, bolts, splices, the separators between the channels of a wale, bending of a flange under a bracket, an anchor through a wale of one shape or straight on a soldier pile, the deadman's concrete, driving, ground settlement, dewatering, and the slope stability analysis itself (its safety factor is entered).
 - The wall is worked as statically determinate. A beam on soil springs (p-y) is not offered.
 
 ## Notes from other chats

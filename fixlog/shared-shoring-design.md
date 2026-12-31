@@ -19,3 +19,13 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** `railLimits` and its checks, the worked steps of a track, a caution on wall friction beside a track; checks of one group stand together.
 - **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2320: https://github.com/mlococo88/All-Structural/pull/2320 — [CALC] connections of the supports: anchor plates, webs, stiffeners, brackets, welds
+- **What:** `connect`, its checks in the group of each support.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2026-12-31 — PR #2321: https://github.com/mlococo88/All-Structural/pull/2321 — [CALC] stages where the supports are taken out
+- **What:** `stagesOf` adds the removal stages; `on`, `T`, `B`, `hs` of a case; `br`, the loads on the permanent braces; `work` for one low brace; the anchor loads shown in `vertical`.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.

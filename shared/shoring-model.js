@@ -21,8 +21,11 @@
     ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null, gap: 8 },         // wale, its webs level: '2C' two channels back to back, gap (in) clear between their webs | 'W' | 'HP'; Lb null = the support spacing
     ang: 15, tendon: { type: 'strand', n: 4, A: 0.217, fu: 270, fy: 60 }, dia: 6, tau: 15, q: null, rock: false, Lu: 15, Lb: 25,   // tieback: hole (in), ultimate bond (psi), bond per foot entered (kip/ft)
     rod: { d: 2, Fy: 50 }, h1: 3, h2: 9, x: 45, dL: 6, dg: 120, dphi: 32,  // deadman: rod root diameter (in), block from h1 to h2 (ft), its distance and length (ft), its soil
-    len: 30, sec: { type: 'W', name: 'W12X65', Fy: 50 }, rang: 45, qb: 4   // strut or raker: length (ft), section, raker angle, bearing under its block (ksf, factored or allowable)
+    len: 30, sec: { type: 'W', name: 'W12X65', Fy: 50 }, rang: 45, qb: 4,  // strut or raker: length (ft), section, raker angle, bearing under its block (ksf, factored or allowable)
+    con: { pb: 14, pd: 14, pt: 1.5, pFy: 50, ph: 3.5, hd: 5, tr: 4.5, tie: true, st: false, pst: false, sts: 0.5, bFy: 36, bn: 2, bt: 0.5, bd: 10, bw: 0.3125, bs: 8, fc: 4 }   // connections (in, ksi; shoring-connect.js): anchor plate width, height, thickness, Fy; its hole, the nut or wedge plate, the anchor where it crosses the wale (diameters); separators between the channels; stiffeners of the wale, of the pile, their thickness; brackets: Fy, plates, thickness, height, weld leg, spacing on sheet piles (ft); f'c of the deadman
   }, o || {});
+
+  const step = o => Object.assign({ name: 'Base slab', z: null, n: 1 }, o || {});   // one step of taking the supports out: the permanent brace set first (its name, its depth in ft; null: none), then how many of the lowest supports are removed
 
   function defaults(kind) {
     const sheet = kind === 'sheet';
@@ -36,8 +39,10 @@
       water: { on: false, zr: 12, zf: null, flow: 'none' },
       sur: { qD: 0, qL: 250, local: [] },
       eq: { on: false, kh: 0.1, kv: 0, Kae: null },   // Kae: horizontal active coefficient with the earthquake from another analysis, null: Mononobe-Okabe
+      conn: true,                          // design the connections of the supports; a project saved before 2026-12-31 without this field opens with it off
       method: { one: 'free', app: 'auto', coef: 0.3, sub: null, d: 0, inc: 1.2, inc1: 1.0 },   // one support: 'free' | 'app' (apparent pressure); app: soil of the apparent diagram 'auto' | 'sand' | 'stiff' | 'soft'
-      sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20 })],
+      sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20, ws: { type: '2C', name: 'C12X20.7', Fy: 50, Lb: null, gap: 10 } })],
+      rem: [],                             // the supports taken out as the permanent structure is built: [step]
       De: 10,                              // embedment provided (ft)
       sheet: { name: 'PZC 18', S: 33.5, I: 255.5, A: 7.12, w: 24.2, h: 15.25, B: 25, tf: 0.375, tw: 0.375, Fy: 50 },
       pile: { type: 'HP', name: 'HP14X73', Fy: 50, s: 8, drilled: true, hole: 30, bMode: 'hole', arch: null, Lb: 0 },   // arch: widths of the pile that the passive resistance acts on, null: 0.08 phi, at most 3
@@ -61,7 +66,7 @@
   }
   /* the choices: a stored value that is not one of them goes back to the starting one */
   const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'], 'lag.soil': ['', 'comp', 'diff', 'dang'], 'crit.fbPerm': ['gec4', 'aisc'] },
-    ROW = { sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point', 'rail'], kind: ['LL', 'DL'] } };
+    ROW = { rem: {}, sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point', 'rail'], kind: ['LL', 'DL'] } };
   const pick = (o, d, L) => { Object.keys(L).forEach(p => { if (!L[p].includes(get(o, p))) set(o, p, get(d, p)); }); return o; };
   const get = (P, p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), P), set = (P, p, v) => { const ks = p.split('.'), last = ks.pop(), o = ks.reduce((a, k) => a[k], P); o[last] = v; };
 
@@ -69,8 +74,8 @@
     const A = APPS[kind], KEYS = { current: `${A.pre}.project.current`, unreadable: `${A.pre}.project.unreadable`, projects: `${A.pre}.projects.v1`, ui: `${A.pre}.ui`, open: `${A.pre}.open` };
     function normalize(p) {
       if (!isObj(p)) throw new Error(`not a ${A.name} project`); if (p.schema && p.schema !== A.SCHEMA) throw new Error(`not a ${A.name} project (${p.schema})`); if (p.v > VERSION) throw new Error(`saved by a newer version of this app (format ${p.v})`);
-      const d0 = defaults(kind), o = pick(merge(d0, p), d0, ONE), row = (mk, k) => s => pick(merge(mk(), s), mk(), ROW[k]); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).filter(isObj).map(s => row(() => support(ROW.sup.type.includes(s.type) ? s.type : 'tieback'), 'sup')(s)); o.soil.layers = (o.soil.layers || []).filter(isObj).map(row(() => layer(), 'layer')); if (!o.soil.layers.length) o.soil.layers = [layer()];
-      o.sur.local = (o.sur.local || []).filter(isObj).map(row(() => local(), 'local')); o.schema = A.SCHEMA; o.v = VERSION; o.kind = kind; return o;
+      const d0 = defaults(kind), o = pick(merge(d0, p), d0, ONE); if (typeof p.conn !== 'boolean') o.conn = false; const row = (mk, k) => s => pick(merge(mk(), s), mk(), ROW[k]); o.sup = (Array.isArray(p.sup) ? p.sup : o.sup).filter(isObj).map(s => row(() => support(ROW.sup.type.includes(s.type) ? s.type : 'tieback'), 'sup')(s)); o.soil.layers = (o.soil.layers || []).filter(isObj).map(row(() => layer(), 'layer')); if (!o.soil.layers.length) o.soil.layers = [layer()];
+      o.rem = (o.rem || []).filter(isObj).map(row(() => step(), 'rem')); o.sur.local = (o.sur.local || []).filter(isObj).map(row(() => local(), 'local')); o.schema = A.SCHEMA; o.v = VERSION; o.kind = kind; return o;
     }
     const toFile = p => ({ format: A.FORMAT, version: VERSION, project: p });
     function fromFile(f) { if (isObj(f) && f.format === A.FORMAT) return { project: normalize(f.project) }; if (isObj(f) && f.schema === A.SCHEMA) return { project: normalize(f) }; throw new Error(`not a ${A.name} project file`); }
@@ -79,7 +84,7 @@
       try { return { project: normalize(JSON.parse(raw)), source: 'saved' }; } catch (e) { try { st.setItem(KEYS.unreadable, raw); } catch (x) { /* full */ } return { project: defaults(kind), source: 'default', unreadable: true, error: e.message }; }
     }
     const save = (st, p) => { try { st.setItem(KEYS.current, JSON.stringify(p)); return true; } catch (e) { return false; } };
-    return { kind, KEYS, SCHEMA: A.SCHEMA, VERSION, FORMAT: A.FORMAT, name: A.name, ext: A.ext, cloud: A.cloud, defaults: () => defaults(kind), newProject: () => defaults(kind), support, layer, local, normalize, toFile, fromFile, load, save, inputsText: p => JSON.stringify(p), get, set, copy };
+    return { kind, KEYS, SCHEMA: A.SCHEMA, VERSION, FORMAT: A.FORMAT, name: A.name, ext: A.ext, cloud: A.cloud, defaults: () => defaults(kind), newProject: () => defaults(kind), support, layer, local, step, normalize, toFile, fromFile, load, save, inputsText: p => JSON.stringify(p), get, set, copy };
   }
-  window.SharedShoringModel = { of, APPS, layer, local, support };
+  window.SharedShoringModel = { of, APPS, layer, local, support, step };
 })();

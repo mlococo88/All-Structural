@@ -9,3 +9,8 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **Check case:** wale at 3.193 kip/ft over 8 ft: M = T L²/10 = 20.4 kip-ft. Tieback at 15°: 3.193 (8)/cos 15° = 26.4 kip.
 - **How verified:** `node tests/engine/run.mjs shoring-support shoring-published`; `node tests/smoke/shoring-walls.mjs`.
 - **Other copies:** none. **Open items:** `pending/sheet-pile-wall.md`, `pending/soldier-pile-wall.md`.
+
+## 2026-12-31 — PR #2320: https://github.com/mlococo88/All-Structural/pull/2320 — [CALC] connections of the supports: anchor plates, webs, stiffeners, brackets, welds
+- **What:** `cap` is exported; no formula changed.
+- **Provision, check case:** `fixlog/sheet-pile-wall.md`, the same date and PR.
+- **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
