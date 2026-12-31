@@ -18,7 +18,7 @@ import { execFileSync } from 'child_process';
 import { REPO, HERE, loadPlaywright, chromiumPath, CHROMIUM_ARGS, libFor } from '../lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const REF = arg('a', 'origin/main'), FILE = 'Pile Designer.html';
+const REF = arg('a', 'origin/main'), APP = 'apps/pile-designer/index.html';
 const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim();
 const ADIR = path.join(os.tmpdir(), 'allstruct-tests', 'tree-' + sha);
 if (!fs.existsSync(path.join(ADIR, '.done'))) { fs.mkdirSync(ADIR, { recursive: true }); execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} | tar -x -C "${ADIR}"`]); fs.writeFileSync(path.join(ADIR, '.done'), sha); }
@@ -85,13 +85,17 @@ const sameAB = (a, b, m) => PDSB_MASK ? ok(a.inputs === b.inputs, m + ' (inputs 
 const same = (a, b, m) => { const eq = JSON.stringify(a) === JSON.stringify(b); ok(eq, m);
   if (!eq && a && b && typeof a.text === 'string') { let i = 0; while (i < a.text.length && a.text[i] === b.text[i]) i++; console.log('       A: …' + a.text.slice(Math.max(0, i - 80), i + 120) + '\n       B: …' + b.text.slice(Math.max(0, i - 80), i + 120) + '\n       inputs same: ' + (a.inputs === b.inputs)); } };
 
-console.log(`pile-library: ${FILE}  A = ${REF} (${sha})  B = working tree`);
-PDLB_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDLB (2026-11-10');
-PDRL_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDRL (2026-11-12');
-PDPHI_MASK = !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes('PDPHI (2026-12-22');
-PDSB_MASK = ['PDSB (2026-12-24', 'PDMG (2026-12-24'].some(t => !fs.readFileSync(path.join(ADIR, FILE), 'utf8').includes(t));
+// PDFA (2026-12-31): A may still be the single file; ATEXT = all of A's app code
+const AFILE = fs.existsSync(path.join(ADIR, APP)) ? APP : 'Pile Designer.html';
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+const ATEXT = (AFILE === APP ? walk(path.dirname(path.join(ADIR, APP))) : [path.join(ADIR, AFILE)]).map(f => fs.readFileSync(f, 'utf8')).join('\n');
+console.log(`pile-library: ${APP}  A = ${REF} (${sha})  B = working tree`);
+PDLB_MASK = !ATEXT.includes('PDLB (2026-11-10');
+PDRL_MASK = !ATEXT.includes('PDRL (2026-11-12');
+PDPHI_MASK = !ATEXT.includes('PDPHI (2026-12-22');
+PDSB_MASK = ['PDSB (2026-12-24', 'PDMG (2026-12-24'].some(t => !ATEXT.includes(t));
 if (PDLB_MASK) console.log('  (A predates PDLB: L_b,req values, its check and the PDLB note masked in the A vs B text)');
-const A = await run(path.join(ADIR, FILE)), B = await run(path.join(REPO, FILE));
+const A = await run(path.join(ADIR, AFILE)), B = await run(path.join(REPO, APP));
 const a0 = await state(A.p), b0 = await state(B.p); sameAB(a0, b0, 'on load: page text and autosaved inputs identical');
 ok(await B.p.evaluate(() => { const I = JSON.parse(localStorage.getItem('micropile_lrfd_inputs_v1')), g = computeAll(I).geo; return Math.abs(g.Lb_req - I.STL / (g.perFt_bond * g.phi_geo)) < 1e-9 && g.demand > I.STL; })
   && /The pile self-weight is not included in the required bond length; L_?b,req is based on STL only/.test(await text(B.p)), 'PDLB: B has L_b,req = STL/(\u03c6_geo q_b) (pile weight not added; the geotechnical demand still adds it) and the note');

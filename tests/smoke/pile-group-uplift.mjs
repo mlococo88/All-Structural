@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, PDHU (2026-12-22): the optional H-pile group uplift check (AASHTO LRFD 10th Ed. Art. 10.7.3.11), on screen and in the Report.
+// Pile Designer (apps/pile-designer), PDHU (2026-12-22): the optional H-pile group uplift check (AASHTO LRFD 10th Ed. Art. 10.7.3.11), on screen and in the Report.
 //   1. a saved H-pile group with an uplift demand, no new field: no check, a note that it is off;
 //   2. "check group uplift" ticked in Group options: Module 11 shows the block and the single piles worked, the check NG at n x T_u; a group demand
 //      typed in: OK; the Report has the worked steps and the summary row; 0 console errors; no unresolved reference.
@@ -20,9 +20,9 @@ export async function openPile(saved) {
     if (f && fs.existsSync(f)) return r.fulfill({ path: f, contentType: /\.css$/.test(f) ? 'text/css' : 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
     if (/^https?:\/\/fonts\./.test(u)) return r.fulfill({ body: '', contentType: 'text/css' }); if (/cdn\.tailwindcss\.com/.test(u)) return r.fulfill({ body: '', contentType: 'application/javascript' }); return r.abort(); });
   const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errs.push('pageerror: ' + e.message.slice(0, 300)));
-  const src = fs.readFileSync(path.join(REPO, 'Pile Designer.html'), 'utf8'), KEY = src.match(/const STORAGE_KEY = "([^"]+)"/)[1];
+  const src = fs.readFileSync(path.join(REPO, 'apps/pile-designer/ui/library.js'), 'utf8'), KEY = src.match(/const STORAGE_KEY = "([^"]+)"/)[1];
   if (saved) await p.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__s')) { sessionStorage.setItem('__s', '1'); localStorage.setItem(k, v); } }, [KEY, JSON.stringify(saved)]);
-  await p.goto('file://' + path.join(REPO, 'Pile Designer.html'), { timeout: 60000 });
+  await p.goto('file://' + path.join(REPO, 'apps/pile-designer/index.html'), { timeout: 60000 });
   await p.waitForFunction(() => document.querySelector('.input-rail input[type=number]') && window.__pdSetOutTab, null, { timeout: 60000 }); await p.waitForTimeout(2500);
   const text = () => p.evaluate(() => document.body.innerText);
   const report = async () => { await p.evaluate(() => window.__pdSetOutTab('report')); await p.waitForSelector('#pd-report-tab .rp-doc .rp-step', { timeout: 120000 }); await p.waitForTimeout(3500);

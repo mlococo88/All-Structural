@@ -59,6 +59,9 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
   `Prestressed Bridge Design.html` (the old single-file app until 2026-11-28)
   and `psbeam.html` are redirect pages to it; the old app's last text is in
   the git history (pinned in `tests/engine/psbridge-source.mjs`).
+- Pile Designer is the folder app `apps/pile-designer/` (2026-12-31), its p-y solver
+  in `shared/py-engine.js`. `Pile Designer.html` (the old single-file app until then)
+  is a redirect page to it.
 - Steel Bridge Design is the folder app `apps/steel-bridge/` (2026-11-19). The
   old single-file app (GirderDetail; `Steel Bridge Design.html` until
   2026-11-19, `Steel Bridge Beam Modules.html` until 2026-10-22) is archived,
@@ -129,7 +132,9 @@ See `AUDIT.md` for the current inventory, known issues, and the work plan, and
   2026-11-19 is a redirect page to `apps/steel-bridge/index.html`;
   `Steel Bridge Beam Modules.html` is kept as a redirect page to the same;
   `Prestressed Bridge Design.html`, which since 2026-11-28 is a redirect page
-  to `apps/ps-bridge/index.html`, as is `psbeam.html`).
+  to `apps/ps-bridge/index.html`, as is `psbeam.html`;
+  `Pile Designer.html`, which since 2026-12-31 is a redirect page to
+  `apps/pile-designer/index.html`).
 
 ## 7a. Merging (engineer, 2026-12-03)
 

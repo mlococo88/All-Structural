@@ -51,7 +51,7 @@ const TOOLS = {
   // pile: knownErr (DECE, 2026-11-11): the test kit has no copy of the Tailwind CDN script (blocked: ERR_FAILED), and the tool's SVG
   // drawings log attribute errors (NaN, negative radius) while a field holds a value the sweep types that the drawing cannot use (a lone
   // "-", OD -1.5, wall 9.6 in); the same on origin/main. Counted and listed, not failed.
-  pile: { file: 'Pile Designer.html', tabs: TABS, wait: 4000, checks: 'pileChecks', knownErr: /net::ERR_FAILED|^Error: <\w+> attribute / },
+  pile: { file: 'apps/pile-designer/index.html', tabs: TABS, wait: 4000, checks: 'pileChecks', knownErr: /net::ERR_FAILED|^Error: <\w+> attribute / },
   rwall: { file: 'Retaining Wall Designer.html', tabs: '.itab[data-pane], .tab-bar .tab-btn', wait: 4000 },
   abut: { file: 'abutment_calculator.html', tabs: TABS, wait: 5000 },
   bsl: { file: 'Bridge Substructure Loading.html', tabs: '.itab[data-pane], #tab-bar .tab-btn', wait: 4000 },

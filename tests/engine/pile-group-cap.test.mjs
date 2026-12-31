@@ -1,32 +1,11 @@
-// Pile Designer.html, axial, group and cap review of 2026-12-31 (fixlog/Pile Designer.md, PDGB, PDLP, PDPD, PDKL, PDCF, PDMS, PDSG2, PDEM, PDAF):
-// one hand or limit case for each change. The page's main script runs in a vm context as in pile-calc-review.test.mjs.
+// Pile Designer (apps/pile-designer), axial, group and cap review of 2026-12-31 (fixlog/Pile Designer.md, PDGB, PDLP, PDPD, PDKL, PDCF, PDMS, PDSG2, PDEM, PDAF):
+// one hand or limit case for each change. The app's scripts run in Node (pile-source.mjs).
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { test, ROOT, loadShared } from './harness.mjs';
+import { test } from './harness.mjs';
+import { pilePage } from './pile-source.mjs';
 
 const NAMES = ['computeAll', 'computeCapDist', 'pupUpliftRow', 'pdgbCompRow', 'capOther', 'capPairNote', 'groupListed', 'groupLayTxt', 'mpMinSpacing', 'mpMinSpTxt', 'mergeSavedInputs', 'DEFAULT_INPUTS', 'checkNoFor', 'moduleForCheck'];
-function loadPage() {
-  const lines = fs.readFileSync(path.join(ROOT, 'Pile Designer.html'), 'utf8').split('\n');
-  let a = -1;
-  for (let j = 0; j < lines.length - 1; j++) if (lines[j].trim() === 'const {' && lines[j + 1].trim() === 'useState,') { a = j; break; }
-  assert.ok(a > 0, 'main script found');
-  let b = a; while (!/^\s*<\/script>/.test(lines[b])) b++;
-  const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? (() => '') : any(), apply: () => any(), construct: () => any() });
-  const store = {};
-  const React = new Proxy({ useState: v => [typeof v === 'function' ? v() : v, () => {}], useEffect() {}, useLayoutEffect() {}, useRef: v => ({ current: v }),
-    useMemo: f => f(), useCallback: f => f, useReducer: (r, v) => [v, () => {}], createElement: () => null, Fragment: 'F', forwardRef: f => f, memo: f => f,
-    createContext: v => ({ Provider: 'P', _v: v }), useContext: c => c && c._v }, { get: (t, k) => k in t ? t[k] : any() });
-  const ctx = loadShared('steps.js');
-  Object.assign(ctx, { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, React, ReactDOM: any(), THREE: any(), Plotly: any(),
-    document: any(), navigator: { userAgent: '' }, addEventListener() {}, removeEventListener() {}, location: { href: 'file:///x', search: '', hash: '' },
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
-    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
-  vm.runInContext(lines.slice(a, b).join('\n') + `\n;globalThis.__pd = { ${NAMES.join(', ')}, notes: () => LAST_LOAD_NOTES };`, ctx, { filename: 'Pile Designer.html' });
-  return ctx.__pd;
-}
-const P = loadPage(), D = P.DEFAULT_INPUTS;
+const P = pilePage(NAMES, 'notes: () => LAST_LOAD_NOTES'), D = P.DEFAULT_INPUTS;
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a} vs ${b}`);
 const J = o => JSON.parse(JSON.stringify(o)), run = (o, opts) => P.computeAll(J({ ...D, loadCases: [], ...o }), opts || { pyMmax: 5, Mbelow: 0 });
 const G = { nRows: 3, nCols: 3, nPiles: 9, s_in: 36 }, base = { ...D, groupEnable: true, groupNrows: 3, groupNcols: 3, groupSpacingIn: 36 };

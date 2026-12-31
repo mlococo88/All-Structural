@@ -463,6 +463,8 @@ Pile Designer's results for the piles the abutment calculator sent on `foundatio
 
 *Held while inputs are invalid (added 2026-11-12, PDNB).* While Pile Designer lists an input error (a negative, or zero where zero is meaningless, value in a dimension, strength, E, φ, K or similar field), "Send pile results" does not open the preview or publish: it says the results are withheld until the inputs are corrected. Valid inputs send exactly as before; the payload and schema are unchanged.
 
+*File name (2026-12-31, PDFA).* The app is `apps/pile-designer/index.html`; its payloads keep `producerFile:"Pile Designer.html"`, which is a redirect page to it.
+
 ```js
 { ...envelope, _schema:"bridge-pile-results", schemaVersion:1, producer:"Pile Designer", producerFile:"Pile Designer.html",
   project:{ name:<Pile Designer project name>, bridgeId },

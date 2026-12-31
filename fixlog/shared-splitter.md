@@ -11,3 +11,6 @@ No key of its own. Each page passes its key (`Pile Designer.html`: `pd_splitRati
 Smoke `tests/smoke/pile-layout.mjs` (keyboard, drag, limits, reset).
 ### Tools that load it
 `Pile Designer.html`.
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDFA: header comment names the folder app   [comment only]
+`Loaded by` now says `apps/pile-designer/index.html` (was `Pile Designer.html`). Tools that load it: that app.

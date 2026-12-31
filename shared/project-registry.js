@@ -214,7 +214,7 @@
       has: n => byName().m.has(n), item: () => undefined,
       get: () => null, save: no, duplicate: no, rename: no, remove: no };
   }
-  TOOLS.push({ tool: 'pile-designer', label: 'Pile Designer', name: 'Pile Designer', href: 'Pile%20Designer.html', key: 'micropile_lrfd_index_v1', view: pileView, sync: false, space: 2,
+  TOOLS.push({ tool: 'pile-designer', label: 'Pile Designer', name: 'Pile Designer', href: 'apps/pile-designer/index.html', def: 'apps/pile-designer/ui/library.js', key: 'micropile_lrfd_index_v1', view: pileView, sync: false, space: 2,
     toFile: r => ({ _type: 'micropile_lrfd_project', _version: 1, inputs: r.inputs, lpile: r.lpile && r.lpile.ok ? r.lpile : null }) });   // the tool's own (not used here: sync false)
   /* suiteView(storage) (BSS, 2026-11-06): the Bridge Suite's shared list (index.html, lldf.html, Prestressed Bridge Design.html; the
      bootstrap's bridgeSuite.v1.projects = { "<id>": { name, savedAt, slices, demands? } }, duplicate names allowed) by name, as the

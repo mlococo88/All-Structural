@@ -1,6 +1,6 @@
 # Pending: Pile Designer
 
-Open items, decisions for the engineer and notes from other chats for `Pile Designer.html`. Rules and format: [README.md](README.md).
+Open items, decisions for the engineer and notes from other chats for `apps/pile-designer/` (the file `Pile Designer.html` until 2026-12-31). Rules and format: [README.md](README.md).
 
 ## Engineer checks and decisions (moved from ENGINEER_CHECKS.md, 2026-12-28)
 

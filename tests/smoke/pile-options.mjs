@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, options of 2026-12-24 (PDMG, PDHW) and the case table (PDRC), on screen and in the Report.
+// Pile Designer (apps/pile-designer), options of 2026-12-24 (PDMG, PDHW) and the case table (PDRC), on screen and in the Report.
 //   micropile: "Marginal ground" ticked: Modules 01, 09 and 11 and the Report use and show 0.80 x the table factor; saved with the project; a changed
 //     resistance factor clears the "Run all cases" table;
 //   H-pile: "Add the pile's own weight" ticked: Module 01, Module 11, the figure, the case table and the Report use STL + gamma_DC W; off: field not written.

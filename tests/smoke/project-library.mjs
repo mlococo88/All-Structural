@@ -271,7 +271,7 @@ export const TOOLS = {
     // Pile Designer (STDS-P, 2026-11-06): its list is IndexedDB (tests/smoke/pile-library.mjs tests it); used by github-sync-tools.mjs and
     // home-projects.mjs. Results: the autosaved inputs and LPILE import (the GitHub copy carries no title-block change); save = the
     // standard Save as; names: the tool's in-memory copy of the IndexedDB records.
-    file: 'Pile Designer.html', list: null, auto: 'micropile_lrfd_inputs_v1', noRun: true,
+    file: 'apps/pile-designer/index.html', list: null, auto: 'micropile_lrfd_inputs_v1', noRun: true,
     errOk: /^Failed to load resource: net::ERR_FAILED$/,   // cdn.tailwindcss.com is not in the test kit (tests/libs): the same error on main
     ready: async p => { await p.waitForFunction(() => document.querySelector('.input-rail input[type=number]') && window.SharedProjectsUI && SharedProjectsUI.bars && SharedProjectsUI.bars[0], null, { timeout: 60000 }); await p.waitForTimeout(800); },
     results: async p => { await p.waitForTimeout(1200); return p.evaluate(() => ({ inputs: JSON.parse(localStorage.getItem('micropile_lrfd_inputs_v1') || 'null'), out: (document.querySelector('main') || document.body).innerText.length > 0 })); },

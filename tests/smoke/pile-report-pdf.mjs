@@ -41,7 +41,7 @@ for (const type of TYPES) {
     const p = await ctx.newPage(), errs = [];
     p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
     p.on('pageerror', e => errs.push('pageerror: ' + e.message.slice(0, 300)));
-    await p.goto('file://' + path.join(REPO, 'Pile Designer.html'), { timeout: 60000 });
+    await p.goto('file://' + path.join(REPO, 'apps/pile-designer/index.html'), { timeout: 60000 });
     await p.waitForFunction(() => document.querySelector('.input-rail input[type=number]') && window.__pdSetOutTab, null, { timeout: 60000 });
     await p.waitForTimeout(2500);
     if (type !== 'micropile') { await p.click(`button:text-is("${LABEL[type]}")`); await p.waitForTimeout(2500); }

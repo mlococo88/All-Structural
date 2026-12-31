@@ -244,3 +244,7 @@
 - **Before:** no row. **After:** a row like the others: link `apps/steel-connection/index.html`, name "Steel Connection Design", hint "Shear and moment, in development", log button `data-log="steel-connection"`, search words "shear tab", "double angle", "end plate" and others.
 - **Check case:** type "doubler" in the filter: only this tool is left. Its log button opens `pending/steel-connection.md`.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool stconn`.
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — Pile Designer: card opens the folder app (PDFA)   [navigation only]
+- **Where:** `tools.html`, the Pile Designer row. **Before:** `href="Pile%20Designer.html"`, `data-log="Pile Designer"`. **After:** `href="apps/pile-designer/index.html"`, `data-log="pile-designer"`.
+- **Check case:** the card opens the app; its log button opens `pending/pile-designer.md`. **How verified:** `tests/smoke/home-page.mjs`.

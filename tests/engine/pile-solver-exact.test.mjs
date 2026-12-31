@@ -1,28 +1,13 @@
-// Pile Designer.html, PDSP (2026-12-31): the faster bookkeeping of the p-y solver gives the same numbers, bit for bit.
+// Pile Designer (apps/pile-designer), PDSP (2026-12-31): the faster bookkeeping of the p-y solver gives the same numbers, bit for bit.
 //   pyDense passes over the rows that are zero in the column (and takes the band from the caller): against the plain elimination with partial
 //   pivoting, on systems shaped as the finite-difference systems and on full ones; reesePuTheory with the angle terms kept: against the
 //   formula written out; iabNonlinearSolve keeps its last results: the same as a new solve, another one when an input of the solve changes.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { test, ROOT, loadShared } from './harness.mjs';
+import { test } from './harness.mjs';
+import { pilePage } from './pile-source.mjs';
 
-const FILE = path.join(ROOT, 'Pile Designer.html');
 const NAMES = ['pyDense', 'reesePuTheory', 'iabNonlinearSolve', 'iabNonlinearSolveRun', 'iabLayeredSoilAt', 'IAB_SECTIONS', 'MASSDOT_IAB', 'solvePyPile', 'fmt', 'latFmt'];
-function loadPage() {
-  const lines = fs.readFileSync(FILE, 'utf8').split('\n');
-  let a = -1; for (let j = 0; j < lines.length - 1; j++) if (lines[j].trim() === 'const {' && lines[j + 1].trim() === 'useState,') { a = j; break; }
-  assert.ok(a > 0, 'main script found'); let b = a; while (!/^\s*<\/script>/.test(lines[b])) b++;
-  const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? (() => '') : any(), apply: () => any(), construct: () => any() });
-  const React = new Proxy({ createContext: v => ({ Provider: 'P', _v: v }), createElement: () => null, memo: f => f, forwardRef: f => f }, { get: (t, k) => k in t ? t[k] : any() });
-  const ctx = loadShared('steps.js');
-  Object.assign(ctx, { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, React, ReactDOM: any(), THREE: any(), Plotly: any(), document: any(), navigator: { userAgent: '' }, addEventListener() {}, removeEventListener() {},
-    location: { href: 'file:///x', search: '', hash: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
-  vm.runInContext(lines.slice(a, b).join('\n') + `\n;globalThis.__pd = { ${NAMES.join(', ')} };`, ctx, { filename: FILE });
-  return ctx.__pd;
-}
-const P = loadPage(), same = (x, y, m) => { assert.equal(x.length, y.length, m); for (let i = 0; i < x.length; i++) assert.ok(Object.is(x[i], y[i]) || (x[i] === 0 && y[i] === 0), `${m}: [${i}] ${x[i]} vs ${y[i]}`); };
+const P = pilePage(NAMES), same = (x, y, m) => { assert.equal(x.length, y.length, m); for (let i = 0; i < x.length; i++) assert.ok(Object.is(x[i], y[i]) || (x[i] === 0 && y[i] === 0), `${m}: [${i}] ${x[i]} vs ${y[i]}`); };
 let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 
 /* the plain elimination: every row and column */

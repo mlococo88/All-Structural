@@ -1,33 +1,13 @@
-// Pile Designer.html, PD-2 (engineer decision 2026-12-13): HP_AISC index 13 is the AISC h/t_w (it held the warping statical
+// Pile Designer (apps/pile-designer), PD-2 (engineer decision 2026-12-13): HP_AISC index 13 is the AISC h/t_w (it held the warping statical
 // moment W_no). AASHTO LRFD 10th Ed. Art. 6.9.4.2.1 / Table 6.9.4.2.1-1 (web lambda_r = 1.49 sqrt(E/F_y)) and 6.9.4.2.2 (A_eff).
 // Pins the fix log's check cases (fixlog/Pile Designer.md, PD-2): soil-braced pile, F_cr = F_y = 50 ksi, P_n = F_y A_eff.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
-import { test, ROOT, loadShared } from './harness.mjs';
+import { test, ROOT } from './harness.mjs';
+import { pilePage } from './pile-source.mjs';
 
-const FILE = path.join(ROOT, 'Pile Designer.html');
-function loadPage() {
-  const lines = fs.readFileSync(FILE, 'utf8').split('\n');
-  let a = -1;
-  for (let j = 0; j < lines.length - 1; j++) if (lines[j].trim() === 'const {' && lines[j + 1].trim() === 'useState,') { a = j; break; }
-  assert.ok(a > 0, 'main script found');
-  let b = a; while (!/^\s*<\/script>/.test(lines[b])) b++;
-  const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? (() => '') : any(), apply: () => any(), construct: () => any() });
-  const store = {};
-  const React = new Proxy({ useState: v => [typeof v === 'function' ? v() : v, () => {}], useEffect() {}, useLayoutEffect() {}, useRef: v => ({ current: v }),
-    useMemo: f => f(), useCallback: f => f, useReducer: (r, v) => [v, () => {}], createElement: () => null, Fragment: 'F', forwardRef: f => f, memo: f => f,
-    createContext: v => ({ Provider: 'P', _v: v }), useContext: c => c && c._v }, { get: (t, k) => k in t ? t[k] : any() });
-  const ctx = loadShared('steps.js');
-  Object.assign(ctx, { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, React, ReactDOM: any(), THREE: any(), Plotly: any(),
-    document: any(), navigator: { userAgent: '' }, addEventListener() {}, removeEventListener() {}, location: { href: 'file:///x', search: '', hash: '' },
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
-    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
-  vm.runInContext(lines.slice(a, b).join('\n') + '\n;globalThis.__pd = { HP_AISC, hpileSection, hpileAeff };', ctx, { filename: FILE });
-  return ctx.__pd;
-}
-const P = loadPage();
+const P = pilePage(['HP_AISC', 'hpileSection', 'hpileAeff']);
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a} vs ${b}`);
 const sec = k => { const T = P.HP_AISC[k]; return P.hpileSection({ d: T[1], bf: T[2], tf: T[3], tw: T[4], Fy: 50, E: 29000, shape: k }); };
 

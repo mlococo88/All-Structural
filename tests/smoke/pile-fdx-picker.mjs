@@ -22,7 +22,7 @@ import { openPage, REPO, diff } from '../lib.mjs';
 import { makeGitHubMock } from '../engine/gh-mock.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const REF = arg('a', 'origin/main'), FILE = path.join(REPO, 'Pile Designer.html'), SHOTS = process.env.PICK_SHOTS || '';
+const REF = arg('a', 'origin/main'), APP = 'apps/pile-designer', FILE = path.join(REPO, APP, 'index.html'), SHOTS = process.env.PICK_SHOTS || '';
 let fails = 0; const ok = async (m, f) => { try { await f(); console.log('  ok   ' + m); } catch (e) { fails++; console.log('  FAIL ' + m + ': ' + String(e.message).slice(0, 600)); } };
 
 const NS = 'bridgeSuite.v1.foundationLoads';
@@ -54,10 +54,11 @@ async function session(file, ls, fn, vw = 1400) { const o = await openPage(file,
 
 // main's tree (only what the page loads) in a temporary folder, removed at the end
 const sha = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', REF], { encoding: 'utf8' }).trim();
+const OLD = !execFileSync('git', ['-C', REPO, 'ls-tree', sha, APP], { encoding: 'utf8' });   // PDFA (2026-12-31): main before the folder app
 const MDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pdpk-main-'));
 try {
-  execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} "Pile Designer.html" shared | tar -x -C "${MDIR}"`]);
-  const MFILE = path.join(MDIR, 'Pile Designer.html');
+  execFileSync('sh', ['-c', `git -C "${REPO}" archive ${sha} "${OLD ? 'Pile Designer.html' : APP}" shared | tar -x -C "${MDIR}"`]);
+  const MFILE = path.join(MDIR, OLD ? 'Pile Designer.html' : APP + '/index.html');
 
   // 1-2: picker, default, older flag, apply a copy
   await session(FILE, COPIES, async p => {

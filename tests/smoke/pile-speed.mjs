@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, PDSP (2026-12-31): what the page no longer does at every input change, and that nothing is missing when it is needed.
+// Pile Designer (apps/pile-designer), PDSP (2026-12-31): what the page no longer does at every input change, and that nothing is missing when it is needed.
 //   1. micropile: no hidden print report and no chart drawn on a hidden tab; a chart is drawn when its tab is shown, again after an input change, and
 //      one that changed while hidden shows the new values when its tab is back; the Report has its input tables and its charts as images;
 //   2. Ctrl+P (beforeprint) from the Summary prints the whole Report, and the page is as before afterwards; the same text as the Report tab prints;
