@@ -35,6 +35,13 @@ Decisions for the engineer (not clear errors):
 - RVW-36 AASHTO, spread footing: with a net upward vertical load (ΣV ≤ 0, large water uplift) the bearing pressure is set to 0 and the bearing check passes. Other checks fail in that state. Suggested: say "no contact" and FAIL, as for a resultant off the base. Found in the review RVTS, 2026-12-23.
 - RVW-37 Rebar tab, "Least clear distance between bars": 1.5d_b ≥ 1.5 in is the AASHTO rule (Art. 5.10.3.1.1) and is shown in ACI mode too. ACI 318-19 §25.2.1 is the largest of 1 in, d_b and (4/3)d_agg. The tool has no input for the aggregate size: add one, or state 1 in aggregate? Found in the review RVTS, 2026-12-23.
 - RVW-38 Quantities: the concrete of the shear key is not in the concrete volume. Found in the review RVTS, 2026-12-23.
+- RVW-39 Mass-concrete gravity wall and cantilever wall, AASHTO Extreme Event I: the bearing check counts the live-load surcharge on the back (and the reactions on top) with γ_EQ, even where that weight reduces the pressure by moving the resultant back. Without it the pressure is up to 29 % larger in the cases tried (H 12 ft, k_h 0.15, γ_EQ 1: 4866 against 3764 psf; at γ_EQ 0.5 up to 10 %). The block wall takes the larger of the two. Suggested: the same for these walls. Found while building PMBW, 2026-12-31.
+- PMBW, 2026-12-31, prefabricated modular block wall, to confirm against the Specifications (the AASHTO text was not available here; the rules come from two manufacturers' design manuals):
+  - PMBW-1 Art. 3.11.5.9: the limit of 34° on φ_f of granular backfill without tests (the tool warns above 34°).
+  - PMBW-2 Art. 11.11.4.1 (stability checked at every joint) and the eccentricity limit 0.45b used there (Art. 11.6.3.3, base on rock).
+  - PMBW-3 Soil on the steps behind the pressure plane is left out. Published Example 1 counts it (983 against 245 lb/ft); counting it would help sliding and eccentricity.
+  - PMBW-4 Extreme Event I keeps the vertical part of the thrust for block walls; the mass-concrete wall neglects it.
+  - PMBW-5 No published ACI / IBC (factor of safety) example was compared, only the two AASHTO ones and hand calculations.
 
 Graphics and drawings:
 - RVW-27 Drawing content to consider: drainage, joints and waterstop details; F1 and F2 at full footing width; larger text and scale; subscripts (H_S, D_F).
