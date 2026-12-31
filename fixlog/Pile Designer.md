@@ -23428,3 +23428,668 @@ Engineer, 2026-12-24: "go with your recommendations on all three" (the two quest
 - **To re-apply:** `<script src="shared/fraction-input.js"></script>` in the head, before the tool's own scripts (right after `shared/popout.js` where the page loads it).
 - This page redraws a field shortly after a key: without the hold in the script (`hold()`), `1 3/4` came out as 13/4 = 3.25.
 - No formula, factor, unit or saved format changed (governing provision: none, data entry). **Check:** type `1 3/4` in a dimension field and press Tab: it shows 1.75. Tests: `tests/smoke/fraction-entry.mjs`, `tests/engine/shared-fraction-input.test.mjs`. The script itself: `fixlog/shared-fraction-input.md`.
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i ([#2326](https://github.com/mlococo88/All-Structural/pull/2326)) — Lateral analysis: linear estimate, scour ground line, fixity layer, LPILE soil read-out
+
+Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes, with the scour default proposed there). Provisions are AASHTO LRFD 10th Ed.; FHWA GEC 9 is FHWA-HIF-18-031. Tests: `tests/engine/pile-lateral-basis.test.mjs`, `tests/smoke/pile-lateral-basis.mjs`. Results of a project on the p-y analysis without scour do not change (one new note for a group with p-multiplier 1.00).
+
+**PDLE — "Linear estimate": the checks use the moment it calculates**   [calc change] [MORE conservative in most cases]
+- **Where:** `solveLateral`, `linSolve` / `solved` / `analysisDepth` / `linEIft` (App), `rOptsFor` (`pyMmax`, `linear`), `runAllCases` (`useLin`), `belowTipDemand`, `caseBasisNote`, `linNote`.
+- **Before:** the checks used the typed M_max (default 17.5 kip·ft); the calculated one needed the button "Use … as Mmax". "Run all cases" gave every row the typed moment and no deflection, so each service row passed. The solution started at grade: the deflection was the one at grade, a fixed head sat at grade whatever the stickup, the head moment of the load case and K_θ were left out. An H-pile was solved with the EI of the micropile casing. The uncased check never read the linear profile (`Array.isArray` of a Float64Array is false) and used the moment at the tip.
+- **After:** M_max, V_max, the head deflection and the moment below the casing tip of the linear solution go into the checks. Each case is solved at its own V and M_head. The model starts at the pile head (ghost nodes: free, spring or fixed head), uses the H-pile's own EI about the selected axis, and runs 10 characteristic lengths of the soil at the scour line, not below the toe. The first soil node counts for the part of it below the ground line. Not in it: P-Δ, soil yielding, group p-multipliers (stated in Module 02, the case table, the report and the hand-off).
+- **Typed M_max:** a service row is "not checked" instead of PASS, because a typed moment gives no deflection. The case table says that the same moment is used in every case, and says so when no service case is listed.
+- **Provision:** 10.7.2.4 (lateral analysis of piles), 10.5.2.1 (service limit state deflection); beam on elastic foundation, closed forms of Hetényi.
+- **Check case:** HP12×53 strong axis, EI = 29000(393.0)/144 = 79,146 kip·ft², clay k_h 150 kip/ft², fixed head, V 20 kip, P 100 kip. λ = (150/(4 × 79146))^¼ = 0.1475 /ft. M = V/(2λ) = 20/0.2951 = **67.8 kip·ft** (tool 67.77); y_0 = Vλ/k = 20(0.1475)/150 = 0.0197 ft = **0.236 in** (tool 0.236). M used by the checks: **17.5 → 67.8 kip·ft**; combined ratio **0.25 → 0.43**.
+
+**PDSL — design scour lowers the ground line of the lateral analysis**   [calc change, only with a design scour] [MORE conservative]
+- **Where:** `scourDatumFt`, `scourNote`; `buildPySetup` (`zGL`); `subgradeAt` / `solveLateral` (`datum`); check box "Local scour only: keep the overburden in the lateral analysis" under the scour depth (`scourKeepOB`, saved only when set).
+- **Before:** the springs above the scour depth were removed, but the soil below kept the depth and overburden of the original grade. **After:** the layers above the scour line are dropped and the depths of the p-y curves (and n_h z) start at the scour line. Box ticked: as before, for a narrow local scour hole.
+- **Provision:** 2.6.4.4.2 (streambed material above the total scour line is taken as removed), 10.7.3.6; GEC 9 Sec. 6.7.5.
+- **Check case:** HP12×53, sand φ 32°, k 60 pci, γ 60 pcf, scour 10 ft, embedment 70 ft, P 100 kip. It has to equal the same pile with a 10 ft stickup and 60 ft of embedment. Free head, V 5 kip: **60.2 → 80.0 kip·ft** (stickup model 80.0). Fixed head, V 10 kip: **74.5 → 99.3 kip·ft** (stickup model 99.3).
+- Not changed: the axial resistance (no side resistance above the scour line, as before; C_N of the SPT method stays at the overburden of the boring), the integral-abutment mode.
+- Also: soil above the first layer top (a profile that does not start at 0) takes the first layer; before, the last one.
+
+**PDSL — Davisson depth to fixity: the soil at the scour line**   [calc change, only with scour or an added unsupported length] [either way]
+- **Where:** `computeAll`, Module 10 (`zBr`, `bklLyr`, `soilLayerAt`). **Before:** the top layer, also when the scour removes it. **After:** the layer at the depth where the soil starts to brace the pile, named in the module and the report.
+- **Provision:** 10.7.3.13.4, Eqs. C10.7.3.13.4-1 and -2.
+- **Check case:** HP14×89, scour 10 ft through dense sand (n_h 100) onto soft clay S_u 0.40 ksf: E_s = 0.465(0.40)(144) = 26.8 kip/ft² instead of n_h: φP_n **280 → 196 kip**, KL/r 118 → 142 (> 120, not satisfied).
+
+**PDLS — "Update app inputs to match LPILE run": the soil strengths are read too**   [calc change on that button] [either way]
+- **Where:** `extractLpileInputs` (`soilFull`), `lpMapLayers`, `parseLP13O(text, soilOnly)`, `syncAllLpileFields`. **Before:** only the type and top of each layer were set; every strength fell back to a default (s_u 1000 psf, φ 32°, 120 pcf), and the depth was counted from the pile head. **After:** unit weight, strength, k and ε50 of the report, depth from the ground surface. When they can't be read, or a layer has a model this tool lacks, the soil is not changed and the panel says so. The rows it sets are listed under the button.
+- The LPILE file import had a related fault: a skipped layer moved every layer below it up. Fixed in `lpMapLayers`.
+- **Check case:** soft clay s_u 400 psf, P 60 kip, V 4 kip: M 37.3 kip·ft. After the button: before **24.0** (s_u 1000), now **37.3 kip·ft**.
+
+**PDE5 — ε50 when the LPILE file has 0**   [calc change on import] [MORE conservative for soft clay]
+- **Where:** `eps50Default`, `parseLP12D`, `parseLP13O`. **Before:** 0.005 for every clay (0.01 for soft clay in the .lp12d reader). **After:** 0.02 for s_u < 500 psf, 0.01 < 1000, 0.007 < 2000, 0.005 < 4000, else 0.004, with the value stated in the import list.
+- **Provision:** Matlock (1970), Reese et al. (1975); GEC 9 Table A-2 for stiff clays (0.007, 0.005, 0.004) and its example with 0.02 for s_u 300 psf.
+- **Check case:** s_u 400 psf, D 12 in: y_50 = 2.5 ε50 D = 2.5(0.005)(12) = 0.15 in → 2.5(0.02)(12) = 0.60 in.
+
+**PDPW — note for a close group solved with p-multiplier 1.00**   [message only]
+- `computeAll`: a group with s/B < 8, p-y analysis, automatic row factors off and the p-multiplier at 1.00 gets a note with the row factors of 10.7.2.4. Example: 3B: 0.80, 0.40, 0.30.
+
+- **Saved data:** one optional field, `scourKeepOB`. `pdaRev` 10 marks that the load notes for older projects (linear estimate, scour, typed M_max with service cases) were shown. Hand-off `bridgeSuite.v1` pile results: `py.source` can be `"linear"`, `checks.pass` can be `null` (HANDOFF.md §4.10); both receivers read neither as an error.
+- **How verified:** the hand cases above in Node and on the live page; the full result object of ten p-y and typed-M_max cases against the version before (p-y: identical but for the new note and labels); the pile engine and smoke tests.
+- **Other copies:** none.
+- **Exact code** (`git diff -U0`; "-" before, "+" after):
+
+```diff
+@@ -1474,0 +1475,2 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
++    if(I.lateralSource==='solver') out.warn.push('The per-case moments and deflections are from the linear estimate (no axial load effect, no soil yielding, no group p-multipliers), not from the p-y analysis.');   // PDLE
++    if(I.lateralSource==='input') out.warn.push('The per-case moment is the typed M_max ('+rn(I.Mmax,1)+' kip-ft), the same in every case.');
+@@ -1478 +1480 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        py:{ source:py? 'p-y' : 'entered', ok:!x.noConv && isNum(x.Mmax), Mmax:rn(x.Mmax), zMmax:rn(x.zMmax), y0:rn(x.y0,4), rot0:rn(x.rot0,6), zFix:rn(x.zFix),
++        py:{ source:py? 'p-y' : I.lateralSource==='solver'? 'linear' : 'entered', ok:!x.noConv && isNum(x.Mmax), Mmax:rn(x.Mmax), zMmax:rn(x.zMmax), y0:rn(x.y0,4), rot0:rn(x.rot0,6), zFix:rn(x.zFix),
+@@ -1480 +1482 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
+-        checks:{ geo:rn(x.geoR,4), flex:rn(x.flexR,4), comb:rn(x.combR,4), buck:rn(x.buckR,4), ten:rn(x.tenR,4), svc:rn(x.svcR,4), pass:!!x.pass } }); });
++        checks:{ geo:rn(x.geoR,4), flex:rn(x.flexR,4), comb:rn(x.combR,4), buck:rn(x.buckR,4), ten:rn(x.tenR,4), svc:rn(x.svcR,4), pass:x.pass==null? null : !!x.pass } }); });   // PDLE: null = not checked
+@@ -1509,0 +1512 @@ function pileProjShareValues(I){ var v={}; PILE_PROJ_MAP.forEach(function(m){ va
++        (I.lateralSource==='solver'? 'Per-case lateral results are from the linear estimate (py.source "linear"); the p-y wording below does not apply to them. ' : I.lateralSource==='input'? 'The per-case M_max is the typed value (py.source "entered"); the p-y wording below does not apply to it. ' : '')+   // PDLE
+@@ -4481 +4484 @@ function belowTipDemand(I, pyR, solved, lp) {
+-  if (solved && Array.isArray(solved.M) && solved.M.length && solved.dz > 0) {
++  if (solved && solved.M && solved.M.length && solved.dz > 0) {   // PDLE: solved.M is a Float64Array (Array.isArray was never true: the tip moment was used)
+@@ -4483 +4486 @@ function belowTipDemand(I, pyR, solved, lp) {
+-    const i0 = Math.min(Math.max(Math.round(tipBelow / solved.dz), 0), solved.M.length - 1);
++    const i0 = Math.min(Math.max(Math.round((tipBelow - (solved.z ? solved.z[0] : 0)) / solved.dz), 0), solved.M.length - 1);
+@@ -4746 +4749,2 @@ function computeAll(I, opts = {}) {
+-  // that mode is active (opts.pyMmax); otherwise the input (LPILE) value.
++  // that mode is active (opts.pyMmax), and the linear estimate's in that mode (PDLE, 2026-12-31;
++  // before: the typed Mmax was used there); otherwise the input (LPILE) value.
+@@ -4749 +4753 @@ function computeAll(I, opts = {}) {
+-  R.MmaxSource = (opts.pyMmax != null && isFinite(opts.pyMmax)) ? "py" : (I.lateralSource === "input" ? "input" : "linear");
++  R.MmaxSource = I.lateralSource === "solver" ? "linear" : (opts.pyMmax != null && isFinite(opts.pyMmax)) ? "py" : (I.lateralSource === "input" ? "input" : "linear");   // PDLE: pyMmax also carries the linear estimate's moment
+@@ -4753,0 +4758,7 @@ function computeAll(I, opts = {}) {
++  R.linear = opts.linear || null;   // PDLE: the linear estimate's own results (display and report)
++  // PDPW (2026-12-31): pile group solved with no group reduction of the p-y curves (AASHTO LRFD 10th Ed. 10.7.2.4)
++  if (I.groupEnable && I.pileType !== "iab" && I.lateralSource === "py" && !groupPmAutoOn(I) && (I.pyPM || 1) > 0.999) {
++    const pt = groupPmTable(I);
++    if (pt.s_dia < 8 && pt.rows.some(q => q.fm < 0.995)) inputNotes.push("Pile group at " + fmt(pt.s_dia, 1) + "B: the p-y analysis uses the p-multiplier 1.00, so the moment and deflection are those of a single pile. The group p-multipliers here are "
++      + pt.rows.slice(0, 4).map(q => fmt(q.fm, 2)).join(", ") + (pt.rows.length > 4 ? ", \u2026" : "") + " (row 1 first; AASHTO LRFD 10th Ed. 10.7.2.4). Tick \"Apply group p-multipliers automatically\" in Module 02, or enter your own p-multiplier.");
++  }
+@@ -5286 +5297 @@ function computeAll(I, opts = {}) {
+-  let bklSoilIsSand, bklStiff, bklSoilSrc, bklSu = null, bklKhLayer = null;
++  let bklSoilIsSand, bklStiff, bklSoilSrc, bklSu = null, bklKhLayer = null, bklLyr = "top layer";
+@@ -5289 +5300,5 @@ function computeAll(I, opts = {}) {
+-    const top = [...bklLayers].sort((a, b) => (a.topDepth || 0) - (b.topDepth || 0))[0];
++    // PDSL (2026-12-31): the layer that starts to brace the pile: at the design scour, or at the bottom of an added unsupported length below grade.
++    // Before: always the top layer, also when the scour removes it.
++    const zBr = Math.max(I.scourDepth || 0, (I.LuFree || 0) - Math.max(I.solverFree || 0, 0), 0);
++    const top = soilLayerAt(bklLayers, zBr);
++    bklLyr = zBr > 0 ? "layer at " + fmt(zBr, 1) + " ft below grade" : "top layer";
+@@ -5292 +5307 @@ function computeAll(I, opts = {}) {
+-    bklSoilSrc = "layered profile (top layer: " + (top.type || "sand") + ")";
++    bklSoilSrc = "layered profile (" + bklLyr + ": " + (top.type || "sand") + ")";
+@@ -5303,2 +5318,2 @@ function computeAll(I, opts = {}) {
+-      bklSoilSrc += " \u2014 \u26a0 top layer has no " + (bklSoilIsSand ? "n_h" : "k_h") + "; default " + bklStiff + " used";
+-      inputNotes.push("Davisson fixity: the top soil layer has no " + (bklSoilIsSand ? "n_h" : "k_h") + " value, so the default " + (bklSoilIsSand ? "n_h = 60" : "k_h = 150") + " was used. Re-enter it in the soil profile if the buckling check matters.");
++      bklSoilSrc += " \u2014 \u26a0 " + bklLyr + " has no " + (bklSoilIsSand ? "n_h" : "k_h") + "; default " + bklStiff + " used";
++      inputNotes.push("Davisson fixity: the " + bklLyr + " of the soil profile has no " + (bklSoilIsSand ? "n_h" : "k_h") + " value, so the default " + (bklSoilIsSand ? "n_h = 60" : "k_h = 150") + " was used. Re-enter it in the soil profile if the buckling check matters.");
+@@ -5600 +5615 @@ function computeAll(I, opts = {}) {
+-    bklSoilSrc,
++    bklSoilSrc, bklLyr,
+@@ -6765 +6780 @@ function gaussSolve(A, b, N) {
+-function subgradeAt(d, layers, fallback) {
++function subgradeAt(d, layers, fallback, datum = 0) {   // PDSL: datum = the depth n_h z starts from
+@@ -6767 +6782 @@ function subgradeAt(d, layers, fallback) {
+-    return fallback.soilType === "cohesionless" ? fallback.nh * d : fallback.kh;
++    return fallback.soilType === "cohesionless" ? fallback.nh * Math.max(d - datum, 0) : fallback.kh;
+@@ -6774 +6789,29 @@ function subgradeAt(d, layers, fallback) {
+-  return L.type === "sand" ? (L.nh || 0) * d : L.kh || 0;
++  return L.type === "sand" ? (L.nh || 0) * Math.max(d - datum, 0) : L.kh || 0;
++}
++// PDSL (2026-12-31): the soil layer at depth d below the original grade (the top layer above every layer top)
++function soilLayerAt(layers, d) {
++  const s = [...layers].sort((a, b) => (a.topDepth || 0) - (b.topDepth || 0));
++  let L = s[0];
++  for (const t of s) { if ((t.topDepth || 0) <= d + 1e-9) L = t; else break; }
++  return L;
++}
++// PDSL: the toe below grade (ft), as the p-y model has it: H-pile = the embedded length; micropile = casing + bond below the head, less the stickup
++function pileToeFt(I) {
++  const e = I.solverFree || 0;
++  return (I.pileType === "hpile" ? Math.max(Math.max(I.solverLembed || 30, 5) + e, 5) : Math.max((I.Lcased - I.Lplunge) + I.LbProvided, I.Lcased + 1)) - e;
++}
++// PDSL: with a design scour the ground line is lowered to the scour depth (soil depths and overburden start there), unless the saved box keeps the
++// overburden (narrow local scour). Returns the depth of the ground line below the original grade (ft).
++function scourDatumFt(I) { return I.scourKeepOB ? 0 : Math.max(I.scourDepth || 0, 0); }
++function scourNote(I) {
++  const s = Math.max(I.scourDepth || 0, 0);
++  if (!(s > 0) || I.pileType === "iab") return "";
++  if (I.lateralSource === "input") return "Design scour " + fmt(s, 1) + " ft: the typed M_max has to come from an LPILE model with the ground line at the scour depth.";
++  return "Design scour " + fmt(s, 1) + " ft: " + (I.scourKeepOB
++    ? "the soil above the scour line gives no resistance, but the soil depths and overburden below it are still measured from the original grade (box ticked: narrow local scour hole)."
++    : "the ground line of the lateral analysis is lowered to the scour depth. The soil above it is taken as removed: it gives no resistance, and the soil depths and overburden below are measured from the scour line (AASHTO LRFD 10th Ed. 2.6.4.4.2; FHWA-HIF-18-031 Sec. 6.7.5).");
++}
++// PDLE: the assumptions of the linear estimate (Module 02 and the report)
++function linNote(I) {
++  return "Linear estimate: beam on linear springs (" + (I.solverLayered ? "n_h z or k_h of each layer" : I.solverSoil === "cohesionless" ? "n_h z" : "k_h") + "), elastic section. Its maximum moment and head deflection go into the checks. Not in it: the axial load (P-\u0394), soil yielding"
++    + (I.groupEnable ? ", and the group p-multipliers (the pile is solved as a single pile)" : "") + ". It is for preliminary sizing: use the p-y analysis or LPILE for the final design.";
+@@ -6778,0 +6822,2 @@ function solveLateral({
++  Mh = 0,       // PDLE: applied moment at the pile head (kip-ft), same sense as P*e
++  Krot = 0,     // PDLE: rotational spring at a free head (kip-ft/rad)
+@@ -6788 +6833,2 @@ function solveLateral({
+-  scour = 0   // PDA-D12: no subgrade reaction above this depth below the mudline (ft)
++  scour = 0,   // PDA-D12: no subgrade reaction above this depth below the mudline (ft)
++  datum = 0    // PDSL: depth below the original grade that n_h z is measured from (the scour line, or 0)
+@@ -6790 +6836,3 @@ function solveLateral({
+-  // All units: kip, ft.  z = 0 at mudline, increasing downward (embedded only).
++  // All units: kip, ft.  z = 0 at mudline, increasing downward. PDLE (2026-12-31): the model starts at the PILE HEAD (z = -e; a buried head
++  // e < 0 starts below grade), so the head deflection, the case's head moment and a head fixed above grade are in the solution. Before: it started
++  // at grade with M0 = P*e, so y0 was the deflection at grade and a fixed head sat at grade whatever the stickup.
+@@ -6796,4 +6844,5 @@ function solveLateral({
+-  //   "free"  : free-head — mudline M(0)=P*e (applied moment from stickup), V(0)=P.
+-  //   "fixed" : fixed/guided head — head rotation = 0 (slope 0), V(0)=P.
+-  // Tip BCs (long pile): M=0, V=0.
+-  const dz = Lembed / n,
++  //   "free"  : free-head — M = Mh + Krot*y' at the head, V = P.
++  //   "fixed" : fixed/guided head — head rotation = 0 (slope 0), V = P.
++  // Tip BCs: M=0, V=0.
++  const zHead = -(e || 0);
++  const dz = (Lembed - zHead) / n,
+@@ -6803 +6852 @@ function solveLateral({
+-  }, (_, i) => i * dz);
++  }, (_, i) => zHead + i * dz);
+@@ -6809 +6858,3 @@ function solveLateral({
+-  const kArr = z.map(d => (scour > 0 && d < scour) ? 0 : subgradeAt(d, layers, fallback));   // PDA-D12
++  // PDA-D12, PDSL: no reaction above the ground line / scour line; the node whose length straddles that line counts for the part of it below
++  const zSoil = Math.max(scour, 0);
++  const kArr = z.map(d => { const w = zHead >= zSoil ? 1 : Math.min(Math.max((d + dz / 2 - zSoil) / dz, 0), 1); return w > 0 ? w * subgradeAt(Math.max(d, zSoil), layers, fallback, datum) : 0; });
+@@ -6836,30 +6887,15 @@ function solveLateral({
+-
+-  if (headFixity === "fixed") {
+-    // Fixed/guided head: slope y'(0)=0 ; shear V(0)=P (= -EI y''').
+-    // y'(0)=0 (central/forward): (-3y0+4y1-y2)/(2dz)=0 -> 3y0 -4y1 + y2 = 0
+-    A[0][0] = 3;
+-    A[0][1] = -4;
+-    A[0][2] = 1;
+-    b[0] = 0;
+-    // shear at head: EI y'''(0) = -V0 ; y''' forward (-y0+3y1-3y2+y3)/dz^3
+-    A[1][0] = -1;
+-    A[1][1] = 3;
+-    A[1][2] = -3;
+-    A[1][3] = 1;
+-    b[1] = -V0 * Math.pow(dz, 3) / EI0;
+-  } else {
+-    // Free head: applied mudline moment M0=P*e AND shear V0=P act in the SAME
+-    // rotational sense. Ghost-node elimination uses the head-region EI0.
+-    const M0 = P * e;
+-    const gM = M0 * dz * dz / EI0,
+-      gV = 2 * V0 * Math.pow(dz, 3) / EI0;
+-    A[0][0] = 2 * c + kArr[0];
+-    A[0][1] = -4 * c;
+-    A[0][2] = 2 * c;
+-    b[0] = -c * (-2 * gM - gV);
+-    A[1][0] = -2 * c;
+-    A[1][1] = 5 * c + kArr[1];
+-    A[1][2] = -4 * c;
+-    A[1][3] = c;
+-    b[1] = -c * gM;
+-  }
++  // Head: ghost nodes y[-1], y[-2] with the head-region EI0. EI y'''(0) = P (P and Mh turn the head the same way), and
++  //   free : EI y''(0) = Mh + Krot y'(0)   ->  y[-1] = (gM + 2 y0 - (1 - q) y1)/(1 + q),  gM = Mh dz^2/EI0, q = Krot dz/(2 EI0)
++  //   fixed: y'(0) = 0                      ->  y[-1] = y1
++  const fixedHd = headFixity === "fixed";
++  const gM = fixedHd ? 0 : Mh * dz * dz / EI0, qk = Math.max(Krot || 0, 0) * dz / (2 * EI0), gV = 2 * V0 * Math.pow(dz, 3) / EI0;
++  const g0 = fixedHd ? 0 : gM / (1 + qk), g1 = fixedHd ? 0 : 2 / (1 + qk), g2 = fixedHd ? 1 : -(1 - qk) / (1 + qk);   // y[-1] = g0 + g1 y0 + g2 y1
++  A[0][0] = (6 - 2 * g1) * c + kArr[0];
++  A[0][1] = -(6 + 2 * g2) * c;
++  A[0][2] = 2 * c;
++  b[0] = c * (gV + 2 * g0);
++  A[1][0] = (g1 - 4) * c;
++  A[1][1] = (6 + g2) * c + kArr[1];
++  A[1][2] = -4 * c;
++  A[1][3] = c;
++  b[1] = -c * g0;
+@@ -6880,2 +6916,2 @@ function solveLateral({
+-  // mudline moment: applied (free) or computed reaction (fixed)
+-  M[0] = headFixity === "fixed" ? EIarr[0] * (y[0] - 2 * y[1] + y[2]) / (dz * dz) : P * e;
++  // moment at the pile head: applied (free, less the spring) or the reaction (fixed)
++  M[0] = EI0 * (g0 + g1 * y[0] + g2 * y[1] - 2 * y[0] + y[1]) / (dz * dz);
+@@ -6882,0 +6919,5 @@ function solveLateral({
++  // moment and deflection at grade (linear between nodes)
++  const atGrade = v => { if (zHead >= 0) return v[0]; const q = -zHead / dz, i0 = Math.min(Math.floor(q), N - 2); return v[i0] + (q - i0) * (v[i0 + 1] - v[i0]); };
++  // the largest shear and its depth (slope of the moment diagram)
++  let Vmax = 0, zVmax = null;
++  for (let i = 1; i < N; i++) { const v = Math.abs(M[i] - M[i - 1]) / dz; if (v > Vmax) { Vmax = v; zVmax = z[i] - dz / 2; } }
+@@ -6892 +6933 @@ function solveLateral({
+-  // also report the mudline (head) moment explicitly
++  // also report the pile-head moment explicitly
+@@ -6893,0 +6935 @@ function solveLateral({
++  const iG = Math.max(z.findIndex(d => d >= -1e-9), 0);   // first node at or below grade
+@@ -6897 +6939 @@ function solveLateral({
+-  const _mzc = momentZeroCrossings(z, M);
++  const _mzc = momentZeroCrossings(z.slice(iG), Array.from(M).slice(iG));
+@@ -6935,0 +6978 @@ function solveLateral({
++    k: kArr,
+@@ -6936,0 +6980,4 @@ function solveLateral({
++    Mgrade: atGrade(M),
++    yGrade_in: atGrade(y) * 12,
++    Vmax, zVmax,
++    scour, datum,
+@@ -8331 +8377,0 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-  const fallback = { soilType: I.solverSoil, nh: I.solverNh, kh: I.solverKh };
+@@ -8333 +8379 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-  const dToe = solved.z[n];
++  const dToe = solved.z[n], dTop = Math.max(solved.z[0], solved.scour || 0, 0);
+@@ -8336 +8382 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-  const auto = gfxAutoDepths(rows, 0, dBot, pileWidth(I) / 12, solved.zMmax);
++  const auto = gfxAutoDepths(rows, dTop, dBot, dTop + pileWidth(I) / 12, solved.zMmax);
+@@ -8340 +8386 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-    const i = Math.min(Math.max(Math.round(q.d / dz), 0), n);
++    const i = Math.min(Math.max(Math.round((q.d - solved.z[0]) / dz), 0), n);
+@@ -8343 +8389 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-    const kft = subgradeAt(solved.z[i], activeLayers, fallback);   // kip/ft per ft of deflection (the solver's k)
++    const kft = solved.k[i];   // kip/ft per ft of deflection (the solver's k)
+@@ -8347 +8393 @@ function pyCurveSet(I, pyRes, solved, activeLayers, userDepths) {
+-    curves.push({ i, d: solved.z[i], dReq: q.d, why: q.why, model: "linear", Es, kft, yMob, pSolver, pOnCurve: Es * yMob, spring: isSand ? "E_s = n_h·z" : "E_s = k_h" });
++    curves.push({ i, d: solved.z[i], dReq: q.d, why: q.why, model: "linear", Es, kft, yMob, pSolver, pOnCurve: Es * yMob, spring: isSand ? (solved.datum > 0 ? "E_s = n_h·(z − " + fmt(solved.datum, 1) + ")" : "E_s = n_h·z") : "E_s = k_h" });
+@@ -9303 +9348,0 @@ function LateralDiagram({
+-  const P = I.Plat; // kip
+@@ -9305 +9350 @@ function LateralDiagram({
+-  const zb = Array.from(solved.z); // embedded z (ft, 0 at mudline)
++  const zb = Array.from(solved.z); // z from the pile head (ft, 0 at mudline)
+@@ -9310,26 +9355,4 @@ function LateralDiagram({
+-  // Above-grade portion: the exposed column carries shear P over lever arm.
+-  // Moment varies linearly from 0 at the head to M0 = solver head moment at grade,
+-  // matching the embedded curve's value and sign at the mudline (continuous).
+-  const dz = solved.dz;
+-  const slope0 = (yb[1] - yb[0]) / dz; // ft/ft at mudline
+-  const y0 = yb[0];
+-  const Mgrade = solved.Mhead; // signed moment at mudline from solver
+-  // sample the above-grade length
+-  const nUp = 24;
+-  const zUp = [],
+-    yUp = [],
+-    mUp = [];
+-  for (let i = nUp; i >= 1; i--) {
+-    const s = e * i / nUp; // height above mudline (s=e at head, 0 at grade)
+-    const z = -s;
+-    zUp.push(z);
+-    // deflection: base translation + base rotation + cantilever bending under tip shear
+-    yUp.push((y0 - slope0 * s + P * (3 * e * s * s - s * s * s) / (6 * (solved.EIft || 1e9))) * 12); // inches
+-    // moment: linear 0 (head) -> Mgrade (mudline), same sign as embedded curve
+-    mUp.push(Mgrade * (1 - s / e));
+-  }
+-  // convert embedded deflection to inches
+-  const yIn = yb.map(v => v * 12);
+-  const zAll = [...zUp, ...zb];
+-  const yAll = [...yUp, ...yIn];
+-  const mAll = [...mUp, ...Mb];
++  // PDLE: the solution starts at the pile head, so the length above grade is part of it (it was rebuilt here from the grade values before)
++  const zAll = zb;
++  const yAll = yb.map(v => v * 12);   // in
++  const mAll = Mb;
+@@ -9348 +9371 @@ function LateralDiagram({
+-      y0: 0,
++      y0: Math.max(solved.scour || 0, 0),   // PDSL: soil below the design scour only
+@@ -9402 +9425 @@ function LateralDiagram({
+-    text: zAll.map((z, i) => `depth ${fmt(z, 1)} ft below grade<br>y=${fmt(yAll[i], 3)} in`),
++    text: zAll.map((z, i) => `${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>y=${fmt(yAll[i], 3)} in`),
+@@ -9430 +9453 @@ function LateralDiagram({
+-    text: [` P=${fmt(P, 0)}k`],
++    text: [` P=${fmt(I.Plat, 0)}k`],
+@@ -9451 +9474 @@ function LateralDiagram({
+-    text: zAll.map((z, i) => `depth ${fmt(z, 1)} ft below grade<br>M=${fmt(mAll[i], 1)} kip·ft`),
++    text: zAll.map((z, i) => `${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>M=${fmt(mAll[i], 1)} kip·ft`),
+@@ -9486 +9509 @@ function LateralDiagram({
+-    text: ovZ.map((z, i) => `LPILE<br>depth ${fmt(z, 1)} ft below grade<br>y=${fmt(ovY[i], 3)} in`),
++    text: ovZ.map((z, i) => `LPILE<br>${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>y=${fmt(ovY[i], 3)} in`),
+@@ -9500 +9523 @@ function LateralDiagram({
+-    text: ovZ.map((z, i) => `LPILE<br>depth ${fmt(z, 1)} ft below grade<br>M=${fmt(ovM[i], 1)} kip·ft`),
++    text: ovZ.map((z, i) => `LPILE<br>${fmt(Math.abs(z), 1)} ft ${z < 0 ? "above" : "below"} grade<br>M=${fmt(ovM[i], 1)} kip·ft`),
+@@ -10050 +10073 @@ const DEFAULT_INPUTS = {
+-  pdaRev: 9,           // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07)
++  pdaRev: 10,          // PDA (2026-10-20): migration marker (mergeSavedInputs); 2 = part B, 3 = part C, 4 = PDA-H1 note, 5 = PDA-H2 note, 6 = PDA-M1 note, 7 = PDA-M4/M5 note, 8 = PDA-M3 note, 9 = PDA-M6 note (2026-11-07), 10 = PDLE / PDSL notes (2026-12-31)
+@@ -10561,0 +10585,7 @@ function extractLpileInputs(raw) {
++  // PDLS (2026-12-31): the full layer properties (weights, strengths, k, eps50), for "Update app inputs"
++  const full = parseLP13O(raw, true);
++  if (full.ok) {
++    const rows = lpMapLayers(full.data), num = v => typeof v === "number" && isFinite(v);
++    if (rows.every(q => num(q.topDepth) && num(q.gamma) && (q.type === "sand" ? num(q.phi) && num(q.k) : q.type === "weakrock" ? num(q.qu) : num(q.su))) && full.data.layers.length === layers.length) inp.soilFull = rows;
++    inp.soilNotes = full.warn.filter(w => /^Layer \d/.test(w));
++  }
+@@ -10563,0 +10594,25 @@ function extractLpileInputs(raw) {
++// PDLS: LPILE layers -> soil rows of this tool. Depths from the top of the first LPILE layer (the ground surface). A layer this tool cannot model
++// leaves its depth range to the layer above it. (Before: the thicknesses were added up, so a skipped layer moved every layer below it up.)
++function lpMapLayers(data) {
++  const x0 = data.xTop != null ? data.xTop : data.layers[0].xt;
++  return data.layers.map((ly, i) => {
++    const row = {
++      topDepth: i === 0 ? 0 : parseFloat((ly.xt - x0).toFixed(2)), type: ly.type, nh: 60, kh: 150,
++      gamma: ly.prm.gamma != null ? ly.prm.gamma : 120,
++      phi: ly.prm.phi != null ? ly.prm.phi : 32,
++      k: ly.prm.k != null ? ly.prm.k : 90,
++      su: ly.prm.su != null ? ly.prm.su : 1000,
++      eps50: ly.prm.eps50 != null ? ly.prm.eps50 : 0.02
++    };
++    if (ly.type === 'weakrock') {
++      row.qu = ly.prm.qu != null ? ly.prm.qu : 1.0;      // ksi
++      row.Em = ly.prm.Em != null ? ly.prm.Em : 300;      // ksi
++      row.rqd = ly.prm.rqd != null ? ly.prm.rqd : 50;
++      row.krm = ly.prm.krm != null ? ly.prm.krm : 0.0005;
++    }
++    return row;
++  });
++}
++// PDE5 (2026-12-31): strain at 50 % strength when the LPILE file has 0 (LPILE then picks it from the strength): 0.02 below 500 psf, 0.01 below
++// 1000, 0.007 below 2000, 0.005 below 4000, else 0.004 (Reese et al. 1975; FHWA-HIF-18-031 Table A-2 for the stiff clays)
++function eps50Default(su) { return su < 500 ? 0.02 : su < 1000 ? 0.01 : su < 2000 ? 0.007 : su < 4000 ? 0.005 : 0.004; }
+@@ -10669,0 +10725,9 @@ function mergeSavedInputs(parsed) {
++  // PDLE / PDSL (2026-12-31): one-time notes for a project saved before them (pdaRev < 10). No input is changed.
++  if (parsed && typeof parsed === "object" && !(parsed.pdaRev >= 10)) {
++    if (out.pileType !== "iab") {
++      if (out.lateralSource === "solver") notes.push("Linear estimate (Module 02, 2026-12-31): the checks now use the moment it calculates, starting at the pile head and with the H-pile's own EI. Before, they used the typed M_max (" + fmt(out.Mmax, 1) + " kip\u00b7ft). Results change: review them.");
++      if ((out.scourDepth || 0) > 0) notes.push("Design scour (2026-12-31): " + (out.lateralSource === "input" ? "" : "the lateral analysis now lowers the ground line to the scour depth (AASHTO 2.6.4.4.2), which raises the moment and the deflection; a box under the scour depth keeps the overburden for a narrow local scour hole. ") + "The Davisson fixity depth uses the soil at the scour line. Results change: review them.");
++      if (out.lateralSource === "input" && Array.isArray(out.loadCases) && out.loadCases.some(c => c && c.type === "service")) notes.push("\"Run all cases\" with a typed M_max (2026-12-31): the service cases are now shown as not checked. Before, they passed without a head deflection.");
++    }
++    out.pdaRev = 10;
++  }
+@@ -11724 +11788,2 @@ function PrintReport({
+-      ["Analysis depth", I.pyCurveDepth, "ft", "auto \u2248 10\u00d7 char. length"]
++      ["Depth of the linear model below grade", r.linear ? r.linear.L : null, "ft", "10 characteristic lengths, not below the toe"],   // PDLE: it printed the p-y curve probe depth
++      ["Design scour", (I.scourDepth || 0) > 0 ? fmt(I.scourDepth, 1) + " ft" + (I.lateralSource === "input" ? "" : I.scourKeepOB ? ": overburden kept (local scour)" : ": ground line lowered") : null, "", ""]   // PDSL
+@@ -12146 +12211,2 @@ function PrintReport({
+-    : /*#__PURE__*/React.createElement(NarrNL, { lead: "The maximum bending moment is computed by a finite-difference beam-on-elastic-foundation analysis using a linear subgrade modulus.", items: [["Reports", "the depth to fixity (the first zero crossing of the moment below the maximum moment) as a reference figure only — it is not used in the structural checks."]], o: { act: ["This first-order result is to be verified against a project-specific LPILE analysis prior to sealing."] } }),
++    : /*#__PURE__*/React.createElement(NarrNL, { lead: "The maximum bending moment is computed by a finite-difference beam-on-elastic-foundation analysis using a linear subgrade modulus.", items: [["Basis:", linNote(I)], ["Reports", "the depth to fixity (the first zero crossing of the moment below the maximum moment) as a reference figure only — it is not used in the structural checks."]], o: { act: ["This first-order result is to be verified against a project-specific LPILE analysis prior to sealing."] } }),
++  scourNote(I) && /*#__PURE__*/React.createElement(Narr, null, gfxSub(scourNote(I))),   // PDSL
+@@ -12872 +12938 @@ function PrintReport({
+-      "LRFD LOAD-CASE ENVELOPE (each case: own p-y analysis and \u03c6 set; Extreme Event \u03c6=1.0, uplift 0.8, AASHTO 10.5.5.3)"),
++      "LRFD LOAD-CASE ENVELOPE (each case: " + (I.lateralSource === "py" ? "own p-y analysis" : I.lateralSource === "solver" ? "own linear estimate" : "the typed M\u2098\u2090\u2093") + " and \u03c6 set; Extreme Event \u03c6=1.0, uplift 0.8, AASHTO 10.5.5.3)"),
+@@ -12886 +12952,2 @@ function PrintReport({
+-        /*#__PURE__*/React.createElement("td", { style: { padding: "2px 4px", fontWeight: 700, color: r0.pass ? "#2f6f3e" : "#B91C1C" } }, r0.pass ? "PASS" : "FAIL"))))),
++        /*#__PURE__*/React.createElement("td", { style: { padding: "2px 4px", fontWeight: 700, color: r0.pass ? "#2f6f3e" : r0.pass == null ? "#7a4d15" : "#B91C1C" } }, r0.pass ? "PASS" : r0.pass == null ? "NOT CHECKED" : "FAIL"))))),
++    caseBasisNote(I, caseRes.rows) && /*#__PURE__*/React.createElement("div", { style: { fontSize: "8px", color: "#7a4d15", marginTop: "2px" } }, gfxSub(caseBasisNote(I, caseRes.rows))),
+@@ -13071,0 +13139 @@ function parseLP12D(text) {
++    if (out.xTop == null && isFinite(xt)) out.xTop = xt;
+@@ -13072,0 +13141 @@ function parseLP12D(text) {
++    const e50 = v => { if (v > 0) return v; const e = eps50Default(rowTop[1]); warn.push('Layer ' + (n + 1) + ': \u03b550 = 0 in the file (LPILE default); taken as ' + e + ' for s_u = ' + rowTop[1] + ' psf \u2014 verify.'); return e; };   // PDE5
+@@ -13088 +13157 @@ function parseLP12D(text) {
+-      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: rowTop[2] || 0.005 };
++      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: e50(rowTop[2]) };
+@@ -13090 +13159 @@ function parseLP12D(text) {
+-      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: rowTop[2] || 0.005 };
++      type = 'stiffclay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: e50(rowTop[2]) };
+@@ -13093 +13162 @@ function parseLP12D(text) {
+-      type = 'clay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: rowTop[2] || 0.01 };
++      type = 'clay'; prm = { gamma: rowTop[0], su: rowTop[1], eps50: e50(rowTop[2]) };
+@@ -13151 +13220 @@ function parseLP12D(text) {
+-function parseLP13O(text) {
++function parseLP13O(text, soilOnly) {   // PDLS: soilOnly = the layers are enough (no pile section needed)
+@@ -13209 +13278 @@ function parseLP13O(text) {
+-  if (!isFinite(out.secLen) || !isFinite(out.Din)) return { ok: false, err: 'Could not read pile section length / diameter from the report.' };
++  if (!soilOnly && (!isFinite(out.secLen) || !isFinite(out.Din))) return { ok: false, err: 'Could not read pile section length / diameter from the report.' };
+@@ -13234,0 +13304,2 @@ function parseLP13O(text) {
++    if (out.xTop == null) out.xTop = xt;
++    const e50Def = su => { const e = eps50Default(su); warn.push('Layer ' + (h + 1) + ': Epsilon-50 = 0 in the report (LPILE default); taken as ' + e + ' for s_u = ' + su + ' psf \u2014 verify against the layer\u2019s p-y curve block.'); return e; };   // PDE5
+@@ -13273 +13344 @@ function parseLP13O(text) {
+-      if (!isFinite(e50) || e50 <= 0) { e50 = 0.005; warn.push(nlbl + ': Epsilon-50 = 0 in the report (LPILE default); assumed 0.005 — verify against the layer\u2019s p-y curve block.'); }
++      if (!isFinite(e50) || e50 <= 0) e50 = e50Def(su);
+@@ -13281 +13352 @@ function parseLP13O(text) {
+-      if (!isFinite(e50) || e50 <= 0) e50 = 0.005;
++      if (!isFinite(e50) || e50 <= 0) e50 = e50Def(su);
+@@ -13288 +13359 @@ function parseLP13O(text) {
+-      if (!isFinite(e50) || e50 <= 0) { e50 = 0.005; warn.push(nlbl + ': Epsilon-50 = 0 in the report (LPILE default); assumed 0.005 — verify against the layer\u2019s p-y curve block.'); }
++      if (!isFinite(e50) || e50 <= 0) e50 = e50Def(su);
+@@ -13407,0 +13479,8 @@ function BarSelect({ I, set, areaKey, setGrade, label }) {
++// PDLE (2026-12-31): what the lateral demand of the "Run all cases" rows is, when it is not the p-y analysis of each case, and a missing service case
++function caseBasisNote(I, rr) {
++  const out = [];
++  if (I.lateralSource === "solver") out.push("Lateral basis: linear estimate. Each case is solved at its own lateral load and head moment; the axial load (P-\u0394) and the group p-multipliers are not in it.");
++  if (I.lateralSource === "input") out.push("Lateral basis: typed M_max. The same " + fmt(I.Mmax, 1) + " kip\u00b7ft is used in every case, whatever its loads" + (rr.some(r0 => r0.type === "service") ? ", and the service cases are not checked: a typed moment gives no head deflection. Compare it with the limit from the LPILE run, or use the p-y analysis." : "."));
++  if (!rr.some(r0 => r0.type === "service")) out.push("No service case in the table: the head deflection is not checked against the " + fmt(I.deflLimit || 1, 2) + " in limit.");
++  return out.join(" ");
++}
+@@ -13416 +13495 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-  const nFail = rr ? rr.filter(r0 => !r0.pass).length : 0;
++  const nFail = rr ? rr.filter(r0 => r0.pass === false).length : 0, nOpen = rr ? rr.filter(r0 => r0.pass == null).length : 0;
+@@ -13467 +13546 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-        ["“Run all”", "solves each case with its own p-y analysis and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3; service rows check head deflection against the limit above; tension rows feed the uplift checks."],
++        ["“Run all”", "solves each case with its own " + (I.lateralSource === "solver" ? "linear estimate" : I.lateralSource === "input" ? "loads, the typed Mmax" : "p-y analysis") + " and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3; service rows check head deflection against the limit above; tension rows feed the uplift checks."],
+@@ -13471 +13550 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-        ["“Run all”", "solves each case with its own p-y analysis and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3."],
++        ["“Run all”", "solves each case with its own " + (I.lateralSource === "solver" ? "linear estimate" : I.lateralSource === "input" ? "loads, the typed Mmax" : "p-y analysis") + " and φ set: Extreme Event φ = 1.0 (uplift 0.8) per AASHTO 10.5.5.3."],
+@@ -13477 +13556 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-      "Envelope: ", rr.length, " case", rr.length === 1 ? "" : "s", " run \u00b7 ", nFail ? nFail + " not satisfied" : "all satisfied", " \u2014 ",
++      "Envelope: ", rr.length, " case", rr.length === 1 ? "" : "s", " run \u00b7 ", nFail ? nFail + " not satisfied" : nOpen ? (rr.length - nOpen) + " satisfied" : "all satisfied", nOpen ? " \u00b7 " + nOpen + " not checked" : "", " \u2014 ",
+@@ -13491 +13570,2 @@ function LoadCasesCard({ cases, updCases, applyCase, runAllCases, caseRes, I, up
+-        /*#__PURE__*/React.createElement("td", { className: "py-0.5", style: { color: r0.pass ? "#2f6f3e" : "#b23b3b" } }, r0.pass ? "✓" : "✗"))))),
++        /*#__PURE__*/React.createElement("td", { className: "py-0.5", style: { color: r0.pass ? "#2f6f3e" : r0.pass == null ? "#7a4d15" : "#b23b3b" } }, r0.pass ? "✓" : r0.pass == null ? "not checked" : "✗"))))),
++    ro && rr && caseBasisNote(I, rr) && /*#__PURE__*/React.createElement("p", { className: "text-[9px] mt-1 leading-snug", style: { color: "#7a4d15" }, "data-pdle": "cases" }, gfxSub(caseBasisNote(I, rr))),
+@@ -16018 +16098 @@ function BucklingTabs({ b, I, set, pcr, computePcr, setRailTab }) {
+-        b.bklLayerCount > 1 ? [" \u2014 ", b.bklLayerCount, " layers defined; the closed form uses only the TOP layer, since it assumes uniform soil. Where layering matters, use the deflection-matched or P-crit tab, which run on the full profile."] : ""),
++        b.bklLayerCount > 1 ? [" \u2014 ", b.bklLayerCount, " layers defined; the closed form uses one layer only (the " + b.bklLyr + ", where the soil starts to brace the pile), since it assumes uniform soil. Where layering matters, use the deflection-matched or P-crit tab, which run on the full profile."] : ""),
+@@ -16023 +16103 @@ function BucklingTabs({ b, I, set, pcr, computePcr, setRailTab }) {
+-        note: ((b.bklSu != null ? "Clay: E_s from the top layer's undrained strength (the smaller S_u entered), used as k_h below" + (b.bklKhLayer > 0 ? "; the layer's p-y k_h = " + fmt(b.bklKhLayer, 0) + " kip/ft\u00b2 is not used here" : "") + "." : "") + (b.bklGrpF < 1 ? (b.bklSu != null ? " " : "") + "Group: the spacing reduction is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : "")) || null
++        note: ((b.bklSu != null ? "Clay: E_s from the undrained strength (the smaller S_u entered) of the " + b.bklLyr + ", used as k_h below" + (b.bklKhLayer > 0 ? "; the layer's p-y k_h = " + fmt(b.bklKhLayer, 0) + " kip/ft\u00b2 is not used here" : "") + "." : "") + (b.bklGrpF < 1 ? (b.bklSu != null ? " " : "") + "Group: the spacing reduction is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : "")) || null
+@@ -16206,19 +16286 @@ function PyPanel({ I, set, pyRes, r, EI, EI_composite_kipin2, EI_aashto_kipin2,
+-    let d = 0;
+-    return lpd.data.layers.map(ly => {
+-      const row = {
+-        topDepth: parseFloat(d.toFixed(2)), type: ly.type, nh: 60, kh: 150,
+-        gamma: ly.prm.gamma != null ? ly.prm.gamma : 120,
+-        phi: ly.prm.phi != null ? ly.prm.phi : 32,
+-        k: ly.prm.k != null ? ly.prm.k : 90,
+-        su: ly.prm.su != null ? ly.prm.su : 1000,
+-        eps50: ly.prm.eps50 != null ? ly.prm.eps50 : 0.02
+-      };
+-      if (ly.type === 'weakrock') {
+-        row.qu = ly.prm.qu != null ? ly.prm.qu : 1.0;      // ksi
+-        row.Em = ly.prm.Em != null ? ly.prm.Em : 300;      // ksi
+-        row.rqd = ly.prm.rqd != null ? ly.prm.rqd : 50;
+-        row.krm = ly.prm.krm != null ? ly.prm.krm : 0.0005;
+-      }
+-      d += (ly.xb - ly.xt);
+-      return row;
+-    });
++    return lpMapLayers(lpd.data);
+@@ -16917 +16979 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-    add("lat", sub("02 Lateral analysis", [pdrItem("lat", [{ title: "Lateral demand", steps: lat }])]));
++    add("lat", sub("02 Lateral analysis", [pdrItem("lat", [{ title: "Lateral demand", steps: lat }]), I.lateralSource === "input" && scourNote(I) ? note(scourNote(I)) : null].filter(Boolean)));
+@@ -17010 +17072 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      ...(K.bklSu != null || K.bklGrpF < 1 ? [note((K.bklSu != null ? "Clay: E_s = 0.465 S_u from the top layer's undrained strength; with both S_u entries of the layer, the smaller is used. " : "") + (K.bklGrpF < 1 ? "Group: the spacing reduction of C10.7.3.13.4 is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : ""))] : []),
++      ...(K.bklSu != null || K.bklGrpF < 1 ? [note((K.bklSu != null ? "Clay: E_s = 0.465 S_u from the undrained strength of the " + K.bklLyr + "; with both S_u entries of the layer, the smaller is used. " : "") + (K.bklGrpF < 1 ? "Group: the spacing reduction of C10.7.3.13.4 is applied whenever the pile group is on; at or below 3B the 3B value (25 %) is kept, as the commentary gives none closer." : ""))] : []),
+@@ -17013,0 +17076,8 @@ function pdrModel(I, r, pyRes, pcr, sel) {
++  /* ---------- lateral results (linear estimate) ---------- */
++  if (!isIAB && r.linear) { const q = r.linear, fx = q.head === "fixed";   // PDLE
++    add("lat", sub("02R Lateral analysis \u2014 linear estimate", [pdrItem("lat", [{ title: "Beam on linear springs, active case (" + (fx ? "fixed" : "free") + " head)", ref: "finite differences, 400 lengths", steps: [
++      pdrS("EI", "Flexural stiffness" + (isHP ? " (H-pile, " + (I.hpAxis === "weak" ? "weak" : "strong") + " axis)" : q.EIun != null ? " (casing; grout and bar below the casing tip: " + fmt(q.EIun, 0) + " kip-ft\u00b2)" : " (casing)"), "EI", "", "", q.EI, "kip-ft^{2}", 0),
++      pdrS("L", "Depth of the model below grade: 10 characteristic lengths, not below the pile toe", "L", "", "", q.L, "ft", 1),
++      pdrS("Mg", fx ? "Moment at the fixed head (reaction)" : "Moment at grade: head moment + lateral load \u00d7 stickup" + (q.Krot > 0 ? ", less the head spring" : ""), fx ? "M_{head}" : "M_{0}", fx || q.Krot > 0 ? "" : "M_{h} + P e", fx || q.Krot > 0 ? "" : pdrN(q.Mh, 1) + " + " + pdrN(q.P, 1) + "(" + pdrN(q.e, 1) + ")", fx ? q.Mhead : q.Mgrade, "kip-ft", 1),
++      pdrS("Mmax", "Maximum moment (flows to all structural checks), at " + fmt(Math.abs(q.zMmax), 1) + " ft " + (q.zMmax < 0 ? "above" : "below") + " grade", "M_{max}", "", "EI\\,y'''' + k(z)\\,y = 0", q.Mmax, "kip-ft", 1),
++      pdrS("y0", "Pile-head deflection", "y_{0}", "", "", q.y0, "in", 3)] }], { see: "lat" }), note(linNote(I)), scourNote(I) ? note(scourNote(I)) : null, goto("latgfx", "Lateral graphs tab")].filter(Boolean))); }
+@@ -17023 +17093 @@ function pdrModel(I, r, pyRes, pcr, sel) {
+-      pdrInputs(root, "Model setup \u00b7 as solved"), pdrFig(root, "Figure F-4"), goto("latgfx", "Lateral graphs tab (deflection, moment, shear and soil reaction profiles)")]));
++      scourNote(I) ? note(scourNote(I)) : null, pdrInputs(root, "Model setup \u00b7 as solved"), pdrFig(root, "Figure F-4"), goto("latgfx", "Lateral graphs tab (deflection, moment, shear and soil reaction profiles)")]));
+@@ -17643 +17713,2 @@ function App() {
+-    // sync soil layers too if present
++    // PDLS (2026-12-31): the soil layers with their unit weights and strengths, depths from the ground surface; not changed when they cannot be read.
++    // Before: only the type and top of each layer were set, and every strength fell back to a default (su 1000 psf, phi 32, 120 pcf).
+@@ -17645,8 +17716,2 @@ function App() {
+-    if (L && Array.isArray(L.soilLayers) && L.soilLayers.length) {
+-      const layers = L.soilLayers.map(ly => ({
+-        topDepth: ly.top,
+-        type: ly.type === "clay" ? "clay" : "sand",
+-        nh: ly.type === "clay" ? 60 : 60,
+-        kh: ly.type === "clay" ? 150 : 150
+-      }));
+-      set('soilLayers', layers);
++    if (L && Array.isArray(L.soilFull) && L.soilFull.length) {
++      set('soilLayers', L.soilFull.map(ly => ({ ...ly })));
+@@ -17729,0 +17795,9 @@ function App() {
++  // PDLE (2026-12-31): EI of the linear estimate: the H-pile's own section about the selected axis (before: the micropile casing EI in every mode)
++  const linEIft = useMemo(() => {
++    if (I.pileType !== "hpile") return EI_kipft2;
++    const hp = hpileSection({ d: I.hpD, bf: I.hpBf, tf: I.hpTf, tw: I.hpTw, Fy: I.hpFy, E: I.E || 29000, shape: I.hpShape });
++    return (I.E || 29000) * (I.hpAxis === "weak" ? hp.Iy : hp.Ix) / 144;
++  }, [EI_kipft2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpShape, I.hpAxis, I.E]);
++  const linEIprof = I.pileType === "hpile" ? null : EIprofile;
++  const scourFt = Math.max(I.scourDepth || 0, 0), pileToe = pileToeFt(I);
++  // Depth of the model below grade: 10 characteristic lengths of the soil at the scour line, not below the pile toe (PDLE; before: 10 lengths of the top layer)
+@@ -17733 +17807 @@ function App() {
+-      const top = activeLayers[0];
++      const top = soilLayerAt(activeLayers, scourFt);
+@@ -17740,7 +17814,9 @@ function App() {
+-    const Lchar = isSand ? Math.pow(EI_kipft2 / Math.max(stiff, 1e-6), 1 / 5) : Math.pow(EI_kipft2 / Math.max(stiff, 1e-6), 1 / 4);
+-    return Math.min(Math.max(10 * Lchar, 20), 400);
+-  }, [EI_kipft2, I.solverSoil, I.solverNh, I.solverKh, activeLayers]);
+-  const solved = useMemo(() => solveLateral({
+-    P: I.Plat,
+-    e: I.solverFree,
+-    EI: EI_kipft2,
++    const Lchar = Math.pow(linEIft / Math.max(stiff || 0, 1e-6), isSand ? 1 / 5 : 1 / 4);
++    const L10 = scourFt + Math.min(Math.max(10 * Lchar, 20), 400);
++    return isFinite(pileToe) && pileToe > scourFt + 1 ? Math.min(L10, pileToe) : L10;
++  }, [linEIft, I.solverSoil, I.solverNh, I.solverKh, activeLayers, scourFt, pileToe]);
++  // PDLE: the linear estimate for any head shear V (kip) and head moment Mh (kip-ft); "Run all cases" and the fixed-head cap moments make the same call
++  const linSolve = (V, Mh, head = I.solverHead, n = 400) => solveLateral({
++    P: V || 0, Mh: head === "fixed" ? 0 : (Mh || 0), Krot: head === "fixed" ? 0 : (I.pyKrot || 0) / 12,
++    e: I.solverFree || 0,
++    EI: linEIft,
+@@ -17751,2 +17827,2 @@ function App() {
+-    n: 400,
+-    headFixity: I.solverHead,
++    n,
++    headFixity: head,
+@@ -17754,3 +17830,5 @@ function App() {
+-    EIprofile,
+-    scour: Math.max(I.scourDepth || 0, 0)   // PDA-D12
+-  }), [I.Plat, I.solverFree, I.solverSoil, I.solverNh, I.solverKh, EI_kipft2, analysisDepth, I.solverHead, activeLayers, EIprofile, I.scourDepth]);
++    EIprofile: linEIprof,
++    scour: scourFt,   // PDA-D12
++    datum: scourDatumFt(I)   // PDSL
++  });
++  const solved = useMemo(() => linSolve(I.Plat, I.pyMhead), [I.Plat, I.pyMhead, I.pyKrot, I.solverFree, I.solverSoil, I.solverNh, I.solverKh, linEIft, analysisDepth, I.solverHead, activeLayers, linEIprof, scourFt, I.scourKeepOB]);
+@@ -17788,0 +17867,3 @@ function App() {
++      // PDSL (2026-12-31): with a design scour the ground line is the scour line: a layer above it is dropped, one it cuts starts at it, and the depths
++      // of the p-y curves (zTop, Georgiadis) start there. Before: only the springs were removed and the full overburden stayed on the soil below.
++      const zGL = scourDatumFt(I) * 12;
+@@ -17791,2 +17872,2 @@ function App() {
+-        const z0 = Math.max(ly.topDepth, 0) * 12;
+-        const z1 = (i + 1 < rows.length ? Math.max(rows[i + 1].topDepth, 0) * 12 : embed_in + 120);
++        const z0 = Math.max(ly.topDepth, zGL / 12, 0) * 12;
++        const z1 = (i + 1 < rows.length ? Math.max(rows[i + 1].topDepth, 0) * 12 : Math.max(embed_in, zGL) + 120);
+@@ -17850,3 +17931 @@ function App() {
+-        const zs = z - stick_in;   // layer datum stays the mudline: the layers are still
+-                                   // where they are; we are only removing their resistance
+-                                   // over the scoured/void depth.
++        const zs = z - stick_in;   // z0 / z1 of the layers are depths below the original grade
+@@ -17854 +17933 @@ function App() {
+-        let rec = set[set.length - 1];
++        let rec = zs < set[0].z0 ? set[0] : set[set.length - 1];   // PDSL: above the first layer top: the first layer (before: the last)
+@@ -18085 +18164 @@ function App() {
+-  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, pmAutoOn]);
++  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, I.scourKeepOB, pmAutoOn]);
+@@ -18115 +18194 @@ function App() {
+-        if (I.lateralSource === "solver") return Math.abs(solveLateral({ P: V, e: I.solverFree, EI: EI_kipft2, nh: I.solverNh, kh: I.solverKh, soilType: I.solverSoil, Lembed: analysisDepth, n: 200, headFixity: "fixed", layers: activeLayers, EIprofile, scour: Math.max(I.scourDepth || 0, 0) }).M[0]);
++        if (I.lateralSource === "solver") return Math.abs(linSolve(V, 0, "fixed").M[0]);
+@@ -18200 +18279 @@ function App() {
+-  React.useEffect(() => { setPcr(null); }, [I.pileType, JSON.stringify(I.soilLayers), I.solverSoil, I.solverNh, I.solverKh, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.fyc, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.E, I.STL, I.Plat, I.pyMhead, I.solverHead, I.pyKrot, I.pyCyclic, I.solverFree, I.solverLembed, I.LuFree, I.scourDepth, I.Kb, I.bklCapMult, I.pyEIvar, I.pyEIBasis, I.pyPM, I.pyYM, JSON.stringify(I.loadCases), I.bucklingEnable, I.Lcased, I.Lplunge, I.LbProvided, I.Ab, I.fyb, I.fcGrout, I.fc, I.phiC, I.hpPhiC, pcrGPM, pcrAx]);
++  React.useEffect(() => { setPcr(null); }, [I.pileType, JSON.stringify(I.soilLayers), I.solverSoil, I.solverNh, I.solverKh, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.fyc, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.E, I.STL, I.Plat, I.pyMhead, I.solverHead, I.pyKrot, I.pyCyclic, I.solverFree, I.solverLembed, I.LuFree, I.scourDepth, I.scourKeepOB, I.Kb, I.bklCapMult, I.pyEIvar, I.pyEIBasis, I.pyPM, I.pyYM, JSON.stringify(I.loadCases), I.bucklingEnable, I.Lcased, I.Lplunge, I.LbProvided, I.Ab, I.fyb, I.fcGrout, I.fc, I.phiC, I.hpPhiC, pcrGPM, pcrAx]);
+@@ -18242 +18321 @@ function App() {
+-  }, [I.hpGroupWebDir, actAxOv, I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, pmAutoOn, pmRowKey, I.groupNcols, !!actBiax, actDirX, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn]);
++  }, [I.hpGroupWebDir, actAxOv, I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, I.scourKeepOB, pmAutoOn, pmRowKey, I.groupNcols, !!actBiax, actDirX, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn]);
+@@ -18257 +18336 @@ function App() {
+-  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, pmAutoOn, pmRowKey, I.groupNcols, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn, actBiax && actBiax.Vx, actBiax && actBiax.Vy, I.hpGroupWebDir]);
++  }, [I.lateralSource, I.OD, I.dhBond, I.dhBondSeparate, I.tc, I.corr, I.E, I.fyc, I.fyb, I.Ab, I.fcGrout, I.solverFree, I.Lcased, I.Lplunge, I.LbProvided, JSON.stringify(I.soilLayers), I.pyCyclic, I.pyEIBasis, I.pyEIvar, I.pyPM, I.pyYM, I.pyNodes, I.pyMhead, I.pyKrot, I.pyCurveDepth, I.Plat, I.STL, I.solverHead, EI, EI_composite_kipin2, EI_aashto_kipin2, EI_uncased_kipin2, I.pileType, I.hpD, I.hpBf, I.hpTf, I.hpTw, I.hpFy, I.hpAxis, I.solverLembed, I.bucklingEnable, I.LuFree, I.scourDepth, I.scourKeepOB, pmAutoOn, pmRowKey, I.groupNcols, I.groupNrows, I.groupSpacingDia, I.groupSpacingIn, actBiax && actBiax.Vx, actBiax && actBiax.Vy, I.hpGroupWebDir]);
+@@ -18276 +18355 @@ function App() {
+-        const usePy = I.lateralSource === "py";
++        const usePy = I.lateralSource === "py", useLin = I.lateralSource === "solver";
+@@ -18332,0 +18412,11 @@ function App() {
++          // PDLE (2026-12-31): linear estimate: each case solved at its own head shear and head moment. Before: the typed Mmax in every row, and no
++          // head deflection, so every service row passed.
++          let Lin = null, tipLin = null;
++          if (useLin) {
++            Lin = linSolve(Vc, c.Mhead);
++            Mx = Lin.Mmax_kft; y0 = Lin.headDefl_in; zMx = Lin.zMmax; zFx = Lin.zFix2; fixR = Lin.depthFixity; decay = Lin.zMomentDecay;
++            rot0 = (Lin.y[1] - Lin.y[0]) / Lin.dz; vMx = { V: Lin.Vmax, z: Lin.zVmax };
++            tipLin = Math.abs(Lin.M[Math.min(Math.max(Math.round((Math.max((I.Lcased || 0) - (I.solverFree || 0), 0) - Lin.z[0]) / Lin.dz), 0), Lin.M.length - 1)]);
++            var prof = { d: [], m: [] };
++            for (let i2 = 0; i2 < Lin.z.length; i2 += 4) { prof.d.push(Lin.z[i2]); prof.m.push(Lin.M[i2]); }
++          }
+@@ -18341 +18431 @@ function App() {
+-          const MbC = belowTipDemand(I2, (usePy && rsBelow) ? rsBelow : null, null, lpileParse);
++          const MbC = belowTipDemand(I2, (usePy && rsBelow) ? rsBelow : null, Lin, lpileParse);
+@@ -18346 +18436 @@ function App() {
+-            Mbelow: MbC.M, zMbelow: MbC.z, MbelowSrc: MbC.src,
++            Mbelow: MbC.M, zMbelow: MbC.z, MbelowSrc: MbC.src, ...(tipLin != null ? { Mtip: tipLin } : {}),
+@@ -18366 +18456,2 @@ function App() {
+-            pass: noConv ? false : (c.type === "service" ? (y0 == null || Math.abs(y0) <= (I.deflLimit || 1)) : R2.allPass),
++            // PDLE: a service row with no head deflection (typed-in moment) is not checked (null), not PASS
++            pass: noConv ? false : (c.type === "service" ? (y0 == null ? null : Math.abs(y0) <= (I.deflLimit || 1)) : R2.allPass),
+@@ -18920 +19011 @@ function App() {
+-    const idx = Math.min(Math.max(Math.round(tipBelow / solved.dz), 0), solved.M.length - 1);
++    const idx = Math.min(Math.max(Math.round((tipBelow - solved.z[0]) / solved.dz), 0), solved.M.length - 1);
+@@ -18922 +19013 @@ function App() {
+-    const pyOK = pyRes && pyRes.ok;
++    const pyOK = pyRes && pyRes.ok, linOn = I.lateralSource === "solver";
+@@ -18932 +19023 @@ function App() {
+-      else if (I.lateralSource === "solver" && solved.M) for (let k = 1; k < solved.M.length; k++) { const v = Math.abs(solved.M[k] - solved.M[k - 1]) / solved.dz; if (o.pyVmax == null || v > o.pyVmax) { o.pyVmax = v; o.zVmax = (k - 0.5) * solved.dz; } }
++      else if (linOn) { o.pyVmax = solved.Vmax; o.zVmax = solved.zVmax; }
+@@ -18948 +19039,4 @@ function App() {
+-      pyMmax: pyOK ? pyRes.Mmax_kft : null,
++      // PDLE (2026-12-31): the linear estimate's own moment feeds the checks. Before: null, so they used the typed Mmax (default 17.5 kip-ft).
++      pyMmax: pyOK ? pyRes.Mmax_kft : linOn ? solved.Mmax_kft : null,
++      linear: linOn ? { EI: linEIft, EIun: linEIprof ? EI_uncased_kipin2 / 144 : null, L: analysisDepth, P: Iv.Plat || 0, Mh: I.pyMhead || 0, Krot: I.pyKrot || 0, e: I.solverFree || 0, head: I.solverHead,
++        Mhead: solved.Mhead, Mgrade: solved.Mgrade, Mmax: solved.Mmax_kft, zMmax: solved.zMmax, y0: solved.headDefl_in } : null,
+@@ -19501 +19595,4 @@ function App() {
+-  }), I.pileType !== "hpile" && /*#__PURE__*/React.createElement(Field, {
++  }), (I.scourDepth || 0) > 0 && /*#__PURE__*/React.createElement("label", { className: "col-span-2 flex items-start gap-1.5 text-[12px] text-slate-600 cursor-pointer" },   // PDSL
++    /*#__PURE__*/React.createElement("input", { type: "checkbox", className: "mt-0.5", "aria-label": "Keep the overburden above the scour line", checked: !!I.scourKeepOB, onChange: ev => set('scourKeepOB', ev.target.checked) }),
++    /*#__PURE__*/React.createElement("span", null, "Local scour only: keep the overburden in the lateral analysis",
++      /*#__PURE__*/React.createElement("span", { className: "block text-[10px] text-slate-500 leading-snug", "data-pdsl": "in" }, gfxSub(scourNote(I))))), I.pileType !== "hpile" && /*#__PURE__*/React.createElement(Field, {
+@@ -20850 +20947 @@ function App() {
+-    code: "p-y / LPILE · free-head",
++    code: (I.lateralSource === "py" ? "p-y" : I.lateralSource === "solver" ? "linear estimate" : "LPILE") + (I.lateralSource === "input" ? "" : I.solverHead === "fixed" ? " · fixed head" : " · free head"),
+@@ -20861 +20958 @@ function App() {
+-    ["Linear estimate", "is a preliminary closed form."], [["Input M", /*#__PURE__*/React.createElement("sub", { key: "s" }, "max")], "takes the value directly from an external LPILE run."],
++    ["Linear estimate", "solves the pile on linear springs, for preliminary sizing."], [["Input M", /*#__PURE__*/React.createElement("sub", { key: "s" }, "max")], "takes the value directly from an external LPILE run."],
+@@ -20872,0 +20970 @@ function App() {
++  scourNote(I) && /*#__PURE__*/React.createElement("p", { className: "text-[10px] text-slate-600 leading-snug mb-2", "data-pdsl": "02" }, gfxSub(scourNote(I))),   // PDSL
+@@ -21075 +21173,7 @@ function App() {
+-      }, "⟲ Update app inputs to match LPILE run (incl. soil layers)"), /*#__PURE__*/React.createElement("p", {
++      }, lpileParse.inputs && lpileParse.inputs.soilFull ? "⟲ Update app inputs to match LPILE run (incl. soil layers)" : "⟲ Update app inputs to match LPILE run (soil not changed)"),
++      lpileParse.inputs && /*#__PURE__*/React.createElement("p", { className: "text-[9px] text-slate-500 mt-1 leading-snug", "data-pdls": "1" },   // PDLS
++        lpileParse.inputs.soilFull ? "Soil rows it sets: " + lpileParse.inputs.soilFull.map(q => fmt(q.topDepth, 1) + " ft " + (q.type === "sand" ? "sand γ " + fmt(q.gamma, 0) + " φ " + fmt(q.phi, 0) + "° k " + fmt(q.k, 0) : q.type === "weakrock" ? "weak rock q_u " + fmt(q.qu, 2) + " ksi" : (q.type === "stiffclay" ? "stiff clay" : "soft clay") + " γ " + fmt(q.gamma, 0) + " s_u " + fmt(q.su, 0) + " ε50 " + q.eps50)).join(" · ")
++            + ". They replace the present rows, also the N60 and S_u columns of the static resistance: enter those again."
++            + (lpileParse.inputs.soilNotes && lpileParse.inputs.soilNotes.length ? " " + lpileParse.inputs.soilNotes.join(" ") : "")
++          : lpileParse.inputs.soilLayers && lpileParse.inputs.soilLayers.length ? "The unit weights and strengths of the soil layers could not be read from this run, so the soil profile is not changed. Load the full LPILE output report again, or enter the layers by hand." : ""),
++      /*#__PURE__*//*#__PURE__*/React.createElement("p", {
+@@ -21108 +21212 @@ function App() {
+-  }, "auto (≈10·char. length)"), /*#__PURE__*/React.createElement("div", {
++  }, "auto (10·char. length, not below the toe)"), /*#__PURE__*/React.createElement("div", {
+@@ -21114 +21218 @@ function App() {
+-  }, "Head condition"), /*#__PURE__*/React.createElement("div", {
++  }, "Head condition"), /*#__PURE__*/React.createElement("span", { className: "text-[10px] text-slate-500 ml-2" }, I.solverHead === "fixed" ? "" : "head moment M_h = " + fmt(I.pyMhead || 0, 1) + " kip\u00b7ft (active load case)"), /*#__PURE__*/React.createElement("div", {
+@@ -21119 +21223 @@ function App() {
+-  }, "\u21d0 Set on the Pile Geometry input panel. Free: head rotates, mudline moment = P·e (single pile, no cap restraint). Fixed: head rotation restrained by the cap (moment develops as a reaction).")), /*#__PURE__*/React.createElement("div", {
++  }, "\u21d0 Set on the Pile Geometry input panel. Free: the head rotates; the load case's head moment, and the spring K\u03b8 if entered, act on it. Fixed: the cap restrains the head rotation, and the head moment is a reaction.")), /*#__PURE__*/React.createElement("div", {
+@@ -21135 +21239 @@ function App() {
+-    tex: I.solverVarEI ? `EI_{cased}=${fmt(EI_kipft2, 0)},\\;EI_{uncased}=${fmt(EI_uncased_kipin2 / 144, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2` : `EI=${fmt(EI_kipft2, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2`
++    tex: linEIprof ? `EI_{cased}=${fmt(linEIft, 0)},\\;EI_{uncased}=${fmt(EI_uncased_kipin2 / 144, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2` : `EI=${fmt(linEIft, 0)}\\text{ kip}\\!\\cdot\\!\\text{ft}^2`
+@@ -21138,2 +21242,2 @@ function App() {
+-    tex: I.solverVarEI ? `\\big(EI(z)\\,y''\\big)''+k(z)\\,y=0` : `EI\\,y''''+k(z)\\,y=0,\\quad k=${I.solverLayered ? "k(z)\\;\\text{per layer}" : I.solverSoil === "cohesionless" ? "n_h\\,z\\;(\\text{sand})" : "k_h\\;(\\text{clay})"}`
+-  }), I.solverVarEI && /*#__PURE__*/React.createElement(DerivLine, {
++    tex: linEIprof ? `\\big(EI(z)\\,y''\\big)''+k(z)\\,y=0` : `EI\\,y''''+k(z)\\,y=0,\\quad k=${I.solverLayered ? "k(z)\\;\\text{per layer}" : I.solverSoil === "cohesionless" ? (solved.datum > 0 ? `n_h(z-${fmt(solved.datum, 1)})` : "n_h\\,z") + "\\;(\\text{sand})" : "k_h\\;(\\text{clay})"}`
++  }), linEIprof && /*#__PURE__*/React.createElement(DerivLine, {
+@@ -21144 +21248 @@ function App() {
+-    tex: `\\text{${(activeLayers || []).length}\\ layers; }k(z)\\text{ looked up by depth, }z\\text{ from surface}`
++    tex: `\\text{${(activeLayers || []).length}\\ layers; }k(z)\\text{ looked up by depth, }${solved.datum > 0 ? `n_h\\,(z-${fmt(solved.datum, 1)})\\text{ from the scour line}` : "z\\text{ from grade}"}`
+@@ -21146,2 +21250,2 @@ function App() {
+-    label: I.solverHead === "fixed" ? "Head BCs (fixed)" : "Mudline BCs (free)",
+-    tex: I.solverHead === "fixed" ? `\\theta_0=0,\\;V_0=P=${fmt(I.Plat, 1)}\\text{ kip}` : `V_0=P=${fmt(I.Plat, 1)}\\text{ kip},\\;M_0=P\\,e=${fmt(I.Plat, 1)}\\!\\times\\!${fmt(I.solverFree, 1)}=${fmt(I.Plat * I.solverFree, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
++    label: I.solverHead === "fixed" ? "At the pile head (fixed)" : "At the pile head (free)",
++    tex: I.solverHead === "fixed" ? `\\theta_0=0,\\;V_0=P=${fmt(I.Plat, 1)}\\text{ kip}` : `V_0=P=${fmt(I.Plat, 1)}\\text{ kip},\\;M_h=${fmt(solved.Mhead, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}${(I.pyKrot || 0) > 0 ? "\\;(\\text{applied moment less }K_\\theta\\theta_0)" : ""}`
+@@ -21149,2 +21253,2 @@ function App() {
+-    label: "Head (mudline) moment",
+-    tex: `M_{head}=${fmt(solved.Mhead, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
++    label: I.solverHead === "fixed" ? "Head moment (reaction)" : "Moment at grade",
++    tex: I.solverHead === "fixed" ? `M_{head}=${fmt(solved.Mhead, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}` : `M_0=M_h+P\\,e=${fmt(solved.Mhead, 1)}+${fmt(I.Plat, 1)}(${fmt(I.solverFree, 1)})=${fmt(solved.Mgrade, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}`
+@@ -21153 +21257 @@ function App() {
+-    tex: `M_{max}=${fmt(solved.Mmax_signed, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}\\;@\\;z=${fmt(solved.zMmax, 1)}\\text{ ft }${solved.zMmax < 0.05 ? "(\\text{at head})" : "(\\text{below grade})"}`
++    tex: `M_{max}=${fmt(solved.Mmax_signed, 1)}\\text{ kip}\\!\\cdot\\!\\text{ft}\\;@\\;z=${fmt(Math.abs(solved.zMmax), 1)}\\text{ ft }${solved.zMmax < -0.05 ? "(\\text{above grade})" : "(\\text{below grade})"}`
+@@ -21205 +21309 @@ function App() {
+-  }, "← Use ", fmt(solved.Mmax_kft, 1), " kip·ft as Mmax (|M|)"), solved.Mmax_signed < 0 && Math.abs(solved.zMmax) > 0.05 && /*#__PURE__*/React.createElement("p", {
++  }, "Keep ", fmt(solved.Mmax_kft, 1), " kip·ft as a typed Mmax"), solved.Mmax_signed < 0 && Math.abs(solved.zMmax) > 0.05 && /*#__PURE__*/React.createElement("p", {
+@@ -21212 +21316 @@ function App() {
+-  }, pdNL("Finite-difference beam on linear elastic foundation.", [["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Fixed head:", "the fixed-head model restrains rotation at grade."]], { act: ["Validate against a full nonlinear p-y (LPILE) run before sealing."] })))), /*#__PURE__*/React.createElement("div", {
++  }, pdNL("M_max above goes into the checks.", [["Not in it:", "the axial load (P-Δ), soil yielding" + (I.groupEnable ? " and the group p-multipliers (solved as a single pile)." : ".")], ["Fixity", "= first zero crossing of the moment below the maximum moment."], ["Model depth:", "10 characteristic lengths, not below the pile toe."]], { act: ["For preliminary sizing: use the p-y analysis or LPILE for the final design."] })))), /*#__PURE__*/React.createElement("div", {
+```
