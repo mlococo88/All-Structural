@@ -141,3 +141,21 @@ Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.
 - **Drawings:** the section shows the bracket, and the anchor plate at its size.
 - **How verified:** new `tests/engine/shoring-connect.test.mjs` (hand cases above and more); `node tests/engine/run.mjs shoring`; both smoke tests; an old project gives the same ratios.
 - **Other copies:** none.
+
+## 2026-12-31 — PR #2321: https://github.com/mlococo88/All-Structural/pull/2321 — [CALC] stages where the supports are taken out
+**Engineer decision (2026-12-31):** work the stages where struts are removed as the permanent structure is built.
+
+- **What:** a new box "Taking the supports out" (Supports tab). Each step sets a permanent brace (a slab, by the depth of its middle), then takes out the lowest supports still there. The wall, the embedment, the supports left, their connections, the lagging and the deflection are worked after each step, and the largest demand of all stages governs. New: the loads on the permanent braces (Supports results), general notes on the drawings, the stages in the 3D view. **A project with no steps gives the same results as before.**
+- **Method** (`shared/shoring-wall.js`, `solve` with `rem`; stages in `stagesOf`, `shared/shoring-design.js`):
+  - Load: the apparent pressure diagram of the full excavation where one is used, else the active pressure, both at the full depth.
+  - Statics: the hinge method already in the app (AASHTO LRFD 10th Ed. Fig. C11.9.5.1-2), with the braces as supports.
+  - A support can only push: one that would have to pull is left out, and the wall is worked again.
+  - One low brace left, with the load above turning the wall over it (`over`): moments about the brace, `RP ∫(p_p,behind)(z − z_b) − EH ∫(p_a,front)(z − z_b) = M_o`. Load on the brace `T = ΣF_above + F_toe`. Surcharge and water behind the toe are left out.
+  - Unbraced length for compression: also the spans of these stages, and 2.1 times the cantilever above the highest support left.
+- **Assumptions, stated in the app (Wall analysis, report):** braces are rigid and have their strength before the supports go; backfill is not worked as soil; the earthquake is worked with the full excavation only; the lowest supports go first.
+- **Check case:** H = 18 ft, sand 30°, 120 pcf, FS 1.5 on the passive resistance, slab at 17.5 ft, no other support. Above: P = 0.04(18²)/2 = 6.48 kip/ft at 12 ft, M_o = 6.48(5.5) = 35.64 kip-ft/ft. Below, at x: 2(0.12)(18 + x) − 0.04x = 4.32 + 0.2x at the arm 0.5 + x, so 2.16D + 2.21D² + 0.0667D³ = 35.64: D = 3.41 ft. T = 6.48 + 4.32D + 0.1D² = 22.4 kip/ft. Largest moment 0.04(17.5³)/6 = 35.7 kip-ft/ft.
+- **Check case, two left:** H = 20 ft, the same sand, a support at 5 ft and a slab at 19.5 ft: T_1 = 0.04(19.5³)/6/14.5 = 3.41 kip/ft.
+- **Also corrected, display only:** the worked line "Vertical part of the anchor loads" could show the anchor loads of another stage than the one its result came from. The result was right.
+- **Also corrected, wording:** where the load above a single support turns the wall over it, the message said to lower the support. It now says to raise it, or to add one above it.
+- **Saved data:** one new field, `rem` (a list of `{ name, z, n }`), empty in projects saved before. **Other copies:** none.
+- **How verified:** new hand cases in `tests/engine/shoring-wall.test.mjs` and `shoring-app.test.mjs`; `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`; 32 projects with no steps give the same checks and worked steps as the version before. The test of "Find sizes" is now its own file, `shoring-size.test.mjs`, so that it can run beside the others.
