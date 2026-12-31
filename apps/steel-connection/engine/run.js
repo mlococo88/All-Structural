@@ -4,19 +4,23 @@
    summary, the layout rules as one. size(c, method) -> connections that pass, smallest first ("Find sizes that pass"). */
 (function () {
   'use strict';
-  const M = window.SCModel, fam = c => M.KINDS[c.kind].fam, eng = c => (fam(c) === 'moment' ? window.SCMoment : window.SCShear);
+  const M = window.SCModel, fam = c => M.KINDS[c.kind].fam, eng = c => ({ moment: window.SCMoment, hss: window.SCHss }[fam(c)] || window.SCShear), hss = c => fam(c) === 'hss';
   const TABS = ['bolts', 'conn', 'beam', 'weld', 'sup', 'layout'], GROUP = { bolts: 'Bolts', conn: 'Plates & angles', beam: 'Beam', weld: 'Welds', sup: 'Support', layout: 'Layout' };
-  /* checks that size one part from another, whatever the load (plate thickness against the bolts, welds that develop a plate): they pass or fail as the others do, but they are not part of the greatest ratio of a load row or of the connection */
-  const rule = (c, k) => k.id === 'tm' || k.id === 'eh' || (k.id === 'wp' && c.kind === 'spl');
+  const group = (c, tab) => (!hss(c) ? GROUP[tab] : tab === 'beam' ? { hb: 'Beam', hs: 'Members' }[c.kind] || 'Branch' : tab === 'sup' && c.kind !== 'hb' ? 'Chord' : GROUP[tab]), tabs = c => (!hss(c) ? TABS : TABS.filter(t => t === 'weld' || t === 'layout' || (t === 'beam' && c.kind !== 'hk') || (t === 'sup' && c.kind !== 'hs')));   // the tabs that have something for this type
+  /* checks that size one part from another, whatever the load (plate thickness against the bolts, welds that develop a plate or a branch): they pass or fail as the others do, but they are not part of the greatest ratio of a load row or of the connection */
+  const rule = (c, k) => k.id === 'tm' || k.id === 'eh' || (k.id === 'wp' && c.kind === 'spl') || (hss(c) && /^wd/.test(k.id));
   function problems(c) {
-    const o = [], b = c.bolts; if (!(b.n >= 1) || b.n > 30) o.push('Enter 1 to 30 rows of bolts.'); if (!(c.beam.Fy > 0 && c.beam.Fu > 0 && c.sup.Fy > 0 && c.sup.Fu > 0)) o.push('Enter Fy and Fu of the beam and the support.');
+    const o = [], b = c.bolts; if (hss(c)) return problemsH(c); if (!(b.n >= 1) || b.n > 30) o.push('Enter 1 to 30 rows of bolts.'); if (!(c.beam.Fy > 0 && c.beam.Fu > 0 && c.sup.Fy > 0 && c.sup.Fu > 0)) o.push('Enter Fy and Fu of the beam and the support.');
     if (!c.loads.some(r => r.V || r.N || r.M)) o.push('Enter a load.'); return o;
   }
+  /* an HSS joint: the loads its type uses (report/builders.js shows the same columns) */
+  const LOADS = { hb: ['V', 'N', 'M', 'Vh', 'Mh', 'T'], hs: ['V', 'N', 'M', 'Vh', 'Mh', 'T'], ht: ['N', 'M', 'Mh'], hk: ['N', 'N2'] };
+  function problemsH(c) { const o = [], h = c.hs, m = [c.beam, c.sup].concat(c.kind === 'hk' ? [h.b2] : []); if (!m.every(q => q.Fy > 0 && q.Fu > 0)) o.push('Enter Fy and Fu of every member.'); if (!c.loads.some(r => LOADS[c.kind].some(k => r[k]))) o.push('Enter a load.'); if (c.kind === 'hk' && h.lay === 'lap' && !(h.ov > 0 && h.ov <= 100)) o.push('Enter an overlap from 25 to 100 %.'); if ([h.E, h.Ee, h.E2].some(v => !(v > 0))) o.push('Enter a groove weld throat above zero.'); return o; }
   function design(c, method) {
     const E = eng(c), d = { c, checks: [], rows: [], limits: [], err: '', worst: null, ratio: 0 }, by = new Map(); d.err = problems(c).join(' '); if (d.err) { d.status = 'open'; return d; }
     try {
-      d.g = E.geom(c); if (c.kind !== 'eep' && !(c.kind === 'da' && c.ang.web === 'weld') && c.kind !== 'ep' && !(d.g.lehb1 > 0)) throw new Error('the first bolts are past the end of the beam: increase the distance to the bolts or reduce the setback'); if (!(d.g.hc > 0)) throw new Error('the copes are deeper than the beam');
-      c.loads.forEach((r, i) => { const L = E.checks(c, method, r), row = { name: r.name || `Row ${i + 1}`, ratio: 0, id: '' }; L.forEach(k => { if (k.ratio != null && !(k.ratio >= 0)) throw new Error(`${k.label.toLowerCase()} has no result with these inputs`); if (rule(c, k)) k.rule = true; else if (k.ratio != null && k.ratio > row.ratio) { row.ratio = k.ratio; row.id = k.id; } let e = by.get(k.id); if (!e) by.set(k.id, e = Object.assign({ all: c.loads.map(() => null) }, k, { at: i })); else if ((k.ratio == null ? Math.abs(r.M || 0) > Math.abs(e.row.M || 0) : k.ratio > e.ratio)) Object.assign(e, k, { at: i }); e.all[i] = k.ratio; }); d.rows.push(row); });
+      d.g = E.geom(c); if (!hss(c) && c.kind !== 'eep' && !(c.kind === 'da' && c.ang.web === 'weld') && c.kind !== 'ep' && !(d.g.lehb1 > 0)) throw new Error('the first bolts are past the end of the beam: increase the distance to the bolts or reduce the setback'); if (!(d.g.hc > 0)) throw new Error('the copes are deeper than the beam');
+      c.loads.forEach((r, i) => { const L = E.checks(c, method, r), row = { name: r.name || `Row ${i + 1}`, ratio: 0, id: '' }; L.forEach(k => { if (k.ratio != null && !(k.ratio >= 0)) throw new Error(`${k.label.toLowerCase()} has no result with these inputs`); if (rule(c, k)) k.rule = true; else if (k.ratio != null && k.ratio > row.ratio) { row.ratio = k.ratio; row.id = k.id; } let e = by.get(k.id); if (!e) by.set(k.id, e = Object.assign({ all: c.loads.map(() => null) }, k, { at: i })); else if ((k.ratio == null ? (k.pick != null ? k.pick > e.pick : Math.abs(r.M || 0) > Math.abs(e.row.M || 0)) : k.ratio > e.ratio)) Object.assign(e, k, { at: i }); e.all[i] = k.ratio; }); d.rows.push(row); });
       d.checks = [...by.values()].sort((a, b) => TABS.indexOf(a.tab) - TABS.indexOf(b.tab)); d.limits = E.limits(c, d.g);
     } catch (e) { d.err = `This connection cannot be worked: ${e.message}.`; d.checks = []; d.rows = []; d.limits = []; d.status = 'open'; return d; }
     d.checks.forEach(k => { if (!k.rule && k.ratio != null && (!d.worst || k.ratio > d.worst.ratio)) d.worst = k; }); d.ratio = d.worst ? d.worst.ratio : 0; const bad = d.limits.filter(l => l.kind === 'must' && !l.ok).length;
@@ -24,7 +28,7 @@
   }
   /* the lengths worked from the inputs that the checks and the layout rules use (steps 'gm.*') */
   function dims(d) {
-    const { c, g } = d, w = window.SharedSteps.work('gm'), n = window.SharedSteps.n, b = c.bolts, m = c.beam, k = c.kind, s = g.s, f3 = v => n(v, 3), add = (id, label, sym, eq, sub, value, note) => w.add({ id, label, sym, eq, sub, value, unit: 'in', d: 3, note: note || '' }), web = k !== 'eep', bolted = !g.welded;
+    if (hss(d.c)) return window.SCHss.dims(d); const { c, g } = d, w = window.SharedSteps.work('gm'), n = window.SharedSteps.n, b = c.bolts, m = c.beam, k = c.kind, s = g.s, f3 = v => n(v, 3), add = (id, label, sym, eq, sub, value, note) => w.add({ id, label, sym, eq, sub, value, unit: 'in', d: 3, note: note || '' }), web = k !== 'eep', bolted = !g.welded;
     if (web) {
       if (bolted) { add('L', 'Length of the fitting', 'l', '(n - 1) s + 2l_{ev}', `(${b.n} - 1) \\times ${f3(b.s)} + 2 \\times ${f3(g.lev)}`, g.L); add('dh', 'Bolt hole in a net area', "d'_{h}", 'd_{h} + \\frac{1}{16}', `${n(g.dh, 4)} + 0.0625`, g.dn); }
       if (bolted) add('y0', 'Top of the beam to the top of the fitting', 'y_{0}', 'y_{1} - l_{ev}', `${f3(b.y1)} - ${f3(g.lev)}`, g.y0); add('y2', 'Top of the beam to the bottom of the fitting', 'y_{2}', 'y_{0} + l', `${f3(g.y0)} + ${f3(g.L)}`, g.y2);
@@ -40,7 +44,7 @@
     return w.steps;
   }
   function run(P) { const conns = P.conns.map(c => design(c, P.method)); return { P, conns, status: conns.some(d => d.status === 'fail') ? 'fail' : conns.some(d => d.status === 'open') ? 'open' : 'pass' }; }
-  function summary(d) { const o = d.checks.filter(k => !k.info).map(k => ({ id: k.id, tab: k.tab, group: GROUP[k.tab], label: k.label, ratio: k.ratio, rule: !!k.rule, st: k.ok ? 'pass' : 'fail', step: k.step, at: k.at })); if (!d.err) o.push({ id: 'lim', tab: 'layout', group: 'Layout', label: d.bad ? `Layout rules: ${d.bad} not met` : 'Layout rules', ratio: null, st: d.bad ? 'fail' : 'pass', step: 'layout', at: null }); return o; }
+  function summary(d) { const o = d.checks.filter(k => !k.info).map(k => ({ id: k.id, tab: k.tab, group: group(d.c, k.tab), label: k.label, ratio: k.ratio, rule: !!k.rule, st: k.ok ? 'pass' : 'fail', step: k.step, at: k.at })); if (!d.err) o.push({ id: 'lim', tab: 'layout', group: 'Layout', label: d.bad ? `Layout rules: ${d.bad} not met` : 'Layout rules', ratio: null, st: d.bad ? 'fail' : 'pass', step: 'layout', at: null }); return o; }
   const verdict = d => (d.err ? { c: 'open', t: d.err } : d.status === 'pass' ? { c: 'pass', t: 'All checks are met' } : { c: 'fail', t: (n => `${n} check${n > 1 ? 's' : ''} not met`)(summary(d).filter(k => k.st === 'fail').length) });
 
   /* ---- sizes that pass ---- */
@@ -50,6 +54,7 @@
   function place(c, n) { const g = window.SCShear.geom(Object.assign({}, c, { bolts: Object.assign({}, c.bolts, { n }) })), s = g.s, y1 = g.top ? c.beam.dct : s.kdes, y2 = g.bot ? s.d - c.beam.dcb : s.d - s.kdes, room = y2 - y1 - g.L; if (room < -1e-9) return null; const y = g.top ? y1 + Math.min(room, 0.25) : y1 + Math.min(room / 2, 3); return Math.ceil((y + (g.welded ? 0 : g.lev)) * 4 - 1e-6) / 4; }
   function minD(t) { return t <= 0.25 ? 2 : t <= 0.5 ? 3 : t <= 0.75 ? 4 : 5; }
   function size(c0, method) {
+    if (hss(c0)) { try { return window.SCHss.size(c0, c => design(c, method)); } catch (e) { return []; } }
     const out = [], base = M.copy(c0), k = c0.kind, seen = new Set(), add = (c, w) => { const d = design(c, method); if (!ok(d)) return false; const id = JSON.stringify(c); if (!seen.has(id)) { seen.add(id); out.push({ c, d, w }); } return true; };
     let geo; try { geo = eng(c0).geom(c0); } catch (e) { return out; } const nmax = 14, part = fam(c0) === 'moment' ? null : k === 'da' ? 'ang' : 'plate';
     const shear = (c, n, t) => {   // set rows, thickness and welds of the web connection
@@ -77,5 +82,5 @@
     }
     return out.sort((a, b) => a.w - b.w).slice(0, 6);
   }
-  window.SCRun = { design, dims, run, summary, verdict, size, GROUP, TABS, fam };
+  window.SCRun = { design, dims, run, summary, verdict, size, GROUP, TABS, LOADS, group, tabs, fam };
 })();

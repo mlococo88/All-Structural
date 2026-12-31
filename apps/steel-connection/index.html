@@ -27,19 +27,23 @@
     '../../shared/github-sync.js',   // Cloud sync of the saved projects (off until set up; tool 'steel-connection')
     '../../shared/dxf.js',           // the DXF writer, previews and sheet printing
     '../../shared/aisc-w.js',        // W shapes
+    '../../shared/aisc-hss.js',      // square and rectangular HSS
     'engine/model.js',        // the project, its storage keys and file format, bolts and materials
     'engine/groups.js',       // bolt and weld groups by the instantaneous center method
     'engine/checks.js',       // the limit states shared by the connections
     'engine/shear.js',        // single plate, double angle, shear end plate
     'engine/column.js',       // the column at a moment connection
     'engine/moment.js',       // welded flange, flange plates, extended end plate
+    'engine/hss.js',          // HSS joints: beam butt, splice, T / Y / cross, K / N
     'engine/run.js',          // the design over the load rows, sizes that pass
     'engine/notes.js',        // the assumptions, by section
     'engine/parts.js',        // the pieces in space, for the drawings and the 3D view
+    'engine/hss-drawings.js', // the pieces and the views of the HSS joints
     'engine/drawings.js',     // detail sheets and figures
     'report/builders.js',     // the worked cards and the report model
     'ui/app.js',              // page controller: project, autosave, undo / redo, tabs, the open connection
     'ui/project.js',          // Project tab
+    'ui/inputs-hss.js',       // the Members and Welds tabs of the HSS joints
     'ui/inputs.js',           // the other input tabs
     'ui/size.js',             // "Find sizes that pass"
     'ui/dash.js',             // check-summary column and splitter

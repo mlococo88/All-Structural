@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadShared, test, ROOT } from './harness.mjs';
 
-const ENG = ['model', 'groups', 'checks', 'shear', 'column', 'moment', 'run', 'notes', 'parts', 'drawings'].map(f => path.join(ROOT, 'apps/steel-connection/engine', f + '.js'));
-const W = loadShared('steps.js', 'aisc-w.js', 'dxf.js', ...ENG), M = W.SCModel, G = W.SCGroups, R = W.SCRun;
+const ENG = ['model', 'groups', 'checks', 'shear', 'column', 'moment', 'hss', 'run', 'notes', 'parts', 'drawings'].map(f => path.join(ROOT, 'apps/steel-connection/engine', f + '.js'));
+const W = loadShared('steps.js', 'aisc-w.js', 'aisc-hss.js', 'dxf.js', ...ENG), M = W.SCModel, G = W.SCGroups, R = W.SCRun;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol * Math.abs(b), `${msg}: ${a} vs ${b}`);
 const d1 = (kind, o, V, N, method, MM) => { const c = M.connection(kind, Object.assign({}, o)); c.loads = [M.load('x', { V, N: N || 0, M: MM || 0 })]; const d = R.design(c, method || 'LRFD'); assert.equal(d.err, ''); return d; };
 const st = (d, id) => { for (const k of d.checks) { const s = k.steps.find(x => x.id === id); if (s) return s.value; } throw new Error('no step ' + id); };
@@ -106,7 +106,7 @@ test('Steel Connection: the governing load row, and sizes that pass', () => {
 test('Steel Connection: every step is finite over many inputs, both methods', () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)]; let n = 0;
   for (let i = 0; i < 700; i++) {
-    const kind = pick(Object.keys(M.KINDS)), mom = M.KINDS[kind].fam === 'moment', c = M.connection(kind); c.beam.shape = pick(['W12X26', 'W16X50', 'W18X50', 'W21X62', 'W24X84', 'W36X231']); c.sup.type = mom ? 'cf' : pick(['cf', 'cw', 'gw']); c.sup.shape = pick(['W14X90', 'W14X132', 'W21X62', 'W30X99', 'W12X65']); c.sup.top = pick([null, 0, 6]); c.sup.drop = pick([0, 2]);
+    const kind = pick(Object.keys(M.KINDS).filter(k => M.KINDS[k].fam !== 'hss')), mom = M.KINDS[kind].fam === 'moment', c = M.connection(kind); c.beam.shape = pick(['W12X26', 'W16X50', 'W18X50', 'W21X62', 'W24X84', 'W36X231']); c.sup.type = mom ? 'cf' : pick(['cf', 'cw', 'gw']); c.sup.shape = pick(['W14X90', 'W14X132', 'W21X62', 'W30X99', 'W12X65']); c.sup.top = pick([null, 0, 6]); c.sup.drop = pick([0, 2]);
     if (kind !== 'eep' && rnd() < 0.4) { c.beam.ct = 4; c.beam.dct = 2; if (rnd() < 0.4) { c.beam.cb = 4; c.beam.dcb = 1.5; } } else { c.beam.ct = c.beam.dct = 0; }
     Object.assign(c.bolts, { d: pick(M.SIZES).d, grp: pick(['A', 'B']), thr: pick(['N', 'X']), type: pick(['brg', 'SC']), surf: pick(['A', 'B']), hole: pick(['STD', 'SSLT']), def: rnd() < 0.5, n: 2 + Math.floor(rnd() * 6), nc: mom ? 1 : pick([1, 2]) }); c.plate.a = pick([2.5, 3, 4.5, 9]); c.plate.t = pick([0.25, 0.375, 0.5]); c.ang.web = pick(['bolt', 'weld']); c.ang.out = pick(['bolt', 'weld']); c.ang.gw = pick([2.25, 3.5]); c.col.stiff = rnd() < 0.5; c.col.full = rnd() < 0.7; c.col.dbl = pick([0, 0.5]); c.col.inel = rnd() < 0.3; c.fp.weld = pick(['fillet', 'cjp']); c.epm.weld = pick(['fillet', 'cjp']);
     c.loads = [M.load('1', { V: 100 * rnd(), N: pick([0, 60 * (rnd() - 0.5)]), M: mom ? 500 * (rnd() - 0.5) : 0, M2: mom ? 200 * (rnd() - 0.5) : 0, Pc: 900 * rnd() }), M.load('2', { N: 20 }), M.load('3', { V: 30, M: mom ? 90 : 0 })];

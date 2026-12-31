@@ -29,7 +29,7 @@
   }
   function home(k) { if (!box) return; const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2, r = Math.hypot(box.x1 - box.x0, box.y1 - box.y0) * 1.75 * Math.max(1, 1.2 / V.cam.aspect), n = { side: [0, 0, 1], front: [1, 0, 0.001], top: [0, 1, 0.001] }[k] || [0.62, 0.38, 0.72], l = Math.hypot(...n); V.ct.target.set(cx, cy, 0); V.cam.position.set(cx + n[0] / l * r, cy + n[1] / l * r, n[2] / l * r); V.ct.update(); paint(); }
   function draw() {
-    const d = A.d; el.querySelector('#v3No').textContent = d.err || '';
+    const d = A.d; el.querySelector('#v3No').textContent = d.err || ''; const k = d.c.kind, T = k === 'ht' || k === 'hk', nm = { beam: T ? 'Branches' : k === 'hs' ? 'Right member' : 'Beam', sup: T ? 'Chord' : k === 'hs' ? 'Left member' : 'Support', bolt: 'Bolts' }; el.querySelectorAll('[data-s]').forEach(i => { const q = i.dataset.s; if (nm[q]) i.nextSibling.textContent = ' ' + nm[q]; if (q === 'bolt') i.parentElement.hidden = window.SCReport.hss(d.c); }); el.querySelector('[data-v="front"]').textContent = window.SCReport.hss(d.c) && k !== 'hb' ? 'From the end' : 'From the beam';
     load().then(() => { if (!V) { try { init(); } catch (e) { V = null; msg('The 3D view could not start in this browser: ' + e.message); return; } } const q = A.d; if (q !== last) { const other = !last || last.c.id !== q.c.id || last.c.kind !== q.c.kind || !box; last = q; build(q); size(); if (other) home(''); } else size(); }, e => msg('The 3D view needs the internet the first time: ' + e.message + '.'));
   }
   A.outTab({ id: 'v3d', label: '3D view', show: draw, build: p => {
