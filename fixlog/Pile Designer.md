@@ -24415,3 +24415,724 @@ Engineer, 2026-12-31: "Please go ahead" (deep review, calculation fixes). Provis
 +    (r.group.listed || r.group.minSp) && React.createElement("div", { className: "text-[10px] text-slate-600 leading-snug mb-3", "data-pdlp": "1" },   // PDLP, PDMS
 +      r.group.listed ? React.createElement("div", { className: "mb-1" }, PDLP_NOTE) : null, r.group.minSp ? React.createElement("div", { style: r.group.minSp.ok ? null : { color: "#8a5a1f" } }, mpMinSpTxt(r.group.minSp)) : null),
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDLY: page frame of the Steel Bridge app   [display only; no result, default, saved field or report text changed]
+Engineer, 2026-12-31: "suggest improvements to the formatting … Use the steel bridge app as the app formatting" and "Please go ahead". First of the layout pull requests.
+### What changed and where (anchor text in quotes)
+- **Header:** title "Pile Designer", one line with the pile type and code (`pdTypeName`, `pdCodeLine`), "← All tools". The tile row (`Stat`, `.pd-stats`) and the OVERALL pill are gone: they repeated the check summary.
+- **One status:** `PdDashCol` (left column) starts with FAIL / PASS and the largest D/C, a link to the governing check, the active case, and counts of FAIL, WARN and PASS. `pdVerdict(rows, r)` picks the governing check by the rule the Summary tab already used, and `UtilizationDashboard` now calls the same function.
+- **Module chips strip** ("01", "05b", …): `CheckIndex` retired. `PdProseFold` keeps its other job (long paragraphs folded). "Expand all" and "Collapse all" moved to the right end of the output tabs (`.out-tools`, `pdSetAllModules`).
+- **Pile type:** three buttons in the first card of the Pile tab (`PdTypeCard`; the Abutment tab in integral mode).
+- **Notes:** `PdNotesBar`. Input errors stay in full. Input notes, and the notes shown after opening an older project, are one line each: click to read them, "Dismiss" to close.
+- **Frame** (CSS block "PAGE FRAME (PDLY"): from 1024 px wide the page fills the window; inputs and outputs scroll on their own; a grab bar between them (`shared/splitter.js`, own key `pd_splitRatio_v1`); footer bar. Below 1024 px the page scrolls as one, as before. `pdPanelOf(el)` returns the panel that scrolls; every "go to" uses it.
+- **Inputs:** `Field` puts the label at the left and the box with its unit at the right (stacked in dialogs). Card titles are flat bars without numbers. The report, print and manual buttons are on the Project tab only (they were repeated under every input tab). The two buttons "Save scenario" and "Load scenario" are gone: they did the same as "Export JSON" and "Import JSON" in the "Save and open" card, which reads every file they wrote.
+- **Outputs:** text in the cards in Times, as the Steel Bridge app and the printed report; at least 13 px.
+### Saved data
+No project field, key or format changed. New per-browser key `pd_splitRatio_v1` (panel share), written only after the bar is moved.
+### How checked (no result changes)
+- Full result object of 14 cases (micropile, H-pile and integral; both lateral sources; load-case envelope), main against this version: byte for byte the same.
+- Printed report (`page.pdf`, default micropile): 23 pages, same text before and after.
+- New smoke `tests/smoke/pile-layout.mjs` (9): header, one status and the same governing check on the Summary tab, notes, scrolling, jump to a module, grab bar, pile type, 390 px, input error.
+- The pile engine tests and the other pile smokes. `pile-library` compares the page text with `origin/main`: it differs by the new header until the merge.
+### Before / after
+`git diff -U0` of `Pile Designer.html`:
+```diff
+@@ -6 +6 @@
+-<title>Micropile LRFD — AASHTO Drilled Micropile Designer</title>
++<title>Pile Designer — AASHTO LRFD</title>
+@@ -8,0 +9 @@
++<script src="shared/splitter.js"></script>   <!-- PDLY (2026-12-31): the grab bar between the input and output panels -->
+@@ -126 +127 @@
+-    --ci-h: 56px;
++    --ci-h: 0px;                /* PDLY: height of a bar pinned above the panels (none since the check strip was retired) */
+@@ -159,28 +159,0 @@
+-  .hero-byline { font-family: var(--f-serif); font-style: italic; color: #bcd2e2; font-size: 15px; margin-top: 6px; }
+-
+-  /* sticky check index */
+-  .check-index { position: sticky; top: 0; z-index: 40; background: rgba(250,250,248,0.96);
+-    border-bottom: 1px solid #d9dee4; box-shadow: 0 6px 14px -12px rgba(20,48,74,0.5); }
+-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+-    .check-index { background: rgba(250,250,248,0.86); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+-  }
+-  .check-index-inner { min-height: 56px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+-  .ci-pile { font-family: var(--f-serif); font-weight: 700; font-size: 16px; color: var(--blueprint); white-space: nowrap; }
+-  .ci-status { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+-  .ci-status.is-ok { color: var(--ok); background: rgba(47,107,69,0.09); }
+-  .ci-status.is-ng { color: var(--no); background: rgba(168,50,50,0.08); }
+-  .ci-list { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; flex: 1 1 auto; }
+-  .ci-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums;
+-    padding: 3px 7px; border-radius: 3px; border: 1px solid #cbd5e1; color: var(--ink); background: #fff; text-decoration: none; line-height: 1.2; }
+-  .ci-chip:hover { border-color: var(--blueprint); }
+-  .ci-chip.st-ok .ci-mark { color: var(--ok); }
+-  .ci-chip.st-ng { border-color: rgba(168,50,50,0.55); background: rgba(168,50,50,0.07); }
+-  .ci-chip.st-ng .ci-mark { color: var(--no); font-weight: 700; }
+-  .ci-chip.st-na .ci-mark { color: #94a3b8; }
+-  .ci-chip[aria-current="true"] { background: var(--blueprint); border-color: var(--blueprint); color: #fff; }
+-  .ci-chip[aria-current="true"] .ci-mark { color: #fff; }
+-  .ci-idx { font-weight: 600; }
+-  .ci-actions { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+-  .ci-case { font-size: 12.5px; color: #475569; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+-  .ci-case b { color: var(--ink); font-weight: 600; }
+-  .ci-btn-quiet { border-color: #cbd5e1; color: #475569; }
+@@ -238,4 +210,0 @@
+-  .ci-btn { font-size: 12.5px; padding: 5px 10px; border-radius: 3px; border: 1px solid var(--blueprint); color: var(--blueprint); background: #fff; white-space: nowrap; }
+-  .ci-btn:hover { background: #f1f5f9; }
+-  .ci-btn-primary { background: var(--blueprint); color: #fff; }
+-  .ci-btn-primary:hover { background: var(--blueprint2); }
+@@ -243 +211,0 @@
+-  @media (max-width: 1023px) { .ci-actions { margin-left: 0; } }
+@@ -277 +245 @@
+-  .pd-hdr-in { padding: 8px 24px 8px; }
++  .pd-hdr-in { padding: 7px 14px 6px; }
+@@ -281,3 +249,2 @@
+-  .app-shell .pd-byline { font-size: 12.5px; color: #C7D4E4; margin-top: 2px; line-height: 1.35; max-width: 980px; }
+-  .pd-basis { font-size: 12px; color: #B9C8DB; margin-top: 3px; display: flex; gap: 2px 7px; flex-wrap: wrap; align-items: baseline; }
+-  .pd-alltools { color: #C7D4E4; text-decoration: none; margin-right: 8px; }
++  .app-shell .pd-byline { font-size: 12px; color: #C7D4E4; margin-top: 1px; line-height: 1.35; }
++  .pd-alltools { font-size: 11.5px; line-height: 1.3; color: #C7D4E4; text-decoration: none; margin-right: 8px; }
+@@ -285 +251,0 @@
+-  .pd-sep { opacity: .6; }
+@@ -295,4 +260,0 @@
+-  .pd-stats { display: flex; flex-wrap: wrap; gap: 3px 14px; align-items: center; justify-content: flex-end; font-size: 12px; }
+-  .app-shell .pd-stats .text-\[\#9fc0d8\] { color: #B9C8DB; font-size: 12px; }
+-  .pd-overall { display: flex; align-items: center; gap: 6px; }
+-  .pd-overall-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #B9C8DB; }
+@@ -333,22 +294,0 @@
+-  /* summary strip (the sticky check index) */
+-  .check-index { background: #F1F3F5; border-bottom: 1px solid #D5DBE2; box-shadow: none; font-family: var(--f-ui);
+-    -webkit-backdrop-filter: none; backdrop-filter: none; }
+-  .check-index:has(.ci-status.is-ok) { background: #EAF6EE; border-bottom-color: #9ED3B0; }
+-  .check-index:has(.ci-status.is-ng) { background: #FBEAEA; border-bottom-color: #E2A2A2; }
+-  .check-index-inner { min-height: 44px; gap: 6px 12px; padding-top: 6px; padding-bottom: 6px; }
+-  .ci-pile { font-family: var(--f-ui); font-size: 14px; font-weight: 600; color: var(--navy-900); }
+-  .ci-status { font-weight: 700; letter-spacing: .3px; background: rgba(0,0,0,.06); border-radius: 4px; }
+-  .ci-status.is-ok { color: var(--ok); background: rgba(0,0,0,.05); }
+-  .ci-status.is-ng { color: var(--no); background: rgba(0,0,0,.05); }
+-  .ci-case { color: #5A6B80; }
+-  .ci-chip { border: 1.5px solid #CBD5E1; border-radius: 5px; font-family: var(--f-ui); padding: 2px 7px; }
+-  .ci-chip.st-ok { border-color: #9CD6BC; }
+-  .ci-chip.st-ng { border-color: #F1A8A8; background: #FDF3F3; }
+-  .ci-chip.st-na { color: #64748B; }
+-  .ci-chip[aria-current="true"] { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
+-  .ci-btn { font-family: var(--f-ui); font-size: 12px; padding: 4px 10px; border-radius: 4px; border-color: var(--navy-800); color: var(--navy-800); }
+-  .ci-btn:hover { background: #EFF4FA; }
+-  .ci-btn-primary { background: var(--navy-800); color: #fff; }
+-  .ci-btn-primary:hover { background: var(--navy-900); }
+-  .ci-btn-quiet { border-color: #C6CFDA; color: #41546E; }
+-
+@@ -361 +300,0 @@
+-  aside.input-rail { counter-reset: pdsec; }
+@@ -365 +303,0 @@
+-  aside.input-rail .panel-title::before { counter-increment: pdsec; content: counter(pdsec) ". "; }
+@@ -399 +336,0 @@
+-    .pd-stats { justify-content: flex-start; }
+@@ -402 +338,0 @@
+-    .check-index { position: static; }
+@@ -440,2 +376,37 @@
+-  /* PDSP (2026-11-08): the check summary as a left column from 1200 px (240 px to 1499 px, 280 px above; 42 px shrunk); display only */
+-  .pdsp-col { display: none; }
++  /* ==========================================================
++     PAGE FRAME (PDLY, 2026-12-31, presentation only; engineer: the Steel Bridge app as the format)
++     ----------------------------------------------------------
++     Slim header; the check summary column (240 px, 42 px shrunk), the inputs and the outputs side by side, each scrolling on its own, a
++     grab bar between the last two (--pdIn: the inputs' share of the width beside the column, set only after a drag), a footer bar.
++     Below 1200 px the summary is one block above the panels (its list hidden); below 1024 px everything stacks and the page scrolls.
++  ========================================================== */
++  .pdsp-col { display: flex; flex-wrap: wrap; gap: 3px 16px; align-items: baseline; background: #F8FAFC; border-bottom: 1px solid var(--pd-line); padding: 7px 14px; font-family: var(--f-ui); font-size: 12.5px; color: var(--ink); }
++  .pdsp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
++  .pdsp-ttl { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--navy-800); }
++  .pdsp-cnts { display: inline-flex; flex-wrap: wrap; gap: 3px; }
++  .pdsp-cnt { font-size: 10.5px; font-weight: 700; padding: 0 5px; border: 1px solid; border-radius: 3px; white-space: nowrap; line-height: 1.5; }
++  .pdsp-cnt.is-ng { color: #991B1B; background: #FEF2F2; border-color: var(--no); } .pdsp-cnt.is-ok { color: #065F46; background: #ECFDF5; border-color: var(--ok); } .pdsp-cnt.is-warn { color: #92400E; background: #FFFBEB; border-color: var(--warn); }
++  .pdsp-verd { font-size: 13px; } .pdsp-verd b { display: inline-block; padding: 0 6px; border-radius: 3px; color: #fff; background: var(--ok); } .pdsp-verd b.is-ng { background: var(--no); }
++  .pdsp-gov, .pdsp-sub { font-size: 11.5px; line-height: 1.35; color: #334155; }
++  .pdsp-gov button { color: var(--blue-600); text-decoration: underline; text-align: left; }
++  #pdDashTgl, #pdDash, .pdsp-col .pdsp-note { display: none; }
++  aside.input-rail { background: #F8FAFC; padding: 0 12px 24px; font-family: var(--f-ui); }
++  aside.input-rail > * + *, aside.input-rail > [data-rtab] > .panel + .panel { margin-top: 10px; }
++  .main-col { background: #fff; padding: 0 12px 24px; gap: 12px; }
++  .pd-split { display: none; }
++  .pd-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 3px 14px; border-top: 1px solid var(--pd-line); background: #F1F3F5; color: #475569; font-family: var(--f-ui); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
++  @media screen { body { margin: 0; } .pdsp-grid > * { box-sizing: border-box; } aside.input-rail, .main-col { position: relative; } }
++  @media screen and (min-width: 1024px) {
++    html, body { height: 100%; overflow: hidden; }
++    .app-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
++    .app-shell > * { flex: 0 0 auto; }
++    .pdsp-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: calc(100% * var(--pdIn, .37)) 7px minmax(0, 1fr); }
++    .pdsp-col { grid-column: 1 / -1; }
++    aside.input-rail, .main-col { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 60px; }
++    .main-col { padding-left: 14px; padding-right: 16px; }
++    .pd-split { display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; background: #F1F3F5; border-left: 1px solid var(--pd-line); border-right: 1px solid var(--pd-line); }
++    .pd-split::before { content: ""; width: 3px; height: 36px; background: radial-gradient(circle, #94A3B8 1px, transparent 1.3px) 0 0 / 3px 6px repeat-y; }
++    .pd-split:hover, .spSplitDrag .pd-split { background: #DBEAFE; }
++    .pd-split:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; background: #DBEAFE; }
++    .spSplitDrag, .spSplitDrag * { cursor: col-resize !important; user-select: none !important; }
++  }
+@@ -443,6 +414,7 @@
+-    .pdsp-grid { grid-template-columns: 280px minmax(300px, 1fr) minmax(0, 2fr) !important; }
+-    .pdsp-grid.pdsp-coll { grid-template-columns: 42px minmax(300px, 1fr) minmax(0, 2fr) !important; }
+-    .pdsp-col { display: block; position: sticky; top: calc(var(--ci-h, 56px) + 8px); align-self: start; max-height: calc(100vh - var(--ci-h, 56px) - 1rem); overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; font-family: var(--f-ui, sans-serif); }
+-    .pdsp-col.is-coll { padding: 4px 2px; text-align: center; }
+-    .pdsp-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+-    #pdDashTgl { flex: 0 0 auto; width: 26px; height: 22px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: var(--blueprint); font-weight: 700; line-height: 1; }
++    .pdsp-grid { grid-template-rows: minmax(0, 1fr); grid-template-columns: 240px calc((100% - 240px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
++    .pdsp-grid.pdsp-coll { grid-template-columns: 42px calc((100% - 42px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
++    .pdsp-verd { margin: 6px 0 1px; } .pdsp-gov, .pdsp-sub { margin: 2px 0; }
++    .pdsp-col { display: block; grid-column: auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border-bottom: 0; border-right: 1px solid var(--pd-line); padding: 8px 9px 40px; }
++    #pdDash, .pdsp-col .pdsp-note { display: block; }
++    #pdDash { margin-top: 7px; }
++    #pdDashTgl { display: inline-block; flex: 0 0 auto; width: 24px; height: 22px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: var(--navy-800); font-weight: 700; line-height: 1; }
+@@ -450,24 +422,79 @@
+-    .pdsp-ttl { flex: 1; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--blueprint); }
+-    .pdsp-cnt { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+-    .pdsp-cnt.is-ng { background: rgba(178,59,59,0.12); color: #b23b3b; }
+-    .pdsp-cnt.is-ok { background: rgba(47,125,79,0.12); color: #2f6f3e; }
+-    .pdsp-col.is-coll .pdsp-cnt { display: inline-block; margin-top: 6px; writing-mode: vertical-rl; transform: rotate(180deg); padding: 6px 1px; }
+-    .pdsp-vt { writing-mode: vertical-rl; transform: rotate(180deg); margin: 10px auto 0; font-size: 12px; font-weight: 700; color: var(--blueprint); }
+-    .pdsp-sub { font-size: 11px; color: #64748b; margin: 0 0 6px; line-height: 1.3; }
+-    .pdsp-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 6px; align-items: baseline; width: 100%; text-align: left; padding: 3px 6px; margin: 0 0 3px; border: 1px solid; border-radius: 3px; font-size: 11.5px; line-height: 1.3; }
+-    button.pdsp-chip { cursor: pointer; }
+-    button.pdsp-chip:hover { filter: brightness(0.96); }
+-    .pdsp-chip.is-ok { border-color: rgba(47,125,79,0.45); background: rgba(47,125,79,0.06); }
+-    .pdsp-chip.is-ng { border-color: rgba(178,59,59,0.6); background: rgba(178,59,59,0.08); }
+-    .pdsp-chip.is-warn { border-color: rgba(183,121,31,0.6); background: rgba(183,121,31,0.10); }
+-    .pdsp-n { font-weight: 700; color: #1e293b; overflow-wrap: anywhere; }
+-    .pdsp-v { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; white-space: nowrap; }
+-    .pdsp-s { font-size: 10px; font-weight: 700; }
+-    .pdsp-chip.is-ok .pdsp-s, .pdsp-chip.is-ok .pdsp-v { color: #2f6f3e; }
+-    .pdsp-chip.is-ng .pdsp-s, .pdsp-chip.is-ng .pdsp-v { color: #b23b3b; }
+-    .pdsp-chip.is-warn .pdsp-s, .pdsp-chip.is-warn .pdsp-v { color: #7a4d15; }
+-  }
+-  @media screen and (min-width: 1200px) and (max-width: 1499.98px) {
+-    .pdsp-grid { grid-template-columns: 240px minmax(300px, 1fr) minmax(0, 2fr) !important; column-gap: 16px !important; }
+-    .pdsp-grid.pdsp-coll { grid-template-columns: 42px minmax(300px, 1fr) minmax(0, 2fr) !important; }
+-  }
++    .pdsp-col .pdsp-cnts { flex-basis: 100%; }
++    .pdsp-col.is-coll { padding: 8px 2px; }
++    .pdsp-col.is-coll .pdsp-head { flex-direction: column; } .pdsp-col.is-coll .pdsp-ttl { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 6px 0; }
++    .pdsp-col.is-coll .pdsp-cnts { flex-direction: column; } .pdsp-col.is-coll .pdsp-cnt { font-size: 9.5px; white-space: normal; text-align: center; width: 36px; padding: 1px 2px; }
++    .pdsp-col.is-coll > :not(.pdsp-head) { display: none; }
++    .pdsp-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 6px; align-items: baseline; width: 100%; text-align: left; padding: 3px 5px 3px 7px; margin: 0 0 4px; border: 1px solid var(--pd-line); border-left: 4px solid #94A3B8; border-radius: 4px; background: #fff; font-size: 12px; line-height: 1.3; color: var(--ink); }
++    button.pdsp-chip:hover .pdsp-n { text-decoration: underline; }
++    .pdsp-chip.is-ok { border-left-color: var(--ok); } .pdsp-chip.is-ng { border-left-color: var(--no); background: #FEF2F2; } .pdsp-chip.is-warn { border-left-color: var(--warn); background: #FFFBEB; }
++    .pdsp-n { font-weight: 600; overflow-wrap: anywhere; }
++    .pdsp-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
++    .pdsp-s { font-size: 10px; font-weight: 700; } .pdsp-chip.is-ok .pdsp-s { color: #065F46; } .pdsp-chip.is-ng .pdsp-s { color: #991B1B; } .pdsp-chip.is-warn .pdsp-s { color: #92400E; }
++    .pdsp-col .pdsp-note { font-size: 11px; line-height: 1.35; color: #64748b; margin-top: 7px; }
++  }
++  @media screen and (min-width: 1500px) {
++    .pdsp-grid { grid-template-columns: 280px calc((100% - 280px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
++  }
++  /* notes above the panels: one line each, opened by a click */
++  .pd-notes { padding: 5px 14px; border-bottom: 1px solid var(--pd-line); background: #fff; font-family: var(--f-ui); font-size: 12px; line-height: 1.4; max-height: 38vh; overflow-y: auto; }
++  .pd-notes > * + * { margin-top: 4px; }
++  .pd-noteErr { background: #FEF2F2; border: 1px solid #F1A8A8; border-left: 4px solid var(--no); border-radius: 4px; padding: 3px 8px; color: #7F1D1D; }
++  .pd-noteRow { display: flex; align-items: flex-start; gap: 8px; background: #FFFBEB; border: 1px solid #F0DDB0; border-left: 4px solid var(--warn); border-radius: 4px; padding: 3px 8px; color: #5F3A08; }
++  .pd-noteRow details { flex: 1 1 auto; min-width: 0; }
++  .pd-noteRow summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++  .pd-noteRow summary::before { content: "\25B8"; display: inline-block; width: 12px; color: #92400E; }
++  .pd-noteRow details[open] > summary::before { content: "\25BE"; }
++  .pd-noteRow details[open]:not(.is-list) > summary { white-space: normal; }
++  .pd-noteRow details[open].is-list .pd-note1 { display: none; }
++  .pd-noteRow ul { list-style: disc; margin: 3px 0 2px; padding-left: 28px; } .pd-noteRow li { margin: 2px 0; }
++  .pd-noteRow > button { flex: none; font-size: 11.5px; padding: 0 8px; border: 1px solid #D9B96B; border-radius: 3px; background: #fff; color: #5F3A08; }
++  /* tabs of both panels, as the Steel Bridge app's */
++  .rail-tabs, .out-tabs { gap: 2px; padding: 8px 0 0; border-bottom: 2px solid var(--navy-900); }
++  .rail-tabs { background: #F8FAFC; margin-bottom: 0; }
++  .out-tabs { background: #fff; }
++  .rail-tab, .out-tab { font-size: 12px; padding: 5px 10px; border: 1px solid var(--pd-line); border-bottom: none; border-radius: 6px 6px 0 0; background: #F1F3F5; color: #475569; }
++  .rail-tab.is-active, .out-tab[aria-selected="true"] { background: #fff; border-color: var(--pd-line); color: var(--navy-800); font-weight: 600; box-shadow: inset 0 3px 0 var(--blue-600); }
++  .out-tools { display: inline-flex; gap: 4px; margin-left: auto; padding: 0 0 4px 8px; align-self: center; }
++  .out-tools button { font-family: var(--f-ui); font-size: 11.5px; padding: 2px 8px; border: 1px solid #C6CFDA; border-radius: 4px; background: #fff; color: #41546E; }
++  .out-tools button:hover { background: #EFF4FA; }
++  /* one number field (Field): stacked in a dialog; label left, input and unit right in the input panel */
++  .pd-f { display: grid; grid-template: "l u" "s s" "i i" "m m" / minmax(0, 1fr) auto; column-gap: 7px; align-items: baseline; }
++  .pd-f-l { grid-area: l; font-size: 12.5px; line-height: 1.25; color: var(--navy-800); font-weight: 500; }
++  .pd-f-u { grid-area: u; font-size: 11.5px; color: #64748B; }
++  .pd-f-s { grid-area: s; font-size: 11px; line-height: 1.25; color: #64748B; }
++  .pd-f-i { grid-area: i; width: 100%; margin-top: 3px; padding: 4px 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
++  .pd-f-m { grid-area: m; font-size: 11px; line-height: 1.3; color: #991B1B; margin-top: 2px; }
++  aside.input-rail .panel { container-type: inline-size; }
++  aside.input-rail .pd-f { grid-template: "l i u" "s i u" "m m m" / minmax(0, 1fr) 96px 34px; align-items: center; }
++  aside.input-rail .pd-f:not(:has(> .pd-f-s)) { grid-template: "l i u" "m m m" / minmax(0, 1fr) 96px 34px; }
++  aside.input-rail .pd-f-i { margin-top: 0; padding: 3px 6px; }
++  aside.input-rail .grid:has(> .pd-f) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
++  @container (max-width: 619.98px) { aside.input-rail .grid:has(> .pd-f) > * { grid-column: auto; } }
++  @container (min-width: 620px) { aside.input-rail .grid:has(> .pd-f) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; } }
++  /* the fields written out by hand (a small label over a control): the same row */
++  aside.input-rail .grid-cols-2:has(> div > .mb-0\.5:first-child + :is(input, select):last-child) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
++  aside.input-rail .panel div:not(.grid-cols-3 > *):has(> .mb-0\.5:first-child + :is(input, select):last-child) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 46%); gap: 0 7px; align-items: center; }
++  aside.input-rail .panel div:not(.grid-cols-3 > *) > .mb-0\.5:first-child:has(+ :is(input, select):last-child) { margin: 0; color: var(--navy-800); font-weight: 500; line-height: 1.25; }
++  .pd-abRow { display: grid; gap: 8px; }
++  .pd-phis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin-top: 8px; }
++  .pd-phi { display: flex; align-items: center; gap: 5px; } .pd-phi > button { flex: none; }
++  aside.input-rail .pd-phi .pd-f:not(:has(> .pd-f-s)) { flex: 1 1 auto; grid-template: "l i" "m m" / minmax(0, 1fr) 72px; }
++  aside.input-rail p { font-family: var(--f-ui); }
++  /* cards of both panels: the fold arrow at the left, a flat title bar */
++  .app-shell .panel > .panel-head, .app-shell .module-toggle, .pd-gfx-head { background: #F1F3F5 !important; background-image: none !important; }
++  .app-shell .panel .panel-title, .app-shell .module-title, .pd-gfx-title { font-size: 13px; }
++  .panel-head .panel-caret, .module-toggle .tick { order: -1; color: #475569; }
++  .main-col > * { flex: 0 0 auto; margin-top: 0 !important; margin-bottom: 0 !important; }
++  /* output text as the Steel Bridge app's (and the printed report's): Times in the cards, the UI font for tabs, titles, buttons, badges and figures */
++  @media screen {
++    .main-col > :is(section, div):not(.out-tabs):not(#pd-report-tab) { font-family: var(--f-serif); }
++    .main-col :is(p, td, th, li, .font-mono-tech, .deriv-lbl, .util-row *) { font-family: inherit; }
++    .main-col .text-\[7\.5px\], .main-col .text-\[8px\], .main-col .text-\[8\.5px\], .main-col .text-\[9px\], .main-col .text-\[9\.5px\], .main-col .text-\[10px\] { font-size: 13px; }
++    .main-col .text-\[11px\], .main-col .text-\[12px\], .main-col .text-\[13px\] { font-size: 13.5px; }
++    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *) { font-family: var(--f-ui); }
++  }
++  /* the pile type choice (first card of the Pile tab) */
++  .pd-typeBtns { display: flex; flex-wrap: wrap; border: 1px solid var(--navy-800); border-radius: 4px; overflow: hidden; }
++  .pd-typeBtns button { flex: 1 1 auto; font-size: 12px; padding: 5px 9px; background: #fff; color: var(--navy-800); }
++  .pd-typeBtns button + button { border-left: 1px solid var(--navy-800); }
++  .pd-typeBtns button:hover { background: #EFF4FA; } .pd-typeBtns button[aria-pressed="true"] { background: var(--navy-800); color: #fff; }
+@@ -7103,0 +7131 @@ function Field({
++  // PDLY: label, unit, small text and input are placed by CSS (.pd-f): label left, input right in the input panel; stacked in a dialog
+@@ -7105,3 +7133 @@ function Field({
+-    className: "block"
+-  }, /*#__PURE__*/React.createElement("div", {
+-    className: "flex items-baseline justify-between gap-2"
++    className: "pd-f"
+@@ -7109 +7135 @@ function Field({
+-    className: "text-[12px] text-[var(--blueprint)] font-medium leading-tight"
++    className: "pd-f-l"
+@@ -7111,3 +7137,3 @@ function Field({
+-    className: "text-[10px] font-mono-tech text-slate-400"
+-  }, unit)), sub && /*#__PURE__*/React.createElement("div", {
+-    className: "text-[10px] text-slate-400 leading-tight mb-1"
++    className: "pd-f-u"
++  }, unit), sub && /*#__PURE__*/React.createElement("span", {
++    className: "pd-f-s"
+@@ -7124,3 +7150,3 @@ function Field({
+-    className: "mt-1 w-full font-mono-tech text-[13px] px-2 py-1.5 bg-white border rounded-sm outline-none transition " + (disabled ? "opacity-50 border-slate-200 " : "border-slate-300 focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]") + mk
+-  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad text-[10px] mt-0.5 leading-tight", style: { color: "#b23b3b" } }, "enter a value"),
+-    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg text-[10px] mt-0.5 leading-tight", style: { color: "#b23b3b" } }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
++    className: "pd-f-i bg-white border rounded-sm outline-none transition " + (disabled ? "opacity-50 border-slate-200 " : "border-slate-300 focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]") + mk
++  }), bad && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-f-m" }, "enter a value"),
++    ng && /*#__PURE__*/React.createElement("div", { className: "pd-fld-bad pd-neg-msg pd-f-m" }, "\u26a0 Input error: " + pdNegRuleTxt(ng.rule) + "; results withheld"));
+@@ -7152,2 +7178,2 @@ function pdGoTitleBlock(setRailTab) {
+-    const rail = blk.closest("aside.input-rail");
+-    if (rail && getComputedStyle(rail).position === "sticky") rail.scrollTop = 0;
++    const rail = pdPanelOf(blk);   // PDLY
++    if (rail) rail.scrollTop = 0;
+@@ -7420,2 +7446,2 @@ function Module({
+-  // UI: section carries data-* hooks for the sticky check index (scrollspy +
+-  // status chips); the toggle exposes aria-expanded/aria-controls and the title
++  // UI: section carries data-* hooks for the output tabs (tab, status dot) and
++  // the check summary's links; the toggle exposes aria-expanded/aria-controls and the title
+@@ -13798,0 +13825,9 @@ function pdspRead() { try { return window.localStorage.getItem(PDSP_KEY) === "1"
++/* PDLY (2026-12-31): the overall result, from the check rows, for the check summary column and the Summary tab card. max = the largest D/C of
++   the rows that have one (a stability, no-convergence, capacity 0, eligibility or limit row has none); gov = the first row not satisfied
++   (rows are sorted by D/C), or the highest D/C when all are satisfied. */
++const pdRowHasDc = x => !(x.isStab || x.nc || x.zeroCap || x.isElig || x.isLim);
++function pdVerdict(rows, r) {
++  const nNG = rows.filter(x => !x.pass).length, dc = rows.filter(pdRowHasDc).map(x => x.dcr);
++  return { fail: nNG > 0 || !r.allPass, nNG, nOK: rows.length - nNG, max: dc.length ? Math.max(...dc) : null, gov: rows.find(x => !x.pass) || rows[0] || null };
++}
++const pdRowVal = x => pdRowHasDc(x) ? fmt(x.dcr, 2) : x.zeroCap ? "cap 0 \u2014 NG" : x.pass ? "OK" : "NG";
+@@ -13800,6 +13835 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-  const e = React.createElement;
+-  if (negBlk) return e("aside", { id: "pdDashCol", className: "pdsp-col no-print" + (coll ? " is-coll" : ""), "aria-label": "Check summary" },   // PDNB: withheld
+-    coll ? e("div", { className: "pdsp-vt" }, "Input error") : e("div", { className: "pdsp-head" }, e("h2", { className: "pdsp-ttl" }, "Check summary"), e("span", { className: "pdsp-cnt is-ng" }, "input error")),
+-    coll ? null : e("div", { className: "pdsp-sub" }, PD_NEG_NOTE));
+-  const rows = pdUtilRows(r, I), nNG = rows.filter(x => !x.pass).length;
+-  const dw = (I.pileType !== "iab" && I.lateralSource === "py" && pyRes && pyRes.ok) ? pyDeflWarnOfRes(pyRes, I) : null;
++  const e = React.createElement, cls = "pdsp-col no-print" + (coll ? " is-coll" : "");
+@@ -13809,2 +13839,7 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-  const badge = e("span", { className: "pdsp-cnt " + (nNG ? "is-ng" : "is-ok") }, nNG ? nNG + " NG" : "all OK");
+-  if (coll) return e("aside", { id: "pdDashCol", className: "pdsp-col is-coll no-print", "aria-label": "Check summary" }, tgl, e("div", { className: "pdsp-vt" }, "Check summary"), badge);
++  const head = kids => e("div", { className: "pdsp-head" }, tgl, e("h2", { className: "pdsp-ttl" }, "Check summary"), e("span", { className: "pdsp-cnts" }, kids));
++  if (negBlk) return e("aside", { id: "pdDashCol", className: cls, "aria-label": "Check summary" },   // PDNB: withheld
++    head(e("span", { className: "pdsp-cnt is-ng" }, "input error")),
++    e("div", { className: "pdsp-verd" }, e("b", { className: "is-ng" }, "INPUT ERROR"), " results withheld"));
++  const rows = pdUtilRows(r, I), v = pdVerdict(rows, r);
++  const dw = (I.pileType !== "iab" && I.lateralSource === "py" && pyRes && pyRes.ok) ? pyDeflWarnOfRes(pyRes, I) : null, nW = dw && dw.warn ? 1 : 0;
++  const target = x => x.to || moduleForCheck(x.label, I.pileType);
+@@ -13812,2 +13847 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-    const t = x.to || moduleForCheck(x.label, I.pileType);
+-    const val = (x.isStab || x.nc || x.isElig || x.isLim) ? (x.pass ? "OK" : "NG") : x.zeroCap ? "cap 0 — NG" : fmt(x.dcr, 2);
++    const t = target(x);
+@@ -13816 +13850 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-      e("span", { className: "pdsp-n" }, x.label), e("span", { className: "pdsp-v" }, val), e("span", { className: "pdsp-s" }, x.pass ? "PASS" : "FAIL"));
++      e("span", { className: "pdsp-n" }, x.label), e("span", { className: "pdsp-v" }, pdRowVal(x)), e("span", { className: "pdsp-s" }, x.pass ? "PASS" : "FAIL"));
+@@ -13818,3 +13852,7 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-  return e("aside", { id: "pdDashCol", className: "pdsp-col no-print", "aria-label": "Check summary" },
+-    e("div", { className: "pdsp-head" }, tgl, e("h2", { className: "pdsp-ttl" }, "Check summary"), badge),
+-    e("div", { className: "pdsp-sub" }, caseLabel ? "Active case: " + caseLabel + " · D/C" : "D/C"),
++  const g = v.gov, gt = g && target(g), gTxt = g && g.label + (pdRowHasDc(g) ? ": D/C " + fmt(g.dcr, 2) : ": " + (g.isLim ? g.txt : g.isElig ? iabEligText(I, g.pass) : pdRowVal(g)));
++  return e("aside", { id: "pdDashCol", className: cls, "aria-label": "Check summary" },
++    head([v.nNG ? e("span", { key: "f", className: "pdsp-cnt is-ng" }, v.nNG + " FAIL") : null, nW ? e("span", { key: "w", className: "pdsp-cnt is-warn" }, nW + " WARN") : null,
++      e("span", { key: "p", className: "pdsp-cnt is-ok" }, v.nOK + " PASS")]),
++    e("div", { className: "pdsp-verd", role: "status" }, e("b", { className: v.fail ? "is-ng" : "is-ok" }, v.fail ? "FAIL" : "PASS"), v.max != null ? " \u00b7 max D/C " + fmt(v.max, 2) : ""),
++    g ? e("div", { className: "pdsp-gov" }, "Governing: ", gt ? e("button", { type: "button", onClick: () => jumpToModule(gt), title: "Show the full calculation" }, gTxt) : gTxt) : null,
++    caseLabel ? e("div", { className: "pdsp-sub", title: "Every result on this page is for the active load case" }, "Active case: ", e("b", null, caseLabel)) : null,
+@@ -13822 +13860 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-      dw && dw.warn ? e("button", { type: "button", className: "pdsp-chip is-warn", onClick: () => jumpToModule("module-02"), title: "Large head deflection (warning only, not a check) — show Module 02" },
++      nW ? e("button", { type: "button", className: "pdsp-chip is-warn", onClick: () => jumpToModule("module-02"), title: "Large head deflection (warning only, not a check) — show Module 02" },
+@@ -13824 +13862,2 @@ function PdDashCol({ r, I, pyRes, caseLabel, coll, setColl, negBlk }) {
+-      rows.length ? rows.map(chip) : e("div", { className: "pdsp-sub" }, "No checks.")));
++      rows.length ? rows.map(chip) : e("div", { className: "pdsp-sub" }, "No checks."),
++      e("div", { className: "pdsp-note" }, "Each line: demand \u00f7 capacity for the active case (OK \u2264 1.0). Click it for the full calculation.")));
+@@ -13832 +13871 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-  const gov = rows.length ? rows[0] : null;
++  const gov = pdVerdict(rows, r).gov;   // PDLY: the same governing check as the check summary column
+@@ -13838 +13877 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-        "governs: ", /*#__PURE__*/React.createElement("b", null, gov.label), gov.isStab ? (gov.pass ? " \u00b7 stable" : " \u00b7 UNSTABLE") : gov.nc ? " \u00b7 p-y did not converge" : gov.zeroCap ? " \u00b7 capacity 0 \u2014 NG" : gov.isElig ? " \u00b7 " + iabEligText(I, gov.pass) : " @ " + fmt(gov.dcr, 2))),
++        "governs: ", /*#__PURE__*/React.createElement("b", null, gov.label), gov.isStab ? (gov.pass ? " \u00b7 stable" : " \u00b7 UNSTABLE") : gov.nc ? " \u00b7 p-y did not converge" : gov.zeroCap ? " \u00b7 capacity 0 \u2014 NG" : gov.isElig ? " \u00b7 " + iabEligText(I, gov.pass) : gov.isLim ? " \u00b7 " + gov.txt : " @ " + fmt(gov.dcr, 2))),
+@@ -13857 +13896 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-        /*#__PURE__*/React.createElement("div", { className: "text-[9.5px] text-slate-600 text-right", style: { width: "108px", flexShrink: 0 } }, x.label),
++        /*#__PURE__*/React.createElement("div", { className: "text-[9.5px] text-slate-600 text-right", style: { width: "168px", flexShrink: 0 } }, x.label),
+@@ -13864 +13903 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-        /*#__PURE__*/React.createElement("div", { className: "util-code text-[9px] text-slate-400 font-mono-tech", style: { width: "92px", flexShrink: 0 } }, x.code || ""));
++        /*#__PURE__*/React.createElement("div", { className: "util-code text-[9px] text-slate-400 font-mono-tech", style: { width: "112px", flexShrink: 0 } }, x.code || ""));
+@@ -13874 +13913 @@ function UtilizationDashboard({ r, I, pyRes }) {
+-   index bar and the summary-of-checks rows. Presentation-only. */
++   summary column and the summary-of-checks rows. Presentation-only. */
+@@ -17462 +17501 @@ function PdReportTab({ I, r, pyRes, pcr, sel, setSel }) {
+-      const api = SharedReport.mount(box, M.model, { closed: PDRP.closed, controls: chips, stick: (() => { const cs = getComputedStyle(document.documentElement); return (parseFloat(cs.getPropertyValue("--ci-h")) || 0) + (parseFloat(cs.getPropertyValue("--ot-h")) || 0); })(), onGoto: name => { if (window.__pdSetOutTab) window.__pdSetOutTab(name); window.scrollTo({ top: Math.max(0, main.getBoundingClientRect().top + window.scrollY - 60), behavior: "auto" }); } });
++      const api = SharedReport.mount(box, M.model, { closed: PDRP.closed, controls: chips, stick: (() => { const cs = getComputedStyle(document.documentElement); return (parseFloat(cs.getPropertyValue("--ci-h")) || 0) + (parseFloat(cs.getPropertyValue("--ot-h")) || 0); })(), onGoto: name => { if (window.__pdSetOutTab) window.__pdSetOutTab(name); const sc = pdPanelOf(main); if (sc) sc.scrollTop = 0; else window.scrollTo({ top: Math.max(0, main.getBoundingClientRect().top + window.scrollY - 60), behavior: "auto" }); } });
+@@ -17532 +17571,40 @@ function PdNegBanner({ errs, go }) {
+-function pdNegMain(blk, errs, go, props, card, outTabs, rptTab, ...rest) {
++/* PDLY (2026-12-31, engineer: the Steel Bridge app as the format): the page frame. Display only, no result changes.
++   Header = title, code line, project chip, Undo / Redo, Methodology. The status is in one place, the check summary column (PdDashCol).
++   From 1024 px wide the inputs and the outputs are two panels that scroll on their own, with a grab bar between them (shared/splitter.js,
++   key pd_splitRatio_v1); narrower, the page scrolls as one, as before. */
++const PD_TYPES = [["micropile", "Drilled Micropile / CFST"], ["hpile", "Driven Steel H-Pile"], ["iab", "Integral Abutment (MassDOT)"]];
++const pdTypeName = I => I.pileType === "iab" ? "Integral abutment pile" : I.pileType === "hpile" ? "Driven steel H-pile" : "Drilled micropile";
++const pdCodeLine = I => "AASHTO LRFD 10th Ed. (2024) \u00b7 " + (I.pileType === "iab" ? "MassDOT Bridge Manual Part I \u00a73.10" : I.pileType === "hpile" ? "FHWA-NHI-16-009" : "FHWA NHI-05-039");
++/* the panel that scrolls el, or null when the page itself scrolls (narrow screens) */
++function pdPanelOf(el) { const p = el && el.closest("aside.input-rail, .main-col"); return p && /auto|scroll/.test(getComputedStyle(p).overflowY) ? p : null; }
++function PdTypeCard({ I, set }) {
++  const e = React.createElement;
++  return e("div", { "data-rtab-fixed": "pile", id: "pdTypeCard" }, e(Panel, { title: "Pile type", collapsible: false },
++    e("div", { className: "pd-typeBtns", role: "group", "aria-label": "Pile type" }, PD_TYPES.map(([key, lbl]) =>
++      e("button", { key, type: "button", "aria-pressed": I.pileType === key, onClick: () => set('pileType', key) }, lbl))),
++    I.pileType === "hpile" && e("div", { className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL" },
++      pdNL("Driven steel H-pile mode.", [["Carried over:", "soil profile, pile group, load cases, and geometry carry over."], ["Checks:", "structural/geotechnical checks use elastic section modulus (Sx) and the resistance factors entered in the Pile Section panel (defaults from AASHTO 6.5.4.2 and Table 10.5.5.2.3-1)."]])),
++    // F56 (O21): verification note
++    I.pileType === "hpile" && e("div", { className: "pd-verify-chip text-[10px] rounded-sm px-2 py-0.5 mt-1.5", style: { background: "rgba(138,109,59,0.15)", color: "#8a6d3b" } },
++      "Resistance factors: defaults from AASHTO LRFD 10th Ed. Art. 6.5.4.2 and Table 10.5.5.2.3-1. Confirm them for your edition and driving conditions."),
++    I.pileType === "iab" && e("div", { className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL" },
++      pdNL("Integral abutment pile mode \u2014 MassDOT Bridge Manual Part I \u00a73.10 Simplified Method.", [["Piles:", "single row of vertical H-piles (HP10\u00d757 or HP12\u00d784, Grade 50), webs parallel to the abutment, bending about the weak axis under thermal movement."], ["Capacity", "is read from MassDOT's pre-computed tables (thermal + skew effects already embedded) \u2014 no p-y analysis required for the non-scour case."]]))));
++}
++/* what needs attention on the open project, above the panels: input errors in full; the notes on the inputs and the notes from opening the
++   project one line each, opened by a click (they were stacked in full and could fill half the screen) */
++function PdNotesBar({ negBlk, negErr, goNeg, r, loadNotes, dismiss }) {
++  const e = React.createElement, errs = r.inputErrors || [], notes = r.inputNotes || [];
++  if (!negBlk && !r.blankInputs && !errs.length && !notes.length && !loadNotes.length) return null;
++  const fold = (id, lead, list, btn) => e("div", { key: id, className: "pd-noteRow" },
++    e("details", { "data-pdnotes": id, className: list.length > 1 ? "is-list" : undefined },
++      e("summary", { title: "Show or hide the full text" }, e("b", null, "\u26a0 " + lead + " "), e("span", { className: "pd-note1" }, list[0])),
++      list.length > 1 ? e("ul", null, list.map((m, i) => e("li", { key: i }, m))) : null), btn);
++  return e("div", { className: "pd-notes no-print" },
++    negBlk && e(PdNegBanner, { errs: negErr, go: goNeg }),
++    r.blankInputs && e("div", { className: "pd-blank-banner pd-noteErr" }, e("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
++    errs.map((m, i) => e("div", { key: "e" + i, className: "pd-noteErr" }, e("b", null, "\u26a0 Input error: "), m)),
++    notes.length ? fold("inputs", notes.length > 1 ? notes.length + " notes on the inputs:" : "Note:", notes) : null,
++    loadNotes.length ? fold("load", loadNotes.length > 1 ? loadNotes.length + " notes from opening this project:" : "From opening this project:", loadNotes,
++      e("button", { type: "button", onClick: dismiss, title: "Hide the notes from opening this project" }, "Dismiss")) : null);
++}
++function pdNegMain(blk, errs, go, props, outTabs, rptTab, ...rest) {
+@@ -17534,2 +17612,2 @@ function pdNegMain(blk, errs, go, props, card, outTabs, rptTab, ...rest) {
+-  if (!blk) return e("main", props, card, outTabs, rptTab, ...rest);
+-  return e("main", props, card, outTabs,
++  if (!blk) return e("main", props, outTabs, rptTab, ...rest);
++  return e("main", props, outTabs,
+@@ -17561,0 +17640,6 @@ function App() {
++  const pdFrame = React.useRef(null);   // PDLY: the panels; the grab bar between the inputs and the outputs (shared/splitter.js)
++  React.useEffect(() => {
++    const m = pdFrame.current; if (!m || !window.SharedSplitter) return;
++    SharedSplitter.init({ bar: m.querySelector(".pd-split"), main: m, input: m.querySelector("aside.input-rail"), output: m.querySelector(".main-col"), dash: m.querySelector("#pdDashCol"),
++      cssVar: "--pdIn", key: "pd_splitRatio_v1", mq: "(min-width:1024px)", minIn: 320, minOut: 460 });
++  }, []);
+@@ -17590,18 +17673,0 @@ function App() {
+-  // ---- Scenario save/load: export/import the full input set as a JSON file ----
+-  // Works in any browser incl. the sandbox (unlike localStorage). Portable files
+-  // you can keep alongside a project ("Pier 3 - strength.micropile.json").
+-  const fileInputRef = React.useRef(null);
+-  // ONE save path. The bottom "Save scenario" button used to write inputs only
+-  // (_format "micropile-designer-scenario"), silently dropping the parsed LPILE
+-  // import that the Project File "Save .json" (exportProject) carries. Both
+-  // buttons now call exportProject, so every saved file is complete.
+-  function saveScenario() { exportProject(); }
+-  // ONE load path: importProject accepts every file either button ever wrote
+-  // (project files, older scenario files, raw inputs) and also restores a saved
+-  // LPILE import, which this loader previously ignored.
+-  function loadScenarioFile(ev) {
+-    const f = ev.target.files && ev.target.files[0];
+-    if (f) importProject(f);
+-    ev.target.value = "";
+-  }
+-
+@@ -19307 +19373 @@ function App() {
+-    className: "pd-hdr-in max-w-[1920px] mx-auto"
++    className: "pd-hdr-in"
+@@ -19314 +19380 @@ function App() {
+-  }, I.pileType === "iab" ? "Integral Abutment Pile" : I.pileType === "hpile" ? "Driven Steel H-Pile" : "Drilled Micropile", " \u2014 LRFD"), /*#__PURE__*/React.createElement("div", {
++  }, "Pile Designer"), /*#__PURE__*/React.createElement("div", {   // PDLY (2026-12-31): one code line, as Steel Bridge Design; the status is in the check summary only
+@@ -19316,3 +19382 @@ function App() {
+-  }, I.pileType === "iab" ? "MassDOT Simplified Method check for integral abutment H-piles \u2014 eligibility, tabulated gravity capacity with skew, section and geometry limits, with optional p-y verification. Every equation is shown for an engineer to verify and seal." : I.pileType === "hpile" ? "A full design check for driven steel H-piles \u2014 static geotechnical capacity, structural axial and buckling, flexure, combined loading, shear, head fixity, lateral p-y, and group effects. Every equation is shown for an engineer to verify and seal." : "A full design check for cased drilled micropiles — geotechnical bond, structural axial, casing flexure, combined loading, head bearing, punching shear, and load-test bars. Every equation is shown for an engineer to verify and seal."), /*#__PURE__*/React.createElement("div", {
+-    className: "pd-basis"
+-  }, /*#__PURE__*/React.createElement("a", {
++  }, pdTypeName(I), " \u00b7 ", pdCodeLine(I)), /*#__PURE__*/React.createElement("a", {
+@@ -19323,5 +19387 @@ function App() {
+-  }, "\u2190 All tools"), /*#__PURE__*/React.createElement("span", null, "AASHTO LRFD BDS 10th Ed."), /*#__PURE__*/React.createElement("span", {
+-    className: "pd-sep"
+-  }, "\u00b7"), /*#__PURE__*/React.createElement("span", null, I.pileType === "iab" ? "MassDOT Bridge Manual Part I \u00a73.10" : I.pileType === "hpile" ? "FHWA-NHI-16-009 driven piles" : "FHWA NHI-05-039"), /*#__PURE__*/React.createElement("span", {
+-    className: "pd-sep"
+-  }, "\u00b7"), /*#__PURE__*/React.createElement("span", null, "by Mario Lococo"))), /*#__PURE__*/React.createElement("div", {
++  }, "\u2190 All tools")), /*#__PURE__*/React.createElement("div", {
+@@ -19346,38 +19406,2 @@ function App() {
+-  }, "Methodology & code path")), /*#__PURE__*/React.createElement("div", {
+-    className: "pd-stats"
+-  }, ...(I.pileType === "iab" ? [
+-    /*#__PURE__*/React.createElement(Stat, { key: "s1", label: "Section", v: I.iabSection === "HP12X84" ? "HP12\u00d784" : "HP10\u00d757" }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s2", label: "Skew", v: `${fmt(I.iabSkew || 0, 0)}\u00b0` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s3", label: "Bridge L", v: `${fmt(I.iabBridgeLength, 0)} ft` })
+-  ] : I.pileType === "hpile" ? [
+-    /*#__PURE__*/React.createElement(Stat, { key: "s1", label: "STL", v: `${fmt(I.STL, 0)} kip` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s2", label: "Section", v: `${fmt(I.hpD, 1)}\u00d7${fmt(I.hpBf, 1)} in` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s3", label: "Fy", v: `${fmt(I.hpFy, 0)} ksi` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s4", label: "Axis", v: I.hpAxis === "weak" ? "weak" : "strong" })
+-  ] : [
+-    /*#__PURE__*/React.createElement(Stat, { key: "s1", label: "STL", v: `${fmt(I.STL, 0)} kip` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s2", label: "OD", v: `${fmt(I.OD, 1)} in` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s3", label: "Bond β", v: I.betaUnit === "psi" ? `${fmt(I.beta * 1000 / 144, 0)} psi` : `${fmt(I.beta, 1)} ksf` }),
+-    /*#__PURE__*/React.createElement(Stat, { key: "s4", label: "Lb", v: `${fmt(I.LbProvided, 0)} ft` })
+-  ]), /*#__PURE__*/React.createElement("div", {
+-    className: "pd-overall"
+-  }, /*#__PURE__*/React.createElement("span", {
+-    className: "pd-overall-lbl"
+-  }, "Overall"), /*#__PURE__*/React.createElement(StatusPill, {
+-    pass: r.allPass && !negBlk,
+-    label: negBlk ? "INPUT ERROR" : r.allPass ? "ALL CHECKS OK" : "CHECK REQUIRED"
+-  }))))))), /*#__PURE__*/React.createElement(CheckIndex, {
+-    pileLabel: I.pileType === "iab" ? "Integral abutment pile" : I.pileType === "hpile" ? "Driven H-pile" : "Drilled micropile",
+-    allPass: r.allPass && !negBlk,
+-    negBlk: negBlk,
+-    onSave: exportProject,
+-    onPreview: () => { if (window.__pdSetOutTab) window.__pdSetOutTab("report"); },
+-    onPrint: printReport,
+-    caseLabel: (cases && cases[activeIdx]) ? (cases[activeIdx].name || ("Case " + (activeIdx + 1))) : null
+-  }), (negBlk || (r.inputErrors && r.inputErrors.length) || (r.inputNotes && r.inputNotes.length) || loadNotes.length || r.blankInputs) ? /*#__PURE__*/React.createElement("div", {
+-    className: "max-w-[1920px] mx-auto px-6 pt-3 no-print"
+-  }, negBlk && React.createElement(PdNegBanner, { errs: negErr, go: goNeg }), r.blankInputs && /*#__PURE__*/React.createElement("div", { className: "pd-blank-banner text-[11px] px-2 py-1 mb-1 rounded-sm", style: { background: "rgba(178,59,59,0.10)", color: "#8a2a2a", border: "1px solid rgba(178,59,59,0.35)" } }, /*#__PURE__*/React.createElement("b", null, "\u26a0 Enter a value: "), blankInputsMsg(r.blankInputs)),
+-    (r.inputErrors || []).map((m, i) => /*#__PURE__*/React.createElement("div", { key: "e" + i, className: "text-[11px] px-2 py-1 mb-1 rounded-sm", style: { background: "rgba(178,59,59,0.10)", color: "#8a2a2a", border: "1px solid rgba(178,59,59,0.35)" } }, /*#__PURE__*/React.createElement("b", null, "\u26a0 Input error: "), m)),
+-    (r.inputNotes || []).concat(loadNotes).map((m, i) => /*#__PURE__*/React.createElement("div", { key: "n" + i, className: "text-[11px] px-2 py-1 mb-1 rounded-sm", style: { background: "rgba(201,98,46,0.10)", color: "#7a4d15", border: "1px solid rgba(201,98,46,0.30)" } }, /*#__PURE__*/React.createElement("b", null, "\u26a0 Note: "), m)),
+-    loadNotes.length > 0 && /*#__PURE__*/React.createElement("button", { onClick: () => setLoadNotes([]), className: "text-[10px] text-slate-500 underline" }, "dismiss load notes")) : null, /*#__PURE__*/React.createElement("div", {
+-    className: "max-w-[1920px] mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6 pdsp-grid" + (pdspColl ? " pdsp-coll" : "")
++  }, "Methodology & code path")))))), /*#__PURE__*/React.createElement(PdProseFold, null), /*#__PURE__*/React.createElement(PdNotesBar, { negBlk: negBlk, negErr: negErr, goNeg: goNeg, r: r, loadNotes: loadNotes, dismiss: () => setLoadNotes([]) }), /*#__PURE__*/React.createElement("div", {
++    className: "pdsp-grid" + (pdspColl ? " pdsp-coll" : ""), ref: pdFrame
+@@ -19386,7 +19410,2 @@ function App() {
+-    className: "input-rail space-y-4 lg:sticky lg:self-start no-print",
+-    style: {
+-      top: "calc(var(--ci-h, 56px) + 8px)",
+-      maxHeight: "calc(100vh - var(--ci-h, 56px) - 1rem)",
+-      overflowY: "auto"
+-    }
+-  }, /*#__PURE__*/React.createElement(RailTabs, { tab: railTab, setTab: setRailTab, pileType: I.pileType }), /*#__PURE__*/React.createElement("div", { "data-rtab-fixed": "project", id: "pdPrjBlock" }, /*#__PURE__*/React.createElement(Panel, {   // STDS-P (2026-11-06): the standard "Save and open" card (PDLIB); was "Project file" and "Project library" further down
++    className: "input-rail no-print", "aria-label": "Inputs"
++  }, /*#__PURE__*/React.createElement(RailTabs, { tab: railTab, setTab: setRailTab, pileType: I.pileType }), /*#__PURE__*/React.createElement(PdTypeCard, { I: I, set: set }), /*#__PURE__*/React.createElement("div", { "data-rtab-fixed": "project", id: "pdPrjBlock" }, /*#__PURE__*/React.createElement(Panel, {   // STDS-P (2026-11-06): the standard "Save and open" card (PDLIB); was "Project file" and "Project library" further down
+@@ -19998 +20017 @@ function App() {
+-    className: "grid grid-cols-2 gap-3"
++    className: "pd-abRow"
+@@ -20066 +20085 @@ function App() {
+-    className: "grid grid-cols-3 gap-2"
++    className: "pd-phis"
+@@ -20068 +20087 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { key: key, className: "relative" },
++    /*#__PURE__*/React.createElement("div", { key: key, className: "pd-phi" },
+@@ -20071 +20090 @@ function App() {
+-        className: "absolute top-0 right-0 text-[9px] w-4 h-4 flex items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-[var(--blueprint2)] hover:text-[var(--blueprint2)]" }, "\u24d8")))),
++        className: "text-[9px] w-4 h-4 flex items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-[var(--blueprint2)] hover:text-[var(--blueprint2)]" }, "\u24d8")))),
+@@ -20137 +20156 @@ function App() {
+-        "Override the fixity depth L\u1da0 manually (method ", r.buckling.bklTab === "deflmatch" ? "2 \u00b7 deflection-matched" : "1 \u00b7 Davisson", ", Module 10)"),
++        /*#__PURE__*/React.createElement("span", null, "Override the fixity depth L\u1da0 manually (method ", r.buckling.bklTab === "deflmatch" ? "2 \u00b7 deflection-matched" : "1 \u00b7 Davisson", ", Module 10)")),
+@@ -20246 +20265 @@ function App() {
+-    className: "space-y-2"
++    className: "space-y-2", "data-rtab-fixed": "project"   // PDLY: in the Project tab only (it was repeated under every input tab)
+@@ -20259,7 +20278,4 @@ function App() {
+-  }, "↓ Download user manual (theory + methodology)"), /*#__PURE__*/React.createElement("div", { className: "flex gap-2" },
+-    /*#__PURE__*/React.createElement("button", { onClick: saveScenario, className: "flex-1 font-mono-tech text-[10px] tracking-wider py-2 rounded-sm border border-slate-300 text-slate-600 hover:bg-slate-50 transition" }, "↓ Save scenario"),
+-    /*#__PURE__*/React.createElement("button", { onClick: () => fileInputRef.current && fileInputRef.current.click(), className: "flex-1 font-mono-tech text-[10px] tracking-wider py-2 rounded-sm border border-slate-300 text-slate-600 hover:bg-slate-50 transition" }, "↑ Load scenario"),
+-    /*#__PURE__*/React.createElement("input", { ref: fileInputRef, type: "file", accept: ".json,application/json", onChange: loadScenarioFile, style: { display: "none" } })))), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
+-    className: "main-col space-y-4"
+-  }, /*#__PURE__*/React.createElement("div", {
+-    className: "bg-white border border-slate-200 rounded-md card-sh px-4 py-3"
++  }, "↓ Download user manual (theory + methodology)"))), /*#__PURE__*/React.createElement("div", { className: "pd-split no-print", role: "separator", "aria-orientation": "vertical", tabIndex: 0,
++    "aria-label": "Width of the input and output panels (arrow keys move it, Home / End to the limits, double-click or Enter resets)",
++    title: "Drag to change the width of the input and output panels; double-click to reset" }), /*#__PURE__*/pdNegMain(negBlk, negErr, goNeg, {
++    className: "main-col"
+@@ -20267,22 +20282,0 @@ function App() {
+-    /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-3 flex-wrap" },
+-      /*#__PURE__*/React.createElement("span", { className: "font-mono-tech text-[11px] tracking-wider text-slate-500" }, "PILE TYPE"),
+-      /*#__PURE__*/React.createElement("div", { className: "inline-flex rounded-sm overflow-hidden border border-[var(--blueprint)]" },
+-        [["micropile", "Drilled Micropile / CFST"], ["hpile", "Driven Steel H-Pile"], ["iab", "Integral Abutment (MassDOT)"]].map(([key, lbl]) =>
+-          /*#__PURE__*/React.createElement("button", {
+-            key: key,
+-            onClick: () => set('pileType', key),
+-            className: "font-mono-tech text-[11px] tracking-wider px-3 py-1.5 transition " +
+-              (I.pileType === key ? "text-white" : "text-[var(--blueprint)] hover:bg-slate-50"),
+-            style: I.pileType === key ? { background: "var(--blueprint)" } : {}
+-          }, lbl))),
+-      // F56 (O21): verification note in the tool's amber "verify" chip style (as "PDF — verify")
+-      I.pileType === "hpile" && /*#__PURE__*/React.createElement("span", {
+-        className: "pd-verify-chip font-mono-tech text-[10px] rounded-sm px-2 py-0.5",
+-        style: { background: "rgba(138,109,59,0.15)", color: "#8a6d3b" }
+-      }, "Resistance factors: defaults from AASHTO LRFD 10th Ed. Art. 6.5.4.2 and Table 10.5.5.2.3-1. Confirm them for your edition and driving conditions.")),
+-    I.pileType === "hpile" && /*#__PURE__*/React.createElement("div", {
+-      className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL"
+-    }, pdNL("Driven steel H-pile mode.", [["Carried over:", "soil profile, pile group, load cases, and geometry carry over."], ["Checks:", "structural/geotechnical checks use elastic section modulus (Sx) and the resistance factors entered in the Pile Section panel (defaults from AASHTO 6.5.4.2 and Table 10.5.5.2.3-1)."]])),
+-    I.pileType === "iab" && /*#__PURE__*/React.createElement("div", {
+-      className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL"
+-    }, pdNL("Integral abutment pile mode — MassDOT Bridge Manual Part I §3.10 Simplified Method.", [["Piles:", "single row of vertical H-piles (HP10×57 or HP12×84, Grade 50), webs parallel to the abutment, bending about the weak axis under thermal movement."], ["Capacity", "is read from MassDOT's pre-computed tables (thermal + skew effects already embedded) — no p-y analysis required for the non-scour case."]]))),
+@@ -22311 +22305,3 @@ function App() {
+-  }, I.pileType === "iab" ? "Computed checks mirror the MassDOT Bridge Manual Part I \u00a73.10 Simplified Method and AASHTO LRFD. This tool is a design aid only \u2014 results must be independently verified and sealed by a licensed Professional Engineer. Tabulated Pu values are MassDOT's published table values; the Tier-2 p-y solves are supplementary and should be verified against a project-specific LPILE analysis before sealing." : "Computed checks mirror AASHTO LRFD BDS 10th Ed. and FHWA NHI-05-039 methodology. This tool is a design aid only — results must be independently verified and sealed by a licensed Professional Engineer. Bond values shown are preliminary (Table C10.9.3.5.2-1) and must be confirmed by load testing.")))), /*#__PURE__*/React.createElement(DocsModal, {
++  }, I.pileType === "iab" ? "Computed checks mirror the MassDOT Bridge Manual Part I \u00a73.10 Simplified Method and AASHTO LRFD. This tool is a design aid only \u2014 results must be independently verified and sealed by a licensed Professional Engineer. Tabulated Pu values are MassDOT's published table values; the Tier-2 p-y solves are supplementary and should be verified against a project-specific LPILE analysis before sealing." : "Computed checks mirror AASHTO LRFD BDS 10th Ed. and FHWA NHI-05-039 methodology. This tool is a design aid only — results must be independently verified and sealed by a licensed Professional Engineer. Bond values shown are preliminary (Table C10.9.3.5.2-1) and must be confirmed by load testing."))), /*#__PURE__*/React.createElement("div", { className: "pd-foot no-print" },   // PDLY: as the Steel Bridge app's footer bar
++    /*#__PURE__*/React.createElement("span", null, "Pile Designer \u00b7 ", pdCodeLine(I), " \u00b7 units: kip, ft, in, ksi \u00b7 by Mario Lococo"),
++    /*#__PURE__*/React.createElement("span", null, "Design aid \u2014 independent verification by a licensed engineer required"))), /*#__PURE__*/React.createElement(DocsModal, {
+@@ -22328,14 +22323,0 @@ function App() {
+-function Stat({
+-  label,
+-  v
+-}) {
+-  return /*#__PURE__*/React.createElement("div", {
+-    className: "flex items-baseline gap-1.5"
+-  }, /*#__PURE__*/React.createElement("span", {
+-    // sentence case: text-transform uppercase turned "Bond β" into "BOND Β" (Greek
+-    // capital beta, visually a Latin B) -- the symbol was being misread.
+-    className: "text-[#9fc0d8] text-[11px]"
+-  }, label), /*#__PURE__*/React.createElement("span", {
+-    className: "text-white font-semibold"
+-  }, v));
+-}
+@@ -23158 +23140 @@ function LatGraphsCard({ I, set, pyRes, solved, activeLayers, pyDepths, setPyDep
+-   check index, the report badges and the scroll targets read them); the
++   tab dots, the report badges and the scroll targets read them); the
+@@ -23160 +23142 @@ function LatGraphsCard({ I, set, pyRes, solved, activeLayers, pyDepths, setPyDep
+-   Anything that jumps to a module (check-index chips, summary rows, "apply
++   Anything that jumps to a module (check summary, summary rows, "apply
+@@ -23184 +23165,0 @@ function showOutTabOf(sec) {
+-  if (main.getAttribute("data-otab-active") !== t) main.setAttribute("data-otab-active", t);
+@@ -23185,0 +23167 @@ function showOutTabOf(sec) {
++  if (main.getAttribute("data-otab-active") !== t) main.setAttribute("data-otab-active", t);
+@@ -23192 +23174,4 @@ function OutTabs({ pileType }) {
+-  const choose = React.useCallback(t => { setTab(t); try { window.localStorage.setItem(OUT_TAB_KEY, t); } catch (e) {} }, []);
++  const choose = React.useCallback(t => {
++    const main = ref.current && ref.current.parentElement, sc = pdPanelOf(main);
++    if (sc && main.getAttribute("data-otab-active") !== t) sc.scrollTop = 0;   // PDLY: another tab opens at its top
++    setTab(t); try { window.localStorage.setItem(OUT_TAB_KEY, t); } catch (e) {} }, []);
+@@ -23220,7 +23205,3 @@ function OutTabs({ pileType }) {
+-    const strip = ref.current;
+-    // if the page is scrolled past the top of the tabs, bring the new tab's top into view
+-    if (strip && strip.previousElementSibling) {
+-      const top = parseFloat(getComputedStyle(strip).top) || 0;
+-      const y = strip.previousElementSibling.getBoundingClientRect().bottom + window.scrollY - top;
+-      if (window.scrollY > y) window.scrollTo({ top: y, behavior: "auto" });
+-    }
++    const main = ref.current && ref.current.parentElement;
++    // narrow screens (the page scrolls): if it is scrolled past the top of the tabs, bring the new tab's top into view
++    if (main && !pdPanelOf(main)) { const y = main.getBoundingClientRect().top + window.scrollY; if (window.scrollY > y) window.scrollTo({ top: y, behavior: "auto" }); }
+@@ -23245 +23226,10 @@ function OutTabs({ pileType }) {
+-    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null)));
++    }, label(id), ng[id] ? /*#__PURE__*/React.createElement("span", { className: "out-tab-dot", "aria-label": "(not satisfied)" }) : null)),
++    cur === "report" || cur === "latgfx" || !present.some(id => id !== "summary" && id !== "report") ? null : /*#__PURE__*/React.createElement("span", { className: "out-tools" },   // PDLY: were in the strip under the header
++      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(true), title: "Open every module on this tab (on the Summary tab: every module)" }, "Expand all"),
++      /*#__PURE__*/React.createElement("button", { type: "button", onClick: () => pdSetAllModules(false), title: "Close every module on this tab (on the Summary tab: every module)" }, "Collapse all")));
++}
++/* Expand / Collapse all act on the modules of the open output tab (on a tab with no modules, e.g. Summary, on every module). */
++function pdSetAllModules(wantOpen) {
++  const main = document.querySelector(".app-shell .main-col"), act = main && main.getAttribute("data-otab-active");
++  const secs = [...document.querySelectorAll(".app-shell section[data-module]")], onTab = secs.filter(s => s.getAttribute("data-otab") === act);
++  (onTab.length ? onTab : secs).forEach(s => { const t = s.querySelector(".module-toggle"); if (t && (t.getAttribute("aria-expanded") === "true") !== wantOpen) t.click(); });
+@@ -23250,37 +23240,4 @@ function OutTabs({ pileType }) {
+-/* ============================================================
+-   CHECK INDEX -- sticky strip under the title block (UI only)
+-   ------------------------------------------------------------
+-   Lists every design module with its OK / NG status, highlights the one in
+-   view (scrollspy via IntersectionObserver, mirrored to aria-current per the
+-   modern-web-guidance scrollspy guide -- native scroll-target-group is not
+-   yet widely supported), and jumps to a module on click, opening it if it is
+-   collapsed. Reads the rendered <section data-module> hooks, so it follows
+-   whatever modules the active pile type renders; it never touches calc state.
+-============================================================ */
+-function CheckIndex({ pileLabel, allPass, negBlk, onSave, onPreview, onPrint, caseLabel }) {
+-  // Expand / Collapse all act on the modules of the open output tab (on a tab
+-  // with no modules, e.g. Summary, on every module).
+-  const setAll = (wantOpen) => {
+-    const main = document.querySelector(".app-shell .main-col");
+-    const act = main && main.getAttribute("data-otab-active");
+-    const secs = [...document.querySelectorAll(".app-shell section[data-module]")];
+-    const onTab = secs.filter(s => s.getAttribute("data-otab") === act);
+-    (onTab.length ? onTab : secs).forEach(s => {
+-      const t = s.querySelector(".module-toggle");
+-      if (t && (t.getAttribute("aria-expanded") === "true") !== wantOpen) t.click();
+-    });
+-  };
+-  const [items, setItems] = React.useState([]);
+-  const [active, setActive] = React.useState(null);
+-  // re-scan after every render of the app (cheap: ~15 nodes)
+-  React.useEffect(() => {
+-    const secs = [...document.querySelectorAll(".app-shell section[data-module]")];
+-    secs.sort((a, b) => (+a.getAttribute("data-order") || 500) - (+b.getAttribute("data-order") || 500));
+-    const next = secs.map(s => ({
+-      id: s.id, idx: s.getAttribute("data-module"),
+-      title: s.getAttribute("data-title") || "",
+-      status: s.getAttribute("data-status") || "na"
+-    }));
+-    const key = JSON.stringify(next);
+-    setItems(prev => JSON.stringify(prev) === key ? prev : next);
+-  });
++/* PDLY (2026-12-31): the strip with the module chips under the header (CheckIndex) is retired: its status, active case and counts are in the
++   check summary column, Expand / Collapse all in the output tabs' row, Save .json in the Project tab, Report and Print in the Report tab.
++   What it did besides stays here. */
++function PdProseFold() {
+@@ -23320,46 +23277 @@ function CheckIndex({ pileLabel, allPass, negBlk, onSave, onPreview, onPrint, ca
+-  const idsKey = items.map(i => i.id).join("|");
+-  React.useEffect(() => {
+-    if (!("IntersectionObserver" in window)) return;
+-    const secs = items.map(i => document.getElementById(i.id)).filter(Boolean);
+-    const io = new IntersectionObserver(entries => {
+-      entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); });
+-    }, { rootMargin: "-120px 0px -65% 0px", threshold: 0 });
+-    secs.forEach(s => io.observe(s));
+-    return () => io.disconnect();
+-  }, [idsKey]);
+-  const go = (id) => { if (jumpToModule(id)) setActive(id); };
+-  const nNG = items.filter(i => i.status === "ng").length;
+-  // keep --ci-h equal to the bar's real height (it wraps on narrower screens) so
+-  // the sticky input rail and module scroll offsets never tuck under it
+-  const navRef = React.useRef(null);
+-  React.useEffect(() => {
+-    const el = navRef.current; if (!el) return;
+-    const apply = () => document.documentElement.style.setProperty("--ci-h", Math.ceil(el.getBoundingClientRect().height) + "px");
+-    apply();
+-    if (!("ResizeObserver" in window)) { window.addEventListener("resize", apply); return () => window.removeEventListener("resize", apply); }
+-    const ro = new ResizeObserver(apply); ro.observe(el); return () => ro.disconnect();
+-  }, []);
+-  return /*#__PURE__*/React.createElement("nav", { ref: navRef, className: "check-index no-print", "aria-label": "Design checks" },
+-    /*#__PURE__*/React.createElement("div", { className: "check-index-inner max-w-[1920px] mx-auto px-6" },
+-      /*#__PURE__*/React.createElement("div", { className: "ci-pile" }, pileLabel),
+-      /*#__PURE__*/React.createElement("div", { className: "ci-status " + (allPass ? "is-ok" : "is-ng") },
+-        negBlk ? "Input error: results withheld" : allPass ? "All checks OK" : (nNG ? nNG + " module" + (nNG === 1 ? "" : "s") + " not satisfied" : "Not all checks satisfied")),
+-      caseLabel && /*#__PURE__*/React.createElement("div", { className: "ci-case", title: "Every result on this page is for the active load case" }, "Active case: ", /*#__PURE__*/React.createElement("b", null, caseLabel)),
+-      /*#__PURE__*/React.createElement("ol", { className: "ci-list" },
+-        items.map(it => /*#__PURE__*/React.createElement("li", { key: it.id },
+-          /*#__PURE__*/React.createElement("a", {
+-            href: "#" + it.id,
+-            className: "ci-chip st-" + it.status,
+-            "aria-current": active === it.id ? "true" : undefined,
+-            title: it.title + (it.status === "ok" ? " \u2014 OK" : it.status === "ng" ? " \u2014 not satisfied" : ""),
+-            onClick: (e) => { e.preventDefault(); go(it.id); }
+-          },
+-            /*#__PURE__*/React.createElement("span", { className: "ci-idx" }, it.idx),
+-            /*#__PURE__*/React.createElement("span", { className: "ci-mark", "aria-hidden": true }, it.status === "ok" ? "\u2713" : it.status === "ng" ? "\u2717" : "\u2022"),
+-            /*#__PURE__*/React.createElement("span", { className: "sr-only" }, it.title + (it.status === "ok" ? ", OK" : it.status === "ng" ? ", not satisfied" : "")))))),
+-      /*#__PURE__*/React.createElement("div", { className: "ci-actions" },
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-quiet", onClick: () => setAll(true), title: "Open every module on the open output tab (on the Summary tab: every module)" }, "Expand all"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-quiet", onClick: () => setAll(false), title: "Close every module on the open output tab (on the Summary tab: every module)" }, "Collapse all"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn", onClick: onSave }, "Save .json"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn", onClick: onPreview, title: "Open the Report tab" }, "Report"),
+-        /*#__PURE__*/React.createElement("button", { type: "button", className: "ci-btn ci-btn-primary", onClick: onPrint }, "Print report"))));
++  return null;
+```
