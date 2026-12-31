@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, PDSB (2026-12-31): the parts of a long output tab (Results, Graphics, Worked steps, All). Display only.
+// Pile Designer (apps/pile-designer), PDSB (2026-12-31): the parts of a long output tab (Results, Graphics, Worked steps, All). Display only.
 //   1. Results = one table with a line per check of the tab (value, status, link to its module), the count of failing lines as the tab's red dot;
 //   2. Graphics = the figures only, also those inside a closed module; Worked steps = the modules without the figures, the first one opened;
 //   3. the choice is kept per tab and after a reload (pd_outSub_v1), not in the project; a link to a module opens the view that shows it;

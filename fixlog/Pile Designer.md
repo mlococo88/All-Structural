@@ -26036,3 +26036,6 @@ index f8c7b82..c5a5710 100644
 -    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PrintReport, {
 +    React.createElement("b", null, pdNegHead(negErr) + " \u2014 results withheld"), React.createElement("ul", null, negErr.map(x => React.createElement("li", { key: x.ck }, pdNegMsg(x))))) : /*#__PURE__*/React.createElement(PdPrintHost, {   // PDSP
 ```
+
+## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDFA: the app moved to apps/pile-designer/; this log is closed   [no result change]
+`Pile Designer.html` is now a redirect page to `apps/pile-designer/index.html`, the same code cut into files. Which old lines went to which file, the checks and all later fixes: [pile-designer.md](pile-designer.md).

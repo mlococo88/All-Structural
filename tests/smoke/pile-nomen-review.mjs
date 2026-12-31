@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, the Nomenclature tab (PDNM, shared/nomen.js) and the Report's review comments (PDRV, shared/report-review.js), 2026-12-31:
+// Pile Designer (apps/pile-designer), the Nomenclature tab (PDNM, shared/nomen.js) and the Report's review comments (PDRV, shared/report-review.js), 2026-12-31:
 //   1. the three pile types: the last output tab lists the symbols of the worked steps by module and the entered inputs, no NaN / undefined / raw TeX;
 //      the values are those of the Report's steps; the search; a group's link opens its module; a changed load changes the list;
 //   2. Report: Markup, a comment on a step (HTML stays text), kept per project after a reload and not in the saved project; the reviewed copy.

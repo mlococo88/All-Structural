@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, PDBL (2026-12-31): a blank number field in use withholds the results, by its name on screen, like a negative value.
+// Pile Designer (apps/pile-designer), PDBL (2026-12-31): a blank number field in use withholds the results, by its name on screen, like a negative value.
 //   1. each field of the input panel that can be blank: cleared -> no PASS / FAIL count, the field named and marked; no stored name (LbProvided) shown;
 //   2. the value typed back: same check summary, open tab, open modules and scroll position; no NaN is drawn meanwhile;
 //   3. the Report and the print hold only the list of inputs; the pile results hand-off is withheld;

@@ -1,29 +1,11 @@
-// Pile Designer.html, lateral basis (2026-12-31, PDLE / PDSL / PDLS / PDE5 / PDPW; fixlog/Pile Designer.md): the linear estimate against closed forms,
-// the scour ground line, the Davisson layer, the LPILE soil read-out and the notes. The page's main script runs in a vm context.
+// Pile Designer (apps/pile-designer), lateral basis (2026-12-31, PDLE / PDSL / PDLS / PDE5 / PDPW; fixlog/Pile Designer.md): the linear estimate against closed forms,
+// the scour ground line, the Davisson layer, the LPILE soil read-out and the notes. The app's scripts run in Node (pile-source.mjs).
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { test, ROOT, loadShared } from './harness.mjs';
+import { test } from './harness.mjs';
+import { pilePage } from './pile-source.mjs';
 
-const FILE = path.join(ROOT, 'Pile Designer.html');
 const NAMES = ['computeAll', 'DEFAULT_INPUTS', 'solveLateral', 'soilLayerAt', 'pileToeFt', 'scourDatumFt', 'scourNote', 'linNote', 'caseBasisNote', 'belowTipDemand', 'extractLpileInputs', 'parseLP13O', 'lpMapLayers', 'eps50Default', 'mergeSavedInputs'];
-function loadPage() {
-  const lines = fs.readFileSync(FILE, 'utf8').split('\n');
-  let a = -1;
-  for (let j = 0; j < lines.length - 1; j++) if (lines[j].trim() === 'const {' && lines[j + 1].trim() === 'useState,') { a = j; break; }
-  assert.ok(a > 0, 'main script found');
-  let b = a; while (!/^\s*<\/script>/.test(lines[b])) b++;
-  const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? (() => '') : any(), apply: () => any(), construct: () => any() });
-  const React = new Proxy({ useState: v => [typeof v === 'function' ? v() : v, () => {}], useRef: v => ({ current: v }), useMemo: f => f(), useCallback: f => f, createElement: () => null, forwardRef: f => f, memo: f => f,
-    createContext: v => ({ _v: v }) }, { get: (t, k) => k in t ? t[k] : any() });
-  const ctx = loadShared('steps.js');
-  Object.assign(ctx, { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, React, ReactDOM: any(), THREE: any(), Plotly: any(), document: any(), navigator: { userAgent: '' },
-    addEventListener() {}, removeEventListener() {}, location: { href: 'file:///x', search: '', hash: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
-  vm.runInContext(lines.slice(a, b).join('\n') + `\n;globalThis.__pd = { ${NAMES.join(', ')}, notes: () => LAST_LOAD_NOTES };`, ctx, { filename: FILE });
-  return ctx.__pd;
-}
-const P = loadPage(), D = P.DEFAULT_INPUTS;
+const P = pilePage(NAMES, 'notes: () => LAST_LOAD_NOTES'), D = P.DEFAULT_INPUTS;
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a} vs ${b}`);
 const run = (o, opts) => P.computeAll(JSON.parse(JSON.stringify({ ...D, loadCases: [], ...o })), opts);
 const HP = { pileType: 'hpile', hpD: 11.8, hpBf: 12, hpTf: 0.435, hpTw: 0.435, hpAxis: 'strong', solverFree: 0, solverLembed: 40 };

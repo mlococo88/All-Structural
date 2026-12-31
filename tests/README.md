@@ -449,6 +449,10 @@ node tests/smoke/cbc-min-thickness.mjs [--file <Concrete Beam Capacity.html>]
 # Save as new / rename / duplicate / refused write / load / delete (React 18.3.1 served from the kit's 18.2.0, test-only). ~1 min
 node tests/smoke/pile-library.mjs [--a origin/main]
 
+# Pile Designer.html redirects to apps/pile-designer/index.html (PDFA): ?query and #hash, saved inputs and library found, and the .json offer where
+# each file has its own storage (Firefox, Safari from file://). ~5 s
+node tests/smoke/pile-redirect.mjs
+
 # Pile Designer: the options of 2026-12-24 (marginal ground PDMG, H-pile weight PDHW: panel, Modules 01 and 11, Report, hand-off, saved field)
 # and the case table cleared by a changed resistance factor (PDRC). ~1 min
 node tests/smoke/pile-options.mjs

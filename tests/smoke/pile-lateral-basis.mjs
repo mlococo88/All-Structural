@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pile Designer.html, lateral basis (2026-12-31, PDLE / PDSL / PDLS), on the live page:
+// Pile Designer (apps/pile-designer), lateral basis (2026-12-31, PDLE / PDSL / PDLS), on the live page:
 //   1. HP12x53, sand, 10 ft of scour, V = 5 kip: p-y moment 80.0 kip-ft (= a 10 ft stickup); 60.2 with "keep the overburden" ticked, and the box is saved only when ticked;
 //   2. linear estimate: Module 02's M_max is the moment of the checks and of the active row of "Run all cases"; each service row has its own head deflection;
 //   3. typed M_max: the service row is "not checked", on screen and in the Report; the hand-off sends it as null; 0 console errors.

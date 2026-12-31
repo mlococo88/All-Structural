@@ -1,32 +1,10 @@
-// Pile Designer.html, PDRD (2026-12-22, display only): the resistance-against-depth figure. Its values at the modelled toe are Module 01's, and at
+// Pile Designer (apps/pile-designer), PDRD (2026-12-22, display only): the resistance-against-depth figure. Its values at the modelled toe are Module 01's, and at
 // any other depth those of a pile modelled with its toe there (N60 and N1,60 bases, scour, small group, Extreme Event factors); nothing else changes.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { test, ROOT, loadShared } from './harness.mjs';
+import { test } from './harness.mjs';
+import { pilePage } from './pile-source.mjs';
 
-const FILE = path.join(ROOT, 'Pile Designer.html');
-function loadPage() {
-  const lines = fs.readFileSync(FILE, 'utf8').split('\n');
-  let a = -1;
-  for (let j = 0; j < lines.length - 1; j++) if (lines[j].trim() === 'const {' && lines[j + 1].trim() === 'useState,') { a = j; break; }
-  assert.ok(a > 0, 'main script found');
-  let b = a; while (!/^\s*<\/script>/.test(lines[b])) b++;
-  const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? (() => '') : any(), apply: () => any(), construct: () => any() });
-  const store = {};
-  const React = new Proxy({ useState: v => [typeof v === 'function' ? v() : v, () => {}], useEffect() {}, useLayoutEffect() {}, useRef: v => ({ current: v }),
-    useMemo: f => f(), useCallback: f => f, useReducer: (r, v) => [v, () => {}], createElement: () => null, Fragment: 'F', forwardRef: f => f, memo: f => f,
-    createContext: v => ({ Provider: 'P', _v: v }), useContext: c => c && c._v }, { get: (t, k) => k in t ? t[k] : any() });
-  const ctx = loadShared('steps.js');
-  Object.assign(ctx, { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, React, ReactDOM: any(), THREE: any(), Plotly: any(),
-    document: any(), navigator: { userAgent: '' }, addEventListener() {}, removeEventListener() {}, location: { href: 'file:///x', search: '', hash: '' },
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
-    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
-  vm.runInContext(lines.slice(a, b).join('\n') + '\n;globalThis.__pd = { computeAll, hpResVsDepth, DEFAULT_INPUTS };', ctx, { filename: FILE });
-  return ctx.__pd;
-}
-const P = loadPage();
+const P = pilePage(['computeAll', 'hpResVsDepth', 'DEFAULT_INPUTS']);
 const clay = (top, Su, gamma) => ({ topDepth: top, type: 'clay', staticType: 'clay', Su, alpha: 0.8, su: Su * 1000, gamma, eps50: 0.01, k: 100, kh: 150, nh: 60, phi: 0 });
 const sand = (top, N60, gamma, st = 'sand') => ({ topDepth: top, type: 'sand', staticType: st, N60, gamma, phi: 30, k: 60, nh: 60, kh: 150, su: 0, eps50: 0.02 });
 const inp = o => JSON.parse(JSON.stringify({ ...P.DEFAULT_INPUTS, pileType: 'hpile', hpD: 14.2, hpBf: 14.9, hpTf: 0.805, hpTw: 0.805, solverLembed: 45, solverFree: 0, STL: 200, loadCases: [], soilLayers: [clay(0, 0.5, 110), sand(12, 14, 60, 'silt'), sand(30, 35, 63), clay(50, 2, 65)], ...o }));

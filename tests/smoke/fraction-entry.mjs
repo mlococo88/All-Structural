@@ -70,7 +70,7 @@ document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 's') { e.
 }
 
 // [file, embedded frame, tab buttons]
-const TOOLS = [['Timber Beam Check.html'], ['Spread Footing.html'], ['Pile Designer.html'], ['Concrete Beam Capacity.html', '#suite-frame-capacity'], ['lldf.html'], ['Bridge Substructure Loading.html'], ['apps/steel-bridge/index.html', null, '#inTabs [data-itab]']];
+const TOOLS = [['Timber Beam Check.html'], ['Spread Footing.html'], ['apps/pile-designer/index.html'], ['Concrete Beam Capacity.html', '#suite-frame-capacity'], ['lldf.html'], ['Bridge Substructure Loading.html'], ['apps/steel-bridge/index.html', null, '#inTabs [data-itab]']];
 async function part2([file, frame, tabs]) {
   const { b, p } = await openPage(resolveFile(file).file, {}); await p.waitForTimeout(3000); let F = p; if (frame) F = await (await p.$(frame)).contentFrame();
   const max = +args.max || 5, sel = tabs || '[role=tab], .tab-btn, .itab[data-pane], .tab, [data-tab]', bad = []; let n = 0;

@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- CBUST: ask browsers to revalidate this page (best effort; as apps/steel-bridge/index.html). The ?v= stamp below makes the scripts follow it. -->
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>Pile Designer — AASHTO LRFD</title>
+<!-- Pile Designer: micropiles, driven H-piles, integral-abutment piles. Plain HTML/JS/CSS, classic scripts, opens from file://, relative paths only.
+     engine/ = calculations and data, ui/ = screens and drawings, report/ = the calculation report, xfer/ = hand-offs with other tools.
+     Until 2026-12-31 this was the single file "Pile Designer.html" (now a redirect page to this one); its code was cut, unchanged, into the files
+     listed below (fixlog/pile-designer.md, PDFA). The files share one set of names and run in this order: keep the order.
+     Saved data: the same browser storage keys (micropile_lrfd_*, pd_*) and IndexedDB library (micropile_lrfd_db) as before. -->
+<script>
+/* CBUST: the app's own scripts are written with ?v=<Last-Modified of this page>, so a deploy loads the new copy of every script instead of a
+   cached one. document.write keeps them classic scripts, run in this order (file:// safe). CDN libraries stay static tags. */
+function pdLoad(list) {
+  var v = Date.parse(document.lastModified) || Date.now();
+  list.forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
+}
+pdLoad([
+  '../../shared/popout.js',   // PDPOP: output pop-out windows (?popout=<tab>: results only, read only); first script: it guards storage in a pop-out window
+  '../../shared/splitter.js',   // PDLY: the grab bar between the input and output panels
+  '../../shared/fraction-input.js'   // FRAC: number fields take 3/4 and 1 3/4; before the tool's scripts
+]);
+</script>
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com/3.4.5"></script>
+<!-- React UMD (pinned) -->
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script>pdLoad(['../../shared/steps.js']);   // PDRP: the worked steps</script>
+<!-- PDRX (2026-11-02): Ctrl+P / the browser's Print from any output tab print the Report; registered before shared/report.js's own beforeprint listener (pdrPrintPrep: report/report-tab.js) -->
+<script>window.addEventListener("beforeprint", function () { try { if (typeof pdrPrintPrep === "function") pdrPrintPrep(); } catch (e) {} });</script>
+<script>
+pdLoad([
+  '../../shared/report.js',   // PDRP: the report viewer of the Report tab
+  '../../shared/symbols.js',   // PDSB: "M_u" set with a real subscript in the Report
+  '../../shared/report-review.js',   // PDRV: comments on the Report, reviewed copy, contents sidebar
+  '../../shared/nomen.js',   // PDNM: the Nomenclature output tab
+  '../../shared/report-pdf.js',   // PDPDF: "Save PDF" on the Report tab (jsPDF, svg2pdf, MathJax and the fonts loaded on first use)
+  '../../shared/projects.js',
+  '../../shared/projects-ui.js',
+  '../../shared/github-sync.js',   // STDS-P: GitHub sync of the saved projects (off until set up; docs/github-sync-setup.md)
+  '../../shared/handoff-store.js',   // PDPK: per-project hand-off copies (HANDOFF.md §5.1)
+  '../../shared/py-engine.js'   // the nonlinear p-y pile analysis (no page elements, tested in Node)
+]);
+</script>
+<!-- Plotly -->
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8"></script>
+
+<style>
+  :root {
+    --ink: #11161c;
+    --paper: #f3f1ea;
+    --blueprint: #14304a;
+    --blueprint2: #1c4f73;
+    --grid: #c9d4dc;
+    --accent: #c9622e;      /* drafting red-orange */
+    --ok: #2f7d4f;
+    --no: #b23b3b;
+    --line: #2a3742;
+  }
+  html, body { background: var(--paper); }
+  * { -webkit-font-smoothing: antialiased; }
+
+  .font-mono-tech { font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  .font-disp { font-family: "IBM Plex Mono", ui-monospace, monospace; letter-spacing: -0.01em; }
+
+  /* blueprint grid background */
+  .blueprint-grid {
+    background-color: var(--blueprint);
+    background-image:
+      linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px),
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+  }
+  .paper-grid {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(rgba(20,48,74,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(20,48,74,0.05) 1px, transparent 1px);
+    background-size: 22px 22px, 22px 22px;
+  }
+
+  .katex { font-size: 1.02em; }
+  .katex-display { margin: 0.35em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+
+  .tick { transition: all .18s ease; }
+  details summary::-webkit-details-marker { display: none; }
+
+  .hairline { border: 1px solid var(--line); }
+  .card-sh { box-shadow: 0 1px 0 rgba(0,0,0,0.04), 0 8px 24px -16px rgba(20,48,74,0.4); }
+
+  input[type=number]::-webkit-inner-spin-button { opacity: .35; }
+  .seg { scrollbar-width: thin; }
+  .seg::-webkit-scrollbar { height: 6px; }
+  .seg::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 99px; }
+
+  @media print {
+    .no-print { display: none !important; }
+    .app-shell { display: none !important; }
+    body, html { background: #fff !important; }
+    @page { margin: 0.75in 0.7in; size: letter; }
+    .katex-display { overflow: visible !important; }
+    .rpt-section { break-inside: avoid; page-break-inside: avoid; }
+    .rpt-pagebreak { break-before: page; page-break-before: always; }
+    .rpt-avoid { break-inside: avoid; page-break-inside: avoid; }
+  }
+  /* PDRX (2026-11-02): the PrintReport copy (.print-only) is never shown or printed: it is the Report's hidden data source */
+  .print-only { display: none !important; }
+  /* D11 links (CLAUDE.md section 6): "Worked in: value -> Tab . Module" under a quoted value */
+  .pd-wk { font-size: 11px; color: #5A6B80; margin: 4px 0 2px; line-height: 1.4; }
+  .pd-wkA { color: var(--accent, #2a6f97); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; }
+  .pd-wkA:hover { text-decoration: underline; }
+  section[data-pd-wkflash] { animation: pdwkflash 1.5s ease-out; }
+  @keyframes pdwkflash { from { box-shadow: 0 0 0 3px rgba(42,111,151,0.55); background: #e8f1f8; } to { box-shadow: 0 0 0 0 rgba(42,111,151,0); } }
+  @media print { .pd-wk { display: none !important; } }
+  .fade-in { animation: fi .4s ease both; }
+  @keyframes fi { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+  /* ==========================================================
+     UI REFRESH (presentation-only) -- "checked calc package"
+     ----------------------------------------------------------
+     Serif (Times) for titles and prose to match the printed report and the
+     Engineering Calculation App build guideline; a tabular-figure sans for
+     labels, inputs and numbers; monospace only where a reader aligns digits.
+     Screen type floor 11 px (was 7.5-9 px on ~40% of text); print floor 8 pt.
+     Blueprint navy stays the one bold element; amber is reserved for warnings.
+     None of these rules touch calculation code or values.
+  ========================================================== */
+  :root {
+    --paper: #fafaf8;
+    --ink: #1b232b;
+    --accent: #2a6f97;          /* active / selected state (was drafting orange) */
+    --ok: #2f6b45;
+    --no: #a83232;
+    --warn: #b7791f;            /* checker's redline: warnings only */
+    --f-serif: "Times New Roman", Times, "STIX Two Text", "Liberation Serif", serif;
+    --f-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --f-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --ci-h: 0px;                /* PDLY: height of a bar pinned above the panels (none since the check strip was retired) */
+  }
+  body { font-family: var(--f-sans); color: var(--ink); }
+  .font-mono-tech { font-family: var(--f-sans); font-variant-numeric: tabular-nums; }
+  .font-disp { font-family: var(--f-serif); letter-spacing: 0; }
+  input, select, textarea { font-variant-numeric: tabular-nums; }
+  .app-shell p { font-family: var(--f-serif); line-height: 1.45; }
+  .app-shell td, .app-shell th { font-variant-numeric: tabular-nums; }
+
+  @media screen {
+    :root .text-\[7\.5px\], :root .text-\[8px\] { font-size: 11px; }
+    :root .text-\[8\.5px\], :root .text-\[9px\] { font-size: 11.5px; }
+    :root .text-\[9\.5px\], :root .text-\[10px\] { font-size: 12px; }
+    :root .text-\[11px\] { font-size: 12.5px; }
+    :root .text-\[12px\] { font-size: 13px; }
+    :root .text-\[13px\] { font-size: 14px; }
+    .app-shell [style*="font-size: 7.5px"], .app-shell [style*="font-size: 8px"],
+    .app-shell [style*="font-size: 8.5px"], .app-shell [style*="font-size: 9px"] { font-size: 11.5px !important; }
+    .app-shell [style*="font-size: 9.5px"], .app-shell [style*="font-size: 10px"] { font-size: 12px !important; }
+    /* tracked-out all-caps micro labels read as noise at the new size */
+    .app-shell .uppercase.tracking-wider, .app-shell .uppercase.tracking-wide { letter-spacing: 0.04em; }
+  }
+  @media print {
+    .modebar { display: none !important; }   /* PDPL */
+    .print-only [style*="font-size: 7.5px"], .print-only [style*="font-size: 8px"],
+    .print-only [style*="font-size: 8.5px"], .print-only [style*="font-size: 9px"],
+    .print-only .text-\[7\.5px\], .print-only .text-\[8px\], .print-only .text-\[8\.5px\], .print-only .text-\[9px\] { font-size: 8pt !important; }
+    .print-only [style*="font-size: 9.5px"], .print-only [style*="font-size: 10px"],
+    .print-only .text-\[9\.5px\], .print-only .text-\[10px\] { font-size: 8.5pt !important; }
+  }
+
+  /* hero / title block */
+  header .text-\[var\(--accent\)\] { color: #9fc0d8; }
+  .util-row { padding: 1px 2px; }
+  /* inputs-used strip in modules whose inputs moved to the rail */
+  .inputs-used { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 12px; color: #475569;
+    background: rgba(20,48,74,0.04); border: 1px solid #e2e8f0; border-radius: 3px; padding: 6px 10px; margin: 4px 0 10px; }
+  .inputs-used .iu-lbl { color: var(--blueprint); font-weight: 600; }
+  .inputs-used b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .inputs-used .iu-edit { margin-left: auto; color: var(--accent); text-decoration: underline; font-size: 12px; }
+  /* left-rail tabs */
+  .rail-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 2px; flex-wrap: nowrap; overflow-x: auto;
+    background: var(--paper); padding: 4px 0 6px; border-bottom: 1px solid #d9dee4; margin-bottom: 4px; }
+  .rail-tab { position: relative; font-size: 12.5px; padding: 6px 10px; border-radius: 3px 3px 0 0; color: #475569; white-space: nowrap;
+    border: 1px solid transparent; border-bottom: none; background: transparent; }
+  .rail-tab:hover { color: var(--blueprint); background: #f1f5f9; }
+  .rail-tab.is-active { color: var(--blueprint); font-weight: 600; background: #fff; border-color: #d9dee4; }
+  .rail-tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn, #b7791f); margin-left: 5px; vertical-align: middle; }
+  /* hide only the NON-active tabs' blocks, so each block keeps its own display */
+  aside.input-rail[data-rtab-active="project"] > [data-rtab]:not([data-rtab="project"]),
+  aside.input-rail[data-rtab-active="pile"] > [data-rtab]:not([data-rtab="pile"]),
+  aside.input-rail[data-rtab-active="soil"] > [data-rtab]:not([data-rtab="soil"]),
+  aside.input-rail[data-rtab-active="cap"] > [data-rtab]:not([data-rtab="cap"]),
+  aside.input-rail[data-rtab-active="checks"] > [data-rtab]:not([data-rtab="checks"]),
+  aside.input-rail[data-rtab-active="phi"] > [data-rtab]:not([data-rtab="phi"]),
+  aside.input-rail[data-rtab-active="soilprof"] > [data-rtab]:not([data-rtab="soilprof"]),
+  aside.input-rail[data-rtab-active="loads"] > [data-rtab]:not([data-rtab="loads"]) { display: none; }
+  /* Loads & group tab (2026-10-10, UI only): single pile / pile group choice, tables in the rail width */
+  .pd-mode { display: grid; gap: 6px; }
+  .pd-mode-opt { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 9px; cursor: pointer; background: #fff; font-size: 12px; line-height: 1.35; color: #1b232b; }
+  .pd-mode-opt:hover { background: #F5F8FC; }
+  .pd-mode-opt.is-on { border-color: #1F3A5F; background: #EFF4FA; box-shadow: inset 3px 0 0 #1F3A5F; }
+  .pd-mode-opt input { margin-top: 3px; flex: none; }
+  .pd-mode-desc { display: block; font-size: 10.5px; color: #5A6B80; margin-top: 2px; }
+  #pd-loads table input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  #pd-loads table input[type=number]::-webkit-inner-spin-button, #pd-loads table input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #pd-cases-edit table input, #pd-cases-edit table select { font-size: 11px; }
+  #pd-cases-edit table td:nth-child(2) { width: 30% !important; }
+  #pd-cases-edit table select { min-width: 74px; }
+  /* Soil profile tab: the layer table in the rail width (spinners hidden so values are not cut off) */
+  #pd-soilprof table input[type=number], #pd-soilprof table select { font-size: 11px; padding: 2px 3px; }
+  #pd-soilprof table input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  #pd-soilprof table input[type=number]::-webkit-inner-spin-button, #pd-soilprof table input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  @media print { .rail-tabs { display: none; } }
+  /* modules laid out by unified check number (MODULE_ORDER) */
+  .main-col { display: flex; flex-direction: column; }
+  .main-col > footer { order: 999; }
+  @media screen {
+    p[data-clamp="1"] { cursor: pointer; border-left: 2px solid #d9dee4; padding-left: 8px; }
+    p[data-clamp="1"][aria-expanded="false"] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+    p[data-clamp="1"]::before { content: "Basis \2014 click to expand"; display: block; font-family: var(--f-sans); font-size: 11px; color: var(--accent); }
+    p[data-clamp="1"][aria-expanded="true"]::before { content: "Basis \2014 click to collapse"; }
+    p[data-clamp="1"]:hover { border-left-color: var(--accent); }
+  }
+  section[data-module] { scroll-margin-top: calc(var(--ci-h) + 12px); }
+
+  /* focus + motion */
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in { animation: none; }
+    .tick { transition: none; }
+    html { scroll-behavior: auto; }
+  }
+  /* ==========================================================
+     GIRDERDETAIL LOOK (2026-10-10, presentation only)
+     ----------------------------------------------------------
+     Brings the screen look in line with the recent tools (Section Property
+     Calculator, Timber Beam Check, Gusset Plate Rating, Steel Beam Design):
+     navy header band with the title block, a tinted summary strip, navy tab
+     strips, light section cards with a gradient title bar and "1." numbers,
+     calc lines with a blue left rule, light OK / NG badges, blue-grey table
+     headers. Overrides only; no calculation, input key or report value is
+     touched. The printed report keeps its own inline styles.
+  ========================================================== */
+  :root {
+    --navy-900: #16304F; --navy-800: #1E3A5F; --blue-600: #2563EB;
+    --pd-line: #E4E7EB;
+    --blueprint: #1E3A5F;
+    --blueprint2: #16304F;
+    --accent: #1E3A5F;
+    --ok: #059669;
+    --no: #DC2626;
+    --warn: #B45309;
+    --paper: #F8FAFC;
+    --f-ui: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  /* header band + title block */
+  .pd-hdr { background: var(--navy-800); color: #fff; border-bottom: 3px solid var(--navy-900); font-family: var(--f-ui); }
+  .pd-hdr-in { padding: 7px 14px 6px; }
+  .pd-titleRow { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px 16px; flex-wrap: wrap; }
+  .pd-titleCol { min-width: 0; flex: 1 1 460px; }
+  .pd-h1 { font-family: var(--f-ui); font-size: 19px; font-weight: 600; margin: 0; letter-spacing: .3px; color: #fff; line-height: 1.25; }
+  .app-shell .pd-byline { font-size: 12px; color: #C7D4E4; margin-top: 1px; line-height: 1.35; }
+  .pd-alltools { font-size: 11.5px; line-height: 1.3; color: #C7D4E4; text-decoration: none; margin-right: 8px; }
+  .pd-alltools:hover { color: #fff; text-decoration: underline; }
+  .pd-hdrRight { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .pd-hdrBtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pd-hdrBtns button { font-family: var(--f-ui); font-size: 12px; padding: 4px 11px; border: 1px solid #ffffff55; border-radius: 4px; background: #ffffff1c; color: #fff; }
+  .pd-hdrBtns button:hover { background: #ffffff33; }
+  /* STDS-P (2026-11-06): the standard save controls (shared/projects-ui.js) in this page (Tailwind's reset removes button borders) */
+  .pd-hdrBtns button.spChip[data-sp] { background: #ffffff1c; color: #fff; border-color: #ffffff55; font-family: var(--f-ui); }
+  .spCard button[data-sp] { font-family: var(--f-ui); font-size: 11px; padding: 4px 10px; border: 1px solid #94a3b8; border-radius: 3px; background: #fff; color: #0f172a; }
+  .spCard button[data-sp]:hover { background: #f1f5f9; } .spCard button.spPri[data-sp] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  dialog.spLib { font-family: var(--f-ui); } dialog.spLib button { border-style: solid; }
+  .pd-projGrid { display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(160px, 2fr) repeat(5, minmax(96px, 1fr)); gap: 4px 8px; margin-top: 7px; } /* F59: + Client, Date */
+  .pd-fld { display: block; min-width: 0; }
+  .pd-fld > span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: #B9C8DB; margin-bottom: 1px; }
+  .app-shell .pd-fld input[type=text] { box-sizing: border-box; width: 100%; font-family: var(--f-ui); font-size: 12.5px; padding: 3px 6px; border: 1px solid #ffffff33; border-radius: 3px; background: #ffffff14; color: #fff; text-align: left; }
+  .app-shell .pd-fld input[type=text]::placeholder { color: #8FA3BC; }
+  .app-shell .pd-fld input[type=text]:focus { outline: 2px solid #BFD3F2; outline-offset: 0; background: #ffffff24; }
+  .pd-projShare { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .pd-projShare button { font-family: var(--f-ui); font-size: 11.5px; padding: 2px 8px; border: 1px solid #ffffff44; border-radius: 3px; background: #ffffff14; color: #fff; }
+  .pd-projShare button:hover { background: #ffffff2a; }
+  /* PDHD (2026-11-05): the title block and Use / Share are in the Project rail tab (#pdPrjBlock); the header keeps a read-only
+     project line (#hdrProj, a link to it), Undo / Redo and Methodology */
+  .pd-hdrProj { font-family: var(--f-ui); font-size: 12px; color: #C7D4E4; text-decoration: none; align-self: center; max-width: 28em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }
+  .pd-hdrProj:hover { color: #fff; text-decoration: underline; }
+  .pd-hdrProj .hdrNone { font-style: italic; opacity: .8; }
+  #pdPrjBlock .pd-projGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+  #pdPrjBlock .pd-fld-wide { grid-column: 1 / -1; }
+  #pdPrjBlock .pd-fld > span { color: #64748b; }
+  .app-shell #pdPrjBlock .pd-fld input[type=text] { background: #fff; color: inherit; border-color: #C6CFDA; }
+  .app-shell #pdPrjBlock .pd-fld input[type=text]::placeholder { color: #94A3B8; }
+  .app-shell #pdPrjBlock .pd-fld input[type=text]:focus { outline: 2px solid #BFD3F2; background: #fff; }
+  #pdPrjBlock .pd-projShare button { border-color: var(--blue-600, #2563eb); background: #fff; color: var(--blueprint, #14304a); }
+  #pdPrjBlock .pd-projShare button:hover { background: #EFF4FA; }
+  #pdPrjBlock .pd-prjHint { font-family: var(--f-ui); font-size: 10px; color: #94a3b8; margin: 3px 0 0; line-height: 1.35; }
+  /* HOC (2026-11-10): the Hand-offs panel (PdHandoffsPanel) */
+  #pdHoPanel .pd-hoGrp { font-family: var(--f-ui); font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; margin: 8px 0 3px; }
+  #pdHoPanel .pd-hoRow { border-top: 1px solid #e2e8f0; padding: 5px 0 3px; font-family: var(--f-ui); font-size: 11.5px; }
+  #pdHoPanel .pd-hoFrom { font-size: 10px; color: #64748b; }
+  #pdHoPanel .pd-prjHint { color: #64748b; }
+  button.pd-hoLink { background: none; border: 0; padding: 0; font: inherit; color: var(--blueprint2, #1c4f73); text-decoration: underline; cursor: pointer; }
+
+  /* OK / NG badges (light, as the recent tools) */
+  .app-shell .pd-pill { background: #E8F7F0 !important; color: #065F46 !important; border: 1px solid #7FD1B0; border-radius: 4px; letter-spacing: .4px; font-family: var(--f-ui); }
+  .app-shell .pd-pill.is-ng { background: #FDECEC !important; color: #B91C1C !important; border-color: #F1A8A8; }
+
+  /* input rail: tab strip + numbered section cards */
+  .rail-tabs { background: var(--paper); border-bottom: 2px solid var(--navy-800); padding: 6px 0 0; gap: 2px; flex-wrap: wrap; overflow: visible; margin-bottom: 8px; }
+  .rail-tab { font-family: var(--f-ui); font-size: 12px; padding: 5px 11px; border: 1px solid var(--pd-line); border-bottom: none; background: #F1F3F5; color: #41546E; border-radius: 5px 5px 0 0; }
+  .rail-tab:hover { background: #EFF4FA; color: #41546E; }
+  .rail-tab.is-active { background: var(--navy-800); color: #fff; border-color: var(--navy-800); font-weight: 600; }
+  .rail-tab-dot { background: var(--no); box-shadow: 0 0 0 1.5px #fff; }
+  .app-shell .panel { border: 1px solid var(--pd-line); border-radius: 6px; box-shadow: none; }
+  .app-shell .panel > .panel-head { background: linear-gradient(#F6F8FA, #EDF1F5) !important; border-bottom: 1px solid var(--pd-line); padding: 6px 10px; }
+  .app-shell .panel .panel-title { font-family: var(--f-ui); font-size: 13px; font-weight: 600; color: var(--navy-800); }
+  .app-shell .panel .panel-sub { font-family: var(--f-ui); font-size: 11px; color: #6B7A8F; }
+  .app-shell .panel .panel-caret { color: var(--navy-800); }
+
+  /* output modules: calc-sheet cards */
+  .app-shell .module-card { border: 1px solid var(--pd-line); border-radius: 6px; box-shadow: none; }
+  .app-shell .module-card[data-status="ng"] { border-color: #E9A9A4; }
+  .app-shell .module-toggle { background-image: linear-gradient(#F6F8FA, #EDF1F5); border-bottom: 1px solid var(--pd-line); padding-top: 8px; padding-bottom: 8px; }
+  .app-shell .module-title { font-family: var(--f-ui); font-size: 14.5px; font-weight: 600; color: var(--navy-800); }
+  .app-shell .module-badge { font-family: var(--f-ui); font-weight: 600; border-radius: 4px; }
+  /* PDSB: a worked step is one box with a blue edge, its label first, on every pile type (DerivLine here; Calc below), as in the Report */
+  .app-shell .deriv-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; background: #F7F8FA; border-bottom: none !important; border-left: 3px solid var(--blue-600); padding: 3px 12px; margin: 0 0 6px; }
+  .app-shell .deriv-lbl { text-transform: none; letter-spacing: 0; font-family: var(--f-ui); font-size: 12px; font-weight: 400; color: #475569; margin: 0; }
+  .app-shell .deriv-lbl::after { content: ":"; }
+  .app-shell .deriv-eq { min-width: 0; font-size: 13.5px; }
+  .app-shell .check-row { border: 1px solid var(--pd-line); border-left-width: 3px; border-radius: 6px; }
+  .app-shell .check-row.is-ok { background: #F6FBF8 !important; border-left-color: var(--ok) !important; }
+  .app-shell .check-row.is-ng { background: #FDF7F6 !important; border-color: #E9A9A4; border-left-color: var(--no) !important; }
+  .app-shell .check-row.is-adv { background: #FEF6E7 !important; border-color: #F0C36D; border-left-color: var(--warn) !important; }
+  /* tracked all-caps micro labels -> sentence-case section labels (source text is already sentence case) */
+  .app-shell .uppercase.tracking-wider, .app-shell .uppercase.tracking-wide, .app-shell .uppercase[class*="tracking-[0."] { text-transform: none; letter-spacing: 0; font-family: var(--f-ui); font-weight: 600; }
+  .app-shell .tracking-wider, .app-shell .tracking-wide { letter-spacing: .02em; }
+  .app-shell button.rounded-sm, .app-shell label.rounded-sm { border-radius: 4px; }
+  /* tables: header row as the recent tools */
+  .app-shell .main-col table th, .app-shell aside.input-rail table th { background: #DCE6F1; color: var(--navy-900); font-family: var(--f-ui); font-weight: 700; border: 1px solid #B9C8DB; padding: 3px 6px; }
+  .app-shell .main-col table td { border-color: var(--pd-line); }
+  /* form controls */
+  .app-shell input[type=number]:not(:focus), .app-shell input[type=text]:not(:focus), .app-shell select:not(:focus) { border-color: #C6CFDA; }
+  .app-shell input[type=number] { text-align: right; }
+  .app-shell input[type=number], .app-shell input[type=text], .app-shell select { border-radius: 3px; }
+  .app-shell input:focus, .app-shell select:focus { border-color: var(--blue-600); }
+
+  /* narrow screens */
+  @media (max-width: 820px) {
+    .pd-hdr-in { padding: 8px 12px; }
+    .pd-hdrRight { align-items: flex-start; }
+    .pd-projGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pd-fld-wide { grid-column: 1 / -1; }
+  }
+  /* ==========================================================
+     OUTPUT TABS + REPORT LOOK (2026-10-10, presentation only)
+     ----------------------------------------------------------
+     Output column split into tabs (Summary / Geometry & limits / Geotechnical /
+     Lateral / Structural / Cap & connection / Load test / Group; IAB: Simplified
+     Method / Tier 2). Every module stays rendered; the non-active tabs' blocks
+     are hidden with CSS only, as the input rail does. The printed report takes
+     the recent tools' look (Times text, UI-sans labels, navy #16304F headings,
+     calc lines on a light strip with a blue left rule, light OK / NG badges)
+     and a section chooser. No calculation, input key or report value changes.
+  ========================================================== */
+  .out-tabs { position: sticky; top: var(--ci-h); z-index: 30; display: flex; flex-wrap: wrap; gap: 2px;
+    background: var(--paper); border-bottom: 2px solid var(--navy-800); padding: 6px 0 0; font-family: var(--f-ui); }
+  .out-tab { position: relative; display: inline-flex; align-items: center; font-family: var(--f-ui); font-size: 12.5px; padding: 5px 11px;
+    border: 1px solid var(--pd-line); border-bottom: none; background: #F1F3F5; color: #41546E; border-radius: 5px 5px 0 0; white-space: nowrap; cursor: pointer; }
+  .out-tab:hover { background: #EFF4FA; }
+  .out-tab[aria-selected="true"] { background: var(--navy-800); color: #fff; border-color: var(--navy-800); font-weight: 600; }
+  .out-tab:focus-visible { outline: 2px solid #BFD3F2; outline-offset: 1px; }
+  .out-tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--no); margin-left: 6px; box-shadow: 0 0 0 1.5px #fff; }
+  .main-col > .out-tabs { margin-bottom: 0; }
+  section[data-module] { scroll-margin-top: calc(var(--ci-h) + var(--ot-h, 40px) + 12px); }
+  .main-col[data-otab-active="summary"] > [data-otab]:not([data-otab="summary"]),
+  .main-col[data-otab-active="geom"] > [data-otab]:not([data-otab="geom"]),
+  .main-col[data-otab-active="geo"] > [data-otab]:not([data-otab="geo"]),
+  .main-col[data-otab-active="simp"] > [data-otab]:not([data-otab="simp"]),
+  .main-col[data-otab-active="tier2"] > [data-otab]:not([data-otab="tier2"]),
+  .main-col[data-otab-active="lat"] > [data-otab]:not([data-otab="lat"]),
+  .main-col[data-otab-active="struct"] > [data-otab]:not([data-otab="struct"]),
+  .main-col[data-otab-active="cap"] > [data-otab]:not([data-otab="cap"]),
+  .main-col[data-otab-active="test"] > [data-otab]:not([data-otab="test"]),
+  .main-col[data-otab-active="group"] > [data-otab]:not([data-otab="group"]) { display: none; }
+  @media (max-width: 820px) {
+    .out-tabs { top: 0; }
+    .out-tab { font-size: 12px; padding: 5px 9px; }
+  }
+  @media print { .out-tabs, .pd-prdlg-ov { display: none !important; } }
+  /* ==========================================================
+     PAGE FRAME (PDLY, 2026-12-31, presentation only; engineer: the Steel Bridge app as the format)
+     ----------------------------------------------------------
+     Slim header; the check summary column (240 px, 42 px shrunk), the inputs and the outputs side by side, each scrolling on its own, a
+     grab bar between the last two (--pdIn: the inputs' share of the width beside the column, set only after a drag), a footer bar.
+     Below 1200 px the summary is one block above the panels (its list hidden); below 1024 px everything stacks and the page scrolls.
+  ========================================================== */
+  .pdsp-col { display: flex; flex-wrap: wrap; gap: 3px 16px; align-items: baseline; background: #F8FAFC; border-bottom: 1px solid var(--pd-line); padding: 7px 14px; font-family: var(--f-ui); font-size: 12.5px; color: var(--ink); }
+  .pdsp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
+  .pdsp-ttl { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--navy-800); }
+  .pdsp-cnts { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+  .pdsp-cnt { font-size: 10.5px; font-weight: 700; padding: 0 5px; border: 1px solid; border-radius: 3px; white-space: nowrap; line-height: 1.5; }
+  .pdsp-cnt.is-ng { color: #991B1B; background: #FEF2F2; border-color: var(--no); } .pdsp-cnt.is-ok { color: #065F46; background: #ECFDF5; border-color: var(--ok); } .pdsp-cnt.is-warn { color: #92400E; background: #FFFBEB; border-color: var(--warn); }
+  .pdsp-verd { font-size: 13px; } .pdsp-verd b { display: inline-block; padding: 0 6px; border-radius: 3px; color: #fff; background: var(--ok); } .pdsp-verd b.is-ng { background: var(--no); }
+  .pdsp-gov, .pdsp-sub { font-size: 11.5px; line-height: 1.35; color: #334155; }
+  .pdsp-gov button { color: var(--blue-600); text-decoration: underline; text-align: left; }
+  #pdDashTgl, #pdDash, .pdsp-col .pdsp-note { display: none; }
+  aside.input-rail { background: #F8FAFC; padding: 0 12px 24px; font-family: var(--f-ui); }
+  aside.input-rail > * + *, aside.input-rail > [data-rtab] > .panel + .panel { margin-top: 10px; }
+  .main-col { background: #fff; padding: 0 12px 24px; gap: 12px; }
+  .pd-split { display: none; }
+  .pd-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 3px 14px; border-top: 1px solid var(--pd-line); background: #F1F3F5; color: #475569; font-family: var(--f-ui); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+  @media screen { body { margin: 0; } .pdsp-grid > * { box-sizing: border-box; } aside.input-rail, .main-col { position: relative; } }
+  @media screen and (min-width: 1024px) {
+    html, body { height: 100%; overflow: hidden; }
+    .app-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+    .app-shell > * { flex: 0 0 auto; }
+    .pdsp-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: calc(100% * var(--pdIn, .37)) 7px minmax(0, 1fr); }
+    .pdsp-col { grid-column: 1 / -1; }
+    aside.input-rail, .main-col { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 60px; }
+    .main-col { padding-left: 14px; padding-right: 16px; }
+    .pd-split { display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; background: #F1F3F5; border-left: 1px solid var(--pd-line); border-right: 1px solid var(--pd-line); }
+    .pd-split::before { content: ""; width: 3px; height: 36px; background: radial-gradient(circle, #94A3B8 1px, transparent 1.3px) 0 0 / 3px 6px repeat-y; }
+    .pd-split:hover, .spSplitDrag .pd-split { background: #DBEAFE; }
+    .pd-split:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; background: #DBEAFE; }
+    .spSplitDrag, .spSplitDrag * { cursor: col-resize !important; user-select: none !important; }
+  }
+  @media screen and (min-width: 1200px) {
+    .pdsp-grid { grid-template-rows: minmax(0, 1fr); grid-template-columns: 240px calc((100% - 240px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
+    .pdsp-grid.pdsp-coll { grid-template-columns: 42px calc((100% - 42px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
+    .pdsp-verd { margin: 6px 0 1px; } .pdsp-gov, .pdsp-sub { margin: 2px 0; }
+    .pdsp-col { display: block; grid-column: auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border-bottom: 0; border-right: 1px solid var(--pd-line); padding: 8px 9px 40px; }
+    #pdDash, .pdsp-col .pdsp-note { display: block; }
+    #pdDash { margin-top: 7px; }
+    #pdDashTgl { display: inline-block; flex: 0 0 auto; width: 24px; height: 22px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: var(--navy-800); font-weight: 700; line-height: 1; }
+    #pdDashTgl:hover { background: #f1f5f9; }
+    .pdsp-col .pdsp-cnts { flex-basis: 100%; }
+    .pdsp-col.is-coll { padding: 8px 2px; }
+    .pdsp-col.is-coll .pdsp-head { flex-direction: column; } .pdsp-col.is-coll .pdsp-ttl { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 6px 0; }
+    .pdsp-col.is-coll .pdsp-cnts { flex-direction: column; } .pdsp-col.is-coll .pdsp-cnt { font-size: 9.5px; white-space: normal; text-align: center; width: 36px; padding: 1px 2px; }
+    .pdsp-col.is-coll > :not(.pdsp-head) { display: none; }
+    .pdsp-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 6px; align-items: baseline; width: 100%; text-align: left; padding: 3px 5px 3px 7px; margin: 0 0 4px; border: 1px solid var(--pd-line); border-left: 4px solid #94A3B8; border-radius: 4px; background: #fff; font-size: 12px; line-height: 1.3; color: var(--ink); }
+    button.pdsp-chip:hover .pdsp-n { text-decoration: underline; }
+    .pdsp-chip.is-ok { border-left-color: var(--ok); } .pdsp-chip.is-ng { border-left-color: var(--no); background: #FEF2F2; } .pdsp-chip.is-warn { border-left-color: var(--warn); background: #FFFBEB; }
+    .pdsp-n { font-weight: 600; overflow-wrap: anywhere; }
+    .pdsp-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pdsp-s { font-size: 10px; font-weight: 700; } .pdsp-chip.is-ok .pdsp-s { color: #065F46; } .pdsp-chip.is-ng .pdsp-s { color: #991B1B; } .pdsp-chip.is-warn .pdsp-s { color: #92400E; }
+    .pdsp-col .pdsp-note { font-size: 11px; line-height: 1.35; color: #64748b; margin-top: 7px; }
+  }
+  @media screen and (min-width: 1500px) {
+    .pdsp-grid { grid-template-columns: 280px calc((100% - 280px) * var(--pdIn, .34)) 7px minmax(0, 1fr); }
+  }
+  /* notes above the panels: one line each, opened by a click */
+  .pd-notes { padding: 5px 14px; border-bottom: 1px solid var(--pd-line); background: #fff; font-family: var(--f-ui); font-size: 12px; line-height: 1.4; max-height: 38vh; overflow-y: auto; }
+  .pd-notes > * + * { margin-top: 4px; }
+  /* PDBL: results withheld while a field is blank */
+  @media screen {
+    .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab), .main-col.is-held > :not(.out-tabs, .out-subs, #pdNegBlock, #pd-report-tab) * { visibility: hidden !important; }
+    .main-col.is-held .out-tab-dot { display: none; }
+    @media (min-width: 1024px) { .pd-negTop.is-blank, .pd-notes:has(> .pd-negTop.is-blank:only-child) { display: none; } }
+    .main-col.is-held > #pdNegBlock { position: sticky; top: calc(var(--ot-h, 40px) + 8px); z-index: 27; }
+    .main-col.is-held[data-otab-active="report"] > #pdNegBlock { display: none; }
+  }
+  .pd-noteErr { background: #FEF2F2; border: 1px solid #F1A8A8; border-left: 4px solid var(--no); border-radius: 4px; padding: 3px 8px; color: #7F1D1D; }
+  .pd-noteRow { display: flex; align-items: flex-start; gap: 8px; background: #FFFBEB; border: 1px solid #F0DDB0; border-left: 4px solid var(--warn); border-radius: 4px; padding: 3px 8px; color: #5F3A08; }
+  .pd-noteRow details { flex: 1 1 auto; min-width: 0; }
+  .pd-noteRow summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-noteRow summary::before { content: "\25B8"; display: inline-block; width: 12px; color: #92400E; }
+  .pd-noteRow details[open] > summary::before { content: "\25BE"; }
+  .pd-noteRow details[open]:not(.is-list) > summary { white-space: normal; }
+  .pd-noteRow details[open].is-list .pd-note1 { display: none; }
+  .pd-noteRow ul { list-style: disc; margin: 3px 0 2px; padding-left: 28px; } .pd-noteRow li { margin: 2px 0; }
+  .pd-noteRow > button { flex: none; font-size: 11.5px; padding: 0 8px; border: 1px solid #D9B96B; border-radius: 3px; background: #fff; color: #5F3A08; }
+  /* tabs of both panels, as the Steel Bridge app's */
+  .rail-tabs, .out-tabs { gap: 2px; padding: 8px 0 0; border-bottom: 2px solid var(--navy-900); }
+  .rail-tabs { background: #F8FAFC; margin-bottom: 0; }
+  .out-tabs { background: #fff; }
+  .rail-tab, .out-tab { font-size: 12px; padding: 5px 10px; border: 1px solid var(--pd-line); border-bottom: none; border-radius: 6px 6px 0 0; background: #F1F3F5; color: #475569; }
+  .rail-tab.is-active, .out-tab[aria-selected="true"] { background: #fff; border-color: var(--pd-line); color: var(--navy-800); font-weight: 600; box-shadow: inset 0 3px 0 var(--blue-600); }
+  .out-tools { display: inline-flex; gap: 4px; margin-left: auto; padding: 0 0 4px 8px; align-self: center; }
+  .out-tools button { font-family: var(--f-ui); font-size: 11.5px; padding: 2px 8px; border: 1px solid #C6CFDA; border-radius: 4px; background: #fff; color: #41546E; }
+  .out-tools button:hover { background: #EFF4FA; }
+  /* PDSB (2026-12-31): the views of an output tab (Results, Graphics, Worked steps, All), as the Steel Bridge app's sub-tab buttons */
+  .out-subs { position: sticky; top: var(--ot-t, 40px); z-index: 29; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; padding: 0 0 7px; border-bottom: 1px solid var(--pd-line); }
+  .out-subs.is-none { display: none; }
+  .out-sub { font-family: var(--f-ui); font-size: 12.5px; padding: 3px 12px; border: 1px solid #CBD5E1; border-radius: 14px; background: #fff; color: #334155; }
+  .out-sub:hover { background: #F1F5F9; }
+  .out-sub[aria-pressed="true"] { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
+  .out-sub:focus-visible { outline: 2px solid #BFD3F2; outline-offset: 1px; }
+  .out-subs .out-tools { padding: 0; }
+  @media screen {
+    .main-col[data-sub-active="res"] > section[data-module]:not([data-resm]), .main-col[data-sub-active="res"] > .pd-gfx-card, .main-col[data-sub-active="res"] > .pd-m09-link,
+    .main-col[data-sub-active="gfx"] > section[data-module]:not([data-gfxm]), .main-col[data-sub-active="gfx"] > .pd-res-card, .main-col[data-sub-active="gfx"] > .pd-m09-link,
+    .main-col[data-sub-active="steps"] > .pd-gfx-card, .main-col[data-sub-active="steps"] > .pd-res-card, .main-col[data-sub-active="steps"] [data-part="gfx"], .main-col[data-sub-active="steps"] :has(> [data-part="gfx"]:only-child) { display: none; }
+    .main-col[data-sub-active="res"] > section[data-resm] [id^="module-body-"] *:not([data-part="res"], [data-part="res"] *, :has([data-part="res"])),
+    .main-col[data-sub-active="gfx"] > section[data-gfxm] [id^="module-body-"] *:not([data-part="gfx"], [data-part="gfx"] *, :has([data-part="gfx"])) { display: none !important; }
+    .main-col:is([data-sub-active="gfx"], [data-sub-active="steps"]) > section [id^="module-body-"] *:has(> [data-part="gfx"]) { display: block; }
+    .main-col:is([data-sub-active="gfx"], [data-sub-active="res"]) > section > .module-toggle { pointer-events: none; }
+    .main-col:is([data-sub-active="gfx"], [data-sub-active="res"]) > section > .module-toggle .tick { display: none; }
+  }
+  .pd-res-card .pd-gfx-body { overflow-x: auto; }
+  .pd-resT { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .pd-resT th { font-family: var(--f-ui); font-size: 12px; font-weight: 600; text-align: left; color: #41546E; border-bottom: 1px solid var(--pd-line); padding: 4px 8px; }
+  .pd-resT td { padding: 5px 8px; border-bottom: 1px solid #EEF2F6; vertical-align: baseline; }
+  .pd-resT .n { text-align: right; white-space: nowrap; }
+  .pd-resT .n.is-txt { white-space: normal; min-width: 120px; }
+  .pd-resT :is(th, td):last-child { white-space: nowrap; }
+  .pd-resT .pd-wkA { font-size: 12.5px; padding: 0; background: none; border: 0; }
+  .pd-resT tr.is-ng td { background: #FEF2F2; }
+  /* one number field (Field): stacked in a dialog; label left, input and unit right in the input panel */
+  .pd-f { display: grid; grid-template: "l u" "s s" "i i" "m m" / minmax(0, 1fr) auto; column-gap: 7px; align-items: baseline; }
+  .pd-f-l { grid-area: l; font-size: 12.5px; line-height: 1.25; color: var(--navy-800); font-weight: 500; }
+  .pd-f-u { grid-area: u; font-size: 11.5px; color: #64748B; }
+  .pd-f-s { grid-area: s; font-size: 11px; line-height: 1.25; color: #64748B; }
+  .pd-f-i { grid-area: i; width: 100%; margin-top: 3px; padding: 4px 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .pd-f-m { grid-area: m; font-size: 11px; line-height: 1.3; color: #991B1B; margin-top: 2px; }
+  aside.input-rail .panel { container-type: inline-size; }
+  aside.input-rail .pd-f { grid-template: "l i u" "s i u" "m m m" / minmax(0, 1fr) 96px 34px; align-items: center; }
+  aside.input-rail .pd-f:not(:has(> .pd-f-s)) { grid-template: "l i u" "m m m" / minmax(0, 1fr) 96px 34px; }
+  aside.input-rail .pd-f-i { margin-top: 0; padding: 3px 6px; }
+  aside.input-rail .grid:has(> .pd-f) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  @container (max-width: 619.98px) { aside.input-rail .grid:has(> .pd-f) > * { grid-column: auto; } }
+  @container (min-width: 620px) { aside.input-rail .grid:has(> .pd-f) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; } }
+  /* the fields written out by hand (a small label over a control): the same row */
+  aside.input-rail .grid-cols-2:has(> div > .mb-0\.5:first-child + :is(input, select):last-child) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  aside.input-rail .panel div:not(.grid-cols-3 > *):has(> .mb-0\.5:first-child + :is(input, select):last-child) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 46%); gap: 0 7px; align-items: center; }
+  aside.input-rail .panel div:not(.grid-cols-3 > *) > .mb-0\.5:first-child:has(+ :is(input, select):last-child) { margin: 0; color: var(--navy-800); font-weight: 500; line-height: 1.25; }
+  .pd-abRow { display: grid; gap: 8px; }
+  .pd-phis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin-top: 8px; }
+  .pd-phi { display: flex; align-items: center; gap: 5px; } .pd-phi > button { flex: none; }
+  aside.input-rail .pd-phi .pd-f:not(:has(> .pd-f-s)) { flex: 1 1 auto; grid-template: "l i" "m m" / minmax(0, 1fr) 72px; }
+  aside.input-rail p { font-family: var(--f-ui); }
+  /* cards of both panels: the fold arrow at the left, a flat title bar */
+  .app-shell .panel > .panel-head, .app-shell .module-toggle, .pd-gfx-head { background: #F1F3F5 !important; background-image: none !important; }
+  .app-shell .panel .panel-title, .app-shell .module-title, .pd-gfx-title { font-size: 13px; }
+  .panel-head .panel-caret, .module-toggle .tick { order: -1; color: #475569; }
+  .main-col > * { flex: 0 0 auto; margin-top: 0 !important; margin-bottom: 0 !important; }
+  /* output text as the Steel Bridge app's (and the printed report's): Times in the cards, the UI font for tabs, titles, buttons, badges and figures */
+  @media screen {
+    .main-col > :is(section, div):not(.out-tabs):not(.out-subs):not(#pd-report-tab) { font-family: var(--f-serif); }
+    .main-col :is(p, td, th, li, .font-mono-tech, .deriv-lbl, .util-row *) { font-family: inherit; }
+    .main-col .text-\[7\.5px\], .main-col .text-\[8px\], .main-col .text-\[8\.5px\], .main-col .text-\[9px\], .main-col .text-\[9\.5px\], .main-col .text-\[10px\] { font-size: 13px; }
+    .main-col .text-\[11px\], .main-col .text-\[12px\], .main-col .text-\[13px\] { font-size: 13.5px; }
+    .main-col :is(button, select, input, summary, .module-toggle, .module-toggle *, .pd-gfx-head *, svg text, .pd-pill, .out-tabs *, .out-subs *, .deriv-lbl) { font-family: var(--f-ui); }
+    .main-col .deriv-lbl { font-size: 12px; font-weight: 400 !important; color: #475569; }
+    .main-col > section .check-row .pd-pill { font-size: 11px; }
+    .main-col > section .rpt-calc-eq { padding: 3px 12px !important; }
+    .main-col > section .rpt-calc-eq > span { font-size: 13.5px !important; }
+    .main-col > section .rpt-calc-eq > .rpt-calc-lbl { font-size: 12px !important; }
+    .main-col > section .narr { font-size: 13px !important; }
+    .main-col > section .rpt-hT { font-family: var(--f-ui) !important; font-size: 13px !important; }
+    .main-col > section .rpt-mk { display: none; }
+    .main-col > section :is(.rpt-check, .check-row) { padding: 5px 12px !important; margin: 6px 0; border-radius: 6px !important; }
+    .main-col > section :is(.rpt-check-eq, .check-row-eq) { font-size: 13.5px !important; }
+    .main-col > section .rpt-check-st { font-size: 11px !important; padding: 2px 8px !important; }
+  }
+  /* the pile type choice (first card of the Pile tab) */
+  .pd-typeBtns { display: flex; flex-wrap: wrap; border: 1px solid var(--navy-800); border-radius: 4px; overflow: hidden; }
+  .pd-typeBtns button { flex: 1 1 auto; font-size: 12px; padding: 5px 9px; background: #fff; color: var(--navy-800); }
+  .pd-typeBtns button + button { border-left: 1px solid var(--navy-800); }
+  .pd-typeBtns button:hover { background: #EFF4FA; } .pd-typeBtns button[aria-pressed="true"] { background: var(--navy-800); color: #fff; }
+  /* PDNL (2026-11-08, engineer: long notes as a bold lead and a list; display only): .pdNL on the note's own box */
+  .pdNL .pdNLl { font-weight: 700; margin: 0 0 1px; }
+  .pdNL ul.pdNLu, .pdNL ol.pdNLu { margin: 2px 0 3px; padding-left: 16px; }
+  .pdNL ul.pdNLu { list-style: disc; }
+  .pdNL ol.pdNLu { list-style: decimal; }
+  .pdNL .pdNLu > li { margin: 1px 0; }
+  .pdNL .pdNLa { font-weight: 700; font-style: normal; color: #8a5a1f; background: rgba(201,98,46,0.10); border-left: 2px solid #c9622e; padding: 1px 5px; margin: 0 0 3px; }
+  @media print { .pdNL .pdNLu > li { break-inside: avoid; } }
+
+  /* print-section chooser */
+  .pd-prdlg-ov { position: fixed; inset: 0; background: rgba(15,25,40,.45); z-index: 80; display: flex; align-items: center; justify-content: center; font-family: var(--f-ui); }
+  .pd-prdlg { background: #fff; border-radius: 8px; padding: 16px 20px; width: min(460px, 92vw); max-height: 86vh; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.3); color: #1b232b; font-family: var(--f-ui); }
+  .pd-prdlg h2 { font-size: 15px; font-weight: 700; color: var(--navy-800); margin: 0 0 4px; }
+  .pd-prdlg .pd-prdlg-hint { font-size: 12px; color: #5A6B80; margin: 0 0 8px; line-height: 1.4; }
+  .pd-prdlg label { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 13px; cursor: pointer; }
+  .pd-prdlg label input { position: relative; top: 2px; }
+  .pd-prdlg .pd-prdlg-ns { color: #6B7A8F; font-size: 12px; }
+  .pd-prdlg .pd-prdlg-fixed { font-size: 12px; color: #41546E; padding: 3px 0 5px; border-bottom: 1px solid var(--pd-line); margin-bottom: 4px; }
+  .pd-prdlg .pd-prdlg-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .pd-prdlg button { font-family: var(--f-ui); font-size: 12.5px; padding: 5px 12px; border-radius: 4px; border: 1px solid var(--navy-800); color: var(--navy-800); background: #fff; cursor: pointer; }
+  .pd-prdlg button:hover { background: #EFF4FA; }
+  .pd-prdlg button.is-primary { background: var(--navy-800); color: #fff; }
+  .pd-prdlg button.is-primary:hover { background: var(--navy-900); }
+  .pd-prdlg button.is-quiet { border-color: #C6CFDA; color: #41546E; padding: 2px 8px; font-size: 11.5px; }
+
+  /* printed report: page flow (headings stay with their content, short
+     sections and calc lines are not split, long sections flow so no page is
+     left nearly empty; no forced page breaks) */
+  @media print {
+    .print-only .rpt-section { break-inside: auto; page-break-inside: auto; }
+    .print-only .rpt-section[data-short] { break-inside: avoid; page-break-inside: avoid; }
+    .print-only .rpt-pagebreak { break-before: auto; page-break-before: auto; }
+    .print-only .rpt-h { break-after: avoid; page-break-after: avoid; }
+    .print-only tr, .print-only li, .print-only .rpt-calc, .print-only .rpt-check, .print-only .rpt-row { break-inside: avoid; page-break-inside: avoid; }
+    .print-only thead { display: table-header-group; }
+    .print-only, .print-only * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  /* the report is measured off screen at the printable width (7.1 in) before
+     printing; tables still too wide get a smaller font (nothing is clipped) */
+  .print-only[data-measure] { display: block !important; position: absolute !important; left: -30000px; top: 0; width: 7.1in; visibility: hidden; }
+  .print-only[data-measure] [style*="font-size: 7.5px"], .print-only[data-measure] [style*="font-size: 8px"],
+  .print-only[data-measure] [style*="font-size: 8.5px"], .print-only[data-measure] [style*="font-size: 9px"] { font-size: 8pt !important; }
+  .print-only[data-measure] [style*="font-size: 9.5px"], .print-only[data-measure] [style*="font-size: 10px"] { font-size: 8.5pt !important; }
+  .print-only table[data-fit="8"], .print-only table[data-fit="8"] td, .print-only table[data-fit="8"] th { font-size: 7.5pt !important; }
+  .print-only table[data-fit="7"], .print-only table[data-fit="7"] td, .print-only table[data-fit="7"] th { font-size: 7pt !important; }
+  .print-only table[data-fit="6"], .print-only table[data-fit="6"] td, .print-only table[data-fit="6"] th { font-size: 6.3pt !important; }
+  /* ==========================================================
+     PILE GRAPHICS (2026-10-10, presentation only, fix log F14)
+     ----------------------------------------------------------
+     Soil profile beside the pile (Soil profile input tab, Module G, report),
+     Figure F-3 p-y curves (Lateral tab, report 02F), pile cross-sections
+     (Structural tab, report 03). Static SVG; no calculation is touched.
+  ========================================================== */
+  .pd-gfx-card { font-family: var(--f-ui); }
+  .pd-gfx-head { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background-image: linear-gradient(#F6F8FA, #EDF1F5); border-bottom: 1px solid var(--pd-line); }
+  .pd-gfx-title { font-family: var(--f-ui); font-size: 14.5px; font-weight: 600; color: var(--navy-800); line-height: 1.25; }
+  .pd-gfx-sub { font-size: 10.5px; color: #6B7A8F; }
+  .pd-gfx-body { padding: 12px 16px 14px; }
+  .pd-gfx-scroll { overflow-x: auto; max-width: 100%; }
+  .pd-gfx-note { font-family: var(--f-ui); font-size: 10.5px; color: #5A6B80; line-height: 1.45; margin-top: 6px; }
+  .pd-gfx-note > div + div { margin-top: 2px; }
+  .app-shell .pd-gfx-fig table.pd-gfx-tbl th { background: #DCE6F1; color: var(--navy-900); border: 1px solid #B9C8DB; padding: 2px 5px; font-weight: 600; }
+  .pd-xs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; align-items: start; }
+  .pd-xs-title { font-family: var(--f-ui); font-size: 12px; font-weight: 600; color: var(--navy-800); margin-bottom: 4px; }
+  .print-only .pd-xs-grid { grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+  .pd-pyd { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; font-family: var(--f-ui); font-size: 11.5px; color: #41546E; margin-bottom: 8px; }
+  .pd-pyd-lbl { font-weight: 600; margin-right: 2px; }
+  .pd-pyd-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #C6CFDA; background: #fff; border-radius: 12px; padding: 1px 8px; font-size: 11.5px; color: var(--navy-800); cursor: pointer; }
+  .pd-pyd-chip:hover { border-color: var(--no); color: var(--no); }
+  .pd-pyd-sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .app-shell input.pd-pyd-in { width: 70px; font-size: 11.5px; padding: 2px 5px; border: 1px solid #C6CFDA; border-radius: 3px; }
+  .pd-pyd-btn { font-family: var(--f-ui); font-size: 11.5px; padding: 2px 9px; border: 1px solid var(--navy-800); color: var(--navy-800); background: #fff; border-radius: 4px; cursor: pointer; }
+  .pd-pyd-btn:hover { background: #EFF4FA; }
+  @media (min-width: 1720px) { .pd-geom-grid { grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); } }   /* PDUI: below this width the figure takes the full column (before: 1280 px, where its text came out at 7 px) */
+  .pd-soilprof-fig { border: 1px solid var(--pd-line); border-radius: 4px; background: #fff; padding: 4px; }
+  /* ==========================================================
+     LATERAL GRAPHS OUTPUT TAB (2026-10-11, presentation only)
+     ----------------------------------------------------------
+     All lateral-analysis graphs on their own output tab, larger, with a
+     sub-tab strip; Plotly charts. No calculation is touched.
+  ========================================================== */
+  .main-col[data-otab-active="latgfx"] > [data-otab]:not([data-otab="latgfx"]) { display: none; }
+  /* PDRP: Report output tab (shared/report.js viewer); guards against the Tailwind preflight resets inside the viewer */
+  .main-col[data-otab-active="report"] > [data-otab]:not([data-otab="report"]) { display: none; }
+  .main-col[data-otab-active="nomen"] > [data-otab]:not([data-otab="nomen"]) { display: none; }   /* PDNM */
+  /* PDPOP: a pop-out window holds its output tab only; report comments are written in the main window */
+  .out-tabs > .spPopBtn { padding: 0 6px 0 2px !important; }
+  @media (max-width: 640px) { .out-tabs > .spPopBtn { display: none !important; } }   /* a phone has no second window */
+  html.spPop .pdsp-grid { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
+  html.spPop :is([data-sbrm], .sbr-panel button, .sbr-panel label) { display: none !important; }
+  .pd-rpt .rp-bar button { border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 10px; background: #fff; color: #1e293b; font-size: 9pt; line-height: 1.5; }
+  .pd-rpt .rp-bar button.primary { background: var(--navy-800, #16304F); border-color: var(--navy-800, #16304F); color: #fff; }
+  .pd-rpt .rp-q { border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 6px; font-size: 9pt; }
+  .pd-rpt .rp-chip input { margin: 0; } .pd-rpt .rp-ptoc ol, .pd-rpt .rp-doc ol { list-style: none; }
+  .pd-rpt .rp-fig svg { display: block; max-width: 100%; height: auto; } .pd-rpt .rp-doc sub, .pd-rpt .rp-doc sup { font-size: 75%; line-height: 0; }
+  /* PDUI: in a narrow output column the report page keeps small margins, so its tables fit without scrolling */
+  @media screen { .pd-rpt { container-type: inline-size; } @container (max-width: 900px) { .pd-rpt .rp-doc { padding: 0.25in 0.2in 0.4in; } .pd-rpt .rp-body { grid-template-columns: 170px minmax(0, 1fr); gap: 10px; } } }
+  .pd-rpt .rp-doc p { margin: 3pt 0 7pt; } .pd-rpt .rp-tbl th, .pd-rpt .rp-tbl td { border: 0.6pt solid #000; }
+  .pd-rpt-err { color: #B91C1C; font-size: 12px; padding: 8px; }
+  #pd-latgfx { scroll-margin-top: calc(var(--ci-h) + var(--ot-h, 40px) + 12px); }
+  .pd-lg-sub { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--pd-line); font-family: var(--f-ui); }
+  .pd-lg-sub button { font-family: var(--f-ui); font-size: 12px; padding: 4px 11px; border: 1px solid #C6CFDA; background: #fff; color: #41546E; border-radius: 14px; cursor: pointer; white-space: nowrap; }
+  .pd-lg-sub button:hover { background: #EFF4FA; }
+  .pd-lg-sub button[aria-selected="true"] { background: var(--navy-800); border-color: var(--navy-800); color: #fff; font-weight: 600; }
+  .pd-lg-sub button:focus-visible, .pd-lg-seg button:focus-visible, .pd-lg-link:focus-visible { outline: 2px solid #BFD3F2; outline-offset: 1px; }
+  .pd-lg-seg { display: inline-flex; flex-wrap: wrap; margin-bottom: 8px; border: 1px solid #C6CFDA; border-radius: 4px; overflow: hidden; font-family: var(--f-ui); }
+  .pd-lg-seg button { font-family: var(--f-ui); font-size: 11.5px; padding: 3px 10px; background: #fff; color: #41546E; border: none; border-right: 1px solid #C6CFDA; cursor: pointer; }
+  .pd-lg-seg button:last-child { border-right: none; }
+  .pd-lg-seg button[aria-pressed="true"] { background: #DCE6F1; color: var(--navy-900); font-weight: 600; }
+  .pd-lg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 12px 16px; align-items: start; }
+  .pd-lg-panel { border: 1px solid #E2E8F0; border-radius: 4px; padding: 10px 12px; background: #fff; min-width: 0; }
+  .pd-lg-h { font-family: var(--f-ui); font-size: 12.5px; font-weight: 600; color: var(--navy-800); margin-bottom: 4px; }
+  .pd-lg-note { font-family: var(--f-ui); font-size: 10.5px; color: #5A6B80; line-height: 1.45; margin-top: 6px; }
+  .pd-lg-fail { font-family: var(--f-ui); font-size: 12px; line-height: 1.45; color: #7F1D1D; background: #FEF2F2; border: 1px solid #B91C1C; border-left-width: 4px; border-radius: 4px; padding: 10px 12px; }
+  .pd-lg-links { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; font-family: var(--f-ui); }
+  .pd-lg-links-lead { font-size: 11px; color: #41546E; }
+  .pd-lg-link { font-family: var(--f-ui); font-size: 11.5px; padding: 3px 10px; border: 1px solid var(--navy-800); color: var(--navy-800); background: #fff; border-radius: 4px; cursor: pointer; }
+  .pd-lg-link:hover { background: #EFF4FA; }
+  .pd-lg-keys { margin-top: 8px; border-top: 1px solid #E2E8F0; padding-top: 6px; font-family: var(--f-ui); }
+  .pd-lg-keys-h { font-size: 11px; font-weight: 600; color: var(--navy-800); margin-bottom: 3px; }
+  .pd-lg-keys dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 16px; margin: 0; }
+  .pd-lg-keys dl > div { display: flex; gap: 8px; font-size: 11px; line-height: 1.35; padding: 2px 0; border-bottom: 1px dotted #E2E8F0; min-width: 0; }
+  .pd-lg-keys dt { color: #5A6B80; flex: 0 0 40%; }
+  .pd-lg-keys dd { margin: 0; color: #1F2D3D; font-family: var(--f-ui); font-variant-numeric: tabular-nums; font-size: 11px; overflow-wrap: anywhere; }
+  /* PDUI (2026-12-24): notes in slate-400 on white were 2.6:1 (WCAG AA asks 4.5:1); slate-500 is 4.8:1. The dark header keeps its own colours. */
+  @media screen { .app-shell :not(header *).text-slate-400 { color: #64748b; } .app-shell p.text-\[8px\], .app-shell p.text-\[8\.5px\], .app-shell p.text-\[9px\], .app-shell p.text-\[9\.5px\], .app-shell p.text-\[10px\] { font-size: 12.5px; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+pdLoad([
+  'xfer/bridge-xfer.js',   // BridgeXfer v1, the cross-tool hand-off helper (HANDOFF.md §5; pasted in every tool that sends or receives, kept word for word)
+  'xfer/project-info.js',   // shared project info (HANDOFF.md §4.1): the buttons and the field map
+  'xfer/foundation-loads.js',   // the foundation-load hand-off, receiver (HANDOFF.md §4.6)
+  'xfer/pile-results.js',   // the pile results hand-off, sender (HANDOFF.md §4.10)
+  'ui/text.js',   // React names; symbols with subscripts in the page text; equations (KaTeX)
+  'engine/integral-abutment.js',   // integral-abutment piles: MassDOT 3.10 tables, equivalent column, linear and nonlinear solve at an imposed head displacement
+  'ui/plot.js',   // colours, chart layout and the chart component (Plotly)
+  'engine/base.js',   // units, soil presets, number format, input checks (blank and negative inputs)
+  'engine/phi.js',   // moment zero crossings and the depth-to-fixity wording; resistance factor presets and their sources
+  'engine/hpile.js',   // driven H-pile: section, slender elements, flexure, geotechnical axial resistance, driving methods, neutral plane
+  'engine/hpile-group.js',   // driven H-pile group: axial group resistance, uplift, weak layer below the toe
+  'engine/lateral.js',   // the lateral result: rows, "did not converge", large-deflection warning, matched depth to fixity
+  'engine/group-lateral.js',   // pile group, lateral: row p-multipliers, equal-deflection distribution, biaxial shear, spacing, demand below the casing tip
+  'engine/compute.js',   // computeAll: every check of the active case
+  'engine/lateral-linear.js',   // worked M_n and scour column lines; the linear (constant modulus) lateral solver
+  'ui/fields.js',   // input fields, status marks, the documentation window
+  'ui/modules.js',   // summary rows of the code limits, module numbering, the sub-tab views, the module card
+  'ui/drawings.js',   // pile section and pile elevation drawings
+  'ui/graphics.js',   // soil profile beside the pile, p-y curves, pile sections
+  'ui/hpile-panels.js',   // H-pile figures against depth, resistance method and neutral plane inputs, soil profile tab
+  'ui/loads-group.js',   // group plan drawing and the Loads & group input tab
+  'ui/figures.js',   // interaction, cap plan and response-against-depth figures
+  'ui/library.js',   // browser storage: autosave keys, the project library (IndexedDB), save, undo
+  'ui/manual.js',   // the manual, embedded, and its download
+  'engine/defaults.js',   // DEFAULT_INPUTS: every input and its starting value
+  'engine/lpile-output.js',   // reads LPILE output files
+  'engine/saved-inputs.js',   // saved inputs merged over the defaults, with the migrations of older projects
+  'report/parts.js',   // the pieces of the calculation report
+  'report/print-report.js',   // the calculation report
+  'engine/lpile-input.js',   // reads LPILE input files
+  'ui/load-cases.js',   // casing and bar catalogs, the load case table
+  'ui/summary.js',   // summary of checks: rows, left column, summary card
+  'ui/lateral-kit.js',   // lateral values, marks and keys of the graphs; the to-scale elevation
+  'engine/cap-loads.js',   // pile group cap: load points and cases, fixed heads, rigid-cap distribution
+  'ui/group.js',   // pile group workspace, group cases, 3D view
+  'ui/group-lateral.js',   // group p-multiplier inputs and tables, bond stress table
+  'ui/soil-layers.js',   // the soil layer table, soil import, cyclic loading note
+  'ui/buckling.js',   // the buckling module
+  'ui/py-panel.js',   // the p-y module and the legacy layer table
+  'report/report-tab.js',   // the Report tab: the report model, figures, printing, Save PDF, comments
+  'ui/header.js',   // input error banner, pile type card, notes bar
+  'ui/app.js',   // App: state, the solves, every input panel and module
+  'ui/shell.js',   // hand-offs panel, panels, input tabs
+  'ui/lateral-graphs.js',   // the Lateral graphs tab
+  'ui/out-tabs.js'   // the output tabs, Nomenclature tab, pop-out windows, folding of long notes
+]);
+</script>
+<script>ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));</script>
+</body>
+</html>
