@@ -19,7 +19,10 @@ test('cantilever soldier piles: spacing above the excavation, b active and 3b pa
   // s 8, b 2 ft, FS 1.5, sand 34 deg 125 pcf, H 12. Moments about O at D: Ka g/2 [8 H2 (D + H/3) + 2 (2 H D2/2... )] worked as a polynomial here
   const Ka = S.kaRankine(34), Kp = S.kpRankine(34) / 1.5, g = 0.125, H = 12, D = W.solve({ H, layers: [sand(34, 125)], wall: { kind: 'soldier', s: 8, b: 2, arch: 3 } }, asd).D0;
   const drive = Ka * g * (8 * H * H / 2 * (D + H / 3) + 2 * (H * D * D / 2 + D ** 3 / 6)), res = Kp * g * 6 * D ** 3 / 6; near(drive / res, 1, 1e-6, 'balance');
-  near(W.widths({ kind: 'soldier', s: 5, b: 2, arch: 3 }).pas, 5, 1e-12, 'the passive width is not more than the spacing');
+  near(W.pasWidth({ kind: 'soldier', s: 5, b: 2, arch: 3 }, sand(34, 125)), 5, 1e-12, 'the passive width is not more than the spacing');
+  // no widths entered: 0.08 phi, at most 3 (Caltrans Eq. 7-2-1); 3 in clay (AASHTO Art. 3.11.5.6). phi 34: 2.72 x 2 = 5.44 ft
+  const pw = L => W.pasWidth({ kind: 'soldier', s: 8, b: 2, arch: null }, L); near(pw(sand(34, 125)), 5.44, 1e-9, '0.08 phi'); near(pw(sand(38, 125)), 6, 1e-9, 'at most 3'); near(pw(clay(1500, 120)), 6, 1e-9, 'clay');
+  const D2 = W.solve({ H, layers: [sand(34, 125)], wall: { kind: 'soldier', s: 8, b: 2, arch: null } }, asd).D0; near(Ka * g * (8 * H * H / 2 * (D2 + H / 3) + 2 * (H * D2 * D2 / 2 + D2 ** 3 / 6)) / (Kp * g * 5.44 * D2 ** 3 / 6), 1, 1e-6, 'balance with 2.72 widths'); assert.ok(D2 > D);
 });
 
 test('one support, free earth: moments about the support, then forces', () => {

@@ -4,7 +4,8 @@
 
    Units: ft, kip. A continuous wall (sheet piles) is worked per foot of wall; a wall of single piles per pile:
      wall = { kind: 'sheet' } or { kind: 'soldier', s: spacing, b: width of the pile below the excavation (flange, or the drilled hole filled with
-              concrete), arch: widths of b that the passive resistance acts on (3, AASHTO LRFD 10th Ed. Art. 3.11.5.6), ign }
+              concrete), arch: widths of b that the passive resistance acts on, or null: 0.08 phi, at most 3, in sand (Caltrans Trenching and
+              Shoring Manual Eq. 7-2-1) and 3 in clay (AASHTO LRFD 10th Ed. Art. 3.11.5.6), ign }
      above the excavation the pressures act over s; below it the active side over b and the passive side over min(arch b, s).
      In clay, single piles: the passive resistance is the smaller of (sv + 2su)(arch b) and 9 su b (Broms 1964), none in the first 1.5b.
    ign = depth below the excavation where no passive resistance is counted (ft), any wall.
@@ -21,18 +22,19 @@
   const S = () => window.SharedShoringSoil, KEYS = ['EH', 'ES', 'LS', 'WA', 'EQ'], DMAX = 120;
 
   /* ---------- loads on the unit of wall worked (a foot, or a pile) ---------- */
-  const widths = (W, H) => (W && W.kind === 'soldier' ? { above: W.s, act: Math.min(W.b, W.s), pas: Math.min((W.arch || 3) * W.b, W.s) } : { above: 1, act: 1, pas: 1 });
-  function passive(W, w, m, q, z) {
-    const L = m.T[q.layer].L, d = z - m.H, ign = (W && W.ign) || 0; if (d < ign - 1e-9) return 0;
-    if (!W || W.kind !== 'soldier' || L.kind !== 'clay') return q.PP * w.pas;
-    return d < 1.5 * W.b - 1e-9 ? 0 : Math.min(q.PP * w.pas, 9 * L.su / 1000 * W.b);
+  const widths = (W, H) => (W && W.kind === 'soldier' ? { above: W.s, act: Math.min(W.b, W.s) } : { above: 1, act: 1 });
+  const archOf = (W, L) => (W.arch > 0 ? W.arch : L.kind === 'clay' ? 3 : Math.min(3, 0.08 * L.phi)), pasWidth = (W, L) => (W && W.kind === 'soldier' ? Math.min(archOf(W, L) * W.b, W.s) : 1);
+  function passive(W, m, q, z) {
+    const L = m.T[q.layer].L, pw = pasWidth(W, L), d = z - m.H, ign = (W && W.ign) || 0; if (d < ign - 1e-9) return 0;
+    if (!W || W.kind !== 'soldier' || L.kind !== 'clay') return q.PP * pw;
+    return d < 1.5 * W.b - 1e-9 ? 0 : Math.min(q.PP * pw, 9 * L.su / 1000 * W.b);
   }
   /* slices(o, zt, zmax) -> { m, w, L: [{ a, b, c: { EH: [at a, at b], …, PP: [..] } }] }: every component unfactored, kip/ft of depth */
   function slices(o, zt, zmax, extra) {
     const m = S().model(Object.assign({}, o, { zt })), w = widths(o.wall, o.H), W = o.wall, br = [o.H + ((W && W.ign) || 0)].concat(W && W.kind === 'soldier' ? [o.H + 1.5 * W.b] : [], extra || []);
     const P = S().profile(Object.assign({}, m, { zt: zmax }), br, o.dz || 0.25);
     return { m, w, L: P.map(s => { const wd = s.a >= o.H - 1e-9 ? w.act : w.above, c = {}; KEYS.forEach(k => { c[k] = [s.A[k] * wd, s.B[k] * wd]; }); const pas = s.a >= o.H - 1e-9;
-      c.PP = pas ? [passive(W, w, m, s.A, s.a + 1e-7), passive(W, w, m, s.B, s.b - 1e-7)] : [0, 0]; return { a: s.a, b: s.b, c }; }) };
+      c.PP = pas ? [passive(W, m, s.A, s.a + 1e-7), passive(W, m, s.B, s.b - 1e-7)] : [0, 0]; return { a: s.a, b: s.b, c, pw: pasWidth(W, m.T[s.A.layer].L) }; }) };
   }
   /* net(L, f): each slice with its factored driving load less resistance at both ends */
   const net = (L, f) => L.map(s => { const g = i => KEYS.reduce((t, k) => t + f[k] * s.c[k][i], 0) - f.RP * s.c.PP[i]; return { a: s.a, b: s.b, p: g(0), q: g(1) }; });
@@ -118,5 +120,5 @@
     let mx = out[0]; out.forEach(q => { if (Math.abs(q.y) > Math.abs(mx.y)) mx = q; }); return { P: out, max: mx, top: out[0].y };
   }
 
-  window.SharedShoringWall = { KEYS, widths, slices, net, sum, diagram, cantilever, freeEarth, multi, solve, deflect, ordinate };
+  window.SharedShoringWall = { KEYS, widths, archOf, pasWidth, slices, net, sum, diagram, cantilever, freeEarth, multi, solve, deflect, ordinate };
 })();

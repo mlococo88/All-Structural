@@ -11,6 +11,10 @@ Tests: `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs 
 - Use: temporary or permanent, chosen per project. Permanent adds steel loss, the earthquake, anchor protection and a permanent facing.
 - Supports: none (cantilever), tiebacks on wales, deadmen with tie rods, struts, rakers.
 - Lagging: timber, precast concrete, cast-in-place facing, steel plate or sheeting.
+- Several supports: keep the hinge method (AASHTO Fig. C11.9.5.1-2) for the load on the lowest support.
+- Single piles: passive resistance on 0.08φ pile widths, at most 3 (3 in clay), unless a number is entered.
+- Permanent walls by allowable stress: bending not more than 0.55 F_y (FHWA GEC 4). "AISC 360-16 only" can be chosen for an owner who does not follow GEC 4.
+- Tie rod on a deadman: within a sixth of the block's height of the middle of the pressure.
 - Layout and formatting: as the Steel Bridge app.
 
 ### What it does
@@ -23,7 +27,9 @@ Tests: `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs 
 |---|---|
 | Load and resistance factors, Strength I, Service I, Extreme Event I | AASHTO LRFD 10th Ed. (2024) Tables 3.4.1-1, 3.4.1-2, 11.5.7-1 (each one an input) |
 | Active and passive pressure | Arts. 3.11.5.3, 3.11.5.4 (Rankine by default, Coulomb by choice, or entered) |
-| Single piles: 3b passive, 1.5b left out in clay | Art. 3.11.5.6; 9 s_u limit: Broms (1964) |
+| Single piles: passive on 0.08φ widths, at most 3 | Caltrans Trenching and Shoring Manual (2025) Eq. 7-2-1; Art. 3.11.5.6 allows 3 |
+| Single piles in clay: 3 widths, 1.5b left out | Art. 3.11.5.6; 9 s_u limit: Broms (1964) |
+| Permanent wall, allowable stress: F_b = 0.55 F_y | FHWA-IF-99-015 (GEC 4) Sect. 5.4.1; AISC 360-16 where less |
 | Apparent pressure behind several supports | Art. 3.11.5.7: in sand p_a = K_a γ H² / (1.5H − 0.5H_1 − 0.5H_n+1) by LRFD; FHWA-IF-99-015 (GEC 4) Fig. 24, 0.65 K_a γ H² in all, by allowable stress |
 | Support loads, several supports | hinge method, Art. C11.9.5.1 and Fig. C11.9.5.1-2 |
 | Surcharges | Arts. 3.11.6.1, 3.11.6.2 |
@@ -46,7 +52,11 @@ Sheet piles, allowable stress. H = 15 ft, one tieback at 4 ft, 8 ft apart, 15° 
 5. Wale: T L²/10 = 3.193(8)²/10 = **20.4 kip-ft**. Anchor: 3.193(8)/cos 15° = **26.4 kip**.
 6. The same wall by LRFD (EH 1.5, passive 0.75) has the balance of a passive safety factor of 1.5/0.75 = 2, with T and M 1.5 times as large.
 
-Single piles (`tests/engine/shoring-wall.test.mjs` "cantilever soldier piles"): above the excavation the pressure acts over the pile spacing s; below it the active side acts over b and the passive side over 3b, but not more than s.
+Single piles (`tests/engine/shoring-wall.test.mjs` "cantilever soldier piles"): above the excavation the pressure acts over the pile spacing s; below it the active side acts over b and the passive side over f_p b, but not more than s. H = 12 ft, s = 8 ft, b = 2 ft, sand φ 34°, 125 pcf, passive safety factor 1.5: K_a = 0.2827, K_p/FS = 3.537/1.5 = 2.358, f_p = 0.08(34) = 2.72, so b_p = 5.44 ft.
+1. Moments about the tip, over γ: load 0.2827[8(12²/2)(D + 4) + 2(12D²/2 + D³/6)]; resistance 2.358(5.44)D³/6.
+2. At **D_0 = 11.26 ft**: load 0.2827(8787 + 1995) = 3048; resistance 2.138(1426) = 3048. With 3 widths, D_0 = 10.72 ft.
+
+Permanent wall, allowable stress, no steel loss (`tests/engine/shoring-app.test.mjs` "permanent wall, allowable stress"): PZC 18, F_y 50 ksi: 0.55(50)(33.5)/12 = **76.8 kip-ft/ft**, against 50(33.5)/12/1.67 = 83.6 by AISC. HP14X73: 0.55(50)(107)/12 = **245.2 kip-ft**.
 
 ### Published examples (`tests/engine/shoring-published.test.mjs`)
 | Example | Published | Here |

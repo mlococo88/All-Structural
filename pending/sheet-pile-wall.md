@@ -11,10 +11,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/shee
    - least clay pressure: 0.25 of the effective overburden, 0.035 ksf per foot (Art. 3.11.5.6)
    - the diagrams for stiff and soft clay (Art. 3.11.5.7.2)
    - the earthquake increment spread evenly over H (Art. 11.8.6)
-   - the 1.2 on the embedment of a cantilever wall (Art. 11.8.4.1). A wall with supports gets no such increase; the Factors tab has an input for one
-2. **Tie rod on a deadman:** the app wants the rod within a sixth of the block's height of the middle of the pressure on it. This is the app's own rule. Recommendation: keep it.
-3. **Lowest support, two or more supports:** the app uses the hinge method (AASHTO Fig. C11.9.5.1-2). Caltrans' modified hinge method puts about 10 % more load on the lowest support and needs less embedment. In their example: 173.9 against 157.7 kip, and 7.04 against 8.19 ft. Recommendation: keep the hinge method, or tell me to take the larger of the two.
-4. **Permanent walls by allowable stress:** GEC 4 recommends F_b = 0.55 F_y. The app uses AISC 360-16 (0.60 F_y S for sheet piles, F_y Z / 1.67 for soldier piles). Recommendation: use 0.55 F_y if the owner follows GEC 4 (set Ω to 1.82 on the Factors tab; the wales then use it too).
+   - the 1.2 on the embedment of a cantilever wall (Art. 11.8.4.1). A wall with supports gets no such increase; the Basis tab has an input for one
 
 ## Engineer checks and decisions
 

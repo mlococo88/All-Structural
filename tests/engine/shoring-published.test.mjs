@@ -19,7 +19,7 @@ test('Caltrans Example 8-1: one anchor at 10 ft, 25 ft deep, 115 pcf, Ka 1/3', (
 
 test('Caltrans Example 8-2: four anchors, 50 ft deep, piles at 8 ft in 2 ft holes, arching factor 2.8', () => {
   const app = S.apparent({ H: 50, h1: 10, hn1: 10, n: 4, soil: 'sand', g: 125, Ka: 0.31 }); pct(app.p, 1.453, 0.1, 'largest pressure (8-4-47)');
-  const at = RP => W.solve({ H: 50, layers: soil(0.31, 3.69, 125), supports: [10, 20, 30, 40], app, wall: { kind: 'soldier', s: 8, b: 2, arch: 2.8 } }, { ...one, RP }), r = at(1);
+  const at = RP => W.solve({ H: 50, layers: soil(0.31, 3.69, 125), supports: [10, 20, 30, 40], app, wall: { kind: 'soldier', s: 8, b: 2, arch: null } }, { ...one, RP }), r = at(1);
   [[163.567, '8-4-84'], [88.267, '8-4-87'], [116.24, '8-4-90']].forEach(([T, e], i) => pct(r.T[i], T, 0.1, `T${i + 1} (${e})`)); pct(r.dg.M, 279.729, 0.1, 'moment at the first anchor (8-4-81)');
   // the lowest anchor and the embedment: no hinge at the excavation in the example (T4 116.357 kip, D 7.46 ft at 1.5)
   assert.ok(r.T[3] < 116.357 && r.T[3] > 0.9 * 116.357, r.T[3]); assert.ok(at(1 / 1.5).D > 7.46 && at(1 / 1.5).D < 1.2 * 7.46, at(1 / 1.5).D);
@@ -34,14 +34,14 @@ test('Caltrans BDP 11.2.4: anchored soldier pile wall, Strength I, hinge method'
   const app = S.apparent({ H: 50, h1: 10, hn1: 10, n: 4, soil: 'sand', g: 125, Ka: 0.31, k: 2 / 3 }); pct(app.p * 1.35, 2.012, 0.1, 'largest factored pressure (AASHTO Eq. 3.11.5.7.1-2)');
   // its live load strip, already factored by 1.75 (Table 11.2.4-8), added to the diagram: both over the 1.35 the engine puts on it
   const LS = [[0, 0.159], [5, 0.205], [20 / 3, 0.202], [10, 0.184], [20, 0.113], [30, 0.066], [40, 0.039], [130 / 3, 0.0343], [50, 0.025]], e = z => 2.012 * Math.min(1, z / (20 / 3), (50 - z) / (20 / 3));
-  const r = W.solve({ H: 50, layers: soil(0.31, 3.69, 125), supports: [10, 20, 30, 40], app: { ...app, pts: LS.map(([z, p]) => [z, (e(z) + p) / 1.35]) }, wall: { kind: 'soldier', s: 8, b: 2, arch: 2.8 } }, { ...one, AEP: 1.35, EH: 1.35 });
+  const r = W.solve({ H: 50, layers: soil(0.31, 3.69, 125), supports: [10, 20, 30, 40], app: { ...app, pts: LS.map(([z, p]) => [z, (e(z) + p) / 1.35]) }, wall: { kind: 'soldier', s: 8, b: 2, arch: null } }, { ...one, AEP: 1.35, EH: 1.35 });
   [255.45, 124.20, 166.51, 152.35].forEach((T, i) => pct(r.T[i], T, 0.2, `Th${i + 1}, kip`)); pct(r.Rb, 39.91, 0.7, 'reaction at the excavation, kip'); pct(r.D, 8.19, 0.5, 'embedment, ft'); pct(r.dg.M, 454.9, 1.5, 'largest moment, kip-ft');   // 454.9 is from their program; their own forces P1, P2, P8 to P13 about Th1 give 461.4
   assert.ok(Math.abs(r.dg.M - 461.4) < 0.3, r.dg.M);
 });
 
 test('Caltrans BDP 11.2.3 and Manual Example 7-1B: cantilever soldier pile wall, 15 ft', () => {
   // their surcharge stops at the excavation, this engine carries it on over the pile width below: at most 2 % more
-  const at = (f, qL) => W.solve({ H: 15, layers: soil(0.271, 3.69, 125), qL, wall: { kind: 'soldier', s: 8, b: 2, arch: 2.8 } }, { ...one, ...f }), more = (a, b, m) => assert.ok(a >= b * 0.998 && a <= b * 1.02, `${m}: ${a} vs published ${b}`);
+  const at = (f, qL) => W.solve({ H: 15, layers: soil(0.271, 3.69, 125), qL, wall: { kind: 'soldier', s: 8, b: 2, arch: null } }, { ...one, ...f }), more = (a, b, m) => assert.ok(a >= b * 0.998 && a <= b * 1.02, `${m}: ${a} vs published ${b}`);
   const u = at({ EH: 1.5, LS: 1.75 }, 0.25); more(u.D0, 15.07, 'D0, Strength I'); more(u.D, 18.08, 'D = 1.2 D0'); more(u.dg.M, 654.27, 'moment'); more(u.dg.V, 198.64, 'shear'); more(at({}, 0.25).D0, 12.20, 'D0, Service I'); const t = at({}, 0.072 / 0.271); more(t.D0, 12.272, 'D0 (7-5-51)'); more(t.dg.M, 379.7, 'moment (7-5-58)');
 });
 

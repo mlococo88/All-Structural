@@ -11,10 +11,7 @@ Open items, decisions for the engineer and notes from other chats for `apps/sold
    - least clay pressure: 0.25 of the effective overburden, 0.035 ksf per foot (Art. 3.11.5.6)
    - the diagrams for stiff and soft clay (Art. 3.11.5.7.2)
    - the earthquake increment spread evenly over H (Art. 11.8.6)
-   - single piles: passive on 3b, none in the first 1.5b in clay, 9 s_u at most (Art. 3.11.5.6)
-2. **Passive width of a single pile:** 3 pile widths (AASHTO Art. 3.11.5.6). Caltrans takes 0.08φ, at most 3, which is 2.72 at φ 34°. It is an input on the Wall tab. Recommendation: use 0.08φ below φ 37.5°, the smaller value.
-3. **Lowest support, two or more supports:** the app uses the hinge method (AASHTO Fig. C11.9.5.1-2). Caltrans' modified hinge method puts about 10 % more load on the lowest support and needs less embedment. In their example: 173.9 against 157.7 kip, and 7.04 against 8.19 ft. Recommendation: keep the hinge method, or tell me to take the larger of the two.
-4. **Permanent walls by allowable stress:** GEC 4 recommends F_b = 0.55 F_y. The app uses AISC 360-16 (0.60 F_y S for sheet piles, F_y Z / 1.67 for soldier piles). Recommendation: use 0.55 F_y if the owner follows GEC 4 (set Ω to 1.82 Z_x / S_x, about 2.0, on the Factors tab; the wales then use it too).
+   - single piles in clay: passive on 3 widths, none in the first 1.5 widths, 9 s_u at most (Art. 3.11.5.6)
 
 ## Engineer checks and decisions
 

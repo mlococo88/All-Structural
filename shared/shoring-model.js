@@ -40,7 +40,7 @@
       sup: [support('tieback', { z: 6, sx: sheet ? 9 : 8, ang: 20, tau: 20 })],
       De: 10,                              // embedment provided (ft)
       sheet: { name: 'PZC 18', S: 33.5, I: 255.5, A: 7.12, w: 24.2, h: 15.25, B: 25, tf: 0.375, tw: 0.375, Fy: 50 },
-      pile: { type: 'HP', name: 'HP14X73', Fy: 50, s: 8, drilled: true, hole: 30, bMode: 'hole', arch: 3, Lb: 0 },
+      pile: { type: 'HP', name: 'HP14X73', Fy: 50, s: 8, drilled: true, hole: 30, bMode: 'hole', arch: null, Lb: 0 },   // arch: widths of the pile that the passive resistance acts on, null: 0.08 phi, at most 3
       loss: 0.0625,                        // steel lost over the service life, each face (in), permanent walls
       vert: { PD: 0, PL: 0, e: 0, fs: null, qp: null },   // vertical load at the top (kip per pile, or per ft of sheet piles), its eccentricity towards the excavation (in); ultimate side and end resistance (ksf)
       lag: { type: 'timber', soil: '', arch: 0.67, t: 4, Fb: 1000, Fv: 180, CD: 1.25, CM: 0.85, CMv: 0.97, CFu: 1.15, Ci: 1, h: 8, d: 5, As: 0.31, fc: 4, fy: 60, tp: 0.5, S: null, Fys: 36, archP: 1,
@@ -49,7 +49,7 @@
       crit: { EH: 1.5, AEP: 1.35, ES: 1.5, LS: 1.75, WA: 1, phiP: 0.75, DC: 1.25, LL: 1.75,
         EHx: 1, ESx: 1, LSx: 0.5, WAx: 1, EQx: 1, phiPx: 1,
         fsP: 1.5, fsPx: 1.2,
-        phiF: 0.9, phiB: 0.9, phiV: 1, phiC: 0.9, phiT: 0.8, phiTb: 0.9, phiBond: 1, phiS: 0.45, omB: 1.67, omV: 1.5, omC: 1.67, fT: 0.6, fsBond: 2, test: 1.33, tMax: 0.8, fsS: 2, defl: null }
+        phiF: 0.9, phiB: 0.9, phiV: 1, phiC: 0.9, phiT: 0.8, phiTb: 0.9, phiBond: 1, phiS: 0.45, omB: 1.67, omV: 1.5, omC: 1.67, fT: 0.6, fsBond: 2, test: 1.33, tMax: 0.8, fsS: 2, defl: null, fbPerm: 'gec4' }   // fbPerm: bending of a permanent wall in allowable stress, 'gec4' 0.55 Fy | 'aisc'
     };
   }
 
@@ -60,7 +60,7 @@
     const num = typeof s === 'number' && isFinite(s); if (d === null) return num ? s : null; if (typeof d === 'number') return num ? s : d; return typeof s === typeof d ? s : d;
   }
   /* the choices: a stored value that is not one of them goes back to the starting one */
-  const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'], 'lag.soil': ['', 'comp', 'diff', 'dang'] },
+  const ONE = { basis: ['lrfd', 'asd'], use: ['temp', 'perm'], 'soil.ka': ['rankine', 'coulomb'], 'soil.kp': ['rankine', 'wall'], 'water.flow': ['none', 'seep'], 'method.one': ['free', 'app'], 'method.app': ['auto', 'sand', 'stiff', 'soft'], 'pile.type': ['HP', 'W'], 'pile.bMode': ['hole', 'flange'], 'lag.type': ['timber', 'precast', 'cip', 'plate'], 'lag.soil': ['', 'comp', 'diff', 'dang'], 'crit.fbPerm': ['gec4', 'aisc'] },
     ROW = { sup: { type: ['tieback', 'deadman', 'strut', 'raker'], 'ws.type': ['2C', 'W', 'HP'], 'sec.type': ['W', 'HP', 'HSS'], 'tendon.type': ['strand', 'bar', 'mild'] }, layer: { kind: ['sand', 'clay'] }, local: { type: ['strip', 'line', 'point'], kind: ['LL', 'DL'] } };
   const pick = (o, d, L) => { Object.keys(L).forEach(p => { if (!L[p].includes(get(o, p))) set(o, p, get(d, p)); }); return o; };
   const get = (P, p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), P), set = (P, p, v) => { const ks = p.split('.'), last = ks.pop(), o = ks.reduce((a, k) => a[k], P); o[last] = v; };

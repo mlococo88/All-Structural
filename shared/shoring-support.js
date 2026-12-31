@@ -27,8 +27,11 @@
     return Object.assign({}, s, { d, bf, tf, tw, A, Ix, Sx: 2 * Ix / d, Zx: s.Zx * kz, rx: sq(Ix / A), Iy, ry: sq(Iy / A), J: s.J * (tf / s.tf) ** 3, ho: d - tf, rts: s.rts ? s.rts * bf / s.bf : undefined, dt });
   }
 
+  /* permM: the allowable moment of a permanent wall, Fb = fb Fy on the elastic modulus (FHWA-IF-99-015 Section 5.4.1); the smaller of this and AISC governs */
+  const permM = (w, fb, Fy, S, u) => w.add({ id: 'Mb', label: 'Allowable moment of a permanent wall', sym: 'M_{all}', eq: `${n(fb)}\\,F_{y} S_{x}`, sub: `${n(fb)}(${n(Fy, 0)})(${n(S, 1)})/12`, value: fb * Fy * S / 12, unit: u, d: 1, ref: 'FHWA-IF-99-015 Sect. 5.4.1', note: 'the smaller of this and the AISC value is used' });
+
   /* ---------- flexure and shear of an I shape or a channel, major axis ---------- */
-  /* o = { s, Fy, M (kip-ft), V (kip), Lb (ft, 0: braced), basis, C, n (number of shapes, 2 for a double channel), phi (flexure), pre } */
+  /* o = { s, Fy, M (kip-ft), V (kip), Lb (ft, 0: braced), basis, C, n (number of shapes, 2 for a double channel), phi (flexure), fb (part of Fy, a permanent wall), pre } */
   function beam(o) {
     const s = o.s, Fy = o.Fy, C = o.C, w = W(o.pre || 'bm'), k = o.n || 1, ch = s.type === 'C' || s.type === 'MC', Mu = o.M, two = k > 1 ? `${k}\\,` : '', ref = 'AISC 360-16';
     const Mp = w.add({ id: 'Mp', label: `Plastic moment${k > 1 ? ', both channels' : ''}`, sym: 'M_{p}', eq: `${two}F_{y} Z_{x}`, sub: `${k > 1 ? k + '\\cdot ' : ''}${n(Fy, 0)}(${n(s.Zx, 1)})/12`, value: k * Fy * s.Zx / 12, unit: 'kip-ft', d: 1, ref: ref + ' Eq. F2-1' });
@@ -43,11 +46,11 @@
       w.add({ id: 'Lp', label: 'Limit of unbraced length for yielding', sym: 'L_{p}', eq: '1.76 r_{y}\\sqrt{\\frac{E}{F_{y}}}', sub: `1.76(${n(s.ry)})\\sqrt{\\frac{${E}}{${n(Fy, 0)}}}/12`, value: Lp, unit: 'ft', d: 1, ref: ref + ' Eq. F2-5', note: `L_b = ${n(o.Lb, 1)} ft; L_r = ${n(Lr, 1)} ft (Eq. F2-6)` });
       if (o.Lb > Lp) { const q = o.Lb * 12 / rts, Fc = PI * PI * E / (q * q) * sq(1 + 0.078 * x * q * q), v = Math.min(Mp, o.Lb <= Lr ? Mp - (Mp - M7) * (o.Lb - Lp) / (Lr - Lp) : k * Fc * s.Sx / 12);
         w.add({ id: 'Mlt', label: 'Lateral-torsional buckling, C_b = 1', sym: 'M_{n}', eq: o.Lb <= Lr ? 'M_{p} \\minus (M_{p} \\minus 0.7 F_{y} S_{x})\\frac{L_{b} \\minus L_{p}}{L_{r} \\minus L_{p}}' : 'F_{cr} S_{x}', sub: o.Lb <= Lr ? `${n(Mp, 1)} \\minus (${n(Mp, 1)} \\minus ${n(M7, 1)})\\frac{${n(o.Lb, 1)} \\minus ${n(Lp, 1)}}{${n(Lr, 1)} \\minus ${n(Lp, 1)}}` : `${two}${n(Fc, 1)}(${n(s.Sx, 1)})/12`, value: v, unit: 'kip-ft', d: 1, ref: ref + (o.Lb <= Lr ? ' Eq. F2-2' : ' Eq. F2-3') }); if (v < Mn) { Mn = v; why = 'lateral-torsional buckling'; } } }
-    const Mc = cap(w, 'Mc', `Flexural strength (${why})`, 'M_{n}', Mn, o.phi || C.phiB, C.omB, o.basis, 'kip-ft', ref + ' F1'), m = chk(w, 'm', 'Flexure', Mu, Mc, 'kip-ft', '');
+    const Mc = cap(w, 'Mc', `Flexural strength (${why})`, 'M_{n}', Mn, o.phi || C.phiB, C.omB, o.basis, 'kip-ft', ref + ' F1'), Ma = o.fb > 0 ? Math.min(Mc, permM(w, o.fb, Fy, k * s.Sx, 'kip-ft')) : Mc, m = chk(w, 'm', 'Flexure', Mu, Ma, 'kip-ft', '');
     const hw = (s.d - 2 * s.kdes) / s.tw, rolled = !ch && hw <= 2.24 * sq(E / Fy), Cv = rolled || hw <= 1.10 * sq(5.34 * E / Fy) ? 1 : 1.10 * sq(5.34 * E / Fy) / hw;
     const Vn = w.add({ id: 'Vn', label: 'Shear strength of the web', sym: 'V_{n}', eq: `${two}0.6 F_{y} d t_{w} C_{v1}`, sub: `${k > 1 ? k + '\\cdot ' : ''}0.6(${n(Fy, 0)})(${n(s.d)})(${n(s.tw, 3)})(${n(Cv)})`, value: k * 0.6 * Fy * s.d * s.tw * Cv, unit: 'kip', d: 1, ref: ref + ' Eq. G2-1' });
     const Vc = cap(w, 'Vc', 'Design shear strength', 'V_{n}', Vn, rolled ? C.phiV : 0.9, rolled ? C.omV : 1.67, o.basis, 'kip', ref + ' G1, G2.1'), v = chk(w, 'v', 'Shear', o.V || 0, Vc, 'kip', '');
-    return { Mn, Mc, Vn, Vc, m: m.r, v: v.r, r: Math.max(m.r, v.r), ok: m.ok && v.ok, steps: w.steps, why };
+    return { Mn, Mc: Ma, Vn, Vc, m: m.r, v: v.r, r: Math.max(m.r, v.r), ok: m.ok && v.ok, steps: w.steps, why };
   }
 
   /* ---------- compression ---------- */
@@ -166,5 +169,5 @@
     return { N, Ns, Np, Nc, r: Math.max(c1.r, c2.r, c3.r), ok: c1.ok && c2.ok && c3.ok, steps: w.steps };
   }
 
-  window.SharedShoringSupport = { E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, lagTable, timber, plate, concrete, studs };
+  window.SharedShoringSupport = { permM, E, chk, corrode, beam, column, interact, waleLoad, anchor, deadman, strut, lagTable, timber, plate, concrete, studs };
 })();

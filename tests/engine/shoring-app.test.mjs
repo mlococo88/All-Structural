@@ -77,3 +77,12 @@ test('sizes that pass: the new project is run again and meets the checks it says
 test('both pages load the same files, and every file exists', () => {
   const L = KINDS.map(k => { const d = path.join(ROOT, `apps/${k}-pile-wall`), h = fs.readFileSync(path.join(d, 'index.html'), 'utf8'), f = [...h.matchAll(/'(\.\.\/\.\.\/shared\/[\w-]+\.js)'/g)].map(m => m[1]); f.forEach(q => assert.ok(fs.existsSync(path.join(d, q)), q)); assert.match(h, new RegExp(`data-wall="${k}"`)); return f; }); assert.deepEqual(L[0], L[1]); assert.ok(L[0].length > 15);
 });
+
+/* Permanent wall by allowable stress: not more than 0.55 Fy on the elastic modulus (FHWA-IF-99-015 Section 5.4.1), no steel loss here.
+   PZC 18: 0.55(50)(33.5)/12 = 76.8 k-ft/ft, against 50(33.5)/12/1.67 = 83.6 by AISC. HP14X73: 0.55(50)(107)/12 = 245.2 k-ft. */
+test('permanent wall, allowable stress: 0.55 Fy, or AISC when chosen; no change to a temporary wall or to LRFD', () => {
+  const cap = (k, f) => { const M = of(k), P = M.defaults(); Object.assign(P, { basis: 'asd', use: 'perm', loss: 0 }); if (f) f(P); const r = D.run(P), s = r.sec; return { M: s.Mcap, b: s.steps.some(q => /Mb$/.test(q.id)), r: s.flex.r }; };
+  const a = cap('sheet'), b = cap('sheet', P => { P.crit.fbPerm = 'aisc'; }); near(a.M, 76.77, 0.01, 'PZC 18, 0.55 Fy'); near(b.M, 83.58, 0.01, 'PZC 18, AISC'); near(a.r / b.r, 83.58 / 76.77, 1e-3, 'ratio');
+  const c = cap('soldier'), d = cap('soldier', P => { P.crit.fbPerm = 'aisc'; }); near(c.M, 245.2, 0.1, 'HP14X73, 0.55 Fy'); assert.ok(d.M > c.M && !d.b && c.b);
+  assert.ok(!cap('sheet', P => { P.use = 'temp'; }).b && !cap('sheet', P => { P.basis = 'lrfd'; }).b); near(cap('sheet', P => { P.crit.omB = 2; }).M, 50 * 33.5 / 24, 1e-6, 'the smaller governs');
+});
