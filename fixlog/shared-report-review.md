@@ -1,6 +1,6 @@
 # Fix log: shared/report-review.js
 
-Tools that load it: `apps/steel-bridge/index.html` (through `apps/steel-bridge/ui/rpreview.js`, `window.SBDReportReview`) and `apps/ps-bridge/index.html` (through `apps/ps-bridge/ui/report.js`, `window.PSBReportReview`).
+Tools that load it: `apps/steel-bridge/index.html` (through `apps/steel-bridge/ui/rpreview.js`, `window.SBDReportReview`) and `apps/ps-bridge/index.html` (through `apps/ps-bridge/ui/report.js`, `window.PSBReportReview`), and `Pile Designer.html` (2026-12-31, PDRV; keys `piledesigner.reportReview.v1`, `piledesigner.reportToc`).
 
 ## 2026-11-23 — PR: claude/ps-report-review (PR #1670: https://github.com/mlococo88/All-Structural/pull/1670) — created: the Report review tools moved from the Steel Bridge app to one shared copy (no behaviour change for Steel; display and review only)
 - **Request (engineer, 2026-11-23):** the Prestressed Bridge app's Report gets the Steel Bridge app's review mode (contents sidebar, markup comments, reviewed copy, comments appendix in print); per CLAUDE.md §3 the code lives once in `shared/`.
