@@ -5,7 +5,7 @@ Its page is `apps/drilled-shaft/index.html`; `engine/` (no DOM), `report/`, `ui/
 The lateral analysis uses `shared/py-engine.js`, unchanged. Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs drilled-shaft`; `node tests/smoke/drilled-shaft.mjs`.
 
-## 2027-01-01 — PR: claude/upbeat-keller-whft5i — [CALC] the app (new files)
+## 2027-01-01 — [#2335](https://github.com/mlococo88/All-Structural/pull/2335) — [CALC] the app (new files)
 
 ### What it does
 - **Ground:** layers of clay, sand, gravel, cohesive IGM or rock, or a layer that gives nothing. Groundwater, scour (Strength and Extreme Event), layers that liquefy, permanent casing, a narrower rock socket.

@@ -255,7 +255,7 @@
 - **Check case:** type "geotextile" in the filter: only this tool is left. Its log button opens `pending/mse-wall.md`.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool msewall`.
 
-## 2027-01-01 — PR: claude/upbeat-keller-whft5i — Drilled Shaft Design: card for the new app   [navigation only]
+## 2027-01-01 — [#2335](https://github.com/mlococo88/All-Structural/pull/2335) — Drilled Shaft Design: card for the new app   [navigation only]
 - **Where:** `tools.html`, section "Foundations and walls", after the Pile Designer row (anchor `data-log="pile-designer"`).
 - **Before:** no row. **After:** a row like the others: link `apps/drilled-shaft/index.html`, name "Drilled Shaft Design", hint "Axial, lateral and concrete, in development", log button `data-log="drilled-shaft"`, search words "caisson", "bored pile", "rock socket" and others.
 - **Check case:** type "caisson" in the filter: this tool is left. Its log button opens `pending/drilled-shaft.md`.

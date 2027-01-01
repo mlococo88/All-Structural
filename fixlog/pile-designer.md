@@ -4,7 +4,7 @@ The folder app that was the single file `Pile Designer.html` until 2026-12-31. I
 [Pile Designer.md](Pile%20Designer.md); the entry codes in the code's comments (F29, PDSP and so on) refer to that log.
 Tests: `node tests/engine/run.mjs pile-` and the browser smokes `tests/smoke/pile-*.mjs`.
 
-## 2027-01-01 — PR: claude/upbeat-keller-whft5i — DSHF: link to the new Drilled Shaft Design app   [navigation only: no formula, factor, unit, default or saved format changed]
+## 2027-01-01 — [#2335](https://github.com/mlococo88/All-Structural/pull/2335) — DSHF: link to the new Drilled Shaft Design app   [navigation only: no formula, factor, unit, default or saved format changed]
 - **Problem:** the app designs micropiles and H-piles only. Engineer, 2027-01-01: build drilled shafts as a separate app opened from here, on the same p-y solver.
 - **Where:** `apps/pile-designer/ui/header.js`, `PdTypeCard`, after the pile type buttons (anchor `PD_TYPES.map(([key, lbl]) =>`).
 - **Before:** the note of the chosen type follows the buttons. **After:** one line between them:
