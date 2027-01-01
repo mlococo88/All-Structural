@@ -4,6 +4,17 @@ The folder app that was the single file `Pile Designer.html` until 2026-12-31. I
 [Pile Designer.md](Pile%20Designer.md); the entry codes in the code's comments (F29, PDSP and so on) refer to that log.
 Tests: `node tests/engine/run.mjs pile-` and the browser smokes `tests/smoke/pile-*.mjs`.
 
+## 2027-01-01 — [#2335](https://github.com/mlococo88/All-Structural/pull/2335) — DSHF: link to the new Drilled Shaft Design app   [navigation only: no formula, factor, unit, default or saved format changed]
+- **Problem:** the app designs micropiles and H-piles only. Engineer, 2027-01-01: build drilled shafts as a separate app opened from here, on the same p-y solver.
+- **Where:** `apps/pile-designer/ui/header.js`, `PdTypeCard`, after the pile type buttons (anchor `PD_TYPES.map(([key, lbl]) =>`).
+- **Before:** the note of the chosen type follows the buttons. **After:** one line between them:
+  ```js
+  e("div", { className: "text-[10px] text-slate-500 mt-1.5 no-print", id: "pdShaftLink" }, "Drilled shafts have their own app: ", e("a", { href: "../drilled-shaft/index.html", target: "_blank", rel: "noopener", className: "underline" }, "Drilled Shaft Design"), "."),
+  ```
+- **No data is passed.** `shared/py-engine.js` is now loaded by both apps and is unchanged.
+- **Check case:** click the link: the new app opens in its own tab.
+- **How verified:** `tests/smoke/drilled-shaft.mjs` (last group), `node tests/engine/run.mjs pile-`, `tests/smoke/pile-library.mjs` (the rest of the page's text and the saved inputs are the same as before; the test leaves out this one line while the published version lacks it).
+
 ## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDFA: the single file is now a folder app   [pure move: no formula, factor, unit, default, saved format or screen changed]
 ### Why
 Engineer, 2026-12-31 ("Please go ahead" to the speed and structure list): one 2.2 MB, 23,600-line file was slow to change and to test, and its p-y

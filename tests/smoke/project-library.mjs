@@ -261,6 +261,12 @@ export const TOOLS = {
     ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.MSEApp && window.MSEApp.pb, null, { timeout: 60000 }),
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
   },
+  dshaft: {
+    // Drilled Shaft Design (apps/drilled-shaft, 2027-01-01): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/drilled-shaft.mjs.
+    file: 'apps/drilled-shaft/index.html', list: 'drilledshaft.projects.v1', auto: 'drilledshaft.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.DSApp && window.DSApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
   shsheet: {
     // Sheet Pile Wall Design (apps/sheet-pile-wall, 2026-12-31): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/shoring-walls.mjs.
     file: 'apps/sheet-pile-wall/index.html', list: 'spwall.projects.v1', auto: 'spwall.project.current', noRun: true,

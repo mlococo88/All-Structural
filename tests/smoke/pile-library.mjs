@@ -48,10 +48,12 @@ async function run(file) {
 // predates it (A's file has no "PDRL (2026-11-12"), B's new rail blocks (the "Lateral analysis" panel, the Buckling panel's override row)
 // are left out of B's text; every other character must still be identical. With A at or after PDRL: exact.
 // PDSP (2026-12-31): the hidden print report is on the page only for the Report tab and a print, and a chart on a hidden tab is drawn when it is shown: both left out here
-let PDRL_MASK = false;
-const text = p => p.evaluate(mask => { const c = document.body.cloneNode(true); c.querySelectorAll('[data-sp],script,style,#pdPrjBlock,.pd-hdrBtns,.print-only,.js-plotly-plot').forEach(x => x.remove());
+// DSHF (2027-01-01): the line with the link to the Drilled Shaft Design app is new. While A predates it (A's file has no "DSHF (2027-01-01"),
+// that one line (#pdShaftLink) is left out of B's text; every other character must still be identical. With A at or after DSHF: exact.
+let PDRL_MASK = false, DSHF_MASK = false;
+const text = p => p.evaluate(([mask, link]) => { const c = document.body.cloneNode(true); c.querySelectorAll('[data-sp],script,style,#pdPrjBlock,.pd-hdrBtns,.print-only,.js-plotly-plot' + (link ? ',#pdShaftLink' : '')).forEach(x => x.remove());
   if (mask) { c.querySelectorAll('aside.input-rail .panel').forEach(x => { if (((x.querySelector('.panel-title') || {}).textContent || '') === 'Lateral analysis') x.remove(); });
-    c.querySelectorAll('aside.input-rail label').forEach(x => { if (/^Override the fixity depth L/.test(x.textContent)) x.parentElement.remove(); }); } return c.innerText.replace(/saved to browser|auto-save on/g, '').replace(/Project fileSave \/ load \.json · auto-saves to this browser.Project libraryStored in this browser \(IndexedDB\)./, '')   /* main's two collapsed panels (STDS-P: replaced by the card) */.replace(/\s+/g, ' '); }, PDRL_MASK);
+    c.querySelectorAll('aside.input-rail label').forEach(x => { if (/^Override the fixity depth L/.test(x.textContent)) x.parentElement.remove(); }); } return c.innerText.replace(/saved to browser|auto-save on/g, '').replace(/Project fileSave \/ load \.json · auto-saves to this browser.Project libraryStored in this browser \(IndexedDB\)./, '')   /* main's two collapsed panels (STDS-P: replaced by the card) */.replace(/\s+/g, ' '); }, [PDRL_MASK, DSHF_MASK]);
 // PDLB (2026-11-10, engineer): L_b,req = STL/(phi_geo q_b), the pile self-weight no longer added. While A predates it (A's file has no
 // "PDLB (2026-11-10"), the L_b,req values, the comparison sign and status of "L_b,eff >= L_b,req", its Summary row (D/C, PASS/FAIL)
 // and the PDLB note text are masked in both A and B; every other character must still be identical. With A at or after PDLB: exact.
@@ -93,6 +95,7 @@ console.log(`pile-library: ${APP}  A = ${REF} (${sha})  B = working tree`);
 PDLB_MASK = !ATEXT.includes('PDLB (2026-11-10');
 PDRL_MASK = !ATEXT.includes('PDRL (2026-11-12');
 PDPHI_MASK = !ATEXT.includes('PDPHI (2026-12-22');
+DSHF_MASK = !ATEXT.includes('DSHF (2027-01-01');
 PDSB_MASK = ['PDSB (2026-12-24', 'PDMG (2026-12-24'].some(t => !ATEXT.includes(t));
 if (PDLB_MASK) console.log('  (A predates PDLB: L_b,req values, its check and the PDLB note masked in the A vs B text)');
 const A = await run(path.join(ADIR, AFILE)), B = await run(path.join(REPO, APP));

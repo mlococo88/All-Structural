@@ -25,6 +25,8 @@ function PdTypeCard({ I, set }) {
   return e("div", { "data-rtab-fixed": "pile", id: "pdTypeCard" }, e(Panel, { title: "Pile type", collapsible: false },
     e("div", { className: "pd-typeBtns", role: "group", "aria-label": "Pile type" }, PD_TYPES.map(([key, lbl]) =>
       e("button", { key, type: "button", "aria-pressed": I.pileType === key, onClick: () => set('pileType', key) }, lbl))),
+    // DSHF (2027-01-01): drilled shafts are their own app (apps/drilled-shaft), on the same p-y solver
+    e("div", { className: "text-[10px] text-slate-500 mt-1.5 no-print", id: "pdShaftLink" }, "Drilled shafts have their own app: ", e("a", { href: "../drilled-shaft/index.html", target: "_blank", rel: "noopener", className: "underline" }, "Drilled Shaft Design"), "."),
     I.pileType === "hpile" && e("div", { className: "text-[10px] text-slate-500 mt-1.5 leading-snug pdNL" },
       pdNL("Driven steel H-pile mode.", [["Carried over:", "soil profile, pile group, load cases, and geometry carry over."], ["Checks:", "structural/geotechnical checks use elastic section modulus (Sx) and the resistance factors entered in the Pile Section panel (defaults from AASHTO 6.5.4.2 and Table 10.5.5.2.3-1)."]])),
     // F56 (O21): verification note
