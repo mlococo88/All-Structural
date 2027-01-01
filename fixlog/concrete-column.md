@@ -5,7 +5,7 @@ Its page is `apps/concrete-column/index.html`; `engine/` (no DOM), `report/`, `u
 Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-column.mjs`.
 
-## 2027-01-01 — [#PRNUM](https://github.com/mlococo88/All-Structural/pull/PRNUM) — [CALC] the app (new files)
+## 2027-01-01 — [#2336](https://github.com/mlococo88/All-Structural/pull/2336) — [CALC] the app (new files)
 
 ### What it does
 - **Code:** ACI 318-19 or AASHTO LRFD 10th Ed. (2024), one switch.

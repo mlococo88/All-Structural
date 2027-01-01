@@ -261,7 +261,7 @@
 - **Check case:** type "caisson" in the filter: this tool is left. Its log button opens `pending/drilled-shaft.md`.
 - **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool dshaft`.
 
-## 2027-01-01 — [#PRNUM](https://github.com/mlococo88/All-Structural/pull/PRNUM) — Concrete Column Design: card for the new app   [navigation only]
+## 2027-01-01 — [#2336](https://github.com/mlococo88/All-Structural/pull/2336) — Concrete Column Design: card for the new app   [navigation only]
 - **Where:** `tools.html`, after the Concrete Beam Design row (`href="Concrete%20Beam%20Capacity.html"`).
 - **Before:** no row. **After:** a row like the others: link `apps/concrete-column/index.html`, name "Concrete Column Design", hint "ACI or AASHTO, in development", log button `data-log="concrete-column"`, search words "column", "pier", "interaction diagram", "biaxial" and others.
 - **Check case:** type "interaction" in the filter: this tool is listed. Its log button opens `pending/concrete-column.md`.
