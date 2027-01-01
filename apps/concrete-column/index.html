@@ -27,6 +27,7 @@
     '../../shared/projects-ui.js',      // projectBar: header chip, "Save and open" card
     '../../shared/github-sync.js',      // Cloud sync of the saved projects (off until set up; tool 'concrete-column')
     '../../shared/subtabs.js',          // the sub-tabs of the output tabs
+    '../../shared/aashto-hook.js',      // the AASHTO development length of a hook
     '../../shared/dxf.js',              // the DXF writer, previews and sheet printing
     'engine/model.js',                  // the project, its storage keys and file format
     'engine/loads.js',                  // the factored loads and the combinations
@@ -34,7 +35,9 @@
     'engine/slender.js',                // slenderness and the design moments
     'engine/bend.js',                   // axial load and bending, worked
     'engine/shear.js',                  // shear
-    'engine/detail.js',                 // limits on the reinforcement, seismic, crack control
+    'engine/detail.js',                 // limits on the reinforcement, crack control
+    'engine/develop.js',                // development, lap splices and anchorage of the vertical bars
+    'engine/seismic.js',                // the seismic rules: hinge shears, confinement, strong column, every clause
     'engine/run.js',                    // the whole design and its checks
     'engine/size.js',                   // sizes that pass, by trials of the whole design
     'engine/drawings.js',               // figures, diagrams and drawing sheets

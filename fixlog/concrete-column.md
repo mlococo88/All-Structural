@@ -5,6 +5,70 @@ Its page is `apps/concrete-column/index.html`; `engine/` (no DOM), `report/`, `u
 Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-column.mjs`.
 
+## 2027-01-01 — [#2337](https://github.com/mlococo88/All-Structural/pull/2337) — [CALC] all the seismic rules for the column, splices and anchorage
+
+**Ask:** "Lets make sure we include all the seismic detailing requirements" (engineer, 2027-01-01).
+
+### What was missing, and is now worked
+Before, the app had one seismic switch: special moment frame (ACI), or Zones 2 to 4 (AASHTO). It checked dimensions, steel ratio, spacing and confinement, and took the design shears as entered.
+
+| Rule | ACI 318-19 | AASHTO LRFD 10th Ed. |
+|---|---|---|
+| Systems to choose | ordinary (18.3), intermediate (18.4) and special (18.7) moment frames, columns outside the seismic system (18.14.3) | Zone 1 with S_D1 0.10 to 0.15 (5.11.2), Zone 2 (5.11.3), Zones 3 and 4 (5.11.4) |
+| Design shear from the moments at the ends | 18.3.3, 18.4.3.1 (M_n), 18.7.6.1 (M_pr with 1.25f_y) | 3.10.9.4.3 (1.3M_n) |
+| Strong column and weak beam | 18.7.3.2 | — |
+| Second-order effect of the displacement | — | 4.7.4.5 |
+| Materials | 18.2.5, 18.2.6, 20.2.2.4 | 5.4.3.3; ties no stronger than the bars, 5.11.4.1.4 |
+| Splitting along the bars | 18.7.4.3 | — |
+| Lap splices and their place | 18.7.4.4, 25.5 | 5.11.4.1.6, 5.10.8.4 |
+| Ends of the bars in the joint and the footing | 18.8.2.2, 18.8.5, 18.13.2, 25.4 | 5.11.4.3 (1.25 times), 5.10.8.2 |
+| Depth of the joint for the beam bars and the beams | 18.8.2.3 | — |
+| Under a discontinued wall | 18.4.3.6, 18.7.5.6 | — |
+| Cover over 4 in | 18.7.5.7 | — |
+| Construction joint | — | 5.11.4.4 |
+| Wall-type pier (height under 2.5 times the width) | — | 5.11.4.2 |
+| Hooks, crossties, ties into the joint and the footing, splices staggered | general notes of the drawings | general notes of the drawings |
+
+Where: new `engine/seismic.js` (the rules, the end moments, and `list()`: every clause with its status) and `engine/develop.js` (development, laps, anchorage); `engine/shear.js` takes the end shears as added loads; new Seismic input tab and Seismic output tab, the first card of which lists every clause; splices and ends of the bars on the Section and Reinforcement tabs; the lap on the elevation, in the quantities and in the 3D view.
+
+### Before and after
+- **No seismic rules chosen:** no result changes. 17 kinds of project were run through the old and the new engine: every step and every check has the same value.
+- **Seismic rules chosen:** the shear is now that of the end moments, unless "As entered on the Loads tab" is chosen. In the project the app opens with, as a special moment frame: V_u 29 → **147.6 kip**, shear ratio 0.18 → **0.94**, in the end regions 0.11 → **0.56**. The ties at 10 in between the end regions then need 9.67 in (d/2): ratio **1.03**.
+
+### Decisions (each stated in the app, on the Seismic, Shear or Reinforcement tab and in the report)
+- **End moments:** hinges at the ends held against rotation, in double curvature, about one axis at a time, at the axial load (between the least and the largest with earthquake) that gives the most moment. V_c has the least axial load.
+- **Beams that limit the moment (18.7.6.1.1):** entered as the most they can deliver to each end. 0 is no limit.
+- **Zone 2:** the hinging shear, as in Zones 3 and 4. Article 3.10.9.3 allows the elastic shears: enter them and choose "As entered".
+- **Extreme events other than earthquake** (collision, ice, flood) have their own choice on the Loads tab, "Extreme Event, other". The shears of hinging replace the shears of Extreme Event I only. Before, there was one choice for all of them. Check: a collision of 600 kip beside the earthquake governs the shear; entered as Extreme Event I it gives way to the hinging.
+- **AASHTO axial load at hinging:** that of the loads with earthquake. The change from the overturning of the bent is not worked.
+- **AASHTO confinement:** the larger of the two equations; the code asks for either.
+- **Ties in shear:** f_yt up to 60 ksi. ACI 318-19 allows 80 ksi in special moment frames.
+- **Laps:** in tension, Class B, every bar at one level. Compression laps are not worked.
+- **Ends of the bars:** no ties counted in the member above or below, its concrete as strong as the column's, and the compression length as well as the tension length. In intermediate frames the general hook of Chapter 25 is used, longer than that of 18.8.5.
+- **Not worked:** the shear strength of the joints (18.8.4; 5.11.4.3), because it needs the beams or the cap; the AASHTO Guide Specifications (displacement method).
+
+### Check cases, by hand (the project the app opens with: 24 × 24 in, f'c 5 ksi, 12 #9 Grade 60, #4 ties with 4 legs, 14 ft clear)
+- **Design shear, special moment frame:** with 75 ksi the strength peaks at P = 850 kip. c = 11.35 in, a = 0.80c = 9.08 in, C_c = 0.85(5)(24)(9.08) = 926.1 kip at 12 − 4.54 = 7.46 in. The bars add 5,489 kip-in. M_pr = (926.1(7.46) + 5,489)/12 = **1,033 kip-ft**. V_e = 2(1,033.1)/14 = **147.6 kip**.
+- **Strong column:** ΣM_nb = 400 kip-ft. M_nc at 380 kip = (578.3(9.17) + 4,441)/12 = 811.8 kip-ft. 1.2(400)/(2 × 811.8) = **0.30**.
+- **Splitting:** ties at 10 in: K_tr = 40(0.20)/10 = 0.80 in. (2.564 + 0.80)/1.128 = 2.98, so 2.5. ℓ_d = (3/40)(60,000)/(70.7 × 2.5) × 1.128 = **28.7 in**. 1.25(28.7)/84 = **0.43**.
+- **Lap:** 1.3(28.7) = **37.3 in**, against half of the height, 84 in: **0.44**.
+- **Hook:** ℓ_dh = 60,000(1.6)(0.933)/(55 × 70.7) × 1.128^1.5 = **27.6 in**; in a joint 60,000(1.128)/(65 × 70.7) = **14.7 in**; in compression 0.0003(60,000)(1.128) = **20.3 in**.
+- **Discontinued wall:** P_E = 400 kip against 0.1(576)(5) = 288 kip: **1.39**, ties at the end spacing over the whole height.
+- **Gravity column**, P_u = 1,500 kip against 0.35(3,117) = 1,091 kip: half of 0.643 in² = **0.321 in²**.
+- **AASHTO Zones 3 and 4**, cover 2 in, P_u 380 kip: M_n = 787.0 kip-ft. 1.3M_n = 1,023 kip-ft. V = 2(1,023.1)/14 = **146.2 kip**. Δ = 3 in: 380(3)/12/(0.25 × 0.9 × 787.0) = **0.54**. Construction joint: 0.9(12 × 60 + 0.75 × 380) = **904.5 kip**.
+- **Wall-type pier** 96 × 24 in, 14 ft: 168/96 = 1.75. ρ_h = 4(0.20)/(24 × 10) = **0.0033**. V_r = (0.063√5 + 0.00333 × 60)(0.9)bd = 0.307bd.
+
+### How verified
+- The end moments and M_nc against a separate strip calculation in the test: within 0.3 %.
+- ℓ_d, ℓ_dh and ℓ_dc of both codes against the Rebar Development code of Concrete Beam Capacity: 240 cases, the same.
+- AASHTO rules against the [FHWA seismic design manual, FHWA-NHI-15-004](https://www.fhwa.dot.gov/bridge/seismic/nhi130093.pdf), Chapter 8: φ = 0.9, overstrength 1.3, P-Δ limit, end regions, V_c, either of two equations for ρ_s, no laps outside the lowest zone, pier limit 2.5.
+- **Not checked against the printed text:** ACI 318-19 Chapter 18. Its rules were written from knowledge of the code and compared with what secondary sources quote. Check the clauses against your copy (pending log).
+- Tests: `node tests/engine/run.mjs concrete-column` (23 in the app file, with 36 kinds of project; 14 published), `node tests/smoke/concrete-column.mjs` (225 choices).
+- `shared/aashto-hook.js` is used and not changed.
+
+### Saved data
+New fields in the same format, with defaults: `seis.vk, ok, disc, pe, om, nt, nb, x, y`, more values of `seis.aci` and `seis.aashto`, and `join`; loads may have `ls: 'ex2'`. A project saved before opens with no splices, hooked ends and the shear from the end moments.
+
 ## 2027-01-01 — [#2336](https://github.com/mlococo88/All-Structural/pull/2336) — [CALC] the app (new files)
 
 ### What it does

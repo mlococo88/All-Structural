@@ -21,6 +21,8 @@
   /* an unfactored load case; sway: its moments come from sidesway */
   const caseRow = o => Object.assign({ name: '', type: 'D', P: 0, xt: 0, xb: 0, yt: 0, yb: 0, Vx: 0, Vy: 0, sway: false }, o || {});
   const axis = o => Object.assign({ lu: 14, sway: false, kmode: 'k', kb: 1, ks: 2, pt: 1, pb: 1, sP: 1, sE: 1 }, o || {});   // clear length (ft); sidesway; K entered or from the stiffness ratios at the top and bottom; the braced and the unbraced K; loads and buckling loads of all the columns that sway together, over those of this one
+  /* bending about one axis: he the ends held against rotation; hL height of the hinge shear (ft, 0: the clear length); bt, bb sum of the nominal strengths of the beams at the top and bottom joint; lt, lb the most the beams can deliver to each end (kip-ft); bar, hb the largest beam bar and the deepest beam (in); d displacement (in). 0: not entered */
+  const seisAxis = () => ({ he: 'both', hL: 0, bt: 0, bb: 0, lt: 0, lb: 0, bar: 0, hb: 0, d: 0 });
   function defaults() {
     return {
       schema: SCHEMA, v: VERSION, title: { name: '', number: '', location: '', client: '', by: '', checker: '', date: '', rev: '' }, notes: '',
@@ -34,7 +36,10 @@
       loads: [loadRow({ name: '1.2D + 1.6L', P: 850, xt: 110, xb: 90, yt: 40, yb: 30, Vx: 5, Vy: 14 }), loadRow({ name: '1.2D + 1.0W + 1.0L', P: 700, xt: 220, xb: -240, yt: 40, yb: 30, Vx: 5, Vy: 33, bd: 0.5 }), loadRow({ name: '0.9D + 1.0W', P: 380, xt: 190, xb: -215, yt: 20, yb: 15, Vx: 3, Vy: 29, bd: 0.7 })],
       cases: [caseRow({ name: 'Dead', type: 'D', P: 420, xt: 50, xb: 42, yt: 20, yb: 15, Vx: 3, Vy: 7 }), caseRow({ name: 'Live', type: 'L', P: 215, xt: 32, xb: 25, yt: 10, yb: 8, Vx: 1, Vy: 4 }), caseRow({ name: 'Wind', type: 'W', P: 25, xt: 150, xb: -170, Vy: 23, sway: true })],
       cmb: { fL: 1, gEQ: 0.5 },                                                                               // live load factor with wind or earthquake (ACI 5.3.3); live load in Extreme Event I
-      seis: { on: false, aci: 'smf', aashto: 'z34', s: 4 },                                                   // ACI special moment frame; AASHTO 'z2' | 'z34'; spacing in the end regions (in)
+      /* ACI 'omf' | 'imf' | 'smf' frames, 'grav' outside the seismic system; AASHTO 'z1' | 'z2' | 'z34'; s: spacing in the end regions (in); vk: design shear from the moment strength of the ends ('hinge') or as entered ('ent');
+         ok: gravity column whose moments and shears under the design displacement are within its strength; disc, pe, om: under a discontinued wall, its axial load from the earthquake (kip), with overstrength; nt, nb: columns that meet at the top and bottom joints */
+      seis: { on: false, aci: 'smf', aashto: 'z34', s: 4, vk: 'hinge', ok: false, disc: false, pe: 0, om: false, nt: 2, nb: 2, x: seisAxis(), y: seisAxis() },
+      join: { kind: 'none', at: 'mid', coat: false, top: 'hook', bot: 'hook', lt: 0, lb: 0 },                 // splices 'none' | 'lap' | 'mech', in the middle or at the bottom; epoxy coating; ends of the bars 'hook' | 'str', and the lengths provided into the members above and below (in; 0: only the length needed is worked)
       crit: {
         aci: { fc: 0.65, fs: 0.75, ft: 0.9, fv: 0.75, cover: 1.5, rmax: 0.08 },                                // phi: ties, spirals, tension-controlled, shear; least cover on the ties (in); most longitudinal steel
         aashto: { fc: 0.75, ft: 0.9, fv: 0.9, fx: 0.9, fk: 0.75, cover: 2, rmax: 0.08, ge: 0.75 }               // phi: compression, tension, shear, Extreme Event; stiffness reduction; cover; exposure factor for crack control
@@ -52,11 +57,11 @@
   const SAME = { aashto: { D: 'DC', L: 'LL', W: 'W3', E: 'EQ' }, aci: { DC: 'D', DW: 'D', LL: 'L', W3: 'W', EQ: 'E' } };
   function setCode(P, code) { P.code = code; P.cases.forEach(c => { c.type = SAME[code][c.type] || c.type; }); }
   /* the choices: a stored value that is not one of them goes back to the starting one */
-  const ONE = { code: ['aci', 'aashto'], 'sec.shape': ['rect', 'round'], 'tie.type': ['tie', 'spiral'], lmode: ['fac', 'case'], 'slen.x.kmode': ['k', 'psi'], 'slen.y.kmode': ['k', 'psi'], 'seis.aci': ['smf'], 'seis.aashto': ['z2', 'z34'] };
+  const ONE = { code: ['aci', 'aashto'], 'sec.shape': ['rect', 'round'], 'tie.type': ['tie', 'spiral'], lmode: ['fac', 'case'], 'slen.x.kmode': ['k', 'psi'], 'slen.y.kmode': ['k', 'psi'], 'seis.aci': ['omf', 'imf', 'smf', 'grav'], 'seis.aashto': ['z1', 'z2', 'z34'], 'seis.vk': ['hinge', 'ent'], 'seis.x.he': ['both', 'top', 'bot'], 'seis.y.he': ['both', 'top', 'bot'], 'seis.nt': [1, 2], 'seis.nb': [1, 2], 'join.kind': ['none', 'lap', 'mech'], 'join.at': ['mid', 'bot'], 'join.top': ['hook', 'str'], 'join.bot': ['hook', 'str'] };
   function normalize(p) {
     if (!isObj(p)) throw new Error(`not a ${NAME} project`); if (p.schema && p.schema !== SCHEMA) throw new Error(`not a ${NAME} project (${p.schema})`); if (p.v > VERSION) throw new Error(`saved by a newer version of this app (format ${p.v})`);
     const d = defaults(), o = merge(d, p); Object.keys(ONE).forEach(k => { if (!ONE[k].includes(get(o, k))) set(o, k, get(d, k)); });
-    o.loads = (o.loads || []).filter(isObj).map(l => { const q = merge(loadRow(), l); if (!['str', 'svc', 'ext'].includes(q.ls)) q.ls = 'str'; return q; }); o.cases = (o.cases || []).filter(isObj).map(l => { const q = merge(caseRow(), l); if (!ALL.includes(q.type)) q.type = 'D'; return q; });
+    o.loads = (o.loads || []).filter(isObj).map(l => { const q = merge(loadRow(), l); if (!['str', 'svc', 'ext', 'ex2'].includes(q.ls)) q.ls = 'str'; return q; }); o.cases = (o.cases || []).filter(isObj).map(l => { const q = merge(caseRow(), l); if (!ALL.includes(q.type)) q.type = 'D'; return q; });
     if (!BARS[o.bars.size]) o.bars.size = d.bars.size; if (!BARS[o.tie.size]) o.tie.size = d.tie.size; ['nb', 'nh', 'n'].forEach(k => { o.bars[k] = Math.max(0, Math.round(o.bars[k])); }); ['lh', 'lb'].forEach(k => { o.tie[k] = Math.max(2, Math.round(o.tie[k])); });
     if (o.sec.shape === 'rect' && o.tie.type === 'spiral') o.tie.type = 'tie'; o.schema = SCHEMA; o.v = VERSION; return o;   // a spiral is for a round column
   }

@@ -1,5 +1,5 @@
 /* apps/concrete-column/engine/loads.js — the factored loads (window.CCLoads). No DOM. Created 2027-01-01.
-     rows(P) -> [{ name, ls: 'str' | 'svc' | 'ext', P, xt, xb, yt, yb, xst, xsb, yst, ysb, Vx, Vy, bd }]: those entered, or those of the combinations worked from the load cases
+     rows(P) -> [{ name, ls: 'str' | 'svc' | 'ext' (a load entered as 'ex2', an Extreme Event other than earthquake, comes out as 'ext' with eq false), P, xt, xb, yt, yb, xst, xsb, yst, ysb, Vx, Vy, bd, eq }]: those entered, or those of the combinations worked from the load cases (eq: with earthquake)
      combos(P) -> [{ name, ls, f: [[case, factor]] }]; steps(P, l, pre, keys) the sums of one combination, worked; parse(text) a table pasted from a spreadsheet -> { rows, bad }
    ACI 318-19 Table 5.3.1, Sections 5.3.3 to 5.3.5; AASHTO LRFD 10th Ed. Tables 3.4.1-1 and 3.4.1-2.
    Dead load cases are added. Cases of the same transient kind are taken one at a time. Wind, earthquake and temperature act in both directions. */
@@ -24,12 +24,12 @@
   }
   /* one factored load from a combination; bd: the sustained part, from the dead load: of the axial load (ACI) or of the larger end moment (AASHTO) */
   function row(P, q) {
-    const r = M().loadRow({ name: q.name, ls: q.ls, bd: 0 }), D = { P: 0, x: [0, 0], y: [0, 0] };
+    const r = M().loadRow({ name: q.name, ls: q.ls, bd: 0, eq: q.f.some(([c]) => c.type === 'E' || c.type === 'EQ') }), D = { P: 0, x: [0, 0], y: [0, 0] };
     q.f.forEach(([c, g]) => { r.P += g * c.P; r.Vx += g * c.Vx; r.Vy += g * c.Vy; ['x', 'y'].forEach(a => { const sw = c.sway && P.slen[a].sway; ['t', 'b'].forEach((e, i) => { r[a + (sw ? 's' : '') + e] += g * c[a + e]; if (PERM[c.type]) D[a][i] += g * c[a + e]; }); }); if (PERM[c.type]) D.P += g * c.P; });
     const lim = v => Math.max(0, Math.min(1, isFinite(v) ? v : 0)); if (P.code === 'aci') r.bd = r.P > 0 ? lim(D.P / r.P) : 0; else { r.bdx = lim(ratio(r, 'x', D.x)); r.bdy = lim(ratio(r, 'y', D.y)); r.bd = Math.max(r.bdx, r.bdy); } return r;
   }
   const ratio = (r, a, d) => { const t = [Math.abs(r[a + 't'] + r[a + 'st']), Math.abs(r[a + 'b'] + r[a + 'sb'])], i = t[1] > t[0] ? 1 : 0; return t[i] > 1e-9 ? Math.abs(d[i]) / t[i] : 0; };
-  const rows = P => (P.lmode === 'case' ? combos(P).map(q => row(P, q)) : P.loads.map(l => M().loadRow(l))).filter(l => P.code !== 'aci' || l.ls !== 'svc').map(l => (P.code === 'aci' && l.ls === 'ext' ? Object.assign({}, l, { ls: 'str' }) : l));
+  const rows = P => (P.lmode === 'case' ? combos(P).map(q => row(P, q)) : P.loads.map(l => Object.assign(M().loadRow(l), { eq: P.code === 'aci' || l.ls === 'ext' }, l.ls === 'ex2' ? { ls: 'ext' } : {}))).filter(l => P.code !== 'aci' || l.ls !== 'svc').map(l => (P.code === 'aci' && l.ls === 'ext' ? Object.assign({}, l, { ls: 'str' }) : l));
   /* the sums of the combination with the name of the load l: prefix pre, only the quantities in keys */
   const NM = { P: ['Axial load', 'P_{u}', 'kip'], xt: ['Moment about x at the top', 'M_{x,top}', 'kip-ft'], xb: ['Moment about x at the bottom', 'M_{x,bot}', 'kip-ft'], yt: ['Moment about y at the top', 'M_{y,top}', 'kip-ft'], yb: ['Moment about y at the bottom', 'M_{y,bot}', 'kip-ft'], Vx: ['Shear along b', 'V_{x}', 'kip'], Vy: ['Shear along h', 'V_{y}', 'kip'] };
   function steps(P, l, pre, keys) {
@@ -41,7 +41,7 @@
   function parse(text) {
     const out = [], bad = []; String(text || '').split(/\r?\n/).forEach((ln, i) => {
       if (!ln.trim()) return; const c = (ln.includes('\t') ? ln.split('\t') : ln.trim().split(/\s{2,}|\s*;\s*/)).map(s => s.trim()), num = s => (s === '' ? 0 : Number(s.replace(/,/g, '').replace(/^\((.*)\)$/, '-$1').replace('−', '-'))); let name = ''; if (c.length && !isFinite(num(c[0] || 'x'))) name = c.shift(); else if (c[0] === '') c.shift(); const v = c.map(num);
-      if (!v.length || v.some(x => !isFinite(x))) { if (out.length || v.some(isFinite) && v.length > 1 && v.filter(isFinite).length > v.length / 2) bad.push(i + 1); return; } const r = M().loadRow({ name: name || `Load ${out.length + 1}` }); ['P', 'xt', 'xb', 'yt', 'yb', 'Vx', 'Vy', 'bd'].forEach((k, j) => { if (v[j] != null && v[j] !== undefined && j < v.length) r[k] = v[j]; }); if (v.length < 8) r.bd = 0.6; r.ls = /service/i.test(name) ? 'svc' : /extreme/i.test(name) ? 'ext' : 'str'; out.push(r);
+      if (!v.length || v.some(x => !isFinite(x))) { if (out.length || v.some(isFinite) && v.length > 1 && v.filter(isFinite).length > v.length / 2) bad.push(i + 1); return; } const r = M().loadRow({ name: name || `Load ${out.length + 1}` }); ['P', 'xt', 'xb', 'yt', 'yb', 'Vx', 'Vy', 'bd'].forEach((k, j) => { if (v[j] != null && v[j] !== undefined && j < v.length) r[k] = v[j]; }); if (v.length < 8) r.bd = 0.6; r.ls = /service/i.test(name) ? 'svc' : /extreme/i.test(name) ? (/extreme\s+event\s+(II|III|IV|[2-4])\b|collision|vessel|vehic|\bice\b|blast|scour|flood/i.test(name) ? 'ex2' : 'ext') : 'str'; out.push(r);
     }); return { rows: out, bad };
   }
   window.CCLoads = { rows, combos, steps, parse, KEYS };

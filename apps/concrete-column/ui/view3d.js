@@ -30,7 +30,7 @@
     if (show.cage) {
       many(new T.CylinderGeometry(S.db / 24, S.db / 24, H + e, 10), 0xb91c1c, S.sets[0].map(p => [p.x / 12, H / 2, -p.y / 12])); const Y = window.CCDraw.levels(r).map(y => y / 12);
       if (S.round && !S.spiral) { const ge = new T.TorusGeometry(b - cov - dt / 2, dt / 2, 6, 48); ge.rotateX(Math.PI / 2); many(ge, 0x15803d, Y.map(y => [0, y, 0])); }
-      else if (S.spiral) { const R = b - cov - dt / 2, pts = [], lo = r.Q ? r.Q.lo / 12 : 0; let y = 0.1, a = 0; while (y < H - 0.1 && pts.length < 12000) { pts.push(new T.Vector3(R * Math.cos(a), y, R * Math.sin(a))); y += (r.Q && (y < lo || y > H - lo) ? P.seis.s : P.tie.s) / 12 / 16; a += Math.PI / 8; } mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length, dt / 2, 5, false), 0x15803d, 1, false); }
+      else if (S.spiral) { const R = b - cov - dt / 2, pts = [], pitch = window.CCDraw.pitch; let y = 0.1, a = 0; while (y < H - 0.1 && pts.length < 12000) { pts.push(new T.Vector3(R * Math.cos(a), y, R * Math.sin(a))); y += pitch(r, 12 * y) / 12 / 16; a += Math.PI / 8; } mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length, dt / 2, 5, false), 0x15803d, 1, false); }
       else {
         const X = b - cov - dt / 2, Z = h - cov - dt / 2, bx = (w, d, x, z) => many(new T.BoxGeometry(w, dt, d), 0x15803d, Y.map(y => [x, y, z])), hold = window.CCDraw.held, xb = S.b / 2 - S.off, yb = S.h / 2 - S.off, k = (S.db / 2 + S.dt / 2) / 12; [-1, 1].forEach(s => { bx(2 * X, dt, 0, s * Z); bx(dt, 2 * Z, s * X, 0); });
         hold(P.bars.nb, P.tie.lh).slice(1, -1).forEach(i => bx(dt, 2 * Z, (-xb + 2 * xb * i / (P.bars.nb - 1)) / 12 + k, 0)); hold(P.bars.nh, P.tie.lb).slice(1, -1).forEach(j => bx(2 * X, dt, 0, -((-yb + 2 * yb * j / (P.bars.nh - 1)) / 12 + k)));
