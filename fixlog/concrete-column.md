@@ -5,7 +5,7 @@ Its page is `apps/concrete-column/index.html`; `engine/` (no DOM), `report/`, `u
 Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-column.mjs`.
 
-## 2027-01-01 — [#PRNUM](https://github.com/mlococo88/All-Structural/pull/PRNUM) — [CALC] all the seismic rules for the column, splices and anchorage
+## 2027-01-01 — [#2337](https://github.com/mlococo88/All-Structural/pull/2337) — [CALC] all the seismic rules for the column, splices and anchorage
 
 **Ask:** "Lets make sure we include all the seismic detailing requirements" (engineer, 2027-01-01).
 
