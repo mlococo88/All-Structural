@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test, loadShared } from './harness.mjs';
 
-const A = '../apps/concrete-column/engine/', W = loadShared('steps.js', ...['model', 'loads', 'section', 'slender', 'bend', 'shear', 'detail', 'run'].map(f => A + f + '.js')), M = W.CCModel, SE = W.CCSection, SL = W.CCSlender, R = W.CCRun;
+const A = '../apps/concrete-column/engine/', W = loadShared('steps.js', 'aashto-hook.js', ...['model', 'loads', 'section', 'slender', 'bend', 'shear', 'detail', 'develop', 'seismic', 'run'].map(f => A + f + '.js')), M = W.CCModel, SE = W.CCSection, SL = W.CCSlender, R = W.CCRun;
 const near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`), pct = (a, b, t, m) => near(a, b, Math.abs(b) * t / 100, m);
 const make = (code, o, loads) => { const P = M.defaults(); P.code = code; Object.keys(o).forEach(k => Object.assign(P[k], o[k])); if (loads) P.loads = loads.map(l => M.loadRow(l)); return M.normalize(P); };
 /* the density that gives the modulus an example uses, by Eq. 5.4.2.4-1 */

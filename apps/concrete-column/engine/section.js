@@ -2,6 +2,7 @@
      of(P) -> S { shape, b, h, D, Ag, Ast, n, db, Ab, dt, At, sets: [[{ x, y }]], off, Dr, a1, b1, cl, tl, P0, k, Pmax, Tn, kind } (memoized)
      point(S, be, c, set) -> { c, a, A, X, Y, Cc, Ps, Mx, My, Pn, eps, phi }; be: the angle (deg) of the normal to the neutral axis from the y axis (0: bending about x, 90: about y)
      at(S, be, Pu, px) the smallest factored moment on the curve of this angle at the axial load P_u; px: one resistance factor for the whole curve (Extreme Event), 0 = by the strain
+     most(S, be, Pn) the nominal moment at an axial load, for the moment that a hinge can develop
      capacity(S, Pu, Mx, My, px) -> { M, be, c, p, set, over, ratio } the factored resistance in the direction of the moment; contour(S, Pu, px); curve(S, be, set); controls(S, axis)
    Plane sections, a concrete strain of 0.003 at the edge, a rectangular stress block a = beta1 c, steel elastic then at yield, no tension in the concrete.
    ACI 318-19 Sections 21.2, 22.2, 22.4; AASHTO LRFD 10th Ed. Art. 5.5.4.2, 5.6.2, 5.6.4. */
@@ -57,6 +58,8 @@
   }
   const phiMax = (S, px) => (px || S.fcc) * S.Pmax;
   function at(S, be, Pu, px, N) { if (Pu > phiMax(S, px) * (1 + 1e-9) || Pu < -(px || S.ft) * S.Tn * (1 + 1e-9)) return { M: 0, be, c: 0, p: null, set: 0, over: true }; if (!S.round) return atSet(S, be, Pu, px, 0, N) || { M: 0, be, c: 0, p: null, set: 0, over: true }; const a = atSet(S, 0, Pu, px, 0, N), b = atSet(S, 0, Pu, px, 1, N); return (a && b ? (a.M <= b.M ? a : b) : a || b) || { M: 0, be, c: 0, p: null, set: 0, over: true }; }
+  /* the nominal strength with no resistance factor; a round section with the bars turned the way that gives the most (the moment that a hinge can develop) */
+  function most(S, be, Pn) { const a = atSet(S, be, Pn, 1, 0), b = S.round ? atSet(S, be, Pn, 1, 1) : null; return a && b ? (b.M > a.M ? b : a) : a; }
   const GRID = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90], dir = g => Math.atan2(g.p ? g.p.My : 0, g.p ? g.p.Mx : 0) / RAD;
   /* the contour of (phi M_nx, phi M_ny) at an axial load, one quadrant; the section is symmetric about both axes */
   function contour(S, Pu, px) { const k = `t${Pu.toFixed(3)}|${px || 0}`; if (S.K.has(k)) return S.K.get(k); const o = S.round ? [at(S, 0, Pu, px)] : GRID.map(b => at(S, b, Pu, px, 48)); S.K.set(k, o); return o; }
@@ -75,5 +78,5 @@
     const add = (t, p, cap) => o.push({ t, c: p.c, dt: dm, eps: p.eps, phi: p.phi, Pn: p.Pn, Mn: p.Mn, fP: p.phi * (cap == null ? p.Pn : Math.min(p.Pn, S.Pmax)), fM: p.phi * p.Mn });
     add('Maximum compression', comp(S, be), 1); add(`Largest axial load, ${S.k.toFixed(2)}P_o`, atP(S.Pmax), 1); add('Outermost bars without stress', point(S, be, dm, set)); add('Outermost bars at 0.5f_y in tension', point(S, be, cOf(0.5 * ey), set)); add('Balanced, bars at f_y', point(S, be, cOf(ey), set)); add(`Tension-controlled, strain ${S.tl.toFixed(4)}`, point(S, be, cOf(S.tl), set)); add('Pure bending', atP(0)); add('Maximum tension', tens(S, be)); return o;
   }
-  window.CCSection = { Es, ECU, Ec, beta1, alpha1, lims, of, point, curve, at, capacity, contour, controls, phiMax, phiOf, reach, block, layout };
+  window.CCSection = { Es, ECU, Ec, beta1, alpha1, lims, of, point, curve, at, most, capacity, contour, controls, phiMax, phiOf, reach, block, layout };
 })();
