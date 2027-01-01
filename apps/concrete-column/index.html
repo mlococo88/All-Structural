@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>Concrete Column Design</title>
+<!-- Concrete Column Design: reinforced concrete columns, rectangular and round, by ACI 318-19 or AASHTO LRFD 10th Ed. (2024): load combinations, slenderness,
+     axial load with bending about both axes, shear, limits on the reinforcement, seismic confinement, crack control. Plain HTML/JS/CSS, classic scripts, opens
+     from file://, relative paths only. Laid out as apps/steel-bridge (styles: shared/shoring-app.css). Saved data: localStorage keys concretecolumn.*
+     (engine/model.js). Log: fixlog/concrete-column.md. -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<!-- three.js r128 and OrbitControls (the pinned files apps/steel-bridge/index.html uses) are loaded by ui/view3d.js when the 3D view opens -->
+<script src="../../shared/popout.js"></script>   <!-- first script: it guards storage in a pop-out window -->
+<script src="../../shared/fraction-input.js"></script>
+<!-- the app's files with ?v=<index.html Last-Modified> (as apps/steel-bridge/index.html: parser-blocking classic scripts, in order) -->
+<script>
+(function () {
+  var v = Date.parse(document.lastModified) || Date.now();
+  document.write('<link rel="stylesheet" href="../../shared/shoring-app.css?v=' + v + '">');
+  [
+    '../../shared/steps.js',            // the worked-step format and renderer
+    '../../shared/report.js',           // the calculation report viewer
+    '../../shared/report-pdf.js',       // "Save PDF" on the Report tab
+    '../../shared/projects.js',         // the standard save
+    '../../shared/projects-ui.js',      // projectBar: header chip, "Save and open" card
+    '../../shared/github-sync.js',      // Cloud sync of the saved projects (off until set up; tool 'concrete-column')
+    '../../shared/subtabs.js',          // the sub-tabs of the output tabs
+    '../../shared/dxf.js',              // the DXF writer, previews and sheet printing
+    'engine/model.js',                  // the project, its storage keys and file format
+    'engine/loads.js',                  // the factored loads and the combinations
+    'engine/section.js',                // the strength of the section, about both axes
+    'engine/slender.js',                // slenderness and the design moments
+    'engine/bend.js',                   // axial load and bending, worked
+    'engine/shear.js',                  // shear
+    'engine/detail.js',                 // limits on the reinforcement, seismic, crack control
+    'engine/run.js',                    // the whole design and its checks
+    'engine/size.js',                   // sizes that pass, by trials of the whole design
+    'engine/drawings.js',               // figures, diagrams and drawing sheets
+    'engine/notes.js',                  // the assumptions, by section, and the symbols
+    'report/builders.js',               // the cards and the report model
+    'ui/app.js',                        // page controller: project, autosave, undo / redo, tabs, check summary
+    'ui/inputs.js',                     // the input tabs
+    'ui/view3d.js',                     // 3D view
+    'ui/outputs.js'                     // the output tabs
+  ].forEach(function (s) { document.write('<script src="' + s + '?v=' + v + '"><\/script>'); });
+})();
+</script>
+<style>
+/* load boxes: the two ends side by side; the paste window */
+.fGrid label.ck{justify-content:flex-end;padding-bottom:4px;} .fGrid label.ck input{width:auto;} .fGrid .full{grid-column:1/-1;} #ldPaste{font-family:ui-monospace,Consolas,monospace;font-size:9pt;min-height:180px;white-space:pre;overflow-x:auto;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>window.CCApp && window.CCApp.start();</script>
+</body>
+</html>
