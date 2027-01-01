@@ -36,3 +36,4 @@ Open items, decisions for the engineer and notes from other chats for `apps/mse-
 ## Notes from other chats
 
 <!-- Add new notes at the end of this list, one bullet each (format in README.md). -->
+- 2027-01-01, from the Drilled Shaft Design chat: labels with a subscript on the Reinforcement types cards (T_ult, C_i) can break over two lines, because `g()` in `apps/mse-wall/ui/inputs.js` puts the text and its `<sub>` straight into a column flex label. Display only. Suggested fix: wrap the label text in a `<span>`, as `g()` in `apps/drilled-shaft/ui/inputs.js` does.

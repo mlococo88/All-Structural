@@ -345,6 +345,9 @@ node tests/smoke/shoring-walls.mjs  # [sheet|soldier]  SHOTS=<dir> for screensho
 # MSE Wall Design (apps/mse-wall): every tab, choice and link, a bad value, the layer table, Find sizes that pass, saving, the DXF file, the
 # 3D view, 390 px. ~50 s. Engine (the FHWA GEC 11 examples of 2023 and 2009, the Caltrans example, hand checks): node tests/engine/run.mjs msewall
 node tests/smoke/mse-wall.mjs       # SHOTS=<dir> for screenshots
+# Drilled Shaft Design (apps/drilled-shaft): every tab, choice and link, a bad value, layers and loads, Find sizes that pass, saving, the DXF
+# file, the 3D view, 390 px, the link in the Pile Designer. ~50 s. Engine (the FHWA GEC 10 examples of 2018 and 2010, hand checks): node tests/engine/run.mjs drilled-shaft
+node tests/smoke/drilled-shaft.mjs  # SHOTS=<dir> for screenshots
 
 # Steel Connection Design (apps/steel-connection): every connection type, tab and link, change of type, copes, pasted loads, fractions, ASD,
 # Find sizes that pass, Undo, the DXF file, the 3D view, saving and storage keys, 390 px, the HSS joints. Engine (the AISC design examples, hand

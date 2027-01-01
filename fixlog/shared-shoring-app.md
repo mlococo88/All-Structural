@@ -19,3 +19,11 @@ Loaded by `apps/sheet-pile-wall/index.html`, `apps/soldier-pile-wall/index.html`
 - **What:** the "Design sections" box, the choice above the input tabs, the other sections in the check summary; `sections()`, `section(i)`; a link can name a section (`out|sum||1`).
 - **Provision, check case:** no calculation changed. `fixlog/sheet-pile-wall.md`, the same date and PR.
 - **How verified:** `node tests/engine/run.mjs shoring`; `node tests/smoke/shoring-walls.mjs`.
+
+## 2027-01-01 — PR: claude/upbeat-keller-whft5i — SHSC: a link to a worked step no longer pushes the page up   [layout only: no result, saved key or format changed]
+- **Problem:** clicking a check scrolled the output panel to the step, and sometimes the whole page with it: the title bar went off the top and a blank band showed at the bottom (up to 342 px). The hidden text that KaTeX puts beside each equation is positioned against the page, so the page was taller than the window.
+- **Where:** `shared/shoring-app.css`, rule `#out`.
+- **Before:** `#out{flex:1 1 auto;min-height:0;overflow-y:auto;`. **After:** `#out{flex:1 1 auto;min-height:0;position:relative;overflow-y:auto;`. The input panel already has it.
+- **Loaded by:** `apps/sheet-pile-wall`, `apps/soldier-pile-wall`, `apps/mse-wall`, `apps/drilled-shaft`.
+- **Check case:** 1500 × 950 window, click every line of the check summary. Largest scroll of the page, before and after: Drilled Shaft 342 and 0 px, Sheet Pile Wall 341 and 0, MSE Wall 228 and 0.
+- **How verified:** that measurement; `tests/smoke/drilled-shaft.mjs` (now checks it), `tests/smoke/shoring-walls.mjs`, `tests/smoke/mse-wall.mjs`.
