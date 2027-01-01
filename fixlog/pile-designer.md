@@ -13,7 +13,7 @@ Tests: `node tests/engine/run.mjs pile-` and the browser smokes `tests/smoke/pil
   ```
 - **No data is passed.** `shared/py-engine.js` is now loaded by both apps and is unchanged.
 - **Check case:** click the link: the new app opens in its own tab.
-- **How verified:** `tests/smoke/drilled-shaft.mjs` (last group), `node tests/engine/run.mjs pile-`.
+- **How verified:** `tests/smoke/drilled-shaft.mjs` (last group), `node tests/engine/run.mjs pile-`, `tests/smoke/pile-library.mjs` (the rest of the page's text and the saved inputs are the same as before; the test leaves out this one line while the published version lacks it).
 
 ## 2026-12-31 — PR: claude/upbeat-keller-whft5i — PDFA: the single file is now a folder app   [pure move: no formula, factor, unit, default, saved format or screen changed]
 ### Why
