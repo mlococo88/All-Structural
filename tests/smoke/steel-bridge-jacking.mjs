@@ -4,7 +4,9 @@
 //      under P.jacking, a blank removes them;
 //   2. Shear & stiffeners tab, Jacking: a row per bearing, the notes with the assumptions, the worked steps, each § link of the checks shows its step;
 //   3. the end diaphragm method: crossframes.dia.end 'yes', the Diaphragms tab's CFE takes R_j, links between the tabs;
-//   4. method None: the owner's requirement stays stated. 0 console errors.
+//   4. method None: the owner's requirement stays stated;
+//   5. Auto design input tab (SBADJK, engineer 2027-01-02): the jacking stiffener is not sized, said only with the jack under the girder; its link opens the
+//      Stiffeners input tab. 0 console errors.
 //   node tests/smoke/steel-bridge-jacking.mjs [--shots <dir>]
 import path from 'path';
 import fs from 'fs';
@@ -49,5 +51,8 @@ try {
   // 4. none: the owner's requirement stays stated
   await p.selectOption('#jk_m', 'none'); await tab('shear'); await wait(/required on the plans\. None are chosen here/, '#sh-jack'); await fresh(); assert.equal((await saved()).crossframes.dia.end, 'no');
   await p.selectOption('#jk_m', ''); await p.waitForFunction(() => !('jacking' in JSON.parse(localStorage.getItem('sbd2.project.current'))));
+  // 5. Auto design: not sized, and the note's link
+  const itab = t => p.click(`#inTabs [data-itab="${t}"]`); await fresh(); await itab('ad'); await p.waitForSelector('#ad-jack'); t = await text('#ad-jack'); assert.match(t, /^Not sized: the jacking stiffeners/); assert.match(t, /a warning of the candidate, not a failure/); assert.match(t, /JK9\) is still part of the design/); await shot('#ad-jack', 'auto.png');
+  await p.click('#ad-jack a[data-goto]'); await p.waitForSelector('#jk_m'); assert.equal(await p.$eval('#inTabs [data-itab="stf"]', e => e.getAttribute('aria-selected')), 'true'); await p.selectOption('#jk_m', 'none'); await fresh(); await itab('ad'); await p.waitForSelector('#ad-xcap'); assert.equal(await p.$('#ad-jack'), null);
   assert.deepEqual(errs, []); console.log('steel-bridge-jacking: OK');
 } finally { await b.close(); }
