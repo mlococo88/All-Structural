@@ -19180,3 +19180,73 @@ Not changed: M_br itself (Eqs. -14, -15), β_sec, β_g, β_T,req, M_br at the su
 -    { const K = L && !L.errors.length ? braceSkew(L.FR, bays) : null; if (K) p.skB = K; }   // SBSKB (2026-12-30): the braces' angles from square (none: every value as before)
 +    { const K = L && !L.errors.length ? braceSkew(L.FR, bays) : null; if (K) { p.skB = K; const m = G.segments.reduce((a, s) => (s.botB * s.botT < a.botB * a.botT ? s : a)); p.tanF = { b: +m.botB, t: +m.botT }; } }   // SBSKB (2026-12-30): the braces' angles from square (none: every value as before)
 ```
+
+## SBADJK (2027-01-02) [CALC, Auto design only]: Auto design no longer sizes the jacking stiffener
+
+**Why (engineer, 2027-01-02):** "I dont think auto design needs to do jacking stiffener". Since SBJACK, with the jack under the girder and no jacking stiffener plates entered, Auto design sized the bearing stiffeners to pass the jacking checks too (the jacking stiffener takes their plates), and a jacking stiffener that did not pass rejected the whole design.
+
+**Governing provisions (not changed):** AASHTO LRFD 10th Ed. Art. 6.10.11.2 (bearing stiffeners), Art. 3.4.3.1 (jacking forces); RIDOT BDM 3.2.3.1. No check, formula or factor changes. Only what Auto design searches for and what rejects a candidate.
+
+**Before → after:**
+
+| Auto design | Before | After |
+|---|---|---|
+| Bearing stiffeners (types A, B) | BS1 to BS7, and JK2 to JK8 where the jacking stiffener had no plates of its own | BS1 to BS7 |
+| JK1 to JK8, JK10 not passing | the candidate fails (JK1: a warning) | one warning of the candidate, first in its list, with the girders and the largest ratio |
+| JK9, the girder web shear at the jacks (stiffener spacing, full check) | checked | checked, as before: it is a check of the girder web |
+| Jacks under the end diaphragm (CFE) | the diaphragm search takes the jacking load | as before: no jacking stiffener there |
+
+**Less conservative?** The bearing stiffeners found can be lighter. They pass their own checks. A jacking stiffener with no plates of its own then follows the lighter ones and can fail after Apply; the Shear & stiffeners tab, the Summary and the Report still show it as FAIL. Its plates are entered on the Stiffeners tab.
+
+**Stated in the tool:** new note on the Auto design input tab (`#ad-jack`), shown only when the jack is under the girder, with a link to the Stiffeners input tab.
+
+**Where:** `engine/autodesign.js`: `evaluate()` (the `lists(SB.jkC …)` line, new `jkW`, the warning before the return), `sizeDetails()` (bearing stiffener loop: `JO`, `jC`, `jOn`, `jP`, `jW` removed). `ui/autodesign.js`: new `jackNote(P)`, used in `runBar()`. `index.html`: the click handler of `inPanes` now takes `data-goto` links (to another input tab) as the results panel does. Before, such a link in an input card did nothing: the new note's, and the ones already there (e.g. the jacking card's link to Framing & bracing).
+
+**Check case (tests/engine/sb-jacking-ad.test.mjs):** 60 ft simple span, 5 girders at 8 ft, web 36 × 1/2, flanges 16 × 1, RIDOT, weathering steel (1/16 in lost from each plate), jack under the girder, 1 in clip, F_ys = 50 ksi, φ_b = 1.0. Interior girder at the abutment: R_u = 233.1 kip, R_j = 265.4 kip.
+
+- Before: 5 × 9/16: A_pn = 2(5 − 1)(0.5625 − 0.0625) = 4.00 in²; 1.4(4.00)(50) = 280.0 kip; R_u 0.832, R_j 0.948
+- After: 5 × 1/2: A_pn = 2(5 − 1)(0.5 − 0.0625) = 3.50 in²; 1.4(3.50)(50) = **245.0 kip**; R_u **0.951** (passes), R_j **1.083** (JK3: now a warning)
+- With 5 × 9/16 entered for the jacking stiffener alone: no warning, and the bearing stiffener stays 5 × 1/2
+
+**How verified:** `sb-jacking-ad` (3 tests; the first now expects the bearing stiffener alone, a new one that JK9 still counts), `tests/smoke/steel-bridge-jacking.mjs` (new part 5: the note, its link, none without a jack under the girder); the engine and browser tests the files affect.
+
+**Other copies:** none (`apps/ps-bridge/` has no jacking stiffener).
+
+**Exact change (`git diff -U0`):**
+
+```diff
++++ b/apps/steel-bridge/engine/autodesign.js
+@@ -456 +456 @@
+-    opt = opt || {}; const full = opt.level === 'full', ctx = opt.ctx || {}, hits = [], fails = [], warns = [], mods = {}; let gov = null, nStiff = 0;
++    opt = opt || {}; const full = opt.level === 'full', ctx = opt.ctx || {}, hits = [], fails = [], warns = [], mods = {}, jkW = { ids: new Set(), gl: new Set(), r: 0 }; let gov = null, nStiff = 0;
+@@ -525 +525,4 @@
+-      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear'); lists(SB.jkC, 'stiffeners', 'shear');   // SBJACK: the jacking checks
++      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear'); lists((SB.jkC || []).filter(c => c.id === 'JK9'), 'stiffeners', 'shear');   // SBJACK: JK9, the girder web at the jacks
++      // SBADJK (2027-01-02, engineer): the jacking stiffener is not part of Auto design: what its checks do not pass is one warning of the candidate (below)
++      (SB.jkC || []).forEach(c => { if (c.id === 'JK9') return; const b = c.items.filter(it => it.st === 'fail' || (c.id === 'JK1' && it.st === 'warn')); if (!b.length) return;
++        jkW.ids.add(c.id); jkW.gl.add(gm.gl); b.forEach(it => { if (isFinite(it.r) && it.r > jkW.r) jkW.r = +it.r; }); });
+@@ -558,0 +562 @@
++    if (jkW.ids.size) warns.unshift({ mod: 'stiffeners', id: [...jkW.ids].sort((a, b) => a.slice(2) - b.slice(2)).join(', '), title: `Jacking stiffener (${[...jkW.gl].join(', ')})${jkW.r > 0 ? `, largest ratio ${jkW.r.toFixed(3)}` : ''}: not part of Auto design; see Jacking on the Shear & stiffeners tab and enter its plates on the Stiffeners tab`, ...(jkW.r > 0 ? { r: jkW.r } : {}) });   // SBADJK
+@@ -805,2 +808,0 @@
+-      // SBJACK: a jack under the girder whose stiffener is the bearing stiffener's (nothing of its own entered): its checks too
+-      const JO = window.SBDJacking, jC = JO ? JO.cfg(Q) : null, jOn = jC && jC.m === 'girder', jP = jOn && !['np', 'bt', 'tp', 'conn'].some(f => jC.st[f]), jW = jP && !jC.st.w;
+@@ -810 +812 @@
+-        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && okBS(B.bsC, ['BS1', 'BS2', 'BS3', 'BS6', 'BS7']) && (!jP || (!(B.JK && B.JK.errors.some(e => e.includes(`type ${k} `))) && okBS(B.jkC, ['JK2', 'JK3', 'JK4', 'JK7', 'JK8']))));   // errors: its plates run into the bearing stiffener's
++        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && okBS(B.bsC, ['BS1', 'BS2', 'BS3', 'BS6', 'BS7']));   // SBADJK: the bearing stiffener for its own checks only, not as the jacking stiffener
+@@ -812 +814 @@
+-        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re) && (!jW || okItems(B.jkC || [], ['JK5', 'JK6'], re)))) { okW = true; break; } }
++        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re))) { okW = true; break; } }
+@@ -814 +816 @@
+-      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5${jP ? '; the same stiffener at the jacks (JK2 to JK8)' : ''}` });
++      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5` });
++++ b/apps/steel-bridge/index.html
+@@ -791,0 +792 @@
++    const gt = e.target.closest('[data-goto]'); if (gt) { e.preventDefault(); ui.itab = gt.dataset.goto; saveUi(); drawInputs(); return; }   // SBADJK: a link to another input tab, as in the results panel
++++ b/apps/steel-bridge/ui/autodesign.js
+@@ -89,0 +90,2 @@
++  /* SBADJK (2027-01-02, engineer): the jacking stiffener is not part of Auto design; said only where the jack is under the girder (engine/jacking.js) */
++  const jackNote = P => { const JO = window.SBDJacking; return JO && JO.cfg(P).m === 'girder' ? `<p class="note" id="ad-jack">Not sized: the jacking stiffeners for bearing replacement (AASHTO LRFD 10th Ed. Art. 3.4.3.1 or the owner's jacking rule). The bearing stiffeners are sized for their own checks only, and a jacking stiffener that does not pass is a warning of the candidate, not a failure. A jacking stiffener with no plates of its own takes the bearing stiffener's, so it can fail after Apply: enter its plates on the <a href="#" data-goto="stf">Stiffeners tab</a>, Jacking for bearing replacement. The girder web shear at the jacks (check JK9) is still part of the design.</p>` : ''; };
+@@ -96 +98 @@
+-      <p class="note" id="ad-xcap">Not searched: AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 (an exterior girder's load-carrying capacity not less than an interior girder's, unless the bridge will not be widened). Each girder type is sized for its own loads, so an exterior type can come out weaker than an interior one; the Summary and the <a href="#" data-gotab="flex">Flexure tab</a> then show REVIEW after Apply.</p></div></section>`;
++      <p class="note" id="ad-xcap">Not searched: AASHTO LRFD 10th Ed. Art. 2.5.2.7.1 (an exterior girder's load-carrying capacity not less than an interior girder's, unless the bridge will not be widened). Each girder type is sized for its own loads, so an exterior type can come out weaker than an interior one; the Summary and the <a href="#" data-gotab="flex">Flexure tab</a> then show REVIEW after Apply.</p>${jackNote(P)}</div></section>`;
+```

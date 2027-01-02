@@ -453,7 +453,7 @@
   /* evaluate(P, opt): opt = { level: 'screen' | 'full', ctx (caches) }. Returns { pass, ratio, gov: { mod, id, title, r, x, g, step, tab },
      hits: [{ x, part, r, g }] (the plate-driving ratios at each station), fails: [ … ], warns, nStiff, mods: { … } (full: each module's result) } */
   function evaluate(P, opt) {
-    opt = opt || {}; const full = opt.level === 'full', ctx = opt.ctx || {}, hits = [], fails = [], warns = [], mods = {}; let gov = null, nStiff = 0;
+    opt = opt || {}; const full = opt.level === 'full', ctx = opt.ctx || {}, hits = [], fails = [], warns = [], mods = {}, jkW = { ids: new Set(), gl: new Set(), r: 0 }; let gov = null, nStiff = 0;
     const modGov = {};   // the governing item of each module (the compare view; the Apply test against the tabs)
     // ADWN (2026-11-09): with "6.10.2 proportion limits as warning only" (S.lim.propWarn), a flexure GS1–GS3 item over 1.0 is not a failure
     // and does not set the governing ratio here; it is kept in propW (the candidate's WARNING flag) and in modGov (as the Flexure tab shows it)
@@ -522,7 +522,10 @@
         // before, its ratio failed the design, e.g. every CTDOT candidate of the built-in project: TF3 1.076, an 'adv' item, in the splice at 278 ft)
         if (it.st === 'adv' && isFinite(it.r) && it.r > 1 + 1e-9) { warns.push({ ...gm, mod, id: c.id, title: c.title, loc: it.loc, r: it.r, adv: true }); return; }
         const o = { ...gm, mod, tab, id: c.id, title: `${c.title}${it.loc ? ' — ' + it.loc : ''}`, r: it.r != null && isFinite(it.r) ? it.r : bad ? Infinity : NaN, step: it.step, fail: bad }; if (bad && !isFinite(o.r)) o.r = Infinity; take(o); }));
-      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear'); lists(SB.jkC, 'stiffeners', 'shear');   // SBJACK: the jacking checks
+      lists(SB.tsC, 'stiffeners', 'shear'); lists(SB.bsC, 'stiffeners', 'shear'); lists((SB.jkC || []).filter(c => c.id === 'JK9'), 'stiffeners', 'shear');   // SBJACK: JK9, the girder web at the jacks
+      // SBADJK (2027-01-02, engineer): the jacking stiffener is not part of Auto design: what its checks do not pass is one warning of the candidate (below)
+      (SB.jkC || []).forEach(c => { if (c.id === 'JK9') return; const b = c.items.filter(it => it.st === 'fail' || (c.id === 'JK1' && it.st === 'warn')); if (!b.length) return;
+        jkW.ids.add(c.id); jkW.gl.add(gm.gl); b.forEach(it => { if (isFinite(it.r) && it.r > jkW.r) jkW.r = +it.r; }); });
       // fatigue details and studs (ui/fatigue.js build on this analysis)
       if (FB.err) take({ ...gm, mod: 'fatigue', id: 'input', title: FB.err, r: Infinity, fail: true });
       else { lists(FB.FC, 'fatigue', 'fat'); lists(FB.SCC, 'studs', 'fat'); }
@@ -556,6 +559,7 @@
           const r = q.lim > 0 ? q.d / q.lim : Infinity, o = { ...gm, mod: 'analysis', tab: 'defl', id: 'SA3', title: `Live load deflection, span ${q.k + 1}: ${q.d.toFixed(3)} in against L/${q.ratio} = ${(+q.lim).toFixed(3)} in (${q.own && q.own.cite ? q.own.cite : 'owner rule'})`, r, x: q.x, fail: true };
           take(o); if (isFinite(r)) gx.filter(x => x >= sp[q.k] - 1e-6 && x <= sp[q.k + 1] + 1e-6).forEach(x => hits.push({ ...o, x, part: 'bot', fail: false })); }); }
     }
+    if (jkW.ids.size) warns.unshift({ mod: 'stiffeners', id: [...jkW.ids].sort((a, b) => a.slice(2) - b.slice(2)).join(', '), title: `Jacking stiffener (${[...jkW.gl].join(', ')})${jkW.r > 0 ? `, largest ratio ${jkW.r.toFixed(3)}` : ''}: not part of Auto design; see Jacking on the Shear & stiffeners tab and enter its plates on the Stiffeners tab`, ...(jkW.r > 0 ? { r: jkW.r } : {}) });   // SBADJK
     return { pass: !fails.length, ratio: gov ? gov.r : 0, gov, hits, fails, warns, nStiff: Math.round(nStiff), mods, modGov, propW };
   }
 
@@ -802,16 +806,14 @@
       const bMinB = cpMin(true), nps = qn.mode === 'lock' ? [+T.np] : [1, 2, 3].filter(v => inRange(v, qn)), bts = qb.mode === 'lock' ? [+T.bt] : seq(3, 16, 0.5).filter(v => inRange(v, qb) && v >= bMinB - 1e-9), tps = qt.mode === 'lock' ? [+T.tp] : TP_LIST.filter(v => v >= 0.5 && inRange(v, qt));   // ADCPF: no narrower than the end diaphragm bolts need
       // the combinations that fail BS1 (b_t ≤ 0.48t_p√(E/F_ys), Eq. 6.10.11.2.2-1) or the BS6 width for certain are not tried; the checks decide the rest
       const combos = nps.flatMap(n => bts.flatMap(b => tps.map(t => ({ n, b, t })))).filter(c => c.b <= 0.48 * c.t * rootE + 1e-9 && c.b <= bAv + 1e-9).sort((u, v) => u.n * u.b * u.t - v.n * v.b * v.t || u.n - v.n || u.t - v.t);
-      // SBJACK: a jack under the girder whose stiffener is the bearing stiffener's (nothing of its own entered): its checks too
-      const JO = window.SBDJacking, jC = JO ? JO.cfg(Q) : null, jOn = jC && jC.m === 'girder', jP = jOn && !['np', 'bt', 'tp', 'conn'].some(f => jC.st[f]), jW = jP && !jC.st.w;
       const okBS = (C, ids) => (C || []).every(cc => !ids.includes(cc.id) || cc.items.every(it => !re.test(String(it.loc || '')) || /bottom flange connection/.test(String(it.loc || '')) || (OKST.includes(it.st) && !(it.r > 1 + 1e-9))));
       let pick = null;
       for (const c of combos) { yield { msg: `bearing stiffener type ${k}: ${c.n} pair(s) ${c.b} × ${c.t} in` }; BT[k] = { ...T0, np: c.n, bt: c.b, tp: c.t };
-        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && okBS(B.bsC, ['BS1', 'BS2', 'BS3', 'BS6', 'BS7']) && (!jP || (!(B.JK && B.JK.errors.some(e => e.includes(`type ${k} `))) && okBS(B.jkC, ['JK2', 'JK3', 'JK4', 'JK7', 'JK8']))));   // errors: its plates run into the bearing stiffener's
+        const okP = shearAll().every(B => !B.err && B.BS && !B.BS.errors.length && okBS(B.bsC, ['BS1', 'BS2', 'BS3', 'BS6', 'BS7']));   // SBADJK: the bearing stiffener for its own checks only, not as the jacking stiffener
         if (!okP) continue;
-        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re) && (!jW || okItems(B.jkC || [], ['JK5', 'JK6'], re)))) { okW = true; break; } }
+        let okW = false; for (const w of W_LIST) { BT[k].w = w; if (shearAll().every(B => !B.err && okItems(B.bsC, ['BS4', 'BS5'], re))) { okW = true; break; } }
         if (okW) { pick = BT[k]; break; } }
-      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5${jP ? '; the same stiffener at the jacks (JK2 to JK8)' : ''}` });
+      if (pick) rows.push({ id: `bs${k}`, label: `Bearing stiffeners, ${k === 'A' ? 'abutments (type A)' : 'piers (type B)'}`, value: `${pick.np} pair(s) ${pick.bt} × ${frac(pick.tp)} in, weld ${frac(pick.w)} in`, how: `the least steel passing BS1–BS3, BS6, BS7 on every girder${bMinB > 0 ? `, b_t at least the ${(+bMinB).toFixed(2)} in the end diaphragm bolts need (6.13.2.6.6)` : ''}, then the least weld passing BS4, BS5` });
       else { BT[k] = T0; notes.push(`Bearing stiffeners type ${k}: no plate${qn.mode === 'range' || qb.mode === 'range' || qt.mode === 'range' ? ' in the range' : ''} passes; the current stiffeners kept.`); }
       B0 = shearAll(); }
     // stud pitch zones (SC1 fatigue pitch, SC2 strength regions, SC3 pitch limits)
