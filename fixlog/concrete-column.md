@@ -5,7 +5,7 @@ Its page is `apps/concrete-column/index.html`; `engine/` (no DOM), `report/`, `u
 Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-column.mjs`.
 
-## 2027-01-02 — PR: claude/vigilant-einstein-743j6x — the reinforcement drawn to scale in the drawings, the figures and the 3D view   [display, and the tie lengths in the quantities; no design result changes]
+## 2027-01-02 — [#2339](https://github.com/mlococo88/All-Structural/pull/2339) — the reinforcement drawn to scale in the drawings, the figures and the 3D view   [display, and the tie lengths in the quantities; no design result changes]
 
 **Ask:** "Make improvements to the rebar in the drawings and graphics, u want them drawn to scale and as realistic as possible" (engineer, 2027-01-02).
 

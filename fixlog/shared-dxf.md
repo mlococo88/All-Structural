@@ -288,7 +288,7 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - **Check case:** Spread Footing, Drawings: sheet 1 of 8 shows +, −, Fit, ▲ (off), ▼; ▼ shows sheet 2, ▲ sheet 1; sheet 8: ▼ off.
 - **How verified:** `tests/smoke/drawings-nav.mjs` (new, 11 tools), `tests/smoke/steel-bridge-drawings-nav.mjs` (unchanged, passes). `tests/smoke/list-input.mjs` (Base Plate part) leaves the two arrows out of the page text it compares with its baseline; every other character, the results and the saved data are identical.
 
-## 2027-01-02 — PR: claude/vigilant-einstein-743j6x — opt-in line width of a layer, and a filled shape of several opaque solids   [display only; no result changes]
+## 2027-01-02 — [#2339](https://github.com/mlococo88/All-Structural/pull/2339) — opt-in line width of a layer, and a filled shape of several opaque solids   [display only; no result changes]
 - **Why (engineer, 2027-01-02):** the reinforcement of Concrete Column Design, to scale. At the usual width the outline of a #4 tie was as wide as the tie, and a bar built of several solids showed seams in the preview.
 - **Where / after (shared/dxf.js):**
   - `D.layer(name, color, lt, w)`: `w` (default 1) is kept as `D.L[nm].w`. In `toSVG`: before `const swOf = l => PN ? lwOf(l) : sw;`, after `const swOf = l => PN ? lwOf(l) : sw * ((D.L[l] || {}).w || 1);`. Not in the DXF (R12 has no line weights), and not with `opt.pen`.
