@@ -1,0 +1,112 @@
+/* apps/cc-wind/ui/app.js — the page controller of the Components and Cladding Wind app (window.CWApp), as shared/shoring-app.js: the page shell, the Project tab, the
+   pressures column and the splitter, laid out as the Steel Bridge app (styles: shared/shoring-app.css). Created 2027-01-02. One project P
+   (engine/model.js), autosaved on every change; Undo / Redo = whole-project snapshots (shared/projects.js). The other ui files register their tabs
+   (inTab, outTab) and change the project only through update(). Events: 'project' (another project, or an undo / redo), 'change' (one input
+   changed), 'tab'. res = the design (engine/run.js), worked once per change; null with resErr when it cannot be. */
+(function () {
+  'use strict';
+  const M = window.CWModel, G = window.CWRun, $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = (() => { try { const k = M.KEYS.ui + '.probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
+  const LS = store || { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 };
+  let P = M.newProject(), openName = '', H = null, autoFailed = false, R = null, RE = '', fresh = false;
+  const ui = { itab: 'proj', otab: 'sum', fold: {}, sub: {} };
+  try { Object.assign(ui, JSON.parse((store && store.getItem(M.KEYS.ui)) || '{}')); } catch (e) { /* defaults */ }
+  const saveUi = () => { try { store && store.setItem(M.KEYS.ui, JSON.stringify(ui)); } catch (e) { /* not kept */ } };
+  const subs = {}, on = (ev, fn) => { (subs[ev] || (subs[ev] = [])).push(fn); }, emit = (ev, a) => (subs[ev] || []).forEach(f => { try { f(a); } catch (e) { console.error(e); } });
+  const inTabs = [], outTabs = [];
+  function calc() { if (fresh) return R; fresh = true; try { R = G.run(P); RE = ''; } catch (e) { console.error(e); R = null; RE = e.message || String(e); } return R; }
+  function autosave() {
+    if (!store) return; const ok = M.save(LS, P);
+    if (!ok && !autoFailed) notice('Autosave failed: this browser\'s storage is full or blocked. Use Save or Export JSON to keep the project.', 'err');
+    autoFailed = !ok; $('saveState').textContent = ok ? '' : '· autosave off';
+  }
+  function setOpen(n) { openName = n || ''; try { store && store.setItem(M.KEYS.open, openName); } catch (e) { /* not kept */ } }
+  let barT = null; const bar = () => { clearTimeout(barT); barT = setTimeout(() => { if (api.pb) api.pb.refresh(); }, 60); };
+  const byline = () => { $('byCode').textContent = `${M.CODE[P.ed]}, Chapters 26 and 30`; };
+  function changed(ev, a) { fresh = false; autosave(); byline(); emit(ev, a); refresh(); bar(); }
+  function update(fn, k) { if (fn) fn(P); if (H) H.record(); changed('change', { kind: k || 'any' }); }
+  function loadProject(p, name) { P = M.normalize(p); setOpen(name); if (H) H.reset(); changed('project'); }
+  function refresh() { const t = outTabs.find(x => x.id === ui.otab); if (t && t.show) t.show(); }
+  function notice(html, k, o) {
+    o = o || {}; const n = document.createElement('div'); n.className = 'notice' + (k ? ' ' + k : ''); if (o.id) { const old = $(o.id); if (old) old.remove(); n.id = o.id; }
+    n.innerHTML = `<div>${html}</div><div class="nBtns"><button type="button">Close</button></div>`; n.querySelector('button').onclick = () => n.remove(); $('notices').appendChild(n); return n;
+  }
+  const inTab = t => inTabs.push(t), outTab = t => outTabs.push(t);
+  const pickTab = (L, id, bar0, bk, host, pk) => { document.querySelectorAll(`${bar0} [data-${bk}]`).forEach(b => b.setAttribute('aria-selected', String(b.dataset[bk] === id))); document.querySelectorAll(`${host} [data-${pk}]`).forEach(p => { p.hidden = p.dataset[pk] !== id; }); };
+  function showITab(id) { if (!inTabs.some(t => t.id === id)) id = inTabs[0].id; ui.itab = id; saveUi(); pickTab(inTabs, id, '#inTabs', 'itab', '#inPanes', 'pane'); $('inputPanel').scrollTop = 0; }
+  function showOTab(id) { if (!outTabs.some(t => t.id === id)) id = outTabs[0].id; const other = ui.otab !== id; ui.otab = id; saveUi(); pickTab(outTabs, id, '#tabBar', 'otab', '#out', 'opane'); if (other) $('out').scrollTop = 0; refresh(); emit('tab', id); }
+  /* go(tab, step): an output tab at one of its worked steps */
+  function go(tab, step) {
+    showOTab(tab); if (!step) return; const li = $('st-' + step); if (!li) return;
+    document.querySelectorAll('.steps li.hit').forEach(x => x.classList.remove('hit')); li.classList.add('hit'); li.scrollIntoView({ block: 'center' });
+  }
+  const link = k => `out|${window.CWReport.tabOf(k)}|${k}`;   // where a step is worked
+
+  /* ---------- the page ---------- */
+  function shell() {
+    $('app').innerHTML = `<header id="hdr"><div class="titleRow"><div><h1>${esc(M.NAME)}</h1><div class="byline"><span id="byCode"></span> <span id="saveState" aria-live="polite"></span></div><a class="allToolsLink" href="../../tools.html" title="Open the list of all tools">&larr; All tools</a></div>
+      <div id="hdrBtns"><span id="hdrUR"><button type="button" id="bUndo" title="Undo the last input change (Ctrl+Z)" disabled>Undo</button><button type="button" id="bRedo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>Redo</button><button type="button" id="bGear" title="Factors" aria-label="Factors">&#9881;</button></span><input type="file" id="fImport" accept=".json,application/json" hidden></div></div></header>
+      <div id="main"><aside id="dash" aria-label="Pressures"></aside><aside id="inputPanel" aria-label="Inputs"><div class="inTabs" role="tablist" id="inTabs"></div><div id="inPanes"></div></aside>
+      <div id="split" role="separator" aria-orientation="vertical" aria-label="Width of the input and output panels" tabindex="0" title="Drag to change the width of the panels; double-click to reset"></div>
+      <main id="outputPanel"><div id="tabBar" role="tablist"></div><div id="issues" role="alert"></div><div id="notices" role="status" aria-live="polite"></div><div id="out"></div></main></div>
+      <footer id="appFoot"><span>Units: ft, mph, psf</span><span>Design aid — independent verification by a licensed engineer required</span></footer>`;
+    $('bGear').onclick = () => showITab('crit');
+  }
+  function start() {
+    shell(); const L0 = M.load(LS); P = L0.project; try { openName = (store && store.getItem(M.KEYS.open)) || ''; } catch (e) { openName = ''; }
+    if (L0.unreadable) notice(`The project autosaved in this browser could not be read, so a new one is open. The old text is kept in this browser under ${M.KEYS.unreadable}.`, 'warn');
+    const mk = (t, b0, host, bk, pk, show) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset[bk] = t.id; b.textContent = t.label; b.onclick = () => show(t.id); b0.appendChild(b); const p = document.createElement('div'); p.dataset[pk] = t.id; p.setAttribute('role', 'tabpanel'); p.hidden = true; host.appendChild(p); t.el = p; };
+    inTabs.forEach(t => mk(t, $('inTabs'), $('inPanes'), 'itab', 'pane', showITab)); outTabs.forEach(t => mk(t, $('tabBar'), $('out'), 'otab', 'opane', showOTab)); inTabs.concat(outTabs).forEach(t => t.build && t.build(t.el));
+    if (window.SharedProjects) { H = window.SharedProjects.history({ get: () => M.inputsText(P), set: t => { P = M.normalize(JSON.parse(t)); changed('project'); } }); if (window.SharedProjectsUI) window.SharedProjectsUI.undoRedo(H, { undo: $('bUndo'), redo: $('bRedo') }); }
+    document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); const [k, id, st] = a.dataset.go.split('|'); if (k === 'in') showITab(id); else go(id, st); });
+    byline(); emit('ready'); showITab(ui.itab); emit('project'); showOTab(ui.otab); if (H) H.reset();
+    if (window.SharedPopout) { window.SharedPopout.tabs({ bar: $('tabBar'), tab: 'button[data-otab]', key: b => b.dataset.otab }); window.SharedPopout.init({ tool: M.NAME, keys: [M.KEYS.current], hide: '#hdr,#appFoot,#inputPanel,#dash,#split', banner: { before: $('main') } }); }
+  }
+  const api = { start, on, emit, update, loadProject, notice, inTab, outTab, showITab, showOTab, go, link, refresh, esc, $, saveUi, setOpen, pb: null, M,
+    get P() { return P; }, get res() { return calc(); }, get resErr() { return RE; }, get ui() { return ui; }, get openName() { return openName; }, get LS() { return LS; }, get store() { return store; } };
+  window.CWApp = api;
+
+  /* ---------- the Project tab: "Save and open" (shared/projects-ui.js projectBar, with cloud sync), title block, notes ---------- */
+  const TB = [['name', 'Project'], ['number', 'Project no.'], ['location', 'Location'], ['client', 'Client / owner'], ['by', 'Prepared by'], ['checker', 'Checked by'], ['date', 'Date'], ['rev', 'Revision']]; let el = null;
+  /* the saved-project list and its Cloud sync (the home page repeats them: shared/project-registry.js) */
+  const LIST = { key: 'ccwind.projects.v1', cloud: { tool: 'cc-wind', label: 'Components and Cladding Wind', space: 1, toFile: i => M.toFile(i), fromFile: f => M.fromFile(f).project } };
+  function exportJSON(name) { window.SharedProjectsUI.download(String(name || P.title.name || 'cc-wind').replace(/[^\w.-]+/g, '_') + '.cc-wind.json', JSON.stringify(M.toFile(P), null, 1)); }
+  function onImport(e) {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader();
+    r.onload = () => { let q; try { q = M.fromFile(JSON.parse(String(r.result))); } catch (x) { notice('Import JSON: ' + esc(x.message) + '. Nothing was changed.', 'err'); return; } loadProject(q.project, ''); notice(`Imported "${esc(f.name)}".`); }; r.readAsText(f);
+  }
+  function fill() { if (!el) return; TB.forEach(([k]) => { const i = el.querySelector('#tb_' + k); if (document.activeElement !== i) i.value = P.title[k] || ''; }); const n = el.querySelector('#prjNotes'); if (document.activeElement !== n) n.value = P.notes || ''; }
+  inTab({ id: 'proj', label: 'Project', build: p => {
+    el = p; p.innerHTML = `<div class="sec"><div class="secHead">Save and open</div><div class="secBody" id="pbHost"></div></div>
+      <div class="sec"><div class="secHead">Title block</div><div class="secBody">${TB.map(([k, l]) => `<div class="fRow"><label for="tb_${k}" style="min-width:110px">${l}</label><input type="text" id="tb_${k}" data-tb="${k}"></div>`).join('')}</div></div>
+      <div class="sec"><div class="secHead">Notes</div><div class="secBody"><textarea id="prjNotes" aria-label="Project notes"></textarea><p class="note">Printed in the Report.</p></div></div>`;
+    p.addEventListener('change', e => { const t = e.target; if (t.dataset.tb) update(q => { q.title[t.dataset.tb] = t.value; }, 'title'); else if (t.id === 'prjNotes') update(q => { q.notes = t.value; }, 'notes'); }); $('fImport').addEventListener('change', onImport);
+  } });
+  on('project', fill);
+  on('ready', () => {
+    const SP = window.SharedProjects, UI = window.SharedProjectsUI; if (!SP || !UI) return; const ms = SP.mapStore(LS, LIST.key, { time: i => i && i.savedAt || null, sort: 'saved' });
+    const cloud = store && window.SharedGitHubSync ? { cloud: LIST.cloud } : {};
+    api.pb = UI.projectBar(Object.assign({ store: ms, storage: LS, label: M.NAME, id: 'cwLibDlg', omit: ['savedAt'], askUnsaved: 'always', getState: () => P, save: n => { const it = M.copy(P); it.savedAt = new Date().toISOString(); const r = ms.save(n, it); if (r.ok) setOpen(n); return r; },
+      open: n => { const it = ms.get(n); if (!it) return false; loadProject(it, n); return true; }, current: () => openName, setCurrent: n => setOpen(n), displayName: () => P.title.name, newProject: () => loadProject(M.newProject(), ''), exportFile: n => exportJSON(n), importFile: () => $('fImport').click(),
+      header: $('hdrBtns'), chipBefore: $('hdrUR'), card: true, headerSave: false, chipClick: () => { showITab('proj'); const c = api.pb && api.pb.el.card; if (c && c.isConnected) c.scrollIntoView({ block: 'nearest' }); }, chipHint: 'the Project tab (Save and open)' }, cloud));
+    api.pb.mount($('pbHost'));
+  });
+
+  /* ---------- the pressures column and the splitter (as apps/steel-bridge/ui/dash.js) ---------- */
+  const sg = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
+  function dash() {
+    const r = calc(); $('issues').innerHTML = r && r.issues.length ? `<div class="alert err"><b>Nothing is worked until these inputs are right.</b> ${r.issues.map(esc).join(' ')}</div>` : '';
+    const d = $('dash'), coll = !!ui.coll; document.body.classList.toggle('dashColl', coll); const head = `<div class="dHead"><button type="button" id="dashT" aria-expanded="${!coll}" title="${coll ? 'Show' : 'Shrink'} the pressures">${coll ? '»' : '«'}</button><h2>Pressures, psf</h2></div>`;
+    if (!r) { d.innerHTML = head + `<div class="dBody"><div class="alert err">Not worked: ${esc(RE)}</div></div>`; return; } const v = G.verdict(r), nm = window.CWDraw.nameOf, chip = (k, t, x, c, tip) => `<a href="#" class="dChip${c || ''}" data-go="${k}" title="${esc(tip || t)}"><span class="dNm">${esc(t)}</span><span class="dVal">${x}</span></a>`;
+    d.innerHTML = head + `<div class="dBody"><div class="verd ${v.c}" style="font-size:9pt;padding:5px 8px">${esc(v.t)}</div>${r.C.map(q => `<div class="dGrp">${esc(nm(q))}</div>` + (q.err ? chip('in|comp', 'Not worked', '', ' st-open', q.err) : q.kind === 'fin' ? chip(link(q.pos.kp), 'Net, either way', '±' + q.pos.pos.toFixed(1), '', q.pos.t) : chip(link(q.pos.kp), q.kind === 'par' ? 'Toward the roof' : 'Toward', sg(q.pos.pos), '', q.pos.t) + chip(link(q.neg.kn), q.kind === 'par' ? 'Outward' : 'Away', sg(q.neg.neg), '', q.neg.t))).join('')}<p class="note">Strength level, load factor 1.0 on W. Click a pressure to see it worked.</p></div>`;
+  }
+  function split() {
+    const s = $('split'), m = $('main'), ip = $('inputPanel'), set = v => { ui.split = v; if (v) m.style.setProperty('--gsIn', v.toFixed(4)); else m.style.removeProperty('--gsIn'); }; if (ui.split > 0.1 && ui.split < 0.8) set(ui.split);
+    const base = () => { const d = $('dash'), w = getComputedStyle(d).display === 'none' ? 0 : d.offsetWidth; return m.clientWidth - w; }, px = w => set(Math.min(Math.max(w, 300), Math.max(300, base() - 480)) / base()); let g = null;
+    s.addEventListener('pointerdown', e => { g = { x: e.clientX, w: ip.offsetWidth }; s.setPointerCapture(e.pointerId); s.classList.add('drag'); e.preventDefault(); }); s.addEventListener('pointermove', e => { if (g) px(g.w + e.clientX - g.x); });
+    const end = () => { if (!g) return; g = null; s.classList.remove('drag'); saveUi(); window.dispatchEvent(new Event('resize')); }; s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
+    s.addEventListener('dblclick', () => { set(0); saveUi(); }); s.addEventListener('keydown', e => { const k = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (k) { px(ip.offsetWidth + k); saveUi(); e.preventDefault(); } });
+  }
+  on('ready', () => { split(); $('dash').addEventListener('click', e => { if (e.target.id === 'dashT') { ui.coll = !ui.coll; saveUi(); dash(); } }); }); on('project', dash); on('change', dash);
+})();

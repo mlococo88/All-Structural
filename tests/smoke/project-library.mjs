@@ -273,6 +273,12 @@ export const TOOLS = {
     ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.CCApp && window.CCApp.pb, null, { timeout: 60000 }),
     save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
   },
+  ccwind: {
+    // Components and Cladding Wind (apps/cc-wind, 2027-01-02): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/cc-wind.mjs.
+    file: 'apps/cc-wind/index.html', list: 'ccwind.projects.v1', auto: 'ccwind.project.current', noRun: true,
+    ready: p => p.waitForFunction(() => document.querySelector('[data-sp=chip]') && window.CWApp && window.CWApp.pb, null, { timeout: 60000 }),
+    save: async (p, name) => { await stdSave(p, name); await p.waitForTimeout(300); },
+  },
   shsheet: {
     // Sheet Pile Wall Design (apps/sheet-pile-wall, 2026-12-31): used by home-projects.mjs and home-sync.mjs; its own smoke is tests/smoke/shoring-walls.mjs.
     file: 'apps/sheet-pile-wall/index.html', list: 'spwall.projects.v1', auto: 'spwall.project.current', noRun: true,

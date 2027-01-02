@@ -119,7 +119,11 @@
     // Concrete Column Design (apps/concrete-column, 2027-01-01): its mapStore over concretecolumn.projects.v1 (newest first by savedAt); toFile = its
     // own engine/model.js toFile; def: the file with its ctx.cloud
     { tool: 'concrete-column', label: 'Concrete Column Design', name: 'Concrete Column Design', href: 'apps/concrete-column/index.html', def: 'apps/concrete-column/ui/app.js',
-      key: 'concretecolumn.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'concrete-column.project', version: 1, project: i }) }
+      key: 'concretecolumn.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'concrete-column.project', version: 1, project: i }) },
+    // Components and Cladding Wind (apps/cc-wind, 2027-01-02): its mapStore over ccwind.projects.v1 (newest first by savedAt); toFile = its own
+    // engine/model.js toFile; def: the file with its ctx.cloud
+    { tool: 'cc-wind', label: 'Components and Cladding Wind', name: 'Components and Cladding Wind', href: 'apps/cc-wind/index.html', def: 'apps/cc-wind/ui/app.js',
+      key: 'ccwind.projects.v1', time: i => i && i.savedAt || null, sort: 'saved', space: 1, toFile: i => ({ format: 'cc-wind.project', version: 1, project: i }) }
   ];
   /* sbd2View(storage): apps/steel-bridge's list (engine/library.js: sbd2.lib.index { schema: 'sbd2.library', items: [{ id, name, saved,
      size }] } + one key sbd2.lib.p.<id> per item, holding the Export JSON text) by name, as the app's own sync (index.html ghStore) sees
