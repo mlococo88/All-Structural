@@ -16,7 +16,7 @@ Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-c
 ### Where and what
 - **`engine/rebar.js` (new, `window.CCRebar`):** one source for the true shape of every bar and tie. `set(r)` one set of ties, `bars(r)` the vertical bars, `helix(r)` the spiral, `levels(r)` and `outer(r)` the heights of the ties, `stub(r)` the concrete drawn above and below. Each path is the centerline of a bar, with its length `L`. `index.html` loads it before `engine/drawings.js`.
 - **`engine/drawings.js`:** `strip`, `leg` and `cut` draw a bar from the side, a level tie and a cut bar, filled and outlined at their diameters. `section` and `elevation` use them from far to near, so that nearer steel hides what is behind it. New layer `CC-REBAR-FILL`; in the preview the lines of the bars and ties are 0.35 times as wide. `figState` shows the outer tie, and the bars at their diameters. `held`, `ended`, `pitch`, `levels` and `height` moved to `rebar.js`, unchanged.
-- **Labels of the elevation:** each tie spacing now points at a tie with that spacing. The spacing over a lap or at mechanical splices has its own label.
+- **Labels of the elevation:** each tie spacing now points at a tie with that spacing. The spacing over a lap or at mechanical splices has its own label. `leads` keeps the labels clear of each other and swaps two whose leaders would cross.
 - **`ui/view3d.js`, `column(r)`:** tubes along the same paths, with ribs (a texture drawn on a canvas, no file). Epoxy-coated bars are green. The blocks at the ends are as large as the bars need.
 - **`shared/dxf.js`:** two options, see `fixlog/shared-dxf.md`.
 - **`engine/notes.js` `drawings`, `report/builders.js` part `rf`:** how the bars are drawn, on the Drawings tab and in the report.
@@ -55,7 +55,7 @@ Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-c
 
 ### How verified
 - Every step and every check of 36 kinds of project through the engine of `main` and this one: 2,898 steps and 718 checks, all the same.
-- `tests/engine/concrete-column-app.test.mjs`, "the bars and ties are drawn true to size": the lengths above, the bends, the cover, no bar or tie running through another, the ends inside the concrete, and each spacing label at a tie with that spacing, for all 36.
+- `tests/engine/concrete-column-app.test.mjs`, "the bars and ties are drawn true to size": the lengths above, the bends, the cover, no bar or tie running through another, the ends inside the concrete, each spacing label at a tie with that spacing, and no two leaders crossing, for all 36.
 - `tests/smoke/concrete-column.mjs`: ribbed bars in the 3D view. The 225 choices now run from the four starts side by side, with a pause after each. In one piece the page grew to 3 to 4 GB and the test took minutes, also with the old drawings. The choices and what is checked after each are the same.
 
 ### Saved data

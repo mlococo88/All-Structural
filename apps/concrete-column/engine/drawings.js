@@ -9,8 +9,13 @@
   const SC = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 120, 180, 240], scName = k => ({ 1: 'FULL SIZE', 2: '6" = 1\'-0"', 4: '3" = 1\'-0"', 8: '1 1/2" = 1\'-0"', 12: '1" = 1\'-0"', 16: '3/4" = 1\'-0"', 24: '1/2" = 1\'-0"', 32: '3/8" = 1\'-0"', 48: '1/4" = 1\'-0"', 64: '3/16" = 1\'-0"', 96: '1/8" = 1\'-0"' }[k] || `1" = ${k / 12}'-0"`);
   const newD = () => S().drawing({ prefix: 'CC-', fmt: S().fmtFtIn }), layers = D => ({ con: D.layer('CONCRETE', 4), bar: D.layer('BARS', 1, null, 0.35), tie: D.layer('TIES', 3, null, 0.35), dim: D.layer('DIM', 2), txt: D.layer('TEXT', 7), sheet: D.layer('SHEET', 7), fill: D.layer('REBAR-FILL', 9) });
   function lead(D, L, x, y, tx, ty, s, j) { const h = D.h, ls = Array.isArray(s) ? s : [s]; ls.forEach((t, i) => D.text(L.txt, tx, ty - i * 1.5 * h, h, t, j || 0)); D.line(L.dim, tx + (j === 2 ? 0.5 : -0.5) * h, ty + 0.4 * h, x, y); D.circle(L.dim, x, y, 0.25 * h); }
-  /* labels at the right, [x, y] the point, ty the height wanted: from the top down, each one clear of the one above */
-  function leads(D, L, T, list) { const h = D.h; let top = Infinity; list.sort((a, b) => b[2] - a[2]).forEach(([x, y, ty, s]) => { const t = Math.min(ty, top); lead(D, L, x, y, T, t, s); top = t - (1.5 * s.length + 0.8) * h; }); }
+  /* labels at the right, [x, y] the point, ty the height wanted: from the top down, each one clear of the one above. Two whose leaders would cross change places */
+  function leads(D, L, T, list) {
+    const h = D.h, Q = list.slice().sort((a, b) => b[2] - a[2]), at = () => { let top = Infinity; return Q.map(([, , ty, s]) => { const t = Math.min(ty, top); top = t - (1.5 * s.length + 0.8) * h; return t; }); };
+    const cross = (a, ta, b, tb) => { const X = T - 0.5 * h, x = Math.max(a[0], b[0]), y = (q, t) => q[1] + (t + 0.4 * h - q[1]) * (x - q[0]) / (X - q[0]); return (y(a, ta) - y(b, tb)) * (ta - tb) < 0; };
+    for (let n = 0; n < 20; n++) { const t = at(); let hit = null; Q.forEach((a, i) => Q.forEach((b, j) => { if (!hit && j > i && cross(a, t[i], b, t[j])) hit = [i, j]; })); if (!hit) break; const [i, j] = hit, a = Q[i], b = Q[j]; Q[i] = [b[0], b[1], a[2], b[3]]; Q[j] = [a[0], a[1], b[2], a[3]]; }
+    at().forEach((t, i) => lead(D, L, Q[i][0], Q[i][1], T, t, Q[i][3]));
+  }
   const title = (D, L, x, y, t) => { D.text(L.txt, x, y, 1.5 * D.h, t, 1); D.text(L.txt, x, y - 1.8 * D.h, D.h, 'SCALE: ' + scName(D.k), 1); }, tieName = P => (P.tie.type === 'spiral' ? 'SPIRAL' : P.seis.on ? 'HOOPS' : 'TIES'), RB = () => window.CCRebar, height = P => RB().height(P), sizeText = S0 => (S0.round ? `${q2(S0.D)}" DIAMETER` : `${q2(S0.b)}" x ${q2(S0.h)}"`), barsText = r => `${r.S.n} - #${r.P.bars.size}`;
   /* ---------- steel drawn to scale ----------
      Each piece is filled (opaque SOLIDs; the preview draws them as one shape) and outlined, in order, so that a bar in front hides what is behind it.
