@@ -14,12 +14,12 @@ Open items, decisions for the engineer and notes from other chats for `apps/conc
 
 - Check one design by hand or against spColumn before relying on the app. The home page says "in development" until then.
 - **ACI 318-19 Chapter 18:** compare the list of clauses on the Seismic tab with your copy of the code. The rules were not read from the printed text, only compared with secondary sources. Most useful to check: 18.14.3.2(b) and (c) (spacing of 5d_b for Grade 80, half of Table 18.7.5.4), 18.4.4 and 18.7.4.3.
-- Open the DXF in AutoCAD or MicroStation: layers, text sizes and scale.
+- Open the DXF in AutoCAD or MicroStation: layers, text sizes and scale, and the filled bars and ties (layer CC-REBAR-FILL can be turned off).
 - The factors start at the values of each code. The values for your owner go on the Factors tab.
 
 ## Open
 
-- **Not covered (stated in the app):** the shear strength of the joints (ACI 18.8.4, AASHTO 5.11.4.3), compression lap splices, the displacement method of the AASHTO Guide Specifications, the change of axial load from the overturning of a bent, torsion, bundled bars, prestress, hollow or irregular sections, walls, creep and shrinkage, fire, loads along the height of the column.
+- **Not covered (stated in the app):** the shear strength of the joints (ACI 18.8.4, AASHTO 5.11.4.3), compression lap splices, the ties that hold the offset bends at a lap (ACI 10.7.6.4), the displacement method of the AASHTO Guide Specifications, the change of axial load from the overturning of a bent, torsion, bundled bars, prestress, hollow or irregular sections, walls, creep and shrinkage, fire, loads along the height of the column.
 - **Commercial programs also have** irregular sections, moment-curvature, and a batch of several columns. Not in this app.
 - **Load combinations:** the ACI factor 1.2 on fluid, earth and self-straining loads is not worked. The AASHTO set leaves out Strength II, Extreme Event III and IV, fatigue, water, ice, earth pressure and settlement. They can be entered as factored loads.
 - **Loads from other tools:** those of Bridge Substructure Loading are not read, and the base reactions are not sent to Spread Footing (HANDOFF.md).

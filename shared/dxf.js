@@ -18,15 +18,17 @@
    API
      SharedDxf.drawing({ prefix }) -> D
        D.h, D.k                text height and drawing scale factor used by the next text / dimension / linetype (set them per view)
-       D.layer(name, color, lt) -> the layer name (prefix + name, upper case); color = AutoCAD color index (1 red, 2 yellow, 3 green,
-                               4 cyan, 5 blue, 6 magenta, 7 white/black, 8, 9 grays, 30 orange)
+       D.layer(name, color, lt, w) -> the layer name (prefix + name, upper case); color = AutoCAD color index (1 red, 2 yellow, 3 green,
+                               4 cyan, 5 blue, 6 magenta, 7 white/black, 8, 9 grays, 30 orange); w (2027-01-02, opt-in, default 1): the width of the layer's
+                               lines in the preview and the prints, as a part of the usual width (not in the DXF: R12 has no line weights; not with opt.pen)
        D.ltype(base)           -> a linetype name for base 'CENTER' | 'HIDDEN' | 'DASHED' | 'PHANTOM' scaled to D.k ('CENTER_96')
        D.line(l, x1, y1, x2, y2, lt), D.pline(l, pts, closed, lt), D.rect(l, x1, y1, x2, y2, lt), D.circle(l, x, y, r),
        D.arc(l, x, y, r, a0, a1)  (counterclockwise from a0 to a1, degrees)
        D.solid(l, pts)         a filled triangle or quadrilateral (3 or 4 corners in polygon order), in the layer's colour: DXF SOLID (added 2026-10-31,
                                Steel Bridge stiffener tab: ratio colours as solid fills instead of hatching); the SVG preview draws every solid
                                behind the other entities, translucent (opt.fill, default 0.4 opacity), so lines and text on top stay readable
-       D.solid(l, pts, { opaque: true })  (LDRA, 2026-12-02) an arrowhead: the same SOLID in the DXF; the preview draws it opaque, in order
+       D.solid(l, pts, { opaque: true })  (LDRA, 2026-12-02) an arrowhead: the same SOLID in the DXF; the preview draws it opaque, in order.
+                               With poly or noPreview (2027-01-02, as for the background entities below): a filled shape of several SOLIDs, drawn as one polygon
        background entities (SFIL, 2026-12-02; opt-in, Steel Bridge section fills): o = { bg: true, opacity, color, poly, noPreview } as the last
                                argument of D.solid(l, pts, o), D.pline(l, pts, closed, lt, o), D.circle(l, x, y, r, o): the DXF entity is the same
                                (the caller puts it before the entities it is to be behind); the preview draws every bg entity first, in its order,
@@ -156,7 +158,7 @@
     const D = { E: [], L: {}, lt: {}, ds: {}, px: opt.prefix || '', h: 1, k: 1, fmt: opt.fmt || fmtFtIn, close: !!opt.close };
     if (opt.dimArrows) D.dimArrows = true;
     if (opt.font) D.font = String(opt.font);   // MDSTY (2026-12-10): the STANDARD text style's font file (opt-in, e.g. 'romans'; default 'txt' as before)   // LDRA (2026-12-02): filled arrowheads on the dimensions instead of ticks (opt-in; default off: ticks as before)
-    D.layer = (n, color, lt) => { const nm = (D.px + n).toUpperCase(); if (!D.L[nm]) D.L[nm] = { color: color == null ? 7 : color, lt: lt || 'CONTINUOUS' }; return nm; };
+    D.layer = (n, color, lt, w) => { const nm = (D.px + n).toUpperCase(); if (!D.L[nm]) { D.L[nm] = { color: color == null ? 7 : color, lt: lt || 'CONTINUOUS' }; if (w > 0) D.L[nm].w = w; } return nm; };
     D.ltype = base => { const b = String(base || 'CONTINUOUS').toUpperCase(); if (!BASE_LT[b] || b === 'CONTINUOUS') return 'CONTINUOUS';
       const nm = `${b}_${num(D.k).replace('.', 'P')}`; if (!D.lt[nm]) D.lt[nm] = BASE_LT[b].map(v => v * D.k * 0.4); return nm; };
     const dstyle = () => { const nm = `SD${D.dimArrows ? 'A' : ''}${num(D.k).replace('.', 'P')}`; if (!D.ds[nm]) D.ds[nm] = D.dimArrows ? { k: D.k, t: D.h / D.k, a: 0.75 * D.h / D.k } : { k: D.k, t: D.h / D.k }; return nm; };
@@ -166,7 +168,7 @@
     D.rect = (l, x1, y1, x2, y2, lt) => D.pline(l, [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], true, lt);
     D.circle = (l, x, y, r, o) => { D.E.push(bgOf({ t: 'CIRCLE', l, r, pts: [[x, y]] }, o)); };
     D.arc = (l, x, y, r, a0, a1) => { D.E.push({ t: 'ARC', l, r, a0, a1, pts: [[x, y]] }); };
-    D.solid = (l, pts, o) => { if (pts.length < 3 || pts.length > 4) throw new Error('SharedDxf solid: 3 or 4 corners'); const e = { t: 'SOLID', l, pts: pts.map(p => [p[0], p[1]]) }; if (o && o.opaque) e.op = 1; D.E.push(bgOf(e, o)); };   // LDRA: o.opaque (an arrowhead): the preview draws it opaque, in the entity order
+    D.solid = (l, pts, o) => { if (pts.length < 3 || pts.length > 4) throw new Error('SharedDxf solid: 3 or 4 corners'); const e = { t: 'SOLID', l, pts: pts.map(p => [p[0], p[1]]) }; if (o && o.opaque) { e.op = 1; if (!o.bg) { if (o.poly) e.pp = o.poly.map(p => [p[0], p[1]]); if (o.noPreview) e.np = 1; } } D.E.push(bgOf(e, o)); };   // LDRA: o.opaque (an arrowhead): the preview draws it opaque, in the entity order
     D.text = (l, x, y, hh, s, j, rot) => { D.E.push({ t: 'TEXT', l, hh, s: str(s), j: j || 0, rot: rot || 0, pts: [[x, y]] }); };
     D.dim = (l, p1, p2, b, ang, txt) => {
       ang = ang || 0; const u = [Math.cos(ang * Math.PI / 180), Math.sin(ang * Math.PI / 180)], pr = p => { const d = (p[0] - b[0]) * u[0] + (p[1] - b[1]) * u[1]; return [b[0] + u[0] * d, b[1] + u[1] * d]; };
@@ -276,7 +278,7 @@
     const PN = opt.pen, lwOf = l => { const c = (D.L[l] || {}).color, v = PN.lw && PN.lw(l, c); return (v != null ? v : PEN_LW[c] != null ? PEN_LW[c] : 0.007) * (PN.k || 1); };
     const colF = l => ACI[(D.L[l] || {}).color] || ACI[7], col = l => PN ? '#000' : colF(l), esc0 = s => String(s).replace(/\\U\+([0-9A-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%d/g, '°').replace(/%%c/g, 'Ø').replace(/%%p/g, '±').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const esc = PN ? s => esc0(s).replace(/(^|[^A-Za-z0-9])CL(?![A-Za-z0-9])/g, '$1\u2104') : esc0;
-    const swOf = l => PN ? lwOf(l) : sw;
+    const swOf = l => PN ? lwOf(l) : sw * ((D.L[l] || {}).w || 1);
     const dash = lt => { if (!lt || lt === 'CONTINUOUS') return ''; const p = D.lt[lt] || BASE_LT[lt.split('_')[0]] || []; return p.length ? ` stroke-dasharray="${p.map(v => +Math.max(Math.abs(v), sw).toFixed(3)).join(' ')}"` : ''; };
     const anc = j => j === 1 ? ' text-anchor="middle"' : j === 2 ? ' text-anchor="end"' : '';
     const txt = (e, c) => `<text x="${X(e.pts[0][0])}" y="${Y(e.pts[0][1])}" font-size="${+e.hh.toFixed(3)}" fill="${c}"${anc(e.j)}${e.rot ? ` transform="rotate(${+(-e.rot).toFixed(3)} ${X(e.pts[0][0])} ${Y(e.pts[0][1])})"` : ''}>${esc(e.s)}</text>`;
@@ -290,7 +292,7 @@
         else if (e.t === 'PL') fills.push(`<${e.closed ? 'polygon' : 'polyline'} points="${pts(e.pts)}" ${st}/>`);
         else if (e.t === 'LINE') fills.push(`<line x1="${X(e.pts[0][0])}" y1="${Y(e.pts[0][1])}" x2="${X(e.pts[1][0])}" y2="${Y(e.pts[1][1])}" ${st}/>`);
         continue; }
-      if (e.t === 'SOLID' && e.op) parts.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" stroke="none"/>`);   // LDRA: an arrowhead, opaque, in order
+      if (e.t === 'SOLID' && e.op) { if (!e.np) parts.push(`<polygon points="${pts(e.pp || e.pts)}" fill="${c}" stroke="none"/>`); }   // LDRA: an arrowhead, opaque, in order
       else if (e.t === 'SOLID') fills.push(`<polygon points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" fill="${c}" fill-opacity="${fo}" stroke="none"/>`);   // behind everything
       else if (e.t === 'LINE') parts.push(`<line x1="${X(e.pts[0][0])}" y1="${Y(e.pts[0][1])}" x2="${X(e.pts[1][0])}" y2="${Y(e.pts[1][1])}" ${st}/>`);
       else if (e.t === 'PL') parts.push(`<${e.closed ? 'polygon' : 'polyline'} points="${e.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ')}" ${st}/>`);

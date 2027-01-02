@@ -287,3 +287,13 @@ No engineering value changes. Engineer's decision (2026-11-30): the bridge drawi
 - **Tools that load it:** Base Plate & Anchor, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall, Section Property Calculator, Spread Footing, Abutment, Crane Pick, PS Bridge, Steel Bridge.
 - **Check case:** Spread Footing, Drawings: sheet 1 of 8 shows +, −, Fit, ▲ (off), ▼; ▼ shows sheet 2, ▲ sheet 1; sheet 8: ▼ off.
 - **How verified:** `tests/smoke/drawings-nav.mjs` (new, 11 tools), `tests/smoke/steel-bridge-drawings-nav.mjs` (unchanged, passes). `tests/smoke/list-input.mjs` (Base Plate part) leaves the two arrows out of the page text it compares with its baseline; every other character, the results and the saved data are identical.
+
+## 2027-01-02 — PR: claude/vigilant-einstein-743j6x — opt-in line width of a layer, and a filled shape of several opaque solids   [display only; no result changes]
+- **Why (engineer, 2027-01-02):** the reinforcement of Concrete Column Design, to scale. At the usual width the outline of a #4 tie was as wide as the tie, and a bar built of several solids showed seams in the preview.
+- **Where / after (shared/dxf.js):**
+  - `D.layer(name, color, lt, w)`: `w` (default 1) is kept as `D.L[nm].w`. In `toSVG`: before `const swOf = l => PN ? lwOf(l) : sw;`, after `const swOf = l => PN ? lwOf(l) : sw * ((D.L[l] || {}).w || 1);`. Not in the DXF (R12 has no line weights), and not with `opt.pen`.
+  - `D.solid(l, pts, { opaque: true, poly })` and `{ opaque: true, noPreview: true }`, as the background entities already had: the preview draws the first as the polygon `poly` (`e.pp`) and leaves the others out (`e.np`). The DXF has every SOLID.
+- **Without them** the file and the preview are as before. Only Concrete Column Design passes them (searched in every tool).
+- **Tools that load it:** Base Plate & Anchor, Bridge Geometry, Bridge Substructure Loading, Concrete Beam Capacity, Light Pole and Sign Post, Retaining Wall, Section Property Calculator, Spread Footing, Abutment, Concrete Column, Crane Pick, Drilled Shaft, GRS-IBS, MSE Wall, PS Bridge, Sheet Pile Wall, Soldier Pile Wall, Steel Bridge, Steel Connection.
+- **Check case:** a layer with `w` 0.35: its lines are 0.35 times as wide as those of the other layers, and the DXF is the same text with and without it. Two solids with a `poly` of 6 corners: one polygon of 6 points in the preview, two SOLIDs in the DXF.
+- **How verified:** `tests/engine/dxf-filled.test.mjs` (new), and the engine tests that load the file.
