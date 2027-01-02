@@ -352,7 +352,7 @@ node tests/smoke/drilled-shaft.mjs  # SHOTS=<dir> for screenshots
 # DXF file, both 3D views, 390 px. ~50 s. Engine (published examples, independent programs, hand checks): node tests/engine/run.mjs concrete-column
 node tests/smoke/concrete-column.mjs  # SHOTS=<dir> for screenshots
 # Components and Cladding Wind (apps/cc-wind): every tab, choice and link, a bad value, components added and removed, saving, the DXF file, the 3D
-# view, 390 px. ~30 s. Engine (published examples, hand checks): node tests/engine/run.mjs cc-wind
+# view, 390 px. ~80 s. Engine (published examples, hand checks): node tests/engine/run.mjs cc-wind
 node tests/smoke/cc-wind.mjs        # SHOTS=<dir> for screenshots
 
 # Steel Connection Design (apps/steel-connection): every connection type, tab and link, change of type, copes, pasted loads, fractions, ASD,

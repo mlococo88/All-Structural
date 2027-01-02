@@ -28,7 +28,7 @@
   /* ---------- Summary ---------- */
   function sum(el, r) {
     const V = G.verdict(r);
-    el.innerHTML = `<div class="verd ${V.c}"><b>${esc(V.t)}</b></div>${r.remarks.map(t => `<div class="alert">${subs(t)}</div>`).join('')}` + card('sum', 'Design wind pressures', table(B.table(r)) + '<p class="note">A fin: the net pressure square to the fin, in either direction. A parapet: + is load case A, toward the roof; − is load case B, outward.</p>')
+    el.innerHTML = `<div class="verd ${V.c}"><b>${esc(V.t)}</b></div>${r.remarks.map(t => `<div class="alert">${subs(t)}</div>`).join('')}` + card('sum', 'Design wind pressures', table(B.table(r)) + '<p class="note">A fin: the net pressure square to the fin, in either direction. A parapet: + is load case A, toward the roof; − is load case B, outward. An overhang or a canopy: + is downward, − is upward, both faces together.</p>')
       + card('sum', 'Main values', kv(B.summary(r)[1].items[0].rows)) + r.C.filter(q => q.kind === 'fin' && !q.err).slice(0, 1).map(q => card('sum', DR.nameOf(q), `<div class="fig">${DR.figFin(r, q)}</div>`, { x: `<a href="#" data-go="out|fin|${q.pos.kp}">Worked</a>` })).join('') + card('sum', 'Zones', `<div class="fig">${DR.figZones(r)}</div>`, { x: '<a href="#" data-go="out|dwg">Drawings</a>' }) + card('sum', 'Basis of design', `<ul class="notes">${NT.of(r.P).basis.map(t => `<li>${subs(t)}</li>`).join('')}</ul>`);
   }
   tab('sum', 'Summary', sum);
