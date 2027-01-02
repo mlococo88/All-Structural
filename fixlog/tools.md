@@ -265,3 +265,9 @@
 - **Where:** `tools.html`, after the Concrete Beam Design row (`href="Concrete%20Beam%20Capacity.html"`).
 - **Before:** no row. **After:** a row like the others: link `apps/concrete-column/index.html`, name "Concrete Column Design", hint "ACI or AASHTO, in development", log button `data-log="concrete-column"`, search words "column", "pier", "interaction diagram", "biaxial" and others.
 - **Check case:** type "interaction" in the filter: this tool is listed. Its log button opens `pending/concrete-column.md`.
+
+## 2027-01-02 — [#2338](https://github.com/mlococo88/All-Structural/pull/2338) — Components and Cladding Wind: card for the new app   [navigation only]
+- **Where:** `tools.html`, section "Loads and analysis", after the ASCE 7-16 Load Generator row (anchor `data-log="ASCE7-16 Load Generator"`).
+- **Before:** no row. **After:** a row like the others: link `apps/cc-wind/index.html`, name "Components and Cladding Wind", hint "Fins, walls, roofs, in development", log button `data-log="cc-wind"`, search words "fin", "sunshade", "curtain wall", "parapet" and others.
+- **Check case:** type "sunshade" in the filter: this tool is left. Its log button opens `pending/cc-wind.md`.
+- **How verified:** `tests/smoke/home-page.mjs`, `tests/smoke/home-projects.mjs --tool ccwind`.

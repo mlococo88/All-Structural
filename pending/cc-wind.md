@@ -10,13 +10,13 @@ Open items, decisions for the engineer and notes from other chats for `apps/cc-w
 
 ## Engineer checks and decisions
 
-- **Compare the Coefficients tab with Figs. 30.3-1, 30.3-2A and 30.5-1 (ASCE 7-22: 30.4-1) in your copy before you rely on the app.** The figures could not be read here. See the fix log for which values were found in print and which were not.
+- **Compare the Coefficients tab with Figs. 30.3-1, 30.3-2A and 30.5-1 (ASCE 7-22: 30.4-1) in your copy before you rely on the app.** The figures could not be read here. Two values were not found in print: roof zone 1′ above 100 ft² (−0.9 to −0.4 at 1,000 ft²), and roof zone 3 as zone 2 behind a 3 ft parapet on a building above 60 ft. The fix log has the source of the others.
 - The home page says "in development" until one building is checked by hand.
 - Open the DXF in AutoCAD or MicroStation: layers, text sizes and scale.
 
 ## Open
 
-- **Entered by hand for now (kind "Other"):** gable, hip and monoslope roofs above 7° (above 10° for h over 60 ft), roof overhangs, attached canopies, open buildings, rooftop equipment, solar panels, signs.
+- **Entered by hand for now (kind "Other"):** gable, hip and monoslope roofs above 7° (above 10° for h over 60 ft), roof overhangs, attached canopies, open buildings, rooftop equipment, solar panels, signs. Roofs above 7° and overhangs are the next ones to build in: their curves need the figures of your copy, in both editions. ASCE 7-22 changed them.
 - **Vibration and fatigue of fins** are not worked. The app says so. A check of the natural frequency could be added.
 - **Not covered (stated in the app):** tornado loads of ASCE 7-22 Chapter 32, wind-borne debris, the coefficients that may be used between 60 ft and 90 ft in place of those of tall buildings.
 
