@@ -41,7 +41,7 @@ The figures of ASCE 7 could not be read here. The end values are in `engine/coef
 | Walls, h up to 60 ft | all | Fanella's examples, read from the figure |
 | Walls, h above 60 ft | all (equations) | [guide to ASCE 7-10](https://studylib.net/doc/27879214/wind-loads-guide-to-the-wind-load-provisions-of-asce-7-10) |
 | Flat roof, h up to 60 ft, 10 ft² | all | [GAF guide](https://www.gaf.com/en-us/document-library/documents/installation-instructions-&-guides/guide__a_guide_to_using_asce_716.pdf) |
-| Flat roof, 500 ft², zones 1, 2, 3 | −1.0, −1.4, −1.4 | [windload.solutions](https://windload.solutions/components-cladding-wind-load-calculation-asce-7-pressure-analysis-building-design) |
+| Flat roof, 500 ft², zones 1, 2, 3 | −1.0, −1.4, −1.4, quoted for ASCE 7-22 | [windload.solutions](https://windload.solutions/components-cladding-wind-load-calculation-asce-7-pressure-analysis-building-design), as shown by a search, page not read |
 | Flat roof, zone 1′ from 100 to 1,000 ft², −0.9 to −0.4 | **not the values** | [STRUCTURE](https://www.structuremag.org/article/roofs-of-major-logistic-centers/) says 40 % below ASCE 7-10 (−0.9) at 500 ft² and up to 60 % beyond; this line gives 39 % and 56 % |
 | Roof, h above 60 ft | equations of the three zones | search results, not the pages themselves |
 | Parapet of 3 ft on a building above 60 ft: zone 3 as zone 2 | **no** | from memory |
