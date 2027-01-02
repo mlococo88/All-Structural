@@ -5,6 +5,62 @@ Its page is `apps/concrete-column/index.html`; `engine/` (no DOM), `report/`, `u
 Libraries (already used here, same versions): KaTeX 0.16.9; three.js r128 and OrbitControls 0.128.0, loaded when the 3D view is opened.
 Tests: `node tests/engine/run.mjs concrete-column`; `node tests/smoke/concrete-column.mjs`.
 
+## 2027-01-02 — [#2339](https://github.com/mlococo88/All-Structural/pull/2339) — the reinforcement drawn to scale in the drawings, the figures and the 3D view   [display, and the tie lengths in the quantities; no design result changes]
+
+**Ask:** "Make improvements to the rebar in the drawings and graphics, u want them drawn to scale and as realistic as possible" (engineer, 2027-01-02).
+
+### Problem
+- Ties were single lines with square corners. Vertical bars were lines in the elevation. Hooks, bends, laps and the ends of the bars in the members above and below were not drawn.
+- The tie lengths in the quantities left out the bends (rectangular ties), or the lap and the hooks (round ties).
+
+### Where and what
+- **`engine/rebar.js` (new, `window.CCRebar`):** one source for the true shape of every bar and tie. `set(r)` one set of ties, `bars(r)` the vertical bars, `helix(r)` the spiral, `levels(r)` and `outer(r)` the heights of the ties, `stub(r)` the concrete drawn above and below. Each path is the centerline of a bar, with its length `L`. `index.html` loads it before `engine/drawings.js`.
+- **`engine/drawings.js`:** `strip`, `leg` and `cut` draw a bar from the side, a level tie and a cut bar, filled and outlined at their diameters. `section` and `elevation` use them from far to near, so that nearer steel hides what is behind it. New layer `CC-REBAR-FILL`; in the preview the lines of the bars and ties are 0.35 times as wide. `figState` shows the outer tie, and the bars at their diameters. `held`, `ended`, `pitch`, `levels` and `height` moved to `rebar.js`, unchanged.
+- **Labels of the elevation:** each tie spacing now points at a tie with that spacing. The spacing over a lap or at mechanical splices has its own label. `leads` keeps the labels clear of each other and swaps two whose leaders would cross.
+- **`ui/view3d.js`, `column(r)`:** tubes along the same paths, with ribs (a texture drawn on a canvas, no file). Epoxy-coated bars are green. The blocks at the ends are as large as the bars need.
+- **`shared/dxf.js`:** two options, see `fixlog/shared-dxf.md`.
+- **`engine/notes.js` `drawings`, `report/builders.js` part `rf`:** how the bars are drawn, on the Drawings tab and in the report.
+
+### Governing provisions (for the shapes only; no check uses them)
+| Item | ACI 318-19 | AASHTO LRFD 10th Ed. |
+|---|---|---|
+| Hooks of the vertical bars | Table 25.3.1 | Art. 5.10.2 |
+| Hooks of the ties | Table 25.3.2 | Art. 5.10.2 |
+| Crossties turned end for end | 25.3.5 | — |
+| Round ties: lap of 6 in, hooks around bars | 25.7.2.4 | — |
+| Spiral: 1.5 extra turns at each end | 25.7.3.4 | — |
+| Offset bends at a lap, 1 in 6 | 10.7.4.1 | — |
+
+### Before and after: lengths of the ties in the quantities
+| Project | Mark | Before (in) | After (in) |
+|---|---|---|---|
+| As the app opens (24 × 24 in, #4 ties, cover 1.5 in) | T1, outer tie | 2(20.5 + 20.5) + 2(3) = 88.00 | **89.78** |
+| | T2 and T3, crossties | 20.5 + 2(3) = 26.50 | **28.91** |
+| | All the steel | 755 lb | **766 lb** |
+| Round, 36 in | T1, round tie | 102.10, without the lap | **122.50**, with its lap and hooks |
+| Round, spiral at 3 in | S1 | 5,720 | **5,950**, with the end turns |
+
+### Decisions (each stated in the app, on the Drawings tab and in the report)
+- **Corner bars:** the calculations place them against both legs of the tie. The bend of the tie is wider than the bar, so the drawings show them (1.0 − 0.564)(1 − 1/√2) = 0.13 in closer to the middle each way (#9 in a #4 tie). The calculations are not changed.
+- **Laps:** the upper bar starts against the inside of the lower one and is bent back into line at 1 in 6. The ties near those bends must hold 1.5 times the outward force (ACI 318-19 10.7.6.4). That is not worked.
+- **Hooks in the member below** turn outward, or toward the middle of the column where the seismic rules are those of a special moment frame. Hooks in the member above turn inward. Hooks that would meet are turned a little or set deeper.
+- **Members above and below** are drawn only as large as the ends of the bars need.
+
+### Check case, by hand (24 × 24 in, cover 1.5 in, #4 ties, #9 bars)
+- Side of the tie along its centerline: 24 − 3 − 0.5 = 20.5 in. Inside diameter of the bend 4d_b = 2 in, so 1.25 in to the centerline.
+- **Outer tie:** 4(20.5 − 2.5) + 3(1.25)(π/2) + 2[1.25(3π/4) + 3] = 72.00 + 5.89 + 11.89 = **89.78 in**.
+- **Crosstie:** (20.5 − 2.5) + [1.25(π/2) + 3] + [1.25(3π/4) + 3] = 18.00 + 4.96 + 5.95 = **28.91 in**.
+- **Round tie:** 2π(16.25) = 102.10; lap to the next bar 102.10/12 = 8.51 (6 in or more); hooks 11.89: **122.50 in**.
+- **Spiral:** three end turns 3(102.10) = 306; between them 165.7/3 = 55.2 turns of √(102.10² + 3²) = 102.15 in: 5,642. Together 5,948, drawn in steps of 7.5°: **5,950 in**.
+
+### How verified
+- Every step and every check of 36 kinds of project through the engine of `main` and this one: 2,898 steps and 718 checks, all the same.
+- `tests/engine/concrete-column-app.test.mjs`, "the bars and ties are drawn true to size": the lengths above, the bends, the cover, no bar or tie running through another, the ends inside the concrete, each spacing label at a tie with that spacing, and no two leaders crossing, for all 36.
+- `tests/smoke/concrete-column.mjs`: ribbed bars in the 3D view. The 225 choices now run from the four starts side by side, with a pause after each. In one piece the page grew to 3 to 4 GB and the test took minutes, also with the old drawings. The choices and what is checked after each are the same.
+
+### Saved data
+None changed.
+
 ## 2027-01-01 — [#2337](https://github.com/mlococo88/All-Structural/pull/2337) — [CALC] all the seismic rules for the column, splices and anchorage
 
 **Ask:** "Lets make sure we include all the seismic detailing requirements" (engineer, 2027-01-01).

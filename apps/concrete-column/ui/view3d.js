@@ -1,5 +1,5 @@
 /* apps/concrete-column/ui/view3d.js — the 3D view of the Concrete Column app (window.CCView3d), as apps/drilled-shaft/ui/view3d.js: three.js r128 and OrbitControls (the
-   pinned files apps/steel-bridge/index.html uses, CLAUDE.md §2), loaded from the CDN when the tab is first opened. Two views: the column with its bars and ties (ft),
+   pinned files apps/steel-bridge/index.html uses, CLAUDE.md §2), loaded from the CDN when the tab is first opened. Two views: the column with its bars and ties at their true size and shape (engine/rebar.js; ft),
    and the surface of its design strength with the loads. Display only. Created 2027-01-01. */
 (function () {
   'use strict';
@@ -9,35 +9,54 @@
   const load = () => (window.THREE && window.THREE.OrbitControls ? Promise.resolve() : loading || (loading = add(URLS[0]).then(() => add(URLS[1])).catch(e => { loading = null; throw e; }))), msg = t => { el.querySelector('#v3Host').innerHTML = `<p class="note" style="padding:10px">${A.esc(t)}</p>`; };
   function init() {
     const T = window.THREE, h = el.querySelector('#v3Host'); h.innerHTML = ''; const rn = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); rn.setClearColor(0xf1f5f9); h.appendChild(rn.domElement);
-    const sc = new T.Scene(), cam = new T.PerspectiveCamera(35, 2, 0.5, 5000), g = new T.Group(); sc.add(new T.HemisphereLight(0xffffff, 0x94a3b8, 0.85)); const sun = new T.DirectionalLight(0xffffff, 0.55); sun.position.set(-60, 110, 120); sc.add(sun); sc.add(g);
+    const sc = new T.Scene(), cam = new T.PerspectiveCamera(35, 2, 0.1, 2000), g = new T.Group(); sc.add(new T.HemisphereLight(0xffffff, 0x94a3b8, 0.85)); const sun = new T.DirectionalLight(0xffffff, 0.55); sun.position.set(-60, 110, 120); sc.add(sun); sc.add(g);
     const ct = new T.OrbitControls(cam, rn.domElement); ct.screenSpacePanning = true; V = { T, rn, sc, cam, g, ct, h }; ct.addEventListener('change', paint); if (window.ResizeObserver) new ResizeObserver(size).observe(h); size();
   }
   function size() { if (!V) return; const w = V.h.clientWidth, h = V.h.clientHeight; if (!w || !h) return; V.rn.setSize(w, h); V.cam.aspect = w / h; V.cam.updateProjectionMatrix(); paint(); }
   const paint = () => V && V.rn.render(V.sc, V.cam);
   const mat = (col, o) => new V.T.MeshLambertMaterial({ color: col, side: V.T.DoubleSide, transparent: o < 1, opacity: o == null ? 1 : o, depthWrite: !(o < 1) });
   function mesh(ge, col, o, edge) { const { T, g } = V; g.add(new T.Mesh(ge, mat(col, o))); if (edge !== false) g.add(new T.LineSegments(new T.EdgesGeometry(ge, 30), new T.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.35 }))); }
-  /* many copies of one shape: at = [[x, y, z]…] */
-  function many(ge, col, at) { const { T, g } = V, m = new T.InstancedMesh(ge, mat(col, 1), at.length), q = new T.Matrix4(); at.forEach((p, i) => { q.makeTranslation(p[0], p[1], p[2]); m.setMatrixAt(i, q); }); g.add(m); }
   function label(t, x, y, z, hgt) { const { T, g } = V, c = document.createElement('canvas'), k = c.getContext('2d'), F = '600 44px Arial, sans-serif'; k.font = F; c.width = Math.ceil(k.measureText(t).width) + 16; c.height = 60; k.font = F; k.fillStyle = '#1f2937'; k.textBaseline = 'middle'; k.fillText(t, 8, 30); const tex = new T.CanvasTexture(c); tex.minFilter = T.LinearFilter; const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); s.scale.set(hgt * c.width / c.height, hgt, 1); s.center.set(0, 0.5); s.renderOrder = 10; s.position.set(x, y, z); g.add(s); }
   function clear() { const { g } = V; while (g.children.length) { const o = g.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } } }
   const cyl = (r, y0, y1, x, z, col, o) => { const ge = new V.T.CylinderGeometry(r, r, y1 - y0, 48); ge.translate(x, (y0 + y1) / 2, z); mesh(ge, col, o); }, box = (x0, x1, y0, y1, z0, z1, col, o) => { const ge = new V.T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); ge.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); mesh(ge, col, o); };
   const wire = (p, col, o) => { const { T, g } = V; g.add(new T.Line(new T.BufferGeometry().setFromPoints(p.map(q => new T.Vector3(...q))), new T.LineBasicMaterial({ color: col, transparent: true, opacity: o || 1 }))); };
   function build(r) { clear(); (mode === 'surf' ? surface : column)(r); }
+  /* ---------- steel: the paths of engine/rebar.js as round bars, at their true size ---------- */
+  /* the surface of a deformed bar: one rib and its valley, around the bar (u) and along it (v); light = high. Also its relief (bumpMap) */
+  function ribs() {
+    const { T } = V, N = 64, c = document.createElement('canvas'), k = c.getContext('2d'); c.width = c.height = N; const im = k.createImageData(N, N), near = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, v = (j + 0.5) / N, h = (u * 2) % 1, w = u < 0.5 ? h : 1 - h, lug = Math.max(0, 1 - near(v, w) / 0.17), run = Math.max(0, 1 - Math.min(near(u, 0), near(u, 0.5)) / 0.035), t = Math.round(150 + 105 * Math.min(1, 1.6 * Math.max(lug, run))), q = 4 * (j * N + i); im.data[q] = im.data[q + 1] = im.data[q + 2] = t; im.data[q + 3] = 255; }
+    k.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = V.rn.capabilities.getMaxAnisotropy(); return t;
+  }
+  const steel = (col, d, plain) => { const o = { color: col, specular: 0x555555, shininess: 28 }; if (!plain) { const t = ribs(); Object.assign(o, { map: t, bumpMap: t, bumpScale: 0.06 * d / 12 }); } return new V.T.MeshPhongMaterial(o); };
+  /* the bars of diameter d (in) along paths, as one shape with n sides; a rib at every 0.7 d. Units in to ft; the section's y is -z here */
+  function tubes(paths, d, n) {
+    const { T } = V, P = [], N = [], U = [], I = [], r = d / 24, v3 = o => new T.Vector3(o.x / 12, o.z / 12, -o.y / 12), put = (p, m, u, v) => { P.push(p.x, p.y, p.z); N.push(m.x, m.y, m.z); U.push(u, v); return P.length / 3 - 1; };
+    paths.forEach(path => {
+      const p = path.map(v3).filter((q, i, a) => !i || q.distanceTo(a[i - 1]) > 1e-5), t = p.map((q, i) => { const a = new T.Vector3(); if (i) a.add(q.clone().sub(p[i - 1]).normalize()); if (i < p.length - 1) a.add(p[i + 1].clone().sub(q).normalize()); return a.normalize(); }); let m = new T.Vector3(Math.abs(t[0].x) < 0.9 ? 1 : 0, Math.abs(t[0].x) < 0.9 ? 0 : 1, 0), L = 0, last = null; const q = new T.Quaternion();
+      p.forEach((c, i) => {
+        if (i) { m.applyQuaternion(q.setFromUnitVectors(t[i - 1], t[i])); L += c.distanceTo(p[i - 1]); } m.addScaledVector(t[i], -m.dot(t[i])).normalize(); const b = new T.Vector3().crossVectors(t[i], m), row = [], dir = k => m.clone().multiplyScalar(Math.cos(2 * Math.PI * k / n)).addScaledVector(b, Math.sin(2 * Math.PI * k / n));
+        for (let k = 0; k <= n; k++) { const e = dir(k); row.push(put(c.clone().addScaledVector(e, r), e, k / n, L / (0.7 * d / 12))); } if (last) for (let k = 0; k < n; k++) I.push(last[k], last[k + 1], row[k], row[k], last[k + 1], row[k + 1]); last = row;
+        if (i === 0 || i === p.length - 1) { const e = t[i].clone().multiplyScalar(i ? 1 : -1), o = put(c, e, 0, 0); let a = null; for (let k = 0; k <= n; k++) { const z = put(c.clone().addScaledVector(dir(k), r), e, 0, 0); if (a != null) I.push(o, i ? a : z, i ? z : a); a = z; } }
+      });
+    });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+  }
+  /* one shape at several heights (ft) */
+  function stack(ge, m, ys) { const { T, g } = V, o = new T.InstancedMesh(ge, m, ys.length), q = new T.Matrix4(); ys.forEach((y, i) => o.setMatrixAt(i, q.makeTranslation(0, y, 0))); o.frustumCulled = false; g.add(o); }
   /* the column: x along b, y up, z = -y of the section */
+  const BAR = 0x92817a, TIE = 0x8d939b, EPOXY = 0x4f9a6b;
   function column(r) {
-    const { T } = V, P = r.P, S = r.S, H = window.CCDraw.height(P) / 12, b = S.b / 24, h = S.h / 24, e = Math.max(0.6, 0.35 * S.b / 12), top = H, lab = Math.max(0.35, H * 0.035), dt = S.dt / 12, cov = P.tie.cover / 12;
-    if (show.conc) { const o = show.cage ? 0.28 : 1; if (S.round) cyl(b, 0, H, 0, 0, 0xbfc6cf, o); else box(-b, b, 0, H, -h, h, 0xbfc6cf, o); box(-b - e, b + e, -e, 0, -h - e, h + e, 0xa9b2bd, o); box(-b - e, b + e, H, H + e, -h - e, h + e, 0xa9b2bd, o); }
+    const { T, g } = V, K = window.CCRebar, P = r.P, S = r.S, H = K.height(P) / 12, b = S.b / 24, h = S.h / 24, E = K.stub(r), ex = E.x / 12, ey = E.y / 12, lab = Math.max(0.35, H * 0.035), L = Math.max(ex, ey) + 0.7, y0 = H + E.t / 12;
+    if (show.conc) { const o = show.cage ? 0.2 : 1; if (S.round) cyl(b, 0, H, 0, 0, 0xbfc6cf, o); else box(-b, b, 0, H, -h, h, 0xbfc6cf, o); box(-ex, ex, -E.b / 12, 0, -ey, ey, 0xa9b2bd, o); box(-ex, ex, H, y0, -ey, ey, 0xa9b2bd, o); }
     if (show.cage) {
-      many(new T.CylinderGeometry(S.db / 24, S.db / 24, H + e, 10), 0xb91c1c, S.sets[0].map(p => [p.x / 12, H / 2, -p.y / 12])); const Y = window.CCDraw.levels(r).map(y => y / 12);
-      if (S.round && !S.spiral) { const ge = new T.TorusGeometry(b - cov - dt / 2, dt / 2, 6, 48); ge.rotateX(Math.PI / 2); many(ge, 0x15803d, Y.map(y => [0, y, 0])); }
-      else if (S.spiral) { const R = b - cov - dt / 2, pts = [], pitch = window.CCDraw.pitch; let y = 0.1, a = 0; while (y < H - 0.1 && pts.length < 12000) { pts.push(new T.Vector3(R * Math.cos(a), y, R * Math.sin(a))); y += pitch(r, 12 * y) / 12 / 16; a += Math.PI / 8; } mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length, dt / 2, 5, false), 0x15803d, 1, false); }
-      else {
-        const X = b - cov - dt / 2, Z = h - cov - dt / 2, bx = (w, d, x, z) => many(new T.BoxGeometry(w, dt, d), 0x15803d, Y.map(y => [x, y, z])), hold = window.CCDraw.held, xb = S.b / 2 - S.off, yb = S.h / 2 - S.off, k = (S.db / 2 + S.dt / 2) / 12; [-1, 1].forEach(s => { bx(2 * X, dt, 0, s * Z); bx(dt, 2 * Z, s * X, 0); });
-        hold(P.bars.nb, P.tie.lh).slice(1, -1).forEach(i => bx(dt, 2 * Z, (-xb + 2 * xb * i / (P.bars.nb - 1)) / 12 + k, 0)); hold(P.bars.nh, P.tie.lb).slice(1, -1).forEach(j => bx(2 * X, dt, 0, -((-yb + 2 * yb * j / (P.bars.nh - 1)) / 12 + k)));
-      }
+      const B = K.bars(r), Q = K.set(r), Y = K.outer(r).concat(K.levels(r)).sort((u, v) => u - v), m = steel(TIE, S.dt), at = f => Y.filter((y, i) => f(i)).map(y => y / 12), up = (p, z) => p.map(o => ({ x: o.x, y: o.y, z: o.z + z }));
+      g.add(new T.Mesh(tubes(B.list.map(q => q.p), S.db, 14), steel(P.join.coat ? EPOXY : BAR, S.db))); if (B.sleeves.length) g.add(new T.Mesh(tubes(B.sleeves.map(q => [-1, 1].map(k => ({ x: q.x, y: q.y, z: q.z + k * q.L / 2 }))), B.sleeves[0].d, 20), steel(0x6b7280, 1, true)));
+      if (S.spiral) { g.add(new T.Mesh(tubes([K.helix(r)], S.dt, 8), m)); const O = K.outer(r); if (O.length) stack(tubes([Q.ring], S.dt, 8), m, O.map(y => y / 12)); }
+      else { [0, 1, 2, 3].forEach(k => { const ys = at(i => i % 4 === k); if (ys.length) stack(tubes([Q.hoop(k)], S.dt, 8), m, ys); }); if (Q.cross.length) [0, 1].forEach(k => { const ys = at(i => i % 2 === k); if (ys.length) stack(tubes(Q.cross.map(c => up(c.path((k + c.j) % 2), c.z)), S.dt, 8), m, ys); }); }
     }
-    const L = Math.max(b, h) + 1.6 * e, y0 = top + e; wire([[0, y0, 0], [L, y0, 0]], 0x334155); wire([[0, y0, 0], [0, y0, -L]], 0x334155); label('x', L, y0, 0, lab); label('y', 0, y0, -L, lab); const c = new T.ConeGeometry(0.14, 0.4, 16); c.rotateZ(Math.PI); c.translate(0, y0 + 0.2, 0); mesh(c, 0xf47230, 1, false); const q = new T.CylinderGeometry(0.05, 0.05, 0.9, 10); q.translate(0, y0 + 0.85, 0); mesh(q, 0xf47230, 1, false); label('P', 0.2, y0 + 1.1, 0, lab);
-    V.box = new T.Box3(new T.Vector3(-L, -e, -L), new T.Vector3(L, y0 + 1.4, L));
+    wire([[0, y0, 0], [L, y0, 0]], 0x334155); wire([[0, y0, 0], [0, y0, -L]], 0x334155); label('x', L, y0, 0, lab); label('y', 0, y0, -L, lab); const c = new T.ConeGeometry(0.14, 0.4, 16); c.rotateZ(Math.PI); c.translate(0, y0 + 0.2, 0); mesh(c, 0xf47230, 1, false); const q = new T.CylinderGeometry(0.05, 0.05, 0.9, 10); q.translate(0, y0 + 0.85, 0); mesh(q, 0xf47230, 1, false); label('P', 0.2, y0 + 1.1, 0, lab);
+    V.box = new T.Box3(new T.Vector3(-L, -E.b / 12, -L), new T.Vector3(L, y0 + 1.4, L));
   }
   /* the surface of the design strength: M_x and M_y across, P up, each to its own scale; the loads as points */
   function surface(r) {
@@ -54,11 +73,11 @@
     for (let i = 0; i < 8; i++) { q.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c).applyQuaternion(iv); k = Math.max(k, Math.abs(q.y) / f + q.z, Math.abs(q.x) / (f * cam.aspect) + q.z); } cam.position.copy(c).addScaledVector(dir, k * 1.04); ct.target.copy(c); ct.update(); paint(); }
   function draw() {
     const r = A.res; if (!r || r.issues.length) { msg(r ? 'Nothing is drawn until the inputs are right: ' + r.issues[0] : 'The design could not be worked: ' + A.resErr); if (V) { V.rn.dispose(); V = null; } last = null; return; }
-    load().then(() => { if (!V) { try { init(); } catch (e) { V = null; msg('The 3D view could not start in this browser: ' + e.message); return; } build(A.res); last = A.res; size(); home(); return; } if (r !== last) { last = r; build(r); note(); } size(); }, e => msg('The 3D view needs the internet the first time: ' + e.message + '.'));
+    load().then(() => { if (!V) { try { init(); } catch (e) { V = null; msg('The 3D view could not start in this browser: ' + e.message); return; } build(A.res); last = A.res; note(); size(); home(); return; } if (r !== last) { last = r; build(r); note(); } size(); }, e => msg('The 3D view needs the internet the first time: ' + e.message + '.'));
   }
   const tab = () => A.outTab({ id: 'v3d', label: '3D view', show: draw, build: p => {
     el = p; p.innerHTML = `<div class="sec"><div class="secHead" style="cursor:default"><span>3D view</span></div><div class="secBody"><div class="v3bar"><label for="v3M">Show</label><select id="v3M"><option value="col">The column</option><option value="surf">The strength surface</option></select><button type="button" data-v="home">Reset the view</button><span id="v3S">${[['conc', 'Concrete'], ['cage', 'Bars and ties']].map(([k, t]) => `<label><input type="checkbox" data-s="${k}" checked> ${t}</label>`).join(' ')}</span></div><div id="v3Host"><p class="note" style="padding:10px">Loading the 3D view…</p></div><p class="note" id="v3N"></p></div></div>`;
-    note = () => { p.querySelector('#v3S').hidden = mode === 'surf'; p.querySelector('#v3N').textContent = 'Drag to turn, scroll to zoom, right-drag to move. ' + (mode === 'surf' ? 'Blue: the design strength, with the strength factors. Inside it a load is safe. Orange: the factored loads with their design moments. Red: loads outside. P and the moments have different scales.' + (V && V.mm ? ` The widest part of the surface is at ${V.mm} kip-ft.` : '') : 'Red: bars. Green: ties or spiral. The blocks at the ends stand for the members above and below.'); }; note();
+    note = () => { p.querySelector('#v3S').hidden = mode === 'surf'; p.querySelector('#v3N').innerHTML = 'Drag to turn, scroll to zoom, right-drag to move. ' + (mode === 'surf' ? 'Blue: the design strength, with the strength factors. Inside it a load is safe. Orange: the factored loads with their design moments. Red: loads outside. P and the moments have different scales.' + (V && V.mm ? ` The widest part of the surface is at ${V.mm} kip-ft.` : '') : 'The bars and ties have their true diameters, bends and hooks' + (A.res && A.res.P.join.coat ? ', and the epoxy-coated bars are green' : '') + '. The blocks at the ends stand for the members above and below, only as large as the ends of the bars need. <a href="#" data-go="out|dwg">How the bars are drawn</a>.'); }; note();
     p.addEventListener('click', e => { if (e.target.closest('[data-v]') && V) home(); }); p.addEventListener('change', e => { if (e.target.id === 'v3M') { mode = e.target.value; if (V) { build(A.res); home(); } note(); return; } const k = e.target.dataset.s; if (!k) return; show[k] = e.target.checked; if (V) { build(A.res); paint(); } });
   } });
   window.CCView3d = { tab, get V() { return V; } };
